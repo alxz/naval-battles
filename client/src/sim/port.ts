@@ -28,13 +28,15 @@ export interface Port {
   owner?: string;
   /** M3 step 6c: the radius of the round harbour at the head of an inlet (a small harbour only takes small ships). */
   harbourR?: number;
+  /** M3b 3c: a port in a bay: the harbour boats tow within this many metres of the anchorage (else the dock range). */
+  towR?: number;
 }
 
 /** The ports of these islands. */
 export function portsOf(islands: readonly Island[], d: DamageParams = DAMAGE): Port[] {
   return islands.flatMap((island): Port[] => {
     if (island.ports) {
-      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}) }));
+      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}), ...(p.towM ? { towR: p.towM } : {}) }));
     }
     if (!island.port) return [];
     const path = island.inlet?.path;
@@ -138,7 +140,7 @@ export function inletWayOut(x: number, y: number, port: Port, onPathM = 90): Poi
 export function inHarbour(x: number, y: number, ports: readonly Port[], d: DamageParams = DAMAGE): boolean {
   for (const port of ports) {
     const dist = Math.hypot(port.x - x, port.y - y);
-    if (dist <= d.port.dockRange) return true;
+    if (dist <= Math.max(d.port.dockRange, port.towR ?? 0)) return true;
     // M3 step 6e (speed): beyond the farthest point of the harbour, no need to look at the inlet.
     if (dist > harbourReach(port, d)) continue;
     const path = port.path;

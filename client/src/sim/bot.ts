@@ -245,25 +245,43 @@ const ENEMY_BERTH_M = 40;
  * Is there land ahead? If so, a heading to turn to (the first free one of +-45, +-90, +-135 degrees).
  * It tests a "fat" copy of the ship (LAND_CLEARANCE_M wider and longer) at three points ahead,
  * so it also sees a corner of the shore that would scrape its side, not only land straight ahead.
+ * M3b 3c (your log 29 Nov: a frigate lay 4 minutes in irons among the Pedro Bank rocks; headless seed 777:
+ * the same on the Cuba shore): with the wind given, a turn that points the bow into the no-go zone is not a
+ * way out (the ship stops there), so a free heading the ship can sail is taken first.
  */
-export function avoidLand(ship: ShipState, params: ShipParams, islands: readonly Island[], headingRad: number, p: BotParams): number | null {
+export function avoidLand(ship: ShipState, params: ShipParams, islands: readonly Island[], headingRad: number, p: BotParams, wind?: WindNow): number | null {
   if (islands.length === 0) return null;
   const look = Math.max(p.landLookaheadMinM, ship.speed * p.landLookaheadSeconds);
   const blocked = (h: number): boolean => landAhead(ship, params, islands, h, look);
   if (!blocked(headingRad)) return null;
-  for (const turn of [45, -45, 90, -90, 135, -135]) {
+  const noGo = polarOf(params)?.noGoDeg ?? 0;
+  const sailable = (h: number): boolean => wind === undefined || twaDeg(h, wind.fromRad) >= noGo + IRONS_MARGIN_DEG;
+  const turns = [45, -45, 90, -90, 135, -135, 180];
+  for (const turn of turns) {
     const h = normalizeAngle(headingRad + degToRad(turn));
-    if (!blocked(h)) return h;
+    if (sailable(h) && !blocked(h)) return h;
+  }
+  // Nothing the ship can sail is free: any free heading (the old rule), then the slim test.
+  for (const turn of turns) {
+    const h = normalizeAngle(headingRad + degToRad(turn));
+    if (turn !== 180 && !blocked(h)) return h;
   }
   // M3 step 6d: hard by a shore the "fat" test finds land on every heading (a sloop turned round onto
   // the bank again and again). Then a slim test (the hull itself, 30 m ahead): the wanted heading first.
   const slim = (h: number): boolean => landAhead(ship, params, islands, h, Math.min(look, 30), 0);
   for (const turn of [0, 45, -45, 90, -90, 135, -135, 180]) {
     const h = normalizeAngle(headingRad + degToRad(turn));
+    if (sailable(h) && !slim(h)) return h;
+  }
+  for (const turn of [0, 45, -45, 90, -90, 135, -135, 180]) {
+    const h = normalizeAngle(headingRad + degToRad(turn));
     if (!slim(h)) return h;
   }
   return headingRad; // boxed in: keep the wanted heading (working free takes over if it does not get anywhere)
 }
+
+/** A heading this close to the no-go angle (degrees) still counts as in irons for the shore turn. */
+const IRONS_MARGIN_DEG = 5;
 
 /**
  * Is there land within `lookM` metres on this heading? Tests a "fat" copy of the ship
@@ -286,8 +304,10 @@ export function landAhead(ship: ShipState, params: ShipParams, islands: readonly
  * A stuck bot's way out (M3 step 4c): of 16 headings, the fastest one with open water for
  * 80 m ahead; between two about as fast, the one that turns most away from where it points now
  * (that way did not work). If every heading is blocked, simply the fastest.
+ * M3b 3c: a heading the ship cannot sail (in irons: no speed) gets only a fifth of the "open" points,
+ * and a heading within 30 degrees of `triedRad` (the last try, which did not work) loses 60.
  */
-export function unstickHeading(ship: ShipState, params: ShipParams, islands: readonly Island[], wind: WindNow): number {
+export function unstickHeading(ship: ShipState, params: ShipParams, islands: readonly Island[], wind: WindNow, triedRad?: number): number {
   let best = normalizeAngle(ship.headingRad + Math.PI);
   let bestScore = -Infinity;
   for (let k = 0; k < 16; k++) {
@@ -295,8 +315,10 @@ export function unstickHeading(ship: ShipState, params: ShipParams, islands: rea
     const speed = targetSpeed({ ...ship, headingRad: h, sailLevel: 1 }, params, wind);
     // Open water for 80 m is best; in a small harbour, 30 m will do (M3 step 6c).
     const open = !landAhead(ship, params, islands, h, 80) ? 100 : !landAhead(ship, params, islands, h, 30) ? 50 : 0;
+    const drives = speed >= UNSTICK_DRIVE_SHARE * params.maxSpeed;
     const turnAway = Math.abs(normalizeAngle(h - ship.headingRad)) / Math.PI; // 0..1
-    const score = open + speed + turnAway;
+    const repeat = triedRad !== undefined && Math.abs(normalizeAngle(h - triedRad)) < degToRad(30) ? 60 : 0;
+    const score = (drives ? open : open * 0.2) + speed + turnAway - repeat;
     if (score > bestScore) {
       bestScore = score;
       best = h;
@@ -304,6 +326,9 @@ export function unstickHeading(ship: ShipState, params: ShipParams, islands: rea
   }
   return best;
 }
+
+/** A heading is worth sailing out on only if it gives at least this share of the ship's top speed. */
+const UNSTICK_DRIVE_SHARE = 0.1;
 
 /**
  * The expected hull damage of this ship's next broadsides at this distance (M3 step 5): the guns it
@@ -625,6 +650,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (!ship || !params || ship.sunk) return [];
   const thinkSeconds = p.thinkEveryTicks * STEP_SECONDS;
   bot.tackSeconds += thinkSeconds;
+  if (bot.lastUnstick) {
+    bot.lastUnstick.ageSeconds += thinkSeconds;
+    if (bot.lastUnstick.ageSeconds > UNSTICK_FORGET_SECONDS) delete bot.lastUnstick;
+  }
   if (bot.route) bot.route.ageSeconds += thinkSeconds;
   const commands: Command[] = [];
   const id = ship.id;
@@ -973,7 +1002,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     }
   }
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
-  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(routed, bot, p));
+  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
   if (away !== null) steer = away;
   // M3 step 6d: a harbour is no place to fight or to run to: unless it is going to port (or finishing
   // an enemy there), a bot outside a harbour does not sail into one (the merchantman broke off into the inlet).
@@ -1078,7 +1107,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
       sails = Math.min(sails, p.minSails);
     }
   }
-  const away = avoidLand(ship, params, islands, steer, landLook(routed, bot, p));
+  const away = avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
   if (away !== null) steer = away;
   const keepOut = avoidHarbour(ship, islands, steer);
   if (keepOut !== null) steer = keepOut;
@@ -1225,7 +1254,7 @@ function leavePort(world: World, bot: BotState, ship: ShipState, params: ShipPar
   let steer = inHarbour(ship.x, ship.y, [port]) ? outGoal : steerWithTacks(outGoal, params, world.wind, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  const away = avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p));
+  const away = avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
@@ -1271,7 +1300,7 @@ function sailToPort(
   let steer = steerWithTacks(course.goal, params, world.wind, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p));
+  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
   const sails = course.sails;
   const commands: Command[] = [];
@@ -1356,15 +1385,26 @@ function workFree(world: World, bot: BotState, ship: ShipState, params: ShipPara
   const moved = Math.max(Math.hypot(ship.x - pr.x, ship.y - pr.y), pr.travelledM ?? 0);
   bot.progress = { x: ship.x, y: ship.y, seconds: 0, travelledM: 0 };
   if (moved >= p.stuckMoveM || !wantsToMove(bot, ship, islands)) return null;
-  const heading = unstickHeading(ship, params, islands, world.wind);
+  const last = bot.lastUnstick;
+  const again = last !== undefined && Math.hypot(ship.x - last.x, ship.y - last.y) < UNSTICK_AGAIN_M;
+  const count = again ? last.count + 1 : 1;
+  const heading = unstickHeading(ship, params, islands, world.wind, again ? last.headingRad : undefined);
+  bot.lastUnstick = { x: ship.x, y: ship.y, headingRad: heading, count, ageSeconds: 0 };
   const blocked = notePortTrouble(bot, ship, params, islands, p);
   if (blocked) world.events.push({ type: 'portBlocked', shipId: ship.id, port: blocked, seconds: p.portBlockSeconds });
-  bot.unstickLeft = p.unstickSeconds;
+  bot.unstickLeft = p.unstickSeconds * Math.min(UNSTICK_MAX_TIMES, count); // the same place again: longer each time
   bot.unstickHeadingRad = heading;
   bot.tack = 0;
   world.events.push({ type: 'botUnstick', shipId: ship.id, x: ship.x, y: ship.y, headingRad: heading });
   return steerTo(ship, heading, 1, p);
 }
+
+/** Working free again within this many metres of the last try counts as the same trap ... */
+const UNSTICK_AGAIN_M = 80;
+/** ... and the next try lasts up to this many times unstickSeconds. */
+const UNSTICK_MAX_TIMES = 4;
+/** A try is forgotten after this many seconds. */
+const UNSTICK_FORGET_SECONDS = 150;
 
 /** Rudder toward a heading and the sails at a level (only the commands that change something). */
 function steerTo(ship: ShipState, headingRad: number, sails: number, p: BotParams): Command[] {

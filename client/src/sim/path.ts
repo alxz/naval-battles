@@ -41,6 +41,9 @@ export interface Point {
 export const GRID_CELL_M = 10;
 export const GRID_CLEARANCE_M = 16;
 
+/** Metres beyond the storm band's inner edge that a route keeps clear of (a hull and some room). */
+export const STORM_ROUTE_MARGIN_M = 90;
+
 /**
  * The water grid of these islands: every cell whose middle is on land is closed, then every cell
  * within `clearanceM` of a closed one is closed too (a disc round each land cell).
@@ -100,10 +103,13 @@ export function buildWaterGrid(islands: readonly Island[], cellM = GRID_CELL_M, 
       }
     }
   }
-  // M3b (D83): the storm band at the edge is a shore for the bots.
+  // M3b (D83): the storm band at the edge is a shore for the bots. M3b 3c (headless seed 777: a frigate lay in the
+  // 50 m strip between the north coast of Cuba and the band): the band counts STORM_ROUTE_MARGIN_M wider for a
+  // route, so a strip narrower than a ship is closed.
   if ((WORLD.stormBandM ?? 0) > 0) {
+    const closed = (WORLD.stormBandM ?? 0) + STORM_ROUTE_MARGIN_M;
     for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++) if (edgeDistance(minX + (c + 0.5) * cellM, minY + (r + 0.5) * cellM) < (WORLD.stormBandM ?? 0)) land[r * cols + c] = 1;
+      for (let c = 0; c < cols; c++) if (edgeDistance(minX + (c + 0.5) * cellM, minY + (r + 0.5) * cellM) < closed) land[r * cols + c] = 1;
   }
   // Distance to land, in cells (two sweeps: from the top left, then from the bottom right).
   const landDist = new Float32Array(cols * rows);

@@ -247,7 +247,7 @@ export interface Island {
    */
   port?: { x: number; y: number; guns?: { x: number; y: number }[] };
   /** M3b (D83): the ports of a map island (an island may have several); `owner` is the nation whose flag the port flies. */
-  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[] }[];
+  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[]; towM?: number }[];
   /** A river mouth a ship can sail into: the middle of its mouth and its head (written by make_islands.py). */
   inlet?: {
     x: number;
@@ -411,6 +411,7 @@ export interface BotState {
   progress?: { x: number; y: number; seconds: number; travelledM?: number }; // the last "am I moving?" check: where it began, how long ago, the way made since
   unstickLeft?: number; // seconds left of working free on a chosen heading (it was stuck)
   unstickHeadingRad?: number;
+  lastUnstick?: { x: number; y: number; headingRad: number; count: number; ageSeconds: number }; // M3b 3c: the last working free (again at the same place: longer, another heading)
   finishLeft?: number; // seconds left of a finishing attack in a port's safe water (mode 'finish')
   finishMemory?: { enemyId: number; seconds: number }; // it already decided about this enemy in safe water; ask again after this
   waitingBerth?: boolean; // sailing to a port whose berths are full: waiting off the anchorage

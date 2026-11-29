@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import mapJson from '../data/map.json';
 import pictureJson from '../data/mapPicture.json';
 import { mapLand } from './data';
-import { portsOf } from './port';
+import { inHarbour, portsOf } from './port';
 
 type P = { x: number; y: number };
 
@@ -63,5 +63,19 @@ describe('the Caribbean map data', () => {
     expect(mapJson.stormBandM * 2).toBeLessThan(b.maxY - b.minY);
     expect(pictureJson.layers.length).toBeGreaterThan(0);
     for (const layer of pictureJson.layers) for (const loop of layer.loops) expect(loop.length % 2).toBe(0);
+  });
+});
+
+describe('bay ports (M3b 3c)', () => {
+  it('Port Royal has a wide tow circle in the data; the harbour boats tow ships inside it, the others only at the dock', () => {
+    const ports = portsOf(mapLand());
+    const royal = ports.find((p) => p.name === 'Port Royal')!;
+    expect(royal.towR).toBe(330);
+    expect(inHarbour(royal.x + 250, royal.y, [royal])).toBe(true);
+    expect(inHarbour(royal.x + 500, royal.y, [royal])).toBe(false);
+    const tortuga = ports.find((p) => p.name === 'Tortuga')!;
+    expect(ports.find((p) => p.name === 'Leogane')!.towR).toBe(330);
+    expect(tortuga.towR).toBeUndefined();
+    expect(inHarbour(tortuga.x + 250, tortuga.y, [tortuga])).toBe(false);
   });
 });

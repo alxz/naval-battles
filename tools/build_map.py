@@ -404,8 +404,12 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
                 dd = (q["x"] - p["x"]) ** 2 + (q["y"] - p["y"]) ** 2
                 if dd < best:
                     best, nearest_island = dd, o["name"]
-        out_ports.append({"name": p["name"], "owner": p["owner"], "x": p["x"], "y": p["y"], "island": nearest_island,
-                          "guns": [{"x": round(g[0]), "y": round(g[1])} for g in guns]})
+        entry = {"name": p["name"], "owner": p["owner"], "x": p["x"], "y": p["y"], "island": nearest_island,
+                 "guns": [{"x": round(g[0]), "y": round(g[1])} for g in guns]}
+        cfg_port = next((q for q in cfg["ports"] if q["name"] == p["name"]), {})
+        if cfg_port.get("towM"):  # M3b 3c: a port in a bay: the harbour boats tow in a wider circle
+            entry["towM"] = cfg_port["towM"]
+        out_ports.append(entry)
     data = {
         "source": "tools/build_map.py (D48, D83); do not edit by hand",
         "metresPerPixel": mpp,
@@ -549,6 +553,27 @@ def main() -> None:
     sea = flood(~land, seed_rc)
     land = ~sea  # every water cell not joined to the open sea is land now
 
+    # M3b 3c (arena seeds 4242 / 31337: frigates and fluyts ground again and again in the 60 m cove under the hook of
+    # Hispaniola at Tortuga, where a chase takes them): a cove narrower than closeCovesM is filled (a closing of the
+    # land by closeCovesM / 2). Nothing within 120 m of a port's dot is touched.
+    close_m = cfg.get("export", {}).get("closeCovesM", 0)
+    if close_m > 0:
+        k = max(1, int(round(close_m / 2 / cell)))
+        grown = land.copy()
+        for i in range(k):
+            grown = grow(grown, diagonal=i % 2 == 0)
+        closed = grown.copy()
+        for i in range(k):
+            closed = ~grow(~closed, diagonal=i % 2 == 0)
+        filled = closed & ~land
+        for q in cfg["ports"]:
+            pr, pcl = int(((q["px"][1] - oy) * mpp - wy0) / cell), int(((q["px"][0] - ox) * mpp - wx0) / cell)
+            filled &= (rr - pr) ** 2 + (cc - pcl) ** 2 > (120 / cell) ** 2
+        print(f"  coves closed: {filled.sum() * cell * cell / 1e4:.1f} ha")
+        land = land | filled
+        sea = flood(~land, nearest(~land, *centre))
+        land = ~sea
+
     # where the open area and its storm band are, in grid cells
     band = cfg["active"]["stormBandM"]
     xw = wx0 + (cc + 0.5) * cell
@@ -557,6 +582,22 @@ def main() -> None:
     edge = np.minimum.reduce([xw - act[0], act[2] - xw, yw - act[1], act[3] - yw])
     storm = inside & (edge < band)
     open_area = inside & ~storm
+
+    # M3b 3c (headless seed 777: a frigate and a fluyt lay for 14 minutes in the 50 m strip between the north coast of
+    # Cuba and the storm band): a passage between a coast and the band is closed when its width (the distance to the
+    # coast plus the distance to the band's inner edge) is under bandGapM: the coast runs on into the band.
+    # The rocks of a bank are not coast.
+    gap = cfg.get("export", {}).get("bandGapM", 0)
+    if gap > 0:
+        most = int(math.ceil(gap / cell)) + 1
+        to_coast = distance_from(land & ~reef, most) * cell
+        to_band = edge - band
+        sliver = open_area & ~land & (to_coast + to_band < gap)
+        print(f"  band strips closed: {sliver.sum() * cell * cell / 1e6:.2f} km2")
+        land = land | sliver
+        sea = flood(~land, nearest(~land, *centre))
+        land = ~sea
+        open_area = inside & ~storm
 
     dist_land = distance_from(land, 60)  # cells from land, up to 600 m
     dist_sea = distance_from(~land, 60)

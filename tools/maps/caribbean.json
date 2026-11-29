@@ -358,7 +358,7 @@
     25,
     70
    ],
-   "minGapM": 130
+   "minGapM": 200
   },
   {
    "name": "Morant Cays",
@@ -373,7 +373,7 @@
     20,
     45
    ],
-   "minGapM": 130
+   "minGapM": 200
   },
   {
    "name": "Beata Bank",
@@ -388,7 +388,7 @@
     20,
     55
    ],
-   "minGapM": 130
+   "minGapM": 200
   },
   {
    "name": "Silver Bank",
@@ -403,7 +403,7 @@
     20,
     55
    ],
-   "minGapM": 130
+   "minGapM": 200
   }
  ],
  "ports": [
@@ -416,6 +416,7 @@
    ],
    "town": "large",
    "anchorClearM": 90,
+   "towM": 330,
    "townPx": [
     862,
     594
@@ -446,7 +447,8 @@
     1128,
     553
    ],
-   "town": "medium"
+   "town": "medium",
+   "towM": 330
   },
   {
    "name": "Santo Domingo",
@@ -617,6 +619,8 @@
    "x": -1000,
    "y": -500
   },
-  "smoothPasses": 2
+  "smoothPasses": 2,
+  "bandGapM": 260,
+  "closeCovesM": 80
  }
 }
