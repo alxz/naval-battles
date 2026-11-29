@@ -6,6 +6,7 @@ import { PORTS, inSafeWater } from '../sim/port';
 import { Fog } from './Fog';
 import { Spyglass } from './Spyglass';
 import { PortMarks } from './PortMarks';
+import { PortTowns } from './PortTowns';
 import { ShipBars } from './ShipBars';
 import type { ShipLabel } from './ShipBars';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
@@ -149,6 +150,7 @@ export class SeaScene extends Phaser.Scene {
   private chart!: Chart;
   private minimap!: Minimap;
   private portMarks!: PortMarks;
+  private portTowns!: PortTowns;
   private shipBars!: ShipBars;
   private fog!: Fog;
   private escKey!: Phaser.Input.Keyboard.Key;
@@ -227,6 +229,7 @@ export class SeaScene extends Phaser.Scene {
     this.spyglass = new Spyglass(this);
     this.portMarks = new PortMarks(this);
     this.shipBars = new ShipBars(this);
+    this.portTowns = new PortTowns(this); // after ShipBars: it uses the flag pictures made there
     this.fog = new Fog(this);
     this.rings = new RangeRings(this);
     this.markers2 = new LandingMarkers(this);
@@ -505,6 +508,7 @@ export class SeaScene extends Phaser.Scene {
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false);
     this.islands.update(s, cam);
+    this.portTowns.update(s);
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.

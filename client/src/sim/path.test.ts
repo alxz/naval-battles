@@ -1,6 +1,6 @@
 // M3 step 6c: the water grid and the way round the land (sim/path.ts).
 import { describe, expect, it } from 'vitest';
-import { buildWaterGrid, COARSE_FROM_M, findRoute, isOpenAt, lineIsOpen, planRoute } from './path';
+import { buildWaterGrid, coarseGridFor, COARSE_FROM_M, findRoute, isOpenAt, lineIsOpen, planRoute, waterGridFor, waterPieces } from './path';
 import { touchesLand } from './land';
 import { SHIP_CLASSES } from './data';
 import type { Island } from './types';
@@ -75,5 +75,63 @@ describe('planRoute (M3b: long trips on the coarse grid, short ones on the fine 
     const route = planRoute([], { x: 0, y: 0 }, { x: 300, y: 0 });
     expect(route).not.toBeNull();
     expect(route!.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('planRoute from a harbour (review 28 Nov: the coarse way starts on the open sea, the first leg is planned on the fine grid)', () => {
+  // A harbour of 300 x 300 m with a mouth of 100 m to the south: too narrow for the coarse grid (64 m from each shore).
+  const harbour = [
+    square('north wall', -210, -210, 210, -150),
+    square('west wall', -210, -150, -150, 210),
+    square('east wall', 150, -150, 210, 210),
+    square('south-west wall', -210, 150, -50, 210),
+    square('south-east wall', 50, 150, 210, 210),
+  ];
+  it('the inside of the harbour is a pocket on the coarse grid, apart from the open sea', () => {
+    const g = coarseGridFor(harbour);
+    const { piece, sea } = waterPieces(g);
+    const at = (x: number, y: number): number => piece[Math.floor((y - g.minY) / g.cellM) * g.cols + Math.floor((x - g.minX) / g.cellM)]!;
+    expect(at(1500, 0)).toBe(sea);
+    expect(at(0, 0)).not.toBe(sea);
+  });
+  it('a long trip out of the harbour leaves by the mouth, and no leg crosses the walls', () => {
+    const from = { x: 0, y: 0 };
+    const to = { x: 2500, y: 0 };
+    const route = planRoute(harbour, from, to);
+    expect(route).not.toBeNull();
+    const fine = waterGridFor(harbour);
+    let at = from;
+    for (const p of route!) {
+      expect(lineIsOpen(fine, at, p, 20)).toBe(true);
+      at = p;
+    }
+    expect(route!.some((p) => p.y > 210)).toBe(true); // out through the mouth, south of the walls
+    expect(Math.hypot(at.x - to.x, at.y - to.y)).toBeLessThan(45);
+  });
+  it('a small harbour (no coarse cell inside): the start is not moved over the wall', () => {
+    const small = [
+      square('north wall', -120, -120, 120, -60),
+      square('west wall', -120, -60, -60, 120),
+      square('east wall', 60, -60, 120, 120),
+      square('south-west wall', -120, 60, -40, 120),
+      square('south-east wall', 40, 60, 120, 120),
+    ];
+    const from = { x: 0, y: -20 };
+    const old = findRoute(coarseGridFor(small), from, { x: 2500, y: -600 }, 80000);
+    expect(old && lineIsOpen(waterGridFor(small), from, old[0]!, 20)).toBe(false); // the bug of 28 Nov: straight over the north wall
+    const route = planRoute(small, from, { x: 2500, y: -600 });
+    expect(route).not.toBeNull();
+    const fine = waterGridFor(small);
+    let at = from;
+    for (const p of route!) {
+      expect(lineIsOpen(fine, at, p, 20)).toBe(true);
+      at = p;
+    }
+  });
+  it('a long trip into the harbour ends inside it', () => {
+    const route = planRoute(harbour, { x: -2500, y: 600 }, { x: 0, y: 0 });
+    expect(route).not.toBeNull();
+    const last = route![route!.length - 1]!;
+    expect(Math.hypot(last.x, last.y)).toBeLessThan(45);
   });
 });

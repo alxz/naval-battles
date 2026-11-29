@@ -4,6 +4,7 @@ import { ISLANDS, WORLD } from '../sim/data';
 import { bounds } from '../sim/geometry';
 import type { Island } from '../sim/types';
 import { STORM } from '../sim/storm';
+import { crossings, detailAt, hash01, insideRow } from '../view/mapDetail';
 
 // M3b: the picture of the Caribbean map. The coast is far too big for one picture (15 x 7 km at 1 pixel
 // per metre), so it is cut into tiles of 512 m. A tile's picture is drawn the first time it comes near the
@@ -17,6 +18,8 @@ const KEEP_TEXTURES = 36; // finished tile textures kept (about 1 MB each)
 const BUILDS_PER_FRAME = 2;
 const RIM_M = 22; // pale shallow water round the shore (half the stroke width)
 const COLOURS = { rim: 0x57a8d8, rim2: 0x4a9bcc, sand: 0xe8d29a, grass: 0x5f9e4b, trees: 0x4c8a3c, hills: 0x3f7236, rock: 0x3c4a52, foam: 0xdfeef7 } as const;
+const DETAIL_STEP_M = 11; // review 28 Nov: one spot for a tree, bush or rock every 11 m (view/mapDetail.ts)
+const DETAIL = { tree: 0x2f6128, treeLight: 0x5d9a48, bush: 0x467f37, grass: 0x78b35c, rock: 0x8f8d77, rockDark: 0x4f5a3f } as const;
 const LAYER_COLOUR: Record<string, number> = { grass: COLOURS.grass, trees: COLOURS.trees, hills: COLOURS.hills };
 
 interface Shape {
@@ -179,9 +182,56 @@ export class MapTiles {
       g.fillStyle(LAYER_COLOUR[layer.name] ?? COLOURS.grass, 1);
       for (const sh of tile.shapes) if (sh.kind === 'loop' && sh.layer === layer.name) g.fillPoints(pts(sh), true);
     }
+    this.details(g, tile, ox, oy);
     g.generateTexture(tile.key, TILE_M, TILE_M);
     g.destroy();
     this.built.push(tile.key);
+  }
+
+  /**
+   * Review 28 Nov: trees in the woods, bushes and lighter tufts on the grass, rocks on the hills. A spot every
+   * DETAIL_STEP_M, moved a little by a hash; what grows there depends on the deepest picture layer it lies in.
+   */
+  private details(g: Phaser.GameObjects.Graphics, tile: Tile, ox: number, oy: number): void {
+    const layers = mapPicture.layers.map((layer) => tile.shapes.filter((sh) => sh.kind === 'loop' && sh.layer === layer.name).map((sh) => sh.points));
+    if (layers.every((l) => l.length === 0)) return;
+    // Spots on one grid for the whole map, plus a ring of the neighbours' spots, so a tree on the edge of a tile
+    // is drawn whole on both tiles (no seam).
+    const step = DETAIL_STEP_M;
+    const margin = 8;
+    const gy0 = Math.floor((oy - margin) / step);
+    const gy1 = Math.floor((oy + TILE_M + margin) / step);
+    const gx0 = Math.floor((ox - margin) / step);
+    const gx1 = Math.floor((ox + TILE_M + margin) / step);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const y = (gy + 0.5) * step;
+      const rows = layers.map((loops) => (loops.length > 0 ? crossings(loops, y) : []));
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const x = (gx + 0.2 + 0.6 * hash01(gx, gy, 1)) * step;
+        const yy = y + (hash01(gx, gy, 2) - 0.5) * 0.6 * step;
+        let layer = -1;
+        rows.forEach((xs, i) => {
+          if (xs.length > 0 && insideRow(xs, x)) layer = i;
+        });
+        const what = detailAt(layer, hash01(gx, gy, 3));
+        if (!what) continue;
+        const px = x - ox;
+        const py = yy - oy;
+        const size = 0.7 + 0.6 * hash01(gx, gy, 4);
+        if (what === 'tree') {
+          g.fillStyle(0x000000, 0.25).fillCircle(px + 2, py + 2, 5 * size);
+          g.fillStyle(DETAIL.tree, 1).fillCircle(px, py, 5 * size);
+          g.fillStyle(DETAIL.treeLight, 1).fillCircle(px - 1.5 * size, py - 1.5 * size, 2.2 * size);
+        } else if (what === 'bush') {
+          g.fillStyle(DETAIL.bush, 1).fillCircle(px, py, 3 * size);
+        } else if (what === 'grass') {
+          g.fillStyle(DETAIL.grass, 1).fillRect(px, py, 2, 2);
+        } else {
+          g.fillStyle(DETAIL.rockDark, 1).fillRect(px - 2 * size + 1, py - 1.5 * size + 1, 4 * size, 3 * size);
+          g.fillStyle(DETAIL.rock, 1).fillRect(px - 2 * size, py - 1.5 * size, 4 * size, 3 * size);
+        }
+      }
+    }
   }
 }
 

@@ -5,6 +5,7 @@ import { ISLANDS, WORLD } from '../sim/data';
 import { bounds } from '../sim/geometry';
 import type { ShipState, Wind } from '../sim/types';
 import { chartFit, fromChart, isKnown, pointAt, toChart } from '../view/chart';
+import { ownerFlag } from '../view/portTown';
 import type { ChartFit } from '../view/chart';
 import type { ChartState } from '../view/chart';
 import { textStyle } from './text';
@@ -33,6 +34,8 @@ export class Chart {
   private readonly windText: Phaser.GameObjects.Text;
   private readonly scaleText: Phaser.GameObjects.Text;
   private readonly names: Phaser.GameObjects.Text[];
+  private readonly portNames: Phaser.GameObjects.Text[];
+  private readonly portFlags: (Phaser.GameObjects.Image | null)[];
   private readonly marks: Phaser.GameObjects.Text[] = [];
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
@@ -77,7 +80,14 @@ export class Chart {
     this.foot = text('#5a4326').setText(touch ? 'tap the chart to close' : 'C or click: close');
     this.windText = text('#5a4326');
     this.scaleText = text('#5a4326').setText('1 km');
-    this.names = ISLANDS.map((island) => text('#3d2c17').setText(island.kind === 'reef' ? '' : island.name).setOrigin(0.5, 0.5));
+    // An island named like its port (Tortuga) shows only the port's name (the two would lie on each other).
+    this.names = ISLANDS.map((island) => text('#3d2c17').setText(island.kind === 'reef' || PORTS.some((p) => p.name === island.name) ? '' : island.name).setOrigin(0.5, 0.5));
+    // M3b (review 28 Nov): every port with its name and its owner's flag (the flag pictures of scenes/ShipBars.ts).
+    this.portNames = PORTS.map((port) => text('#7a2318').setText(port.name).setOrigin(0, 0.5).setStroke('#ece3c6', 3));
+    this.portFlags = PORTS.map((port) => {
+      const nation = ownerFlag(port.owner);
+      return nation ? scene.add.image(0, 0, `flag-${nation}`).setOrigin(0, 1).setScrollFactor(0).setDepth(122) : null;
+    });
     // A click or tap anywhere on the chart closes it (the chart button stays on top and works too).
     this.closeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(121).setInteractive();
     this.closeZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -155,7 +165,8 @@ export class Chart {
       this.picked = -1;
     }
     this.g.clear();
-    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, ...this.names, ...this.marks, ...this.pointLabels]) t.setVisible(false);
+    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
+    for (const f of this.portFlags) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
   }
@@ -215,15 +226,20 @@ export class Chart {
     });
 
     // The port (every captain knows where it is): an anchor-red square in a white ring.
-    for (const port of PORTS) {
+    PORTS.forEach((port, i) => {
       const c = at(port);
+      this.portNames[i]?.setPosition(Math.round(c.x) + 7, Math.round(c.y)).setVisible(true);
+      const flag = this.portFlags[i];
+      const nation = ownerFlag(port.owner);
+      if (flag && nation && flag.texture.key !== `flag-${nation}`) flag.setTexture(`flag-${nation}`); // made by ShipBars, after the chart
+      flag?.setPosition(Math.round(c.x) - 1, Math.round(c.y) - 5).setVisible(true);
       g.fillStyle(0xffffff, 1);
       g.fillCircle(Math.round(c.x), Math.round(c.y), 4);
       g.lineStyle(1, INK, 1);
       g.strokeCircle(Math.round(c.x), Math.round(c.y), 4);
       g.fillStyle(0xc0392b, 1);
       g.fillRect(Math.round(c.x) - 2, Math.round(c.y) - 2, 4, 4);
-    }
+    });
 
     // The other ships, where you saw them last.
     state.sightings.forEach((s, i) => {

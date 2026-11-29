@@ -81,7 +81,7 @@
    "name": "Tortuga",
    "ellipsePx": [
     1122,
-    482,
+    475,
     30,
     6
    ]
@@ -312,10 +312,10 @@
    "name": "Kingston harbour",
    "cut": true,
    "ellipsePx": [
-    870,
-    586,
-    21,
-    6.5
+    868,
+    585,
+    19,
+    9
    ]
   },
   {
@@ -327,7 +327,11 @@
     ],
     [
      895,
-     589
+     587
+    ],
+    [
+     904,
+     590
     ],
     [
      904,
@@ -353,7 +357,8 @@
    "rockM": [
     25,
     70
-   ]
+   ],
+   "minGapM": 130
   },
   {
    "name": "Morant Cays",
@@ -367,7 +372,8 @@
    "rockM": [
     20,
     45
-   ]
+   ],
+   "minGapM": 130
   },
   {
    "name": "Beata Bank",
@@ -381,7 +387,8 @@
    "rockM": [
     20,
     55
-   ]
+   ],
+   "minGapM": 130
   },
   {
    "name": "Silver Bank",
@@ -395,7 +402,8 @@
    "rockM": [
     20,
     55
-   ]
+   ],
+   "minGapM": 130
   }
  ],
  "ports": [
@@ -403,8 +411,14 @@
    "name": "Port Royal",
    "owner": "england",
    "px": [
-    846,
-    596
+    867,
+    588
+   ],
+   "town": "large",
+   "anchorClearM": 90,
+   "townPx": [
+    862,
+    594
    ]
   },
   {
@@ -413,7 +427,8 @@
    "px": [
     980,
     496
-   ]
+   ],
+   "town": "medium"
   },
   {
    "name": "Tortuga",
@@ -422,7 +437,7 @@
     1122,
     488
    ],
-   "anchorClearM": 100
+   "town": "small"
   },
   {
    "name": "Leogane",
@@ -430,7 +445,8 @@
    "px": [
     1128,
     553
-   ]
+   ],
+   "town": "medium"
   },
   {
    "name": "Santo Domingo",
@@ -438,7 +454,8 @@
    "px": [
     1274,
     586
-   ]
+   ],
+   "town": "large"
   },
   {
    "name": "San Juan",
@@ -446,7 +463,8 @@
    "px": [
     1405,
     590
-   ]
+   ],
+   "town": "large"
   }
  ],
  "port": {
@@ -563,10 +581,42 @@
     1085,
     545
    ]
+  },
+  {
+   "name": "Acklins",
+   "px": [
+    995,
+    384
+   ]
+  },
+  {
+   "name": "Great Inagua",
+   "px": [
+    1095,
+    410
+   ]
+  },
+  {
+   "name": "Vieques",
+   "px": [
+    1476,
+    600
+   ]
+  },
+  {
+   "name": "Palisadoes",
+   "px": [
+    882,
+    594
+   ]
   }
  ],
  "export": {
-  "simplifyM": 6,
-  "start": {"x": -1000, "y": -500}
+  "simplifyM": 3,
+  "start": {
+   "x": -1000,
+   "y": -500
+  },
+  "smoothPasses": 2
  }
 }

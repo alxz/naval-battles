@@ -496,7 +496,7 @@ export function headingVia(bot: BotState, ship: ShipState, islands: readonly Isl
   }
   let route = bot.route;
   if (!route || route.points.length === 0 || route.ageSeconds > p.routeReplanSeconds + (ship.id % 4) * 0.25 /* spread the bots' planning over different ticks (M3 step 6e) */ || Math.hypot(route.goalX - goal.x, route.goalY - goal.y) > p.routeGoalMoveM) {
-    const points = planRoute(islands, ship, goal);
+    const points = planRoute(islands, ship, goal, p.routeSkipM);
     if (!points) {
       delete bot.route;
       return direct;
@@ -973,7 +973,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     }
   }
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
-  const away = nearPort ? null : avoidLand(ship, params, islands, steer, routed ? ROUTE_LOOK : p);
+  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(routed, bot, p));
   if (away !== null) steer = away;
   // M3 step 6d: a harbour is no place to fight or to run to: unless it is going to port (or finishing
   // an enemy there), a bot outside a harbour does not sail into one (the merchantman broke off into the inlet).
@@ -1078,7 +1078,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
       sails = Math.min(sails, p.minSails);
     }
   }
-  const away = avoidLand(ship, params, islands, steer, routed ? ROUTE_LOOK : p);
+  const away = avoidLand(ship, params, islands, steer, landLook(routed, bot, p));
   if (away !== null) steer = away;
   const keepOut = avoidHarbour(ship, islands, steer);
   if (keepOut !== null) steer = keepOut;
@@ -1204,6 +1204,15 @@ export function chooseAmmo(ship: ShipState, params: ShipParams, enemy: ShipState
 /** A short look ahead for land while following a planned way (the way already keeps clear of the shore). */
 const ROUTE_LOOK: BotParams = { ...BOTS, landLookaheadMinM: 25, landLookaheadSeconds: 3 };
 
+/**
+ * How far to look for land: the short look only while the bot sails along its planned way. Review 28 Nov
+ * (headless arena: a frigate beating along the north coast of Cuba ran aground 30 times in 3 minutes): on a
+ * tack the bot is off its way (close-hauled, with leeway towards a lee shore), so it looks the full distance.
+ */
+function landLook(onRoute: boolean, bot: BotState, p: BotParams): BotParams {
+  return onRoute && bot.tack === 0 ? ROUTE_LOOK : p;
+}
+
 /** Bots hold their fire when the aim point is this close to a port's safe water (balls scatter). */
 const PORT_EDGE_MARGIN_M = 30;
 
@@ -1216,7 +1225,7 @@ function leavePort(world: World, bot: BotState, ship: ShipState, params: ShipPar
   let steer = inHarbour(ship.x, ship.y, [port]) ? outGoal : steerWithTacks(outGoal, params, world.wind, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  const away = avoidLand(ship, params, islands, steer, bot.route ? ROUTE_LOOK : p);
+  const away = avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p));
   if (away !== null) steer = away;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
@@ -1262,7 +1271,7 @@ function sailToPort(
   let steer = steerWithTacks(course.goal, params, world.wind, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, bot.route ? ROUTE_LOOK : p);
+  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p));
   if (away !== null) steer = away;
   const sails = course.sails;
   const commands: Command[] = [];

@@ -25,6 +25,7 @@ Only numpy and Pillow (the tools have no pyproject):
 
 import json
 import math
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -217,6 +218,28 @@ def simplify_loop(loop, tol):
     return a[:-1] + b[:-1]
 
 
+def chaikin(pts, passes, step=5.0):
+    """Review 28 Nov: rounds the 10 m stair steps of a traced loop. The loop is walked every `step` metres and
+    each point is moved to the mean of its neighbours within about 15 m (`passes` times). Features wider than
+    about 30 m keep their shape; a very small rock keeps at least its outline (the window shrinks with it).
+    Same input, same output."""
+    if passes <= 0 or len(pts) < 4:
+        return pts
+    walk = []
+    n = len(pts)
+    for i in range(n):
+        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+        k = max(1, int(math.ceil(math.hypot(x1 - x0, y1 - y0) / step)))
+        for t in range(k):
+            walk.append((x0 + (x1 - x0) * t / k, y0 + (y1 - y0) * t / k))
+    m = len(walk)
+    half = max(1, min(3, m // 12))
+    for _ in range(passes):
+        walk = [(sum(walk[(i + d) % m][0] for d in range(-half, half + 1)) / (2 * half + 1),
+                 sum(walk[(i + d) % m][1] for d in range(-half, half + 1)) / (2 * half + 1)) for i in range(m)]
+    return walk
+
+
 def area_of(pts):
     return 0.5 * sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(len(pts)))
 
@@ -231,16 +254,93 @@ def inside_poly(x, y, pts):
     return ins
 
 
+TOWN = {  # review 28 Nov (M3b checklist: "a large port is a large town"): radius in metres, most houses
+    "large": (125, 46),
+    "medium": (90, 28),
+    "small": (60, 14),
+}
+
+
+def town_shore(cfg, p, land, wx0, wy0, cell):
+    """The land cell (row, column) the town stands at: nearest the anchorage, or nearest the port's townPx."""
+    if "townPx" in p:
+        mpp, (ox, oy) = cfg["metresPerPixel"], cfg["originPx"]
+        tx, ty = (p["townPx"][0] - ox) * mpp, (p["townPx"][1] - oy) * mpp
+        return nearest(land, int((ty - wy0) / cell), int((tx - wx0) / cell))
+    return nearest(land, *p["rc"])
+
+
+def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell):
+    """The picture of a port town (houses, a church, a road, a pier, the flag pole); data only, the game draws it
+    (scenes/PortTowns.ts). The town stands on the land nearest the anchorage, or at the port's townPx."""
+
+    rng = np.random.default_rng([cfg["seed"], zlib.crc32(p["name"].encode())])
+    size = p.get("town", "medium")
+    radius, most = TOWN[size]
+    ax, ay = q["x"], q["y"]
+    sr, sc = town_shore(cfg, p, land, wx0, wy0, cell)
+    sx, sy = wx0 + (sc + 0.5) * cell, wy0 + (sr + 0.5) * cell  # the shore under the town
+    dx, dy = sx - ax, sy - ay
+    n = math.hypot(dx, dy) or 1.0
+    dx, dy = dx / n, dy / n  # inland
+    cx, cy = sx + dx * radius * 0.7, sy + dy * radius * 0.7
+
+    def land_at(x, y, need=1):
+        r, c = int((y - wy0) / cell), int((x - wx0) / cell)
+        return 0 <= r < land.shape[0] and 0 <= c < land.shape[1] and bool(land[r, c]) and dist_sea[r, c] >= need
+
+    houses = []
+    spots = []
+    step = 13
+    for gy in range(-radius, radius + 1, step):
+        for gx in range(-radius, radius + 1, step):
+            x = cx + gx + rng.uniform(-3, 3)
+            y = cy + gy + rng.uniform(-3, 3)
+            dd = math.hypot(x - cx, y - cy)
+            if dd <= radius:
+                spots.append((dd + rng.uniform(0, 25), x, y))
+    spots.sort()
+    church = size != "small"
+    for _, x, y in spots:
+        if len(houses) >= most:
+            break
+        w, h = (12, 18) if church else (int(rng.integers(6, 12)), int(rng.integers(6, 11)))
+        corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
+        if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
+            continue
+        if any(abs(x - hx) * 2 < w + hw + 4 and abs(y - hy) * 2 < h + hh + 4 for hx, hy, hw, hh, _, _ in houses):
+            continue
+        houses.append((x, y, w, h, "church" if church else "house", int(rng.integers(0, 4))))
+        church = False
+    # the pier: from the shore 24 m out towards the anchorage, while there is water under it
+    pier_len = 24
+    px0, py0 = sx - dx * 3, sy - dy * 3
+    px1, py1 = sx - dx * pier_len, sy - dy * pier_len
+    flag_x, flag_y = sx + dx * 9, sy + dy * 9
+    if not land_at(flag_x, flag_y, 0):
+        flag_x, flag_y = sx, sy
+    return {
+        "port": p["name"],
+        "owner": p["owner"],
+        "size": size,
+        "flag": {"x": round(flag_x), "y": round(flag_y)},
+        "pier": [round(px0), round(py0), round(px1), round(py1)],
+        "road": [round(sx), round(sy), round(cx), round(cy)],
+        "houses": [[round(x), round(y), w, h, k, roof] for x, y, w, h, k, roof in houses],
+    }
+
+
 def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band, reef):
     mpp, (ox, oy) = cfg["metresPerPixel"], cfg["originPx"]
     tol = cfg.get("export", {}).get("simplifyM", 6)
+    passes = cfg.get("export", {}).get("smoothPasses", 0)
     loops = trace_loops(land)
     polys = []
     for lp in loops:
         pts = [(wx0 + x * cell, wy0 + y * cell) for x, y in lp]
         if len(pts) < 4:
             continue
-        pts = simplify_loop(pts, tol)
+        pts = simplify_loop(chaikin(pts, passes), tol)
         a = area_of(pts)
         if a < 0:  # a hole (water inside land): the lakes were filled, so this should not happen
             print(f"  warning: hole of {-a / 1e6:.3f} km2 skipped")
@@ -283,16 +383,20 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
     for p in ports:
         ar, ac = p["rc"]
         d = np.hypot((rr - ar), (cc - ac)) * cell
-        cand = land & (dist_sea >= 2) & (d >= 50) & (d <= 260)
+        # Review 28 Nov: every port has 3 shore guns (D40: 2-3; before, a straight coast left Santo Domingo with 1):
+        # land 20 m from the water, 50-300 m from the anchorage, spread round it.
+        sr, sc = town_shore(cfg, p, land, wx0, wy0, cell)  # keep the guns off the town's pier and flag
+        cand = land & (dist_sea >= 2) & (d >= 50) & (d <= 300) & (np.hypot(rr - sr, cc - sc) * cell >= 40)
         order = np.argsort(d[cand])
         crs, ccs = rr[cand][order], cc[cand][order]
         guns = []
-        for r, c in zip(crs.tolist(), ccs.tolist()):
-            ang = math.atan2(r - ar, c - ac)
-            if all(abs(math.atan2(math.sin(ang - g[2]), math.cos(ang - g[2]))) > 0.7 for g in guns):
-                guns.append((wx0 + (c + 0.5) * cell, wy0 + (r + 0.5) * cell, ang))
-            if len(guns) == 3:
-                break
+        for spread in (0.7, 0.45, 0.25):
+            for r, c in zip(crs.tolist(), ccs.tolist()):
+                if len(guns) == 3:
+                    break
+                ang = math.atan2(r - ar, c - ac)
+                if all(abs(math.atan2(math.sin(ang - g[2]), math.cos(ang - g[2]))) > spread for g in guns):
+                    guns.append((wx0 + (c + 0.5) * cell, wy0 + (r + 0.5) * cell, ang))
         # the island the port belongs to: the nearest polygon vertex
         best, nearest_island = 1e18, None
         for o in out:
@@ -319,11 +423,12 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
         loops2 = trace_loops(land & (dist_sea >= cells))
         flat = []
         for lp in loops2:
-            pts = simplify_loop([(wx0 + x * cell, wy0 + y * cell) for x, y in lp], tol_m) if len(lp) >= 4 else []
+            pts = simplify_loop(chaikin([(wx0 + x * cell, wy0 + y * cell) for x, y in lp], passes), tol_m) if len(lp) >= 4 else []
             if len(pts) >= 3 and area_of(pts) > 400:
                 flat.append([round(v) for q in pts for v in q])
         layers.append({"name": name, "depthM": round((cells - 0.5) * cell), "loops": flat})
-    pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers}
+    towns = [make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell) for p, q in zip(ports, out_ports)]
+    pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers, "towns": towns}
     ppath = ROOT / "client" / "src" / "data" / "mapPicture.json"
     ppath.write_text(json.dumps(pic, separators=(",", ":")))
     print(f"picture: {[(l['name'], len(l['loops'])) for l in layers]}, {ppath.stat().st_size // 1024} kB")
@@ -416,19 +521,28 @@ def main() -> None:
     rr_, cc_ = np.mgrid[0:rows, 0:cols]
     for b in cfg.get("reefs", []):
         cx, cy, rx, ry = b["ellipsePx"]
+        gap = b.get("minGapM", 0) / cell  # review 28 Nov: room between rocks, so a frigate (84 m) is never boxed in
+        placed = []
         for _ in range(b["rocks"]):
-            while True:
-                u, v = rng.uniform(-1, 1, 2)
-                if u * u + v * v <= 1:
+            for _try in range(200):
+                while True:
+                    u, v = rng.uniform(-1, 1, 2)
+                    if u * u + v * v <= 1:
+                        break
+                c0, r0 = to_cell(cx + u * rx, cy + v * ry)
+                rad = rng.uniform(*b["rockM"]) / 2 / cell
+                if all(math.hypot(c0 - pc, r0 - pr) >= rad + prad + gap for pc, pr, prad in placed):
                     break
-            c0, r0 = to_cell(cx + u * rx, cy + v * ry)
-            rad = rng.uniform(*b["rockM"]) / 2 / cell
+            else:
+                continue  # no room left on this bank
+            placed.append((c0, r0, rad))
             stretch = rng.uniform(0.5, 1.0)
             turn = rng.uniform(0, math.pi)
             du, dv = cc_ - c0, rr_ - r0
             a = (du * math.cos(turn) + dv * math.sin(turn)) / rad
             bb = (-du * math.sin(turn) + dv * math.cos(turn)) / (rad * stretch)
             reef |= a * a + bb * bb <= 1 + 0.35 * ragged
+        print(f"  reef {b['name']}: {len(placed)} rocks")
     land |= reef
     centre = (int((0 - wy0) / cell), int((0 - wx0) / cell))
     seed_rc = nearest(~land, *centre)

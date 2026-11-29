@@ -197,7 +197,7 @@ export function lineIsOpen(g: WaterGrid, a: Point, b: Point, skipM = 0): boolean
 }
 
 /** The nearest open cell to a point (rings of growing size), or null if none within `maxCells`. */
-function nearestOpenCell(g: WaterGrid, x: number, y: number, maxCells = 30): number | null {
+function nearestOpenCell(g: WaterGrid, x: number, y: number, maxCells = 30, accept?: (cell: number) => boolean): number | null {
   const { c, r } = cellOf(g, x, y);
   for (let ring = 0; ring <= maxCells; ring++) {
     let best: number | null = null;
@@ -208,6 +208,7 @@ function nearestOpenCell(g: WaterGrid, x: number, y: number, maxCells = 30): num
         const rr = r + dr;
         const cc = c + dc;
         if (rr < 0 || rr >= g.rows || cc < 0 || cc >= g.cols || !g.open[rr * g.cols + cc]) continue;
+        if (accept && !accept(rr * g.cols + cc)) continue;
         const d = dr * dr + dc * dc;
         if (d < bestD) {
           bestD = d;
@@ -300,9 +301,9 @@ class Heap {
  * not counting the start. Null if there is no way (or the search gave up after `maxCells` cells).
  * A start or goal on a closed cell (close to a shore) begins and ends at the nearest open cell.
  */
-export function findRoute(g: WaterGrid, from: Point, to: Point, maxCells = 60000): Point[] | null {
-  const start = nearestOpenCell(g, from.x, from.y);
-  const goal = nearestOpenCell(g, to.x, to.y);
+export function findRoute(g: WaterGrid, from: Point, to: Point, maxCells = 60000, accept?: (cell: number) => boolean): Point[] | null {
+  const start = nearestOpenCell(g, from.x, from.y, 30, accept);
+  const goal = nearestOpenCell(g, to.x, to.y, 30, accept);
   if (start === null || goal === null) return null;
   // M3 step 6e (speed): the search's arrays are made once and reused; a cell's numbers count only
   // when its stamp is this search's (before, four arrays of 240,000 cells were made for every
@@ -386,7 +387,7 @@ export function findRoute(g: WaterGrid, from: Point, to: Point, maxCells = 60000
 }
 
 /**
- * M3b (D48): the coarse navigation grid for long trips round islands: cells of 40 m and 48 m of room to
+ * M3b (D48): the coarse navigation grid for long trips round islands: cells of 40 m and 64 m of room to
  * the shore (the fine grid asks 16 m, so a way found here is open on the fine grid too).
  * 15 x 7 km is only about 70,000 cells, so a whole crossing of the map is one cheap search.
  */
@@ -394,26 +395,107 @@ export const COARSE_CELL_M = 40;
 export const COARSE_CLEARANCE_M = 64;
 /** Trips longer than this (metres, straight line) are planned on the coarse grid first. */
 export const COARSE_FROM_M = 700;
+/** The most fine cells a search for the first or last leg of a long trip may look at (about 2 km of coast). */
+export const STITCH_CELLS = 20000;
 
-const coarseGrids = new WeakMap<readonly Island[], WaterGrid>();
+interface CoarseGrid {
+  grid: WaterGrid;
+  /** Per cell: the number of its piece of open water (-1 = closed). */
+  piece: Int32Array;
+  /** The number of the biggest piece (the open sea). */
+  sea: number;
+}
+
+const coarseGrids = new WeakMap<readonly Island[], CoarseGrid>();
+
+/** Numbers the pieces of open water of a grid (cells joined side to side) and finds the biggest. */
+export function waterPieces(g: WaterGrid): { piece: Int32Array; sea: number } {
+  const piece = new Int32Array(g.cols * g.rows).fill(-1);
+  let sea = -1;
+  let seaSize = 0;
+  let next = 0;
+  const stack: number[] = [];
+  for (let i = 0; i < piece.length; i++) {
+    if (!g.open[i] || piece[i]! >= 0) continue;
+    const id = next++;
+    let size = 0;
+    piece[i] = id;
+    stack.push(i);
+    while (stack.length > 0) {
+      const cell = stack.pop()!;
+      size++;
+      const c = cell % g.cols;
+      const r = (cell - c) / g.cols;
+      const near = [c > 0 ? cell - 1 : -1, c < g.cols - 1 ? cell + 1 : -1, r > 0 ? cell - g.cols : -1, r < g.rows - 1 ? cell + g.cols : -1];
+      for (const k of near) {
+        if (k >= 0 && g.open[k] && piece[k]! < 0) {
+          piece[k] = id;
+          stack.push(k);
+        }
+      }
+    }
+    if (size > seaSize) {
+      seaSize = size;
+      sea = id;
+    }
+  }
+  return { piece, sea };
+}
+
+function coarseFor(islands: readonly Island[]): CoarseGrid {
+  let coarse = coarseGrids.get(islands);
+  if (!coarse) {
+    const grid = buildWaterGrid(islands, COARSE_CELL_M, COARSE_CLEARANCE_M);
+    coarse = { grid, ...waterPieces(grid) };
+    coarseGrids.set(islands, coarse);
+  }
+  return coarse;
+}
 
 export function coarseGridFor(islands: readonly Island[]): WaterGrid {
-  let grid = coarseGrids.get(islands);
-  if (!grid) {
-    grid = buildWaterGrid(islands, COARSE_CELL_M, COARSE_CLEARANCE_M);
-    coarseGrids.set(islands, grid);
-  }
-  return grid;
+  return coarseFor(islands).grid;
 }
 
 /**
  * The way from `from` to `to` for a bot (M3b): short trips on the fine grid, long trips on the coarse one.
- * If the coarse search finds nothing (a narrow passage, a port in a pocket), the fine grid is tried.
+ * Review 28 Nov: the coarse trip starts and ends on the open sea (the biggest piece of coarse water,
+ * never a pocket among rocks or in a harbour), and its first and last legs are planned on the fine grid
+ * when the straight line is not open (a ship close to a shore, a port inside a harbour). Before, a start
+ * near a shore could be moved to a coarse cell on the other side of a spit, and a start among rocks
+ * found no way at all (the bot then steered straight at its goal).
  */
-export function planRoute(islands: readonly Island[], from: Point, to: Point): Point[] | null {
+/** `skipM`: the first and last metres of a leg not checked (a ship may lie close to a shore; bots.json routeSkipM). */
+export function planRoute(islands: readonly Island[], from: Point, to: Point, skipM = 20): Point[] | null {
+  const fine = waterGridFor(islands);
   if (Math.hypot(to.x - from.x, to.y - from.y) > COARSE_FROM_M) {
-    const far = findRoute(coarseGridFor(islands), from, to, 80000);
-    if (far) return far;
+    const coarse = coarseFor(islands);
+    const onSea = (cell: number): boolean => coarse.piece[cell] === coarse.sea;
+    const far = findRoute(coarse.grid, from, to, 80000, onSea);
+    const startCell = nearestOpenCell(coarse.grid, from.x, from.y, 30, onSea);
+    if (far && far.length > 0 && startCell !== null) return stitchRoute(fine, from, middleOf(coarse.grid, startCell), far, to, skipM);
   }
-  return findRoute(waterGridFor(islands), from, to);
+  return findRoute(fine, from, to);
+}
+
+/** Joins a coarse way to the real start and goal with fine legs where the straight line is not open. */
+function stitchRoute(fine: WaterGrid, from: Point, entry: Point, far: Point[], to: Point, skipM: number): Point[] {
+  const route: Point[] = [];
+  // `entry` is where the coarse way begins (the coarse cell the start was moved to); far[0] may be a long way on.
+  if (!lineIsOpen(fine, from, far[0]!, skipM)) {
+    if (!lineIsOpen(fine, from, entry, skipM)) {
+      const lead = findRoute(fine, from, entry, STITCH_CELLS);
+      if (lead) route.push(...lead);
+    } else {
+      route.push(entry);
+    }
+  }
+  route.push(...far);
+  const last = route[route.length - 1]!;
+  if (!lineIsOpen(fine, last, to, skipM)) {
+    const tail = findRoute(fine, last, to, STITCH_CELLS);
+    if (tail) route.push(...tail);
+  } else if (Math.hypot(last.x - to.x, last.y - to.y) > fine.cellM) {
+    route.push({ x: to.x, y: to.y });
+  }
+  return route;
 }
