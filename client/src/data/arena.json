@@ -1,5 +1,5 @@
 {
-  "bots": 10,
+  "bots": 20,
   "classes": [
     "sloop",
     "brigantine",
@@ -18,7 +18,17 @@
     "Grey Shark",
     "Salt Witch",
     "Night Heron",
-    "Coral Fang"
+    "Coral Fang",
+    "Blue Marlin",
+    "Dead Reckoning",
+    "Rum Runner",
+    "Kraken's Tooth",
+    "Pale Lantern",
+    "Mad Gull",
+    "Black Tide",
+    "Rusty Anchor",
+    "Weeping Widow",
+    "Gilded Rat"
   ],
   "respawnSeconds": 20,
   "retargetSeconds": 3,
@@ -54,6 +64,6 @@
     "frigate"
   ],
   "minBots": 4,
-  "maxBots": 10,
+  "maxBots": 30,
   "minTraderShare": 0.3
 }

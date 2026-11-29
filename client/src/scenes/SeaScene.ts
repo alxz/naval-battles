@@ -504,7 +504,7 @@ export class SeaScene extends Phaser.Scene {
     const flag = (i: number): Nation | null => (!ships[i] || !known[i]?.shown ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? nationOf(i) : null);
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false);
-    this.islands.update(s);
+    this.islands.update(s, cam);
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.

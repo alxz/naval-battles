@@ -1,6 +1,7 @@
 import { stepRenegades } from './renegade';
 import { noteGunfire, rumourOfPlayer, stepPerception } from './perception';
 import { stepFog } from './fog';
+import { pushShip } from './storm';
 import { cargoSpeedFactor, crewAccelFactor, crewSpeedFactor, crewTurnFactor, sailSpeedFactor } from './condition';
 import { collideShips } from './collide';
 import { stepRepair } from './repair';
@@ -158,6 +159,7 @@ export function stepWorld(
     const before = { x: ship.x, y: ship.y, headingRad: ship.headingRad };
     const tow = inHarbour(ship.x, ship.y, portsCached(islands)) ? DAMAGE.port.towMps : 0;
     stepShip(ship, params, world.wind, dt, tuning, tow);
+    pushShip(ship, dt); // M3b: the current of the storm band at the edge of the open area (sim/storm.ts)
     if (touchesLand(ship, params, islands)) {
       ship.x = before.x;
       ship.y = before.y;

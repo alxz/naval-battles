@@ -40,7 +40,7 @@ export interface ChartState {
  * and so is the port's island; the small ones you find yourself.
  */
 export function newChart(islands: readonly Island[] = []): ChartState {
-  return { known: islands.filter((i) => i.kind === 'big' || i.port !== undefined).map((i) => i.name), sightings: [] };
+  return { known: islands.filter((i) => i.kind === 'big' || i.port !== undefined || i.ports !== undefined).map((i) => i.name), sightings: [] };
 }
 
 function inside(p: { x: number; y: number }, r: SeaRect): boolean {

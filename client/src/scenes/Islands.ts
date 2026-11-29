@@ -3,6 +3,7 @@ import { assetUrl } from '../assets';
 import { ISLANDS } from '../sim/data';
 import { bounds } from '../sim/geometry';
 import type { Island } from '../sim/types';
+import { drawnByTiles, MapTiles } from './MapTiles';
 
 const RIM = 14; // metres of light shallow water drawn around the sand (only a picture)
 const REEF_TILE = 60; // pixels: one square of reef picture, repeated along the strips
@@ -34,11 +35,14 @@ interface Placed {
  */
 export class Islands {
   private readonly placed: Placed[] = [];
+  private readonly tiles: MapTiles;
 
   constructor(scene: Phaser.Scene) {
     this.makeReefTile(scene);
+    this.tiles = new MapTiles(scene); // M3b: the map's land, drawn in tiles
     ISLANDS.forEach((island, i) => {
       if (island.kind === 'structure') return; // piers and moored boats: already in the island's picture
+      if (drawnByTiles(island)) return; // M3b: the map's coasts, rocks and islands (scenes/MapTiles.ts)
       const box = bounds(island.points);
       if (island.kind === 'reef') {
         const strip = scene.add.tileSprite(0, 0, box.maxX - box.minX, box.maxY - box.minY, 'reef').setOrigin(0, 0).setDepth(0.5);
@@ -58,8 +62,9 @@ export class Islands {
   }
 
   /** s = screen pixels per metre. */
-  update(s: number): void {
+  update(s: number, cam: Phaser.Cameras.Scene2D.Camera): void {
     for (const { object, x, y } of this.placed) object.setPosition(x * s, y * s).setScale(s);
+    this.tiles.update(s, cam.scrollX, cam.scrollY, cam.width, cam.height);
   }
 
   /** The reef: pale shallow water with dark rocks and white foam. A fixed pattern, so it never flickers. */

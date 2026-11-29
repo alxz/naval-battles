@@ -6,6 +6,7 @@
 import fogJson from '../data/fog.json';
 import { WORLD } from './data';
 import { nextRandom } from './random';
+import { stormFog } from './storm';
 import type { FogBank, FogState, WindNow } from './types';
 
 export interface FogParams {
@@ -84,7 +85,8 @@ export function puffPlace(bank: FogBank, puff: FogBank['puffs'][number], wind: W
 /** How thick the fog is at this point: 0 = clear, 1 = thick (the inner part of a puff). */
 export function fogAt(fog: FogState | undefined, wind: WindNow, x: number, y: number, p: FogParams = FOG): number {
   if (!fog) return 0;
-  let thick = 0;
+  let thick = stormFog(x, y); // M3b: the storm band at the edge of the open area is fog too
+  if (thick >= 1) return 1;
   for (const bank of fog.banks) {
     if (Math.hypot(x - bank.x, y - bank.y) > bank.reachM) continue;
     for (const puff of bank.puffs) {

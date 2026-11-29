@@ -1,6 +1,8 @@
 // M3 step 6c: the water grid and the way round the land (sim/path.ts).
 import { describe, expect, it } from 'vitest';
-import { buildWaterGrid, findRoute, isOpenAt, lineIsOpen } from './path';
+import { buildWaterGrid, COARSE_FROM_M, findRoute, isOpenAt, lineIsOpen, planRoute } from './path';
+import { touchesLand } from './land';
+import { SHIP_CLASSES } from './data';
 import type { Island } from './types';
 
 const square = (name: string, x0: number, y0: number, x1: number, y1: number): Island => ({
@@ -52,5 +54,26 @@ describe('findRoute', () => {
   it('no way through: null', () => {
     const closed = [...frame, square('full wall', -20, -500, 20, 500)];
     expect(findRoute(buildWaterGrid(closed, 10, 16), { x: -200, y: 0 }, { x: 200, y: 0 })).toBeNull();
+  });
+});
+
+describe('planRoute (M3b: long trips on the coarse grid, short ones on the fine grid)', () => {
+  const longWall = [square('long wall', -30, -1900, 30, 600)];
+  it('a long trip goes round a wall and every leg stays clear of the land', () => {
+    const from = { x: -1500, y: 0 };
+    const to = { x: 1500, y: 0 };
+    expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(COARSE_FROM_M);
+    const route = planRoute(longWall, from, to);
+    expect(route).not.toBeNull();
+    expect(Math.max(...route!.map((p) => p.y))).toBeGreaterThan(600); // south of the wall's end
+    const last = route![route!.length - 1]!;
+    expect(Math.hypot(last.x - to.x, last.y - to.y)).toBeLessThan(45);
+    const sloop = SHIP_CLASSES['sloop']!;
+    for (const p of route!) expect(touchesLand({ x: p.x, y: p.y, headingRad: 0 } as never, sloop, longWall)).toBe(false);
+  });
+  it('a short trip in open water is a straight line', () => {
+    const route = planRoute([], { x: 0, y: 0 }, { x: 300, y: 0 });
+    expect(route).not.toBeNull();
+    expect(route!.length).toBeLessThanOrEqual(2);
   });
 });

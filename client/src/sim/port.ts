@@ -24,13 +24,18 @@ export interface Port {
   guns?: { x: number; y: number }[];
   /** How many ships can lie at the anchorage at once (M3 step 5): a small harbour up an inlet has fewer. */
   berths: number;
+  /** M3b (D83): the nation whose flag the port flies (map ports); the port law is the same for all. */
+  owner?: string;
   /** M3 step 6c: the radius of the round harbour at the head of an inlet (a small harbour only takes small ships). */
   harbourR?: number;
 }
 
 /** The ports of these islands. */
 export function portsOf(islands: readonly Island[], d: DamageParams = DAMAGE): Port[] {
-  return islands.flatMap((island) => {
+  return islands.flatMap((island): Port[] => {
+    if (island.ports) {
+      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}) }));
+    }
     if (!island.port) return [];
     const path = island.inlet?.path;
     const guns = island.port.guns;

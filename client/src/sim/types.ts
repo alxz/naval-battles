@@ -246,6 +246,8 @@ export interface Island {
    * places of its shore guns (both written by make_islands.py).
    */
   port?: { x: number; y: number; guns?: { x: number; y: number }[] };
+  /** M3b (D83): the ports of a map island (an island may have several); `owner` is the nation whose flag the port flies. */
+  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[] }[];
   /** A river mouth a ship can sail into: the middle of its mouth and its head (written by make_islands.py). */
   inlet?: {
     x: number;
@@ -267,6 +269,9 @@ export interface WorldBounds {
   minY: number;
   maxY: number;
   reefWidth: number; // metres; the reef lies inside the rectangle, along its four sides
+  startX?: number; // where your ship starts in Solo (new sea: map.json start; test sea: 160, 90)
+  startY?: number;
+  stormBandM?: number; // M3b (D83): the storm band inside the edge: fog and a current, in front of the reef wall
   spawnMinM?: number; // M4b 5d: the bots of a battle start between these distances from you (data/world.json)
   spawnMaxM?: number;
 }

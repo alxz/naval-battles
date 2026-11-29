@@ -1,0 +1,67 @@
+// M3b (D48, D83): the data of the Caribbean map (data/map.json, made by tools/build_map.py).
+// Vitest runs the game rules on the old test sea, so these tests read the map data itself.
+import { describe, expect, it } from 'vitest';
+import mapJson from '../data/map.json';
+import pictureJson from '../data/mapPicture.json';
+import { mapLand } from './data';
+import { portsOf } from './port';
+
+type P = { x: number; y: number };
+
+function inside(poly: readonly P[], x: number, y: number): boolean {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+
+describe('the Caribbean map data', () => {
+  const land = mapLand();
+  const b = mapJson.bounds;
+
+  it('has the 6 ports of D83 with their owners', () => {
+    const ports = portsOf(land);
+    expect(ports.map((p) => p.name).sort()).toEqual(['Leogane', 'Port Royal', 'San Juan', 'Santiago', 'Santo Domingo', 'Tortuga']);
+    const owner = (n: string): string | undefined => ports.find((p) => p.name === n)?.owner;
+    expect(owner('Port Royal')).toBe('england');
+    expect(owner('Tortuga')).toBe('france');
+    expect(owner('Santiago')).toBe('spain');
+  });
+
+  it('keeps every port and the start inside the open area, in water', () => {
+    const spots: P[] = [...mapJson.ports, mapJson.start];
+    for (const s of spots) {
+      expect(s.x).toBeGreaterThan(b.minX + mapJson.stormBandM);
+      expect(s.x).toBeLessThan(b.maxX - mapJson.stormBandM);
+      expect(s.y).toBeGreaterThan(b.minY + mapJson.stormBandM);
+      expect(s.y).toBeLessThan(b.maxY - mapJson.stormBandM);
+      for (const island of land) {
+        const pts = island.points.map((p) => ({ x: p.x, y: p.y }));
+        expect(inside(pts, s.x, s.y)).toBe(false);
+      }
+    }
+  });
+
+  it('has closed coasts with at least 3 points, all inside the bounds', () => {
+    expect(land.length).toBeGreaterThanOrEqual(10);
+    for (const island of land) {
+      expect(island.points.length).toBeGreaterThanOrEqual(3);
+      for (const p of island.points) {
+        expect(p.x).toBeGreaterThanOrEqual(b.minX);
+        expect(p.x).toBeLessThanOrEqual(b.maxX);
+        expect(p.y).toBeGreaterThanOrEqual(b.minY);
+        expect(p.y).toBeLessThanOrEqual(b.maxY);
+      }
+    }
+  });
+
+  it('has a storm band that fits in the sea and a land picture with loops of even length', () => {
+    expect(mapJson.stormBandM).toBe(400);
+    expect(mapJson.stormBandM * 2).toBeLessThan(b.maxY - b.minY);
+    expect(pictureJson.layers.length).toBeGreaterThan(0);
+    for (const layer of pictureJson.layers) for (const loop of layer.loops) expect(loop.length % 2).toBe(0);
+  });
+});

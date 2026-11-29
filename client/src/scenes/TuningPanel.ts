@@ -134,7 +134,7 @@ export class TuningPanel {
 
     // The auto-bot arena (M3 step 2): bots fight each other, you watch; a test tool.
     const arena = this.gui.addFolder('Auto-bot (test)');
-    arena.add(v, 'arenaBots', 4, 10, 1).name('bots (next arena)');
+    arena.add(v, 'arenaBots', 4, 30, 1).name('bots (next arena)');
     arena.add(v, 'botEyes').name("bot's eyes (B)").listen();
     arena.add({ start: () => callbacks.onArena() }, 'start').name('start auto-bot');
     arena.add({ leave: () => callbacks.onLeaveArena() }, 'leave').name('leave auto-bot');

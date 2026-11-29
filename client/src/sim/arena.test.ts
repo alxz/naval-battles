@@ -135,20 +135,22 @@ describe('arena spawn on a sea that is almost all land', () => {
 });
 
 describe('arenaLineup (M3 steps 7e, 7f)', () => {
-  it('the default arena: 6 fixed bots, 2 random traders and 2 random warships, the same for the same seed', () => {
+  it('the default arena: the fixed bots first, then traders and warships in the extraBots pattern, the same for the same seed', () => {
     const a = createArenaWorld(11).ships.map((s) => s.shipClass);
     expect(a).toEqual(createArenaWorld(11).ships.map((s) => s.shipClass));
     expect(a).toHaveLength(ARENA.bots);
     expect(a.slice(0, ARENA.fixedBots)).toEqual(ARENA.classes.slice(0, ARENA.fixedBots));
-    expect(a.slice(6, 8).every((c) => ARENA.traderClasses.includes(c))).toBe(true);
-    expect(a.slice(8).every((c) => ARENA.warshipClasses.includes(c))).toBe(true);
+    a.slice(ARENA.fixedBots).forEach((c, i) => {
+      const pool = ARENA.extraBots[i % ARENA.extraBots.length] === 'trader' ? ARENA.traderClasses : ARENA.warshipClasses;
+      expect(pool.includes(c)).toBe(true);
+    });
   });
-  it('any size from 4 to 10 has at least 30% traders; sizes outside are kept inside', () => {
-    for (let n = 1; n <= 14; n++) {
+  it('any size from minBots to maxBots has at least 30% traders; sizes outside are kept inside', () => {
+    for (let n = 1; n <= ARENA.maxBots + 4; n++) {
       for (let seed = 1; seed <= 20; seed++) {
         const w = createArenaWorld(seed);
         const line = arenaLineup(w, n);
-        const size = Math.max(4, Math.min(10, n));
+        const size = Math.max(ARENA.minBots, Math.min(ARENA.maxBots, n));
         expect(line).toHaveLength(size);
         expect(line.filter((c) => ARENA.traderClasses.includes(c)).length).toBeGreaterThanOrEqual(Math.ceil(0.3 * size));
       }

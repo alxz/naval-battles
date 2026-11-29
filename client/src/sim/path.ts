@@ -12,6 +12,7 @@
 // Bots use it only when the straight line to the goal is blocked; in open sea nothing changes.
 
 import { WORLD } from './data';
+import { edgeDistance } from './storm';
 import type { Island } from './types';
 
 export interface WaterGrid {
@@ -98,6 +99,11 @@ export function buildWaterGrid(islands: readonly Island[], cellM = GRID_CELL_M, 
         if (c >= 0 && c < cols && r >= 0 && r < rows) land[r * cols + c] = 1;
       }
     }
+  }
+  // M3b (D83): the storm band at the edge is a shore for the bots.
+  if ((WORLD.stormBandM ?? 0) > 0) {
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) if (edgeDistance(minX + (c + 0.5) * cellM, minY + (r + 0.5) * cellM) < (WORLD.stormBandM ?? 0)) land[r * cols + c] = 1;
   }
   // Distance to land, in cells (two sweeps: from the top left, then from the bottom right).
   const landDist = new Float32Array(cols * rows);
@@ -227,27 +233,30 @@ const HEURISTIC_WEIGHT = 1.4;
 interface SearchBuffers {
   n: number;
   generation: number;
-  cost: Float64Array;
-  score: Float64Array;
+  cost: Float32Array;
+  score: Float32Array;
   came: Int32Array;
   done: Uint8Array;
   stamp: Uint32Array;
 }
-let buffers: SearchBuffers | null = null;
+/** One set of arrays per grid size (M3b: the fine grid and the coarse one take turns). */
+const buffersBySize = new Map<number, SearchBuffers>();
 
-/** The A* arrays for a grid of n cells, made again only when the grid size changes. */
+/** The A* arrays for a grid of n cells, made once per grid size. */
 function searchBuffers(n: number): SearchBuffers {
-  if (!buffers || buffers.n !== n || buffers.generation > 4e9) {
-    buffers = { n, generation: 0, cost: new Float64Array(n), score: new Float64Array(n), came: new Int32Array(n), done: new Uint8Array(n), stamp: new Uint32Array(n) };
+  let b = buffersBySize.get(n);
+  if (!b || b.generation > 4e9) {
+    b = { n, generation: 0, cost: new Float32Array(n), score: new Float32Array(n), came: new Int32Array(n), done: new Uint8Array(n), stamp: new Uint32Array(n) };
+    buffersBySize.set(n, b);
   }
-  return buffers;
+  return b;
 }
 
 /** A small binary heap of cell numbers, ordered by a score array. */
 class Heap {
   private items: number[] = [];
-  private readonly score: Float64Array;
-  constructor(score: Float64Array) {
+  private readonly score: Float32Array;
+  constructor(score: Float32Array) {
     this.score = score;
   }
   get size(): number {
@@ -374,4 +383,37 @@ export function findRoute(g: WaterGrid, from: Point, to: Point, maxCells = 60000
   }
   if (route.length === 0) route.push(middleOf(g, goal));
   return route;
+}
+
+/**
+ * M3b (D48): the coarse navigation grid for long trips round islands: cells of 40 m and 48 m of room to
+ * the shore (the fine grid asks 16 m, so a way found here is open on the fine grid too).
+ * 15 x 7 km is only about 70,000 cells, so a whole crossing of the map is one cheap search.
+ */
+export const COARSE_CELL_M = 40;
+export const COARSE_CLEARANCE_M = 64;
+/** Trips longer than this (metres, straight line) are planned on the coarse grid first. */
+export const COARSE_FROM_M = 700;
+
+const coarseGrids = new WeakMap<readonly Island[], WaterGrid>();
+
+export function coarseGridFor(islands: readonly Island[]): WaterGrid {
+  let grid = coarseGrids.get(islands);
+  if (!grid) {
+    grid = buildWaterGrid(islands, COARSE_CELL_M, COARSE_CLEARANCE_M);
+    coarseGrids.set(islands, grid);
+  }
+  return grid;
+}
+
+/**
+ * The way from `from` to `to` for a bot (M3b): short trips on the fine grid, long trips on the coarse one.
+ * If the coarse search finds nothing (a narrow passage, a port in a pocket), the fine grid is tried.
+ */
+export function planRoute(islands: readonly Island[], from: Point, to: Point): Point[] | null {
+  if (Math.hypot(to.x - from.x, to.y - from.y) > COARSE_FROM_M) {
+    const far = findRoute(coarseGridFor(islands), from, to, 80000);
+    if (far) return far;
+  }
+  return findRoute(waterGridFor(islands), from, to);
 }

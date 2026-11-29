@@ -9,7 +9,7 @@ import { hideSomePirates, rebirthFlag } from './renegade';
 import arenaJson from '../data/arena.json';
 import { newBot } from './bot';
 import { crowdWeight, rollSkills } from './skills';
-import { BOTS, ISLANDS, SHIP_CLASSES } from './data';
+import { BOTS, ISLANDS, SHIP_CLASSES, WORLD } from './data';
 import { protectedByPort } from './law';
 import { believedShip, contactOf } from './perception';
 import { nextRandom } from './random';
@@ -106,7 +106,9 @@ function anywhere(world: World, islands: readonly Island[], shipClass: string, o
   const params = SHIP_CLASSES[shipClass];
   if (!params) return null;
   for (let i = 0; i < ARENA.spawnTries; i++) {
-    const near = { x: -2600 + 5200 * nextRandom(world), y: -1600 + 3200 * nextRandom(world) };
+    // Anywhere in the sea except the storm band (M3b: the map's bounds, not a fixed rectangle).
+    const m = (WORLD.stormBandM ?? 0) + 100;
+    const near = { x: WORLD.minX + m + (WORLD.maxX - WORLD.minX - 2 * m) * nextRandom(world), y: WORLD.minY + m + (WORLD.maxY - WORLD.minY - 2 * m) * nextRandom(world) };
     const spot = openWaterSpot(world, islands, near, 0, 200, params, others);
     if (spot && others.every((o) => o.sunk || Math.hypot(o.x - spot.x, o.y - spot.y) > 400)) return spot;
   }

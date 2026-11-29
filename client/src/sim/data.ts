@@ -2,9 +2,10 @@ import ammoJson from '../data/ammo.json';
 import botsJson from '../data/bots.json';
 import damageJson from '../data/damage.json';
 import gunsJson from '../data/guns.json';
-import islandsJson from '../data/islands.json';
 import autopilotJson from '../data/autopilot.json';
+import islandsJson from '../data/islands.json';
 import generatedJson from '../data/islandsGenerated.json';
+import mapJson from '../data/map.json';
 import polarsJson from '../data/polars.json';
 import shoreJson from '../data/shore.json';
 import skillsJson from '../data/skills.json';
@@ -40,8 +41,14 @@ export const WIND = windJson;
 /** D73: the autopilot (data/autopilot.json). */
 export const AUTOPILOT: AutopilotParams = autopilotJson;
 
-/** The edges of the sea. */
-export const WORLD: WorldBounds = worldJson;
+/** Vitest only (vite.config.ts): the old test sea, so the tests of the old rules keep their islands. */
+const TEST_SEA = import.meta.env.VITE_SEA === 'test';
+
+/**
+ * The edges of the sea: the open area of the map (tools/build_map.py writes data/map.json, D83) and the
+ * rest of data/world.json. The wall is a thin reef along the edge; the storm band lies in front of it.
+ */
+export const WORLD: WorldBounds = TEST_SEA ? worldJson : { ...worldJson, ...mapJson.bounds, reefWidth: 20, stormBandM: mapJson.stormBandM, startX: mapJson.start.x, startY: mapJson.start.y };
 
 /** How many bots fight you in a battle when the panel says "random" (M3 step 6c: 3 to 5). */
 export const ENEMIES = { min: worldJson.enemiesMin, max: worldJson.enemiesMax };
@@ -80,9 +87,17 @@ export function structures(islands: readonly Island[]): Island[] {
   return islands.flatMap((island) => (island.solids ?? []).map((s) => ({ name: `${island.name}: ${s.name}`, kind: 'structure', points: s.points })));
 }
 
-const LAND: Island[] = [...islandsJson.islands, ...generatedJson.islands];
+/** The land of the map (D48, D83): coast polygons from tools/build_map.py, the ports on them. */
+export function mapLand(): Island[] {
+  return mapJson.islands.map((island) => {
+    const ports = mapJson.ports.filter((p) => p.island === island.name);
+    return { name: island.name, kind: island.kind, points: island.points, ...(ports.length > 0 ? { ports } : {}) };
+  });
+}
 
-/** All land: your hand-made islands, the generated ones, their piers and moored boats, and the reef round the sea. */
+const LAND: Island[] = TEST_SEA ? [...islandsJson.islands, ...generatedJson.islands] : mapLand();
+
+/** All land: the map's coasts, rocks and islands (or the old test sea in Vitest), and the wall at the edge of the open area. */
 export const ISLANDS: Island[] = [...LAND, ...structures(LAND), ...reefs(WORLD)];
 
 /** Guns and balls (plan 4.4). */

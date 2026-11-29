@@ -34,6 +34,8 @@ export const DEFAULT_SEED = 20261114;
  * Where extra enemies appear: between these distances from your start, in open water (data/world.json).
  * M4b 5d: beyond the first sighting (1000 m), so a fight grows out of contacts, not all at once.
  */
+const START_X = WORLD.startX ?? 160;
+const START_Y = WORLD.startY ?? 90;
 const SPAWN_MIN_M = WORLD.spawnMinM ?? 400;
 const SPAWN_MAX_M = WORLD.spawnMaxM ?? 800;
 
@@ -81,12 +83,12 @@ export function createWorld(seed: number = DEFAULT_SEED, enemies = 1): World {
     rngState: seed,
     wind: { fromRad: wind, strength: WIND.startStrength, baseFromRad: wind },
     ships: [
-      { id: 1, shipClass: 'sloop', x: 160, y: 90, headingRad: START_HEADING_RAD, speed: 0, rudder: 0, sailLevel: 0, aground: false, elevationDeg: 5, reloadPort: 0, reloadStarboard: 0, hull: SLOOP_HULL, sunk: false, battleSkill: START_BATTLE_SKILL, team: 0, repairing: false },
+      { id: 1, shipClass: 'sloop', x: START_X, y: START_Y, headingRad: START_HEADING_RAD, speed: 0, rudder: 0, sailLevel: 0, aground: false, elevationDeg: 5, reloadPort: 0, reloadStarboard: 0, hull: SLOOP_HULL, sunk: false, battleSkill: START_BATTLE_SKILL, team: 0, repairing: false },
       {
         id: 2,
         shipClass: 'sloop',
-        x: 160 + Math.cos(side) * TARGET_START_DISTANCE,
-        y: 90 + Math.sin(side) * TARGET_START_DISTANCE,
+        x: START_X + Math.cos(side) * TARGET_START_DISTANCE,
+        y: START_Y + Math.sin(side) * TARGET_START_DISTANCE,
         headingRad: START_HEADING_RAD,
         speed: 0,
         rudder: 0,

@@ -28,7 +28,8 @@ import { clamp } from './math';
 import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
-import { findRoute, landClearM, lineIsOpen, waterGridFor } from './path';
+import { stormDepth } from './storm';
+import { landClearM, lineIsOpen, planRoute, waterGridFor } from './path';
 import type { Point } from './path';
 import type { AmmoType, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
 
@@ -272,9 +273,13 @@ export function landAhead(ship: ShipState, params: ShipParams, islands: readonly
   // M3 step 6e (speed): nothing within reach of the swept, widened hull: no land ahead.
   if (islands.length > 0 && landClearM(waterGridFor(islands), ship.x, ship.y) > lookM + Math.hypot(params.length / 2 + clearanceM, params.beam / 2 + clearanceM) + 1) return false;
   const fat: ShipParams = { ...params, length: params.length + 2 * clearanceM, beam: params.beam + 2 * clearanceM };
-  return [0.25, 0.5, 1].some((share) =>
-    touchesLand({ ...ship, headingRad, x: ship.x + Math.cos(headingRad) * lookM * share, y: ship.y + Math.sin(headingRad) * lookM * share }, fat, islands),
-  );
+  const here = stormDepth(ship.x, ship.y);
+  return [0.25, 0.5, 1].some((share) => {
+    const at = { ...ship, headingRad, x: ship.x + Math.cos(headingRad) * lookM * share, y: ship.y + Math.sin(headingRad) * lookM * share };
+    // M3b: heading deeper into the storm band counts as land ahead (a shore for the bots).
+    const deeper = stormDepth(at.x, at.y);
+    return touchesLand(at, fat, islands) || (deeper > 0.2 && deeper > here);
+  });
 }
 
 /**
@@ -385,7 +390,7 @@ function pursuerOf(enemy: ShipState): { ship: ShipState; params: ShipParams } | 
 
 /** M3 step 7a: how far a point is from the reef that rings the sea (0 at the reef or beyond). */
 export function seaRoom(x: number, y: number): number {
-  const r = WORLD.reefWidth;
+  const r = WORLD.reefWidth + (WORLD.stormBandM ?? 0); // M3b: the storm band is a shore too
   return Math.max(0, Math.min(x - (WORLD.minX + r), WORLD.maxX - r - x, y - (WORLD.minY + r), WORLD.maxY - r - y));
 }
 
@@ -491,7 +496,7 @@ export function headingVia(bot: BotState, ship: ShipState, islands: readonly Isl
   }
   let route = bot.route;
   if (!route || route.points.length === 0 || route.ageSeconds > p.routeReplanSeconds + (ship.id % 4) * 0.25 /* spread the bots' planning over different ticks (M3 step 6e) */ || Math.hypot(route.goalX - goal.x, route.goalY - goal.y) > p.routeGoalMoveM) {
-    const points = findRoute(g, ship, goal);
+    const points = planRoute(islands, ship, goal);
     if (!points) {
       delete bot.route;
       return direct;
