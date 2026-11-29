@@ -38,13 +38,41 @@ export function insideRow(xs: readonly number[], x: number): boolean {
   return n % 2 === 1;
 }
 
-/** What grows at a spot, by the deepest picture layer it lies in (index into the layers, -1 = sand or water). */
-export type Detail = 'tree' | 'bush' | 'grass' | 'rock' | null;
+/**
+ * What grows at a spot, by the deepest picture layer it lies in (index into the layers, -1 = sand or water).
+ * Your wish of 29 Nov (the islands looked alike): coconut palms by the shore, and in the dry parts of the map cactus,
+ * bay cedar (grey-green scrub) and lignum vitae (dark, with blue flowers); on the high hills rock and peaks.
+ */
+export type Detail = 'tree' | 'bush' | 'grass' | 'rock' | 'palm' | 'cactus' | 'baycedar' | 'lignum' | 'peak' | null;
 
-/** Chances per layer: grass, trees, hills. */
-export function detailAt(layer: number, roll: number): Detail {
-  if (layer === 0) return roll < 0.1 ? 'bush' : roll < 0.3 ? 'grass' : null;
-  if (layer === 1) return roll < 0.55 ? 'tree' : roll < 0.65 ? 'bush' : null;
-  if (layer >= 2) return roll < 0.45 ? 'tree' : roll < 0.52 ? 'rock' : null;
+/** How dry this part of the map is, 0 (wet) to 1 (dry): one value for every square of DRY_CELL_M, so a coast has one character. */
+export const DRY_CELL_M = 1400;
+export function dryness(x: number, y: number): number {
+  return hash01(Math.floor(x / DRY_CELL_M), Math.floor(y / DRY_CELL_M), 77);
+}
+
+type Segments = readonly (readonly [Detail, number])[];
+
+function pick(segments: Segments, roll: number): Detail {
+  let edge = 0;
+  for (const [kind, width] of segments) {
+    edge += width;
+    if (roll < edge) return kind;
+  }
   return null;
+}
+
+/** Chances per layer (grass, trees, hills); `dry` in [0, 1] (see `dryness`). The widths are shares of the roll, in order. */
+export function detailAt(layer: number, roll: number, dry = 0.5): Detail {
+  const cactus = dry > 0.55 ? 0.07 * dry : 0;
+  if (layer === 0) return pick([['palm', 0.09], ['cactus', cactus], ['baycedar', 0.06 * dry], ['bush', 0.08], ['grass', 0.2]], roll);
+  if (layer === 1) return pick([['lignum', 0.06 * dry], ['baycedar', 0.07 * dry], ['palm', 0.03], ['tree', 0.4], ['bush', 0.1]], roll);
+  if (layer >= 2) return pick([['peak', 0.03], ['lignum', 0.03 * dry], ['tree', 0.36], ['rock', 0.08]], roll);
+  return null;
+}
+
+/** Is a cliff drawn here on the shore? One square of CLIFF_CELL_M is cliffy or not (about one in four), so the cliffs come in stretches. */
+export const CLIFF_CELL_M = 260;
+export function cliffAt(x: number, y: number): boolean {
+  return hash01(Math.floor(x / CLIFF_CELL_M), Math.floor(y / CLIFF_CELL_M), 91) < 0.24;
 }

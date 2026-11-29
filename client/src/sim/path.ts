@@ -164,16 +164,30 @@ export function landClearM(g: WaterGrid, x: number, y: number): number {
   return Math.max(0, (g.landDist[r * g.cols + c]! / 1.0824 - 1.5) * g.cellM);
 }
 
-const grids = new WeakMap<readonly Island[], WaterGrid>();
+const grids = new WeakMap<readonly Island[], Map<number, WaterGrid>>();
 
-/** The bots' grid for this set of islands, made the first time it is asked for. */
-export function waterGridFor(islands: readonly Island[]): WaterGrid {
-  let grid = grids.get(islands);
+/**
+ * The bots' grid for this set of islands, made the first time it is asked for.
+ * M3b 3e: `clearanceM` is the room a route keeps to the shore; a frigate (hull reach 43 m) needs more than a
+ * sloop (19 m): with the same 16 m for all, frigates ran aground 49 times an hour on routes along coasts.
+ */
+export function waterGridFor(islands: readonly Island[], clearanceM = GRID_CLEARANCE_M): WaterGrid {
+  let byClearance = grids.get(islands);
+  if (!byClearance) {
+    byClearance = new Map();
+    grids.set(islands, byClearance);
+  }
+  let grid = byClearance.get(clearanceM);
   if (!grid) {
-    grid = buildWaterGrid(islands);
-    grids.set(islands, grid);
+    grid = buildWaterGrid(islands, GRID_CELL_M, clearanceM);
+    byClearance.set(clearanceM, grid);
   }
   return grid;
+}
+
+/** The room to the shore a route keeps for a hull of this size: its reach (half the diagonal), in steps of 5 m, never under the default. */
+export function routeClearanceM(length: number, beam: number): number {
+  return Math.max(GRID_CLEARANCE_M, Math.round(Math.hypot(length, beam) / 2 / 5) * 5);
 }
 
 function cellOf(g: WaterGrid, x: number, y: number): { c: number; r: number } {
@@ -471,8 +485,13 @@ export function coarseGridFor(islands: readonly Island[]): WaterGrid {
  * found no way at all (the bot then steered straight at its goal).
  */
 /** `skipM`: the first and last metres of a leg not checked (a ship may lie close to a shore; bots.json routeSkipM). */
-export function planRoute(islands: readonly Island[], from: Point, to: Point, skipM = 20): Point[] | null {
-  const fine = waterGridFor(islands);
+export function planRoute(islands: readonly Island[], from: Point, to: Point, skipM = 20, clearanceM = GRID_CLEARANCE_M): Point[] | null {
+  const way = planRouteOn(waterGridFor(islands, clearanceM), islands, from, to, skipM);
+  // A big ship that finds no way with its room to the shore (a narrow channel) tries the default room.
+  return way ?? (clearanceM > GRID_CLEARANCE_M ? planRouteOn(waterGridFor(islands), islands, from, to, skipM) : null);
+}
+
+function planRouteOn(fine: WaterGrid, islands: readonly Island[], from: Point, to: Point, skipM: number): Point[] | null {
   if (Math.hypot(to.x - from.x, to.y - from.y) > COARSE_FROM_M) {
     const coarse = coarseFor(islands);
     const onSea = (cell: number): boolean => coarse.piece[cell] === coarse.sea;

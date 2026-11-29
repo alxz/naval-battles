@@ -292,26 +292,36 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell):
     houses = []
     spots = []
     step = 13
-    for gy in range(-radius, radius + 1, step):
-        for gx in range(-radius, radius + 1, step):
-            x = cx + gx + rng.uniform(-3, 3)
-            y = cy + gy + rng.uniform(-3, 3)
-            dd = math.hypot(x - cx, y - cy)
-            if dd <= radius:
-                spots.append((dd + rng.uniform(0, 25), x, y))
+    # M3b 3e (your test 29 Nov: the port buildings are a blob of cubes inland): the houses hug the shore, in rows along
+    # the harbour: the best spots are near the town's shore point and near the water.
+    reach = int(radius * 1.5)
+    for gy in range(-reach, reach + 1, step):
+        for gx in range(-reach, reach + 1, step):
+            x = sx + gx + rng.uniform(-3, 3)
+            y = sy + gy + rng.uniform(-3, 3)
+            dd = math.hypot(x - sx, y - sy)
+            if dd > reach or not land_at(x, y):
+                continue
+            inland = dist_sea[int((y - wy0) / cell), int((x - wx0) / cell)] * cell
+            spots.append((0.6 * dd + 1.1 * inland + rng.uniform(0, 20), x, y))
     spots.sort()
     church = size != "small"
     for _, x, y in spots:
         if len(houses) >= most:
             break
-        w, h = (12, 18) if church else (int(rng.integers(6, 12)), int(rng.integers(6, 11)))
+        is_church = church and len(houses) >= 3  # the church stands a little back from the shore
+        w, h = (12, 18) if is_church else (int(rng.integers(6, 12)), int(rng.integers(6, 11)))
         corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
         if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
             continue
         if any(abs(x - hx) * 2 < w + hw + 4 and abs(y - hy) * 2 < h + hh + 4 for hx, hy, hw, hh, _, _ in houses):
             continue
-        houses.append((x, y, w, h, "church" if church else "house", int(rng.integers(0, 4))))
-        church = False
+        houses.append((x, y, w, h, "church" if is_church else "house", int(rng.integers(0, 4))))
+        if is_church:
+            church = False
+    if houses:  # the town square: the middle of the houses
+        cx = sum(h[0] for h in houses) / len(houses)
+        cy = sum(h[1] for h in houses) / len(houses)
     # the pier: from the shore 24 m out towards the anchorage, while there is water under it
     pier_len = 24
     px0, py0 = sx - dx * 3, sy - dy * 3

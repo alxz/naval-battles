@@ -1,6 +1,6 @@
 // M3 step 6c: the water grid and the way round the land (sim/path.ts).
 import { describe, expect, it } from 'vitest';
-import { buildWaterGrid, coarseGridFor, COARSE_FROM_M, findRoute, isOpenAt, lineIsOpen, planRoute, waterGridFor, waterPieces } from './path';
+import { buildWaterGrid, coarseGridFor, COARSE_FROM_M, findRoute, isOpenAt, lineIsOpen, planRoute, routeClearanceM, waterGridFor, waterPieces } from './path';
 import { touchesLand } from './land';
 import { SHIP_CLASSES } from './data';
 import type { Island } from './types';
@@ -133,5 +133,28 @@ describe('planRoute from a harbour (review 28 Nov: the coarse way starts on the 
     expect(route).not.toBeNull();
     const last = route![route!.length - 1]!;
     expect(Math.hypot(last.x, last.y)).toBeLessThan(45);
+  });
+});
+
+describe('room to the shore by ship size (M3b 3e)', () => {
+  it('a hull keeps its reach (half the diagonal, steps of 5 m) and never less than the default 16 m', () => {
+    expect(routeClearanceM(36, 12)).toBe(20); // sloop, reach 19
+    expect(routeClearanceM(84, 21.6)).toBe(45); // frigate, reach 43
+    expect(routeClearanceM(10, 4)).toBe(16);
+  });
+
+  it('every room has its own grid, made once', () => {
+    expect(waterGridFor(sea, 45)).toBe(waterGridFor(sea, 45));
+    expect(waterGridFor(sea, 45)).not.toBe(waterGridFor(sea));
+  });
+
+  it('a big ship plans a way with more room to the wall than a small one', () => {
+    const from = { x: -300, y: 250 };
+    const to = { x: 300, y: 250 };
+    const small = planRoute(sea, from, to, 20, 16)!;
+    const big = planRoute(sea, from, to, 20, 45)!;
+    const nearest = (way: { x: number; y: number }[]): number => Math.min(...way.map((p) => Math.hypot(Math.max(0, Math.abs(p.x) - 20), Math.max(0, p.y - 200))));
+    expect(nearest(big)).toBeGreaterThanOrEqual(nearest(small));
+    expect(nearest(big)).toBeGreaterThanOrEqual(40);
   });
 });

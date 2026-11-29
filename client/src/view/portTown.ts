@@ -74,3 +74,105 @@ export function barrelAngle(gun: { x: number; y: number }, anchorage: { x: numbe
 export function ownerFlag(owner: string | undefined): Nation | null {
   return NATIONS.find((n) => n === owner) ?? null;
 }
+
+// ---- M3b 3e (your test 29 Nov: the ports looked unconvincing): the pure helpers of the richer port picture ----
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+/** A point of a local frame: u forward (along `angleRad`), v to the right of it, round `origin`. */
+export function local(origin: Pt, angleRad: number, u: number, v: number): Pt {
+  const c = Math.cos(angleRad);
+  const s = Math.sin(angleRad);
+  return { x: origin.x + u * c - v * s, y: origin.y + u * s + v * c };
+}
+
+/** The other piers of a town, side by side with the first (16 m apart, shorter): 2 more for a large town, 1 for a medium one, none for a small one. */
+export function sidePiers(pier: readonly number[], size: string): number[][] {
+  const [x0, y0, x1, y1] = pier;
+  if (x0 === undefined || y0 === undefined || x1 === undefined || y1 === undefined) return [];
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  if (length < 1) return [];
+  const nx = -(y1 - y0) / length; // across the pier
+  const ny = (x1 - x0) / length;
+  const count = size === 'large' ? 2 : size === 'medium' ? 1 : 0;
+  const out: number[][] = [];
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const shorter = i === 0 ? 0.8 : 0.62;
+    const off = 16 * side;
+    out.push([x0 + nx * off, y0 + ny * off, x0 + nx * off + ((x1 - x0) * shorter), y0 + ny * off + ((y1 - y0) * shorter)]);
+  }
+  return out;
+}
+
+export interface Boat {
+  x: number;
+  y: number;
+  angleRad: number;
+  kind: 'fishing' | 'ship';
+}
+
+/** Boats lying along the piers: fishing boats by every pier, a sailing ship at the end of the long ones in a large town. A fixed pattern, no dice. */
+export function boatsAt(pier: readonly number[], size: string): Boat[] {
+  const piers = [pier, ...sidePiers(pier, size)];
+  const out: Boat[] = [];
+  piers.forEach((p, i) => {
+    const [x0, y0, x1, y1] = p;
+    if (x0 === undefined || y0 === undefined || x1 === undefined || y1 === undefined) return;
+    const length = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const ux = (x1 - x0) / length;
+    const uy = (y1 - y0) / length;
+    const nx = -uy;
+    const ny = ux;
+    const angle = Math.atan2(uy, ux);
+    out.push({ x: x0 + ux * length * 0.55 + nx * 7, y: y0 + uy * length * 0.55 + ny * 7, angleRad: angle + 0.15 * (i - 1), kind: 'fishing' });
+    if (size !== 'small' && i !== 1) out.push({ x: x1 + ux * 12, y: y1 + uy * 12, angleRad: angle + Math.PI / 2 + 0.1 * i, kind: size === 'large' && i === 0 ? 'ship' : 'fishing' });
+    if (size === 'large' && i === 2) out.push({ x: x1 + ux * 16 + nx * 4, y: y1 + uy * 16 + ny * 4, angleRad: angle + Math.PI / 2, kind: 'ship' });
+  });
+  return out;
+}
+
+/** A star fort's outline (bastions at the tips), `tips` points, starting at `rotationRad`. */
+export function starPoints(centre: Pt, outer: number, inner: number, tips: number, rotationRad: number): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < tips * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = rotationRad + (i * Math.PI) / tips;
+    out.push({ x: centre.x + Math.cos(a) * r, y: centre.y + Math.sin(a) * r });
+  }
+  return out;
+}
+
+/** Where a fort stands: the big ports (large towns) get one, at the first shore gun; null for the others. */
+export function fortSite(guns: readonly Pt[], size: string): Pt | null {
+  return size === 'large' && guns[0] ? guns[0] : null;
+}
+
+/** Where a watch tower stands: a large town at its second gun, a medium one at its first; null for a small one or when the port has too few guns. */
+export function towerSite(guns: readonly Pt[], size: string): Pt | null {
+  if (size === 'large') return guns[1] ?? null;
+  if (size === 'medium') return guns[0] ?? null;
+  return null;
+}
+
+/** How many gulls fly over a town. */
+export function gullCount(size: string): number {
+  return size === 'large' ? 7 : size === 'medium' ? 5 : 3;
+}
+
+/**
+ * A gull's place at a time: a slow loop round the harbour with a wobble, each bird with its own size of loop, speed and
+ * start (`k`, `n` = its number and the flock's size). Pure of the clock, so it is testable.
+ */
+export function gullAt(centre: Pt, k: number, n: number, seconds: number): { x: number; y: number; flap: boolean } {
+  const phase = (k / n) * Math.PI * 2;
+  const radius = 40 + 18 * ((k * 5) % 4);
+  const speed = 0.16 + 0.03 * (k % 3);
+  const dir = k % 2 === 0 ? 1 : -1;
+  const a = phase + dir * speed * seconds;
+  const wobble = 1 + 0.25 * Math.sin(seconds * 0.7 + k);
+  return { x: centre.x + Math.cos(a) * radius * wobble, y: centre.y + Math.sin(a) * radius * 0.6 * wobble, flap: Math.floor(seconds * 4 + k) % 2 === 0 };
+}

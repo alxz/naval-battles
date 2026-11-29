@@ -309,6 +309,26 @@
  ],
  "detail": [
   {
+   "name": "Santo Domingo harbour",
+   "cut": true,
+   "ellipsePx": [
+    1274,
+    589,
+    14,
+    9
+   ]
+  },
+  {
+   "name": "San Juan harbour",
+   "cut": true,
+   "ellipsePx": [
+    1405,
+    586,
+    13,
+    8
+   ]
+  },
+  {
    "name": "Kingston harbour",
    "cut": true,
    "ellipsePx": [
@@ -426,10 +446,12 @@
    "name": "Santiago",
    "owner": "spain",
    "px": [
-    980,
-    496
+    938,
+    484
    ],
-   "town": "medium"
+   "town": "medium",
+   "anchorClearM": 90,
+   "towM": 330
   },
   {
    "name": "Tortuga",

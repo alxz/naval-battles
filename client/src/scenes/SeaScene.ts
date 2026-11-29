@@ -23,6 +23,7 @@ import { PerfMeter } from '../view/perfMeter';
 import type { Nation } from '../view/flags';
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
+import { sailPedal } from '../view/sailPedal';
 import { bearingDegToHeadingRad, headingRadToBearingDeg } from '../sim/angles';
 import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES, WORLD } from '../sim/data';
 import { touchesLand } from '../sim/land';
@@ -142,6 +143,8 @@ export class SeaScene extends Phaser.Scene {
   private hud!: Hud;
   private banner!: Banner;
   private arenaResults!: ArenaResults;
+  private sailHeld = 0; // seconds a sail key has been held (gas pedal)
+  private sailHeldLevel: number | null = null;
   private pauseMenu!: PauseMenu; // M3 step 7c: ESC
   private paused = false;
   private ended = false; // M3 step 7c: a battle stopped with END GAME stays still under its banner
@@ -508,7 +511,7 @@ export class SeaScene extends Phaser.Scene {
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false);
     this.islands.update(s, cam);
-    this.portTowns.update(s);
+    this.portTowns.update(s, this.sim.world.tick / 30);
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.
@@ -630,7 +633,7 @@ export class SeaScene extends Phaser.Scene {
     // A wreck never makes a panel see-through: only ships that float count.
     const shipsOnScreen = poses.flatMap((p, i) => (this.sim.world.ships[i]?.sunk || !(known[i]?.shown ?? true) ? [] : [{ x: p.x * s - cam.scrollX, y: p.y * s - cam.scrollY }]));
     const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW, halfH };
-    this.minimap.update(v.minimap, this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []));
+    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,
@@ -837,6 +840,18 @@ export class SeaScene extends Phaser.Scene {
     const less = Phaser.Input.Keyboard.JustDown(this.keys.S) || Phaser.Input.Keyboard.JustDown(this.cursors.down);
     if (more) this.changeSails(1);
     if (less) this.changeSails(-1);
+    // Gas pedal: held longer than a tap, the sails go on changing (keys W / S / arrows and the + / - buttons).
+    const moreDown = this.keys.W.isDown || this.cursors.up.isDown || (this.touch?.sailsMoreHeld ?? false);
+    const lessDown = this.keys.S.isDown || this.cursors.down.isDown || (this.touch?.sailsLessHeld ?? false);
+    const pedalDir = moreDown === lessDown ? 0 : moreDown ? 1 : -1;
+    const me = this.ship(PLAYER_ID);
+    if (me && !me.sunk) {
+      const level = this.sailHeldLevel ?? me.sailLevel;
+      const r = sailPedal(this.sailHeld, pedalDir, level, seconds, viewJson.sailHoldDelaySeconds, viewJson.sailHoldPerSecond);
+      this.sailHeld = r.held;
+      this.sailHeldLevel = r.level; // ramping: our own level (the ship answers a step later); else read it from the ship
+      if (r.level !== null) this.sim.queueCommand({ type: 'setSails', shipId: PLAYER_ID, value: r.level });
+    }
 
     // Guns: Q fires the port (left) broadside, E the starboard (right) one;
     // + / - (or R / F, or the gun icons) raise and lower the guns.

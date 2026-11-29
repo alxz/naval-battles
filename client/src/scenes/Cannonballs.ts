@@ -8,12 +8,12 @@ import type { Ball, SimEvent, WindNow } from '../sim/types';
 const HEIGHT_SCALE = artJson.heightScale;
 
 const SPLASH_SECONDS = 0.7;
-const FLASH_SECONDS = 0.15;
+const FLASH_SECONDS = 0.28; // M3b 3e (your test 29 Nov: no flashes, only smoke): longer, bigger, additive and above the smoke
 
 const SMOKE_SECONDS = 7; // M3 step 8: black powder: thick white smoke that hangs (was 3.6 s)
 const SMOKE_PUFFS = 3; // per gun (was 2)
 const SMOKE_GROW = 3.5; // it spreads to 4.5 times its first size (was 3)
-const MUZZLE_SECONDS = 0.16; // the tongue of fire out of the gun port
+const MUZZLE_SECONDS = 0.3; // the tongue of fire out of the gun port
 const SMOKE_DRIFT = 8; // m/s at full wind strength
 const SMOKE_BLAST = 3; // m/s: the puff first leaves the gun port outward
 const SMOKE_OUT = 4; // metres outside the hull where it starts
@@ -67,8 +67,8 @@ export class Cannonballs {
         const heading = headingOf(e.shipId);
         const out = heading === undefined ? downwind : sideAngleRad(heading, e.side);
         // M3 step 8: a flash in the gun port and a tongue of fire out of it.
-        this.addFading('flash', e.x, e.y, s, FLASH_SECONDS, 1.2);
-        this.addFading('muzzle', e.x + Math.cos(out) * 4, e.y + Math.sin(out) * 4, s, MUZZLE_SECONDS, 0.6, { rotation: out });
+        this.addFading('flash', e.x, e.y, s, FLASH_SECONDS, 0.6);
+        this.addFading('muzzle', e.x + Math.cos(out) * 6, e.y + Math.sin(out) * 6, s, MUZZLE_SECONDS, 0.25, { rotation: out });
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const jitter = (Math.random() - 0.5) * 0.8;
           const speed = drift * (0.7 + Math.random() * 0.6);
@@ -91,7 +91,7 @@ export class Cannonballs {
       }
       if (e.type === 'shoreFired') {
         // A shore gun: a bigger flash and smoke that the wind takes.
-        this.addFading('flash', e.x, e.y, s, FLASH_SECONDS * 1.5, 2);
+        this.addFading('flash', e.x, e.y, s, FLASH_SECONDS * 1.5, 1.2);
         for (let i = 0; i < 3; i++) {
           const jitter = (Math.random() - 0.5) * 0.8;
           const speed = drift * (0.7 + Math.random() * 0.6);
@@ -177,7 +177,8 @@ export class Cannonballs {
     more: { vx?: number; vy?: number; alpha?: number; delay?: number; rotation?: number } = {},
   ): void {
     const delay = more.delay ?? 0;
-    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
+    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : key === 'flash' || key === 'muzzle' ? 4 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
+    if (key === 'flash' || key === 'muzzle') image.setBlendMode(Phaser.BlendModes.ADD); // fire adds light to the sea
     this.fading.push({ image, x, y, vx: more.vx ?? 0, vy: more.vy ?? 0, age: -delay, life, grow, alpha: more.alpha ?? 1 });
   }
 
@@ -229,18 +230,23 @@ export class Cannonballs {
     g.fillRect(1, 1, 2, 2);
     g.generateTexture('canvas', 8, 8);
     g.clear();
-    g.fillStyle(0xfff1a8, 1);
-    g.fillCircle(3, 3, 3);
-    g.generateTexture('flash', 7, 7);
+    // The flash: a glow (orange edge, yellow, white heart), 19 px.
+    g.fillStyle(0xff8a1f, 0.55);
+    g.fillCircle(9, 9, 9);
+    g.fillStyle(0xffc23a, 0.8);
+    g.fillCircle(9, 9, 6);
+    g.fillStyle(0xfff6c8, 1);
+    g.fillCircle(9, 9, 3);
+    g.generateTexture('flash', 19, 19);
     g.clear();
-    // M3 step 8: the tongue of fire out of a gun port (points east; turned to the side that fired).
-    g.fillStyle(0xff7a1a, 1);
-    g.fillTriangle(0, 1, 0, 6, 10, 3.5);
-    g.fillStyle(0xffd34a, 1);
-    g.fillTriangle(0, 2, 0, 5, 7, 3.5);
+    // M3 step 8: the tongue of fire out of a gun port (points east; turned to the side that fired), 22 x 11.
+    g.fillStyle(0xff6a10, 1);
+    g.fillTriangle(0, 1, 0, 10, 22, 5.5);
+    g.fillStyle(0xffc030, 1);
+    g.fillTriangle(0, 2.5, 0, 8.5, 16, 5.5);
     g.fillStyle(0xfffbe0, 1);
-    g.fillRect(0, 3, 3, 1);
-    g.generateTexture('muzzle', 11, 7);
+    g.fillTriangle(0, 4, 0, 7, 8, 5.5);
+    g.generateTexture('muzzle', 22, 11);
     g.clear();
     // Gun smoke: a soft grey puff (a darker edge, a lighter middle).
     g.fillStyle(0xbfc3c7, 1);

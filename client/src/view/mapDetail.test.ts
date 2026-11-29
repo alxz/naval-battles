@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crossings, detailAt, hash01, insideRow } from './mapDetail';
+import { cliffAt, crossings, detailAt, dryness, hash01, insideRow } from './mapDetail';
 
 describe('map details (M3b, review 28 Nov)', () => {
   it('the hash is repeatable and spread over [0, 1)', () => {
@@ -28,7 +28,42 @@ describe('map details (M3b, review 28 Nov)', () => {
   it('woods have trees, sand and water nothing', () => {
     expect(detailAt(1, 0.1)).toBe('tree');
     expect(detailAt(-1, 0.1)).toBeNull();
-    expect(detailAt(0, 0.05)).toBe('bush');
-    expect(detailAt(2, 0.5)).toBe('rock');
+    expect(detailAt(0, 0.05)).toBe('palm'); // a coconut palm by the shore
+    expect(detailAt(2, 0.45)).toBe('rock');
+  });
+
+  const kinds = (layer: number, dry: number): Set<string | null> => {
+    const out = new Set<string | null>();
+    for (let i = 0; i < 1000; i++) out.add(detailAt(layer, i / 1000, dry));
+    return out;
+  };
+  it('cactus grows only in the dry parts; wet parts have none', () => {
+    expect(kinds(0, 0.9).has('cactus')).toBe(true);
+    expect(kinds(0, 0.3).has('cactus')).toBe(false);
+    expect(kinds(1, 0.9).has('lignum')).toBe(true);
+    expect(kinds(1, 0.9).has('baycedar')).toBe(true);
+  });
+  it('palms stand by the shore and among the trees, peaks only on the hills', () => {
+    expect(kinds(0, 0.5).has('palm')).toBe(true);
+    expect(kinds(1, 0.5).has('palm')).toBe(true);
+    expect(kinds(2, 0.5).has('peak')).toBe(true);
+    expect(kinds(1, 0.5).has('peak')).toBe(false);
+    expect(kinds(-1, 0.9).size).toBe(1); // sand and water: nothing
+  });
+  it('one kind does not take over: palms and the rare kinds stay a minority', () => {
+    const count = (layer: number, kind: string): number => Array.from({ length: 1000 }, (_, i) => detailAt(layer, i / 1000, 0.9)).filter((k) => k === kind).length;
+    expect(count(0, 'palm')).toBeLessThan(120);
+    expect(count(0, 'cactus')).toBeLessThan(80);
+    expect(count(1, 'lignum')).toBeLessThan(70);
+    expect(count(2, 'peak')).toBeLessThan(40);
+  });
+  it('dryness and cliffs are repeatable, in [0, 1), and cliffs are a minority in stretches', () => {
+    expect(dryness(100, 200)).toBe(dryness(100, 200));
+    expect(dryness(100, 200)).toBe(dryness(150, 250)); // the same square
+    let cliffs = 0;
+    for (let i = 0; i < 400; i++) if (cliffAt(i * 260 + 5, 7)) cliffs++;
+    expect(cliffs).toBeGreaterThan(40);
+    expect(cliffs).toBeLessThan(160);
+    expect(cliffAt(5, 5)).toBe(cliffAt(100, 200));
   });
 });

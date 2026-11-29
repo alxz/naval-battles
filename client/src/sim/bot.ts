@@ -29,7 +29,7 @@ import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
-import { landClearM, lineIsOpen, planRoute, waterGridFor } from './path';
+import { landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
 import type { AmmoType, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
 
@@ -514,14 +514,16 @@ export function shapeRudder(raw: number, current: number, p: BotParams = BOTS): 
 export function headingVia(bot: BotState, ship: ShipState, islands: readonly Island[], goal: Point, p: BotParams = BOTS): number {
   const direct = Math.atan2(goal.y - ship.y, goal.x - ship.x);
   if (islands.length === 0) return direct;
-  const g = waterGridFor(islands);
+  const hull = SHIP_CLASSES[ship.shipClass];
+  const clr = hull ? routeClearanceM(hull.length, hull.beam) : undefined;
+  const g = waterGridFor(islands, clr);
   if (lineIsOpen(g, ship, goal, p.routeSkipM)) {
     delete bot.route;
     return direct;
   }
   let route = bot.route;
   if (!route || route.points.length === 0 || route.ageSeconds > p.routeReplanSeconds + (ship.id % 4) * 0.25 /* spread the bots' planning over different ticks (M3 step 6e) */ || Math.hypot(route.goalX - goal.x, route.goalY - goal.y) > p.routeGoalMoveM) {
-    const points = planRoute(islands, ship, goal, p.routeSkipM);
+    const points = planRoute(islands, ship, goal, p.routeSkipM, clr);
     if (!points) {
       delete bot.route;
       return direct;
@@ -1297,7 +1299,11 @@ function sailToPort(
   bot.mode = 'port';
   bot.side = null;
   const course = portCourse(world, bot, ship, params, islands, port, p);
-  let steer = steerWithTacks(course.goal, params, world.wind, bot, p);
+  // M3b 3d: where the harbour boats tow the ship it needs no tacks: it heads straight for the anchorage
+  // (a bot beating in irons inside the safe water never reached the dock range).
+  const towed = inHarbour(ship.x, ship.y, portsCached(islands));
+  let steer = towed ? course.goal : steerWithTacks(course.goal, params, world.wind, bot, p);
+  if (towed) bot.tack = 0;
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
   const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p), world.wind);
@@ -1345,7 +1351,8 @@ function portCourse(
     goal: upInlet ? Math.atan2(way.y - ship.y, way.x - ship.x) : headingVia(bot, ship, islands, way, p),
     // Close to the anchorage, or on the way up an inlet: the way itself keeps clear of the land.
     nearPort: port.distance < 2 * dock || upInlet,
-    sails: port.distance < dock * 0.5 ? 0 : port.distance < 3 * dock ? p.minSails : 1,
+    // Beating (on a tack) needs the sail it has: a bot that cut to minSails near the port hung in irons.
+    sails: port.distance < dock * 0.9 ? 0 : port.distance < 3 * dock && bot.tack === 0 ? p.minSails : 1,
   };
 }
 
