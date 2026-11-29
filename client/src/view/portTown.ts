@@ -16,6 +16,8 @@ export interface TownData {
   houses: (number | string)[][];
   /** M3b 3f: a walled fort (large ports): its middle, half its side, the wall that faces the sea. */
   fort?: Fort;
+  /** M3b 3g: the watch tower of a large or medium town, 16 m inland of a shore gun (not on it). */
+  tower?: { x: number; y: number };
   /** M3b 3f: a fishing village on an island (no flag of its own, no guns, no gulls). */
   village?: boolean;
 }
@@ -178,13 +180,6 @@ export function hallIndex(houses: readonly House[], square: Pt, size: string): n
     }
   });
   return best;
-}
-
-/** Where a watch tower stands: a large town at its second gun, a medium one at its first; null for a small one or when the port has too few guns. */
-export function towerSite(guns: readonly Pt[], size: string): Pt | null {
-  if (size === 'large') return guns[1] ?? null;
-  if (size === 'medium') return guns[0] ?? null;
-  return null;
 }
 
 /** How many gulls fly over a town. */

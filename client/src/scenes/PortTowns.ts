@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
 import { PORTS } from '../sim/port';
 import { hash01 } from '../view/mapDetail';
-import { barrelAngle, boatsAt, gullAt, gullCount, hallIndex, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, towerSite, townBox, wallHeightM } from '../view/portTown';
+import { barrelAngle, boatsAt, gullAt, gullCount, hallIndex, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
 
 // M3b (review 28 Nov): the port towns of the Caribbean map, drawn once into one picture per town (the same
@@ -152,8 +152,13 @@ export class PortTowns {
       const base = h.y + h.h / 2;
       const wall = isHall ? 0xe3d8bd : village ? 0xd7c49a : plasterOf(h);
       const roof = isHall ? 0x8a3f2a : village ? 0xc9a45a : (ROOFS[h.roof] ?? 0xa4532f);
-      g.fillStyle(0x000000, 0.28).fillEllipse(X(h.x + 1.5), Y(base + 0.3), (h.w + 3) * PX, 2.2 * PX); // shadow on the ground
+      const ox = Math.min(4.5, 1.5 + h.h * 0.3); // the depth of the house seen slantwise: its east wall shows
+      const oy = -ox * 0.55;
+      g.fillStyle(0x000000, 0.3).fillEllipse(X(h.x + 2.5 + ox / 2), Y(base + oy * 0.3 + 0.6), (h.w + ox + 5) * PX, 3 * PX); // shadow on the ground
       rect(x0, base - H, h.w, H, wall);
+      poly([P(x0 + h.w, base - H), P(x0 + h.w + ox, base - H + oy), P(x0 + h.w + ox, base + oy), P(x0 + h.w, base)], wall); // the east wall
+      poly([P(x0 + h.w, base - H), P(x0 + h.w + ox, base - H + oy), P(x0 + h.w + ox, base + oy), P(x0 + h.w, base)], 0x000000, 0.24);
+      poly([P(x0 + h.w + ox, base + oy), P(x0 + h.w + ox, base + oy - 0.9), P(x0 + h.w, base - 0.9), P(x0 + h.w, base)], 0x6a604e); // its foot
       rect(x0, base - 0.9, h.w, 0.9, 0x8a7f6a); // the foot of the wall
       rect(x0 + h.w * 0.8, base - H, h.w * 0.2, H, 0x000000, 0.1); // the shaded side
       const door = x0 + h.w / 2;
@@ -172,11 +177,14 @@ export class PortTowns {
       const rise = Math.min(5.5, 1.8 + Math.min(h.w, h.h) * 0.38);
       const top = base - H;
       if (h.w >= h.h * 0.9) {
-        poly([P(x0 - 0.8, top), P(x0 + h.w + 0.8, top), P(x0 + h.w - 1.2, top - rise), P(x0 + 1.2, top - rise)], roof); // the front slope
-        poly([P(x0 - 0.8, top), P(x0 + 1.2, top - rise), P(x0 + 1.2, top)], roof, 1);
-        g.fillStyle(0x000000, 0.18).fillPoints([P(x0 + h.w + 0.8, top), P(x0 + h.w - 1.2, top - rise), P(x0 + h.w - 1.2, top)].map(V), true);
-        rect(x0 + 1.2, top - rise - 0.3, h.w - 2.4, 0.6, 0x3a2418); // the ridge
-        for (let k = 1; k < rise / 1.1; k++) rect(x0 - 0.8 + k * 0.15, top - k * 1.1, h.w + 1.6 - k * 0.3, 0.2, 0x000000, 0.16); // tile courses
+        const rx = ox / 2;
+        const ry = oy / 2;
+        poly([P(x0 - 0.8, top), P(x0 + h.w + 0.8, top), P(x0 + h.w - 1.2 + rx, top - rise + ry), P(x0 + 1.2 + rx, top - rise + ry)], roof); // the front slope
+        poly([P(x0 + h.w + 0.8, top), P(x0 + h.w + 0.8 + ox, top + oy), P(x0 + h.w - 1.2 + rx, top - rise + ry)], roof); // the east slope, in shade
+        poly([P(x0 + h.w + 0.8, top), P(x0 + h.w + 0.8 + ox, top + oy), P(x0 + h.w - 1.2 + rx, top - rise + ry)], 0x000000, 0.28);
+        poly([P(x0 - 0.8, top), P(x0 + 1.2 + rx, top - rise + ry), P(x0 + 1.2 + rx, top - rise + ry + 0.5)], 0xffffff, 0.12); // a lit edge on the west hip
+        rect(x0 + 1.2 + rx, top - rise + ry - 0.3, h.w - 2.4, 0.6, 0x3a2418); // the ridge
+        for (let k = 1; k < rise / 1.1; k++) rect(x0 - 0.8 + k * 0.15 + rx * (k / rise), top - k * 1.1 + ry * (k / rise), h.w + 1.6 - k * 0.3, 0.2, 0x000000, 0.16); // tile courses
         rect(x0 - 0.8, top - 0.5, h.w + 1.6, 0.7, 0x3a2418, 0.55); // the eaves in shade
       } else {
         poly([P(x0, top), P(x0 + h.w, top), P(x0 + h.w / 2, top - h.w * 0.62)], wall); // the gable end
@@ -205,8 +213,14 @@ export class PortTowns {
       const base = h.y + h.h / 2;
       const naveH = 7;
       const nave = base - 4;
-      g.fillStyle(0x000000, 0.28).fillEllipse(X(h.x + 2), Y(base + 0.3), (h.w + 5) * PX, 2.6 * PX);
+      g.fillStyle(0x000000, 0.3).fillEllipse(X(h.x + 4), Y(base + 0.2), (h.w + 9) * PX, 3.2 * PX);
+      const cox = 4.5;
+      const coy = -2.5;
       rect(x0 + 0.5, nave - naveH, h.w - 1, naveH, 0xf0e8d4);
+      poly([P(x0 + h.w - 0.5, nave - naveH), P(x0 + h.w - 0.5 + cox, nave - naveH + coy), P(x0 + h.w - 0.5 + cox, nave + coy), P(x0 + h.w - 0.5, nave)], 0xf0e8d4);
+      poly([P(x0 + h.w - 0.5, nave - naveH), P(x0 + h.w - 0.5 + cox, nave - naveH + coy), P(x0 + h.w - 0.5 + cox, nave + coy), P(x0 + h.w - 0.5, nave)], 0x000000, 0.22);
+      poly([P(x0 + h.w, nave - naveH), P(x0 + h.w + cox, nave - naveH + coy), P(x0 + h.w - 1.4 + cox / 2, nave - naveH - 6.5 + coy / 2)], ROOFS[1] ?? 0x7f3f2a); // the east slope
+      poly([P(x0 + h.w, nave - naveH), P(x0 + h.w + cox, nave - naveH + coy), P(x0 + h.w - 1.4 + cox / 2, nave - naveH - 6.5 + coy / 2)], 0x000000, 0.28);
       poly([P(x0, nave - naveH), P(x0 + h.w, nave - naveH), P(x0 + h.w - 1.4, nave - naveH - 6.5), P(x0 + 1.4, nave - naveH - 6.5)], ROOFS[1] ?? 0x7f3f2a);
       rect(x0 + 1.4, nave - naveH - 6.8, h.w - 2.8, 0.6, 0x4a2619);
       for (let k = 1; k < 6; k++) rect(x0 + 0.1 + k * 0.2, nave - naveH - k * 1.1, h.w - 0.2 - k * 0.4, 0.2, 0x000000, 0.18);
@@ -214,7 +228,8 @@ export class PortTowns {
       const tw = 6.4;
       const tH = 15;
       rect(h.x - tw / 2, base - tH, tw, tH, TOWER);
-      rect(h.x + tw / 2 - 1.4, base - tH, 1.4, tH, 0x000000, 0.12);
+      poly([P(h.x + tw / 2, base - tH), P(h.x + tw / 2 + 2.2, base - tH - 1.2), P(h.x + tw / 2 + 2.2, base - 1.2), P(h.x + tw / 2, base)], TOWER); // the tower's east wall
+      poly([P(h.x + tw / 2, base - tH), P(h.x + tw / 2 + 2.2, base - tH - 1.2), P(h.x + tw / 2 + 2.2, base - 1.2), P(h.x + tw / 2, base)], 0x000000, 0.25);
       rect(h.x - tw / 2, base - tH, tw, 0.8, 0xffffff, 0.3);
       rect(h.x - 1.1, base - 3.6, 2.2, 3.6, 0x3a2f25); // the door
       poly([P(h.x - 1.1, base - 3.6), P(h.x + 1.1, base - 3.6), P(h.x, base - 4.8)], 0x3a2f25);
@@ -237,6 +252,61 @@ export class PortTowns {
       poly([P(t.x - 4.8, t.y - 14.5), P(t.x + 4.8, t.y - 14.5), P(t.x, t.y - 21)], 0xa4532f);
       poly([P(t.x - 4.8, t.y - 14.5), P(t.x, t.y - 21), P(t.x - 1.4, t.y - 14.5)], 0xc9714a);
       rect(t.x - 0.2, t.y - 24, 0.4, 3.2, 0x3b2b1a);
+    };
+    const drawGun = (gun: { x: number; y: number }, dx: number, dy: number, inFort: boolean): void => {
+      const gx = gun.x;
+      const gy = gun.y - (inFort ? 6 : 0); // on a fort wall it stands on the wall top, 6 m up
+      g.fillStyle(0x000000, 0.28).fillEllipse(X(gx + 2), Y(gy + 2.5), 28 * PX, 6 * PX);
+      if (!inFort) {
+        poly([P(gx - 13, gy + 1), P(gx - 9, gy - 6.5), P(gx + 9, gy - 6.5), P(gx + 13, gy + 1)], 0x8c7850); // the earth bank
+        poly([P(gx - 13, gy + 1), P(gx - 9, gy - 6.5), P(gx - 7, gy - 6.5), P(gx - 10.5, gy + 1)], 0xa28c5e); // lit slope
+        poly([P(gx + 13, gy + 1), P(gx + 9, gy - 6.5), P(gx + 7, gy - 6.5), P(gx + 10.5, gy + 1)], 0x6d5c3a); // shaded slope
+        rect(gx - 9, gy - 7.2, 18, 0.9, 0x5f7d3a); // turf on top
+        for (let k = 0; k < 6; k++) rect(gx - 8 + k * 3, gy - 5.6 + (k % 2) * 1.2, 1.4, 1.4, 0x7a6a45); // fascines
+      }
+      rect(gx - 8, gy - 1.4, 16, 1.6, 0x7a5a38); // the gun platform
+      const bx = gx - dx * 3;
+      const by = gy - 4.2;
+      const mx = gx + dx * 9;
+      const my = by + dy * 4.2 - 0.8; // muzzle: toward the viewer means lower on the screen, a little raised
+      g.lineStyle(3.2 * PX, BARREL, 1).lineBetween(X(bx), Y(by), X(mx), Y(my));
+      g.lineStyle(0.9 * PX, 0x8a8f94, 1).lineBetween(X(bx), Y(by - 0.9), X(mx), Y(my - 0.9));
+      for (const t of [0.25, 0.7]) {
+        const qx = bx + (mx - bx) * t;
+        const qy = by + (my - by) * t;
+        rect(qx - 0.4, qy - 1.7, 0.8, 3.4, 0xb08040); // bronze bands
+      }
+      circle(mx, my, 1.4, 0x0b0b0b); // the muzzle
+      poly([P(gx - 5, gy - 3.4), P(gx + 3.5, gy - 3.4), P(gx + 4.5, gy - 0.6), P(gx - 4.5, gy - 0.6)], 0x6b4a2a); // the carriage
+      for (const wx of [-2.6, 2.6]) {
+        circle(gx + wx, gy - 1.1, 1.8, 0x2b1d10);
+        circle(gx + wx, gy - 1.1, 0.7, 0x8a6a3c); // wheels
+      }
+      const coats = [0xc0392b, 0x2f5fa8, 0xf1ece0] as const;
+      [-8.4, 7.2, -5.2].forEach((cx, i) => {
+        const fx = gx + cx;
+        const fy = gy - (i === 2 ? 2.2 : 0.8);
+        rect(fx - 0.7, fy - 1.4, 0.6, 1.6, 0x2a2018); // legs
+        rect(fx + 0.1, fy - 1.4, 0.6, 1.6, 0x2a2018);
+        rect(fx - 1, fy - 4.2, 2, 2.9, coats[i]!); // the coat
+        circle(fx, fy - 5, 0.95, 0xd9b08c); // the head
+        rect(fx - 1.1, fy - 6.1, 2.2, 0.8, 0x1f1a14); // the hat
+      });
+      for (const [bx2, by2] of [[-10.6, 0.3], [-9.4, 0.3], [-10, -0.8]] as const) circle(gx + bx2, gy + by2, 0.7, 0x1c1c1c); // balls
+      rect(gx + 9.4, gy - 2.6, 2, 2.6, 0x6b4a2a); // a powder barrel
+      rect(gx + 9.4, gy - 2.6, 2, 0.5, 0x3a2412);
+      if (!inFort) {
+        // the stone parapet in front, with a gap for the barrel
+        const gapL = gx + Math.min(0, dx * 9) - 2.6;
+        const gapR = gx + Math.max(0, dx * 9) + 2.6;
+        for (const [x0, x1] of [[gx - 12, Math.min(gapL, gx - 2)], [Math.max(gapR, gx + 2), gx + 12]] as const) {
+          if (x1 <= x0) continue;
+          rect(x0, gy + 0.6, x1 - x0, 3.6, STONE);
+          rect(x0, gy + 0.6, x1 - x0, 0.8, 0xb4ac96);
+          rect(x0, gy + 3.4, x1 - x0, 0.8, STONE_DARK);
+          for (let m = x0 + 1; m < x1 - 1; m += 3) rect(m, gy - 0.4, 1.6, 1.1, STONE); // merlons
+        }
+      }
     };
     // A fort: a walled square with a bastion on each corner, a yard with barracks, a gate; walls 6 m high, shown from the south.
     const drawFort = (f: { x: number; y: number; half: number; face: string }, owner: string): void => {
@@ -319,40 +389,59 @@ export class PortTowns {
         extra.push({ y: py, draw: () => palm(px, py, 8) });
       }
     }
-    // 3. Piers (wharves): a main pier and side piers, planks over dark posts, with a stack of crates at the root.
+    // 3. Piers (wharves) in the same side view as the houses: a deck of planks, its front face and piles under it, a stack of crates at the root.
     const piers = [town.pier, ...sidePiers(town.pier, town.size)];
     piers.forEach((p, i) => {
       const [px0, py0, px1, py1] = p;
       if (px0 === undefined || py0 === undefined || px1 === undefined || py1 === undefined) return;
-      g.lineStyle((i === 0 ? 5 : 4) * PX, PIER, 1).lineBetween(X(px0), Y(py0), X(px1), Y(py1));
-      g.lineStyle((i === 0 ? 3 : 2) * PX, PLANKS, 1).lineBetween(X(px0), Y(py0), X(px1), Y(py1));
+      const w = i === 0 ? 4.4 : 3.4;
       const len = Math.hypot(px1 - px0, py1 - py0) || 1;
-      for (let m = 4; m < len; m += 5) circle(px0 + ((px1 - px0) * m) / len + 2.4, py0 + ((py1 - py0) * m) / len, 0.6, 0x2c1f12); // posts
-      rect(px0 - 2, py0 - 2, 4, 4, 0x8a5e38); // crates
-      rect(px0 - 1, py0 - 1, 2, 2, 0xb28450);
-    });
-    // 4. Boats along the piers: fishing boats with a small sail, and sailing ships (hull, two masts with furled-white sails).
-    for (const b of boatsAt(town.pier, town.size)) {
-      const at = { x: b.x, y: b.y };
-      const poly = (pts: readonly [number, number][], colour: number): void => {
-        g.fillStyle(colour, 1).fillPoints(pts.map(([u, v]) => V(local(at, b.angleRad, u, v))), true);
-      };
-      if (b.kind === 'fishing') {
-        poly([[-4, -1.6], [3, -1.6], [5, 0], [3, 1.6], [-4, 1.6]], HULL);
-        poly([[-3, -1], [3, -1], [4, 0], [3, 1], [-3, 1]], HULL_LIGHT);
-        poly([[-1, 0], [2, -2.2], [2, 0]], SAIL);
-      } else {
-        g.fillStyle(0x000000, 0.22);
-        poly([[-12, -3.6], [9, -3.6], [13, 0], [9, 3.6], [-12, 3.6]], 0x1b2a3a); // the water-line shadow
-        poly([[-11, -3], [8, -3], [12, 0], [8, 3], [-11, 3]], HULL);
-        poly([[-10, -2], [8, -2], [11, 0], [8, 2], [-10, 2]], HULL_LIGHT);
-        for (const u of [-4, 3]) {
-          poly([[u - 1, -5.5], [u + 1, -5.5], [u + 1, 5.5], [u - 1, 5.5]], SAIL); // furled sail on the yard
-          const m = V(local(at, b.angleRad, u, 0));
-          g.fillStyle(0x2c1f12, 1).fillCircle(m.x, m.y, 0.9 * PX);
-        }
+      g.fillStyle(0x000000, 0.22).fillEllipse(X((px0 + px1) / 2 + 1.5), Y((py0 + py1) / 2 + 2.6), (Math.abs(px1 - px0) + w + 2) * PX, (Math.abs(py1 - py0) + 3) * PX); // shadow on the water
+      for (let m = 2; m < len; m += 4.5) {
+        const qx = px0 + ((px1 - px0) * m) / len;
+        const qy = py0 + ((py1 - py0) * m) / len;
+        rect(qx - 0.5, qy + w / 2 - 0.4, 1, 3.4, 0x2c1f12); // piles
       }
-    }
+      g.lineStyle(w * PX, 0x4a3520, 1).lineBetween(X(px0), Y(py0 + 1.8), X(px1), Y(py1 + 1.8)); // the deck's front face
+      g.lineStyle(w * PX, PIER, 1).lineBetween(X(px0), Y(py0), X(px1), Y(py1));
+      g.lineStyle((w - 1.2) * PX, PLANKS, 1).lineBetween(X(px0), Y(py0 - 0.2), X(px1), Y(py1 - 0.2));
+      rect(px0 - 2.2, py0 - 3.6, 4.4, 3.6, 0x8a5e38); // crates: a front, a top and a lit corner
+      rect(px0 - 2.2, py0 - 3.6, 4.4, 1, 0xb28450);
+      rect(px0 - 0.2, py0 - 3.6, 0.4, 3.6, 0x4a3520);
+    });
+    // 4. Boats along the piers, always upright: seen from the side, bow to the left or the right, a ripple under the keel.
+    boatsAt(town.pier, town.size).forEach((b, k) => {
+      const face = hash01(Math.round(b.x), Math.round(b.y), 31 + k) < 0.5 ? -1 : 1; // which way the bow points on the screen
+      const bx = b.x;
+      const by = b.y;
+      extra.push({
+        y: by + 1,
+        draw: () => {
+          g.fillStyle(0x16324a, 0.4).fillEllipse(X(bx), Y(by + 0.6), (b.kind === 'fishing' ? 12 : 26) * PX, 2.2 * PX); // the water under it
+          g.fillStyle(0xffffff, 0.3).fillRect(X(bx - face * 7), Y(by + 1.2), (b.kind === 'fishing' ? 4 : 7) * PX, 0.4 * PX); // a ripple
+          const pt = (u: number, v: number): { x: number; y: number } => ({ x: bx + face * u, y: by + v });
+          if (b.kind === 'fishing') {
+            poly([pt(-4.6, -2.3), pt(5.4, -2.9), pt(3.6, 0.2), pt(-3.4, 0.2)], HULL); // the hull: a rising bow, a low stern
+            poly([pt(-4.4, -2.1), pt(5.1, -2.7), pt(4.7, -1.8), pt(-4.1, -1.2)], HULL_LIGHT); // the strake in the light
+            rect(bx - 0.4 + face * -0.5, by - 9, 0.8, 7, 0x3b2b1a); // the mast
+            poly([pt(-0.5, -8.6), pt(-0.5, -2.8), pt(4.4, -2.9)], SAIL); // a lug sail
+            poly([pt(-0.5, -8.6), pt(-0.5, -2.8), pt(0.7, -2.8)], 0x000000, 0.1);
+          } else {
+            poly([pt(-12, -5.5), pt(12.5, -4.2), pt(10.5, 0.2), pt(-10, 0.2)], HULL); // a sailing ship: a high stern castle, a long hull
+            poly([pt(-12, -5.5), pt(-6, -5.5), pt(-6.5, -2.4), pt(-12, -2.4)], HULL_LIGHT);
+            for (const u of [-6, -1, 5]) rect(bx + face * u - 0.5, by - 4.4, 1, 0.9, 0x1c1c1c); // gun ports
+            poly([pt(-10, -0.9), pt(10.2, -0.9), pt(10.4, 0.2), pt(-10, 0.2)], 0x000000, 0.25);
+            for (const u of [-4, 3]) {
+              rect(bx + face * u - 0.4, by - 17, 0.8, 13, 0x3b2b1a); // masts
+              rect(bx + face * u - 4, by - 15.2, 8, 1.5, SAIL); // furled sails on the yards
+              rect(bx + face * u - 4, by - 10.4, 8, 1.2, SAIL);
+              rect(bx + face * u - 4, by - 15.2, 8, 0.4, 0x000000, 0.18);
+            }
+            rect(bx + face * 11 - 0.3, by - 7.2, 0.6, 3, 0x3b2b1a); // the bowsprit stub
+          }
+        },
+      });
+    });
     // 5. Everything with a height is drawn in a three-quarter view (the front wall and the roof above it), back to front:
     //    houses, the church, the town hall, trees, the watch tower and the fort.
     const items: { y: number; draw: () => void }[] = [...extra];
@@ -370,62 +459,21 @@ export class PortTowns {
     houses.forEach((h, i) => {
       items.push({ y: h.y + h.h / 2, draw: () => (h.church ? drawChurch(h) : drawHouse(h, i === hall, Boolean(town.village))) });
     });
-    const tower = towerSite(guns, town.size);
+    const tower = town.tower;
     if (tower) items.push({ y: tower.y + 4, draw: () => drawTower(tower) });
     if (town.fort) {
       const f = town.fort;
       items.push({ y: f.y + f.half, draw: () => drawFort(f, town.owner) });
     }
+    // Shore guns in the same side view: an earth bank with a turf top, a stone parapet in front with an embrasure, the gun on
+    // its carriage (barrel to the sea: left, right, or foreshortened toward you), three men of the crew, balls and a powder barrel.
+    for (const gun of guns) {
+      const inFort = town.fort !== undefined && Math.abs(gun.x - town.fort.x) <= town.fort.half + 4 && Math.abs(gun.y - town.fort.y) <= town.fort.half + 4;
+      const a = barrelAngle(gun, anchorage);
+      items.push({ y: inFort && town.fort ? town.fort.y + town.fort.half + 0.5 : gun.y + 4, draw: () => drawGun(gun, Math.cos(a), Math.sin(a), inFort) });
+    }
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
-
-    // 8. Shore guns, as they stood: a stone parapet open to the front, a carriage on two wheels, a bronze-banded barrel,
-    //    three men of the crew (red, blue and white coats), a pile of balls and a powder barrel.
-    for (const gun of guns) {
-      const a = barrelAngle(gun, anchorage);
-      const at = (u: number, v: number): { x: number; y: number } => local(gun, a, u, v);
-      const inFort = town.fort !== undefined && Math.abs(gun.x - town.fort.x) <= town.fort.half + 4 && Math.abs(gun.y - town.fort.y) <= town.fort.half + 4;
-      if (!inFort) {
-        // an earth bank round the emplacement with a stone wall inside it (open to the front)
-        circle(gun.x, gun.y, 12.4, 0x6d5c3a);
-        circle(gun.x, gun.y, 11.2, 0x8c7850);
-        for (let k = 0; k < 14; k++) {
-          const ang = (k / 14) * Math.PI * 2;
-          circle(gun.x + Math.cos(ang) * 10.2, gun.y + Math.sin(ang) * 10.2, 0.9, k % 2 === 0 ? 0x5f7d3a : 0x7a6a45); // turf and fascines
-        }
-        g.fillStyle(0x8c7850, 1).fillPoints([at(0, -9.5), at(14, -9.5), at(14, 9.5), at(0, 9.5)].map(V), true); // the bank is cut open to the front
-        circle(gun.x, gun.y, 9.2, STONE_DARK);
-      }
-      circle(gun.x, gun.y, inFort ? 8.4 : 8.2, inFort ? STONE_DARK : STONE);
-      if (inFort) circle(gun.x, gun.y, 7.2, STONE);
-      // the yard inside, open to the front
-      g.fillStyle(YARD, 1).fillCircle(X(at(1.2, 0).x), Y(at(1.2, 0).y), 5.8 * PX);
-      g.fillStyle(YARD, 1).fillPoints([at(0, -4.8), at(9, -4.8), at(9, 4.8), at(0, 4.8)].map(V), true);
-      // wheels, carriage, barrel
-      g.fillStyle(0x2b1d10, 1).fillPoints([at(-2.5, -3.3), at(1.5, -3.3), at(1.5, -2.2), at(-2.5, -2.2)].map(V), true);
-      g.fillStyle(0x2b1d10, 1).fillPoints([at(-2.5, 2.2), at(1.5, 2.2), at(1.5, 3.3), at(-2.5, 3.3)].map(V), true);
-      g.fillStyle(0x6b4a2a, 1).fillPoints([at(-4, -1.8), at(1, -1.8), at(1, 1.8), at(-4, 1.8)].map(V), true);
-      const b0 = V(at(-2.5, 0));
-      const b1 = V(at(9, 0));
-      g.lineStyle(2.8 * PX, BARREL, 1).lineBetween(b0.x, b0.y, b1.x, b1.y);
-      const h0 = V(at(-1, -0.7));
-      const h1 = V(at(8.5, -0.7));
-      g.lineStyle(0.7 * PX, 0x8a8f94, 1).lineBetween(h0.x, h0.y, h1.x, h1.y); // a light line along the barrel
-      for (const u of [1.5, 5]) {
-        const c0 = V(at(u, -1.5));
-        const c1 = V(at(u, 1.5));
-        g.lineStyle(0.8 * PX, 0xb08040, 1).lineBetween(c0.x, c0.y, c1.x, c1.y); // bronze bands
-      }
-      const crew: [number, number, number][] = [[-6.2, -3.4, 0xc0392b], [-6.6, 3.4, 0x2f5fa8], [-9, 0, 0xf1ece0]];
-      for (const [u, v, coat] of crew) {
-        const p = at(u, v);
-        circle(p.x, p.y, 1.5, coat);
-        circle(p.x, p.y, 0.8, 0xd9b08c); // the head
-      }
-      for (const [u, v] of [[-3.5, 5.6], [-2.5, 6.4], [-4.5, 6.4], [-3.5, 7.2]] as const) circle(at(u, v).x, at(u, v).y, 0.8, 0x1c1c1c); // balls
-      circle(at(-8.2, -6).x, at(-8.2, -6).y, 1.4, 0x6b4a2a); // a powder barrel
-      circle(at(-8.2, -6).x, at(-8.2, -6).y, 0.6, 0x3a2412);
-    }
     g.generateTexture(key, Math.ceil((box.maxX - box.minX) * PX), Math.ceil((box.maxY - box.minY) * PX));
     g.destroy();
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import mapPicture from '../data/mapPicture.json';
 import mapJson from '../data/map.json';
-import { barrelAngle, boatsAt, gullAt, gullCount, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, hallIndex, wallHeightM, towerSite, townBox } from './portTown';
+import { barrelAngle, boatsAt, gullAt, gullCount, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, hallIndex, wallHeightM, townBox } from './portTown';
 import type { TownData } from './portTown';
 
 const town: TownData = {
@@ -110,11 +110,41 @@ describe('the richer port picture (M3b 3e)', () => {
     expect(small.every((b) => b.kind === 'fishing')).toBe(true);
     expect(small.length).toBe(1);
   });
-  it('towers in large and medium towns only', () => {
-    const guns = [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }];
-    expect(towerSite(guns, 'large')).toEqual(guns[1]);
-    expect(towerSite(guns, 'medium')).toEqual(guns[0]);
-    expect(towerSite(guns, 'small')).toBeNull();
+  it('large and medium ports have a watch tower, not on a gun; small ones and villages none', () => {
+    for (const t of mapPicture.towns as TownData[]) {
+      if (t.village || t.size === 'small') {
+        expect(t.tower).toBeUndefined();
+        continue;
+      }
+      expect(t.tower).toBeDefined();
+      for (const g of mapJson.ports.find((p) => p.name === t.port)?.guns ?? []) expect(Math.hypot(g.x - t.tower!.x, g.y - t.tower!.y)).toBeGreaterThan(10);
+    }
+  });
+  it('no house stands on a gun emplacement or under a tower', () => {
+    for (const t of mapPicture.towns as TownData[]) {
+      const guns = mapJson.ports.find((p) => p.name === t.port)?.guns ?? [];
+      for (const row of t.houses) {
+        const h = houseOf(row);
+        if (!h) continue;
+        for (const g of guns) expect(Math.hypot(h.x - g.x, h.y - g.y)).toBeGreaterThanOrEqual(17);
+        if (t.tower) expect(Math.hypot(h.x - t.tower.x, h.y - t.tower.y)).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
+  it('a house is not hidden by a taller one in front: boxes of buildings (reach up for the roof) do not overlap', () => {
+    for (const t of mapPicture.towns as TownData[]) {
+      const hs = t.houses.map((r) => houseOf(r)).filter((h): h is NonNullable<ReturnType<typeof houseOf>> => h !== undefined);
+      const up = (h: (typeof hs)[number]): number => (h.church ? 26 : 9);
+      for (let i = 0; i < hs.length; i++) {
+        for (let j = i + 1; j < hs.length; j++) {
+          const a = hs[i]!;
+          const b = hs[j]!;
+          const sideBySide = Math.abs(a.x - b.x) * 2 >= a.w + b.w + 1; // (the map rounds to whole metres)
+          const apart = a.y - a.h / 2 - up(a) >= b.y + b.h / 2 - 1 || b.y - b.h / 2 - up(b) >= a.y + a.h / 2 - 1;
+          expect(sideBySide || apart).toBe(true);
+        }
+      }
+    }
   });
   it('the town box takes in a fort and its walls', () => {
     const town = { port: 'X', owner: 'spain', size: 'large', flag: { x: 0, y: 0 }, pier: [0, 0, 0, 0], road: [0, 0, 0, 0], houses: [], fort: { x: 100, y: 100, half: 26, face: 's' } };

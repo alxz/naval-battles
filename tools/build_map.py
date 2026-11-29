@@ -270,7 +270,7 @@ def town_shore(cfg, p, land, wx0, wy0, cell):
     return nearest(land, *p["rc"])
 
 
-def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None):
+def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
     """The picture of a port town (houses, a church, a road, a pier, the flag pole); data only, the game draws it
     (scenes/PortTowns.ts). The town stands on the land nearest the anchorage, or at the port's townPx."""
 
@@ -314,9 +314,18 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None):
         corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
         if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
             continue
+        gunspots = [(g["x"], g["y"]) for g in q.get("guns", [])]
+        if any(math.hypot(x - gx, y - gy) < 17 + max(w, h) / 2 for gx, gy in gunspots):
+            continue  # M3b 3g: no house on or under a gun emplacement (earth bank 12 m)
+        if tower and math.hypot(x - tower["x"], y - tower["y"]) < 10 + max(w, h) / 2:
+            continue
         if fort and abs(x - fort["x"]) < fort["half"] + 12 + w / 2 and abs(y - fort["y"]) < fort["half"] + 12 + h / 2:
             continue  # M3b 3f: the fort and its glacis are clear of houses
-        if any(abs(x - hx) * 2 < w + hw + 4 and abs(y - hy) * 2 < h + hh + 4 for hx, hy, hw, hh, _, _ in houses):
+        # M3b 3g (your test: a church over houses): a building is seen from the side, so its roof, tower and spire cover
+        # the ground behind it (north): the box that must be free reaches RISE metres up.
+        rise_new = 26 if is_church else 9
+        if any(abs(x - hx) * 2 < w + hw + 3 and (y - h / 2 - rise_new < hy + hh / 2 + 1 and hy - hh / 2 - (26 if hk == "church" else 9) < y + h / 2 + 1)
+               for hx, hy, hw, hh, hk, _ in houses):
             continue
         houses.append((x, y, w, h, "church" if is_church else "house", int(rng.integers(0, 4))))
         if is_church:
@@ -366,6 +375,24 @@ def make_fort(q, land, wx0, wy0, cell):
             continue
         return {"x": round(cx), "y": round(cy), "half": half, "face": face}
     return None
+
+
+def make_tower(q, land, wx0, wy0, cell, size, fort):
+    """M3b 3g: the watch tower of a large or medium town stands 16 m inland of a shore gun (not on it): the large town's
+    second gun, the medium town's first (the same guns as before). None when that spot is not land or lies in the fort."""
+    idx = {"large": 1, "medium": 0}.get(size)
+    if idx is None or idx >= len(q["guns"]):
+        return None
+    g = q["guns"][idx]
+    dx, dy = g["x"] - q["x"], g["y"] - q["y"]
+    n = math.hypot(dx, dy) or 1.0
+    tx, ty = g["x"] + dx / n * 16, g["y"] + dy / n * 16
+    r, c = int((ty - wy0) / cell), int((tx - wx0) / cell)
+    if not (0 <= r < land.shape[0] and 0 <= c < land.shape[1] and land[r, c]):
+        return None
+    if fort and abs(tx - fort["x"]) < fort["half"] + 12 and abs(ty - fort["y"]) < fort["half"] + 12:
+        return None
+    return {"x": round(tx), "y": round(ty)}
 
 
 def make_villages(cfg, out, land, dist_sea, wx0, wy0, cell):
@@ -505,9 +532,12 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
     towns = []
     for p, q in zip(ports, out_ports):
         fort = make_fort(q, land, wx0, wy0, cell) if p.get("town") == "large" else None
-        town = make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort)
+        tower = make_tower(q, land, wx0, wy0, cell, p.get("town"), fort)
+        town = make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort, tower)
         if fort:
             town["fort"] = fort
+        if tower:
+            town["tower"] = tower
         towns.append(town)
     towns += make_villages(cfg, out, land, dist_sea, wx0, wy0, cell)
     pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers, "towns": towns}
