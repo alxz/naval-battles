@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Island, ShipState } from '../sim/types';
-import { chartFit, discover, forget, fromChart, isKnown, movePoint, newChart, pointAt, toChart, updateSightings, viewFrame } from './chart';
+import { boxesOverlap, chartFit, discover, forget, fromChart, isKnown, movePoint, newChart, placeLabel, pointAt, toChart, updateSightings, viewFrame } from './chart';
 
 const square = (name: string, x: number, y: number, kind?: string): Island => ({
   name,
@@ -122,5 +122,27 @@ describe('route editing (D73)', () => {
     expect(moved[0]).toEqual(pts[0]);
     expect(pts[1]).toEqual({ x: 60, y: 10 });
     expect(movePoint(pts, 7, { x: 1, y: 1 })).toEqual(pts);
+  });
+});
+
+describe('label placing (M3b 3d)', () => {
+  it('boxes that touch or overlap are found; boxes with air between are not', () => {
+    expect(boxesOverlap({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 })).toBe(true);
+    expect(boxesOverlap({ x: 0, y: 0, w: 10, h: 10 }, { x: 11, y: 0, w: 10, h: 10 }, 0)).toBe(false);
+    expect(boxesOverlap({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 0, w: 10, h: 10 })).toBe(true); // within the 1 px gap
+  });
+
+  it('takes the first free place and remembers it', () => {
+    const placed = [{ x: 0, y: 0, w: 50, h: 8 }];
+    const a = placeLabel(placed, 40, 8, [{ x: 10, y: 0 }, { x: 10, y: 20 }]);
+    expect(a).toEqual({ x: 10, y: 20, w: 40, h: 8 });
+    // the same label again: both places are now taken
+    expect(placeLabel(placed, 40, 8, [{ x: 10, y: 0 }, { x: 10, y: 20 }])).toBeNull();
+    expect(placed).toHaveLength(2);
+  });
+
+  it('force puts the label on the first place even when taken', () => {
+    const placed = [{ x: 0, y: 0, w: 50, h: 8 }];
+    expect(placeLabel(placed, 40, 8, [{ x: 10, y: 0 }], true)).toEqual({ x: 10, y: 0, w: 40, h: 8 });
   });
 });

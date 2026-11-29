@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
 import { PORTS } from '../sim/port';
 import { hash01 } from '../view/mapDetail';
-import { barrelAngle, boatsAt, fortSite, gullAt, gullCount, houseOf, local, ownerFlag, ROOFS, sidePiers, starPoints, towerSite, townBox } from '../view/portTown';
-import type { Box, TownData } from '../view/portTown';
+import { barrelAngle, boatsAt, gullAt, gullCount, hallIndex, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, towerSite, townBox, wallHeightM } from '../view/portTown';
+import type { Box, House, TownData } from '../view/portTown';
 
 // M3b (review 28 Nov): the port towns of the Caribbean map, drawn once into one picture per town (the same
 // way as the map tiles: Graphics, then generateTexture), and the owner's flag on a pole, drawn at screen size
@@ -22,9 +22,6 @@ const POLE = 0x3b2b1a;
 const FLAG_SCALE = 2; // the flag pictures of scenes/ShipBars.ts (14 x 10) at twice their size
 const POLE_PX = 26;
 const BOX_MARGIN_M = 40; // room round the town for the fort, the boats at the piers and the shore guns
-const BRICK = 0x9a5a3e;
-const BRICK_DARK = 0x6a3b2b;
-const BRICK_LIGHT = 0xbf7a56;
 const YARD = 0xc9b48a;
 const GARDEN = 0x6aa84f;
 const PATH = 0xb8945a;
@@ -52,20 +49,24 @@ export class PortTowns {
     this.makeGullTextures(scene);
     const towns: readonly TownData[] = mapPicture.towns ?? [];
     for (const town of towns) {
-      const port = PORTS.find((p) => p.name === town.port);
-      if (!port) continue; // the test sea (Vitest) has other ports
+      const found = PORTS.find((p) => p.name === town.port);
+      if (!found && !town.village) continue; // the test sea (Vitest) has other ports
+      // a village has no port: its "anchorage" is the sea end of its pier, and no guns
+      const port = found ?? { x: town.pier[2] ?? town.flag.x, y: town.pier[3] ?? town.flag.y, guns: [] as { x: number; y: number }[] };
       const guns = port.guns ?? [];
       const box = townBox(town, guns, BOX_MARGIN_M);
       const key = `town-${town.port}`;
       if (!scene.textures.exists(key)) this.draw(scene, key, town, box, guns, port);
       const image = scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(0.55);
       const pole = scene.add.graphics().setDepth(0.95);
-      pole.fillStyle(POLE, 1).fillRect(-1, -POLE_PX, 2, POLE_PX);
-      pole.fillStyle(0x000000, 0.3).fillEllipse(0, 0, 8, 3);
-      const nation = ownerFlag(town.owner);
+      if (!town.village) {
+        pole.fillStyle(POLE, 1).fillRect(-1, -POLE_PX, 2, POLE_PX);
+        pole.fillStyle(0x000000, 0.3).fillEllipse(0, 0, 8, 3);
+      }
+      const nation = town.village ? null : ownerFlag(town.owner);
       const flag = nation && scene.textures.exists(`flag-${nation}`) ? scene.add.image(0, 0, `flag-${nation}`).setOrigin(0, 0).setScale(FLAG_SCALE).setDepth(0.95) : null;
       const gulls: Phaser.GameObjects.Image[] = [];
-      for (let k = 0; k < gullCount(town.size); k++) gulls.push(scene.add.image(0, 0, 'gull-a').setDepth(4.2).setVisible(false));
+      for (let k = 0; k < (town.village ? 2 : gullCount(town.size)); k++) gulls.push(scene.add.image(0, 0, 'gull-a').setDepth(4.2).setVisible(false));
       const centre = { x: (town.road[2] ?? town.flag.x) * 0.5 + port.x * 0.5, y: (town.road[3] ?? town.flag.y) * 0.5 + port.y * 0.5 };
       this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls });
     }
@@ -109,16 +110,194 @@ export class PortTowns {
     const rect = (x: number, y: number, w: number, h: number, colour: number, alpha = 1): void => {
       g.fillStyle(colour, alpha).fillRect(X(x), Y(y), w * PX, h * PX);
     };
+    const poly = (pts: readonly { x: number; y: number }[], colour: number, alpha = 1): void => {
+      g.fillStyle(colour, alpha).fillPoints(pts.map(V), true);
+    };
+    const P = (x: number, y: number): { x: number; y: number } => ({ x, y });
+    // A tree in the three-quarter view: a shadow, a trunk, a round crown with a lit side.
+    const tree = (x: number, y: number, r: number, crown = 0x3d7a2c, lit = 0x6fb04a): void => {
+      g.fillStyle(0x000000, 0.25).fillEllipse(X(x + r * 0.4), Y(y), r * 2.2 * PX, r * 0.8 * PX);
+      rect(x - 0.4, y - r * 1.3, 0.8, r * 1.3, 0x6b4a2a);
+      circle(x, y - r * 1.9, r, crown);
+      circle(x - r * 0.35, y - r * 2.25, r * 0.5, lit);
+    };
+    // A coconut palm: a leaning trunk and drooping fronds.
+    const palm = (x: number, y: number, h: number): void => {
+      g.fillStyle(0x000000, 0.22).fillEllipse(X(x + 1.5), Y(y), 5 * PX, 1.6 * PX);
+      const topX = x + 1.2;
+      const topY = y - h;
+      g.lineStyle(1.1 * PX, 0x8a6a3c, 1).lineBetween(X(x), Y(y), X(topX), Y(topY));
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI + (k / 6) * Math.PI; // from the left, over the top, to the right
+        const len = 3.6 + (k % 2) * 0.8;
+        const ex = topX + Math.cos(a) * len;
+        const ey = topY + Math.sin(a) * len * 0.55 + len * 0.45; // the tips droop
+        g.lineStyle(1 * PX, k % 2 === 0 ? 0x6fb04a : 0x3d7a2c, 1).lineBetween(X(topX), Y(topY), X(ex), Y(ey));
+      }
+      circle(topX, topY + 0.5, 0.7, 0x5b3d1d);
+    };
+    const plasterOf = (h: House): number => WALLS[Math.floor(hash01(Math.round(h.x), Math.round(h.y), 7) * WALLS.length) % WALLS.length]!;
+    const windowAt = (x: number, y: number): void => {
+      rect(x - 0.6, y - 0.8, 1.2, 1.7, 0x2f3b46);
+      rect(x - 0.6, y - 0.8, 0.5, 0.7, 0x5b7c93);
+      rect(x - 1.2, y - 0.9, 0.5, 1.9, 0x6b8f5a); // shutters
+      rect(x + 0.7, y - 0.9, 0.5, 1.9, 0x6b8f5a);
+    };
+    // A house: front wall with a door and windows, a roof of two slopes above it (a hip roof, or a gable when the house is deep).
+    const drawHouse = (h: House, isHall: boolean, village: boolean): void => {
+      const r1 = hash01(Math.round(h.x), Math.round(h.y), 7);
+      const storeys = isHall ? 2 : village ? 1 : storeysOf(h, hash01(Math.round(h.x), Math.round(h.y), 9));
+      const H = isHall ? 8.4 : wallHeightM(h, storeys);
+      const x0 = h.x - h.w / 2;
+      const base = h.y + h.h / 2;
+      const wall = isHall ? 0xe3d8bd : village ? 0xd7c49a : plasterOf(h);
+      const roof = isHall ? 0x8a3f2a : village ? 0xc9a45a : (ROOFS[h.roof] ?? 0xa4532f);
+      g.fillStyle(0x000000, 0.28).fillEllipse(X(h.x + 1.5), Y(base + 0.3), (h.w + 3) * PX, 2.2 * PX); // shadow on the ground
+      rect(x0, base - H, h.w, H, wall);
+      rect(x0, base - 0.9, h.w, 0.9, 0x8a7f6a); // the foot of the wall
+      rect(x0 + h.w * 0.8, base - H, h.w * 0.2, H, 0x000000, 0.1); // the shaded side
+      const door = x0 + h.w / 2;
+      rect(door - 0.9, base - 2.8, 1.8, 2.8, 0x4a3020);
+      rect(door - 0.9, base - 2.8, 1.8, 0.5, 0x2c1b10);
+      if (isHall) {
+        for (let k = -2; k <= 2; k++) if (k !== 0) rect(door + k * 2.2 - 0.7, base - 3, 1.4, 3, 0x2f2a24); // the arcade
+        for (let k = -2; k <= 2; k++) windowAt(door + k * 2.6, base - H * 0.72);
+      } else {
+        const side = Math.max(1, Math.floor((h.w - 3) / 4));
+        for (let k = 1; k <= side; k++) {
+          for (const sgn of [-1, 1]) windowAt(door + sgn * k * (h.w / (2 * side + 1)) * 1.1, base - (storeys === 2 ? H * 0.3 : H * 0.55));
+        }
+        if (storeys === 2) for (const sgn of [-1, 0, 1]) windowAt(door + sgn * h.w * 0.28, base - H * 0.75);
+      }
+      const rise = Math.min(5.5, 1.8 + Math.min(h.w, h.h) * 0.38);
+      const top = base - H;
+      if (h.w >= h.h * 0.9) {
+        poly([P(x0 - 0.8, top), P(x0 + h.w + 0.8, top), P(x0 + h.w - 1.2, top - rise), P(x0 + 1.2, top - rise)], roof); // the front slope
+        poly([P(x0 - 0.8, top), P(x0 + 1.2, top - rise), P(x0 + 1.2, top)], roof, 1);
+        g.fillStyle(0x000000, 0.18).fillPoints([P(x0 + h.w + 0.8, top), P(x0 + h.w - 1.2, top - rise), P(x0 + h.w - 1.2, top)].map(V), true);
+        rect(x0 + 1.2, top - rise - 0.3, h.w - 2.4, 0.6, 0x3a2418); // the ridge
+        for (let k = 1; k < rise / 1.1; k++) rect(x0 - 0.8 + k * 0.15, top - k * 1.1, h.w + 1.6 - k * 0.3, 0.2, 0x000000, 0.16); // tile courses
+        rect(x0 - 0.8, top - 0.5, h.w + 1.6, 0.7, 0x3a2418, 0.55); // the eaves in shade
+      } else {
+        poly([P(x0, top), P(x0 + h.w, top), P(x0 + h.w / 2, top - h.w * 0.62)], wall); // the gable end
+        g.lineStyle(1.3 * PX, roof, 1).lineBetween(X(x0 - 0.6), Y(top + 0.4), X(x0 + h.w / 2), Y(top - h.w * 0.62 - 0.2));
+        g.lineStyle(1.3 * PX, roof, 1).lineBetween(X(x0 + h.w + 0.6), Y(top + 0.4), X(x0 + h.w / 2), Y(top - h.w * 0.62 - 0.2));
+        poly([P(x0 + h.w / 2, top - h.w * 0.62), P(x0 + h.w / 2 + 1, top - h.w * 0.62 - 1.6), P(x0 + h.w + 0.6, top - 1.2), P(x0 + h.w + 0.6, top + 0.4)], roof); // the far slope
+        windowAt(x0 + h.w / 2, top - 1.6);
+      }
+      if (isHall) {
+        rect(h.x - 1.6, top - rise - 4.2, 3.2, 4.2, 0xe3d8bd); // the cupola: a drum, a dome and a vane
+        rect(h.x - 0.4, top - rise - 3.3, 0.8, 1.2, 0x2f2a24);
+        poly([P(h.x - 2.2, top - rise - 4.2), P(h.x + 2.2, top - rise - 4.2), P(h.x, top - rise - 7.2)], 0xa4532f);
+        rect(h.x - 0.2, top - rise - 9, 0.4, 1.9, 0x3b2b1a);
+      } else if (r1 < 0.3) {
+        rect(x0 + h.w - 3, top - rise - 1.8, 1.4, 2.4, 0x6f6a5f); // a chimney
+        rect(x0 + h.w - 3.2, top - rise - 2.1, 1.8, 0.5, 0x3a3a35);
+      }
+      if (r1 > 0.85 && !village) {
+        rect(x0 + h.w + 0.8, base - 0.6, 3.4, 0.6, GARDEN); // a bit of garden with a bush
+        circle(x0 + h.w + 2.6, base - 1.2, 1.1, 0x3d7a2c);
+      }
+    };
+    // The church: a nave with a steep roof and a bell tower in front with a spire and a cross.
+    const drawChurch = (h: House): void => {
+      const x0 = h.x - h.w / 2;
+      const base = h.y + h.h / 2;
+      const naveH = 7;
+      const nave = base - 4;
+      g.fillStyle(0x000000, 0.28).fillEllipse(X(h.x + 2), Y(base + 0.3), (h.w + 5) * PX, 2.6 * PX);
+      rect(x0 + 0.5, nave - naveH, h.w - 1, naveH, 0xf0e8d4);
+      poly([P(x0, nave - naveH), P(x0 + h.w, nave - naveH), P(x0 + h.w - 1.4, nave - naveH - 6.5), P(x0 + 1.4, nave - naveH - 6.5)], ROOFS[1] ?? 0x7f3f2a);
+      rect(x0 + 1.4, nave - naveH - 6.8, h.w - 2.8, 0.6, 0x4a2619);
+      for (let k = 1; k < 6; k++) rect(x0 + 0.1 + k * 0.2, nave - naveH - k * 1.1, h.w - 0.2 - k * 0.4, 0.2, 0x000000, 0.18);
+      for (const sgn of [-1, 1]) windowAt(h.x + sgn * 4.2, nave - 3.8);
+      const tw = 6.4;
+      const tH = 15;
+      rect(h.x - tw / 2, base - tH, tw, tH, TOWER);
+      rect(h.x + tw / 2 - 1.4, base - tH, 1.4, tH, 0x000000, 0.12);
+      rect(h.x - tw / 2, base - tH, tw, 0.8, 0xffffff, 0.3);
+      rect(h.x - 1.1, base - 3.6, 2.2, 3.6, 0x3a2f25); // the door
+      poly([P(h.x - 1.1, base - 3.6), P(h.x + 1.1, base - 3.6), P(h.x, base - 4.8)], 0x3a2f25);
+      circle(h.x, base - 8, 1.1, 0x5b7c93); // a round window
+      rect(h.x - 1, base - tH + 1.8, 2, 3.2, 0x2a2018); // the belfry opening
+      rect(h.x - 0.35, base - tH + 3.2, 0.7, 1.8, 0xc9a24a); // the bell
+      poly([P(h.x - tw / 2 - 0.5, base - tH), P(h.x + tw / 2 + 0.5, base - tH), P(h.x, base - tH - 5.6)], 0x7f3f2a);
+      rect(h.x - 0.25, base - tH - 8.6, 0.5, 3.2, 0x2a2018); // the cross
+      rect(h.x - 0.9, base - tH - 7.8, 1.8, 0.5, 0x2a2018);
+    };
+    // A round stone watch tower with a lookout parapet and a conical roof.
+    const drawTower = (t: { x: number; y: number }): void => {
+      g.fillStyle(0x000000, 0.3).fillEllipse(X(t.x + 2.5), Y(t.y + 0.5), 12 * PX, 3 * PX);
+      rect(t.x - 4, t.y - 13, 8, 13, TOWER);
+      rect(t.x + 1.5, t.y - 13, 2.5, 13, 0x000000, 0.16);
+      g.fillStyle(TOWER, 1).fillEllipse(X(t.x), Y(t.y), 8 * PX, 2.4 * PX);
+      for (let k = 0; k < 4; k++) rect(t.x - 3.6 + k * 2.4, t.y - 14.6, 1.4, 1.8, STONE); // merlons
+      rect(t.x - 4.4, t.y - 13.4, 8.8, 1, STONE_DARK);
+      for (const dy of [4.6, 8.4]) rect(t.x - 0.4, t.y - dy, 0.8, 1.6, 0x2a2018); // slits
+      poly([P(t.x - 4.8, t.y - 14.5), P(t.x + 4.8, t.y - 14.5), P(t.x, t.y - 21)], 0xa4532f);
+      poly([P(t.x - 4.8, t.y - 14.5), P(t.x, t.y - 21), P(t.x - 1.4, t.y - 14.5)], 0xc9714a);
+      rect(t.x - 0.2, t.y - 24, 0.4, 3.2, 0x3b2b1a);
+    };
+    // A fort: a walled square with a bastion on each corner, a yard with barracks, a gate; walls 6 m high, shown from the south.
+    const drawFort = (f: { x: number; y: number; half: number; face: string }, owner: string): void => {
+      const Hw = 6;
+      const hf = f.half;
+      const T = 5; // wall thickness
+      const STONE_LIGHT = 0xb4ac96;
+      const STONE_SHADE = 0x6e695c;
+      g.fillStyle(0x000000, 0.25).fillEllipse(X(f.x + 3), Y(f.y + hf + 2), (hf * 2 + 22) * PX, 8 * PX);
+      rect(f.x - hf - 6, f.y - hf - 6, hf * 2 + 12, hf * 2 + 12, 0xcdb98c, 0.6); // the cleared ground round it
+      const bastionTop = (bx: number, by: number): void => {
+        poly([P(bx - 10, by - Hw), P(bx, by - Hw - 8), P(bx + 10, by - Hw), P(bx, by - Hw + 8)], STONE_LIGHT);
+      };
+      const bastionFace = (bx: number, by: number): void => {
+        poly([P(bx - 10, by - Hw), P(bx, by - Hw + 8), P(bx + 10, by - Hw), P(bx + 10, by), P(bx, by + 8), P(bx - 10, by)], STONE_SHADE);
+        poly([P(bx - 10, by - Hw), P(bx, by - Hw + 8), P(bx, by + 8), P(bx - 10, by)], 0x000000, 0.1);
+      };
+      // north wall and its bastions (behind), then the yard, then the side walls, the south wall and its bastions (in front)
+      for (const sx of [-1, 1]) bastionFace(f.x + sx * hf, f.y - hf);
+      rect(f.x - hf, f.y - hf - Hw + T, hf * 2, Hw, STONE_SHADE); // the north wall's inner face
+      rect(f.x - hf, f.y - hf - Hw, hf * 2, T, STONE_LIGHT);
+      for (const sx of [-1, 1]) bastionTop(f.x + sx * hf, f.y - hf);
+      rect(f.x - hf + T, f.y - hf + T - Hw + Hw, hf * 2 - 2 * T, hf * 2 - 2 * T, YARD); // the yard
+      rect(f.x - hf + T, f.y - hf + T, hf * 2 - 2 * T, 3, 0x000000, 0.12);
+      for (const [bx, by, bw] of [[f.x - hf + T + 3, f.y - hf + T + 5, 15], [f.x + hf - T - 18, f.y - hf + T + 5, 15]] as const) {
+        rect(bx, by - 3.6, bw, 3.6, 0xe4dac2); // barracks
+        poly([P(bx - 0.6, by - 3.6), P(bx + bw + 0.6, by - 3.6), P(bx + bw - 1, by - 6.8), P(bx + 1, by - 6.8)], 0x8a3f2a);
+        for (let k = 0; k < 4; k++) rect(bx + 1.6 + k * 3.6, by - 2.6, 1, 1.4, 0x2f3b46);
+      }
+      rect(f.x - 0.4, f.y - 14, 0.8, 13, 0x3b2b1a); // the flagstaff
+      const flag = owner === 'spain' ? 0xd8a31a : owner === 'france' ? 0xf2f2f2 : 0xe8e8e8;
+      rect(f.x + 0.4, f.y - 14, 5, 3.2, flag);
+      if (owner === 'england') rect(f.x + 2.4, f.y - 14, 1, 3.2, 0xc4262e);
+      if (owner === 'spain') rect(f.x + 0.4, f.y - 13.1, 5, 1.2, 0xc4262e);
+      if (owner === 'france') rect(f.x + 0.4, f.y - 14, 1.7, 3.2, 0x2f5fa8);
+      for (const sx of [-1, 1]) rect(f.x + sx * (hf - T) - (sx < 0 ? 0 : 0), f.y - hf + T - Hw, T, hf * 2 - T, STONE_LIGHT); // the side walls' tops
+      rect(f.x - hf, f.y + hf - T - Hw, hf * 2, T, STONE_LIGHT); // the south wall's top
+      rect(f.x - hf, f.y + hf - Hw, hf * 2, Hw, STONE_SHADE); // its outer face
+      for (let k = 0; k < Hw; k += 2) rect(f.x - hf, f.y + hf - Hw + k, hf * 2, 0.25, 0x000000, 0.18); // courses
+      for (let x = f.x - hf + 2; x < f.x + hf - 2; x += 4) rect(x, f.y + hf - T - Hw - 1.2, 2, 1.2, STONE_LIGHT); // merlons on the south wall
+      rect(f.x - 3, f.y + hf - 5.5, 6, 5.5, 0x2a2018); // the gate
+      poly([P(f.x - 3, f.y + hf - 5.5), P(f.x + 3, f.y + hf - 5.5), P(f.x, f.y + hf - 7.5)], 0x2a2018);
+      for (const sx of [-1, 1]) bastionFace(f.x + sx * hf, f.y + hf);
+      for (const sx of [-1, 1]) bastionTop(f.x + sx * hf, f.y + hf);
+      for (const sx of [-1, 1]) for (let k = -1; k <= 1; k += 2) rect(f.x + sx * hf + k * 4 - 0.8, f.y + hf - Hw - 1.2, 1.6, 1.2, STONE_LIGHT);
+    };
     const [rx0, ry0, rx1, ry1] = town.road;
     const square = rx1 !== undefined && ry1 !== undefined ? { x: rx1, y: ry1 } : { x: town.flag.x, y: town.flag.y };
 
+    const extra: { y: number; draw: () => void }[] = [];
     // 1. Gardens and the town square: a green patch with trees beside the square (large and medium towns).
-    if (town.size !== 'small') {
+    if (town.size !== 'small' && !town.village) {
       for (const [dx, dy] of [[-26, 10], [24, -14]] as const) {
         const gx = square.x + dx;
         const gy = square.y + dy;
         g.fillStyle(GARDEN, 1).fillRoundedRect(X(gx - 9), Y(gy - 7), 18 * PX, 14 * PX, 4 * PX);
-        for (let k = 0; k < 4; k++) circle(gx - 5 + k * 3.3, gy - 2 + (k % 2) * 4, 2.2, 0x3f7d3a);
+        for (let k = 0; k < 4; k++) {
+          const tx = gx - 5 + k * 3.3;
+          const ty = gy + 1 + (k % 2) * 4;
+          extra.push({ y: ty, draw: () => tree(tx, ty, 2.2, 0x3f7d3a, 0x6aa84f) });
+        }
       }
     }
     // 2. Streets: the road from the shore, a thin path from every house to the square, the square with a well and palms.
@@ -129,13 +308,16 @@ export class PortTowns {
     if (rx0 !== undefined && ry0 !== undefined && rx1 !== undefined && ry1 !== undefined) {
       g.lineStyle(5 * PX, ROAD, 1).lineBetween(X(rx0), Y(ry0), X(rx1), Y(ry1));
     }
-    circle(square.x, square.y, 14, ROAD);
-    circle(square.x, square.y, 3.2, STONE_DARK);
-    circle(square.x, square.y, 2.3, 0x4f86b8); // the well
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + 0.4;
-      circle(square.x + Math.cos(a) * 11, square.y + Math.sin(a) * 11, 2, 0x3d7a2c);
-      circle(square.x + Math.cos(a) * 11 - 0.5, square.y + Math.sin(a) * 11 - 0.5, 1, 0x6fb04a);
+    if (!town.village) {
+      circle(square.x, square.y, 14, ROAD);
+      circle(square.x, square.y, 3.2, STONE_DARK);
+      circle(square.x, square.y, 2.3, 0x4f86b8); // the well
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.4;
+        const px = square.x + Math.cos(a) * 11;
+        const py = square.y + Math.sin(a) * 11;
+        extra.push({ y: py, draw: () => palm(px, py, 8) });
+      }
     }
     // 3. Piers (wharves): a main pier and side piers, planks over dark posts, with a stack of crates at the root.
     const piers = [town.pier, ...sidePiers(town.pier, town.size)];
@@ -171,76 +353,51 @@ export class PortTowns {
         }
       }
     }
-    // 5. Houses: plaster walls, a roof of two slopes (one in the sun), a ridge, some with a chimney or a yard.
-    for (const row of town.houses) {
-      const h = houseOf(row);
-      if (!h) continue;
-      const x = h.x - h.w / 2;
-      const y = h.y - h.h / 2;
-      const r1 = hash01(Math.round(h.x), Math.round(h.y), 7);
-      g.fillStyle(0x000000, 0.28).fillRect(X(x) + 2 * PX, Y(y) + 2 * PX, h.w * PX, h.h * PX);
-      if (h.church) {
-        const wall = WALLS[0];
-        rect(x, y, h.w, h.h, wall);
-        rect(x + 1, y + 6, h.w - 2, h.h - 7, ROOFS[1] ?? 0x7f3f2a); // the nave roof
-        rect(x + h.w / 2 - 0.4, y + 6, 0.8, h.h - 7, 0x4a2619); // ridge
-        rect(x + h.w / 2 - 3.5, y - 1, 7, 7, TOWER); // the tower
-        rect(x + h.w / 2 - 3.5, y - 1, 7, 1.2, 0xffffff, 0.35);
-        rect(x + h.w / 2 - 1, y + 1.5, 2, 2.5, 0x3a2f25); // belfry window
-        rect(x + h.w / 2 - 0.3, y - 3.5, 0.6, 2.8, 0x3a2f25); // the cross
-        rect(x + h.w / 2 - 1.2, y - 2.6, 2.4, 0.6, 0x3a2f25);
-        continue;
-      }
-      rect(x, y, h.w, h.h, WALLS[Math.floor(r1 * WALLS.length) % WALLS.length]!);
-      const roof = ROOFS[h.roof] ?? 0xa4532f;
-      const wide = h.w >= h.h;
-      if (wide) {
-        rect(x + 0.5, y + 0.8, h.w - 1, h.h / 2 - 0.8, roof);
-        rect(x + 0.5, y + h.h / 2, h.w - 1, h.h / 2 - 0.8, roof);
-        g.fillStyle(0x000000, 0.25).fillRect(X(x + 0.5), Y(y + h.h / 2), (h.w - 1) * PX, (h.h / 2 - 0.8) * PX);
-        rect(x + 0.5, y + h.h / 2 - 0.3, h.w - 1, 0.6, 0x3a2418); // ridge
-      } else {
-        rect(x + 0.8, y + 0.5, h.w / 2 - 0.8, h.h - 1, roof);
-        rect(x + h.w / 2, y + 0.5, h.w / 2 - 0.8, h.h - 1, roof);
-        g.fillStyle(0x000000, 0.25).fillRect(X(x + h.w / 2), Y(y + 0.5), (h.w / 2 - 0.8) * PX, (h.h - 1) * PX);
-        rect(x + h.w / 2 - 0.3, y + 0.5, 0.6, h.h - 1, 0x3a2418);
-      }
-      if (r1 < 0.3) rect(x + h.w - 2.5, y + 1.5, 1.2, 1.2, 0x6f6a5f); // a chimney
-      if (r1 > 0.85) {
-        rect(x + h.w + 0.5, y, 3, h.h * 0.6, GARDEN); // a small yard with a tree
-        circle(x + h.w + 2, y + 1.5, 1.3, 0x3d7a2c);
+    // 5. Everything with a height is drawn in a three-quarter view (the front wall and the roof above it), back to front:
+    //    houses, the church, the town hall, trees, the watch tower and the fort.
+    const items: { y: number; draw: () => void }[] = [...extra];
+    if (town.village) {
+      for (let k = 0; k < 6; k++) {
+        const hh = houseOf(town.houses[k % town.houses.length]!);
+        if (!hh) continue;
+        const px = hh.x + (hash01(Math.round(hh.x), k, 21) - 0.5) * 22;
+        const py = hh.y + hh.h / 2 + 2 + hash01(Math.round(hh.y), k, 22) * 4;
+        items.push({ y: py, draw: () => palm(px, py, 7 + hash01(k, Math.round(hh.y), 23) * 3) });
       }
     }
-    // 6. A fort in a large town: a star with brick walls, a yard, barracks and bastions (the guns stand on its tips).
-    const fort = fortSite(guns, town.size);
-    if (fort) {
-      const toward = barrelAngle(fort, anchorage);
-      const pts = starPoints(fort, 20, 12.5, 5, toward + Math.PI / 5);
-      g.fillStyle(0x000000, 0.3).fillPoints(pts.map((p) => V({ x: p.x + 2.5, y: p.y + 2.5 })), true);
-      g.fillStyle(BRICK_DARK, 1).fillPoints(pts.map(V), true);
-      g.fillStyle(BRICK, 1).fillPoints(starPoints(fort, 17.5, 10.8, 5, toward + Math.PI / 5).map(V), true);
-      g.fillStyle(BRICK_LIGHT, 1).fillPoints(starPoints(fort, 15, 9, 5, toward + Math.PI / 5).map(V), true);
-      circle(fort.x, fort.y, 9.5, YARD);
-      rect(fort.x - 6, fort.y - 6, 12, 3.2, 0x8a4a35); // barracks
-      rect(fort.x - 6, fort.y + 3, 12, 3.2, 0x8a4a35);
-      rect(fort.x - 0.4, fort.y - 2.8, 0.8, 5.6, 0x3b2b1a); // flagstaff
-    }
-    // 7. A watch tower: round stone, a dark ring, a conical roof seen from above.
+    const houses = town.houses.map((row) => houseOf(row)).filter((h): h is House => h !== undefined);
+    const hall = hallIndex(houses, square, town.size);
+    houses.forEach((h, i) => {
+      items.push({ y: h.y + h.h / 2, draw: () => (h.church ? drawChurch(h) : drawHouse(h, i === hall, Boolean(town.village))) });
+    });
     const tower = towerSite(guns, town.size);
-    if (tower) {
-      circle(tower.x + 1.8, tower.y + 1.8, 5.2, 0x000000, 0.3);
-      circle(tower.x, tower.y, 5.2, STONE_DARK);
-      circle(tower.x, tower.y, 4.2, TOWER);
-      circle(tower.x, tower.y, 3, 0xa4532f);
-      circle(tower.x - 0.8, tower.y - 0.8, 1.2, 0xc9714a);
+    if (tower) items.push({ y: tower.y + 4, draw: () => drawTower(tower) });
+    if (town.fort) {
+      const f = town.fort;
+      items.push({ y: f.y + f.half, draw: () => drawFort(f, town.owner) });
     }
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+
     // 8. Shore guns, as they stood: a stone parapet open to the front, a carriage on two wheels, a bronze-banded barrel,
     //    three men of the crew (red, blue and white coats), a pile of balls and a powder barrel.
     for (const gun of guns) {
       const a = barrelAngle(gun, anchorage);
       const at = (u: number, v: number): { x: number; y: number } => local(gun, a, u, v);
-      circle(gun.x, gun.y, 8.4, STONE_DARK);
-      circle(gun.x, gun.y, 7.2, STONE);
+      const inFort = town.fort !== undefined && Math.abs(gun.x - town.fort.x) <= town.fort.half + 4 && Math.abs(gun.y - town.fort.y) <= town.fort.half + 4;
+      if (!inFort) {
+        // an earth bank round the emplacement with a stone wall inside it (open to the front)
+        circle(gun.x, gun.y, 12.4, 0x6d5c3a);
+        circle(gun.x, gun.y, 11.2, 0x8c7850);
+        for (let k = 0; k < 14; k++) {
+          const ang = (k / 14) * Math.PI * 2;
+          circle(gun.x + Math.cos(ang) * 10.2, gun.y + Math.sin(ang) * 10.2, 0.9, k % 2 === 0 ? 0x5f7d3a : 0x7a6a45); // turf and fascines
+        }
+        g.fillStyle(0x8c7850, 1).fillPoints([at(0, -9.5), at(14, -9.5), at(14, 9.5), at(0, 9.5)].map(V), true); // the bank is cut open to the front
+        circle(gun.x, gun.y, 9.2, STONE_DARK);
+      }
+      circle(gun.x, gun.y, inFort ? 8.4 : 8.2, inFort ? STONE_DARK : STONE);
+      if (inFort) circle(gun.x, gun.y, 7.2, STONE);
       // the yard inside, open to the front
       g.fillStyle(YARD, 1).fillCircle(X(at(1.2, 0).x), Y(at(1.2, 0).y), 5.8 * PX);
       g.fillStyle(YARD, 1).fillPoints([at(0, -4.8), at(9, -4.8), at(9, 4.8), at(0, 4.8)].map(V), true);

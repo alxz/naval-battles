@@ -153,3 +153,39 @@ export function pointAt(points: readonly { x: number; y: number }[], tap: { x: n
 export function movePoint(points: readonly { x: number; y: number }[], index: number, to: { x: number; y: number }): { x: number; y: number }[] {
   return points.map((pt, i) => (i === index ? { x: to.x, y: to.y } : { x: pt.x, y: pt.y }));
 }
+
+/** A label on the chart: its top-left corner and size in pixels. */
+export interface LabelBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Do two boxes touch or overlap (with `gap` pixels of air between them)? */
+export function boxesOverlap(a: LabelBox, b: LabelBox, gap = 1): boolean {
+  return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+}
+
+/**
+ * M3b 3d (your test, 29 Nov: San Juan lay on top of the name of Puerto Rico): the first of the candidate
+ * places (top-left corners, best first) where a label of this size touches no box in `placed`. The box is added
+ * to `placed` and returned; null when every place is taken (the label is left out). With `force` the first
+ * place is used even if it is taken (a port's name is never left out).
+ */
+export function placeLabel(placed: LabelBox[], w: number, h: number, candidates: readonly { x: number; y: number }[], force = false): LabelBox | null {
+  for (const c of candidates) {
+    const box = { x: c.x, y: c.y, w, h };
+    if (!placed.some((p) => boxesOverlap(box, p))) {
+      placed.push(box);
+      return box;
+    }
+  }
+  const first = candidates[0];
+  if (force && first) {
+    const box = { x: first.x, y: first.y, w, h };
+    placed.push(box);
+    return box;
+  }
+  return null;
+}

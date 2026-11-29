@@ -75,6 +75,7 @@ describe('bay ports (M3b 3c)', () => {
     expect(inHarbour(royal.x + 500, royal.y, [royal])).toBe(false);
     const tortuga = ports.find((p) => p.name === 'Tortuga')!;
     expect(ports.find((p) => p.name === 'Leogane')!.towR).toBe(330);
+    expect(ports.find((p) => p.name === 'Santiago')!.towR).toBe(330); // M3b 3d: Santiago lies in its round bay
     expect(tortuga.towR).toBeUndefined();
     expect(inHarbour(tortuga.x + 250, tortuga.y, [tortuga])).toBe(false);
   });

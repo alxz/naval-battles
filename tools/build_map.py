@@ -270,7 +270,7 @@ def town_shore(cfg, p, land, wx0, wy0, cell):
     return nearest(land, *p["rc"])
 
 
-def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell):
+def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None):
     """The picture of a port town (houses, a church, a road, a pier, the flag pole); data only, the game draws it
     (scenes/PortTowns.ts). The town stands on the land nearest the anchorage, or at the port's townPx."""
 
@@ -314,6 +314,8 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell):
         corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
         if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
             continue
+        if fort and abs(x - fort["x"]) < fort["half"] + 12 + w / 2 and abs(y - fort["y"]) < fort["half"] + 12 + h / 2:
+            continue  # M3b 3f: the fort and its glacis are clear of houses
         if any(abs(x - hx) * 2 < w + hw + 4 and abs(y - hy) * 2 < h + hh + 4 for hx, hy, hw, hh, _, _ in houses):
             continue
         houses.append((x, y, w, h, "church" if is_church else "house", int(rng.integers(0, 4))))
@@ -338,6 +340,60 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell):
         "road": [round(sx), round(sy), round(cx), round(cy)],
         "houses": [[round(x), round(y), w, h, k, roof] for x, y, w, h, k, roof in houses],
     }
+
+
+def make_fort(q, land, wx0, wy0, cell):
+    """M3b 3f (your test 29 Nov: a star under a gun is no fort): a real fort, a walled square of 60 m with a bastion on
+    every corner, standing where one of the port's shore guns is, with that gun on its sea wall. None when no gun has
+    room (all land round it, no house in the way)."""
+    half = 26
+    ax, ay = q["x"], q["y"]
+
+    def land_at(x, y):
+        r, c = int((y - wy0) / cell), int((x - wx0) / cell)
+        return 0 <= r < land.shape[0] and 0 <= c < land.shape[1] and bool(land[r, c])
+
+    for gun in q["guns"]:
+        dx, dy = ax - gun["x"], ay - gun["y"]
+        if abs(dx) >= abs(dy):
+            ux, uy, face = (1 if dx > 0 else -1), 0, ("e" if dx > 0 else "w")
+        else:
+            ux, uy, face = 0, (1 if dy > 0 else -1), ("s" if dy > 0 else "n")
+        cx, cy = gun["x"] - ux * (half - 5), gun["y"] - uy * (half - 5)
+        reach = half + 8
+        wet = sum(not land_at(cx + i * reach / 3, cy + j * reach / 3) for i in range(-3, 4) for j in range(-3, 4))
+        if wet > 2:
+            continue
+        return {"x": round(cx), "y": round(cy), "half": half, "face": face}
+    return None
+
+
+def make_villages(cfg, out, land, dist_sea, wx0, wy0, cell):
+    """M3b 3f (your wish 29 Nov): small fishing villages on the islands of the sea: a few huts, a pier, a boat or two.
+    Each entry of cfg["villages"] names an island and a side (n / s); the village stands at the middle of that coast."""
+    mpp, (ox, oy) = cfg["metresPerPixel"], cfg["originPx"]
+    made = []
+    for v in cfg.get("villages", []):
+        isl = next((o for o in out if o["name"] == v["island"]), None)
+        if not isl:
+            continue
+        pts = isl["points"]
+        xs = sorted(q["x"] for q in pts)
+        mid = xs[len(xs) // 2]
+        band = [q for q in pts if abs(q["x"] - mid) <= max(150, (xs[-1] - xs[0]) * 0.12)] or pts
+        e = max(band, key=lambda q: q["y"]) if v["side"] == "s" else min(band, key=lambda q: q["y"])
+        tpx = [e["x"] / mpp + ox, e["y"] / mpp + oy]
+        water = ~land
+        wr, wc = nearest(water, int((e["y"] - wy0) / cell), int((e["x"] - wx0) / cell)) or (0, 0)
+        p = {"name": f"{v['name']} village", "owner": "", "town": "small", "townPx": tpx}
+        q = {"x": wx0 + (wc + 0.5) * cell, "y": wy0 + (wr + 0.5) * cell}
+        town = make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell)
+        if len(town["houses"]) < 3:
+            continue
+        town["village"] = True
+        town["houses"] = town["houses"][:8]
+        made.append(town)
+    return made
 
 
 def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band, reef):
@@ -396,8 +452,13 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
         # Review 28 Nov: every port has 3 shore guns (D40: 2-3; before, a straight coast left Santo Domingo with 1):
         # land 20 m from the water, 50-300 m from the anchorage, spread round it.
         sr, sc = town_shore(cfg, p, land, wx0, wy0, cell)  # keep the guns off the town's pier and flag
-        cand = land & (dist_sea >= 2) & (d >= 50) & (d <= 300) & (np.hypot(rr - sr, cc - sc) * cell >= 40)
-        order = np.argsort(d[cand])
+        cfg_ring = next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("gunRingM")
+        if cfg_ring:  # M3b 3f (your wish 29 Nov): guns round the safe-water circle, not hugging the anchorage
+            cand = land & (dist_sea >= 2) & (d >= 120) & (d <= cfg_ring + 90) & (np.hypot(rr - sr, cc - sc) * cell >= 40)
+            order = np.argsort(np.abs(d[cand] - cfg_ring))
+        else:
+            cand = land & (dist_sea >= 2) & (d >= 50) & (d <= 300) & (np.hypot(rr - sr, cc - sc) * cell >= 40)
+            order = np.argsort(d[cand])
         crs, ccs = rr[cand][order], cc[cand][order]
         guns = []
         for spread in (0.7, 0.45, 0.25):
@@ -441,7 +502,14 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
             if len(pts) >= 3 and area_of(pts) > 400:
                 flat.append([round(v) for q in pts for v in q])
         layers.append({"name": name, "depthM": round((cells - 0.5) * cell), "loops": flat})
-    towns = [make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell) for p, q in zip(ports, out_ports)]
+    towns = []
+    for p, q in zip(ports, out_ports):
+        fort = make_fort(q, land, wx0, wy0, cell) if p.get("town") == "large" else None
+        town = make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort)
+        if fort:
+            town["fort"] = fort
+        towns.append(town)
+    towns += make_villages(cfg, out, land, dist_sea, wx0, wy0, cell)
     pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers, "towns": towns}
     ppath = ROOT / "client" / "src" / "data" / "mapPicture.json"
     ppath.write_text(json.dumps(pic, separators=(",", ":")))

@@ -14,6 +14,17 @@ export interface TownData {
   pier: number[];
   road: number[];
   houses: (number | string)[][];
+  /** M3b 3f: a walled fort (large ports): its middle, half its side, the wall that faces the sea. */
+  fort?: Fort;
+  /** M3b 3f: a fishing village on an island (no flag of its own, no guns, no gulls). */
+  village?: boolean;
+}
+
+export interface Fort {
+  x: number;
+  y: number;
+  half: number;
+  face: string;
 }
 
 export interface House {
@@ -61,6 +72,11 @@ export function townBox(town: TownData, guns: readonly { x: number; y: number }[
   for (const g of guns) {
     xs.push(g.x);
     ys.push(g.y);
+  }
+  if (town.fort) {
+    const f = town.fort;
+    xs.push(f.x - f.half - 10, f.x + f.half + 10);
+    ys.push(f.y - f.half - 20, f.y + f.half + 10);
   }
   return { minX: Math.min(...xs) - marginM, minY: Math.min(...ys) - marginM, maxX: Math.max(...xs) + marginM, maxY: Math.max(...ys) + marginM };
 }
@@ -135,20 +151,33 @@ export function boatsAt(pier: readonly number[], size: string): Boat[] {
   return out;
 }
 
-/** A star fort's outline (bastions at the tips), `tips` points, starting at `rotationRad`. */
-export function starPoints(centre: Pt, outer: number, inner: number, tips: number, rotationRad: number): Pt[] {
-  const out: Pt[] = [];
-  for (let i = 0; i < tips * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = rotationRad + (i * Math.PI) / tips;
-    out.push({ x: centre.x + Math.cos(a) * r, y: centre.y + Math.sin(a) * r });
-  }
-  return out;
+/** Storeys of a house: most have one, some one in six two (a bigger plan raises the odds). `roll` is a 0..1 hash. */
+export function storeysOf(house: House, roll: number): number {
+  return roll < 0.12 + (house.w * house.h > 80 ? 0.2 : 0) ? 2 : 1;
 }
 
-/** Where a fort stands: the big ports (large towns) get one, at the first shore gun; null for the others. */
-export function fortSite(guns: readonly Pt[], size: string): Pt | null {
-  return size === 'large' && guns[0] ? guns[0] : null;
+/** The wall height in metres for the oblique (three-quarter) picture: 3.4 m a storey, a church nave 7 m. */
+export function wallHeightM(house: House, storeys: number): number {
+  return house.church ? 7 : 3.4 * storeys + 0.6;
+}
+
+/**
+ * The town hall: the biggest plan among the houses nearest the square (not the church), in a large or medium town;
+ * returns its index in `houses` or -1.
+ */
+export function hallIndex(houses: readonly House[], square: Pt, size: string): number {
+  if (size === 'small') return -1;
+  let best = -1;
+  let score = -Infinity;
+  houses.forEach((h, i) => {
+    if (h.church) return;
+    const s = h.w * h.h - 0.15 * Math.hypot(h.x - square.x, h.y - square.y) * 10;
+    if (s > score) {
+      score = s;
+      best = i;
+    }
+  });
+  return best;
 }
 
 /** Where a watch tower stands: a large town at its second gun, a medium one at its first; null for a small one or when the port has too few guns. */

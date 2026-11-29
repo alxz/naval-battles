@@ -28,6 +28,8 @@ export class TouchControls {
   right = false;
   raise = false;
   lower = false;
+  sailsMoreHeld = false; // held: the sails go on changing (gas pedal)
+  sailsLessHeld = false;
   private readonly buttons: Button[] = [];
   private spyglass: Button | null = null;
   private pause: Button | null = null;
@@ -48,8 +50,8 @@ export class TouchControls {
     this.add(scene, 'firePort', 'L', undefined, () => onFire('port'));
     this.add(scene, 'fireBow', 'B', undefined, () => onFire('bow')); // M3 step 7c: the bow chaser, between L and R
     this.add(scene, 'fireStarboard', 'R', undefined, () => onFire('starboard'));
-    this.add(scene, 'sailsLess', '-', undefined, () => onSails(-1));
-    this.add(scene, 'sailsMore', '+', undefined, () => onSails(1));
+    this.add(scene, 'sailsLess', '-', (down) => (this.sailsLessHeld = down), () => onSails(-1));
+    this.add(scene, 'sailsMore', '+', (down) => (this.sailsMoreHeld = down), () => onSails(1));
     this.add(scene, 'gunsUp', 'icon-gun-up', (down) => (this.raise = down));
     this.add(scene, 'gunsDown', 'icon-gun-down', (down) => (this.lower = down));
     // Next to "-": the kind of shot; each tap loads the next kind (round, chain, grape).
@@ -72,7 +74,7 @@ export class TouchControls {
       else b.box.disableInteractive();
     }
     if (!on) {
-      this.left = this.right = this.raise = this.lower = false;
+      this.left = this.right = this.raise = this.lower = this.sailsMoreHeld = this.sailsLessHeld = false;
     }
   }
 

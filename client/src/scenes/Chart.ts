@@ -4,7 +4,8 @@ import { compassPoint, headingRadToBearingDeg } from '../sim/angles';
 import { ISLANDS, WORLD } from '../sim/data';
 import { bounds } from '../sim/geometry';
 import type { ShipState, Wind } from '../sim/types';
-import { chartFit, fromChart, isKnown, pointAt, toChart } from '../view/chart';
+import { chartFit, fromChart, isKnown, placeLabel, pointAt, toChart } from '../view/chart';
+import type { LabelBox } from '../view/chart';
 import { ownerFlag } from '../view/portTown';
 import type { ChartFit } from '../view/chart';
 import type { ChartState } from '../view/chart';
@@ -19,6 +20,8 @@ const REEF = 0x9a8a68;
 const GRID_METRES = 1000;
 const POINT_GRAB_PX = 12; // a tap this near a route point picks it up (D73)
 const NAME_MIN_METRES = 300; // only islands at least this wide get their name written
+const LONG_PRESS_MS = 450; // touch: holding a finger this long on the chart turns route mode on
+const CLOSE_BOX = 28; // touch: the cross at the top right, a big target
 
 /**
  * The chart: a sea map on parchment, opened and closed with C or the chart button.
@@ -43,7 +46,6 @@ export class Chart {
   // D73: route mode: a click or tap on the chart sets a route point instead of closing it.
   private routeMode = false;
   private routeAllowed = true;
-  private sideWidth = 0;
   private fit: ChartFit | null = null;
   // D73: the route point picked up with a tap (the next tap puts it down); the route length when it was picked, so a point crossed off meanwhile cancels it.
   private picked = -1;
@@ -51,6 +53,8 @@ export class Chart {
   private route: readonly { x: number; y: number }[] = [];
   private readonly routeButton: Phaser.GameObjects.Text;
   private readonly clearButton: Phaser.GameObjects.Text;
+  private readonly closeButton: Phaser.GameObjects.Text;
+  private longPress: Phaser.Time.TimerEvent | null = null;
   private readonly pointLabels: Phaser.GameObjects.Text[] = [];
   private readonly touch: boolean;
   private readonly onRoutePoint: (sea: { x: number; y: number }) => void;
@@ -93,8 +97,11 @@ export class Chart {
     this.closeZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.open) return;
       if (this.routeMode && this.fit) this.routeTap(p.x, p.y); // D73
-      else onClose();
+      else if (!touch || !this.routeAllowed) onClose();
+      else this.startLongPress(); // touch: a tap does nothing (the cross closes), a long press starts the route
     });
+    this.closeZone.on('pointerup', () => this.stopLongPress());
+    this.closeZone.on('pointerout', () => this.stopLongPress());
     // D73: ROUTE (N) turns route mode on and off; CLEAR wipes the route.
     // On a touch screen the buttons are twice as big (Silkscreen 16) and stand at the sides of the chart (your test, 25 Nov).
     const button = (label: string): Phaser.GameObjects.Text => {
@@ -108,7 +115,9 @@ export class Chart {
     this.routeButton.on('pointerdown', () => (this.routeMode ? this.setOpen(false) : this.toggleRouteMode()));
     this.clearButton = button('CLEAR');
     this.clearButton.on('pointerdown', () => this.onRouteClear());
-    this.sideWidth = Math.max(this.routeButton.width, this.clearButton.width) + 12; // fixed, so the chart does not jump between ROUTE and DONE
+    // Touch (your test, 29 Nov): the chart fills the screen; a cross at the top right closes it.
+    this.closeButton = button('X');
+    this.closeButton.on('pointerdown', () => onClose());
     for (let i = 0; i < 4; i++) this.pointLabels.push(scene.add.text(0, 0, `${i + 1}`, textStyle('small', '#3d2c17')).setScrollFactor(0).setDepth(122));
     this.setOpen(false);
   }
@@ -154,6 +163,19 @@ export class Chart {
     }
   }
 
+  private startLongPress(): void {
+    this.stopLongPress();
+    this.longPress = this.scene.time.delayedCall(LONG_PRESS_MS, () => {
+      this.longPress = null;
+      if (this.open && this.routeAllowed) this.routeMode = true;
+    });
+  }
+
+  private stopLongPress(): void {
+    this.longPress?.remove(false);
+    this.longPress = null;
+  }
+
   inRouteMode(): boolean {
     return this.open && this.routeMode;
   }
@@ -161,11 +183,12 @@ export class Chart {
   setOpen(open: boolean): void {
     this.open = open;
     if (!open) {
+      this.stopLongPress();
       this.routeMode = false;
       this.picked = -1;
     }
     this.g.clear();
-    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
+    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
     for (const f of this.portFlags) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
@@ -180,19 +203,22 @@ export class Chart {
     if (!routeAllowed) this.routeMode = false;
     const g = this.g;
     g.clear();
-    const margin = 14;
-    const paper = { x: margin, y: this.top, w: this.width - 2 * margin, h: this.height - this.top - margin };
+    // Touch: the chart fills the whole screen (the buttons of the game lie under it and are not needed).
+    const margin = this.touch ? 0 : 14;
+    const top = this.touch ? 0 : this.top;
+    const paper = { x: margin, y: top, w: this.width - 2 * margin, h: this.height - top - margin };
     this.closeZone.setPosition(paper.x, paper.y).setSize(paper.w, paper.h);
     this.closeZone.input?.hitArea.setTo(0, 0, paper.w, paper.h);
-    g.fillStyle(PAPER, 0.96);
+    g.fillStyle(PAPER, this.touch ? 1 : 0.96); // touch: opaque, the buttons under it do not show through
     g.fillRoundedRect(paper.x, paper.y, paper.w, paper.h, 6);
     g.lineStyle(2, PAPER_EDGE, 1);
     g.strokeRoundedRect(paper.x + 1, paper.y + 1, paper.w - 2, paper.h - 2, 6);
 
     // The sea, fitted into the paper with room for the title above and the notes below.
-    // Touch: a strip on each side of the chart for the big buttons (ROUTE / DONE left, CLEAR right).
-    const side = this.touch && routeAllowed ? this.sideWidth : 0;
-    const fit = chartFit(WORLD, { x: paper.x + 8 + side, y: paper.y + 20, w: paper.w - 16 - 2 * side, h: paper.h - 38 });
+    // Touch: the sea takes all the width (a thin title row above, a thin notes row below).
+    const fit = this.touch
+      ? chartFit(WORLD, { x: paper.x + 2, y: paper.y + 16, w: paper.w - 4, h: paper.h - 16 - 12 })
+      : chartFit(WORLD, { x: paper.x + 8, y: paper.y + 20, w: paper.w - 16, h: paper.h - 38 });
     this.fit = fit;
     const at = (p: { x: number; y: number }): { x: number; y: number } => toChart(fit, WORLD, p);
     const nw = at({ x: WORLD.minX, y: WORLD.minY });
@@ -202,6 +228,23 @@ export class Chart {
     g.lineStyle(1, INK, 0.18);
     for (let x = Math.ceil(WORLD.minX / GRID_METRES) * GRID_METRES; x < WORLD.maxX; x += GRID_METRES) g.lineBetween(at({ x, y: 0 }).x, nw.y, at({ x, y: 0 }).x, se.y);
     for (let y = Math.ceil(WORLD.minY / GRID_METRES) * GRID_METRES; y < WORLD.maxY; y += GRID_METRES) g.lineBetween(nw.x, at({ x: 0, y }).y, se.x, at({ x: 0, y }).y);
+
+    // Labels never lie on each other (M3b 3d): the ports' names are placed first, then the islands'.
+    const placed: LabelBox[] = [];
+    PORTS.forEach((port, i) => {
+      const c = at(port);
+      const label = this.portNames[i];
+      if (!label) return;
+      label.setText(port.name);
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      const w = label.width;
+      const h = label.height;
+      placed.push({ x: x - 6, y: y - 12, w: 12, h: 18 }); // the dot and its flag
+      const box = placeLabel(placed, w, h, [{ x: x + 7, y: y - h / 2 }, { x: x - 7 - w, y: y - h / 2 }, { x: x - w / 2, y: y + 6 }, { x: x - w / 2, y: y - 12 - h }], true);
+      if (box) label.setPosition(Math.round(box.x), Math.round(box.y + h / 2));
+    });
+    const islandNames: { name: Phaser.GameObjects.Text; cx: number; top: number; bottom: number }[] = [];
 
     // Land: the reef, and the islands you have seen.
     ISLANDS.forEach((island, i) => {
@@ -221,14 +264,23 @@ export class Chart {
       const b = bounds(island.points);
       if (name && b.maxX - b.minX >= NAME_MIN_METRES) {
         const c = at({ x: (b.minX + b.maxX) / 2, y: b.maxY });
-        name.setPosition(Math.round(c.x), Math.round(c.y) + 6).setVisible(true);
+        islandNames.push({ name, cx: Math.round(c.x), top: Math.round(at({ x: 0, y: b.minY }).y), bottom: Math.round(c.y) });
       }
     });
+
+    // The islands' names: under the island, else over it, else in the middle; left out when there is no free place.
+    for (const n of islandNames) {
+      const w = n.name.width;
+      const h = n.name.height;
+      const mid = Math.round((n.top + n.bottom) / 2);
+      const box = placeLabel(placed, w, h, [{ x: n.cx - w / 2, y: n.bottom + 3 }, { x: n.cx - w / 2, y: n.top - 3 - h }, { x: n.cx - w / 2, y: mid - h / 2 }]);
+      if (box) n.name.setPosition(Math.round(box.x + w / 2), Math.round(box.y + h / 2)).setVisible(true);
+    }
 
     // The port (every captain knows where it is): an anchor-red square in a white ring.
     PORTS.forEach((port, i) => {
       const c = at(port);
-      this.portNames[i]?.setPosition(Math.round(c.x) + 7, Math.round(c.y)).setVisible(true);
+      this.portNames[i]?.setVisible(true);
       const flag = this.portFlags[i];
       const nation = ownerFlag(port.owner);
       if (flag && nation && flag.texture.key !== `flag-${nation}`) flag.setTexture(`flag-${nation}`); // made by ShipBars, after the chart
@@ -280,7 +332,7 @@ export class Chart {
     this.title.setPosition(paper.x + 8, paper.y + 7).setVisible(true);
     const from = headingRadToBearingDeg(wind.fromRad);
     this.windText.setText(`wind from ${compassPoint(from)}`).setVisible(true);
-    this.windText.setPosition(paper.x + paper.w - 8 - this.windText.width, paper.y + 7);
+    this.windText.setPosition(paper.x + paper.w - 8 - this.windText.width - (this.touch ? CLOSE_BOX + 6 : 0), paper.y + 7);
     const barX = paper.x + 8;
     const barY = paper.y + paper.h - 9;
     const km = 1000 * fit.scale;
@@ -290,26 +342,24 @@ export class Chart {
     g.lineBetween(barX + km, barY - 2, barX + km, barY + 2);
     this.scaleText.setPosition(Math.round(barX + km + 4), barY - 5).setVisible(true);
     const verb = this.touch ? 'tap' : 'click';
-    const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : `${verb}: new point (4 max) or pick one up  N: done`) : this.touch ? 'tap the chart to close' : 'C or click: close  N: route';
+    const closeHow = !routeAllowed ? 'tap to close' : 'hold: route';
+    const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  N: done`) : this.touch ? closeHow : 'C or click: close  N: route';
     if (this.foot.text !== howTo) this.foot.setText(howTo);
     this.foot.setVisible(true);
-    this.foot.setPosition(paper.x + paper.w - 8 - this.foot.width, paper.y + paper.h - 14);
+    this.foot.setPosition(paper.x + paper.w - 8 - this.foot.width, paper.y + paper.h - (this.touch ? 11 : 14));
     this.title.setText(this.routeMode ? 'CHART - ROUTE' : 'CHART');
-    if (routeAllowed) {
+    this.closeButton.setVisible(this.touch);
+    if (this.touch) this.closeButton.setPosition(Math.round(paper.x + paper.w - this.closeButton.width - 4), paper.y + 3);
+    if (routeAllowed && !this.touch) {
       if (this.routeButton.text !== (this.routeMode ? 'DONE' : 'ROUTE')) this.routeButton.setText(this.routeMode ? 'DONE' : 'ROUTE');
-      if (this.touch) {
-        const by = Math.round(paper.y + paper.h / 2 - this.routeButton.height / 2);
-        this.routeButton.setPosition(Math.round(paper.x + 8 + side / 2 - this.routeButton.width / 2), by).setVisible(true);
-        this.clearButton.setPosition(Math.round(paper.x + paper.w - 8 - side / 2 - this.clearButton.width / 2), by).setVisible(route.length > 0);
-      } else {
-        const bx = Math.round(paper.x + paper.w / 2 - 40);
-        const by = Math.round(paper.y + paper.h - 16);
-        this.routeButton.setPosition(bx, by).setVisible(true);
-        this.clearButton.setPosition(bx + this.routeButton.width + 6, by).setVisible(route.length > 0);
-      }
+      const bx = Math.round(paper.x + paper.w / 2 - 40);
+      const by = Math.round(paper.y + paper.h - 16);
+      this.routeButton.setPosition(bx, by).setVisible(true);
+      this.clearButton.setPosition(bx + this.routeButton.width + 6, by).setVisible(route.length > 0);
     } else {
       this.routeButton.setVisible(false);
-      this.clearButton.setVisible(false);
+      // Touch: CLEAR stands under the title, while there is a route.
+      this.clearButton.setPosition(paper.x + 6, paper.y + 24).setVisible(this.touch && routeAllowed && route.length > 0);
     }
   }
 

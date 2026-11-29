@@ -76,3 +76,11 @@ export const CLIFF_CELL_M = 260;
 export function cliffAt(x: number, y: number): boolean {
   return hash01(Math.floor(x / CLIFF_CELL_M), Math.floor(y / CLIFF_CELL_M), 91) < 0.24;
 }
+
+/** Cliffs and boulders are kept off the shore of a port or a village (your wish of 29 Nov): is this point within `radiusM` of any town? */
+export function nearTown(x: number, y: number, towns: readonly { x: number; y: number }[], radiusM: number): boolean {
+  return towns.some((t) => Math.hypot(t.x - x, t.y - y) <= radiusM);
+}
+
+/** How far from a town the shore stays free of cliffs, metres. */
+export const TOWN_CLEAR_M = 450;

@@ -65,6 +65,15 @@ describe('avoidHarbour (with a real island set)', () => {
     expect(avoidHarbour(at(1, 100, 0, Math.PI, 5), islands, Math.PI)).toBeNull();
     expect(avoidHarbour(outside, islands, 0)).toBeNull(); // sailing away from it
   });
+  it('M3b 3f: the turn away from the harbour does not point at the shore when another turn is free', () => {
+    const wall = square('North Shore', 0, -90, 700, -25); // land just north of the ship
+    const outside = at(1, 330, 0, Math.PI, 5);
+    const plain = avoidHarbour(outside, islands, Math.PI);
+    expect(Math.sin(plain!)).toBeLessThan(0); // without the ship's data the first turn (to the north) is taken
+    const h = avoidHarbour(outside, [...islands, wall], Math.PI, sloop);
+    expect(h).not.toBeNull();
+    expect(Math.sin(h!)).toBeGreaterThan(0.3); // to the south, off the shore
+  });
   it('in a harbour the sails are cut to harbourSpeedMps; outside they are left alone', () => {
     const inside = at(1, 100, 0, Math.PI / 2, 3);
     const s = harbourSails(inside, sloop, fromEast, islands, 1);

@@ -479,7 +479,8 @@
     1274,
     586
    ],
-   "town": "large"
+   "town": "large",
+   "gunRingM": 240
   },
   {
    "name": "San Juan",
@@ -488,7 +489,8 @@
     1405,
     590
    ],
-   "town": "large"
+   "town": "large",
+   "gunRingM": 240
   }
  ],
  "port": {
@@ -644,5 +646,67 @@
   "smoothPasses": 2,
   "bandGapM": 260,
   "closeCovesM": 80
- }
+ },
+ "villages": [
+  {
+   "name": "Gonave south",
+   "island": "Gonave",
+   "side": "s"
+  },
+  {
+   "name": "Gonave north",
+   "island": "Gonave",
+   "side": "n"
+  },
+  {
+   "name": "Great Inagua south",
+   "island": "Great Inagua",
+   "side": "s"
+  },
+  {
+   "name": "Acklins north",
+   "island": "Acklins",
+   "side": "n"
+  },
+  {
+   "name": "Caicos south",
+   "island": "Caicos",
+   "side": "s"
+  },
+  {
+   "name": "Ile-a-Vache north",
+   "island": "Ile-a-Vache",
+   "side": "n"
+  },
+  {
+   "name": "Beata north",
+   "island": "Beata",
+   "side": "n"
+  },
+  {
+   "name": "Vieques south",
+   "island": "Vieques",
+   "side": "s"
+  },
+  {
+   "name": "Jamaica north",
+   "island": "Jamaica",
+   "side": "n"
+  },
+  {
+   "name": "Cuba south",
+   "island": "Cuba",
+   "side": "s"
+  },
+  {
+   "name": "Hispaniola south",
+   "island": "Hispaniola",
+   "side": "s"
+  },
+  {
+   "name": "Puerto Rico south",
+   "island": "Puerto Rico",
+   "side": "s"
+  }
+ ]
 }

@@ -33,6 +33,8 @@
   "landingEllipseSigmas": 1,
   "spyglassZoom": 0.5,
   "spyglassSeconds": 12,
+  "sailHoldDelaySeconds": 0.25,
+  "sailHoldPerSecond": 0.5,
   "manualZoomSteps": [
     1,
     1.5,

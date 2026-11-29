@@ -601,19 +601,24 @@ export function harbourSails(ship: ShipState, params: ShipParams, wind: WindNow,
 /**
  * A ship outside every harbour whose course would take it into one within HARBOUR_LOOK_M: the first
  * heading of +-45, +-90, +-135 degrees that does not (null: no change; a ship already inside may go on).
+ * M3b 3f (your arena log 29 Nov: caravels ground again and again south of Leogane): with the ship's `params` a
+ * turn that points at the shore is passed over for one that is clear of both the harbour and the land.
  */
-export function avoidHarbour(ship: ShipState, islands: readonly Island[], headingRad: number): number | null {
+export function avoidHarbour(ship: ShipState, islands: readonly Island[], headingRad: number, params?: ShipParams): number | null {
   if (islands.length === 0) return null;
   const ports = portsCached(islands);
   if (ports.length === 0 || inHarbour(ship.x, ship.y, ports)) return null;
   const enters = (h: number): boolean =>
     [0.5, 1].some((k) => inHarbour(ship.x + Math.cos(h) * HARBOUR_LOOK_M * k, ship.y + Math.sin(h) * HARBOUR_LOOK_M * k, ports));
   if (!enters(headingRad)) return null;
+  let firstFree: number | null = null;
   for (const turn of [45, -45, 90, -90, 135, -135]) {
     const h = normalizeAngle(headingRad + degToRad(turn));
-    if (!enters(h)) return h;
+    if (enters(h)) continue;
+    if (!params || !landAhead(ship, params, islands, h, HARBOUR_LOOK_M)) return h;
+    firstFree ??= h;
   }
-  return null;
+  return firstFree;
 }
 
 /** How far ahead a bot looks for a harbour it should not enter, metres. */
@@ -1009,7 +1014,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M3 step 6d: a harbour is no place to fight or to run to: unless it is going to port (or finishing
   // an enemy there), a bot outside a harbour does not sail into one (the merchantman broke off into the inlet).
   if (bot.mode !== 'port' && !finishing && !ramming) {
-    const keepOut = avoidHarbour(ship, islands, steer);
+    const keepOut = avoidHarbour(ship, islands, steer, params);
     if (keepOut !== null) steer = keepOut;
   }
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
@@ -1111,7 +1116,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   }
   const away = avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
   if (away !== null) steer = away;
-  const keepOut = avoidHarbour(ship, islands, steer);
+  const keepOut = avoidHarbour(ship, islands, steer, params);
   if (keepOut !== null) steer = keepOut;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));

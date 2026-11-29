@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import mapPicture from '../data/mapPicture.json';
 import mapJson from '../data/map.json';
-import { barrelAngle, boatsAt, fortSite, gullAt, gullCount, houseOf, local, ownerFlag, ROOFS, sidePiers, starPoints, towerSite, townBox } from './portTown';
+import { barrelAngle, boatsAt, gullAt, gullCount, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, hallIndex, wallHeightM, towerSite, townBox } from './portTown';
 import type { TownData } from './portTown';
 
 const town: TownData = {
@@ -40,7 +40,7 @@ describe('port towns (M3b, review 28 Nov)', () => {
     expect(ownerFlag(undefined)).toBeNull();
   });
   it('the map has one town per port with its owner, and large towns have more houses than small ones', () => {
-    const towns: TownData[] = mapPicture.towns;
+    const towns: TownData[] = mapPicture.towns.filter((t: TownData) => !t.village);
     expect(towns.map((t) => t.port).sort()).toEqual(mapJson.ports.map((p) => p.name).sort());
     for (const t of towns) {
       expect(t.owner).toBe(mapJson.ports.find((p) => p.name === t.port)?.owner);
@@ -49,6 +49,39 @@ describe('port towns (M3b, review 28 Nov)', () => {
     }
     const count = (size: string): number => Math.min(...towns.filter((t) => t.size === size).map((t) => t.houses.length));
     expect(count('large')).toBeGreaterThan(Math.max(...towns.filter((t) => t.size === 'small').map((t) => t.houses.length)));
+  });
+});
+
+describe('forts and villages on the map (M3b 3f)', () => {
+  const all: TownData[] = mapPicture.towns;
+  it('only large ports have a fort; every fort has its sea wall and stands on its port\'s gun', () => {
+    for (const t of all) {
+      if (t.village) continue;
+      if (t.size !== 'large') expect(t.fort).toBeUndefined();
+      if (t.fort) {
+        expect(['n', 's', 'e', 'w']).toContain(t.fort.face);
+        const guns = mapJson.ports.find((p) => p.name === t.port)?.guns ?? [];
+        expect(guns.some((g) => Math.hypot(g.x - t.fort!.x, g.y - t.fort!.y) <= t.fort!.half)).toBe(true); // a gun on the walls
+      }
+    }
+  });
+  it('no house stands inside a fort', () => {
+    for (const t of all) {
+      if (!t.fort) continue;
+      for (const row of t.houses) {
+        const h = houseOf(row);
+        if (!h) continue;
+        expect(Math.abs(h.x - t.fort.x) < t.fort.half + h.w / 2 && Math.abs(h.y - t.fort.y) < t.fort.half + h.h / 2).toBe(false);
+      }
+    }
+  });
+  it('the sea has fishing villages: a few huts each, no owner, not in the ports list', () => {
+    const villages = all.filter((t) => t.village);
+    expect(villages.length).toBeGreaterThanOrEqual(6);
+    for (const v of villages) {
+      expect(v.houses.length).toBeGreaterThanOrEqual(3);
+      expect(mapJson.ports.some((p) => p.name === v.port)).toBe(false);
+    }
   });
 });
 
@@ -77,20 +110,36 @@ describe('the richer port picture (M3b 3e)', () => {
     expect(small.every((b) => b.kind === 'fishing')).toBe(true);
     expect(small.length).toBe(1);
   });
-  it('a star has two points per tip, tips at the outer radius', () => {
-    const star = starPoints({ x: 0, y: 0 }, 20, 12, 5, 0);
-    expect(star).toHaveLength(10);
-    expect(Math.hypot(star[0]!.x, star[0]!.y)).toBeCloseTo(20);
-    expect(Math.hypot(star[1]!.x, star[1]!.y)).toBeCloseTo(12);
-  });
-  it('forts only in large towns, towers in large and medium ones', () => {
+  it('towers in large and medium towns only', () => {
     const guns = [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }];
-    expect(fortSite(guns, 'large')).toEqual(guns[0]);
-    expect(fortSite(guns, 'medium')).toBeNull();
     expect(towerSite(guns, 'large')).toEqual(guns[1]);
     expect(towerSite(guns, 'medium')).toEqual(guns[0]);
     expect(towerSite(guns, 'small')).toBeNull();
-    expect(fortSite([], 'large')).toBeNull();
+  });
+  it('the town box takes in a fort and its walls', () => {
+    const town = { port: 'X', owner: 'spain', size: 'large', flag: { x: 0, y: 0 }, pier: [0, 0, 0, 0], road: [0, 0, 0, 0], houses: [], fort: { x: 100, y: 100, half: 26, face: 's' } };
+    const box = townBox(town, [], 0);
+    expect(box.maxX).toBeGreaterThanOrEqual(136);
+    expect(box.minY).toBeLessThanOrEqual(100 - 26);
+  });
+  it('houses have one storey, some two; a church wall is 7 m, a house wall 3.4 m a storey and a little', () => {
+    const house = { x: 0, y: 0, w: 8, h: 8, church: false, roof: 0 };
+    expect(storeysOf(house, 0.9)).toBe(1);
+    expect(storeysOf(house, 0.05)).toBe(2);
+    expect(storeysOf({ ...house, w: 12, h: 10 }, 0.3)).toBe(2); // a big plan is more often two storeys
+    expect(wallHeightM(house, 1)).toBeCloseTo(4);
+    expect(wallHeightM({ ...house, church: true }, 1)).toBe(7);
+  });
+  it('the town hall is a big house near the square; small towns have none; never the church', () => {
+    const houses = [
+      { x: 0, y: 0, w: 7, h: 7, church: false, roof: 0 },
+      { x: 5, y: 0, w: 12, h: 10, church: false, roof: 1 },
+      { x: 3, y: 3, w: 12, h: 18, church: true, roof: 0 },
+      { x: 90, y: 0, w: 12, h: 11, church: false, roof: 2 },
+    ];
+    expect(hallIndex(houses, { x: 0, y: 0 }, 'large')).toBe(1);
+    expect(hallIndex(houses, { x: 0, y: 0 }, 'small')).toBe(-1);
+    expect(hallIndex([], { x: 0, y: 0 }, 'medium')).toBe(-1);
   });
   it('gulls: more over a large town; they stay within 100 m of the harbour and move', () => {
     expect(gullCount('large')).toBeGreaterThan(gullCount('small'));

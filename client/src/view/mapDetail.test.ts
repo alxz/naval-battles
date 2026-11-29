@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cliffAt, crossings, detailAt, dryness, hash01, insideRow } from './mapDetail';
+import { cliffAt, nearTown, TOWN_CLEAR_M, crossings, detailAt, dryness, hash01, insideRow } from './mapDetail';
 
 describe('map details (M3b, review 28 Nov)', () => {
   it('the hash is repeatable and spread over [0, 1)', () => {
@@ -65,5 +65,15 @@ describe('map details (M3b, review 28 Nov)', () => {
     expect(cliffs).toBeGreaterThan(40);
     expect(cliffs).toBeLessThan(160);
     expect(cliffAt(5, 5)).toBe(cliffAt(100, 200));
+  });
+});
+
+describe('no cliffs near towns (M3b 3f)', () => {
+  it('a point within the clear radius of a town is near it, one beyond is not', () => {
+    const towns = [{ x: 0, y: 0 }, { x: 1000, y: 0 }];
+    expect(nearTown(100, 100, towns, TOWN_CLEAR_M)).toBe(true);
+    expect(nearTown(1000, 400, towns, TOWN_CLEAR_M)).toBe(true);
+    expect(nearTown(500, 500, towns, TOWN_CLEAR_M)).toBe(false);
+    expect(nearTown(0, 0, [], TOWN_CLEAR_M)).toBe(false);
   });
 });

@@ -109,3 +109,34 @@ describe('working free again at the same place (M3b 3c)', () => {
     expect(bot.lastUnstick).toBeUndefined();
   });
 });
+
+describe('port approach (M3b 3d)', () => {
+  const island: Island = { name: 'Cove', points: [{ x: 500, y: 500 }, { x: 510, y: 500 }, { x: 510, y: 510 }], port: { x: 0, y: 0 } };
+
+  function approach(x: number): { world: World; bot: ReturnType<typeof newBot> } {
+    const bot = newBot(1, 2, { rngState: 5 });
+    bot.mode = 'port';
+    const ship: ShipState = { ...frigateAt(1, x, 0, 0), shipClass: 'sloop', hull: 10 };
+    const far = frigateAt(2, 9000, 9000, 0);
+    far.sunk = true; // no enemy: the bot sails to the port
+    const world: World = { tick: 2, rngState: 7, wind: { fromRad: 0, strength: 0.8, baseFromRad: 0 }, ships: [ship, far], balls: [], pendingShots: [], nextBallId: 1, events: [], bots: [bot] };
+    return { world, bot };
+  }
+
+  it('inside the harbour, with the port dead upwind, it heads straight for it: no tack', () => {
+    const { world, bot } = approach(-70);
+    bot.tack = 1;
+    thinkBots(world, [island]);
+    expect(bot.tack).toBe(0);
+  });
+
+  it('outside the harbour, upwind of the port, it beats on a tack at full sail', () => {
+    const { world, bot } = approach(-250);
+    thinkBots(world, [island]); // the first think takes the tack ...
+    world.tick += 3;
+    const cmds = thinkBots(world, [island]); // ... the next gives full sail on it
+    expect(bot.tack).not.toBe(0);
+    const sails = cmds.find((c) => c.type === 'setSails');
+    expect(sails && sails.type === 'setSails' ? sails.value : world.ships[0]!.sailLevel).toBeGreaterThan(0.9);
+  });
+});
