@@ -54,7 +54,7 @@ export function offenderNear(world: World, port: number, exceptId: number, ports
 }
 
 /** Mark a ship as an offender of a port (or start its waiting time again). */
-export function makeOffender(world: World, ship: ShipState, port: number, reason: 'fired' | 'hit', d: DamageParams = DAMAGE): void {
+export function makeOffender(world: World, ship: ShipState, port: number, reason: 'fired' | 'hit' | 'outlaw', d: DamageParams = DAMAGE): void {
   if (ship.sunk) return;
   const already = isOffenderOf(ship, port);
   ship.offender = { port, forgiveLeft: d.port.law.forgiveSeconds };
@@ -89,8 +89,24 @@ export function ballDamage(world: World, target: ShipState, shooter: ShipState |
   return amount * d.port.law.damageFactor;
 }
 
-/** One step of the law: pardon the offenders that have stayed away long enough. */
+/**
+ * M3b 3k (your test 30 Nov: renegades under black sails sailed into ports and mended there): no ordinary port lets a
+ * renegade in. A renegade bot inside a port's safe water is an offender of that port at once: the shore guns fire, the
+ * port does not mend it, anybody may shoot at it there, and the bot's offender rule sails it out. (Pirate havens: not in the plan yet.)
+ */
+export function outlawRenegades(world: World, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): void {
+  for (const bot of world.bots) {
+    if (!bot.renegade) continue;
+    const ship = world.ships.find((s) => s.id === bot.shipId);
+    if (!ship || ship.sunk) continue;
+    const port = safePortIndex(ship.x, ship.y, ports, d);
+    if (port >= 0 && !isOffenderOf(ship, port)) makeOffender(world, ship, port, 'outlaw', d);
+  }
+}
+
+/** One step of the law: renegades in safe water are outlawed; pardon the offenders that have stayed away long enough. */
 export function stepLaw(world: World, dt: number, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): void {
+  outlawRenegades(world, ports, d);
   for (const ship of world.ships) {
     const o = ship.offender;
     if (!o) continue;

@@ -106,7 +106,7 @@ export type SimEvent =
   // Two ships ran into each other at (x, y); how many hull points each lost.
   | { type: 'collision'; shipA: number; shipB: number; damageA: number; damageB: number; x: number; y: number }
   // Port law (sim/law.ts, sim/shore.ts). `port` = index into the list of ports.
-  | { type: 'offender'; shipId: number; port: number; reason: 'fired' | 'hit' }
+  | { type: 'offender'; shipId: number; port: number; reason: 'fired' | 'hit' | 'outlaw' } // 'outlaw' (M3b 3k): a renegade under the black flag came into the safe water
   | { type: 'pirateTurn'; shipId: number; reason: 'idle' | 'law' | 'rams'; renegade: boolean; was: string; falseFlag?: string } // M4b 5b-2: a bot turns pirate (hidden under a false flag, or a renegade with the black one)
   | { type: 'pardoned'; shipId: number; port: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
@@ -418,7 +418,7 @@ export interface BotState {
   ramLeft?: number; // M3 step 6: seconds left of a deliberate ram (mode 'ram')
   ramMemory?: number; // seconds before it may weigh another ram
   // --- M3 step 6c ---
-  route?: { goalX: number; goalY: number; points: { x: number; y: number }[]; ageSeconds: number }; // its way round the land (sim/path.ts)
+  route?: { goalX: number; goalY: number; points: { x: number; y: number }[]; ageSeconds: number; wide?: boolean }; // its way round the land (sim/path.ts)
   quietSeconds?: number; // seconds in a fight without firing a broadside (then it closes in)
   rammer?: boolean; // it has rammed an enemy on purpose and hit: now it likes the tactic (chain, grape, ram)
   // --- M3 step 7b: crew spirit and running ---
@@ -429,6 +429,7 @@ export interface BotState {
   plan?: { x: number; y: number }[]; // M4b step 5b-1: its default route (stops chosen at birth, sailed round in turn)
   planIndex?: number; // the next stop of the plan
   // --- M4b step 5d (D74): it remembers a port it cannot get into ---
+  lastGround?: { x: number; y: number; ageSeconds: number }; // M3b 3j: the last grounding (a second one in the same place starts working free at once)
   wasAground?: boolean; // was aground at the last decision (to count a new grounding once)
   portTrouble?: { port: string; count: number; seconds: number }; // failures (groundings, working free) near that port in the current window
   blockedPorts?: { port: string; seconds: number }[]; // ports it gives up on, and for how long still
@@ -509,6 +510,7 @@ export interface BotParams {
   // M3 step 6c
   wearBelowMpsSquare: number; // a square rig wears when slower than this, and tacks (bow through the wind) when faster
   shoreTackSeconds: number; // beating along a shore: it goes about early (after this long on a tack) when land is ahead
+  routeMarginM: number; // M3b 3j: room to the shore beyond the hull's reach that a route tries to keep (0 = none); a harbour or channel it closes falls back to the plain clearance
   routeSkipM: number; // the straight-line check ignores this much at both ends (a ship close to a shore, a goal in a harbour)
   routeReplanSeconds: number; // it plans its way round the land again after this long...
   routeGoalMoveM: number; // ...or when the goal has moved this far
@@ -547,6 +549,9 @@ export interface BotParams {
   traderArriveM: number; // a stop of the trade run is reached this close
   searchArriveM: number; // M4b (D69): this close to an enemy's last known place with nobody in view, the search is over
   traderCruiseSails: number; // sails set on the trade run
+  warshipCruiseSails: number; // M3b 3k: sails a warship sets on patrol (no enemy in view)
+  shoreGuardM: number; // M3b 3k: a fighting ship closer to land than its hull reach plus this turns along / away from the shore (0 = off)
+  bystanderClearM: number; // M3b 3k: no fire while a ship the port protects is this close to the aim point
   routeStops: number; // M4b step 5b-1: stops in a bot's default route
   renegadeRouteStops: number; // M4b 5b-2: stops in a renegade's route (a wider patrol)
   traderIslandOffsetM: number; // a stop off a big island lies this far off its shore

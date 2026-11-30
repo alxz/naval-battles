@@ -242,6 +242,37 @@ const LAND_CLEARANCE_M = 15;
 const ENEMY_BERTH_M = 40;
 
 /**
+ * M3b 3k (review 30 Nov: frigates in a fight ran aground at exactly their hull reach, 43 m, "no route"): the broadside and
+ * chase headings know nothing of the shore, and the look-ahead finds the land only when the hull is already swinging into it.
+ * A shore guard: closer to land than the hull reach plus `shoreGuardM`, a heading with any part towards the shore is turned
+ * to run along it (or away, when closer than the reach plus a third of the guard). Of the two ways along, the one nearer the
+ * wanted heading that the ship can sail. Returns null when the heading is fine.
+ */
+export function shoreGuard(ship: ShipState, params: ShipParams, islands: readonly Island[], headingRad: number, p: BotParams, wind?: WindNow): number | null {
+  if (islands.length === 0 || p.shoreGuardM <= 0) return null;
+  const g = waterGridFor(islands);
+  const reach = Math.hypot(params.length, params.beam) / 2;
+  const room = landClearM(g, ship.x, ship.y);
+  if (room >= reach + p.shoreGuardM) return null;
+  const d = SHORE_GRADIENT_STEP_M;
+  const gx = landClearM(g, ship.x + d, ship.y) - landClearM(g, ship.x - d, ship.y);
+  const gy = landClearM(g, ship.x, ship.y + d) - landClearM(g, ship.x, ship.y - d);
+  if (Math.hypot(gx, gy) < 1e-6) return null;
+  const off = Math.atan2(gy, gx); // straight away from the shore
+  if (Math.cos(normalizeAngle(headingRad - off)) >= 0) return null; // already opening (or keeping) the room
+  const noGo = polarOf(params)?.noGoDeg ?? 0;
+  const sailable = (h: number): boolean => wind === undefined || twaDeg(h, wind.fromRad) >= noGo + IRONS_MARGIN_DEG;
+  const turn = room < reach + p.shoreGuardM / 3 ? 45 : 90;
+  const options = [turn, -turn, turn === 90 ? 45 : 90, turn === 90 ? -45 : -90, 0].map((deg) => normalizeAngle(off + degToRad(deg)));
+  const ranked = options.slice(0, 2).sort((a, b) => Math.abs(normalizeAngle(a - headingRad)) - Math.abs(normalizeAngle(b - headingRad)));
+  for (const h of [...ranked, ...options.slice(2)]) if (sailable(h)) return h;
+  return ranked[0]!;
+}
+
+/** M3b 3k: the step (metres) of the shore guard's look at which way the open water lies. */
+const SHORE_GRADIENT_STEP_M = 20;
+
+/**
  * Is there land ahead? If so, a heading to turn to (the first free one of +-45, +-90, +-135 degrees).
  * It tests a "fat" copy of the ship (LAND_CLEARANCE_M wider and longer) at three points ahead,
  * so it also sees a corner of the shore that would scrape its side, not only land straight ahead.
@@ -516,21 +547,35 @@ export function headingVia(bot: BotState, ship: ShipState, islands: readonly Isl
   if (islands.length === 0) return direct;
   const hull = SHIP_CLASSES[ship.shipClass];
   const clr = hull ? routeClearanceM(hull.length, hull.beam) : undefined;
-  const g = waterGridFor(islands, clr);
-  if (lineIsOpen(g, ship, goal, p.routeSkipM)) {
+  const gBase = waterGridFor(islands, clr);
+  // M3b 3j (review 30 Nov: routes ran at exactly the hull's reach from the shore, and one metre of drift put a trader aground):
+  // first a way with routeMarginM to spare; a harbour or a narrow channel that margin closes falls back to the plain clearance.
+  const wideClr = clr !== undefined && p.routeMarginM > 0 ? clr + p.routeMarginM : undefined;
+  const gWide = wideClr !== undefined ? waterGridFor(islands, wideClr) : gBase;
+  const hasWide = gWide !== gBase;
+  if (hasWide && lineIsOpen(gWide, ship, goal, p.routeSkipM)) {
     delete bot.route;
     return direct;
   }
   let route = bot.route;
   if (!route || route.points.length === 0 || route.ageSeconds > p.routeReplanSeconds + (ship.id % 4) * 0.25 /* spread the bots' planning over different ticks (M3 step 6e) */ || Math.hypot(route.goalX - goal.x, route.goalY - goal.y) > p.routeGoalMoveM) {
-    const points = planRoute(islands, ship, goal, p.routeSkipM, clr);
+    let points = hasWide ? planRoute(islands, ship, goal, p.routeSkipM, wideClr) : null;
+    const wide = points !== null;
     if (!points) {
-      delete bot.route;
-      return direct;
+      if (lineIsOpen(gBase, ship, goal, p.routeSkipM)) {
+        delete bot.route;
+        return direct;
+      }
+      points = planRoute(islands, ship, goal, p.routeSkipM, clr);
+      if (!points) {
+        delete bot.route;
+        return direct;
+      }
     }
-    route = { goalX: goal.x, goalY: goal.y, points, ageSeconds: 0 };
+    route = { goalX: goal.x, goalY: goal.y, points, ageSeconds: 0, wide };
     bot.route = route;
   }
+  const g = route.wide ? gWide : gBase;
   const pts = route.points;
   while (pts.length > 1 && (Math.hypot(pts[0]!.x - ship.x, pts[0]!.y - ship.y) < p.routeReachM || lineIsOpen(g, ship, pts[1]!, p.routeSkipM))) pts.shift();
   return Math.atan2(pts[0]!.y - ship.y, pts[0]!.x - ship.x);
@@ -671,11 +716,19 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
 
   // D74: a new grounding on the way to a port counts against that port.
   ageBlockedPorts(bot, thinkSeconds, p);
+  let regrounded = false;
+  if (bot.lastGround) bot.lastGround.ageSeconds += thinkSeconds;
   if (ship.aground && !bot.wasAground) {
     const blocked = notePortTrouble(bot, ship, params, islands, p);
     if (blocked) world.events.push({ type: 'portBlocked', shipId: ship.id, port: blocked, seconds: p.portBlockSeconds });
+    // M3b 3j (review 30 Nov: a fleeing caravel ran aground 8 times in 30 s on the same spot): floated off by the slide, the bot
+    // steered straight back at the shore. A second grounding in the same place soon after the first starts working free at once.
+    const g = bot.lastGround;
+    regrounded = g !== undefined && g.ageSeconds <= REGROUND_SECONDS && Math.hypot(ship.x - g.x, ship.y - g.y) < UNSTICK_AGAIN_M && (bot.unstickLeft ?? 0) <= 0;
+    bot.lastGround = { x: ship.x, y: ship.y, ageSeconds: 0 };
   }
   bot.wasAground = ship.aground;
+  if (regrounded) return startUnstick(world, bot, ship, params, islands, p);
 
   // --- Stuck? (M3 step 4c) A bot that wanted to move but did not get anywhere works free first. ---
   const working = workFree(world, bot, ship, params, islands, thinkSeconds, p);
@@ -1015,6 +1068,11 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
   const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
   if (away !== null) steer = away;
+  // M3b 3k: a fighting ship keeps its hull off the shore (not on the way into a port, not on a planned way, not when ramming).
+  if (!nearPort && !routed && !ramming && bot.mode !== 'port') {
+    const guard = shoreGuard(ship, params, islands, steer, p, world.wind);
+    if (guard !== null) steer = guard;
+  }
   // M3 step 6d: a harbour is no place to fight or to run to: unless it is going to port (or finishing
   // an enemy there), a bot outside a harbour does not sail into one (the merchantman broke off into the inlet).
   if (bot.mode !== 'port' && !finishing && !ramming) {
@@ -1050,6 +1108,9 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // hold the fire, or the port would call this bot an offender.
   const landsIn = safePortIndex(target.x, target.y, ports, DAMAGE, PORT_EDGE_MARGIN_M);
   if (!goIn && landsIn >= 0 && !isOffenderOf(enemy, landsIn)) return commands;
+  // M3b 3k (your test 30 Nov: 5 offenders in a minute at Santiago): shooting at an offender in safe water, the bots also hit
+  // the law-abiding ships around it and became offenders in turn. Hold the fire while a protected ship is near the aim point.
+  if (!goIn && bystanderNear(world, ship.id, enemy.id, target, ports, p.bystanderClearM)) return commands;
   const aimDistance = Math.hypot(target.x - ship.x, target.y - ship.y);
   const maxDeg = GUNS.maxElevationDeg;
   const longest = predictLanding({ ...ship, speed: 0, elevationDeg: maxDeg }, params, side, STEP_SECONDS);
@@ -1075,6 +1136,13 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     }
   }
   return commands;
+}
+
+/** M3b 3k: is a ship the port protects (not the shooter, not its target) within clearM of the aim point? */
+export function bystanderNear(world: World, shooterId: number, enemyId: number, aim: Point, ports: readonly Port[], clearM: number): boolean {
+  return world.ships.some(
+    (o) => o.id !== shooterId && o.id !== enemyId && !o.sunk && Math.hypot(o.x - aim.x, o.y - aim.y) <= clearM && protectedByPort(o, ports),
+  );
 }
 
 /**
@@ -1106,7 +1174,8 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
     bot.tackSeconds = 0;
     steer = closeHauled(params, world.wind, bot.tack, p);
   }
-  let sails = p.traderCruiseSails;
+  // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
+  let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
   const touched = contactWith(world, ship.id);
@@ -1425,6 +1494,14 @@ function workFree(world: World, bot: BotState, ship: ShipState, params: ShipPara
   const moved = Math.max(Math.hypot(ship.x - pr.x, ship.y - pr.y), pr.travelledM ?? 0);
   bot.progress = { x: ship.x, y: ship.y, seconds: 0, travelledM: 0 };
   if (moved >= p.stuckMoveM || !wantsToMove(bot, ship, islands)) return null;
+  return startUnstick(world, bot, ship, params, islands, p);
+}
+
+/**
+ * M3b 3j: begin working free: the best heading out (a different one each time at the same place) for a few seconds,
+ * longer each time. Used when a bot made no way (workFree) and when it ran aground again in the same trap.
+ */
+function startUnstick(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): Command[] {
   const last = bot.lastUnstick;
   const again = last !== undefined && Math.hypot(ship.x - last.x, ship.y - last.y) < UNSTICK_AGAIN_M;
   const count = again ? last.count + 1 : 1;
@@ -1438,6 +1515,9 @@ function workFree(world: World, bot: BotState, ship: ShipState, params: ShipPara
   world.events.push({ type: 'botUnstick', shipId: ship.id, x: ship.x, y: ship.y, headingRad: heading });
   return steerTo(ship, heading, 1, p);
 }
+
+/** M3b 3j: a grounding within this many seconds of the last one, in the same place, is the same trap again. */
+const REGROUND_SECONDS = 60;
 
 /** Working free again within this many metres of the last try counts as the same trap ... */
 const UNSTICK_AGAIN_M = 80;
