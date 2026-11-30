@@ -48,22 +48,23 @@ describe('collisionDamage, impactPlace and strikesWithBow (M3 step 6, D44)', () 
 
   it('grows with the square of the closing speed above 1 m/s; the lighter ship loses more', () => {
     const same = collisionDamage(8, side(100, 8), side(100, 8));
-    expect(same.a).toBeCloseTo(k * 49, 6); // both sailed into it: own factor 1
+    expect(same.a).toBeCloseTo(k * 49 + DAMAGE.collision.scrapeHull, 6); // both sailed into it: own factor 1
     expect(same.b).toBeCloseTo(same.a, 6);
-    expect(collisionDamage(5, side(100, 5), side(100, 5)).a).toBeCloseTo(k * 16, 6);
+    expect(collisionDamage(5, side(100, 5), side(100, 5)).a).toBeCloseTo(k * 16 + DAMAGE.collision.scrapeHull, 6);
     const uneven = collisionDamage(8, side(sloop.mass, 8), side(frigate.mass, 0)); // a = sloop
     expect(uneven.a).toBeGreaterThan(uneven.b);
   });
 
   it('place: own bow 0.25, amidships 1, near bow or stern 0.6, side against side 0.3', () => {
-    const at = (place: ImpactSide['place']): number => collisionDamage(8, { mass: 100, place, ownSpeed: 8 }, side(100, 8)).a;
+    const noScrape = { ...DAMAGE, collision: { ...DAMAGE.collision, scrapeHull: 0 } };
+    const at = (place: ImpactSide['place']): number => collisionDamage(8, { mass: 100, place, ownSpeed: 8 }, side(100, 8), noScrape).a;
     expect(at('bow') / at('side')).toBeCloseTo(DAMAGE.collision.bowFactor, 6);
     expect(at('end') / at('side')).toBeCloseTo(DAMAGE.collision.endFactor, 6);
     expect(at('alongside') / at('side')).toBeCloseTo(DAMAGE.collision.alongsideFactor, 6);
   });
 
   it('a ship lying still takes half of what it would take sailing into the blow', () => {
-    const moving = collisionDamage(8, side(100, 8), side(100, 0));
+    const moving = collisionDamage(8, side(100, 8), side(100, 0), { ...DAMAGE, collision: { ...DAMAGE.collision, scrapeHull: 0 } });
     expect(moving.b / moving.a).toBeCloseTo(0.5, 6);
   });
 
@@ -75,8 +76,13 @@ describe('collisionDamage, impactPlace and strikesWithBow (M3 step 6, D44)', () 
     expect(cappedDamage({ a: 5, b: 5 }, sloop.hullPoints, sloop.hullPoints)).toEqual({ a: 5, b: 5 });
   });
 
-  it('a slow touch does no damage', () => {
-    expect(collisionDamage(DAMAGE.collision.minClosingSpeed - 0.1, side(100, 1), side(100, 0))).toEqual({ a: 0, b: 0 });
+  it('a slow touch only scrapes: scrapeHull, shared by mass (the lighter ship loses more)', () => {
+    const slow = DAMAGE.collision.minClosingSpeed - 0.1;
+    const even = collisionDamage(slow, side(100, 1), side(100, 0));
+    expect(even.a).toBeCloseTo(DAMAGE.collision.scrapeHull, 6);
+    expect(even.b).toBeCloseTo(DAMAGE.collision.scrapeHull, 6);
+    const uneven = collisionDamage(slow, side(sloop.mass, 1), side(frigate.mass, 0));
+    expect(uneven.a).toBeGreaterThan(uneven.b);
   });
 
   it('impactPlace: a T is bow for the rammer and side for the struck; parallel hulls are alongside', () => {
@@ -106,19 +112,19 @@ describe('collideShips', () => {
     const event = w.events.find((e) => e.type === 'collision');
     expect(event).toBeDefined();
     const k = DAMAGE.collision.hullPerMps2 * 7 * 7; // (8 - 1)^2
-    expect(sloop.hullPoints - rammer.hull).toBeCloseTo(k * DAMAGE.collision.bowFactor, 6); // its bow, sailing into it: about 25
-    expect(sloop.hullPoints - victim.hull).toBeCloseTo(k * 0.5, 6); // amidships, lying still: half, about 49
+    expect(sloop.hullPoints - rammer.hull).toBeCloseTo(k * DAMAGE.collision.bowFactor + DAMAGE.collision.scrapeHull, 6); // its bow, sailing into it: about 25
+    expect(sloop.hullPoints - victim.hull).toBeCloseTo(k * 0.5 + DAMAGE.collision.scrapeHull, 6); // amidships, lying still: half, about 49
     expect(hullOverlap(rammer, sloop, victim, sloop)).toBeNull();
     expect(rammer.speed).toBeCloseTo(8 * DAMAGE.collision.speedKept, 6);
   });
 
-  it('leaning on each other slowly: pushed apart, no damage, no event', () => {
+  it('leaning on each other slowly: pushed apart, a scrape of scrapeHull each', () => {
     const a = ship(1, 0, 0, 0, 0.3);
     const b = ship(2, 0, 8, 0, 0.3);
     const w = world([a, b]);
     collideShips(w, []);
-    expect(w.events).toEqual([]);
-    expect(a.hull).toBe(sloop.hullPoints);
+    expect(sloop.hullPoints - a.hull).toBeCloseTo(DAMAGE.collision.scrapeHull, 6);
+    expect(sloop.hullPoints - b.hull).toBeCloseTo(DAMAGE.collision.scrapeHull, 6);
     expect(hullOverlap(a, sloop, b, sloop)).toBeNull();
   });
 

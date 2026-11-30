@@ -5,14 +5,17 @@
 import { NATIONS } from '../sim/nation';
 import type { Nation } from '../sim/nation';
 
-/** One town as tools/build_map.py writes it. A house row: [x, y, width, height, 'house' | 'church' | 'hall' | 'noble', roof 0-3]. */
+/** One town as tools/build_map.py writes it. A house row: [x, y, width, height, 'house' | 'church' | 'hall' | 'noble' | 'warehouse', roof 0-3]. */
 export interface TownData {
   port: string;
   owner: string;
   size: string;
   flag: { x: number; y: number };
   pier: number[];
-  road: number[];
+  /** M3b 3i: the streets: [x0, y0, x1, y1, width] (a waterfront street, a main street from the pier, cross streets). */
+  streets: number[][];
+  /** M3b 3i: squares and churchyards: [x, y, w, h, 'square' | 'yard']. */
+  plazas: (number | string)[][];
   houses: (number | string)[][];
   /** M3b 3f: a walled fort (large ports): its middle, half its side, the wall that faces the sea. */
   fort?: Fort;
@@ -42,7 +45,7 @@ export interface House {
   roof: number;
 }
 
-export type HouseKind = 'house' | 'church' | 'hall' | 'noble';
+export type HouseKind = 'house' | 'church' | 'hall' | 'noble' | 'warehouse';
 
 export interface Box {
   minX: number;
@@ -58,11 +61,11 @@ export const ROOFS: readonly number[] = [0xa4532f, 0x7f3f2a, 0xb87332, 0x7d6f5c]
 export function houseOf(row: readonly (number | string)[]): House | null {
   const [x, y, w, h, kind, roof] = row;
   if (typeof x !== 'number' || typeof y !== 'number' || typeof w !== 'number' || typeof h !== 'number') return null;
-  const k: HouseKind = kind === 'church' || kind === 'hall' || kind === 'noble' ? kind : 'house';
+  const k: HouseKind = kind === 'church' || kind === 'hall' || kind === 'noble' || kind === 'warehouse' ? kind : 'house';
   return { x, y, w, h, church: k === 'church', kind: k, roof: typeof roof === 'number' ? ((roof % ROOFS.length) + ROOFS.length) % ROOFS.length : 0 };
 }
 
-/** The box (metres) that holds the whole town picture: houses, road, pier, flag pole and the shore guns. */
+/** The box (metres) that holds the whole town picture: houses, streets, pier, flag pole and the shore guns. */
 export function townBox(town: TownData, guns: readonly { x: number; y: number }[], marginM = 14): Box {
   const xs: number[] = [town.flag.x];
   const ys: number[] = [town.flag.y];
@@ -72,11 +75,17 @@ export function townBox(town: TownData, guns: readonly { x: number; y: number }[
     xs.push(h.x - h.w / 2, h.x + h.w / 2);
     ys.push(h.y - h.h / 2, h.y + h.h / 2);
   }
-  for (const line of [town.pier, town.road]) {
+  const lines = [town.pier, ...(town.streets ?? []).map((l) => l.slice(0, 4))];
+  for (const line of lines) {
     for (let i = 0; i + 1 < line.length; i += 2) {
       xs.push(line[i]!);
       ys.push(line[i + 1]!);
     }
+  }
+  for (const pl of town.plazas ?? []) {
+    const [px, py, pw, ph] = pl as number[];
+    xs.push(px! - pw! / 2, px! + pw! / 2);
+    ys.push(py! - ph! / 2, py! + ph! / 2);
   }
   for (const g of guns) {
     xs.push(g.x);
@@ -193,4 +202,32 @@ export function gullAt(centre: Pt, k: number, n: number, seconds: number): { x: 
   const a = phase + dir * speed * seconds;
   const wobble = 1 + 0.25 * Math.sin(seconds * 0.7 + k);
   return { x: centre.x + Math.cos(a) * radius * wobble, y: centre.y + Math.sin(a) * radius * 0.6 * wobble, flap: Math.floor(seconds * 4 + k) % 2 === 0 };
+}
+
+/**
+ * M3b 3i (your wish 30 Nov: the hall stood in the forest): the ground the town covers, as rectangles. No tree, bush or rock is
+ * drawn there: a margin round every building, a strip along every street, the squares and churchyards.
+ */
+export function townClearRects(town: TownData, marginM = 7): Box[] {
+  const out: Box[] = [];
+  for (const row of town.houses) {
+    const h = houseOf(row);
+    if (!h) continue;
+    out.push({ minX: h.x - h.w / 2 - marginM, minY: h.y - h.h / 2 - marginM - 6, maxX: h.x + h.w / 2 + marginM, maxY: h.y + h.h / 2 + marginM });
+  }
+  for (const [x0, y0, x1, y1, wd] of town.streets ?? []) {
+    const m = (wd ?? 4) / 2 + 5;
+    out.push({ minX: Math.min(x0!, x1!) - m, minY: Math.min(y0!, y1!) - m, maxX: Math.max(x0!, x1!) + m, maxY: Math.max(y0!, y1!) + m });
+  }
+  for (const pl of town.plazas ?? []) {
+    const [px, py, pw, ph] = pl as number[];
+    out.push({ minX: px! - pw! / 2 - 5, minY: py! - ph! / 2 - 5, maxX: px! + pw! / 2 + 5, maxY: py! + ph! / 2 + 5 });
+  }
+  if (town.fort) out.push({ minX: town.fort.x - town.fort.half - 14, minY: town.fort.y - town.fort.half - 24, maxX: town.fort.x + town.fort.half + 14, maxY: town.fort.y + town.fort.half + 14 });
+  return out;
+}
+
+/** Is this point in a cleared rectangle? */
+export function isCleared(rects: readonly Box[], x: number, y: number): boolean {
+  return rects.some((r) => x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY);
 }

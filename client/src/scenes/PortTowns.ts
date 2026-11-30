@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
 import { PORTS } from '../sim/port';
+import { textStyle } from './text';
 import { hash01 } from '../view/mapDetail';
 import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
@@ -24,7 +25,6 @@ const FLAG_SCALE = 2; // the flag pictures of scenes/ShipBars.ts (14 x 10) at tw
 const POLE_PX = 26;
 const BOX_MARGIN_M = 40; // room round the town for the fort, the boats at the piers and the shore guns
 const YARD = 0xc9b48a;
-const GARDEN = 0x6aa84f;
 const PATH = 0xb8945a;
 const WALLS = [0xe4dac2, 0xe9d3a6, 0xd9c3b5, 0xcfd6c4] as const; // plaster: cream, ochre, pale pink, pale green
 const HULL = 0x5a3a22;
@@ -40,6 +40,7 @@ interface Placed {
   flagY: number;
   centre: { x: number; y: number };
   gulls: Phaser.GameObjects.Image[];
+  label: Phaser.GameObjects.Text | null;
 }
 
 export class PortTowns {
@@ -68,8 +69,11 @@ export class PortTowns {
       const flag = nation && scene.textures.exists(`flag-${nation}`) ? scene.add.image(0, 0, `flag-${nation}`).setOrigin(0, 0).setScale(FLAG_SCALE).setDepth(0.95) : null;
       const gulls: Phaser.GameObjects.Image[] = [];
       for (let k = 0; k < (town.village ? 2 : gullCount(town.size)); k++) gulls.push(scene.add.image(0, 0, 'gull-a').setDepth(4.2).setVisible(false));
-      const centre = { x: (town.road[2] ?? town.flag.x) * 0.5 + port.x * 0.5, y: (town.road[3] ?? town.flag.y) * 0.5 + port.y * 0.5 };
-      this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls });
+      const sq = (town.plazas ?? [])[0] as number[] | undefined;
+      const centre = { x: (sq?.[0] ?? town.flag.x) * 0.5 + port.x * 0.5, y: (sq?.[1] ?? town.flag.y) * 0.5 + port.y * 0.5 };
+      // M3b 3i (your wish 30 Nov): the port's name in the world, small and clear, above the flag pole.
+      const label = town.village ? null : scene.add.text(0, 0, town.port.toUpperCase(), { ...textStyle('small', '#ffffff'), stroke: '#10202c', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(0.97);
+      this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label });
     }
   }
 
@@ -97,6 +101,7 @@ export class PortTowns {
       const y = Math.round(p.flagY * s);
       p.pole.setPosition(x, y);
       p.flag?.setPosition(x + 1, y - POLE_PX);
+      p.label?.setPosition(x, y - POLE_PX - Math.round(5 * s) - 6);
     }
   }
 
@@ -227,6 +232,20 @@ export class PortTowns {
         rect(tx + h.w * 0.62, ty + h.h * 0.25, 1.6, 1.6, 0x6f6a5f); // a chimney
         rect(tx + h.w * 0.62, ty + h.h * 0.25 + 1.6, 1.6, 0.6, 0x3a3a35);
       }
+    };
+    // A warehouse on the quay: long, low, dark roof, big doors on the south wall, crates and barrels in front.
+    const drawWarehouse = (h: House): void => {
+      const x0 = h.x - h.w / 2;
+      const y0 = h.y - h.h / 2;
+      const lift = 3.4;
+      groundShadow(x0, y0, h.w, h.h, lift);
+      const { tx, ty, ox } = prism(x0, y0, h.w, h.h, lift, 0xcdbd98);
+      for (let k = 0; k < 2; k++) rect(x0 + h.w * (0.22 + k * 0.4) - ox * 0.2, y0 + h.h - 2.3, 3.2, 2.3, 0x4a3020); // big doors
+      hipRoof(tx, ty, h.w, h.h, 0x6b5a48, 1.1);
+      rect(x0 + h.w + 0.6, y0 + h.h - 2.4, 1.8, 1.8, 0x8a5e38); // crates
+      rect(x0 + h.w + 0.6, y0 + h.h - 2.4, 1.8, 0.5, 0xb28450);
+      circle(x0 + h.w * 0.5, y0 + h.h + 1.6, 0.9, 0x6b4a2a); // barrels
+      circle(x0 + h.w * 0.5 + 2, y0 + h.h + 1.9, 0.9, 0x5a3d22);
     };
     // A house of the nobility: two storeys, cream walls, dark tiles, a balcony on the south wall, a walled garden in front.
     const drawNoble = (h: House): void => {
@@ -442,42 +461,38 @@ export class PortTowns {
       circle(pb.x, pb.y, 1.5, 0x6b4a2a);
       g.lineStyle(0.25 * PX, 0x2a1a0c, 1).strokeCircle(X(pb.x), Y(pb.y), 0.9 * PX);
     };
-    const [rx0, ry0, rx1, ry1] = town.road;
-    const square = rx1 !== undefined && ry1 !== undefined ? { x: rx1, y: ry1 } : { x: town.flag.x, y: town.flag.y };
-
     const extra: { y: number; draw: () => void }[] = [];
-    // 1. Gardens and the town square: a green patch with trees beside the square (large and medium towns).
-    if (town.size !== 'small' && !town.village) {
-      for (const [dx, dy] of [[-26, 10], [24, -14]] as const) {
-        const gx = square.x + dx;
-        const gy = square.y + dy;
-        g.fillStyle(GARDEN, 1).fillRoundedRect(X(gx - 9), Y(gy - 7), 18 * PX, 14 * PX, 4 * PX);
-        for (let k = 0; k < 4; k++) {
-          const tx = gx - 5 + k * 3.3;
-          const ty = gy + 1 + (k % 2) * 4;
-          extra.push({ y: ty, draw: () => tree(tx, ty, 2.2, 0x3f7d3a, 0x6aa84f) });
+    const plazas = (town.plazas ?? []) as [number, number, number, number, string][];
+    const squareAt = plazas.find((q) => q[4] === 'square');
+    // 1. Streets (an earth road with a lighter middle and a dark edge), squares (paved, with a well and palms) and churchyards.
+    for (const [x0, y0, x1, y1, wd] of town.streets ?? []) {
+      g.lineStyle((wd! + 1.2) * PX, STONE_DARK, 0.45).lineBetween(X(x0!), Y(y0!), X(x1!), Y(y1!));
+      g.lineStyle(wd! * PX, ROAD, 1).lineBetween(X(x0!), Y(y0!), X(x1!), Y(y1!));
+      g.lineStyle((wd! - 2.2) * PX, PATH, 0.7).lineBetween(X(x0!), Y(y0!), X(x1!), Y(y1!));
+    }
+    for (const [px, py, pw, ph, kind] of plazas) {
+      if (kind === 'yard') {
+        g.fillStyle(0x6f9a4c, 1).fillRect(X(px - pw / 2), Y(py - ph / 2), pw * PX, ph * PX); // grass inside a low stone wall
+        g.lineStyle(0.9 * PX, 0xb4ac96, 1).strokeRect(X(px - pw / 2), Y(py - ph / 2), pw * PX, ph * PX);
+        rect(px - 1.2, py + 4, 2.4, ph / 2 - 4, 0xd8cdb0); // the path to the door
+        for (const [dx, dy] of [[-12, -12], [12, -12], [-12, 12], [12, 12], [-13.5, 0], [13.5, 0]] as const) {
+          const tx = px + dx;
+          const ty = py + dy;
+          extra.push({ y: ty, draw: () => tree(tx, ty, 1.8, 0x3f7d3a, 0x6aa84f) });
         }
+        continue;
+      }
+      g.fillStyle(ROAD, 1).fillRect(X(px - pw / 2), Y(py - ph / 2), pw * PX, ph * PX);
+      g.lineStyle(0.6 * PX, 0xb8ac90, 1).strokeRect(X(px - pw / 2 + 1), Y(py - ph / 2 + 1), (pw - 2) * PX, (ph - 2) * PX);
+      circle(px, py, 2.8, STONE_DARK);
+      circle(px, py, 2, 0x4f86b8); // the well
+      for (const [dx, dy] of [[-pw / 2 + 2.5, -ph / 2 + 2.5], [pw / 2 - 2.5, -ph / 2 + 2.5], [-pw / 2 + 2.5, ph / 2 - 2.5], [pw / 2 - 2.5, ph / 2 - 2.5]] as const) {
+        const x = px + dx;
+        const y = py + dy;
+        extra.push({ y, draw: () => palm(x, y, 7) });
       }
     }
-    // 2. Streets: the road from the shore, a thin path from every house to the square, the square with a well and palms.
-    for (const row of town.houses) {
-      const h = houseOf(row);
-      if (h && !h.church) g.lineStyle(1.6 * PX, PATH, 1).lineBetween(X(h.x), Y(h.y), X(square.x), Y(square.y));
-    }
-    if (rx0 !== undefined && ry0 !== undefined && rx1 !== undefined && ry1 !== undefined) {
-      g.lineStyle(5 * PX, ROAD, 1).lineBetween(X(rx0), Y(ry0), X(rx1), Y(ry1));
-    }
-    if (!town.village) {
-      circle(square.x, square.y, 14, ROAD);
-      circle(square.x, square.y, 3.2, STONE_DARK);
-      circle(square.x, square.y, 2.3, 0x4f86b8); // the well
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2 + 0.4;
-        const px = square.x + Math.cos(a) * 11;
-        const py = square.y + Math.sin(a) * 11;
-        extra.push({ y: py, draw: () => palm(px, py, 8) });
-      }
-    }
+    void squareAt;
     // 3. Piers (wharves) in the same side view as the houses: a deck of planks, its front face and piles under it, a stack of crates at the root.
     const piers = [town.pier, ...sidePiers(town.pier, town.size)];
     piers.forEach((p, i) => {
@@ -545,7 +560,7 @@ export class PortTowns {
     }
     const houses = town.houses.map((row) => houseOf(row)).filter((h): h is House => h !== undefined);
     houses.forEach((h) => {
-      items.push({ y: h.y + h.h / 2, draw: () => (h.kind === 'church' ? drawChurch(h) : h.kind === 'hall' ? drawHall(h, town.owner) : h.kind === 'noble' ? drawNoble(h) : drawHouse(h, Boolean(town.village))) });
+      items.push({ y: h.y + h.h / 2, draw: () => (h.kind === 'church' ? drawChurch(h) : h.kind === 'hall' ? drawHall(h, town.owner) : h.kind === 'noble' ? drawNoble(h) : h.kind === 'warehouse' ? drawWarehouse(h) : drawHouse(h, Boolean(town.village))) });
     });
     const tower = town.tower;
     if (tower) items.push({ y: tower.y + 4, draw: () => drawTower(tower) });

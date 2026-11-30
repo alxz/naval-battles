@@ -247,7 +247,7 @@ export interface Island {
    */
   port?: { x: number; y: number; guns?: { x: number; y: number }[] };
   /** M3b (D83): the ports of a map island (an island may have several); `owner` is the nation whose flag the port flies. */
-  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[]; towM?: number }[];
+  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[]; towM?: number; quay?: { x: number; y: number } }[];
   /** A river mouth a ship can sail into: the middle of its mouth and its head (written by make_islands.py). */
   inlet?: {
     x: number;
@@ -603,7 +603,8 @@ export interface AutopilotParams {
 /** Collisions and repair (data/damage.json). */
 export interface DamageParams {
   collision: {
-    minClosingSpeed: number; // m/s: slower contacts only push the ships apart, without damage
+    minClosingSpeed: number; // m/s: slower contacts do only the scrape (scrapeHull), not the ram formula
+    scrapeHull: number; // M3b 3i: hull points of every touch, however slow (shared by mass: the lighter ship loses more)
     // M3 step 6 (D44): damage = hullPerMps2 x (closing - minClosingSpeed)^2 x mass share x place x own-speed factor
     hullPerMps2: number; // hull points per (m/s)^2 above the minimum, for two ships of equal mass
     bowFactor: number; // a ship that hits with its bow takes only this share (the bow is strong)

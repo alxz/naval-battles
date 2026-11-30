@@ -30,13 +30,15 @@ export interface Port {
   harbourR?: number;
   /** M3b 3c: a port in a bay: the harbour boats tow within this many metres of the anchorage (else the dock range). */
   towR?: number;
+  /** M3b 3i: the sea end of the pier: a second place to lie at (the anchorage is 150-230 m off the town's pier). */
+  quay?: { x: number; y: number };
 }
 
 /** The ports of these islands. */
 export function portsOf(islands: readonly Island[], d: DamageParams = DAMAGE): Port[] {
   return islands.flatMap((island): Port[] => {
     if (island.ports) {
-      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}), ...(p.towM ? { towR: p.towM } : {}) }));
+      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}), ...(p.towM ? { towR: p.towM } : {}), ...(p.quay ? { quay: p.quay } : {}) }));
     }
     if (!island.port) return [];
     const path = island.inlet?.path;
@@ -204,9 +206,17 @@ export function inSafeWater(x: number, y: number, ports: readonly Port[] = PORTS
  * A port does not serve a ship that broke its peace (port law, sim/law.ts).
  */
 export function isDocked(ship: ShipState, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): boolean {
-  const near = nearestPort(ship.x, ship.y, ports);
-  if (near !== null && ship.offender !== undefined && ports[ship.offender.port] === near.port) return false;
-  return !ship.sunk && near !== null && near.distance <= d.port.dockRange && Math.abs(ship.speed) <= d.port.maxDockSpeed;
+  if (ship.sunk || Math.abs(ship.speed) > d.port.maxDockSpeed) return false;
+  return ports.some((port) => {
+    if (ship.offender !== undefined && ports[ship.offender.port] === port) return false;
+    return dockDistance(ship.x, ship.y, port) <= d.port.dockRange;
+  });
+}
+
+/** How far a point is from the nearest place to lie at in this port: the anchorage or the sea end of the pier (M3b 3i). */
+export function dockDistance(x: number, y: number, port: Port): number {
+  const a = Math.hypot(port.x - x, port.y - y);
+  return port.quay ? Math.min(a, Math.hypot(port.quay.x - x, port.quay.y - y)) : a;
 }
 
 /**

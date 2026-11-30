@@ -4,6 +4,8 @@ import { ISLANDS, WORLD } from '../sim/data';
 import { bounds } from '../sim/geometry';
 import type { Island } from '../sim/types';
 import { STORM } from '../sim/storm';
+import { isCleared, townClearRects } from '../view/portTown';
+import type { TownData } from '../view/portTown';
 import { cliffAt, crossings, detailAt, dryness, hash01, insideRow, nearTown, TOWN_CLEAR_M } from '../view/mapDetail';
 
 // M3b: the picture of the Caribbean map. The coast is far too big for one picture (15 x 7 km at 1 pixel
@@ -26,6 +28,7 @@ const DETAIL = {
   peakLight: 0xa39f88, peakDark: 0x5f5f50, cliff: 0x8a7b62, cliffDark: 0x5a4d3a, cliffLight: 0xb4a583,
 } as const;
 const TOWN_POINTS = (mapPicture.towns ?? []).map((t) => ({ x: t.flag.x, y: t.flag.y })); // ports and villages: no cliffs on their shore (view/mapDetail.ts)
+const TOWN_CLEAR = (mapPicture.towns ?? []).flatMap((t) => townClearRects(t as TownData));
 const LAYER_COLOUR: Record<string, number> = { grass: COLOURS.grass, trees: COLOURS.trees, hills: COLOURS.hills };
 
 interface Shape {
@@ -257,7 +260,7 @@ export class MapTiles {
           if (xs.length > 0 && insideRow(xs, x)) layer = i;
         });
         const what = detailAt(layer, hash01(gx, gy, 3), dryness(x, yy));
-        if (!what) continue;
+        if (!what || isCleared(TOWN_CLEAR, x, yy)) continue; // M3b 3i: nothing grows where a town stands
         const px = x - ox;
         const py = yy - oy;
         const size = 0.7 + 0.6 * hash01(gx, gy, 4);

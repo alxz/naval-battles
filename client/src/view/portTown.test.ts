@@ -10,7 +10,8 @@ const town: TownData = {
   size: 'small',
   flag: { x: 10, y: 20 },
   pier: [0, 0, 0, -24],
-  road: [0, 0, 0, 40],
+  streets: [[0, 0, 0, 40, 5]],
+  plazas: [],
   houses: [
     [0, 50, 12, 18, 'church', 1],
     [30, 60, 8, 6, 'house', 7],
@@ -136,7 +137,7 @@ describe('the richer port picture (M3b 3e)', () => {
   it('a house is not hidden by a taller one in front: boxes of buildings (reach up for the roof) do not overlap', () => {
     for (const t of mapPicture.towns as TownData[]) {
       const hs = t.houses.map((r) => houseOf(r)).filter((h): h is NonNullable<ReturnType<typeof houseOf>> => h !== undefined);
-      const up = (h: (typeof hs)[number]): number => ({ church: 12, hall: 10, noble: 8, house: 5 })[h.kind]; // the same reach as UP in tools/build_map.py
+      const up = (h: (typeof hs)[number]): number => ({ church: 12, hall: 10, noble: 8, house: 5, warehouse: 5 })[h.kind]; // the same reach as UP in tools/build_map.py
       for (let i = 0; i < hs.length; i++) {
         for (let j = i + 1; j < hs.length; j++) {
           const a = hs[i]!;
@@ -149,7 +150,7 @@ describe('the richer port picture (M3b 3e)', () => {
     }
   });
   it('the town box takes in a fort and its walls', () => {
-    const town = { port: 'X', owner: 'spain', size: 'large', flag: { x: 0, y: 0 }, pier: [0, 0, 0, 0], road: [0, 0, 0, 0], houses: [], fort: { x: 100, y: 100, half: 26, face: 's' } };
+    const town = { port: 'X', owner: 'spain', size: 'large', flag: { x: 0, y: 0 }, pier: [0, 0, 0, 0], streets: [], plazas: [], houses: [], fort: { x: 100, y: 100, half: 26, face: 's' } };
     const box = townBox(town, [], 0);
     expect(box.maxX).toBeGreaterThanOrEqual(136);
     expect(box.minY).toBeLessThanOrEqual(100 - 26);
@@ -182,7 +183,7 @@ describe('the richer port picture (M3b 3e)', () => {
     }
   });
   it('gunBearing takes the data aim, else points at the anchorage', () => {
-    const town = { port: 'X', owner: 'spain', size: 'small', flag: { x: 0, y: 0 }, pier: [0, 0, 0, 0], road: [0, 0, 0, 0], houses: [], gunAim: [1.5] };
+    const town = { port: 'X', owner: 'spain', size: 'small', flag: { x: 0, y: 0 }, pier: [0, 0, 0, 0], streets: [], plazas: [], houses: [], gunAim: [1.5] };
     expect(gunBearing(town, 0, { x: 0, y: 0 }, { x: 10, y: 0 })).toBeCloseTo(1.5);
     expect(gunBearing(town, 1, { x: 0, y: 0 }, { x: 0, y: 10 })).toBeCloseTo(Math.PI / 2);
   });

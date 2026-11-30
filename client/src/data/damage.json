@@ -1,6 +1,7 @@
 {
   "collision": {
     "minClosingSpeed": 1.0,
+    "scrapeHull": 1.0,
     "hullPerMps2": 1.2,
     "maxHullShare": 0.3,
     "bowFactor": 0.25,

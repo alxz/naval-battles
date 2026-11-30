@@ -88,13 +88,17 @@ export interface ImpactSide {
 /** Hull points each ship loses when they close at `closing` m/s (the formula at the top of this file). */
 export function collisionDamage(closing: number, a: ImpactSide, b: ImpactSide, d: DamageParams = DAMAGE): { a: number; b: number } {
   const c = d.collision;
-  if (closing < c.minClosingSpeed) return { a: 0, b: 0 };
-  const base = c.hullPerMps2 * (closing - c.minClosingSpeed) ** 2;
   const total = a.mass + b.mass;
+  // M3b 3i (your log 30 Nov: ships rubbed against each other in a port for minutes and lost nothing): even a slow touch scrapes
+  // the paint and the planks: scrapeHull points, the lighter ship loses more. One touch per pair per pairPauseSeconds.
+  if (closing < c.minClosingSpeed) return { a: c.scrapeHull * ((2 * b.mass) / total), b: c.scrapeHull * ((2 * a.mass) / total) };
+  const base = c.hullPerMps2 * (closing - c.minClosingSpeed) ** 2;
+  const scrapeA = c.scrapeHull * ((2 * b.mass) / total);
+  const scrapeB = c.scrapeHull * ((2 * a.mass) / total);
   const own = (s: ImpactSide): number => 0.5 + 0.5 * Math.min(1, Math.max(0, s.ownSpeed) / closing);
   return {
-    a: base * ((2 * b.mass) / total) * placeFactor(a.place, d) * own(a),
-    b: base * ((2 * a.mass) / total) * placeFactor(b.place, d) * own(b),
+    a: base * ((2 * b.mass) / total) * placeFactor(a.place, d) * own(a) + scrapeA,
+    b: base * ((2 * a.mass) / total) * placeFactor(b.place, d) * own(b) + scrapeB,
   };
 }
 

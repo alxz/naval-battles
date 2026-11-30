@@ -29,7 +29,7 @@ import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
-import { landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
+import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
 import type { AmmoType, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
 
@@ -551,6 +551,7 @@ export function portsFor(ports: readonly Port[], params: ShipParams, p: BotParam
 
 /** The ports this bot may still use: those its ship can use (portsFor) minus the ones it has given up on (D74). */
 export function portsForBot(bot: BotState, ports: readonly Port[], params: ShipParams, p: BotParams = BOTS): Port[] {
+  if (bot.renegade) return []; // M3b 3i (your wish 30 Nov): under the black flag a ship is let into no ordinary port (a pirate haven is not in the plan yet)
   const usable = portsFor(ports, params, p);
   const blocked = bot.blockedPorts;
   return blocked && blocked.length > 0 ? usable.filter((port) => !blocked.some((b) => b.port === port.name)) : usable;
@@ -906,7 +907,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     // (Out of a harbour up an inlet: out through the inlet, not straight at the shore.)
     bot.side = null;
     const tooClose = nearest !== null && nearest.distance < DAMAGE.port.safeRange + 250;
-    goal = tooClose && nearest ? via(portExit(nearest.port, ship, 250)) : bearing;
+    // M3b 3i (your log 30 Nov: a bot waiting off Port Royal sailed to the far shore of the bay and lay aground there for
+    // minutes): the waiting point is moved to open water, because the straight line out of a bay may end on land.
+    const wait = tooClose && nearest ? waitSpotOf(nearest.port, ship, params, islands) : null;
+    goal = wait ? via(wait) : bearing;
     sails = tooClose ? 0.5 : 0;
   } else if (bot.mode === 'ram') {
     bot.side = null;
@@ -1289,6 +1293,30 @@ export function portExit(port: Port, ship: ShipState, distanceM: number): Point 
   const len = Math.hypot(ship.x - port.x, ship.y - port.y) || 1;
   const out = DAMAGE.port.safeRange + distanceM;
   return { x: port.x + ((ship.x - port.x) / len) * out, y: port.y + ((ship.y - port.y) / len) * out };
+}
+
+/**
+ * M3b 3i: where a bot waits off a port (idle). The open-water point (80 m from any shore) on rings round the port, from just
+ * outside the safe water to 1600 m, that is nearest to the ship. A harbour up an inlet keeps its way out through the mouth.
+ */
+export function waitSpotOf(port: Port, ship: ShipState, params: ShipParams, islands: readonly Island[]): Point {
+  if (port.path && port.path.length > 1) return portExit(port, ship, 250);
+  const grid = waterGridFor(islands, routeClearanceM(params.length, params.beam));
+  let best: Point | null = null;
+  let bestD = Infinity;
+  for (let r = DAMAGE.port.safeRange + 150; r <= 1600; r += 100) {
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = port.x + Math.cos(a) * r;
+      const y = port.y + Math.sin(a) * r;
+      const d = Math.hypot(x - ship.x, y - ship.y) + r * 0.5; // near the ship, and not far from the port
+      if (d < bestD && isOpenAt(grid, x, y) && landClearM(grid, x, y) >= 60) {
+        best = { x, y };
+        bestD = d;
+      }
+    }
+  }
+  return best ?? portExit(port, ship, 250);
 }
 
 /** A bot with nothing to fight (peace in the arena) sails a hurt ship to the nearest port and stops there. */

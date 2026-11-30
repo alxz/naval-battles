@@ -25,6 +25,7 @@ Only numpy and Pillow (the tools have no pyproject):
 
 import json
 import math
+import os
 import zlib
 from pathlib import Path
 
@@ -281,87 +282,245 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
     sr, sc = town_shore(cfg, p, land, wx0, wy0, cell)
     sx, sy = wx0 + (sc + 0.5) * cell, wy0 + (sr + 0.5) * cell  # the shore under the town
     dx, dy = sx - ax, sy - ay
-    n = math.hypot(dx, dy) or 1.0
-    dx, dy = dx / n, dy / n  # inland
-    cx, cy = sx + dx * radius * 0.7, sy + dy * radius * 0.7
+    # M3b 3i (your wish 30 Nov: streets and squares, not rays): the town is a grid. Its "inland" direction is snapped to the
+    # nearest axis, so the streets run east-west and north-south and the houses (axis-aligned boxes) stand along them.
+    if abs(dx) >= abs(dy):
+        dx, dy = (1.0 if dx >= 0 else -1.0), 0.0
+    else:
+        dx, dy = 0.0, (1.0 if dy >= 0 else -1.0)
+    tx_, ty_ = -dy, dx  # along the shore
+
+    def land0(x, y):
+        r, c = int((y - wy0) / cell), int((x - wx0) / cell)
+        return 0 <= r < land.shape[0] and 0 <= c < land.shape[1] and bool(land[r, c])
+
+    def corridor_free(px, py, mg=34):
+        """No fort, tower or gun within 34 m of the main street that starts at this shore point."""
+        for v in range(0, main_len_ + 1, 8):
+            x, y = px + dx * v, py + dy * v
+            if fort and abs(x - fort["x"]) < fort["half"] + mg and abs(y - fort["y"]) < fort["half"] + mg:
+                return False
+            if tower and math.hypot(x - tower["x"], y - tower["y"]) < mg:
+                return False
+            if any(math.hypot(x - g["x"], y - g["y"]) < mg for g in q.get("guns", [])):
+                return False
+        return True
+
+    main_len_ = {"large": 104, "medium": 84, "small": 40}[size]
+    # the main street must not run into the fort, the tower or a gun: slide the town along the shore until it is free
+    best_shore, best_score = None, -1
+    for mg in (34, 20, 10):
+      if best_shore:
+        break
+      for shift in (0, 40, -40, 80, -80, 120, -120, 160, -160, 200, -200, 260, -260, 320, -320, 400, -400):
+        px, py = sx + tx_ * shift, sy + ty_ * shift
+        shore = None
+        for v in range(-60, 61, 3):
+            if land0(px + dx * v, py + dy * v) and not land0(px + dx * (v - 6), py + dy * (v - 6)):
+                shore = (px + dx * v, py + dy * v)
+                break
+        if not shore or not corridor_free(*shore, mg) or math.hypot(shore[0] - ax, shore[1] - ay) > 235:
+            continue  # (the pier's sea end must stay within the safe water of the anchorage)
+        # room: the land along the waterfront street (both ways) and up the main street
+        width = sum(1 for u in range(-150, 151, 6) if land0(shore[0] + tx_ * u + dx * 14, shore[1] + ty_ * u + dy * 14))
+        depth = sum(1 for v in range(0, main_len_ + 1, 6) if land0(shore[0] + dx * v, shore[1] + dy * v))
+        score = width * 2 + depth * 3 - abs(shift) * 0.05
+        if score > best_score:
+            best_shore, best_score = shore, score
+    if best_shore:
+        sx, sy = best_shore
+
+    def W(u, v):
+        """Town coordinates (u along the shore, v inland from the shore point) to world metres."""
+        return sx + tx_ * u + dx * v, sy + ty_ * u + dy * v
 
     def land_at(x, y, need=1):
         r, c = int((y - wy0) / cell), int((x - wx0) / cell)
         return 0 <= r < land.shape[0] and 0 <= c < land.shape[1] and bool(land[r, c]) and dist_sea[r, c] >= need
 
-    houses = []
-    spots = []
-    step = 13
-    # M3b 3e (your test 29 Nov: the port buildings are a blob of cubes inland): the houses hug the shore, in rows along
-    # the harbour: the best spots are near the town's shore point and near the water.
-    reach = int(radius * 1.5)
-    for gy in range(-reach, reach + 1, step):
-        for gx in range(-reach, reach + 1, step):
-            x = sx + gx + rng.uniform(-3, 3)
-            y = sy + gy + rng.uniform(-3, 3)
-            dd = math.hypot(x - sx, y - sy)
-            if dd > reach or not land_at(x, y):
-                continue
-            inland = dist_sea[int((y - wy0) / cell), int((x - wx0) / cell)] * cell
-            spots.append((0.6 * dd + 1.1 * inland + rng.uniform(0, 20), x, y))
-    spots.sort()
-    church = size != "small"
+    # --- the streets: the waterfront street, the main street from the shore to the churchyard, cross streets ---
+    reach = int(radius * 1.3)
+
+    def run(v, step_=6):
+        """How far along the shore (both ways) the street at depth v keeps on land."""
+        ext = []
+        for sign in (-1, 1):
+            u = 0
+            while u < reach and land_at(*W(sign * (u + step_), v), 1):
+                u += step_
+            ext.append(sign * u)
+        return ext  # [negative end, positive end]
+
+    streets = []  # [x0, y0, x1, y1, width]
+    plazas = []  # [x, y, w, h, kind]: "square" (paved) or "yard" (a churchyard, grass inside a low wall)
+    VW = 14  # the waterfront street
+    cross_v = {"large": [VW, 44, 84], "medium": [VW, 46], "small": [VW]}[size]
+    main_len = {"large": 104, "medium": 84, "small": 40}[size]
+    ml = 0
+    while ml < main_len and land_at(*W(0, ml + 6), 1):
+        ml += 6
+    if os.environ.get('TOWN_DEBUG'):
+        print('   town', p['name'], 'inland', (dx, dy), 'main street', ml, 'run', [run(v) for v in cross_v])
+    for v in cross_v:
+        lo, hi = run(v)
+        if hi - lo >= 24:
+            (x0, y0), (x1, y1) = W(lo, v), W(hi, v)
+            streets.append([x0, y0, x1, y1, 5 if v == VW else 4])
+    main_idx = None
+    if ml >= 20:
+        (x0, y0), (x1, y1) = W(0, 0), W(0, ml)
+        streets.append([x0, y0, x1, y1, 5])
+        main_idx = len(streets) - 1
+
+    def street_gap(x, y):
+        """The distance from a point to the nearest street's centre line, less half its width."""
+        best = 1e9
+        for x0, y0, x1, y1, wd in streets:
+            l2 = (x1 - x0) ** 2 + (y1 - y0) ** 2 or 1.0
+            t = max(0.0, min(1.0, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / l2))
+            best = min(best, math.hypot(x - (x0 + t * (x1 - x0)), y - (y0 + t * (y1 - y0))) - wd / 2)
+        return best
+
+    def in_plaza(x, y, w, h, grow=2):
+        return any(abs(x - px) * 2 < w + pw + grow * 2 and abs(y - py) * 2 < h + ph + grow * 2 for px, py, pw, ph, _ in plazas)
+
     gunspots = [(g["x"], g["y"]) for g in q.get("guns", [])]
-    # M3b 3h (your test 29 Nov): buildings are drawn from above with a little side, so the ground "behind" them (north) is
-    # only a few metres: a house 5, a noble house 8, the hall 10, the church 12.
-    UP = {"house": 5, "noble": 8, "hall": 10, "church": 12}
+    # a building draws its roof "up" (north) by this many metres: a house 5, a noble house 8, the hall 10, the church 12
+    UP = {"house": 5, "noble": 8, "hall": 10, "church": 12, "warehouse": 5}
+    houses = []
+    need = [1]  # how many cells of land a house needs under it (0 on a thin strip of shore)
 
     def fits(x, y, w, h, kind):
         corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
-        if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
+        if not land_at(x, y, need[0]) or not all(land_at(cx_, cy_, need[0]) for cx_, cy_ in corners):
             return False
         if any(math.hypot(x - gx, y - gy) < 17 + max(w, h) / 2 for gx, gy in gunspots):
-            return False  # M3b 3g: no house on or under a gun emplacement (earth bank 12 m)
+            return False
         if tower and math.hypot(x - tower["x"], y - tower["y"]) < 10 + max(w, h) / 2:
             return False
         if fort and abs(x - fort["x"]) < fort["half"] + 12 + w / 2 and abs(y - fort["y"]) < fort["half"] + 12 + h / 2:
-            return False  # M3b 3f: the fort and its glacis are clear of houses
+            return False
+        if kind not in ("hall", "church") and any(street_gap(cx_, cy_) < 0.5 for cx_, cy_ in corners + [(x, y)]):
+            return False  # no house in a street
+        if kind not in ("hall", "church") and in_plaza(x, y, w, h, 0):
+            return False
         up = UP[kind]
         return not any(abs(x - hx) * 2 < w + hw + 3 and (y - h / 2 - up < hy + hh / 2 + 1 and hy - hh / 2 - UP[hk] < y + h / 2 + 1)
                        for hx, hy, hw, hh, hk, _ in houses)
 
-    if size == "large":
-        # M3b 3h (your wish 29 Nov): a town hall in a large port, with the houses of the nobility round it, on the square
-        # that stands a little inland of the shore point.
-        near = sorted(spots, key=lambda t: math.hypot(t[1] - cx, t[2] - cy))
-        for _, x, y in near:
-            if fits(x, y, 18, 13, "hall"):
-                houses.append((x, y, 18, 13, "hall", int(rng.integers(0, 4))))
-                break
-        if houses:
-            hx, hy = houses[0][0], houses[0][1]
-            ring = sorted(spots, key=lambda t: abs(math.hypot(t[1] - hx, t[2] - hy) - 30))
-            for _, x, y in ring:
-                if len(houses) >= 5:
-                    break
-                if fits(x, y, 12, 14, "noble"):
-                    houses.append((x, y, 12, 14, "noble", int(rng.integers(0, 4))))
-    for _, x, y in spots:
-        if len(houses) >= most:
+    def add(kind, x, y, w, h):
+        if fits(x, y, w, h, kind):
+            houses.append((x, y, w, h, kind, int(rng.integers(0, 4))))
+            return True
+        return False
+
+    def sized(au, av):
+        """A footprint of au along the shore and av inland, as (w, h) in world axes."""
+        return (au, av) if abs(tx_) > 0 else (av, au)
+
+    # the square, 38 m up the main street; a large town has its hall on the inland side with the nobles' houses beside it
+    if size != "small" and ml >= 56:
+        sqx, sqy = W(0, 40)
+        sw, sh = sized(34, 20)
+        plazas.append([sqx, sqy, sw, sh, "square"])
+        if size == "large":
+            hx, hy = W(0, 40 + 10 + 9)
+            hw, hh = sized(18, 13)
+            ok_hall = add("hall", hx, hy, hw, hh)
+            if os.environ.get('TOWN_DEBUG'):
+                print('   hall', p['name'], ok_hall, round(hx), round(hy), 'sq', round(sqx), round(sqy), 'fort', fort, 'tower', tower)
+            for k, (u, v) in enumerate([(-26, 56), (26, 56), (-40, 58), (40, 58)]):
+                nx, ny = W(u, v)
+                nw, nh = sized(12, 14)
+                add("noble", nx, ny, nw, nh)
+    # the church stands at the inland end of the main street in its own churchyard, well away from the shore
+    if size != "small" and ml >= 70:
+        cvv = ml - 8
+        chx, chy = W(0, cvv)
+        if land_at(chx, chy, 1):
+            yw, yh = sized(34, 36)
+            plazas.append([chx, chy, yw, yh, "yard"])
+            if add("church", chx, chy, 12, 18):
+                if main_idx is not None:  # the main street ends at the churchyard
+                    x0_, y0_ = streets[main_idx][0], streets[main_idx][1]
+                    streets[main_idx][2], streets[main_idx][3] = W(0, max(20, cvv - 18))
+            else:
+                plazas.pop()
+    # warehouses on the waterfront next to the pier, on the sea side of the waterfront street
+    nwh = {"large": 4, "medium": 2, "small": 0}[size]
+    for u in [-30, 30, -52, 52][:nwh]:
+        wx_, wy_ = W(u, 3.5)
+        ww, wh = sized(18, 9)
+        add("warehouse", wx_, wy_, ww, wh)
+    # the houses along the streets, both sides
+    most_ = most
+    slots = []
+    for x0, y0, x1, y1, wd in streets:
+        length = math.hypot(x1 - x0, y1 - y0)
+        ux_, uy_ = (x1 - x0) / (length or 1), (y1 - y0) / (length or 1)
+        nxs, nys = -uy_, ux_
+        for side in (-1, 1):
+            d_ = 4.0
+            while d_ < length - 4:
+                slots.append((x0 + ux_ * d_ + nxs * side * (wd / 2 + 5.5), y0 + uy_ * d_ + nys * side * (wd / 2 + 5.5), abs(ux_) > 0.5, d_))
+                d_ += 10
+    slots.sort(key=lambda t: (t[3] // 20) + rng.uniform(0, 1.5))
+    for x, y, horizontal, _ in slots:
+        if len(houses) >= most_:
             break
-        is_church = church and len(houses) >= 3  # the church stands a little back from the shore
-        w, h = (12, 18) if is_church else (int(rng.integers(6, 12)), int(rng.integers(6, 11)))
-        kind = "church" if is_church else "house"
-        if not fits(x, y, w, h, kind):
+        au, av = int(rng.integers(7, 12)), int(rng.integers(6, 10))
+        w, h = (au, av) if horizontal else (av, au)
+        add("house", x + rng.uniform(-1, 1), y + rng.uniform(-1, 1), w, h)
+    # a coast that runs aslant leaves little room along the grid: fill the gaps near the streets
+    if len(houses) < most_ // 2:
+        need[0] = 0  # a thin strip of shore: houses may stand on the very edge of it
+    if len(houses) < most_:
+        fill = []
+        for gy in range(-reach, reach + 1, 11):
+            for gx in range(-reach, reach + 1, 11):
+                x, y = sx + gx + rng.uniform(-2, 2), sy + gy + rng.uniform(-2, 2)
+                if land_at(x, y, need[0]) and 6 < street_gap(x, y) < 45:
+                    fill.append((math.hypot(x - sx, y - sy) + rng.uniform(0, 12), x, y))
+        for _, x, y in sorted(fill):
+            if len(houses) >= most_:
+                break
+            add("house", x, y, int(rng.integers(7, 12)), int(rng.integers(6, 10)))
+    # a street ends where the houses end (no road to nowhere): trim every cross street to its houses, 12 m beyond
+    for i, st in enumerate(list(streets)):
+        if i == main_idx:
             continue
-        houses.append((x, y, w, h, kind, int(rng.integers(0, 4))))
-        if is_church:
-            church = False
-    if size == "large" and houses and houses[0][4] == "hall":
-        cx, cy = houses[0][0], houses[0][1] + houses[0][3] / 2 + 6  # the square lies in front of the hall
-    elif houses:  # the town square: the middle of the houses
+        x0, y0, x1, y1, wd = st
+        length = math.hypot(x1 - x0, y1 - y0) or 1.0
+        ux_, uy_ = (x1 - x0) / length, (y1 - y0) / length
+        along = []
+        for hx, hy, hw, hh, hk, _ in houses:
+            rx, ry = hx - x0, hy - y0
+            perp = abs(rx * -uy_ + ry * ux_)
+            if perp < wd / 2 + 16:
+                along.append(rx * ux_ + ry * uy_)
+        if main_idx is not None:
+            mx0, my0, mx1, my1, _ = streets[main_idx]
+            tcross = ((mx0 - x0) * ux_ + (my0 - y0) * uy_)  # where the main street crosses it
+            along.append(tcross)
+        if len(along) < 2:
+            st[4] = 0
+            continue
+        lo, hi = max(0.0, min(along) - 12), min(length, max(along) + 12)
+        st[0], st[1], st[2], st[3] = x0 + ux_ * lo, y0 + uy_ * lo, x0 + ux_ * hi, y0 + uy_ * hi
+    streets[:] = [st for st in streets if st[4] > 0]
+    # the town's middle (where the old "road" ended): the square, else the middle of the houses
+    if plazas:
+        cx, cy = plazas[0][0], plazas[0][1]
+    elif houses:
         cx = sum(h[0] for h in houses) / len(houses)
         cy = sum(h[1] for h in houses) / len(houses)
+    else:
+        cx, cy = sx, sy
     # the pier: from the shore 24 m out towards the anchorage, while there is water under it
     pier_len = 24
     px0, py0 = sx - dx * 3, sy - dy * 3
     px1, py1 = sx - dx * pier_len, sy - dy * pier_len
-    flag_x, flag_y = sx + dx * 9, sy + dy * 9
+    flag_x, flag_y = sx + dx * 9 + tx_ * 8, sy + dy * 9 + ty_ * 8
     if not land_at(flag_x, flag_y, 0):
         flag_x, flag_y = sx, sy
     def aim_of(g):
@@ -387,7 +546,8 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
         "gunAim": [aim_of(g) for g in q.get("guns", [])],
         "flag": {"x": round(flag_x), "y": round(flag_y)},
         "pier": [round(px0), round(py0), round(px1), round(py1)],
-        "road": [round(sx), round(sy), round(cx), round(cy)],
+        "streets": [[round(a_), round(b_), round(c_), round(d_), e_] for a_, b_, c_, d_, e_ in streets],
+        "plazas": [[round(a_), round(b_), c_, d_, k_] for a_, b_, c_, d_, k_ in plazas],
         "houses": [[round(x), round(y), w, h, k, roof] for x, y, w, h, k, roof in houses],
     }
 
@@ -584,6 +744,18 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
     pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers, "towns": towns}
     ppath = ROOT / "client" / "src" / "data" / "mapPicture.json"
     ppath.write_text(json.dumps(pic, separators=(",", ":")))
+    # M3b 3i (your Solo test: a ship stopped at the pier was not mended, the anchorage lies 150-230 m off it): the sea end of
+    # the pier is a second docking place of the port (`quay` in map.json).
+    for t in towns:
+        if t.get("village"):
+            continue
+        for q in data["ports"]:
+            if q["name"] == t["port"]:
+                pier = t["pier"]
+                ends = [(pier[0], pier[1]), (pier[2], pier[3])]
+                ex, ey = min(ends, key=lambda e: (e[0] - q["x"]) ** 2 + (e[1] - q["y"]) ** 2)
+                q["quay"] = {"x": ex, "y": ey}
+    path.write_text(json.dumps(data, separators=(",", ":")))
     print(f"picture: {[(l['name'], len(l['loops'])) for l in layers]}, {ppath.stat().st_size // 1024} kB")
     total = sum(len(o["points"]) for o in out)
     print(f"export: {len(out)} land pieces, {total} points, {path.stat().st_size // 1024} kB -> {path.relative_to(ROOT)}")
