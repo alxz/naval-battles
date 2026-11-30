@@ -5,7 +5,7 @@
 import { NATIONS } from '../sim/nation';
 import type { Nation } from '../sim/nation';
 
-/** One town as tools/build_map.py writes it. A house row: [x, y, width, height, 'house' | 'church', roof 0-3]. */
+/** One town as tools/build_map.py writes it. A house row: [x, y, width, height, 'house' | 'church' | 'hall' | 'noble', roof 0-3]. */
 export interface TownData {
   port: string;
   owner: string;
@@ -20,6 +20,8 @@ export interface TownData {
   tower?: { x: number; y: number };
   /** M3b 3f: a fishing village on an island (no flag of its own, no guns, no gulls). */
   village?: boolean;
+  /** M3b 3h: for each shore gun (same order as the port's guns) the bearing, radians, it is aimed at: along the longest open water towards the anchorage. */
+  gunAim?: number[];
 }
 
 export interface Fort {
@@ -35,8 +37,12 @@ export interface House {
   w: number;
   h: number;
   church: boolean;
+  /** M3b 3h: 'house', 'church', 'hall' (the town hall of a large port) or 'noble' (a nobleman's house beside it). */
+  kind: HouseKind;
   roof: number;
 }
+
+export type HouseKind = 'house' | 'church' | 'hall' | 'noble';
 
 export interface Box {
   minX: number;
@@ -52,7 +58,8 @@ export const ROOFS: readonly number[] = [0xa4532f, 0x7f3f2a, 0xb87332, 0x7d6f5c]
 export function houseOf(row: readonly (number | string)[]): House | null {
   const [x, y, w, h, kind, roof] = row;
   if (typeof x !== 'number' || typeof y !== 'number' || typeof w !== 'number' || typeof h !== 'number') return null;
-  return { x, y, w, h, church: kind === 'church', roof: typeof roof === 'number' ? ((roof % ROOFS.length) + ROOFS.length) % ROOFS.length : 0 };
+  const k: HouseKind = kind === 'church' || kind === 'hall' || kind === 'noble' ? kind : 'house';
+  return { x, y, w, h, church: k === 'church', kind: k, roof: typeof roof === 'number' ? ((roof % ROOFS.length) + ROOFS.length) % ROOFS.length : 0 };
 }
 
 /** The box (metres) that holds the whole town picture: houses, road, pier, flag pole and the shore guns. */
@@ -163,23 +170,10 @@ export function wallHeightM(house: House, storeys: number): number {
   return house.church ? 7 : 3.4 * storeys + 0.6;
 }
 
-/**
- * The town hall: the biggest plan among the houses nearest the square (not the church), in a large or medium town;
- * returns its index in `houses` or -1.
- */
-export function hallIndex(houses: readonly House[], square: Pt, size: string): number {
-  if (size === 'small') return -1;
-  let best = -1;
-  let score = -Infinity;
-  houses.forEach((h, i) => {
-    if (h.church) return;
-    const s = h.w * h.h - 0.15 * Math.hypot(h.x - square.x, h.y - square.y) * 10;
-    if (s > score) {
-      score = s;
-      best = i;
-    }
-  });
-  return best;
+/** The bearing a shore gun is aimed at: the data's `gunAim` when the map tool wrote one, else straight at the anchorage. */
+export function gunBearing(town: TownData, index: number, gun: Pt, anchorage: Pt): number {
+  const a = town.gunAim?.[index];
+  return typeof a === 'number' ? a : barrelAngle(gun, anchorage);
 }
 
 /** How many gulls fly over a town. */

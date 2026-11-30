@@ -306,31 +306,55 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
             spots.append((0.6 * dd + 1.1 * inland + rng.uniform(0, 20), x, y))
     spots.sort()
     church = size != "small"
+    gunspots = [(g["x"], g["y"]) for g in q.get("guns", [])]
+    # M3b 3h (your test 29 Nov): buildings are drawn from above with a little side, so the ground "behind" them (north) is
+    # only a few metres: a house 5, a noble house 8, the hall 10, the church 12.
+    UP = {"house": 5, "noble": 8, "hall": 10, "church": 12}
+
+    def fits(x, y, w, h, kind):
+        corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
+        if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
+            return False
+        if any(math.hypot(x - gx, y - gy) < 17 + max(w, h) / 2 for gx, gy in gunspots):
+            return False  # M3b 3g: no house on or under a gun emplacement (earth bank 12 m)
+        if tower and math.hypot(x - tower["x"], y - tower["y"]) < 10 + max(w, h) / 2:
+            return False
+        if fort and abs(x - fort["x"]) < fort["half"] + 12 + w / 2 and abs(y - fort["y"]) < fort["half"] + 12 + h / 2:
+            return False  # M3b 3f: the fort and its glacis are clear of houses
+        up = UP[kind]
+        return not any(abs(x - hx) * 2 < w + hw + 3 and (y - h / 2 - up < hy + hh / 2 + 1 and hy - hh / 2 - UP[hk] < y + h / 2 + 1)
+                       for hx, hy, hw, hh, hk, _ in houses)
+
+    if size == "large":
+        # M3b 3h (your wish 29 Nov): a town hall in a large port, with the houses of the nobility round it, on the square
+        # that stands a little inland of the shore point.
+        near = sorted(spots, key=lambda t: math.hypot(t[1] - cx, t[2] - cy))
+        for _, x, y in near:
+            if fits(x, y, 18, 13, "hall"):
+                houses.append((x, y, 18, 13, "hall", int(rng.integers(0, 4))))
+                break
+        if houses:
+            hx, hy = houses[0][0], houses[0][1]
+            ring = sorted(spots, key=lambda t: abs(math.hypot(t[1] - hx, t[2] - hy) - 30))
+            for _, x, y in ring:
+                if len(houses) >= 5:
+                    break
+                if fits(x, y, 12, 14, "noble"):
+                    houses.append((x, y, 12, 14, "noble", int(rng.integers(0, 4))))
     for _, x, y in spots:
         if len(houses) >= most:
             break
         is_church = church and len(houses) >= 3  # the church stands a little back from the shore
         w, h = (12, 18) if is_church else (int(rng.integers(6, 12)), int(rng.integers(6, 11)))
-        corners = [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x - w / 2, y + h / 2), (x + w / 2, y + h / 2)]
-        if not land_at(x, y) or not all(land_at(cx_, cy_, 1) for cx_, cy_ in corners):
+        kind = "church" if is_church else "house"
+        if not fits(x, y, w, h, kind):
             continue
-        gunspots = [(g["x"], g["y"]) for g in q.get("guns", [])]
-        if any(math.hypot(x - gx, y - gy) < 17 + max(w, h) / 2 for gx, gy in gunspots):
-            continue  # M3b 3g: no house on or under a gun emplacement (earth bank 12 m)
-        if tower and math.hypot(x - tower["x"], y - tower["y"]) < 10 + max(w, h) / 2:
-            continue
-        if fort and abs(x - fort["x"]) < fort["half"] + 12 + w / 2 and abs(y - fort["y"]) < fort["half"] + 12 + h / 2:
-            continue  # M3b 3f: the fort and its glacis are clear of houses
-        # M3b 3g (your test: a church over houses): a building is seen from the side, so its roof, tower and spire cover
-        # the ground behind it (north): the box that must be free reaches RISE metres up.
-        rise_new = 26 if is_church else 9
-        if any(abs(x - hx) * 2 < w + hw + 3 and (y - h / 2 - rise_new < hy + hh / 2 + 1 and hy - hh / 2 - (26 if hk == "church" else 9) < y + h / 2 + 1)
-               for hx, hy, hw, hh, hk, _ in houses):
-            continue
-        houses.append((x, y, w, h, "church" if is_church else "house", int(rng.integers(0, 4))))
+        houses.append((x, y, w, h, kind, int(rng.integers(0, 4))))
         if is_church:
             church = False
-    if houses:  # the town square: the middle of the houses
+    if size == "large" and houses and houses[0][4] == "hall":
+        cx, cy = houses[0][0], houses[0][1] + houses[0][3] / 2 + 6  # the square lies in front of the hall
+    elif houses:  # the town square: the middle of the houses
         cx = sum(h[0] for h in houses) / len(houses)
         cy = sum(h[1] for h in houses) / len(houses)
     # the pier: from the shore 24 m out towards the anchorage, while there is water under it
@@ -340,10 +364,27 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
     flag_x, flag_y = sx + dx * 9, sy + dy * 9
     if not land_at(flag_x, flag_y, 0):
         flag_x, flag_y = sx, sy
+    def aim_of(g):
+        """M3b 3h (your wish 29 Nov: the guns look at the way in, toward the guests): the bearing with the longest run of open
+        water from the gun, or, among nearly as long runs, the one nearest to the anchorage."""
+        runs = []
+        for k in range(36):
+            a = k * math.pi / 18
+            r = 20
+            while r < 2000 and not land_at(g["x"] + math.cos(a) * r, g["y"] + math.sin(a) * r, 0):
+                r += 20
+            runs.append(r)
+        best = max(runs)
+        toward = math.atan2(ay - g["y"], ax - g["x"])
+        ok = [k for k in range(36) if runs[k] >= best * 0.8]
+        k = min(ok, key=lambda k: abs(math.remainder(k * math.pi / 18 - toward, math.tau)))
+        return round(k * math.pi / 18, 3)
+
     return {
         "port": p["name"],
         "owner": p["owner"],
         "size": size,
+        "gunAim": [aim_of(g) for g in q.get("guns", [])],
         "flag": {"x": round(flag_x), "y": round(flag_y)},
         "pier": [round(px0), round(py0), round(px1), round(py1)],
         "road": [round(sx), round(sy), round(cx), round(cy)],

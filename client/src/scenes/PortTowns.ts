@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
 import { PORTS } from '../sim/port';
 import { hash01 } from '../view/mapDetail';
-import { barrelAngle, boatsAt, gullAt, gullCount, hallIndex, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
+import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
 
 // M3b (review 28 Nov): the port towns of the Caribbean map, drawn once into one picture per town (the same
@@ -18,6 +18,7 @@ const TOWER = 0xcfc4a8;
 const STONE = 0x8d8878;
 const STONE_DARK = 0x5f5b50;
 const BARREL = 0x1c1c1c;
+const FORT_WALL_M = 5; // the height of the fort walls (the guns on them are lifted by it)
 const POLE = 0x3b2b1a;
 const FLAG_SCALE = 2; // the flag pictures of scenes/ShipBars.ts (14 x 10) at twice their size
 const POLE_PX = 26;
@@ -136,222 +137,310 @@ export class PortTowns {
       }
       circle(topX, topY + 0.5, 0.7, 0x5b3d1d);
     };
+    // ---- Buildings in one view: from above and a little from the south-east. A body is a prism: its top is lifted (and shifted
+    // west) by its height, so its south and east walls show as strips; roofs are drawn from above with the ridge lifted.
+    const mix = (c: number, f: number): number => {
+      const r = Math.min(255, Math.round(((c >> 16) & 255) * f));
+      const gr = Math.min(255, Math.round(((c >> 8) & 255) * f));
+      const b = Math.min(255, Math.round((c & 255) * f));
+      return (r << 16) | (gr << 8) | b;
+    };
     const plasterOf = (h: House): number => WALLS[Math.floor(hash01(Math.round(h.x), Math.round(h.y), 7) * WALLS.length) % WALLS.length]!;
-    const windowAt = (x: number, y: number): void => {
-      rect(x - 0.6, y - 0.8, 1.2, 1.7, 0x2f3b46);
-      rect(x - 0.6, y - 0.8, 0.5, 0.7, 0x5b7c93);
-      rect(x - 1.2, y - 0.9, 0.5, 1.9, 0x6b8f5a); // shutters
-      rect(x + 0.7, y - 0.9, 0.5, 1.9, 0x6b8f5a);
+    // A prism: footprint (x0, y0, w, h), height `lift`; returns where its top rectangle is.
+    const prism = (x0: number, y0: number, w: number, h: number, lift: number, wall: number): { tx: number; ty: number; ox: number } => {
+      const ox = lift * 0.45;
+      poly([P(x0 - ox, y0 + h - lift), P(x0 + w - ox, y0 + h - lift), P(x0 + w, y0 + h), P(x0, y0 + h)], mix(wall, 0.86)); // the south wall
+      poly([P(x0 + w - ox, y0 - lift), P(x0 + w - ox, y0 + h - lift), P(x0 + w, y0 + h), P(x0 + w, y0)], mix(wall, 0.64)); // the east wall
+      rect(x0, y0 + h - 0.7, w, 0.7, 0x4b4538, 0.5); // the foot of the south wall
+      return { tx: x0 - ox, ty: y0 - lift, ox };
     };
-    // A house: front wall with a door and windows, a roof of two slopes above it (a hip roof, or a gable when the house is deep).
-    const drawHouse = (h: House, isHall: boolean, village: boolean): void => {
+    const groundShadow = (x0: number, y0: number, w: number, h: number, lift: number): void => {
+      const dx = lift * 1.0 + 1.5;
+      const dy = lift * 0.7 + 1;
+      poly([P(x0 + 1, y0 + h), P(x0 + w, y0 + h), P(x0 + w, y0 + 2), P(x0 + w + dx, y0 + 2 + dy), P(x0 + w + dx, y0 + h + dy), P(x0 + dx, y0 + h + dy)], 0x000000, 0.26);
+    };
+    // A hip roof from above: four slopes, the ridge lifted by `rise` (so the north slope looks short and lit, the south one long).
+    const hipRoof = (rx: number, ry: number, rw: number, rh: number, colour: number, rise: number): void => {
+      const ex = rx - 0.8;
+      const ey = ry - 0.8;
+      const ew = rw + 1.6;
+      const eh = rh + 1.6;
+      const lit = mix(colour, 1.22);
+      const mid = colour;
+      const dark = mix(colour, 0.7);
+      if (ew >= eh) {
+        const inset = eh * 0.42;
+        const r1 = P(ex + inset, ey + eh / 2 - rise);
+        const r2 = P(ex + ew - inset, ey + eh / 2 - rise);
+        poly([P(ex, ey), P(ex + ew, ey), r2, r1], lit); // north
+        poly([P(ex, ey + eh), P(ex + ew, ey + eh), r2, r1], mid); // south
+        poly([P(ex, ey), P(ex, ey + eh), r1], mix(colour, 1.08)); // west hip
+        poly([P(ex + ew, ey), P(ex + ew, ey + eh), r2], dark); // east hip
+        for (let k = 1; k < 4; k++) {
+          const t = k / 4;
+          g.lineStyle(0.18 * PX, 0x000000, 0.22).lineBetween(X(r1.x + (ex - r1.x) * t * 0.9), Y(r1.y + (ey + eh - r1.y) * t), X(r2.x + (ex + ew - r2.x) * t * 0.9), Y(r2.y + (ey + eh - r2.y) * t)); // tile courses
+        }
+        g.lineStyle(0.5 * PX, 0x3a2418, 0.8).lineBetween(X(r1.x), Y(r1.y), X(r2.x), Y(r2.y)); // the ridge
+      } else {
+        const inset = ew * 0.42;
+        const r1 = P(ex + ew / 2, ey + inset - rise);
+        const r2 = P(ex + ew / 2, ey + eh - inset - rise);
+        poly([P(ex, ey), P(ex, ey + eh), r2, r1], lit); // west
+        poly([P(ex + ew, ey), P(ex + ew, ey + eh), r2, r1], dark); // east
+        poly([P(ex, ey), P(ex + ew, ey), r1], mix(colour, 1.12)); // north hip
+        poly([P(ex, ey + eh), P(ex + ew, ey + eh), r2], mid); // south hip
+        g.lineStyle(0.5 * PX, 0x3a2418, 0.8).lineBetween(X(r1.x), Y(r1.y), X(r2.x), Y(r2.y));
+      }
+      g.lineStyle(0.3 * PX, 0x000000, 0.35).strokeRect(X(ex), Y(ey), ew * PX, eh * PX); // the eaves line
+    };
+    const windowsOn = (x0: number, y0: number, w: number, h: number, lift: number, ox: number, count: number, storeys: number): void => {
+      for (let st = 0; st < storeys; st++) {
+        for (let k = 0; k < count; k++) {
+          const t = (k + 0.5) / count;
+          const wx = x0 + t * w - ox * (0.35 + st * 0.3);
+          const wy = y0 + h - lift * (0.38 + st * 0.42) - 0.4;
+          rect(wx - 0.5, wy - 0.5, 1, 1, 0x2f3b46);
+          rect(wx - 0.5, wy - 0.5, 0.4, 0.4, 0x7ea0b8);
+        }
+      }
+    };
+    const doorOn = (x0: number, y0: number, w: number, h: number, ox: number, lift: number, width: number): void => {
+      const dxm = x0 + w / 2 - ox * 0.3;
+      rect(dxm - width / 2, y0 + h - Math.min(2.2, lift * 0.8), width, Math.min(2.2, lift * 0.8), 0x4a3020);
+    };
+    // A house (or a hut in a village): a body, a hip roof, a door and windows on the south wall, perhaps a chimney.
+    const drawHouse = (h: House, village: boolean): void => {
       const r1 = hash01(Math.round(h.x), Math.round(h.y), 7);
-      const storeys = isHall ? 2 : village ? 1 : storeysOf(h, hash01(Math.round(h.x), Math.round(h.y), 9));
-      const H = isHall ? 8.4 : wallHeightM(h, storeys);
+      const storeys = village ? 1 : storeysOf(h, hash01(Math.round(h.x), Math.round(h.y), 9));
+      const lift = wallHeightM(h, storeys) * 0.55;
       const x0 = h.x - h.w / 2;
-      const base = h.y + h.h / 2;
-      const wall = isHall ? 0xe3d8bd : village ? 0xd7c49a : plasterOf(h);
-      const roof = isHall ? 0x8a3f2a : village ? 0xc9a45a : (ROOFS[h.roof] ?? 0xa4532f);
-      const ox = Math.min(4.5, 1.5 + h.h * 0.3); // the depth of the house seen slantwise: its east wall shows
-      const oy = -ox * 0.55;
-      g.fillStyle(0x000000, 0.3).fillEllipse(X(h.x + 2.5 + ox / 2), Y(base + oy * 0.3 + 0.6), (h.w + ox + 5) * PX, 3 * PX); // shadow on the ground
-      rect(x0, base - H, h.w, H, wall);
-      poly([P(x0 + h.w, base - H), P(x0 + h.w + ox, base - H + oy), P(x0 + h.w + ox, base + oy), P(x0 + h.w, base)], wall); // the east wall
-      poly([P(x0 + h.w, base - H), P(x0 + h.w + ox, base - H + oy), P(x0 + h.w + ox, base + oy), P(x0 + h.w, base)], 0x000000, 0.24);
-      poly([P(x0 + h.w + ox, base + oy), P(x0 + h.w + ox, base + oy - 0.9), P(x0 + h.w, base - 0.9), P(x0 + h.w, base)], 0x6a604e); // its foot
-      rect(x0, base - 0.9, h.w, 0.9, 0x8a7f6a); // the foot of the wall
-      rect(x0 + h.w * 0.8, base - H, h.w * 0.2, H, 0x000000, 0.1); // the shaded side
-      const door = x0 + h.w / 2;
-      rect(door - 0.9, base - 2.8, 1.8, 2.8, 0x4a3020);
-      rect(door - 0.9, base - 2.8, 1.8, 0.5, 0x2c1b10);
-      if (isHall) {
-        for (let k = -2; k <= 2; k++) if (k !== 0) rect(door + k * 2.2 - 0.7, base - 3, 1.4, 3, 0x2f2a24); // the arcade
-        for (let k = -2; k <= 2; k++) windowAt(door + k * 2.6, base - H * 0.72);
-      } else {
-        const side = Math.max(1, Math.floor((h.w - 3) / 4));
-        for (let k = 1; k <= side; k++) {
-          for (const sgn of [-1, 1]) windowAt(door + sgn * k * (h.w / (2 * side + 1)) * 1.1, base - (storeys === 2 ? H * 0.3 : H * 0.55));
-        }
-        if (storeys === 2) for (const sgn of [-1, 0, 1]) windowAt(door + sgn * h.w * 0.28, base - H * 0.75);
-      }
-      const rise = Math.min(5.5, 1.8 + Math.min(h.w, h.h) * 0.38);
-      const top = base - H;
-      if (h.w >= h.h * 0.9) {
-        const rx = ox / 2;
-        const ry = oy / 2;
-        poly([P(x0 - 0.8, top), P(x0 + h.w + 0.8, top), P(x0 + h.w - 1.2 + rx, top - rise + ry), P(x0 + 1.2 + rx, top - rise + ry)], roof); // the front slope
-        poly([P(x0 + h.w + 0.8, top), P(x0 + h.w + 0.8 + ox, top + oy), P(x0 + h.w - 1.2 + rx, top - rise + ry)], roof); // the east slope, in shade
-        poly([P(x0 + h.w + 0.8, top), P(x0 + h.w + 0.8 + ox, top + oy), P(x0 + h.w - 1.2 + rx, top - rise + ry)], 0x000000, 0.28);
-        poly([P(x0 - 0.8, top), P(x0 + 1.2 + rx, top - rise + ry), P(x0 + 1.2 + rx, top - rise + ry + 0.5)], 0xffffff, 0.12); // a lit edge on the west hip
-        rect(x0 + 1.2 + rx, top - rise + ry - 0.3, h.w - 2.4, 0.6, 0x3a2418); // the ridge
-        for (let k = 1; k < rise / 1.1; k++) rect(x0 - 0.8 + k * 0.15 + rx * (k / rise), top - k * 1.1 + ry * (k / rise), h.w + 1.6 - k * 0.3, 0.2, 0x000000, 0.16); // tile courses
-        rect(x0 - 0.8, top - 0.5, h.w + 1.6, 0.7, 0x3a2418, 0.55); // the eaves in shade
-      } else {
-        poly([P(x0, top), P(x0 + h.w, top), P(x0 + h.w / 2, top - h.w * 0.62)], wall); // the gable end
-        g.lineStyle(1.3 * PX, roof, 1).lineBetween(X(x0 - 0.6), Y(top + 0.4), X(x0 + h.w / 2), Y(top - h.w * 0.62 - 0.2));
-        g.lineStyle(1.3 * PX, roof, 1).lineBetween(X(x0 + h.w + 0.6), Y(top + 0.4), X(x0 + h.w / 2), Y(top - h.w * 0.62 - 0.2));
-        poly([P(x0 + h.w / 2, top - h.w * 0.62), P(x0 + h.w / 2 + 1, top - h.w * 0.62 - 1.6), P(x0 + h.w + 0.6, top - 1.2), P(x0 + h.w + 0.6, top + 0.4)], roof); // the far slope
-        windowAt(x0 + h.w / 2, top - 1.6);
-      }
-      if (isHall) {
-        rect(h.x - 1.6, top - rise - 4.2, 3.2, 4.2, 0xe3d8bd); // the cupola: a drum, a dome and a vane
-        rect(h.x - 0.4, top - rise - 3.3, 0.8, 1.2, 0x2f2a24);
-        poly([P(h.x - 2.2, top - rise - 4.2), P(h.x + 2.2, top - rise - 4.2), P(h.x, top - rise - 7.2)], 0xa4532f);
-        rect(h.x - 0.2, top - rise - 9, 0.4, 1.9, 0x3b2b1a);
-      } else if (r1 < 0.3) {
-        rect(x0 + h.w - 3, top - rise - 1.8, 1.4, 2.4, 0x6f6a5f); // a chimney
-        rect(x0 + h.w - 3.2, top - rise - 2.1, 1.8, 0.5, 0x3a3a35);
-      }
-      if (r1 > 0.85 && !village) {
-        rect(x0 + h.w + 0.8, base - 0.6, 3.4, 0.6, GARDEN); // a bit of garden with a bush
-        circle(x0 + h.w + 2.6, base - 1.2, 1.1, 0x3d7a2c);
+      const y0 = h.y - h.h / 2;
+      const wall = village ? 0xd7c49a : plasterOf(h);
+      const roof = village ? 0xc9a45a : (ROOFS[h.roof] ?? 0xa4532f);
+      groundShadow(x0, y0, h.w, h.h, lift);
+      const { tx, ty, ox } = prism(x0, y0, h.w, h.h, lift, wall);
+      doorOn(x0, y0, h.w, h.h, ox, lift, 1.5);
+      windowsOn(x0, y0, h.w, h.h, lift, ox, Math.max(1, Math.floor(h.w / 4)), storeys);
+      rect(x0 + h.w - ox, y0 + h.h * 0.4 - lift * 0.5, ox, 0.9, 0x2f3b46, 0.8); // a window in the east wall
+      hipRoof(tx, ty, h.w, h.h, roof, Math.min(3.4, 1.2 + Math.min(h.w, h.h) * 0.22));
+      if (r1 < 0.3 && !village) {
+        rect(tx + h.w * 0.62, ty + h.h * 0.25, 1.6, 1.6, 0x6f6a5f); // a chimney
+        rect(tx + h.w * 0.62, ty + h.h * 0.25 + 1.6, 1.6, 0.6, 0x3a3a35);
       }
     };
-    // The church: a nave with a steep roof and a bell tower in front with a spire and a cross.
+    // A house of the nobility: two storeys, cream walls, dark tiles, a balcony on the south wall, a walled garden in front.
+    const drawNoble = (h: House): void => {
+      const bh = h.h - 5;
+      const x0 = h.x - h.w / 2;
+      const y0 = h.y - h.h / 2;
+      const lift = 4.8;
+      const gy = y0 + bh;
+      rect(x0 - 0.5, gy, h.w + 1, 5.2, 0x5f8a45); // the garden: lawn, hedge, a path, two trees
+      rect(x0 - 0.5, gy + 4.6, h.w + 1, 0.6, 0x3c6b2c);
+      rect(x0 - 0.5, gy, 0.6, 5.2, 0x3c6b2c);
+      rect(x0 + h.w - 0.1, gy, 0.6, 5.2, 0x3c6b2c);
+      rect(x0 + h.w / 2 - 0.7, gy, 1.4, 4.6, 0xd8cdb0);
+      groundShadow(x0, y0, h.w, bh, lift);
+      const { tx, ty, ox } = prism(x0, y0, h.w, bh, lift, 0xf0dfb4);
+      rect(x0 - ox * 0.5 + 0.8, y0 + bh - lift * 0.5 - 0.4, h.w - 1.6, 0.8, 0x6b4a2a); // the balcony
+      for (let k = 0; k < 6; k++) rect(x0 - ox * 0.5 + 1 + k * ((h.w - 2.2) / 5), y0 + bh - lift * 0.5 + 0.2, 0.4, 0.9, 0x3b2b1a);
+      doorOn(x0, y0, h.w, bh, ox, lift, 1.8);
+      windowsOn(x0, y0, h.w, bh, lift, ox, 3, 2);
+      hipRoof(tx, ty, h.w, bh, 0x8a3f2a, 3);
+      extra.push({ y: gy + 3.6, draw: () => { tree(x0 + 1.8, gy + 3.2, 1.5, 0x3f7d3a, 0x6aa84f); tree(x0 + h.w - 1.8, gy + 3.2, 1.5, 0x3f7d3a, 0x6aa84f); } });
+    };
+    // The town hall: wide, two storeys, an arcade on the south wall, a clock tower with a dome on the roof and a flag.
+    const drawHall = (h: House, owner: string): void => {
+      const x0 = h.x - h.w / 2;
+      const y0 = h.y - h.h / 2;
+      const lift = 5.8;
+      rect(x0 - 3, y0 + h.h + 0.5, h.w + 6, 7, 0xd8cdb0, 0.95); // the paved square in front
+      for (let k = 0; k < 3; k++) rect(x0 + h.w / 2 - 5 + k * 0.1, y0 + h.h + 0.6 + k * 0.5, 10 - k * 0.2, 0.3, 0xb8ac90); // steps
+      groundShadow(x0, y0, h.w, h.h, lift);
+      const { tx, ty, ox } = prism(x0, y0, h.w, h.h, lift, 0xe8dcc0);
+      for (let k = 0; k < 5; k++) {
+        const ax = x0 + 2.2 + k * ((h.w - 4.4) / 4) - ox * 0.18;
+        rect(ax - 0.7, y0 + h.h - 2.8, 1.4, 2.8, 0x2f2a24); // the arcade
+        circle(ax, y0 + h.h - 2.8, 0.7, 0x2f2a24);
+      }
+      windowsOn(x0, y0, h.w, h.h, lift, ox, 5, 1);
+      hipRoof(tx, ty, h.w, h.h, 0x8a3f2a, 3.4);
+      const cx0 = h.x - 2.6 - ox;
+      const cy0 = ty + h.h * 0.34;
+      const t = prism(cx0, cy0, 5.2, 5, 4.4, 0xe8dcc0); // the clock tower on the roof
+      rect(t.tx, t.ty, 5.2, 5, 0xefe4c8);
+      circle(cx0 + 2.6 - t.ox * 0.4, cy0 + 5 - 2.3, 1.1, 0xf8f4e8); // the clock
+      g.lineStyle(0.25 * PX, 0x1a1a1a, 1).lineBetween(X(cx0 + 2.6 - t.ox * 0.4), Y(cy0 + 2.7), X(cx0 + 2.6 - t.ox * 0.4), Y(cy0 + 1.9)).lineBetween(X(cx0 + 2.6 - t.ox * 0.4), Y(cy0 + 2.7), X(cx0 + 3.3 - t.ox * 0.4), Y(cy0 + 2.9));
+      circle(t.tx + 2.6, t.ty + 2.4, 2.9, 0xa4532f); // the dome
+      circle(t.tx + 2.1, t.ty + 1.8, 1.2, 0xc9714a);
+      rect(t.tx + 2.5, t.ty - 5, 0.4, 5, 0x3b2b1a); // flagstaff and flag
+      rect(t.tx + 2.9, t.ty - 5, 3, 1.8, owner === 'spain' ? 0xd8a31a : owner === 'france' ? 0xf2f2f2 : 0xe8e8e8);
+      if (owner === 'spain') rect(t.tx + 2.9, t.ty - 4.5, 3, 0.7, 0xc4262e);
+      if (owner === 'england') rect(t.tx + 4.1, t.ty - 5, 0.7, 1.8, 0xc4262e);
+      if (owner === 'france') rect(t.tx + 2.9, t.ty - 5, 1, 1.8, 0x2f5fa8);
+    };
+    // The church: a cross-shaped plan from above: a nave, a transept, a round apse at the back and a bell tower in front with a spire and a cross.
     const drawChurch = (h: House): void => {
-      const x0 = h.x - h.w / 2;
-      const base = h.y + h.h / 2;
-      const naveH = 7;
-      const nave = base - 4;
-      g.fillStyle(0x000000, 0.3).fillEllipse(X(h.x + 4), Y(base + 0.2), (h.w + 9) * PX, 3.2 * PX);
-      const cox = 4.5;
-      const coy = -2.5;
-      rect(x0 + 0.5, nave - naveH, h.w - 1, naveH, 0xf0e8d4);
-      poly([P(x0 + h.w - 0.5, nave - naveH), P(x0 + h.w - 0.5 + cox, nave - naveH + coy), P(x0 + h.w - 0.5 + cox, nave + coy), P(x0 + h.w - 0.5, nave)], 0xf0e8d4);
-      poly([P(x0 + h.w - 0.5, nave - naveH), P(x0 + h.w - 0.5 + cox, nave - naveH + coy), P(x0 + h.w - 0.5 + cox, nave + coy), P(x0 + h.w - 0.5, nave)], 0x000000, 0.22);
-      poly([P(x0 + h.w, nave - naveH), P(x0 + h.w + cox, nave - naveH + coy), P(x0 + h.w - 1.4 + cox / 2, nave - naveH - 6.5 + coy / 2)], ROOFS[1] ?? 0x7f3f2a); // the east slope
-      poly([P(x0 + h.w, nave - naveH), P(x0 + h.w + cox, nave - naveH + coy), P(x0 + h.w - 1.4 + cox / 2, nave - naveH - 6.5 + coy / 2)], 0x000000, 0.28);
-      poly([P(x0, nave - naveH), P(x0 + h.w, nave - naveH), P(x0 + h.w - 1.4, nave - naveH - 6.5), P(x0 + 1.4, nave - naveH - 6.5)], ROOFS[1] ?? 0x7f3f2a);
-      rect(x0 + 1.4, nave - naveH - 6.8, h.w - 2.8, 0.6, 0x4a2619);
-      for (let k = 1; k < 6; k++) rect(x0 + 0.1 + k * 0.2, nave - naveH - k * 1.1, h.w - 0.2 - k * 0.4, 0.2, 0x000000, 0.18);
-      for (const sgn of [-1, 1]) windowAt(h.x + sgn * 4.2, nave - 3.8);
-      const tw = 6.4;
-      const tH = 15;
-      rect(h.x - tw / 2, base - tH, tw, tH, TOWER);
-      poly([P(h.x + tw / 2, base - tH), P(h.x + tw / 2 + 2.2, base - tH - 1.2), P(h.x + tw / 2 + 2.2, base - 1.2), P(h.x + tw / 2, base)], TOWER); // the tower's east wall
-      poly([P(h.x + tw / 2, base - tH), P(h.x + tw / 2 + 2.2, base - tH - 1.2), P(h.x + tw / 2 + 2.2, base - 1.2), P(h.x + tw / 2, base)], 0x000000, 0.25);
-      rect(h.x - tw / 2, base - tH, tw, 0.8, 0xffffff, 0.3);
-      rect(h.x - 1.1, base - 3.6, 2.2, 3.6, 0x3a2f25); // the door
-      poly([P(h.x - 1.1, base - 3.6), P(h.x + 1.1, base - 3.6), P(h.x, base - 4.8)], 0x3a2f25);
-      circle(h.x, base - 8, 1.1, 0x5b7c93); // a round window
-      rect(h.x - 1, base - tH + 1.8, 2, 3.2, 0x2a2018); // the belfry opening
-      rect(h.x - 0.35, base - tH + 3.2, 0.7, 1.8, 0xc9a24a); // the bell
-      poly([P(h.x - tw / 2 - 0.5, base - tH), P(h.x + tw / 2 + 0.5, base - tH), P(h.x, base - tH - 5.6)], 0x7f3f2a);
-      rect(h.x - 0.25, base - tH - 8.6, 0.5, 3.2, 0x2a2018); // the cross
-      rect(h.x - 0.9, base - tH - 7.8, 1.8, 0.5, 0x2a2018);
+      const cx = h.x;
+      const y0 = h.y - h.h / 2;
+      const base = y0 + h.h;
+      const wall = 0xf1e9d6;
+      const roof = ROOFS[h.roof] ?? 0x7f3f2a;
+      const lift = 5.4;
+      rect(cx - 6.5, base + 0.4, 13, 5, 0xd8cdb0, 0.95); // the paved front and steps
+      rect(cx - 3.5, base + 0.4, 7, 0.6, 0xb8ac90);
+      g.fillStyle(0x000000, 0.26).fillEllipse(X(cx + 5), Y(base + 2), (h.w + 10) * PX, (h.h * 0.55) * PX);
+      // the apse: a half drum with a half cone
+      circle(cx, y0 + 4.6, 3.6, mix(wall, 0.8));
+      circle(cx - 1.2, y0 + 4.6 - lift, 3.6, mix(roof, 1.1));
+      circle(cx - 2, y0 + 4.6 - lift - 0.6, 1.4, mix(roof, 1.4));
+      // the nave
+      const nv = prism(cx - 3.5, y0 + 4.6, 7, h.h - 4.6 - 5.4, lift, wall);
+      hipRoof(nv.tx, nv.ty, 7, h.h - 4.6 - 5.4, roof, 2.6);
+      // the transept, across the nave
+      const trY = y0 + 5.8;
+      const tr = prism(cx - h.w / 2, trY, h.w, 6, lift, wall);
+      hipRoof(tr.tx, tr.ty, h.w, 6, roof, 2.4);
+      rect(cx - h.w / 2 + 0.6 - tr.ox * 0.4, trY + 6 - lift * 0.55, 1, 1.8, 0x4a78b8); // stained glass
+      rect(cx + h.w / 2 - 1.6 - tr.ox * 0.4, trY + 6 - lift * 0.55, 1, 1.8, 0xb8483c);
+      // the bell tower in front
+      const tH = 10.5;
+      const tw = 6;
+      const tx0 = cx - tw / 2;
+      const ty0 = base - tw;
+      groundShadow(tx0, ty0, tw, tw, tH);
+      const tp = prism(tx0, ty0, tw, tw, tH, 0xd9d0b9);
+      rect(tp.tx, tp.ty, tw, tw, 0xe6dcc4);
+      rect(cx - 1 - tp.ox * 0.3, base - 2.9, 2, 2.9, 0x3a2f25); // the door
+      circle(cx - 1 + 1 - tp.ox * 0.3, base - 2.9, 1, 0x3a2f25);
+      circle(cx - tp.ox * 0.55, base - tH * 0.55, 0.95, 0x5b7c93); // a round window
+      rect(cx - 0.9 - tp.ox * 0.85, base - tH * 0.9, 1.8, 2.1, 0x2a2018); // the belfry opening
+      const ap = P(tp.tx + tw / 2, tp.ty + tw / 2 - 5.8); // the spire: a four-sided pyramid
+      poly([P(tp.tx - 0.4, tp.ty - 0.4), P(tp.tx + tw + 0.4, tp.ty - 0.4), ap], mix(roof, 1.15));
+      poly([P(tp.tx - 0.4, tp.ty - 0.4), P(tp.tx - 0.4, tp.ty + tw + 0.4), ap], mix(roof, 1.3));
+      poly([P(tp.tx + tw + 0.4, tp.ty - 0.4), P(tp.tx + tw + 0.4, tp.ty + tw + 0.4), ap], mix(roof, 0.66));
+      poly([P(tp.tx - 0.4, tp.ty + tw + 0.4), P(tp.tx + tw + 0.4, tp.ty + tw + 0.4), ap], roof);
+      rect(ap.x - 0.25, ap.y - 2.8, 0.5, 2.8, 0x2a2018); // the cross
+      rect(ap.x - 0.9, ap.y - 2.1, 1.8, 0.5, 0x2a2018);
     };
-    // A round stone watch tower with a lookout parapet and a conical roof.
+    // A round stone watch tower from above: a drum, a ring of merlons, a cone roof.
     const drawTower = (t: { x: number; y: number }): void => {
-      g.fillStyle(0x000000, 0.3).fillEllipse(X(t.x + 2.5), Y(t.y + 0.5), 12 * PX, 3 * PX);
-      rect(t.x - 4, t.y - 13, 8, 13, TOWER);
-      rect(t.x + 1.5, t.y - 13, 2.5, 13, 0x000000, 0.16);
-      g.fillStyle(TOWER, 1).fillEllipse(X(t.x), Y(t.y), 8 * PX, 2.4 * PX);
-      for (let k = 0; k < 4; k++) rect(t.x - 3.6 + k * 2.4, t.y - 14.6, 1.4, 1.8, STONE); // merlons
-      rect(t.x - 4.4, t.y - 13.4, 8.8, 1, STONE_DARK);
-      for (const dy of [4.6, 8.4]) rect(t.x - 0.4, t.y - dy, 0.8, 1.6, 0x2a2018); // slits
-      poly([P(t.x - 4.8, t.y - 14.5), P(t.x + 4.8, t.y - 14.5), P(t.x, t.y - 21)], 0xa4532f);
-      poly([P(t.x - 4.8, t.y - 14.5), P(t.x, t.y - 21), P(t.x - 1.4, t.y - 14.5)], 0xc9714a);
-      rect(t.x - 0.2, t.y - 24, 0.4, 3.2, 0x3b2b1a);
+      const lift = 9;
+      g.fillStyle(0x000000, 0.3).fillEllipse(X(t.x + 6), Y(t.y + 4), 14 * PX, 6 * PX);
+      circle(t.x, t.y, 4.6, mix(TOWER, 0.66));
+      const tx = t.x - lift * 0.45;
+      const ty = t.y - lift;
+      poly([P(t.x - 4.6, t.y), P(t.x + 4.6, t.y), P(tx + 4.6, ty), P(tx - 4.6, ty)], mix(TOWER, 0.8)); // the drum
+      poly([P(t.x + 1.2, t.y + 0.1), P(t.x + 4.6, t.y), P(tx + 4.6, ty), P(tx + 1.2, ty)], mix(TOWER, 0.6));
+      rect(tx - 0.3, ty + 3.6, 0.7, 1.8, 0x2a2018, 0.9); // slits
+      rect(tx - 0.3, ty + 6.6, 0.7, 1.8, 0x2a2018, 0.9);
+      circle(tx, ty, 4.6, TOWER);
+      for (let k = 0; k < 8; k++) circle(tx + Math.cos((k / 8) * Math.PI * 2) * 3.9, ty + Math.sin((k / 8) * Math.PI * 2) * 3.9, 0.9, 0xb4ac96); // merlons
+      const apex = P(tx, ty - 4.2);
+      for (let k = 0; k < 8; k++) {
+        const a0 = (k / 8) * Math.PI * 2;
+        const a1 = ((k + 1) / 8) * Math.PI * 2;
+        poly([P(tx + Math.cos(a0) * 3.6, ty + Math.sin(a0) * 3.6), P(tx + Math.cos(a1) * 3.6, ty + Math.sin(a1) * 3.6), apex], mix(0xa4532f, k < 4 ? 1.2 - k * 0.04 : 0.7 + (k - 4) * 0.05));
+      }
+      rect(apex.x - 0.2, apex.y - 2.4, 0.4, 2.4, 0x3b2b1a);
     };
-    const drawGun = (gun: { x: number; y: number }, dx: number, dy: number, inFort: boolean): void => {
-      const gx = gun.x;
-      const gy = gun.y - (inFort ? 6 : 0); // on a fort wall it stands on the wall top, 6 m up
-      g.fillStyle(0x000000, 0.28).fillEllipse(X(gx + 2), Y(gy + 2.5), 28 * PX, 6 * PX);
+    // A fort from above: a walled square with a bastion on each corner (diamonds), a yard with two barracks, a gate in the south wall.
+    const drawFort = (f: { x: number; y: number; half: number; face: string }, owner: string): void => {
+      const Hw = 5;
+      const hf = f.half;
+      const T = 5;
+      const WALL_TOP = 0xb9b19b;
+      rect(f.x - hf - 7, f.y - hf - 7, hf * 2 + 14, hf * 2 + 14, 0xcdb98c, 0.6); // the cleared ground round it
+      g.fillStyle(0x000000, 0.25).fillRect(X(f.x - hf + 6), Y(f.y + hf), (hf * 2 + 8) * PX, 7 * PX);
+      rect(f.x - hf + T, f.y - hf + T, hf * 2 - 2 * T, hf * 2 - 2 * T, YARD); // the yard
+      rect(f.x - hf + T, f.y - hf + T, hf * 2 - 2 * T, 2.4, 0x000000, 0.14);
+      const bastion = (bx: number, by: number): void => {
+        const r = 11;
+        const ox = Hw * 0.45;
+        const B = [P(bx - r, by), P(bx, by - r), P(bx + r, by), P(bx, by + r)];
+        const Tp = B.map((q) => P(q.x - ox, q.y - Hw));
+        poly([B[3]!, B[2]!, Tp[2]!, Tp[3]!], mix(STONE, 0.78)); // the south-east face
+        poly([B[0]!, B[3]!, Tp[3]!, Tp[0]!], mix(STONE, 0.62)); // the south-west face (turned from the sun)
+        poly([B[2]!, B[1]!, Tp[1]!, Tp[2]!], mix(STONE, 0.7)); // the north-east face
+        poly(Tp, WALL_TOP);
+        poly([Tp[0]!, Tp[1]!, P((Tp[0]!.x + Tp[2]!.x) / 2, (Tp[1]!.y + Tp[3]!.y) / 2)], 0xffffff, 0.12);
+        circle(bx - ox, by - Hw, 3.4, mix(STONE, 0.9)); // the gun platform on top
+      };
+      const wallBar = (x0: number, y0: number, w: number, h: number): void => {
+        const p = prism(x0, y0, w, h, Hw, STONE);
+        rect(p.tx, p.ty, w, h, WALL_TOP);
+        if (w > h) for (let x = x0 + 2; x < x0 + w - 2; x += 4) rect(x - p.ox, p.ty - 0.9, 1.8, 0.9, mix(WALL_TOP, 1.1)); // merlons
+      };
+      wallBar(f.x - hf, f.y - hf, hf * 2, T); // north
+      for (const sx of [-1, 1]) bastion(f.x + sx * hf, f.y - hf);
+      wallBar(f.x - hf, f.y - hf + T, T, hf * 2 - 2 * T); // west
+      wallBar(f.x + hf - T, f.y - hf + T, T, hf * 2 - 2 * T); // east
+      for (const [bx, by, bw] of [[f.x - hf + T + 3, f.y - hf + T + 8, 15], [f.x + hf - T - 18, f.y - hf + T + 8, 15]] as const) {
+        groundShadow(bx, by - 6, bw, 6, 3);
+        const b = prism(bx, by - 6, bw, 6, 3, 0xe4dac2);
+        hipRoof(b.tx, b.ty, bw, 6, 0x8a3f2a, 1.8);
+      }
+      rect(f.x - 0.4, f.y - 12, 0.8, 11, 0x3b2b1a); // the flagstaff
+      const flag = owner === 'spain' ? 0xd8a31a : owner === 'france' ? 0xf2f2f2 : 0xe8e8e8;
+      rect(f.x + 0.4, f.y - 12, 5, 3.2, flag);
+      if (owner === 'england') rect(f.x + 2.4, f.y - 12, 1, 3.2, 0xc4262e);
+      if (owner === 'spain') rect(f.x + 0.4, f.y - 11.1, 5, 1.2, 0xc4262e);
+      if (owner === 'france') rect(f.x + 0.4, f.y - 12, 1.7, 3.2, 0x2f5fa8);
+      wallBar(f.x - hf, f.y + hf - T, hf * 2, T); // south: the front wall with the gate
+      rect(f.x - 3 - Hw * 0.2, f.y + hf - 3.8, 6, 3.8, 0x2a2018);
+      circle(f.x - Hw * 0.2, f.y + hf - 3.8, 3, 0x2a2018);
+      for (const sx of [-1, 1]) bastion(f.x + sx * hf, f.y + hf);
+    };
+    // A shore gun from above, aimed at the way in: an earth bank with turf, a stone parapet round its back, the gun on its
+    // carriage with trucks and a trail, balls and a powder barrel. (No crew: at this scale they would be as big as the gun.)
+    const drawGun = (gun: { x: number; y: number }, aim: number, inFort: boolean): void => {
+      const ax = Math.cos(aim);
+      const ay = Math.sin(aim);
+      const gx = gun.x - (inFort ? FORT_WALL_M * 0.45 : 0);
+      const gy = gun.y - (inFort ? FORT_WALL_M : 0) - 0.8;
+      const loc = (u: number, v: number): { x: number; y: number } => ({ x: gx + ax * u - ay * v, y: gy + ay * u + ax * v });
       if (!inFort) {
-        poly([P(gx - 13, gy + 1), P(gx - 9, gy - 6.5), P(gx + 9, gy - 6.5), P(gx + 13, gy + 1)], 0x8c7850); // the earth bank
-        poly([P(gx - 13, gy + 1), P(gx - 9, gy - 6.5), P(gx - 7, gy - 6.5), P(gx - 10.5, gy + 1)], 0xa28c5e); // lit slope
-        poly([P(gx + 13, gy + 1), P(gx + 9, gy - 6.5), P(gx + 7, gy - 6.5), P(gx + 10.5, gy + 1)], 0x6d5c3a); // shaded slope
-        rect(gx - 9, gy - 7.2, 18, 0.9, 0x5f7d3a); // turf on top
-        for (let k = 0; k < 6; k++) rect(gx - 8 + k * 3, gy - 5.6 + (k % 2) * 1.2, 1.4, 1.4, 0x7a6a45); // fascines
-      }
-      rect(gx - 8, gy - 1.4, 16, 1.6, 0x7a5a38); // the gun platform
-      const bx = gx - dx * 3;
-      const by = gy - 4.2;
-      const mx = gx + dx * 9;
-      const my = by + dy * 4.2 - 0.8; // muzzle: toward the viewer means lower on the screen, a little raised
-      g.lineStyle(3.2 * PX, BARREL, 1).lineBetween(X(bx), Y(by), X(mx), Y(my));
-      g.lineStyle(0.9 * PX, 0x8a8f94, 1).lineBetween(X(bx), Y(by - 0.9), X(mx), Y(my - 0.9));
-      for (const t of [0.25, 0.7]) {
-        const qx = bx + (mx - bx) * t;
-        const qy = by + (my - by) * t;
-        rect(qx - 0.4, qy - 1.7, 0.8, 3.4, 0xb08040); // bronze bands
-      }
-      circle(mx, my, 1.4, 0x0b0b0b); // the muzzle
-      poly([P(gx - 5, gy - 3.4), P(gx + 3.5, gy - 3.4), P(gx + 4.5, gy - 0.6), P(gx - 4.5, gy - 0.6)], 0x6b4a2a); // the carriage
-      for (const wx of [-2.6, 2.6]) {
-        circle(gx + wx, gy - 1.1, 1.8, 0x2b1d10);
-        circle(gx + wx, gy - 1.1, 0.7, 0x8a6a3c); // wheels
-      }
-      const coats = [0xc0392b, 0x2f5fa8, 0xf1ece0] as const;
-      [-8.4, 7.2, -5.2].forEach((cx, i) => {
-        const fx = gx + cx;
-        const fy = gy - (i === 2 ? 2.2 : 0.8);
-        rect(fx - 0.7, fy - 1.4, 0.6, 1.6, 0x2a2018); // legs
-        rect(fx + 0.1, fy - 1.4, 0.6, 1.6, 0x2a2018);
-        rect(fx - 1, fy - 4.2, 2, 2.9, coats[i]!); // the coat
-        circle(fx, fy - 5, 0.95, 0xd9b08c); // the head
-        rect(fx - 1.1, fy - 6.1, 2.2, 0.8, 0x1f1a14); // the hat
-      });
-      for (const [bx2, by2] of [[-10.6, 0.3], [-9.4, 0.3], [-10, -0.8]] as const) circle(gx + bx2, gy + by2, 0.7, 0x1c1c1c); // balls
-      rect(gx + 9.4, gy - 2.6, 2, 2.6, 0x6b4a2a); // a powder barrel
-      rect(gx + 9.4, gy - 2.6, 2, 0.5, 0x3a2412);
-      if (!inFort) {
-        // the stone parapet in front, with a gap for the barrel
-        const gapL = gx + Math.min(0, dx * 9) - 2.6;
-        const gapR = gx + Math.max(0, dx * 9) + 2.6;
-        for (const [x0, x1] of [[gx - 12, Math.min(gapL, gx - 2)], [Math.max(gapR, gx + 2), gx + 12]] as const) {
-          if (x1 <= x0) continue;
-          rect(x0, gy + 0.6, x1 - x0, 3.6, STONE);
-          rect(x0, gy + 0.6, x1 - x0, 0.8, 0xb4ac96);
-          rect(x0, gy + 3.4, x1 - x0, 0.8, STONE_DARK);
-          for (let m = x0 + 1; m < x1 - 1; m += 3) rect(m, gy - 0.4, 1.6, 1.1, STONE); // merlons
+        circle(gun.x + 1.4, gun.y + 1.6, 11.4, 0x5c4d30); // the bank's shaded south-east side
+        circle(gun.x, gun.y - 0.8, 10.6, 0x8c7850);
+        circle(gun.x - 1.6, gun.y - 2.2, 6.2, 0xa28c5e, 0.5); // lit north-west slope
+        for (let k = 0; k < 16; k++) {
+          const t = (k / 16) * Math.PI * 2;
+          circle(gun.x + Math.cos(t) * 9, gun.y - 0.8 + Math.sin(t) * 9, 0.9, k % 2 === 0 ? 0x5f7d3a : 0x7a6a45); // turf and fascines
         }
       }
-    };
-    // A fort: a walled square with a bastion on each corner, a yard with barracks, a gate; walls 6 m high, shown from the south.
-    const drawFort = (f: { x: number; y: number; half: number; face: string }, owner: string): void => {
-      const Hw = 6;
-      const hf = f.half;
-      const T = 5; // wall thickness
-      const STONE_LIGHT = 0xb4ac96;
-      const STONE_SHADE = 0x6e695c;
-      g.fillStyle(0x000000, 0.25).fillEllipse(X(f.x + 3), Y(f.y + hf + 2), (hf * 2 + 22) * PX, 8 * PX);
-      rect(f.x - hf - 6, f.y - hf - 6, hf * 2 + 12, hf * 2 + 12, 0xcdb98c, 0.6); // the cleared ground round it
-      const bastionTop = (bx: number, by: number): void => {
-        poly([P(bx - 10, by - Hw), P(bx, by - Hw - 8), P(bx + 10, by - Hw), P(bx, by - Hw + 8)], STONE_LIGHT);
-      };
-      const bastionFace = (bx: number, by: number): void => {
-        poly([P(bx - 10, by - Hw), P(bx, by - Hw + 8), P(bx + 10, by - Hw), P(bx + 10, by), P(bx, by + 8), P(bx - 10, by)], STONE_SHADE);
-        poly([P(bx - 10, by - Hw), P(bx, by - Hw + 8), P(bx, by + 8), P(bx - 10, by)], 0x000000, 0.1);
-      };
-      // north wall and its bastions (behind), then the yard, then the side walls, the south wall and its bastions (in front)
-      for (const sx of [-1, 1]) bastionFace(f.x + sx * hf, f.y - hf);
-      rect(f.x - hf, f.y - hf - Hw + T, hf * 2, Hw, STONE_SHADE); // the north wall's inner face
-      rect(f.x - hf, f.y - hf - Hw, hf * 2, T, STONE_LIGHT);
-      for (const sx of [-1, 1]) bastionTop(f.x + sx * hf, f.y - hf);
-      rect(f.x - hf + T, f.y - hf + T - Hw + Hw, hf * 2 - 2 * T, hf * 2 - 2 * T, YARD); // the yard
-      rect(f.x - hf + T, f.y - hf + T, hf * 2 - 2 * T, 3, 0x000000, 0.12);
-      for (const [bx, by, bw] of [[f.x - hf + T + 3, f.y - hf + T + 5, 15], [f.x + hf - T - 18, f.y - hf + T + 5, 15]] as const) {
-        rect(bx, by - 3.6, bw, 3.6, 0xe4dac2); // barracks
-        poly([P(bx - 0.6, by - 3.6), P(bx + bw + 0.6, by - 3.6), P(bx + bw - 1, by - 6.8), P(bx + 1, by - 6.8)], 0x8a3f2a);
-        for (let k = 0; k < 4; k++) rect(bx + 1.6 + k * 3.6, by - 2.6, 1, 1.4, 0x2f3b46);
+      circle(gx, gy, 7.2, inFort ? 0x7e7a6c : 0x5c4a30); // the platform
+      circle(gx, gy, 6.4, 0x7a5a38);
+      for (let k = -2; k <= 2; k++) g.lineStyle(0.2 * PX, 0x3a2a18, 0.4).lineBetween(X(loc(-6, k * 2.4).x), Y(loc(-6, k * 2.4).y), X(loc(6, k * 2.4).x), Y(loc(6, k * 2.4).y)); // planks
+      if (!inFort) {
+        // the stone parapet: an arc round the back, a dark outer face and a light top, with merlons
+        for (let k = 0; k <= 14; k++) {
+          const t = aim + Math.PI * (0.62 + (0.76 * k) / 14);
+          circle(gx + Math.cos(t) * 8.6 + 0.9, gy + Math.sin(t) * 8.6 + 1.3, 1.7, STONE_DARK);
+        }
+        for (let k = 0; k <= 14; k++) {
+          const t = aim + Math.PI * (0.62 + (0.76 * k) / 14);
+          circle(gx + Math.cos(t) * 8.6, gy + Math.sin(t) * 8.6 - 0.7, 1.7, k % 2 === 0 ? 0xb4ac96 : STONE);
+        }
       }
-      rect(f.x - 0.4, f.y - 14, 0.8, 13, 0x3b2b1a); // the flagstaff
-      const flag = owner === 'spain' ? 0xd8a31a : owner === 'france' ? 0xf2f2f2 : 0xe8e8e8;
-      rect(f.x + 0.4, f.y - 14, 5, 3.2, flag);
-      if (owner === 'england') rect(f.x + 2.4, f.y - 14, 1, 3.2, 0xc4262e);
-      if (owner === 'spain') rect(f.x + 0.4, f.y - 13.1, 5, 1.2, 0xc4262e);
-      if (owner === 'france') rect(f.x + 0.4, f.y - 14, 1.7, 3.2, 0x2f5fa8);
-      for (const sx of [-1, 1]) rect(f.x + sx * (hf - T) - (sx < 0 ? 0 : 0), f.y - hf + T - Hw, T, hf * 2 - T, STONE_LIGHT); // the side walls' tops
-      rect(f.x - hf, f.y + hf - T - Hw, hf * 2, T, STONE_LIGHT); // the south wall's top
-      rect(f.x - hf, f.y + hf - Hw, hf * 2, Hw, STONE_SHADE); // its outer face
-      for (let k = 0; k < Hw; k += 2) rect(f.x - hf, f.y + hf - Hw + k, hf * 2, 0.25, 0x000000, 0.18); // courses
-      for (let x = f.x - hf + 2; x < f.x + hf - 2; x += 4) rect(x, f.y + hf - T - Hw - 1.2, 2, 1.2, STONE_LIGHT); // merlons on the south wall
-      rect(f.x - 3, f.y + hf - 5.5, 6, 5.5, 0x2a2018); // the gate
-      poly([P(f.x - 3, f.y + hf - 5.5), P(f.x + 3, f.y + hf - 5.5), P(f.x, f.y + hf - 7.5)], 0x2a2018);
-      for (const sx of [-1, 1]) bastionFace(f.x + sx * hf, f.y + hf);
-      for (const sx of [-1, 1]) bastionTop(f.x + sx * hf, f.y + hf);
-      for (const sx of [-1, 1]) for (let k = -1; k <= 1; k += 2) rect(f.x + sx * hf + k * 4 - 0.8, f.y + hf - Hw - 1.2, 1.6, 1.2, STONE_LIGHT);
+      // the carriage: a body and a trail, with four trucks
+      poly([loc(-4.6, -2.1), loc(3, -2.4), loc(3, 2.4), loc(-4.6, 2.1)], 0x6b4a2a);
+      poly([loc(-9, -0.7), loc(-4.6, -1.6), loc(-4.6, 1.6), loc(-9, 0.7)], 0x5a3d22);
+      for (const [u, v] of [[-3, -2.9], [1.8, -2.9], [-3, 2.9], [1.8, 2.9]] as const) poly([loc(u - 1.1, v - 0.6), loc(u + 1.1, v - 0.6), loc(u + 1.1, v + 0.6), loc(u - 1.1, v + 0.6)], 0x2b1d10);
+      // the barrel: a shadow, the dark body, a light top line, bronze bands, the muzzle
+      const b0 = loc(-4.4, 0);
+      const m0 = loc(8.6, 0);
+      g.lineStyle(3.4 * PX, 0x000000, 0.3).lineBetween(X(b0.x + 0.9), Y(b0.y + 1.7), X(m0.x + 0.9), Y(m0.y + 1.7));
+      g.lineStyle(3.4 * PX, BARREL, 1).lineBetween(X(b0.x), Y(b0.y), X(m0.x), Y(m0.y));
+      g.lineStyle(1 * PX, 0x8a8f94, 1).lineBetween(X(b0.x - 0.4), Y(b0.y - 0.9), X(m0.x - 0.4), Y(m0.y - 0.9));
+      for (const u of [-1.4, 3.2]) g.lineStyle(0.7 * PX, 0xb08040, 1).lineBetween(X(loc(u, -1.8).x), Y(loc(u, -1.8).y), X(loc(u, 1.8).x), Y(loc(u, 1.8).y));
+      circle(m0.x, m0.y, 1.7, 0x0b0b0b);
+      circle(m0.x, m0.y, 0.8, 0x3a3a3a);
+      circle(b0.x, b0.y, 1.9, 0x2a2a2a); // the cascabel (the breech knob)
+      for (const [u, v] of [[-7, 5.2], [-5.8, 5.6], [-6.4, 6.4]] as const) circle(loc(u, v).x, loc(u, v).y, 0.8, 0x1c1c1c); // balls
+      const pb = loc(-5.5, -5.6); // a powder barrel
+      circle(pb.x + 0.4, pb.y + 0.6, 1.5, 0x3a2412);
+      circle(pb.x, pb.y, 1.5, 0x6b4a2a);
+      g.lineStyle(0.25 * PX, 0x2a1a0c, 1).strokeCircle(X(pb.x), Y(pb.y), 0.9 * PX);
     };
     const [rx0, ry0, rx1, ry1] = town.road;
     const square = rx1 !== undefined && ry1 !== undefined ? { x: rx1, y: ry1 } : { x: town.flag.x, y: town.flag.y };
@@ -455,9 +544,8 @@ export class PortTowns {
       }
     }
     const houses = town.houses.map((row) => houseOf(row)).filter((h): h is House => h !== undefined);
-    const hall = hallIndex(houses, square, town.size);
-    houses.forEach((h, i) => {
-      items.push({ y: h.y + h.h / 2, draw: () => (h.church ? drawChurch(h) : drawHouse(h, i === hall, Boolean(town.village))) });
+    houses.forEach((h) => {
+      items.push({ y: h.y + h.h / 2, draw: () => (h.kind === 'church' ? drawChurch(h) : h.kind === 'hall' ? drawHall(h, town.owner) : h.kind === 'noble' ? drawNoble(h) : drawHouse(h, Boolean(town.village))) });
     });
     const tower = town.tower;
     if (tower) items.push({ y: tower.y + 4, draw: () => drawTower(tower) });
@@ -465,13 +553,12 @@ export class PortTowns {
       const f = town.fort;
       items.push({ y: f.y + f.half, draw: () => drawFort(f, town.owner) });
     }
-    // Shore guns in the same side view: an earth bank with a turf top, a stone parapet in front with an embrasure, the gun on
-    // its carriage (barrel to the sea: left, right, or foreshortened toward you), three men of the crew, balls and a powder barrel.
-    for (const gun of guns) {
+    // Shore guns from above, aimed along the longest open water towards the anchorage (the map tool's gunAim).
+    guns.forEach((gun, i) => {
       const inFort = town.fort !== undefined && Math.abs(gun.x - town.fort.x) <= town.fort.half + 4 && Math.abs(gun.y - town.fort.y) <= town.fort.half + 4;
-      const a = barrelAngle(gun, anchorage);
-      items.push({ y: inFort && town.fort ? town.fort.y + town.fort.half + 0.5 : gun.y + 4, draw: () => drawGun(gun, Math.cos(a), Math.sin(a), inFort) });
-    }
+      const a = gunBearing(town, i, gun, anchorage);
+      items.push({ y: inFort && town.fort ? town.fort.y + town.fort.half + 0.5 : gun.y + 4, draw: () => drawGun(gun, a, inFort) });
+    });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
     g.generateTexture(key, Math.ceil((box.maxX - box.minX) * PX), Math.ceil((box.maxY - box.minY) * PX));
