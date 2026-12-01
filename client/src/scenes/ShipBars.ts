@@ -6,7 +6,7 @@ import { barColour } from '../view/hudLayout';
 import { BAR_HEIGHT_PX, shipBar } from '../view/shipBar';
 import { paint, textStyle } from './text';
 import { sailShare, crewShare } from '../sim/condition';
-import { HAT_KEY, WREATH_KEY, makeWreathTexture } from './Christmas';
+import { HAT_KEY, makeHatTexture } from './Christmas';
 import { FLAG_COLOURS, FLAGS, NATIONS } from '../view/flags';
 import type { Nation } from '../view/flags';
 import { BAR_ICONS } from '../view/barIcons';
@@ -27,7 +27,6 @@ export class ShipBars {
   private readonly labels: Phaser.GameObjects.Text[] = [];
   private readonly flags: Phaser.GameObjects.Image[] = [];
   private readonly hats: Phaser.GameObjects.Image[] = []; // 3m: the Santa hat that marks a decorated ship
-  private readonly wreaths: Phaser.GameObjects.Image[] = []; // 3l: the Christmas wreath, a second flag
 
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(2.5);
@@ -51,8 +50,7 @@ export class ShipBars {
       fg.destroy();
     }
     for (let i = 0; i < MAX_LABELS; i++) this.flags.push(scene.add.image(0, 0, `flag-${NATIONS[0]}`).setOrigin(0, 0).setDepth(2.5).setVisible(false));
-    makeWreathTexture(scene);
-    for (let i = 0; i < MAX_LABELS; i++) this.wreaths.push(scene.add.image(0, 0, WREATH_KEY).setOrigin(0, 0).setDepth(2.5).setVisible(false));
+    makeHatTexture(scene);
     for (let i = 0; i < MAX_LABELS; i++) this.hats.push(scene.add.image(0, 0, HAT_KEY).setOrigin(0, 0).setDepth(2.5).setVisible(false));
     for (let i = 0; i < MAX_LABELS; i++) this.labels.push(scene.add.text(0, 0, '', textStyle('small')).setDepth(3).setVisible(false));
   }
@@ -68,7 +66,7 @@ export class ShipBars {
     flag: (i: number) => Nation | null = () => null,
     detail: (i: number) => 0 | 1 | 2 = () => 1,
     dot: (i: number) => boolean = () => false,
-    wreath: (i: number) => boolean = () => false,
+    hat: (i: number) => boolean = () => false,
   ): void {
     const g = this.g;
     g.clear();
@@ -92,7 +90,6 @@ export class ShipBars {
       t.setPosition(Math.round(bar.x + bar.width / 2 - t.width / 2), Math.round(bar.y - 3 - t.height));
     });
     for (const f of this.flags) f.setVisible(false);
-    for (const w of this.wreaths) w.setVisible(false);
     for (const h of this.hats) h.setVisible(false);
     if (!visible) return;
     ships.forEach((ship, i) => {
@@ -117,6 +114,8 @@ export class ShipBars {
         if (sails > 0) g.fillStyle(BAR_ICONS.sails.colour, 1).fillRect(bar.x, y2, sails, SMALL_BAR_PX);
         if (crew > 0) g.fillStyle(BAR_ICONS.crew.colour, 1).fillRect(bar.x + bar.width - half, y2, crew, SMALL_BAR_PX);
       }
+      // 3m: a decorated ship wears a Santa hat to the right of its bars (shown whether or not its flag is known).
+      if (hat(i)) this.hats[i]?.setPosition(bar.x + bar.width + 3, bar.y - 1).setVisible(true);
       // The ship's flag to the left of the bars.
       const nation = flag(i);
       if (!nation) return;
@@ -124,10 +123,6 @@ export class ShipBars {
       const fx = bar.x - (rows[0]?.length ?? 9) - 4;
       const fy = bar.y - 3; // the 8-pixel flag stands beside the bars (M3 step 7a)
       this.flags[i]?.setTexture(`flag-${nation}`).setPosition(fx - 1, fy - 1).setVisible(true);
-      if (wreath(i)) {
-        this.wreaths[i]?.setPosition(fx - 12, fy - 1).setVisible(true);
-        this.hats[i]?.setPosition(fx - 23, fy).setVisible(true); // left of the wreath
-      } // beside the flag, on its far side
     });
   }
 }

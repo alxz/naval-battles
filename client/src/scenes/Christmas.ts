@@ -2,22 +2,7 @@ import Phaser from 'phaser';
 import type { Rect } from '../view/hudLayout';
 import { XMAS_COLOURS, lightOn, perimeterPoints, xmasHash } from '../view/season';
 
-/** The picture of the wreath (9 x 9 pixels, one letter = one pixel); ShipBars puts it beside the flag. */
-const WREATH = [
-  '..GGGGG..',
-  '.GGGGGGG.',
-  'GGGR.GGGG',
-  'GGG...GGG',
-  'GGR...GGG',
-  'GGG...RGG',
-  'GGGG.GGGG',
-  '.GGGGGGR.',
-  '..RRRR...',
-];
-const WREATH_COLOURS: Record<string, number> = { G: 0x2f8f3a, R: 0xd8232a };
-export const WREATH_KEY = 'xmas-wreath';
-
-/** A Santa hat (9 x 7 pixels): the mark of a decorated ship in the lists and beside the flag. */
+/** A Santa hat (9 x 7 pixels): the mark of a decorated ship, beside its bars. */
 const HAT = [
   '......WW.',
   '.....RRW.',
@@ -33,28 +18,17 @@ export const HAT_ROWS = HAT;
 export const HAT_PALETTE = HAT_COLOURS;
 
 
-export function makeWreathTexture(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(HAT_KEY)) {
-    const h = scene.make.graphics({}, false);
-    HAT.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        const c = HAT_COLOURS[row[x] ?? '.'];
-        if (c !== undefined) h.fillStyle(c, 1).fillRect(x, y, 1, 1);
-      }
-    });
-    h.generateTexture(HAT_KEY, 9, 7);
-    h.destroy();
-  }
-  if (scene.textures.exists(WREATH_KEY)) return;
-  const g = scene.make.graphics({}, false);
-  WREATH.forEach((row, y) => {
+export function makeHatTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(HAT_KEY)) return;
+  const h = scene.make.graphics({}, false);
+  HAT.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
-      const c = WREATH_COLOURS[row[x] ?? '.'];
-      if (c !== undefined) g.fillStyle(c, 1).fillRect(x, y, 1, 1);
+      const c = HAT_COLOURS[row[x] ?? '.'];
+      if (c !== undefined) h.fillStyle(c, 1).fillRect(x, y, 1, 1);
     }
   });
-  g.generateTexture(WREATH_KEY, 9, 9);
-  g.destroy();
+  h.generateTexture(HAT_KEY, 9, 7);
+  h.destroy();
 }
 
 /**
@@ -65,18 +39,16 @@ export function makeWreathTexture(scene: Phaser.Scene): void {
 export class Christmas {
   private readonly hud: Phaser.GameObjects.Graphics;
   private readonly top: Phaser.GameObjects.Graphics;
-  private readonly world: Phaser.GameObjects.Graphics;
   private readonly snow: Phaser.GameObjects.Image[] = []; // the white layers over the chosen ships
   private readonly scene: Phaser.Scene;
   enabled = false;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    makeWreathTexture(scene);
+    makeHatTexture(scene);
     // Over the panels (depth 100-103) and under the pause window (140); the garland above the window.
     this.hud = scene.add.graphics().setScrollFactor(0).setDepth(104);
     this.top = scene.add.graphics().setScrollFactor(0).setDepth(143);
-    this.world = scene.add.graphics().setDepth(2.4);
     for (let i = 0; i < 8; i++) this.snow.push(scene.add.image(0, 0, HAT_KEY).setDepth(2.02).setVisible(false));
   }
 
@@ -162,44 +134,19 @@ export class Christmas {
   }
 
   /**
-   * The chosen ships: snow on hull, deck, sails and yards (a white layer cut from the ship's own pictures, same frame),
-   * and two small elves in green with red hats at the stern. `hull` / `sails` are the ship's images.
+   * The chosen ships: a white snow layer cut from the ship's own hull picture (same frame): on the deck along the
+   * rail, on the top of the sides and, sparsely, on the spars; never under a sail (the cloth picture masks it out).
    */
-  ships(
-    poses: readonly ({ x: number; y: number; headingRad: number } | undefined)[],
-    lengths: readonly number[],
-    chosen: (i: number) => boolean,
-    hulls: readonly (Phaser.GameObjects.Image | undefined)[],
-    sails: readonly (Phaser.GameObjects.Image | undefined)[],
-    s: number,
-  ): void {
-    const g = this.world;
-    g.clear();
+  ships(hulls: readonly (Phaser.GameObjects.Image | undefined)[], sails: readonly (Phaser.GameObjects.Image | undefined)[], chosen: (i: number) => boolean): void {
     this.snow.forEach((im) => im.setVisible(false));
     if (!this.enabled) return;
     let used = 0;
-    poses.forEach((pose, i) => {
-      const hull = hulls[i];
-      if (!pose || !hull || !hull.visible || !chosen(i)) return;
-      const sail = sails[i]?.visible ? sails[i] : undefined;
-      const key = this.snowSheet(hull, sail);
+    hulls.forEach((hull, i) => {
+      if (!hull || !hull.visible || !chosen(i)) return;
+      const key = this.snowSheet(hull, sails[i]?.visible ? sails[i] : undefined);
       const overlay = this.snow[used++];
       if (key && overlay) {
         overlay.setTexture(key, hull.frame.name).setOrigin(hull.originX, hull.originY).setRotation(hull.rotation).setScale(hull.scaleX, hull.scaleY).setPosition(hull.x, hull.y).setAlpha(hull.alpha).setVisible(true);
-      }
-      // Two elves on the stern (the quarterdeck), side by side across the ship.
-      const len = lengths[i] ?? 20;
-      const cos = Math.cos(pose.headingRad);
-      const sin = Math.sin(pose.headingRad);
-      const u = Math.max(1, Math.round(s));
-      for (const side of [-0.9, 0.9]) {
-        const along = -len * 0.36;
-        const ex = Math.round((pose.x + along * cos - side * sin) * s);
-        const ey = Math.round((pose.y + along * sin + side * cos) * s);
-        g.fillStyle(0x2f8f3a, 1).fillRect(ex - u, ey - u, 2 * u, 2 * u); // green coat
-        g.fillStyle(0xf2c9a0, 1).fillRect(ex - u, ey - 2 * u, 2 * u, u); // face
-        g.fillStyle(0xd8232a, 1).fillRect(ex - u, ey - 3 * u, 2 * u, u).fillRect(ex, ey - 4 * u, u, u); // hat
-        g.fillStyle(0xffffff, 1).fillRect(ex + u, ey - 4 * u, u, u); // pompom
       }
     });
   }
@@ -209,37 +156,50 @@ export class Christmas {
     const hk = hull.texture.key;
     if (hk.startsWith('box-') || hull.texture.frameTotal < 3) return null;
     const sk = sails?.texture.key ?? '';
-    const key = `snow-${hk}|${sk}`;
+    const key = `snow2-${hk}|${sk}`;
     if (this.scene.textures.exists(key)) return key;
     const hImg = hull.texture.getSourceImage() as CanvasImageSource & { width: number; height: number };
     const w = hImg.width;
     const h = hImg.height;
     const tex = this.scene.textures.createCanvas(key, w, h);
     if (!tex) return null;
-    const out = tex.getContext();
-    const layer = (img: CanvasImageSource & { width: number; height: number }, share: number, salt: number): void => {
+    const read = (img: CanvasImageSource): Uint8ClampedArray => {
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
       const cx = c.getContext('2d')!;
       cx.drawImage(img, 0, 0);
-      const d = cx.getImageData(0, 0, w, h);
-      const o = out.getImageData(0, 0, w, h);
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          const n = (y * w + x) * 4;
-          if ((d.data[n + 3] ?? 0) < 128) continue;
-          // Snow lies on part of the pixels: the rest is left bare; lighter cloth catches more.
-          if ((xmasHash(x * 7919 + salt, y) % 100) / 100 >= share) continue;
-          o.data[n] = 255;
-          o.data[n + 1] = 255;
-          o.data[n + 2] = 255;
-          o.data[n + 3] = 235;
-        }
-      out.putImageData(o, 0, 0);
+      return cx.getImageData(0, 0, w, h).data;
     };
-    layer(hImg, 0.2, 1);
-    if (sails) layer(sails.texture.getSourceImage() as CanvasImageSource & { width: number; height: number }, 0.22, 2);
+    const hullPx = read(hImg);
+    const sailPx = sails ? read(sails.texture.getSourceImage() as CanvasImageSource) : null;
+    const frameW = hull.texture.get(hull.texture.getFrameNames(false)[0] ?? 0).cutWidth;
+    const rim = Math.max(1, Math.round(frameW / 70)); // how far from the edge of the picture counts as "the rail"
+    const out = tex.getContext();
+    const o = out.getImageData(0, 0, w, h);
+    const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && (hullPx[(y * w + x) * 4 + 3] ?? 0) > 128;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const n = (y * w + x) * 4;
+        if (!solid(x, y)) continue;
+        if (sailPx && (sailPx[n + 3] ?? 0) > 20) continue; // never on a sail
+        const r = hullPx[n] ?? 0;
+        const gr = hullPx[n + 1] ?? 0;
+        const b = hullPx[n + 2] ?? 0;
+        const lum = (r + gr + b) / 3;
+        // The edge of the hull picture: some pixel within `rim` steps is empty (the rail and the top of the sides).
+        let edge = false;
+        for (let d = 1; d <= rim && !edge; d++) edge = !solid(x - d, y) || !solid(x + d, y) || !solid(x, y - d) || !solid(x, y + d);
+        const roll = (xmasHash(x * 7919 + 13, y) % 100) / 100;
+        const spar = lum < 105 && !(r > gr * 1.6 && r > 110); // dark brown wood of masts and yards, not the red rail
+        const share = spar ? 0.1 : edge ? 0.8 : 0.1;
+        if (roll >= share) continue;
+        o.data[n] = 255;
+        o.data[n + 1] = 255;
+        o.data[n + 2] = 255;
+        o.data[n + 3] = 240;
+      }
+    out.putImageData(o, 0, 0);
     for (const name of hull.texture.getFrameNames(false)) {
       const f = hull.texture.get(name);
       tex.add(name, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);

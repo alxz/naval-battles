@@ -7,7 +7,9 @@ import { STORM } from '../sim/storm';
 import { isCleared, townClearRects } from '../view/portTown';
 import type { TownData } from '../view/portTown';
 import { SNOW_ISLAND } from '../view/season';
-import { WINTER, WINTER_LAYER_COLOUR, drawFrozenLake, drawIceEdge, drawPenguin, drawWinterSpot } from './WinterIsland';
+import { WINTER, WINTER_LAYER_COLOUR, drawFrozenLake, drawIceEdge, drawPeak, drawPenguin, drawWinterSpot } from './WinterIsland';
+import { inLake, lakesNear, mountainRanges, onMountain } from '../view/winter';
+import type { Lake, Peak } from '../view/winter';
 import { pointInPolygon } from '../sim/geometry';
 import { cliffAt, crossings, detailAt, dryness, hash01, insideRow, nearTown, TOWN_CLEAR_M } from '../view/mapDetail';
 
@@ -55,6 +57,8 @@ export class MapTiles {
   private readonly tiles = new Map<string, Tile>();
   private readonly built: string[] = []; // keys of tiles whose texture exists, oldest first
   private frame = 0;
+  private snowPolygon: { x: number; y: number }[] = [];
+  private peaks: Peak[] = []; // 3m: the mountain ranges of the Christmas island
   private winter = false; // 3m: the Christmas island is drawn under snow
   private readonly storm: Phaser.GameObjects.Graphics;
 
@@ -65,6 +69,10 @@ export class MapTiles {
     const land = ISLANDS.filter((i) => i.kind !== 'reef' && i.kind !== 'structure');
     const shapes: { box: ReturnType<typeof bounds>; shape: Shape }[] = [];
     const snowPolygons = land.filter((i) => i.name === SNOW_ISLAND).map((i) => i.points);
+    if (snowPolygons[0]) {
+      this.snowPolygon = snowPolygons[0];
+      this.peaks = mountainRanges(this.snowPolygon, (p) => pointInPolygon(p, this.snowPolygon));
+    }
     for (const island of land) shapes.push({ box: bounds(island.points), shape: { kind: island.kind === 'rock' ? 'rock' : 'land', points: island.points, snow: island.name === SNOW_ISLAND } });
     for (const layer of mapPicture.layers) {
       for (const flat of layer.loops) {
@@ -218,7 +226,11 @@ export class MapTiles {
       }
     }
     if (this.winter) for (const sh of lands) if (sh.kind === 'land' && sh.snow) this.iceAndPenguins(g, sh, ox, oy);
+    if (this.winter && tile.shapes.some((sh) => sh.snow)) {
+      for (const l of this.lakesIn({ minX: ox, minY: oy, maxX: ox + TILE_M, maxY: oy + TILE_M })) drawFrozenLake(g, l.x - ox, l.y - oy, l.rx, l.ry);
+    }
     this.details(g, tile, ox, oy);
+    if (this.winter) for (const p of this.peaks) if (p.x > ox - 60 && p.x < ox + TILE_M + 60 && p.y > oy - 20 && p.y < oy + TILE_M + p.h + 20) drawPeak(g, p.x - ox, p.y - oy, p.h);
     g.generateTexture(tile.key, TILE_M, TILE_M);
     g.destroy();
     this.built.push(tile.key);
@@ -259,6 +271,12 @@ export class MapTiles {
     }
   }
 
+  /** The frozen lakes of the Christmas island that touch this box (the same for every tile). */
+  private lakesIn(box: { minX: number; minY: number; maxX: number; maxY: number }): Lake[] {
+    if (this.snowPolygon.length === 0) return [];
+    return lakesNear(box, (p) => pointInPolygon(p, this.snowPolygon), (p) => onMountain(this.peaks, p.x, p.y, 60));
+  }
+
   /** The northern half of the Christmas island's shore: ice and floes, and penguins standing on the snow. */
   private iceAndPenguins(g: Phaser.GameObjects.Graphics, sh: Shape, ox: number, oy: number): void {
     const p = sh.points;
@@ -293,6 +311,7 @@ export class MapTiles {
     const step = DETAIL_STEP_M;
     const snowLoops = tile.shapes.filter((sh) => sh.kind === 'loop' && sh.snow).map((sh) => sh.points);
     const snowy = (x: number, y: number): boolean => snowLoops.length > 0 && snowLoops.some((poly) => pointInPolygon({ x, y }, poly));
+    const lakes: readonly Lake[] = this.winter && snowLoops.length > 0 ? this.lakesIn({ minX: ox, minY: oy, maxX: ox + TILE_M, maxY: oy + TILE_M }) : [];
     const margin = 8;
     const gy0 = Math.floor((oy - margin) / step);
     const gy1 = Math.floor((oy + TILE_M + 22) / step); // a spot just below the tile has its crown inside it (side view)
@@ -314,8 +333,10 @@ export class MapTiles {
         const py = yy - oy;
         const size = 0.7 + 0.6 * hash01(gx, gy, 4);
         if (this.winter && snowy(x, yy)) {
-          if (what === 'grass' && hash01(gx, gy, 11) > 0.93) drawFrozenLake(g, px, py, 0.8 + 0.8 * hash01(gx, gy, 12));
-          else drawWinterSpot(g, what, px, py, size, gx, gy);
+          // Mountains stand free of trees (only the foot has them); lakes are open ice.
+          if (what !== 'grass' && (onMountain(this.peaks, x, yy, 46) || inLake(lakes, x, yy, 4))) continue;
+          if (inLake(lakes, x, yy, 2)) continue;
+          drawWinterSpot(g, what === 'peak' ? 'rock' : what, px, py, size, gx, gy);
           continue;
         }
         // Your wish of 29 Nov: seen from the side, so the kinds can be told apart: a trunk on the ground, the crown above it.

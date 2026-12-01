@@ -526,7 +526,7 @@ export class SeaScene extends Phaser.Scene {
       this.xmasShips = xmasShipIds(this.arenaSeed, ships.map((sh) => sh.id));
     }
     const xmasShip = (i: number): boolean => this.xmas.enabled && !!ships[i] && !ships[i]!.sunk && this.xmasShips.has(ships[i]!.id) && (known[i]?.shown ?? false);
-    this.xmas.ships(poses, ships.map((sh) => SHIP_CLASSES[sh.shipClass]?.length ?? 20), xmasShip, this.shipImages, this.sailImages, s);
+    this.xmas.ships(this.shipImages, this.sailImages, xmasShip);
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
     this.islands.update(s, cam);
     this.portTowns.update(s, this.sim.world.tick / 30);
@@ -726,6 +726,7 @@ export class SeaScene extends Phaser.Scene {
       this.helmNotes.update('', '', { x: 0, y: 0 });
       this.arenaHud.update(this.sim.world, poses, s, myShip.id, this.freeView === null, this.timeScale, clock(this.sim.world.tick * STEP_SECONDS), {
         known,
+        decorated: (id) => this.xmas.enabled && this.xmasShips.has(id),
         botEyes: v.botEyes,
         ships: shipsOnScreen,
         ship: belowPanels(this.hud.shipRect(), this.hud.targetRect()),

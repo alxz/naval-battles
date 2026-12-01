@@ -24,6 +24,7 @@ export interface ArenaScreen {
   avoid: Rect; // the target card: the table moves below it when they would overlap (a narrow window)
   seconds: number;
   known: readonly { shown: boolean }[]; // M4b step 4: names only over ships the screen shows (bot's eyes)
+  decorated?: (shipId: number) => boolean; // 3m: a Christmas-decorated ship gets a star in the table
   botEyes: boolean; // the EYES button: BOT = what the watched bot sees, ALL = everything
 }
 
@@ -159,11 +160,12 @@ export class ArenaHud {
     const lines = !this.open ? [summary, ...(following ? [] : ['free view: NEXT to follow'])] : [
       summary,
       ...(following ? [] : ['free view: NEXT to follow']),
-      `${' '.repeat(23)}  W   E   L`, // wins, escapes (M3 step 7a), losses
+      `${' '.repeat(24)}  W   E   L`, // wins, escapes (M3 step 7a), losses
       ...rows.map((p) => {
         const ship = world.ships.find((sh) => sh.id === p.shipId);
         const mark = p.shipId === focusId ? '>' : ' ';
-        return `${mark}#${p.number} ${p.name.padEnd(12)} ${(ship?.shipClass ?? '').slice(0, 5).padEnd(5)} ${String(p.wins).padStart(3)} ${String(p.escapes ?? 0).padStart(3)} ${String(p.losses).padStart(3)}${ship?.sunk ? ' sunk' : ''}`;
+        const star = screen.decorated?.(p.shipId) ? '*' : ' ';
+        return `${mark}${star}#${p.number} ${p.name.padEnd(12)} ${(ship?.shipClass ?? '').slice(0, 5).padEnd(5)} ${String(p.wins).padStart(3)} ${String(p.escapes ?? 0).padStart(3)} ${String(p.losses).padStart(3)}${ship?.sunk ? ' sunk' : ''}`;
       }),
     ];
     this.board.setText(lines.join('\n'));

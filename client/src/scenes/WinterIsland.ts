@@ -66,20 +66,39 @@ export function drawWinterSpot(g: G, what: Spot, px: number, py: number, size: n
   }
 }
 
-/** A small frozen lake: an ellipse of blue ice with a pale shine, on an open spot of the snow. */
-export function drawFrozenLake(g: G, px: number, py: number, size: number): void {
-  const w = 9 * size;
-  g.fillStyle(WINTER.floeEdge, 1).fillEllipse(px, py, w + 2, w * 0.55 + 2);
-  g.fillStyle(WINTER.iceLake, 1).fillEllipse(px, py, w, w * 0.55);
-  g.fillStyle(WINTER.iceLakeLight, 1).fillEllipse(px - w * 0.15, py - w * 0.08, w * 0.45, w * 0.18);
+/** A frozen lake: an ellipse of blue ice with a pale rim of snow-ice and a few shine streaks. */
+export function drawFrozenLake(g: G, px: number, py: number, rx: number, ry: number): void {
+  g.fillStyle(WINTER.floeEdge, 1).fillEllipse(px, py, rx * 2 + 3, ry * 2 + 3);
+  g.fillStyle(WINTER.iceLake, 1).fillEllipse(px, py, rx * 2, ry * 2);
+  g.fillStyle(0x7fc0e8, 1).fillEllipse(px + rx * 0.2, py + ry * 0.25, rx * 1.2, ry * 0.9);
+  g.fillStyle(WINTER.iceLakeLight, 1).fillEllipse(px - rx * 0.35, py - ry * 0.3, rx * 0.7, ry * 0.3);
+  g.fillStyle(0xffffff, 0.9).fillRect(px - rx * 0.1, py + ry * 0.1, rx * 0.4, 1).fillRect(px + rx * 0.2, py - ry * 0.2, rx * 0.25, 1);
 }
 
-/** A penguin (3 x 6 pixels, a black back, a white belly, an orange beak), like the gulls: tiny and drawn flat. */
+/** A snow mountain from the side, `h` px high: a lit west face and a shaded east face, a white cap and a rocky foot. */
+export function drawPeak(g: G, px: number, py: number, h: number): void {
+  const w = h * 0.8;
+  g.fillStyle(0x000000, 0.18).fillTriangle(px, py - h * 0.2, px + w * 1.5, py + h * 0.25, px - w * 0.2, py + h * 0.25);
+  g.fillStyle(0x6b829a, 1).fillTriangle(px, py - h, px, py + h * 0.3, px + w, py + h * 0.3); // shade (east)
+  g.fillStyle(0xdbe8f3, 1).fillTriangle(px, py - h, px, py + h * 0.3, px - w, py + h * 0.3); // light (west)
+  g.fillStyle(0xffffff, 1).fillTriangle(px - w * 0.42, py - h * 0.5, px, py - h * 0.62, px, py - h).fillTriangle(px, py - h, px, py - h * 0.62, px + w * 0.12, py - h * 0.8);
+  g.fillStyle(0x4f657b, 1).fillTriangle(px + w * 0.05, py - h * 0.55, px + w * 0.5, py - h * 0.1, px + w * 0.1, py - h * 0.1); // a dark rib
+  g.fillStyle(0x7d93a8, 1).fillRect(px - w * 0.5, py + h * 0.18, w * 0.9, h * 0.12); // rocky foot
+}
+
+/**
+ * A penguin seen from the front, 7 x 11 pixels: black head and back, white belly and cheeks, an orange beak and feet,
+ * flippers held out. Still pictures, standing about on the snow.
+ */
 export function drawPenguin(g: G, px: number, py: number, faceRight: boolean): void {
-  g.fillStyle(0x000000, 0.2).fillEllipse(px + 0.5, py + 0.5, 4, 1.4);
-  g.fillStyle(0x111820, 1).fillRect(px - 1.5, py - 5, 3, 5).fillRect(px - 1, py - 6, 2, 1);
-  g.fillStyle(0xffffff, 1).fillRect(faceRight ? px - 0.5 : px - 1, py - 4, 1.5, 3.5);
-  g.fillStyle(0xf09a1c, 1).fillRect(faceRight ? px + 1 : px - 2, py - 5, 1, 1).fillRect(px - 1.5, py, 1, 0.8).fillRect(px + 0.5, py, 1, 0.8);
+  g.fillStyle(0x000000, 0.2).fillEllipse(px + 1, py + 0.5, 8, 2);
+  g.fillStyle(0xf09a1c, 1).fillRect(px - 2.5, py - 1, 2, 1.5).fillRect(px + 0.5, py - 1, 2, 1.5); // feet
+  g.fillStyle(0x111820, 1).fillRect(px - 3, py - 8, 6, 7).fillRect(px - 2, py - 10, 4, 2.5); // back, head
+  g.fillStyle(0x111820, 1).fillRect(px - 4.5, py - 7, 1.5, 4).fillRect(px + 3, py - 7, 1.5, 4); // flippers
+  g.fillStyle(0xffffff, 1).fillRect(px - 2, py - 7, 4, 6); // belly
+  g.fillStyle(0xffffff, 1).fillRect(px - 1.5, py - 9, 3, 1.5); // face patch
+  g.fillStyle(0x111820, 1).fillRect(faceRight ? px : px - 1, py - 8.5, 1, 1); // eye
+  g.fillStyle(0xf09a1c, 1).fillRect(faceRight ? px + 0.5 : px - 2, py - 7.7, 1.5, 1); // beak
 }
 
 /** Ice along a stretch of the shore: a pale band on the water side and a few floes. */
