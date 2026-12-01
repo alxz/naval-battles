@@ -1068,8 +1068,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
   const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
   if (away !== null) steer = away;
-  // M3b 3k: a fighting ship keeps its hull off the shore (not on the way into a port, not on a planned way, not when ramming).
-  if (!nearPort && !routed && !ramming && bot.mode !== 'port') {
+  // M3b 3k/3l: a ship keeps its hull off the shore (also on a planned way: a bend cut too close grounded a fluyt 40 times; not near a port, not when ramming).
+  if (!nearPort && !ramming && bot.mode !== 'port') {
     const guard = shoreGuard(ship, params, islands, steer, p, world.wind);
     if (guard !== null) steer = guard;
   }
@@ -1410,6 +1410,11 @@ function sailToPort(
   if (clear !== null) steer = clear;
   const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
+  // M3b 3l (log 1 Dec: a fluyt ran aground 40 times at the same bend on its way to Leogane, 31 m off a 32.5 m reach, on its route): the shore guard on the way into a port too.
+  if (!course.nearPort) {
+    const guard = shoreGuard(ship, params, islands, steer, p, world.wind);
+    if (guard !== null) steer = guard;
+  }
   const sails = course.sails;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));

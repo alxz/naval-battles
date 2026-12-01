@@ -550,6 +550,7 @@ export interface BotParams {
   searchArriveM: number; // M4b (D69): this close to an enemy's last known place with nobody in view, the search is over
   traderCruiseSails: number; // sails set on the trade run
   warshipCruiseSails: number; // M3b 3k: sails a warship sets on patrol (no enemy in view)
+  targetFringeM: number; // M3b 3l: a ship this close outside a port's safe water is not picked as a new target (0 = off)
   shoreGuardM: number; // M3b 3k: a fighting ship closer to land than its hull reach plus this turns along / away from the shore (0 = off)
   bystanderClearM: number; // M3b 3k: no fire while a ship the port protects is this close to the aim point
   routeStops: number; // M4b step 5b-1: stops in a bot's default route

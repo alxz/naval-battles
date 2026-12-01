@@ -31,6 +31,7 @@ export class ArenaResults {
   private readonly save: Phaser.GameObjects.Text;
   private readonly blocker: Phaser.GameObjects.Zone;
   private shown = false;
+  private panelRect: { x: number; y: number; w: number; h: number } | null = null;
   private width = 640;
   private height = 360;
 
@@ -69,6 +70,11 @@ export class ArenaResults {
     this.hide();
   }
 
+  /** The window's plate (for the Christmas garland), null while closed. */
+  bounds(): { x: number; y: number; w: number; h: number } | null {
+    return this.shown ? this.panelRect : null;
+  }
+
   isShown(): boolean {
     return this.shown;
   }
@@ -101,6 +107,7 @@ export class ArenaResults {
     const panelH = Math.min(h - 16, compact ? 220 : Math.max(300, 112 + 104 + restH + 52));
     const px = Math.round(w / 2 - panelW / 2);
     const py = Math.round(h / 2 - panelH / 2);
+    this.panelRect = { x: px, y: py, w: panelW, h: panelH };
     this.g.clear().setVisible(true);
     this.g.fillStyle(0x000000, 0.55);
     this.g.fillRect(0, 0, w, h);

@@ -29,6 +29,12 @@ export class Minimap {
   private box: Rect = { x: 0, y: 0, w: 132, h: 88 };
   private guns: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private alpha = 1;
+  private frameBox: Rect | null = null; // the sea's frame while the minimap is shown (the Christmas skin)
+
+  bounds(): Rect | null {
+    return this.frameBox;
+  }
+
 
   /** `onTap` gets the place in the sea under the finger (M3 step 7c: the arena moves its view there). */
   constructor(scene: Phaser.Scene, touch: boolean, onTap: (sea: { x: number; y: number }) => void) {
@@ -49,6 +55,7 @@ export class Minimap {
     g.clear();
     const nw = at({ x: WORLD.minX, y: WORLD.minY });
     const se = at({ x: WORLD.maxX, y: WORLD.maxY });
+    this.frameBox = { x: nw.x, y: nw.y, w: se.x - nw.x, h: se.y - nw.y };
     g.fillStyle(0x0b2a44, 0.22);
     g.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
     g.lineStyle(1, 0xcfe6f7, 0.7); // the reef: the frame of the sea
@@ -113,7 +120,10 @@ export class Minimap {
     if (visible) this.zone.setInteractive();
     else this.zone.disableInteractive();
     this.base.setVisible(visible);
-    if (!visible) return;
+    if (!visible) {
+      this.frameBox = null;
+      return;
+    }
     const b = this.box;
     const goal = panelCovers(b, shipsOnScreen) ? COVERED_ALPHA : 1;
     this.alpha += (goal - this.alpha) * Math.min(1, seconds * 6);

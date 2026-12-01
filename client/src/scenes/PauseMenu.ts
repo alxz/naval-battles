@@ -15,6 +15,7 @@ export class PauseMenu {
   private readonly body: Phaser.GameObjects.Text;
   private readonly buttons: { text: Phaser.GameObjects.Text; hit: Phaser.GameObjects.Zone }[] = [];
   private shown = false;
+  private panelRect: { x: number; y: number; w: number; h: number } | null = null;
   private width = 640;
   private height = 360;
 
@@ -39,6 +40,11 @@ export class PauseMenu {
     this.hide();
   }
 
+  /** The window's plate (for the Christmas garland), null while closed. */
+  bounds(): { x: number; y: number; w: number; h: number } | null {
+    return this.panelRect;
+  }
+
   isShown(): boolean {
     return this.shown;
   }
@@ -60,6 +66,7 @@ export class PauseMenu {
 
   hide(): void {
     this.shown = false;
+    this.panelRect = null;
     this.g.clear().setVisible(false);
     this.blocker.disableInteractive();
     for (const o of [this.title, this.body]) o.setVisible(false);
@@ -80,6 +87,7 @@ export class PauseMenu {
     const panelH = Math.min(h - 8, 40 + Math.round(this.body.height) + 12 + bh + 12);
     const px = Math.round(w / 2 - panelW / 2);
     const py = Math.round(h / 2 - panelH / 2);
+    this.panelRect = { x: px, y: py, w: panelW, h: panelH };
     const g = this.g.clear().setVisible(true);
     g.fillStyle(0x000000, 0.45);
     g.fillRect(0, 0, w, h);

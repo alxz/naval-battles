@@ -126,6 +126,7 @@
   "warshipCruiseSails": 1,
   "bystanderClearM": 120,
   "shoreGuardM": 25,
+  "targetFringeM": 150,
   "routeStops": 3,
   "renegadeRouteStops": 5,
   "traderIslandOffsetM": 250,

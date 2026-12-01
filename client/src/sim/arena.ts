@@ -10,7 +10,7 @@ import arenaJson from '../data/arena.json';
 import { newBot } from './bot';
 import { crowdWeight, rollSkills } from './skills';
 import { BOTS, ISLANDS, SHIP_CLASSES, WORLD } from './data';
-import { protectedByPort } from './law';
+import { inSafeFringe, protectedByPort } from './law';
 import { believedShip, contactOf } from './perception';
 import { nextRandom } from './random';
 import { gridSpot, openWaterSpot } from './spawn';
@@ -221,7 +221,7 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
       if (o.id === ship.id || o.sunk) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
-      if (known && !protectedByPort(known)) candidates.push(known);
+      if (known && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
     }
     const chasers = (o: ShipState): number => world.bots.filter((b) => b !== bot && b.enemyId === o.id).length;
     let best: ShipState | undefined;

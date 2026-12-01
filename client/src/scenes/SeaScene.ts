@@ -4,6 +4,8 @@ import { ammoLabel, nextAmmo } from '../view/ammoLabel';
 import { ammoSlots } from '../view/ammoIcons';
 import { PORTS, inSafeWater } from '../sim/port';
 import { Fog } from './Fog';
+import { Christmas } from './Christmas';
+import { isChristmasNow, xmasShipIds } from '../view/season';
 import { Spyglass } from './Spyglass';
 import { PortMarks } from './PortMarks';
 import { PortTowns } from './PortTowns';
@@ -50,6 +52,7 @@ import { flagSeen, knownShips, observerSeesAll, shotSeen } from '../view/knownSh
 import { makeFog } from '../sim/fog';
 import { speedScaleFor, wreckAlpha, wreckGone } from '../view/wreck';
 import { GEAR_CSS_H, hudLayout, touchButtonRects } from '../view/hudLayout';
+import type { Rect } from '../view/hudLayout';
 import type { ChartState } from '../view/chart';
 import { leadOffset, nearest, smoothToward } from '../view/combatCamera';
 import type { Point } from '../view/combatCamera';
@@ -156,6 +159,9 @@ export class SeaScene extends Phaser.Scene {
   private portTowns!: PortTowns;
   private shipBars!: ShipBars;
   private fog!: Fog;
+  private xmas!: Christmas;
+  private xmasKey = '';
+  private xmasShips = new Set<number>();
   private escKey!: Phaser.Input.Keyboard.Key;
   private started = false; // false until the first duel has been set up
   private chartState: ChartState = newChart(ISLANDS); // what you have seen so far (view/chart.ts)
@@ -234,6 +240,7 @@ export class SeaScene extends Phaser.Scene {
     this.shipBars = new ShipBars(this);
     this.portTowns = new PortTowns(this); // after ShipBars: it uses the flag pictures made there
     this.fog = new Fog(this);
+    this.xmas = new Christmas(this);
     this.rings = new RangeRings(this);
     this.markers2 = new LandingMarkers(this);
     this.cannonballs = new Cannonballs(this);
@@ -366,6 +373,7 @@ export class SeaScene extends Phaser.Scene {
         minimap: true,
         fog: true,
         shipBars: true,
+        christmas: true,
         huntPlayer: false,
         hidePirates: false,
         enemyCount: 0,
@@ -509,7 +517,16 @@ export class SeaScene extends Phaser.Scene {
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
     const flag = (i: number): Nation | null => (!ships[i] || !known[i]?.shown ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? nationOf(i) : null);
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
-    this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false);
+    // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
+    this.xmas.enabled = v.christmas && isChristmasNow();
+    const idKey = ships.map((sh) => sh.id).join(',');
+    if (idKey !== this.xmasKey) {
+      this.xmasKey = idKey;
+      this.xmasShips = xmasShipIds(this.arenaSeed, ships.map((sh) => sh.id));
+    }
+    const xmasShip = (i: number): boolean => this.xmas.enabled && !!ships[i] && !ships[i]!.sunk && this.xmasShips.has(ships[i]!.id) && (known[i]?.shown ?? false);
+    this.xmas.ships(poses, ships.map((sh) => SHIP_CLASSES[sh.shipClass]?.length ?? 20), xmasShip, s);
+    this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
     this.islands.update(s, cam);
     this.portTowns.update(s, this.sim.world.tick / 30);
     const watched = this.sim.world.ships[this.focusIndex];
@@ -694,6 +711,13 @@ export class SeaScene extends Phaser.Scene {
             .concat(['', this.perf.line(this.game.loop.actualFps)])
         : [],
     });
+    // 3l: snow and baubles on the plates, the minimap frame and the open chart; a garland on PAUSED / ARENA RESULTS.
+    {
+      const frames: Rect[] = [...this.hud.plateRects()];
+      const mini = this.minimap.bounds();
+      if (mini && !this.chart.isOpen()) frames.push(mini);
+      this.xmas.frame(this.time.now / 1000, frames, this.chart.bounds(), this.pauseMenu.bounds() ?? this.arenaResults.bounds());
+    }
 
     // 7. The end of the duel: a banner, then "sail again" (button or Enter).
     if (this.arena) {

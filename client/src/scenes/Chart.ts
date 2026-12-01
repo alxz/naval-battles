@@ -43,6 +43,7 @@ export class Chart {
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
   private open = false;
+  private paperRect: { x: number; y: number; w: number; h: number } | null = null;
   // D73: route mode: a click or tap on the chart sets a route point instead of closing it.
   private routeMode = false;
   private routeAllowed = true;
@@ -129,6 +130,11 @@ export class Chart {
     this.top = top;
   }
 
+  /** The chart's paper while it is open (for the Christmas skin). */
+  bounds(): { x: number; y: number; w: number; h: number } | null {
+    return this.open ? this.paperRect : null;
+  }
+
   isOpen(): boolean {
     return this.open;
   }
@@ -209,6 +215,7 @@ export class Chart {
     const paper = { x: margin, y: top, w: this.width - 2 * margin, h: this.height - top - margin };
     this.closeZone.setPosition(paper.x, paper.y).setSize(paper.w, paper.h);
     this.closeZone.input?.hitArea.setTo(0, 0, paper.w, paper.h);
+    this.paperRect = paper;
     g.fillStyle(PAPER, this.touch ? 1 : 0.96); // touch: opaque, the buttons under it do not show through
     g.fillRoundedRect(paper.x, paper.y, paper.w, paper.h, 6);
     g.lineStyle(2, PAPER_EDGE, 1);

@@ -96,6 +96,12 @@ export class Hud {
   private readonly touch: boolean;
   /** One Graphics per panel, so a whole panel can fade. */
   private readonly gfx: Record<PanelName | 'debug' | 'sound', Phaser.GameObjects.Graphics>;
+  /** The plates drawn in the last frame, for the Christmas skin. */
+  plateRects(): readonly Rect[] {
+    return this.plates;
+  }
+
+  private plates: Rect[] = []; // the plates drawn this frame (the Christmas skin sits on them)
   private readonly fade: Record<PanelName, number> = { ship: 1, target: 1, guns: 1 };
   private readonly compass: Compass;
   private readonly speed: Phaser.GameObjects.Text;
@@ -280,6 +286,7 @@ export class Hud {
 
     // --- Plates ---
     const panels: PanelName[] = target ? ['ship', 'guns', 'target'] : ['ship', 'guns'];
+    this.plates = panels.map((n) => l[n]);
     for (const name of panels) {
       const r = l[name];
       this.gfx[name].fillStyle(0x000000, this.touch && name === 'target' ? TARGET_ALPHA_TOUCH : plate);

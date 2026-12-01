@@ -46,6 +46,16 @@ export function protectedByPort(ship: ShipState, ports: readonly Port[] = PORTS,
   return i >= 0 && !isOffenderOf(ship, i);
 }
 
+/**
+ * M3b 3l (log 1 Dec: a renegade hovered 40 minutes at the edge of Port Royal's safe water, turning from one target to another as
+ * a trader slipped in and out): is the ship in a port's safe water or within `marginM` of it, and not an offender there?
+ * Ships in that fringe are not picked as NEW targets: a chase that would end at the safe-water line is not begun.
+ */
+export function inSafeFringe(ship: ShipState, marginM: number, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): boolean {
+  const i = safePortIndex(ship.x, ship.y, ports, d, marginM);
+  return i >= 0 && !isOffenderOf(ship, i);
+}
+
 /** Is an offender of this port (not `except`) afloat within its law range? Then firing there is lawful. */
 export function offenderNear(world: World, port: number, exceptId: number, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): boolean {
   const p = ports[port];
