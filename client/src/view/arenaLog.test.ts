@@ -95,7 +95,7 @@ describe('arena log v2', () => {
     expect(text).toContain('runs aground at');
     expect(text.match(/is stuck aground for over 20 s/g)).toHaveLength(1);
     expect(text).toContain('floats free after 27 s aground');
-    expect(text).toMatch(/by class[\s\S]*aground 1x 27 s\s+stuck 1/);
+    expect(text).toMatch(/by class[\s\S]*aground 1x \(1 separate\) 27 s\s+stuck 1/);
   });
 
   it('a sinking gets a detail line; the class summary counts wins, losses and shore deaths', () => {

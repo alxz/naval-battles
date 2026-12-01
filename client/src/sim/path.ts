@@ -185,9 +185,12 @@ export function waterGridFor(islands: readonly Island[], clearanceM = GRID_CLEAR
   return grid;
 }
 
-/** The room to the shore a route keeps for a hull of this size: its reach (half the diagonal), in steps of 5 m, never under the default. */
+/**
+ * The room to the shore a route keeps for a hull of this size: its reach (half the diagonal), rounded UP to steps of 5 m, never under the default.
+ * M3b 3j: it was rounded to the nearest step, so a fluyt (reach 32.5 m) got 30 m and touched the shore on a route it kept to the letter.
+ */
 export function routeClearanceM(length: number, beam: number): number {
-  return Math.max(GRID_CLEARANCE_M, Math.round(Math.hypot(length, beam) / 2 / 5) * 5);
+  return Math.max(GRID_CLEARANCE_M, Math.ceil(Math.hypot(length, beam) / 2 / 5) * 5);
 }
 
 function cellOf(g: WaterGrid, x: number, y: number): { c: number; r: number } {

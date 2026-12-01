@@ -141,6 +141,9 @@ describe('room to the shore by ship size (M3b 3e)', () => {
     expect(routeClearanceM(36, 12)).toBe(20); // sloop, reach 19
     expect(routeClearanceM(84, 21.6)).toBe(45); // frigate, reach 43
     expect(routeClearanceM(10, 4)).toBe(16);
+    // M3b 3j: rounded up, so the room is never less than the reach (a fluyt: reach 32.5 m)
+    expect(routeClearanceM(62.4, 18)).toBe(35);
+    for (const c of Object.values(SHIP_CLASSES)) expect(routeClearanceM(c.length, c.beam)).toBeGreaterThanOrEqual(Math.hypot(c.length, c.beam) / 2);
   });
 
   it('every room has its own grid, made once', () => {
