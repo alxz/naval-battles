@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { RosterRow } from '../view/roster';
 import { rosterSummary } from '../view/roster';
 import { paint, textStyle } from './text';
+import { HAT_PALETTE, HAT_ROWS } from './Christmas';
 
 const MAX_ROWS = 10;
 const LINE_H = 10;
@@ -40,7 +41,7 @@ export class Roster {
   }
 
   /** `at`: top left corner of the list (a computer), or of the one line (a phone). */
-  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = ''): void {
+  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false): void {
     this.plate.clear();
     this.strike.clear();
     if (rows.length === 0) return this.hide();
@@ -62,7 +63,19 @@ export class Roster {
     });
     for (let i = shown.length; i < MAX_ROWS; i++) this.rows[i]!.setVisible(false);
     this.plate.fillStyle(0x000000, 0.35);
-    this.plate.fillRect(at.x, at.y, Math.max(width + 8, goalText !== '' ? this.goal.width + 4 : 0), shown.length * LINE_H + 6 + (top - at.y));
+    this.plate.fillRect(at.x, at.y, Math.max(width + 8 + (shown.some((r) => hat(r.id)) ? 12 : 0), goalText !== '' ? this.goal.width + 4 : 0), shown.length * LINE_H + 6 + (top - at.y));
+    // 3m: a Santa hat after the name of a decorated ship (drawn from the same rows as the picture beside the flag).
+    shown.forEach((row, i) => {
+      if (!hat(row.id) || row.state === 'unknown') return;
+      const hx = at.x + 4 + this.rows[i]!.width + 3;
+      const hy = top + 3 + i * LINE_H;
+      HAT_ROWS.forEach((line, y) => {
+        for (let x = 0; x < line.length; x++) {
+          const c = HAT_PALETTE[line[x] ?? '.'];
+          if (c !== undefined) this.strike.fillStyle(c, 1).fillRect(hx + x, hy + y, 1, 1);
+        }
+      });
+    });
     this.strike.fillStyle(0xcfcfcf, 1);
     shown.forEach((row, i) => {
       if (row.state === 'sunk') this.strike.fillRect(at.x + 3, top + 3 + i * LINE_H + 4, this.rows[i]!.width + 2, 1);

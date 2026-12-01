@@ -16,3 +16,9 @@
 - `scenes/Christmas.ts`: snow drifts, flakes and baubles on the HUD plates, the minimap frame and the open chart; a garland of twinkling lights round PAUSED and ARENA RESULTS; snow pixels on the chosen ships; a wreath picture beside the flag (ShipBars).
 - Tuning > View: "Christmas look (1 Dec - 7 Jan)", on by default; outside the dates it shows nothing.
 - Tests: `view/season.test.ts`, `sim/safeFringe3l.test.ts`.
+
+## 3m (1 Dec, evening): Christmas look 2 (your test 1 Dec, logs `naval-battle-log-2026-12-01-1757`, `naval-arena-log-2026-12-01-1822`)
+- Why no decorated ship was seen: the choice worked (2 of 20 ships), but the snow was a few 1-pixel dots under the sails and the wreath was a small picture; both were lost at normal zoom. Now: a white snow layer cut from the ship's own hull and cloth pictures (same frame, so it also lies on sails and yards), two elves (green coat, red hat) on the stern, a Santa hat beside the wreath (3 marks), and the same Santa hat after the name in the foes list (Roster).
+- Panels: baubles are 6 / 8 / 12 px (some bigger), rest on the top edge in the snow (nothing hangs over numbers any more), with pixel-art fir sprigs.
+- The Christmas island: Acklins (`SNOW_ISLAND` in `view/season.ts`) is drawn under snow while the look is on: white and blue-white ground, firs and pines with snow caps, snowy bushes and peaks, frozen lakes, ice floes and penguins on the northern shore (`scenes/WinterIsland.ts`, used by `MapTiles`). Look only (collisions still use the polygon). Switching the Tuning box redraws the tiles.
+- Not done / parked (D37, not in the plan): a navigable water route across western Cuba (your proposal, for a later version: a map change with its own D-number).

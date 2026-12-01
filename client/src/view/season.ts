@@ -54,3 +54,6 @@ export function perimeterPoints(w: number, h: number, count: number, phase = 0):
 export function lightOn(i: number, seconds: number): boolean {
   return ((Math.floor(seconds * 3) + (xmasHash(i, 7) & 1) + i) & 1) === 0;
 }
+
+/** The island drawn under snow for the holidays (3m). Any name from data/map.json; Acklins is the big one in the north. */
+export const SNOW_ISLAND = 'Acklins';

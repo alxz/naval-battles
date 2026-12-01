@@ -37,6 +37,12 @@ export class Islands {
   private readonly placed: Placed[] = [];
   private readonly tiles: MapTiles;
 
+  /** 3m: the Christmas island under snow (or back to the tropics). */
+  setWinter(on: boolean): void {
+    this.tiles.setWinter(on);
+  }
+
+
   constructor(scene: Phaser.Scene) {
     this.makeReefTile(scene);
     this.tiles = new MapTiles(scene); // M3b: the map's land, drawn in tiles

@@ -6,7 +6,7 @@ import { barColour } from '../view/hudLayout';
 import { BAR_HEIGHT_PX, shipBar } from '../view/shipBar';
 import { paint, textStyle } from './text';
 import { sailShare, crewShare } from '../sim/condition';
-import { WREATH_KEY, makeWreathTexture } from './Christmas';
+import { HAT_KEY, WREATH_KEY, makeWreathTexture } from './Christmas';
 import { FLAG_COLOURS, FLAGS, NATIONS } from '../view/flags';
 import type { Nation } from '../view/flags';
 import { BAR_ICONS } from '../view/barIcons';
@@ -26,6 +26,7 @@ export class ShipBars {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly labels: Phaser.GameObjects.Text[] = [];
   private readonly flags: Phaser.GameObjects.Image[] = [];
+  private readonly hats: Phaser.GameObjects.Image[] = []; // 3m: the Santa hat that marks a decorated ship
   private readonly wreaths: Phaser.GameObjects.Image[] = []; // 3l: the Christmas wreath, a second flag
 
   constructor(scene: Phaser.Scene) {
@@ -52,6 +53,7 @@ export class ShipBars {
     for (let i = 0; i < MAX_LABELS; i++) this.flags.push(scene.add.image(0, 0, `flag-${NATIONS[0]}`).setOrigin(0, 0).setDepth(2.5).setVisible(false));
     makeWreathTexture(scene);
     for (let i = 0; i < MAX_LABELS; i++) this.wreaths.push(scene.add.image(0, 0, WREATH_KEY).setOrigin(0, 0).setDepth(2.5).setVisible(false));
+    for (let i = 0; i < MAX_LABELS; i++) this.hats.push(scene.add.image(0, 0, HAT_KEY).setOrigin(0, 0).setDepth(2.5).setVisible(false));
     for (let i = 0; i < MAX_LABELS; i++) this.labels.push(scene.add.text(0, 0, '', textStyle('small')).setDepth(3).setVisible(false));
   }
 
@@ -91,6 +93,7 @@ export class ShipBars {
     });
     for (const f of this.flags) f.setVisible(false);
     for (const w of this.wreaths) w.setVisible(false);
+    for (const h of this.hats) h.setVisible(false);
     if (!visible) return;
     ships.forEach((ship, i) => {
       const pose = poses[i];
@@ -121,7 +124,10 @@ export class ShipBars {
       const fx = bar.x - (rows[0]?.length ?? 9) - 4;
       const fy = bar.y - 3; // the 8-pixel flag stands beside the bars (M3 step 7a)
       this.flags[i]?.setTexture(`flag-${nation}`).setPosition(fx - 1, fy - 1).setVisible(true);
-      if (wreath(i)) this.wreaths[i]?.setPosition(fx - 12, fy - 1).setVisible(true); // beside the flag, on its far side
+      if (wreath(i)) {
+        this.wreaths[i]?.setPosition(fx - 12, fy - 1).setVisible(true);
+        this.hats[i]?.setPosition(fx - 23, fy).setVisible(true); // left of the wreath
+      } // beside the flag, on its far side
     });
   }
 }

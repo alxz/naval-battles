@@ -6,6 +6,9 @@ import type { Island } from '../sim/types';
 import { STORM } from '../sim/storm';
 import { isCleared, townClearRects } from '../view/portTown';
 import type { TownData } from '../view/portTown';
+import { SNOW_ISLAND } from '../view/season';
+import { WINTER, WINTER_LAYER_COLOUR, drawFrozenLake, drawIceEdge, drawPenguin, drawWinterSpot } from './WinterIsland';
+import { pointInPolygon } from '../sim/geometry';
 import { cliffAt, crossings, detailAt, dryness, hash01, insideRow, nearTown, TOWN_CLEAR_M } from '../view/mapDetail';
 
 // M3b: the picture of the Caribbean map. The coast is far too big for one picture (15 x 7 km at 1 pixel
@@ -32,6 +35,7 @@ const TOWN_CLEAR = (mapPicture.towns ?? []).flatMap((t) => townClearRects(t as T
 const LAYER_COLOUR: Record<string, number> = { grass: COLOURS.grass, trees: COLOURS.trees, hills: COLOURS.hills };
 
 interface Shape {
+  snow?: boolean; // 3m: lies on the Christmas island (drawn under snow while the look is on)
   kind: 'land' | 'rock' | 'loop';
   layer?: string;
   points: { x: number; y: number }[];
@@ -51,6 +55,7 @@ export class MapTiles {
   private readonly tiles = new Map<string, Tile>();
   private readonly built: string[] = []; // keys of tiles whose texture exists, oldest first
   private frame = 0;
+  private winter = false; // 3m: the Christmas island is drawn under snow
   private readonly storm: Phaser.GameObjects.Graphics;
 
   private readonly scene: Phaser.Scene;
@@ -59,12 +64,14 @@ export class MapTiles {
     this.scene = scene;
     const land = ISLANDS.filter((i) => i.kind !== 'reef' && i.kind !== 'structure');
     const shapes: { box: ReturnType<typeof bounds>; shape: Shape }[] = [];
-    for (const island of land) shapes.push({ box: bounds(island.points), shape: { kind: island.kind === 'rock' ? 'rock' : 'land', points: island.points } });
+    const snowPolygons = land.filter((i) => i.name === SNOW_ISLAND).map((i) => i.points);
+    for (const island of land) shapes.push({ box: bounds(island.points), shape: { kind: island.kind === 'rock' ? 'rock' : 'land', points: island.points, snow: island.name === SNOW_ISLAND } });
     for (const layer of mapPicture.layers) {
       for (const flat of layer.loops) {
         const points: { x: number; y: number }[] = [];
         for (let i = 0; i + 1 < flat.length; i += 2) points.push({ x: flat[i]!, y: flat[i + 1]! });
-        shapes.push({ box: bounds(points), shape: { kind: 'loop', layer: layer.name, points } });
+        const first = points[0];
+        shapes.push({ box: bounds(points), shape: { kind: 'loop', layer: layer.name, points, snow: !!first && snowPolygons.some((poly) => pointInPolygon(first, poly)) } });
       }
     }
     // Which shapes touch which tile (with room for the rim).
@@ -85,6 +92,20 @@ export class MapTiles {
         }
     }
     this.storm = scene.add.graphics().setDepth(0.6);
+  }
+
+  /** Switch the Christmas island on or off; the tiles that were drawn are thrown away and drawn again. */
+  setWinter(on: boolean): void {
+    if (on === this.winter) return;
+    this.winter = on;
+    for (const tile of this.tiles.values()) {
+      if (tile.image) {
+        tile.image.destroy();
+        delete tile.image;
+      }
+    }
+    for (const key of this.built) this.scene.textures.remove(key);
+    this.built.length = 0;
   }
 
   /** s = screen pixels per metre; (scrollX, scrollY, width, height) = the camera, in screen pixels. */
@@ -179,7 +200,7 @@ export class MapTiles {
     }
     // 2. sand: the real shore line (rocks: foam and dark stone)
     for (const sh of lands) {
-      g.fillStyle(sh.kind === 'rock' ? COLOURS.rock : COLOURS.sand, 1);
+      g.fillStyle(sh.kind === 'rock' ? COLOURS.rock : this.winter && sh.snow ? WINTER.snow : COLOURS.sand, 1);
       g.fillPoints(pts(sh), true);
       if (sh.kind === 'rock') {
         g.lineStyle(3, COLOURS.foam, 1);
@@ -187,12 +208,16 @@ export class MapTiles {
       }
     }
     // 2b. cliffs: stretches of the shore where the land ends in a rocky wall (your wish of 29 Nov)
-    for (const sh of lands) if (sh.kind === 'land') this.cliffs(g, sh, ox, oy);
+    for (const sh of lands) if (sh.kind === 'land' && !(this.winter && sh.snow)) this.cliffs(g, sh, ox, oy);
     // 3. grass, trees, hills (each layer lies inside the one before it)
     for (const layer of mapPicture.layers) {
-      g.fillStyle(LAYER_COLOUR[layer.name] ?? COLOURS.grass, 1);
-      for (const sh of tile.shapes) if (sh.kind === 'loop' && sh.layer === layer.name) g.fillPoints(pts(sh), true);
+      for (const sh of tile.shapes) {
+        if (sh.kind !== 'loop' || sh.layer !== layer.name) continue;
+        g.fillStyle(this.winter && sh.snow ? (WINTER_LAYER_COLOUR[layer.name] ?? WINTER.grass) : (LAYER_COLOUR[layer.name] ?? COLOURS.grass), 1);
+        g.fillPoints(pts(sh), true);
+      }
     }
+    if (this.winter) for (const sh of lands) if (sh.kind === 'land' && sh.snow) this.iceAndPenguins(g, sh, ox, oy);
     this.details(g, tile, ox, oy);
     g.generateTexture(tile.key, TILE_M, TILE_M);
     g.destroy();
@@ -234,6 +259,28 @@ export class MapTiles {
     }
   }
 
+  /** The northern half of the Christmas island's shore: ice and floes, and penguins standing on the snow. */
+  private iceAndPenguins(g: Phaser.GameObjects.Graphics, sh: Shape, ox: number, oy: number): void {
+    const p = sh.points;
+    const box = bounds(p);
+    const northLimit = box.minY + (box.maxY - box.minY) * 0.45;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[j]!;
+      const b = p[i]!;
+      const midY = (a.y + b.y) / 2;
+      if (midY > northLimit || Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
+      drawIceEdge(g, a.x - ox, a.y - oy, b.x - ox, b.y - oy, Math.round(a.x + a.y));
+      const n = Math.max(0, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 45));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5 + (hash01(Math.round(a.x), Math.round(a.y), 70 + k) - 0.5) * 0.6) / n;
+        const px = a.x + (b.x - a.x) * t - ox;
+        const py = a.y + (b.y - a.y) * t - oy + 4 + 8 * hash01(Math.round(a.x), Math.round(a.y), 80 + k);
+        const right = hash01(Math.round(a.x), Math.round(a.y), 90 + k) > 0.5;
+        for (let m = 0; m < 1 + (k % 3); m++) drawPenguin(g, px + m * 5, py + (m % 2), right);
+      }
+    }
+  }
+
   /**
    * Review 28 Nov: trees in the woods, bushes and lighter tufts on the grass, rocks on the hills. A spot every
    * DETAIL_STEP_M, moved a little by a hash; what grows there depends on the deepest picture layer it lies in.
@@ -244,6 +291,8 @@ export class MapTiles {
     // Spots on one grid for the whole map, plus a ring of the neighbours' spots, so a tree on the edge of a tile
     // is drawn whole on both tiles (no seam).
     const step = DETAIL_STEP_M;
+    const snowLoops = tile.shapes.filter((sh) => sh.kind === 'loop' && sh.snow).map((sh) => sh.points);
+    const snowy = (x: number, y: number): boolean => snowLoops.length > 0 && snowLoops.some((poly) => pointInPolygon({ x, y }, poly));
     const margin = 8;
     const gy0 = Math.floor((oy - margin) / step);
     const gy1 = Math.floor((oy + TILE_M + 22) / step); // a spot just below the tile has its crown inside it (side view)
@@ -264,6 +313,11 @@ export class MapTiles {
         const px = x - ox;
         const py = yy - oy;
         const size = 0.7 + 0.6 * hash01(gx, gy, 4);
+        if (this.winter && snowy(x, yy)) {
+          if (what === 'grass' && hash01(gx, gy, 11) > 0.93) drawFrozenLake(g, px, py, 0.8 + 0.8 * hash01(gx, gy, 12));
+          else drawWinterSpot(g, what, px, py, size, gx, gy);
+          continue;
+        }
         // Your wish of 29 Nov: seen from the side, so the kinds can be told apart: a trunk on the ground, the crown above it.
         const shade = (x: number, w: number): void => {
           g.fillStyle(0x000000, 0.22).fillEllipse(x + 1.5, py + 0.5, w, w * 0.35);

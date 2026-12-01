@@ -519,13 +519,14 @@ export class SeaScene extends Phaser.Scene {
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
     this.xmas.enabled = v.christmas && isChristmasNow();
+    this.islands.setWinter(this.xmas.enabled);
     const idKey = ships.map((sh) => sh.id).join(',');
     if (idKey !== this.xmasKey) {
       this.xmasKey = idKey;
       this.xmasShips = xmasShipIds(this.arenaSeed, ships.map((sh) => sh.id));
     }
     const xmasShip = (i: number): boolean => this.xmas.enabled && !!ships[i] && !ships[i]!.sunk && this.xmasShips.has(ships[i]!.id) && (known[i]?.shown ?? false);
-    this.xmas.ships(poses, ships.map((sh) => SHIP_CLASSES[sh.shipClass]?.length ?? 20), xmasShip, s);
+    this.xmas.ships(poses, ships.map((sh) => SHIP_CLASSES[sh.shipClass]?.length ?? 20), xmasShip, this.shipImages, this.sailImages, s);
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
     this.islands.update(s, cam);
     this.portTowns.update(s, this.sim.world.tick / 30);
@@ -745,7 +746,7 @@ export class SeaScene extends Phaser.Scene {
     const goalFull = this.started ? goalLine(this.goal, nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
-    this.roster.update(rows, this.touch !== null ? { x: shipBox.x + shipBox.w + 6, y: shipBox.y + 4 } : { x: card.x, y: card.y + card.h + 6 }, goalText);
+    this.roster.update(rows, this.touch !== null ? { x: shipBox.x + shipBox.w + 6, y: shipBox.y + 4 } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id));
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, PLAYER_ID);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
