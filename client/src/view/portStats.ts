@@ -1,0 +1,56 @@
+// 3t (your idea 2 Dec): every port counts who came into its safe water since the start. Pure: no Phaser.
+import { SHIP_CLASSES } from '../sim/data';
+import type { ShipState, SimEvent } from '../sim/types';
+
+/** A hold fuller than this counts as "with cargo". */
+export const LOADED_SHARE = 0.05;
+
+export interface PortCount {
+  traders: number; // trading ships that came into the safe water
+  loaded: number; // ...of them with cargo
+  warships: number; // fighting ships (everything that is not a trader)
+  offenders: number; // ships that broke the port's peace
+  offendersSunk: number; // ...and were sunk while still an offender of this port
+}
+
+export function emptyCount(): PortCount {
+  return { traders: 0, loaded: 0, warships: 0, offenders: 0, offendersSunk: 0 };
+}
+
+export class PortStats {
+  readonly counts: PortCount[];
+
+  constructor(ports: number) {
+    this.counts = Array.from({ length: ports }, emptyCount);
+  }
+
+  /** A ship came into the safe water of port `index`. */
+  enter(ship: ShipState, index: number): void {
+    const c = this.counts[index];
+    if (!c) return;
+    if (SHIP_CLASSES[ship.shipClass]?.trader) {
+      c.traders++;
+      if ((ship.cargo ?? 0) > LOADED_SHARE) c.loaded++;
+    } else c.warships++;
+  }
+
+  /** The events of one step: who became an offender, and who was sunk as one. `ships` are the world's ships (a sunk ship stays in the list). */
+  record(events: readonly SimEvent[], ships: readonly ShipState[]): void {
+    for (const e of events) {
+      if (e.type === 'offender') {
+        const c = this.counts[e.port];
+        if (c) c.offenders++;
+      } else if (e.type === 'sunk') {
+        const port = ships.find((s) => s.id === e.shipId)?.offender?.port;
+        const c = port === undefined ? undefined : this.counts[port];
+        if (c) c.offendersSunk++;
+      }
+    }
+  }
+
+  /** The short text under a port's name: T traders (L with cargo), W warships, O offenders (S sunk). */
+  label(index: number): string {
+    const c = this.counts[index] ?? emptyCount();
+    return `T ${c.traders} (${c.loaded} loaded)  W ${c.warships}  O ${c.offenders} (${c.offendersSunk} sunk)`;
+  }
+}

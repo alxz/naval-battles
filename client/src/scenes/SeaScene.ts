@@ -157,6 +157,7 @@ export class SeaScene extends Phaser.Scene {
   private minimap!: Minimap;
   private portMarks!: PortMarks;
   private portTowns!: PortTowns;
+  private portNotesOn = false; // 3t: are the counters shown under the port names
   private shipBars!: ShipBars;
   private fog!: Fog;
   private xmas!: Christmas;
@@ -384,6 +385,7 @@ export class SeaScene extends Phaser.Scene {
         arenaSpeed: 1,
         arenaBots: ARENA.bots,
         botEyes: false,
+        portStats: true,
       },
       {
         onLogicalHeight: (h) => this.screenFit.setTargetHeight(h),
@@ -530,6 +532,10 @@ export class SeaScene extends Phaser.Scene {
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
     this.islands.update(s, cam);
     this.portTowns.update(s, this.sim.world.tick / 30);
+    if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== (this.arena && v.portStats)) {
+      this.portNotesOn = this.arena && v.portStats;
+      this.portTowns.setNotes(this.portNotesOn ? new Map(PORTS.map((p, k) => [p.name, this.arenaLog.portStats.label(k)])) : null);
+    }
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.

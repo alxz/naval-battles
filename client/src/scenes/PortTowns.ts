@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
 import { PORTS } from '../sim/port';
-import { textStyle } from './text';
+import { paint, textStyle } from './text';
 import { hash01 } from '../view/mapDetail';
 import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
@@ -41,6 +41,7 @@ interface Placed {
   centre: { x: number; y: number };
   gulls: Phaser.GameObjects.Image[];
   label: Phaser.GameObjects.Text | null;
+  portName: string | null;
 }
 
 export class PortTowns {
@@ -73,7 +74,16 @@ export class PortTowns {
       const centre = { x: (sq?.[0] ?? town.flag.x) * 0.5 + port.x * 0.5, y: (sq?.[1] ?? town.flag.y) * 0.5 + port.y * 0.5 };
       // M3b 3i (your wish 30 Nov): the port's name in the world, small and clear, above the flag pole.
       const label = town.village ? null : scene.add.text(0, 0, town.port.toUpperCase(), { ...textStyle('small', '#ffffff'), stroke: '#10202c', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(0.97);
-      this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label });
+      this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label, portName: town.village ? null : town.port });
+    }
+  }
+
+  /** 3t: the counters under a port's name (`notes` by port name), or none (null: the name only). */
+  setNotes(notes: ReadonlyMap<string, string> | null): void {
+    for (const p of this.placed) {
+      if (!p.label || !p.portName) continue;
+      const note = notes?.get(p.portName);
+      paint(p.label, note ? `${p.portName.toUpperCase()}\n${note}` : p.portName.toUpperCase());
     }
   }
 
