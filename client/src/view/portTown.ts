@@ -149,7 +149,7 @@ export interface Boat {
   kind: 'fishing' | 'ship';
 }
 
-/** Boats lying along the piers: fishing boats by every pier, a sailing ship at the end of the long ones in a large town. A fixed pattern, no dice. */
+/** Boats lying along the piers: fishing boats by every pier, a sailing ship at the end of the long ones in a large town (3x: two ships in a medium one). A fixed pattern, no dice. */
 export function boatsAt(pier: readonly number[], size: string): Boat[] {
   const piers = [pier, ...sidePiers(pier, size)];
   const out: Boat[] = [];
@@ -163,7 +163,9 @@ export function boatsAt(pier: readonly number[], size: string): Boat[] {
     const ny = ux;
     const angle = Math.atan2(uy, ux);
     out.push({ x: x0 + ux * length * 0.55 + nx * 7, y: y0 + uy * length * 0.55 + ny * 7, angleRad: angle + 0.15 * (i - 1), kind: 'fishing' });
-    if (size !== 'small' && i !== 1) out.push({ x: x1 + ux * 12, y: y1 + uy * 12, angleRad: angle + Math.PI / 2 + 0.1 * i, kind: size === 'large' && i === 0 ? 'ship' : 'fishing' });
+    if (size !== 'small' && i !== 1) out.push({ x: x1 + ux * 12, y: y1 + uy * 12, angleRad: angle + Math.PI / 2 + 0.1 * i, kind: (size === 'large' || size === 'medium') && i === 0 ? 'ship' : 'fishing' });
+    // M3b 3x (your wish 2 Dec): a medium town has two big ships at its quay: the second at the end of the side pier, pushed 12 m aside so the two hulls do not overlap.
+    if (size === 'medium' && i === 1) out.push({ x: x1 + ux * 12 - nx * 12, y: y1 + uy * 12 - ny * 12, angleRad: angle + Math.PI / 2 - 0.1, kind: 'ship' });
     if (size === 'large' && i === 2) out.push({ x: x1 + ux * 16 + nx * 4, y: y1 + uy * 16 + ny * 4, angleRad: angle + Math.PI / 2, kind: 'ship' });
   });
   return out;

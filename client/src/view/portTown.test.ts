@@ -106,7 +106,12 @@ describe('the richer port picture (M3b 3e)', () => {
     expect(a![2]).toBeCloseTo(a![0]!);
     expect(Math.abs(a![3]! - a![1]!)).toBeCloseTo(24 * 0.8);
   });
-  it('boats: fishing boats at every pier, ships only in a large town', () => {
+  it('boats: a medium town has two ships at its quay, 20+ m apart (3x)', () => {
+    const ships = boatsAt([0, 0, 0, -24], 'medium').filter((b) => b.kind === 'ship');
+    expect(ships.length).toBe(2);
+    expect(Math.hypot(ships[0]!.x - ships[1]!.x, ships[0]!.y - ships[1]!.y)).toBeGreaterThan(20);
+  });
+  it('boats: fishing boats at every pier, ships only in a medium or large town', () => {
     const large = boatsAt([0, 0, 0, -24], 'large');
     const small = boatsAt([0, 0, 0, -24], 'small');
     expect(large.filter((b) => b.kind === 'ship').length).toBeGreaterThanOrEqual(1);
