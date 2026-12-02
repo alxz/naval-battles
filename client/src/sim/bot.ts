@@ -975,15 +975,15 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     sails = 1;
   } else if (bot.mode === 'breakOff') {
     bot.side = null;
-    goal = fleeHeading(ship, params, world.wind, bearing, islands, pursuerOf(enemy)); // away from the enemy (not onto a shore, M3 step 6d)
+    goal = escapeGoal(bot, ship, thinkSeconds, p, via) ?? fleeHeading(ship, params, world.wind, bearing, islands, pursuerOf(enemy)); // away from the enemy (not onto a shore, M3 step 6d)
     sails = sailsForSpeed(ship, params, world.wind, p.fightSpeed, p.minSails);
   } else if (bot.mode === 'flee') {
     bot.side = null;
-    goal = fleeHeading(ship, params, world.wind, bearing, islands, pursuerOf(enemy));
+    goal = escapeGoal(bot, ship, thinkSeconds, p, via) ?? fleeHeading(ship, params, world.wind, bearing, islands, pursuerOf(enemy));
     sails = 1;
   } else if (bot.mode === 'repair') {
     bot.side = null;
-    goal = fleeHeading(ship, params, world.wind, bearing, islands); // keep drifting away (not onto a shore), almost stopped, while the crew works
+    goal = escapeGoal(bot, ship, thinkSeconds, p, via) ?? fleeHeading(ship, params, world.wind, bearing, islands); // keep drifting away (not onto a shore), almost stopped, while the crew works
     sails = DAMAGE.repair.maxSails;
   } else {
     bot.quietSeconds = (bot.quietSeconds ?? 0) + thinkSeconds;
@@ -1365,6 +1365,31 @@ export function portExit(port: Port, ship: ShipState, distanceM: number): Point 
 }
 
 /**
+ * M3b 3o: an open-water point for a fleeing ship that is stuck in a pocket: on rings round the ship (300 to 1500 m), at least
+ * 150 m from any shore, as far from the enemy as possible without going far from the ship; the first of the best few that
+ * has a planned way. Null when there is none.
+ */
+export function escapePoint(ship: ShipState, params: ShipParams, islands: readonly Island[], enemy: ShipState | undefined, p: BotParams = BOTS): Point | null {
+  if (islands.length === 0) return null;
+  const clr = routeClearanceM(params.length, params.beam);
+  const grid = waterGridFor(islands, clr);
+  const found: { x: number; y: number; score: number }[] = [];
+  for (let r = 300; r <= 1500; r += 150) {
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = ship.x + Math.cos(a) * r;
+      const y = ship.y + Math.sin(a) * r;
+      if (!isOpenAt(grid, x, y) || landClearM(grid, x, y) < 150) continue;
+      const away = enemy ? Math.hypot(x - enemy.x, y - enemy.y) : 0;
+      found.push({ x, y, score: away - r * 0.7 });
+    }
+  }
+  found.sort((u, v) => v.score - u.score);
+  for (const c of found.slice(0, 6)) if (planRoute(islands, ship, c, p.routeSkipM, clr) !== null) return { x: c.x, y: c.y };
+  return null;
+}
+
+/**
  * M3b 3i: where a bot waits off a port (idle). The open-water point (80 m from any shore) on rings round the port, from just
  * outside the safe water to 1600 m, that is nearest to the ship. A harbour up an inlet keeps its way out through the mouth.
  */
@@ -1386,6 +1411,18 @@ export function waitSpotOf(port: Port, ship: ShipState, params: ShipParams, isla
     }
   }
   return best ?? portExit(port, ship, 250);
+}
+
+/** M3b 3o: the heading to the escape point of a ship that was stuck in a pocket while running; null when there is none (or it arrived). */
+function escapeGoal(bot: BotState, ship: ShipState, thinkSeconds: number, p: BotParams, via: (to: Point) => number): number | null {
+  const e = bot.escape;
+  if (!e) return null;
+  e.seconds -= thinkSeconds;
+  if (e.seconds <= 0 || Math.hypot(e.x - ship.x, e.y - ship.y) < p.escapeArriveM) {
+    delete bot.escape;
+    return null;
+  }
+  return via(e);
 }
 
 /** A bot with nothing to fight (peace in the arena) sails a hurt ship to the nearest port and stops there. */
@@ -1514,6 +1551,14 @@ function startUnstick(world: World, bot: BotState, ship: ShipState, params: Ship
   bot.lastUnstick = { x: ship.x, y: ship.y, headingRad: heading, count, ageSeconds: 0 };
   const blocked = notePortTrouble(bot, ship, params, islands, p);
   if (blocked) world.events.push({ type: 'portBlocked', shipId: ship.id, port: blocked, seconds: p.portBlockSeconds });
+  // M3b 3o (your log 1 Dec: a fluyt fleeing inside Port Royal's harbour ran aground 24 times in 10 minutes): working free
+  // only turns the bow; the flight goal pulls it back into the pocket. The second time in the same trap, a fleeing ship
+  // first sails to an open-water point (escapePoint), by a planned way.
+  if (count >= 2 && p.escapeSeconds > 0 && (bot.mode === 'flee' || bot.mode === 'repair' || bot.mode === 'breakOff')) {
+    const enemy = world.ships.find((s) => s.id === bot.enemyId);
+    const spot = escapePoint(ship, params, islands, enemy, p);
+    if (spot) bot.escape = { ...spot, seconds: p.escapeSeconds };
+  }
   bot.unstickLeft = p.unstickSeconds * Math.min(UNSTICK_MAX_TIMES, count); // the same place again: longer each time
   bot.unstickHeadingRad = heading;
   bot.tack = 0;

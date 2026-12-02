@@ -125,6 +125,8 @@
   "traderCruiseSails": 0.85,
   "warshipCruiseSails": 1,
   "bystanderClearM": 120,
+  "escapeSeconds": 120,
+  "escapeArriveM": 100,
   "shoreGuardM": 25,
   "targetFringeM": 150,
   "routeStops": 3,

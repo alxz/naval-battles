@@ -409,6 +409,7 @@ export interface BotState {
   breakOffLeft: number; // seconds left of sailing away after giving up
   // --- M3 step 4c / 5 (optional: absent = nothing going on) ---
   progress?: { x: number; y: number; seconds: number; travelledM?: number }; // the last "am I moving?" check: where it began, how long ago, the way made since
+  escape?: { x: number; y: number; seconds: number }; // M3b 3o: a fleeing ship stuck in a pocket sails to this open-water point first
   unstickLeft?: number; // seconds left of working free on a chosen heading (it was stuck)
   unstickHeadingRad?: number;
   lastUnstick?: { x: number; y: number; headingRad: number; count: number; ageSeconds: number }; // M3b 3c: the last working free (again at the same place: longer, another heading)
@@ -551,6 +552,8 @@ export interface BotParams {
   traderCruiseSails: number; // sails set on the trade run
   warshipCruiseSails: number; // M3b 3k: sails a warship sets on patrol (no enemy in view)
   targetFringeM: number; // M3b 3l: a ship this close outside a port's safe water is not picked as a new target (0 = off)
+  escapeSeconds: number; // M3b 3o: how long a fleeing ship stuck in a pocket heads for open water first (0 = off)
+  escapeArriveM: number; // ... and it has arrived within this many metres of the point
   shoreGuardM: number; // M3b 3k: a fighting ship closer to land than its hull reach plus this turns along / away from the shore (0 = off)
   bystanderClearM: number; // M3b 3k: no fire while a ship the port protects is this close to the aim point
   routeStops: number; // M4b step 5b-1: stops in a bot's default route
