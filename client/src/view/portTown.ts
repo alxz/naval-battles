@@ -146,10 +146,10 @@ export interface Boat {
   x: number;
   y: number;
   angleRad: number;
-  kind: 'fishing' | 'ship';
+  kind: 'fishing';
 }
 
-/** Boats lying along the piers: fishing boats by every pier, a sailing ship at the end of the long ones in a large town (3x: two ships in a medium one). A fixed pattern, no dice. */
+/** Boats lying along the piers: fishing boats by every pier (3y: the sailing ships are real ship sprites now, see quayShips). A fixed pattern, no dice. */
 export function boatsAt(pier: readonly number[], size: string): Boat[] {
   const piers = [pier, ...sidePiers(pier, size)];
   const out: Boat[] = [];
@@ -163,10 +163,7 @@ export function boatsAt(pier: readonly number[], size: string): Boat[] {
     const ny = ux;
     const angle = Math.atan2(uy, ux);
     out.push({ x: x0 + ux * length * 0.55 + nx * 7, y: y0 + uy * length * 0.55 + ny * 7, angleRad: angle + 0.15 * (i - 1), kind: 'fishing' });
-    if (size !== 'small' && i !== 1) out.push({ x: x1 + ux * 12, y: y1 + uy * 12, angleRad: angle + Math.PI / 2 + 0.1 * i, kind: (size === 'large' || size === 'medium') && i === 0 ? 'ship' : 'fishing' });
-    // M3b 3x (your wish 2 Dec): a medium town has two big ships at its quay: the second at the end of the side pier, pushed 12 m aside so the two hulls do not overlap.
-    if (size === 'medium' && i === 1) out.push({ x: x1 + ux * 12 - nx * 12, y: y1 + uy * 12 - ny * 12, angleRad: angle + Math.PI / 2 - 0.1, kind: 'ship' });
-    if (size === 'large' && i === 2) out.push({ x: x1 + ux * 16 + nx * 4, y: y1 + uy * 16 + ny * 4, angleRad: angle + Math.PI / 2, kind: 'ship' });
+    if (size !== 'small' && i !== 1) out.push({ x: x1 + ux * 12, y: y1 + uy * 12, angleRad: angle + Math.PI / 2 + 0.1 * i, kind: 'fishing' });
   });
   return out;
 }
@@ -232,4 +229,38 @@ export function townClearRects(town: TownData, marginM = 7): Box[] {
 /** Is this point in a cleared rectangle? */
 export function isCleared(rects: readonly Box[], x: number, y: number): boolean {
   return rects.some((r) => x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY);
+}
+
+export interface QuayShip {
+  x: number;
+  y: number;
+  /** The way the bow points: out to sea, along the pier (0 = east, clockwise). */
+  headingRad: number;
+  shipClass: 'fluyt' | 'caravel';
+}
+
+/**
+ * M3b 3y (your wish 2 Dec): the ships lying at a town's piers are the real ship pictures, standing still. Two for a medium or a large
+ * town (none for a small one), lined up along the pier with the stern 14 m off the shore and the bow out to sea, so the way a ship
+ * lies follows the pier, that is the port's own direction. A fluyt beside the main pier, a caravel beside the farthest side pier
+ * (a medium town: 12 m off the main pier and off its one side pier; a large one: off the outer two); 12 m clear of a pier.
+ * `lengths` = the length of each class in metres.
+ */
+export function quayShips(pier: readonly number[], size: string, lengths: Readonly<Record<string, number>>): QuayShip[] {
+  const [x0, y0, x1, y1] = pier;
+  if (size === 'small' || x0 === undefined || y0 === undefined || x1 === undefined || y1 === undefined) return [];
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  if (length < 1) return [];
+  const ux = (x1 - x0) / length;
+  const uy = (y1 - y0) / length;
+  const nx = -uy;
+  const ny = ux;
+  const heading = Math.atan2(uy, ux);
+  const sides = size === 'large' ? [28, -28] : [12, -28];
+  const classes: ('fluyt' | 'caravel')[] = ['fluyt', 'caravel'];
+  return sides.map((off, k) => {
+    const shipClass = classes[k]!;
+    const along = (lengths[shipClass] ?? 50) * 0.5 + 14;
+    return { x: x0 + ux * along + nx * off, y: y0 + uy * along + ny * off, headingRad: heading, shipClass };
+  });
 }

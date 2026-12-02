@@ -531,7 +531,7 @@ export class SeaScene extends Phaser.Scene {
     this.xmas.ships(this.shipImages, this.sailImages, xmasShip);
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
     this.islands.update(s, cam);
-    this.portTowns.update(s, this.sim.world.tick / 30);
+    this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom);
     if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== (this.arena && v.portStats)) {
       this.portNotesOn = this.arena && v.portStats;
       this.portTowns.setNotes(this.portNotesOn ? new Map(PORTS.map((p, k) => [p.name, this.arenaLog.portStats.label(k)])) : null);

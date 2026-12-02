@@ -61,3 +61,17 @@ export function falseFlagFor(seed: number, shipId: number): Nation {
 export function shownNation(ship: { nation?: string; falseFlag?: string }, distanceM: number, hoistM: number): string | undefined {
   return ship.falseFlag && distanceM > hoistM ? ship.falseFlag : ship.nation;
 }
+
+/**
+ * M3b 3y (your questions 2 Dec): who may lie in the pirate haven. A pirate (under the black flag or hidden under a false one)
+ * and a few bold trade ships, "smugglers" (`share` of them, by a hash of the ship id: the same ship is always the same).
+ * Warships of the nations and the other traders are not let in: the port law outlaws them there and the shore guns fire.
+ */
+export function havenAccess(ship: { id: number; nation?: string }, trader: boolean, share: number): boolean {
+  if (isPirate(ship)) return true;
+  if (!trader) return false;
+  let h = Math.imul(ship.id + 7, 0x9e3779b1) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = (h ^ (h >>> 13)) >>> 0;
+  return h / 4294967296 < share;
+}

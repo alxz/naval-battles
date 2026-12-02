@@ -1,9 +1,13 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
+import { SHIP_CLASSES } from '../sim/data';
 import { PORTS } from '../sim/port';
+import { sailTint } from '../view/sailColour';
+import { showShip, showSails } from './ShipArt';
+import type { ArtChoice } from './ShipArt';
 import { paint, textStyle } from './text';
 import { hash01 } from '../view/mapDetail';
-import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
+import { boatsAt, quayShips, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
 
 // M3b (review 28 Nov): the port towns of the Caribbean map, drawn once into one picture per town (the same
@@ -44,8 +48,22 @@ interface Placed {
   portName: string | null;
 }
 
+/** 3y: a ship lying still at a pier: the real ship picture (hull, cloth, a flag at the stern). */
+interface QuayModel {
+  hull: Phaser.GameObjects.Image;
+  sails: Phaser.GameObjects.Image;
+  flag: Phaser.GameObjects.Image | null;
+  x: number;
+  y: number;
+  headingRad: number;
+  shipClass: string;
+  tint: number;
+  length: number;
+}
+
 export class PortTowns {
   private readonly placed: Placed[] = [];
+  private readonly quay: QuayModel[] = [];
 
   /** Make it after scenes/ShipBars.ts: the flag pictures (`flag-<nation>`) are made there. */
   constructor(scene: Phaser.Scene) {
@@ -74,6 +92,17 @@ export class PortTowns {
       const centre = { x: (sq?.[0] ?? town.flag.x) * 0.5 + port.x * 0.5, y: (sq?.[1] ?? town.flag.y) * 0.5 + port.y * 0.5 };
       // M3b 3i (your wish 30 Nov): the port's name in the world, small and clear, above the flag pole.
       const label = town.village ? null : scene.add.text(0, 0, town.port.toUpperCase(), { ...textStyle('small', '#ffffff'), stroke: '#10202c', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(0.97);
+      if (!town.village) {
+        const lengths: Record<string, number> = Object.fromEntries(Object.entries(SHIP_CLASSES).map(([id, c]) => [id, c.length]));
+        quayShips(town.pier, town.size, lengths).forEach((q, k) => {
+          const id = Math.round(Math.abs(q.x * 3 + q.y * 7)) + k * 13; // a number of its own for the sail colour lot
+          const hull = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.9);
+          const sails = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.91).setVisible(false);
+          const flagKey = nation ? `flag-${nation}` : '';
+          const qflag = flagKey && scene.textures.exists(flagKey) ? scene.add.image(0, 0, flagKey).setOrigin(0.5, 1).setScale(1).setDepth(0.96) : null;
+          this.quay.push({ hull, sails, flag: qflag, x: q.x, y: q.y, headingRad: q.headingRad, shipClass: q.shipClass, tint: sailTint(7, id, true, false), length: SHIP_CLASSES[q.shipClass]?.length ?? 50 });
+        });
+      }
       this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label, portName: town.village ? null : town.port });
     }
   }
@@ -100,7 +129,16 @@ export class PortTowns {
   }
 
   /** s = screen pixels per metre; seconds = the clock of the world (the gulls fly by it). */
-  update(s: number, seconds = 0): void {
+  update(s: number, seconds = 0, art: ArtChoice = 0, detailAtZoom = false): void {
+    for (const m of this.quay) {
+      showShip(m.hull, m.shipClass, 'enemy', art, detailAtZoom, m.x, m.y, m.headingRad, s);
+      showSails(m.sails, m.hull, m.shipClass, art, detailAtZoom, s, m.tint, false);
+      if (m.flag) {
+        // the flag at the stern, a little above the deck: stern = behind the middle along the heading
+        const back = m.length * 0.42;
+        m.flag.setPosition(Math.round((m.x - Math.cos(m.headingRad) * back) * s), Math.round((m.y - Math.sin(m.headingRad) * back) * s - 3 * s));
+      }
+    }
     for (const p of this.placed) {
       p.gulls.forEach((gull, k) => {
         const at = gullAt(p.centre, k, p.gulls.length, seconds);
@@ -531,28 +569,14 @@ export class PortTowns {
       extra.push({
         y: by + 1,
         draw: () => {
-          g.fillStyle(0x16324a, 0.4).fillEllipse(X(bx), Y(by + 0.6), (b.kind === 'fishing' ? 12 : 26) * PX, 2.2 * PX); // the water under it
-          g.fillStyle(0xffffff, 0.3).fillRect(X(bx - face * 7), Y(by + 1.2), (b.kind === 'fishing' ? 4 : 7) * PX, 0.4 * PX); // a ripple
+          g.fillStyle(0x16324a, 0.4).fillEllipse(X(bx), Y(by + 0.6), 12 * PX, 2.2 * PX); // the water under it
+          g.fillStyle(0xffffff, 0.3).fillRect(X(bx - face * 7), Y(by + 1.2), 4 * PX, 0.4 * PX); // a ripple
           const pt = (u: number, v: number): { x: number; y: number } => ({ x: bx + face * u, y: by + v });
-          if (b.kind === 'fishing') {
             poly([pt(-4.6, -2.3), pt(5.4, -2.9), pt(3.6, 0.2), pt(-3.4, 0.2)], HULL); // the hull: a rising bow, a low stern
             poly([pt(-4.4, -2.1), pt(5.1, -2.7), pt(4.7, -1.8), pt(-4.1, -1.2)], HULL_LIGHT); // the strake in the light
             rect(bx - 0.4 + face * -0.5, by - 9, 0.8, 7, 0x3b2b1a); // the mast
             poly([pt(-0.5, -8.6), pt(-0.5, -2.8), pt(4.4, -2.9)], SAIL); // a lug sail
             poly([pt(-0.5, -8.6), pt(-0.5, -2.8), pt(0.7, -2.8)], 0x000000, 0.1);
-          } else {
-            poly([pt(-12, -5.5), pt(12.5, -4.2), pt(10.5, 0.2), pt(-10, 0.2)], HULL); // a sailing ship: a high stern castle, a long hull
-            poly([pt(-12, -5.5), pt(-6, -5.5), pt(-6.5, -2.4), pt(-12, -2.4)], HULL_LIGHT);
-            for (const u of [-6, -1, 5]) rect(bx + face * u - 0.5, by - 4.4, 1, 0.9, 0x1c1c1c); // gun ports
-            poly([pt(-10, -0.9), pt(10.2, -0.9), pt(10.4, 0.2), pt(-10, 0.2)], 0x000000, 0.25);
-            for (const u of [-4, 3]) {
-              rect(bx + face * u - 0.4, by - 17, 0.8, 13, 0x3b2b1a); // masts
-              rect(bx + face * u - 4, by - 15.2, 8, 1.5, SAIL); // furled sails on the yards
-              rect(bx + face * u - 4, by - 10.4, 8, 1.2, SAIL);
-              rect(bx + face * u - 4, by - 15.2, 8, 0.4, 0x000000, 0.18);
-            }
-            rect(bx + face * 11 - 0.3, by - 7.2, 0.6, 3, 0x3b2b1a); // the bowsprit stub
-          }
         },
       });
     });

@@ -11,7 +11,8 @@
 // "Lawful" fire in safe water = an offender of this port is afloat within its law range
 // (you are helping the port).
 
-import { DAMAGE, SHIP_CLASSES } from './data';
+import { BOTS, DAMAGE, SHIP_CLASSES } from './data';
+import { havenAccess } from './nation';
 import { PORTS } from './port';
 import type { Port } from './port';
 import type { DamageParams, ShipState, World } from './types';
@@ -105,12 +106,17 @@ export function ballDamage(world: World, target: ShipState, shooter: ShipState |
  * port does not mend it, anybody may shoot at it there, and the bot's offender rule sails it out. (Pirate havens: not in the plan yet.)
  */
 export function outlawRenegades(world: World, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): void {
-  for (const bot of world.bots) {
-    if (!bot.renegade) continue;
-    const ship = world.ships.find((s) => s.id === bot.shipId);
-    if (!ship || ship.sunk) continue;
+  for (const ship of world.ships) {
+    if (ship.sunk) continue;
     const port = safePortIndex(ship.x, ship.y, ports, d);
-    if (port >= 0 && !ports[port]?.haven && !isOffenderOf(ship, port)) makeOffender(world, ship, port, 'outlaw', d); // 3w (D86): the pirate haven does not outlaw its own
+    if (port < 0 || isOffenderOf(ship, port)) continue;
+    if (ports[port]?.haven) {
+      // 3w / 3y (D86): in the pirate haven nobody of its own is outlawed; whoever has no right to lie there is an intruder (an offender at once: the guns fire)
+      const trader = !!SHIP_CLASSES[ship.shipClass]?.trader;
+      if (!havenAccess(ship, trader, BOTS.havenSmugglerShare)) makeOffender(world, ship, port, 'outlaw', d);
+      continue;
+    }
+    if (world.bots.some((b) => b.renegade && b.shipId === ship.id)) makeOffender(world, ship, port, 'outlaw', d);
   }
 }
 

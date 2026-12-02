@@ -722,9 +722,8 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
         entry = {"name": p["name"], "owner": p["owner"], "x": p["x"], "y": p["y"], "island": nearest_island,
                  "guns": [{"x": round(g[0]), "y": round(g[1])} for g in guns]}
         cfg_port = next((q for q in cfg["ports"] if q["name"] == p["name"]), {})
-        if cfg_port.get("haven"):  # 3w (D86): the pirate haven: no shore guns, a small round harbour
+        if cfg_port.get("haven"):  # 3w (D86): the pirate haven: a small round harbour (3y: with shore guns that fire at intruders and offenders)
             entry["haven"] = True
-            entry["guns"] = []
             entry["harbourR"] = cfg_port.get("harbourM", 100)
         if cfg_port.get("towM"):  # M3b 3c: a port in a bay: the harbour boats tow in a wider circle
             entry["towM"] = cfg_port["towM"]

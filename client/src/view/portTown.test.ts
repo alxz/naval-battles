@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import mapPicture from '../data/mapPicture.json';
 import mapJson from '../data/map.json';
-import { barrelAngle, boatsAt, gullAt, gullCount, gunBearing, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, wallHeightM, townBox } from './portTown';
+import { barrelAngle, boatsAt, quayShips, gullAt, gullCount, gunBearing, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, wallHeightM, townBox } from './portTown';
 import type { TownData } from './portTown';
 
 const town: TownData = {
@@ -106,17 +106,27 @@ describe('the richer port picture (M3b 3e)', () => {
     expect(a![2]).toBeCloseTo(a![0]!);
     expect(Math.abs(a![3]! - a![1]!)).toBeCloseTo(24 * 0.8);
   });
-  it('boats: a medium town has two ships at its quay, 20+ m apart (3x)', () => {
-    const ships = boatsAt([0, 0, 0, -24], 'medium').filter((b) => b.kind === 'ship');
-    expect(ships.length).toBe(2);
-    expect(Math.hypot(ships[0]!.x - ships[1]!.x, ships[0]!.y - ships[1]!.y)).toBeGreaterThan(20);
-  });
-  it('boats: fishing boats at every pier, ships only in a medium or large town', () => {
-    const large = boatsAt([0, 0, 0, -24], 'large');
+  it('boats: one fishing boat at every pier, none of them a ship (the ships are sprites, 3y)', () => {
     const small = boatsAt([0, 0, 0, -24], 'small');
-    expect(large.filter((b) => b.kind === 'ship').length).toBeGreaterThanOrEqual(1);
-    expect(small.every((b) => b.kind === 'fishing')).toBe(true);
     expect(small.length).toBe(1);
+    expect(boatsAt([0, 0, 0, -24], 'large').every((b) => b.kind === 'fishing')).toBe(true);
+  });
+  it('quay ships (3y): two in a medium or a large town, none in a small one, bow out to sea, clear of each other and of the piers', () => {
+    const lengths = { fluyt: 62.4, caravel: 45.6 };
+    expect(quayShips([0, 0, 0, -21], 'small', lengths)).toEqual([]);
+    for (const size of ['medium', 'large']) {
+      const ships = quayShips([0, 0, 0, -21], size, lengths);
+      expect(ships.length).toBe(2);
+      expect(ships[0]!.shipClass).toBe('fluyt');
+      expect(ships[1]!.shipClass).toBe('caravel');
+      for (const q of ships) {
+        expect(q.headingRad).toBeCloseTo(-Math.PI / 2); // the pier runs north, the bow points out to sea
+        expect(q.y).toBeLessThan(0);
+      }
+      expect(Math.abs(ships[0]!.x - ships[1]!.x)).toBeGreaterThan(30);
+      const piers = [[0, 0, 0, -21], ...sidePiers([0, 0, 0, -21], size)];
+      for (const q of ships) for (const p of piers) expect(Math.abs(q.x - p[0]!)).toBeGreaterThan(10);
+    }
   });
   it('large and medium ports have a watch tower, not on a gun; small ones and villages none', () => {
     for (const t of mapPicture.towns as TownData[]) {
