@@ -22,7 +22,7 @@ describe('3t: port counters', () => {
     stats.record([{ type: 'sunk', shipId: warship.id, byShipId: -1 } as never], w.ships);
     expect(stats.counts[1]).toMatchObject({ offenders: 1, offendersSunk: 1 });
     expect(stats.counts[0]).toMatchObject({ offenders: 0, offendersSunk: 0 });
-    expect(stats.label(1)).toBe('T 0 (0 loaded)  W 1  O 1 (1 sunk)');
+    expect(stats.label(1)).toBe('Trade-ships: 0 (0 loaded)\nBattle-ships: 1\nRenegades: 1 (1 sunk)');
   });
   it('ignores a port index that does not exist', () => {
     const w = createArenaWorld(1);

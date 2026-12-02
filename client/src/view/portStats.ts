@@ -48,9 +48,9 @@ export class PortStats {
     }
   }
 
-  /** The short text under a port's name: T traders (L with cargo), W warships, O offenders (S sunk). */
+  /** The three lines under a port's name (your wording, 2 Dec 15:57). */
   label(index: number): string {
     const c = this.counts[index] ?? emptyCount();
-    return `T ${c.traders} (${c.loaded} loaded)  W ${c.warships}  O ${c.offenders} (${c.offendersSunk} sunk)`;
+    return `Trade-ships: ${c.traders} (${c.loaded} loaded)\nBattle-ships: ${c.warships}\nRenegades: ${c.offenders} (${c.offendersSunk} sunk)`;
   }
 }

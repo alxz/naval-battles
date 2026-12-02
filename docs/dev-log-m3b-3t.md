@@ -5,7 +5,7 @@ Your log of 2 Dec 15:20 (build 3s, 1 h): warnings 0, collisions 26 (269 in 4 h b
 ## Added (your idea: ports count who they serve)
 - `view/portStats.ts` (pure): per port, since the start of the arena: traders that came into the safe water and how many of them had cargo (hold over 5%), warships, offenders (event `offender`) and offenders sunk (a ship sunk while still an offender of that port). Test `portStats.test.ts`.
 - `ArenaLog` owns a `PortStats`; the log summary has a line `port service since the start (traders (loaded) / warships / offenders (sunk))` per port.
-- Arena screen: a second line under the port name in the world, `T 3 (1 loaded)  W 2  O 1 (0 sunk)`, once a second. Switch: Tuning > Auto-bot > port counters (on by default). Counters start at zero with every new arena.
+- Arena screen: a second line under the port name in the world, three lines: `Trade-ships: 3 (1 loaded)`, `Battle-ships: 1`, `Renegades: 1 (0 sunk)` (your wording of 2 Dec 15:57), once a second. Switch: Tuning > Auto-bot > port counters (on by default). Counters start at zero with every new arena.
 - Version `M3b 3t`.
 
 ## A finding from the first counters
