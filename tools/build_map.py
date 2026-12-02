@@ -616,7 +616,10 @@ def make_villages(cfg, out, land, dist_sea, wx0, wy0, cell):
         xs = sorted(q["x"] for q in pts)
         mid = xs[len(xs) // 2]
         band = [q for q in pts if abs(q["x"] - mid) <= max(150, (xs[-1] - xs[0]) * 0.12)] or pts
-        e = max(band, key=lambda q: q["y"]) if v["side"] == "s" else min(band, key=lambda q: q["y"])
+        e = max(band, key=lambda q: q["y"]) if v.get("side") == "s" else min(band, key=lambda q: q["y"])
+        if "atPx" in v:  # 3v: a village at a chosen place (the coast point of the island nearest to it)
+            ax, ay = (v["atPx"][0] - ox) * mpp, (v["atPx"][1] - oy) * mpp
+            e = min(pts, key=lambda q: (q["x"] - ax) ** 2 + (q["y"] - ay) ** 2)
         tpx = [e["x"] / mpp + ox, e["y"] / mpp + oy]
         water = ~land
         wr, wc = nearest(water, int((e["y"] - wy0) / cell), int((e["x"] - wx0) / cell)) or (0, 0)

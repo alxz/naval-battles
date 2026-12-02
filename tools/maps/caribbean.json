@@ -82,8 +82,8 @@
       "ellipsePx": [
         1122,
         475,
-        30,
-        6
+        38,
+        9
       ]
     },
     {
@@ -489,6 +489,38 @@
           502
         ]
       ]
+    },
+    {
+      "name": "Juventud lagoon",
+      "cut": true,
+      "ellipsePx": [
+        712,
+        484,
+        9,
+        5
+      ]
+    },
+    {
+      "name": "Juventud lagoon channel",
+      "cut": true,
+      "polyPx": [
+        [
+          708,
+          486
+        ],
+        [
+          716,
+          486
+        ],
+        [
+          716,
+          496
+        ],
+        [
+          708,
+          496
+        ]
+      ]
     }
   ],
   "reefs": [
@@ -627,7 +659,7 @@
         1122,
         488
       ],
-      "town": "small"
+      "town": "medium"
     },
     {
       "name": "Leogane",
@@ -895,6 +927,19 @@
       "name": "Puerto Rico south",
       "island": "Puerto Rico",
       "side": "s"
+    },
+    {
+      "name": "Juventud lagoon",
+      "island": "Isla de la Juventud",
+      "atPx": [
+        712,
+        484
+      ]
+    },
+    {
+      "name": "Juventud north",
+      "island": "Isla de la Juventud",
+      "side": "n"
     }
   ],
   "compress": [
