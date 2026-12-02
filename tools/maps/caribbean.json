@@ -690,6 +690,19 @@
       ],
       "town": "large",
       "gunRingM": 240
+    },
+    {
+      "name": "Pirate Haven",
+      "owner": "pirates",
+      "px": [
+        712,
+        486
+      ],
+      "town": "small",
+      "anchorClearM": 60,
+      "towM": 250,
+      "haven": true,
+      "harbourM": 100
     }
   ],
   "port": {
@@ -927,14 +940,6 @@
       "name": "Puerto Rico south",
       "island": "Puerto Rico",
       "side": "s"
-    },
-    {
-      "name": "Juventud lagoon",
-      "island": "Isla de la Juventud",
-      "atPx": [
-        712,
-        484
-      ]
     },
     {
       "name": "Juventud north",

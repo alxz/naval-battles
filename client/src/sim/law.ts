@@ -110,7 +110,7 @@ export function outlawRenegades(world: World, ports: readonly Port[] = PORTS, d:
     const ship = world.ships.find((s) => s.id === bot.shipId);
     if (!ship || ship.sunk) continue;
     const port = safePortIndex(ship.x, ship.y, ports, d);
-    if (port >= 0 && !isOffenderOf(ship, port)) makeOffender(world, ship, port, 'outlaw', d);
+    if (port >= 0 && !ports[port]?.haven && !isOffenderOf(ship, port)) makeOffender(world, ship, port, 'outlaw', d); // 3w (D86): the pirate haven does not outlaw its own
   }
 }
 

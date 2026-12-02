@@ -31,8 +31,18 @@ describe('waitSpotOf', () => {
 describe('renegades and ports', () => {
   it('a bot under the black flag may use no ordinary port; any other bot may', () => {
     const params = SHIP_CLASSES['sloop']!;
-    expect(portsForBot({ renegade: true } as never, ports, params).length).toBe(0);
-    expect(portsForBot({} as never, ports, params).length).toBeGreaterThan(0);
+    // 3w (D86): the black flag is let into the pirate haven only; other ships are not let in there.
+    const renegade = portsForBot({ renegade: true } as never, ports, params);
+    expect(renegade.map((p) => p.name)).toEqual(['Pirate Haven']);
+    const other = portsForBot({} as never, ports, params);
+    expect(other.length).toBeGreaterThan(0);
+    expect(other.some((p) => p.haven)).toBe(false);
+    // a pirate that is not a renegade (a hidden one) may use the haven and the ordinary ports
+    const hidden = portsForBot({} as never, ports, params, undefined, true);
+    expect(hidden.some((p) => p.haven)).toBe(true);
+    expect(hidden.length).toBe(other.length + 1);
+    // the haven is a small round harbour: a frigate is too long for it
+    expect(portsForBot({ renegade: true } as never, ports, SHIP_CLASSES['frigate']!).length).toBe(0);
   });
 });
 
@@ -40,7 +50,7 @@ describe('docking at the pier (your Solo test: no repair at the pier)', () => {
   it('a slow ship at the sea end of the pier is docked; one 120 m off it is not', async () => {
     const { isDocked } = await import('./port');
     for (const port of ports) {
-      if (!port.quay) continue;
+      if (!port.quay || port.haven) continue; // the haven's lagoon is too small for the 160 m test spot
       const base = { id: 1, shipClass: 'sloop', headingRad: 0, speed: 0.5, sunk: false } as ShipState;
       expect(isDocked({ ...base, x: port.quay.x + 20, y: port.quay.y }, ports)).toBe(true);
       expect(isDocked({ ...base, x: port.quay.x + 160, y: port.quay.y + 100 }, ports)).toBe(false);

@@ -32,8 +32,8 @@ function seaPoint(port: P, clr: number): P | null {
 describe('the Cuba map (M3c)', () => {
   const ports = portsOf(land);
 
-  it('has the seven ports, Havana among them', () => {
-    expect(ports.length).toBe(7);
+  it('has the eight ports, Havana among them', () => {
+    expect(ports.length).toBe(8);
     expect(ports.find((p) => p.name === 'Havana')?.owner).toBe('spain');
   });
 
@@ -42,6 +42,7 @@ describe('the Cuba map (M3c)', () => {
       const params = SHIP_CLASSES[cls]!;
       const clr = routeClearanceM(params.length, params.beam);
       for (const port of ports) {
+        if (port.harbourR !== undefined && params.length > port.harbourR * 0.7) continue; // the haven is for small ships (3w)
         const from = seaPoint(port, clr);
         expect(from, `${port.name}: a start in open water`).not.toBeNull();
         const way = planRoute(land, from!, port, 20, clr);

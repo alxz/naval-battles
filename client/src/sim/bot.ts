@@ -12,6 +12,7 @@
 
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { crewShare, gunsManned, sailShare } from './condition';
+import { isPirate } from './nation';
 import { courageOf, odds, tradeStopSets } from './morale';
 import { nextRouteStop } from './routes';
 import type { StopSets } from './routes';
@@ -657,9 +658,10 @@ export function portsFor(ports: readonly Port[], params: ShipParams, p: BotParam
 }
 
 /** The ports this bot may still use: those its ship can use (portsFor) minus the ones it has given up on (D74). */
-export function portsForBot(bot: BotState, ports: readonly Port[], params: ShipParams, p: BotParams = BOTS): Port[] {
-  if (bot.renegade) return []; // M3b 3i (your wish 30 Nov): under the black flag a ship is let into no ordinary port (a pirate haven is not in the plan yet)
-  const usable = portsFor(ports, params, p);
+export function portsForBot(bot: BotState, ports: readonly Port[], params: ShipParams, p: BotParams = BOTS, pirate: boolean = !!bot.renegade): Port[] {
+  // M3b 3i (your wish 30 Nov): under the black flag a ship is let into no ordinary port. M3b 3w (D86): the pirate haven takes it.
+  // A pirate (hidden under a false flag or not) may use the haven; a renegade only the haven; every other ship keeps out of it.
+  const usable = portsFor(ports, params, p).filter((port) => (port.haven ? pirate || !!bot.renegade : !bot.renegade));
   const blocked = bot.blockedPorts;
   return blocked && blocked.length > 0 ? usable.filter((port) => !blocked.some((b) => b.port === port.name)) : usable;
 }
@@ -671,7 +673,7 @@ export function portsForBot(bot: BotState, ports: readonly Port[], params: ShipP
  */
 export function notePortTrouble(bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams = BOTS): string | undefined {
   if (bot.mode !== 'port') return undefined;
-  const near = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p));
+  const near = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p, isPirate(ship)));
   if (!near || near.distance > p.portFailRadiusM) return undefined;
   const t = bot.portTrouble && bot.portTrouble.port === near.port.name ? bot.portTrouble : { port: near.port.name, count: 0, seconds: 0 };
   t.count += 1;
@@ -828,7 +830,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (!enemy || enemy.sunk || (bot.ignore && bot.ignore.enemyId === enemy.id)) {
     delete bot.siege;
     const full = params.hullPoints;
-    const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p));
+    const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p, isPirate(ship)));
     if (port && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
     // M4b step 2: nobody in view and none remembered: a sound ship goes on its way (a search), a hurt one lies still and mends.
     const sound = ship.hull >= full * DAMAGE.repair.seaMaxShare - 1e-6;
@@ -847,7 +849,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const hullShare = ship.hull / params.hullPoints;
   const ports = portsOf(islands);
   const nearest = nearestPort(ship.x, ship.y, ports); // any port (to keep clear of it while waiting)
-  const port = nearestPort(ship.x, ship.y, portsForBot(bot, ports, params, p)); // a port this ship can use for repairs
+  const port = nearestPort(ship.x, ship.y, portsForBot(bot, ports, params, p, isPirate(ship))); // a port this ship can use for repairs
   // --- M3 step 7b: crew spirit. Fear fades (faster out of the fight); now and then (every 3-6 s,
   // at random moments) the bot weighs its chances. ---
   const courage = courageOf(bot, params, world, p);
@@ -1329,7 +1331,7 @@ function tradeStopsFor(shipClass: string, params: ShipParams, islands: readonly 
   }
   let stops = byClass.get(shipClass);
   if (!stops) {
-    stops = tradeStopSets(params, islands, portsFor(portsCached(islands), params, p), p);
+    stops = tradeStopSets(params, islands, portsFor(portsCached(islands), params, p).filter((port) => !port.haven), p);
     byClass.set(shipClass, stops);
   }
   return stops;
@@ -1581,7 +1583,7 @@ function wantsToMove(bot: BotState, ship: ShipState, islands: readonly Island[])
   if (bot.mode === 'port') {
     if (bot.waitingBerth) return false;
     const params = SHIP_CLASSES[ship.shipClass];
-    const port = nearestPort(ship.x, ship.y, params ? portsForBot(bot, portsOf(islands), params, BOTS) : portsOf(islands));
+    const port = nearestPort(ship.x, ship.y, params ? portsForBot(bot, portsOf(islands), params, BOTS, isPirate(ship)) : portsOf(islands));
     return !port || port.distance > 2 * DAMAGE.port.dockRange;
   }
   return true;

@@ -248,7 +248,7 @@ export interface Island {
    */
   port?: { x: number; y: number; guns?: { x: number; y: number }[] };
   /** M3b (D83): the ports of a map island (an island may have several); `owner` is the nation whose flag the port flies. */
-  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[]; towM?: number; quay?: { x: number; y: number } }[];
+  ports?: { name: string; owner: string; x: number; y: number; guns?: { x: number; y: number }[]; towM?: number; quay?: { x: number; y: number }; haven?: boolean; harbourR?: number }[];
   /** A river mouth a ship can sail into: the middle of its mouth and its head (written by make_islands.py). */
   inlet?: {
     x: number;

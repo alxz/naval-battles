@@ -32,13 +32,15 @@ export interface Port {
   towR?: number;
   /** M3b 3i: the sea end of the pier: a second place to lie at (the anchorage is 150-230 m off the town's pier). */
   quay?: { x: number; y: number };
+  /** M3b 3w (D86): a pirate haven: only renegades and ships under a pirate flag lie here; no shore guns; nobody is attacked in its safe water. */
+  haven?: boolean;
 }
 
 /** The ports of these islands. */
 export function portsOf(islands: readonly Island[], d: DamageParams = DAMAGE): Port[] {
   return islands.flatMap((island): Port[] => {
     if (island.ports) {
-      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}), ...(p.towM ? { towR: p.towM } : {}), ...(p.quay ? { quay: p.quay } : {}) }));
+      return island.ports.map((p) => ({ name: p.name, owner: p.owner, x: p.x, y: p.y, berths: d.port.berths, ...(p.guns ? { guns: p.guns } : {}), ...(p.towM ? { towR: p.towM } : {}), ...(p.quay ? { quay: p.quay } : {}), ...(p.haven ? { haven: true } : {}), ...(p.harbourR ? { harbourR: p.harbourR } : {}) }));
     }
     if (!island.port) return [];
     const path = island.inlet?.path;
