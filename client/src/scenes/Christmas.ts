@@ -156,7 +156,7 @@ export class Christmas {
     const hk = hull.texture.key;
     if (hk.startsWith('box-') || hull.texture.frameTotal < 3) return null;
     const sk = sails?.texture.key ?? '';
-    const key = `snow2-${hk}|${sk}`;
+    const key = `snow3-${hk}|${sk}`;
     if (this.scene.textures.exists(key)) return key;
     const hImg = hull.texture.getSourceImage() as CanvasImageSource & { width: number; height: number };
     const w = hImg.width;
@@ -178,26 +178,43 @@ export class Christmas {
     const out = tex.getContext();
     const o = out.getImageData(0, 0, w, h);
     const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && (hullPx[(y * w + x) * 4 + 3] ?? 0) > 128;
+    // 3q: the cloth mask grown by 2 px, so no flake touches a sail (the sail picture is a frame off when it billows).
+    const clothAt = (x: number, y: number): boolean => !!sailPx && x >= 0 && y >= 0 && x < w && y < h && (sailPx[(y * w + x) * 4 + 3] ?? 0) > 20;
+    const nearCloth = (x: number, y: number): boolean => {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (clothAt(x + dx, y + dy)) return true;
+      return false;
+    };
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const n = (y * w + x) * 4;
         if (!solid(x, y)) continue;
-        if (sailPx && (sailPx[n + 3] ?? 0) > 20) continue; // never on a sail
+        if (nearCloth(x, y)) continue; // never on a sail
         const r = hullPx[n] ?? 0;
         const gr = hullPx[n + 1] ?? 0;
         const b = hullPx[n + 2] ?? 0;
         const lum = (r + gr + b) / 3;
+        const redRail = r > gr * 1.6 && r > 110;
+        if (lum < 105 && !redRail) continue; // 3q: no snow on masts and yards (dark brown wood)
+        if (lum > 175) continue; // cloth-like pixels in the hull picture
         // The edge of the hull picture: some pixel within `rim` steps is empty (the rail and the top of the sides).
         let edge = false;
         for (let d = 1; d <= rim && !edge; d++) edge = !solid(x - d, y) || !solid(x + d, y) || !solid(x, y - d) || !solid(x, y + d);
         const roll = (xmasHash(x * 7919 + 13, y) % 100) / 100;
-        const spar = lum < 105 && !(r > gr * 1.6 && r > 110); // dark brown wood of masts and yards, not the red rail
-        const share = spar ? 0.1 : edge ? 0.8 : 0.1;
-        if (roll >= share) continue;
-        o.data[n] = 255;
-        o.data[n + 1] = 255;
-        o.data[n + 2] = 255;
-        o.data[n + 3] = 240;
+        if (edge) {
+          // 3q: ice along the top of the sides: pale blue, glassy, with a white fleck now and then.
+          if (roll >= 0.92) continue;
+          const fleck = roll < 0.2;
+          o.data[n] = fleck ? 245 : 178;
+          o.data[n + 1] = fleck ? 250 : 220;
+          o.data[n + 2] = 255;
+          o.data[n + 3] = 245;
+        } else {
+          if (roll >= 0.5) continue; // 3q: a deep layer of snow on the deck
+          o.data[n] = 255;
+          o.data[n + 1] = 255;
+          o.data[n + 2] = 255;
+          o.data[n + 3] = 240;
+        }
       }
     out.putImageData(o, 0, 0);
     for (const name of hull.texture.getFrameNames(false)) {

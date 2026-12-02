@@ -66,3 +66,17 @@ describe('a second working free in the same trap while running (M3b 3o)', () => 
     expect(bot.escape).toBeUndefined();
   });
 });
+
+describe('unstickHeading when the shore is closer than a hull length (M3c)', () => {
+  it('does not turn the bow into the land it is lying against', async () => {
+    const { unstickHeading, shoreDirection } = await import('./bot');
+    // land to the south (y > 20): a ship 12 m from it, bow towards it, wind from the north (so south is the fastest heading)
+    const strip: Island = { name: 'strip', points: [{ x: -3000, y: 20 }, { x: 3000, y: 20 }, { x: 3000, y: 3000 }, { x: -3000, y: 3000 }] };
+    const me = ship(1, 0, 8, Math.PI / 2);
+    const dir = shoreDirection(me, [strip])!;
+    expect(dir).not.toBeNull();
+    expect(Math.sin(dir.rad)).toBeLessThan(-0.5); // straight away from the shore: north
+    const h = unstickHeading(me, fluyt, [strip], { fromRad: -Math.PI / 2, strength: 0.8 });
+    expect(Math.sin(h)).toBeLessThan(0.3); // not into the land (south)
+  });
+});

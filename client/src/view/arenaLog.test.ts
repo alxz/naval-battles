@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from '../sim/arena';
 import { ISLANDS } from '../sim/data';
 import { pointInPolygon } from '../sim/geometry';
+import { PORTS } from '../sim/port';
 import { ArenaLog, BUILD_LABEL, clock, fingerprint, headerLines, placeText, standings } from './arenaLog';
 
 describe('arena log', () => {
@@ -140,6 +141,28 @@ describe('arena log v2', () => {
     expect(text).toMatch(/berths of Empty Barrel Land full \(3\/3\)/);
     expect(text).toMatch(/finishing attacks in safe water: 1 of 2 chances, 0 sank their enemy; waits for a berth: 1/);
     expect(text).toMatch(/worked free 1x/);
+  });
+  it('3r: PORT lines when a ship comes into / leaves a port\'s safe water, and the ports summary counts visits and the crowd', () => {
+    const w = createArenaWorld(1);
+    const log = new ArenaLog();
+    const port = PORTS[0]!;
+    const [a, b] = [w.ships[0]!, w.ships[1]!];
+    a.x = port.x + 50;
+    a.y = port.y;
+    b.x = port.x + 400;
+    b.y = port.y;
+    for (let sec = 0; sec <= 3; sec++) {
+      w.tick = sec * 30;
+      log.record(w, []);
+    }
+    a.x = port.x + 3000;
+    w.tick = 4 * 30;
+    log.record(w, []);
+    const text = log.text(w, 'today');
+    expect(text.match(/PORT: .* comes into the safe water of /g)).toHaveLength(1);
+    expect(text.match(/PORT: .* leaves the safe water of /g)).toHaveLength(1);
+    expect(text).toContain(`${port.name} 1 / `);
+    expect(text).toMatch(/ports \(visits into the safe water/);
   });
 });
 

@@ -10,10 +10,11 @@ import { HAT_KEY, makeHatTexture } from './Christmas';
 import { FLAG_COLOURS, FLAGS, NATIONS } from '../view/flags';
 import type { Nation } from '../view/flags';
 import { BAR_ICONS } from '../view/barIcons';
+import { LABEL_SLOTS } from '../view/labelSlots';
 
 /** A label over a ship (M3 step 6c: "WANTED: ..." over an offender), or null for none. */
 export type ShipLabel = { text: string; colour: string } | null;
-const MAX_LABELS = 8;
+const MAX_LABELS = LABEL_SLOTS; // 3q/3r: one slot per ship of the biggest arena
 /** The arena's sails and crew bars are this many pixels high. */
 const SMALL_BAR_PX = 2;
 

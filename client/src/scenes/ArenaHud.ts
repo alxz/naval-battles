@@ -6,6 +6,7 @@ import type { World } from '../sim/types';
 import { paint, textStyle } from './text';
 import { shipLabel } from '../view/wanted';
 import { botTag } from '../view/botTag';
+import { LABEL_SLOTS } from '../view/labelSlots';
 import { shipBar } from '../view/shipBar';
 import { panelCovers, overlaps } from '../view/hudLayout';
 import type { Rect } from '../view/hudLayout';
@@ -28,7 +29,7 @@ export interface ArenaScreen {
   botEyes: boolean; // the EYES button: BOT = what the watched bot sees, ALL = everything
 }
 
-const MAX_SHIPS = 12; // name labels (the arena has up to 10 bots since M3 step 7e)
+const MAX_SHIPS = LABEL_SLOTS; // 3r: name labels, one per ship of the biggest arena (it was 12 for 20 bots)
 
 export interface ArenaButtons {
   onNext: () => void; // follow the next ship (Space)

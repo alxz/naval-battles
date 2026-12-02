@@ -456,6 +456,9 @@ export interface BotParams {
   rangeBendDeg: number; // how much it bends its course to close or open the range
   fightSpeed: number; // m/s it aims for while fighting (it sets the sails by the wind for this)
   minSails: number; // never less sail than this (keep steering way)
+  slowShare: number; // M3c: a straight course under this share of top speed is replaced by a better angle (0 = off)
+  slowGain: number; // ... when the way made towards the goal is this many times better
+  slowOffDeg: number; // ... at most this many degrees off the goal
   tackMarginDeg: number; // a course closer than no-go + this counts as "into the wind"
   closeHauledMarginDeg: number; // when beating, sail this far outside the no-go zone
   tackCooldownSeconds: number; // at least this long on one tack

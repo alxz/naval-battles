@@ -22,6 +22,7 @@ import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWa
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
 import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, WORLD } from './data';
+import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
 import { touchesLand } from './land';
 import { clamp } from './math';
@@ -143,6 +144,8 @@ export function sailsForSpeed(ship: ShipState, params: ShipParams, wind: WindNow
 export function steerWithTacks(goalRad: number, params: ShipParams, wind: WindNow, bot: Pick<BotState, 'tack' | 'tackSeconds'>, p: BotParams): number {
   const noGo = polarOf(params)?.noGoDeg ?? 0;
   if (twaDeg(goalRad, wind.fromRad) >= noGo + p.tackMarginDeg) {
+    const slow = slowCourseHeading(goalRad, params, wind, bot, p);
+    if (slow !== null) return slow;
     bot.tack = 0;
     return goalRad;
   }
@@ -156,6 +159,46 @@ export function steerWithTacks(goalRad: number, params: ShipParams, wind: WindNo
     bot.tackSeconds = 0;
   }
   return closeHauled(params, wind, bot.tack, p);
+}
+
+/**
+ * M3c (your log 2 Dec: ships crawl along a course that is poor for the wind): when the straight course to the goal gives less
+ * than `slowShare` of the top speed, a course up to `slowOffDeg` to one side is taken if the way it makes towards the goal
+ * (speed x cosine of the angle off the goal) is `slowGain` times better. It keeps the side for `tackCooldownSeconds`.
+ * Null when the straight course is good enough (or nothing is better).
+ */
+export function slowCourseHeading(goalRad: number, params: ShipParams, wind: WindNow, bot: Pick<BotState, 'tack' | 'tackSeconds'>, p: BotParams): number | null {
+  const polar = polarOf(params);
+  if (!polar || p.slowShare <= 0) return null;
+  const share = (h: number): number => polarShare(polar, twaDeg(h, wind.fromRad));
+  const direct = share(goalRad);
+  if (direct >= p.slowShare) return null;
+  let bestSide: 1 | -1 = 1;
+  let bestOff = 0;
+  let bestWay = direct * p.slowGain;
+  for (const side of [1, -1] as const) {
+    for (let off = 10; off <= p.slowOffDeg; off += 5) {
+      const h = normalizeAngle(goalRad + side * degToRad(off));
+      if (twaDeg(h, wind.fromRad) < polar.noGoDeg + p.tackMarginDeg) continue;
+      const way = share(h) * Math.cos(degToRad(off));
+      if (way > bestWay) {
+        bestWay = way;
+        bestSide = side;
+        bestOff = off;
+      }
+    }
+  }
+  if (bestOff === 0) return null;
+  if (bot.tack !== 0 && bot.tack !== bestSide && bot.tackSeconds < p.tackCooldownSeconds) {
+    // hold the side it is on: the same angle on that side, if that is still sailable
+    const h = normalizeAngle(goalRad + bot.tack * degToRad(bestOff));
+    if (twaDeg(h, wind.fromRad) >= polar.noGoDeg + p.tackMarginDeg) return h;
+  }
+  if (bot.tack !== bestSide) {
+    bot.tack = bestSide;
+    bot.tackSeconds = 0;
+  }
+  return normalizeAngle(goalRad + bestSide * degToRad(bestOff));
 }
 
 /** The close-hauled heading on this tack (+1: clockwise of the wind, -1: anticlockwise). */
@@ -341,21 +384,40 @@ export function landAhead(ship: ShipState, params: ShipParams, islands: readonly
 export function unstickHeading(ship: ShipState, params: ShipParams, islands: readonly Island[], wind: WindNow, triedRad?: number): number {
   let best = normalizeAngle(ship.headingRad + Math.PI);
   let bestScore = -Infinity;
+  // M3c (your log 2 Dec: a fluyt lay 146 times aground in a strip 12 m wide between two shores): when the shore is so close that
+  // the "fat" test finds land on every heading, the fastest heading was taken, often straight into the land. Now a heading
+  // that only the bare hull can sail (slim test) counts, and a heading away from the shore is worth more than one along it.
+  const off = shoreDirection(ship, islands);
   for (let k = 0; k < 16; k++) {
     const h = normalizeAngle((k / 16) * 2 * Math.PI);
     const speed = targetSpeed({ ...ship, headingRad: h, sailLevel: 1 }, params, wind);
     // Open water for 80 m is best; in a small harbour, 30 m will do (M3 step 6c).
-    const open = !landAhead(ship, params, islands, h, 80) ? 100 : !landAhead(ship, params, islands, h, 30) ? 50 : 0;
+    let open = !landAhead(ship, params, islands, h, 80) ? 100 : !landAhead(ship, params, islands, h, 30) ? 50 : 0;
+    if (open === 0 && !landAhead(ship, params, islands, h, 40, 0)) open = 30;
     const drives = speed >= UNSTICK_DRIVE_SHARE * params.maxSpeed;
     const turnAway = Math.abs(normalizeAngle(h - ship.headingRad)) / Math.PI; // 0..1
     const repeat = triedRad !== undefined && Math.abs(normalizeAngle(h - triedRad)) < degToRad(30) ? 60 : 0;
-    const score = (drives ? open : open * 0.2) + speed + turnAway - repeat;
+    const fromShore = off === null ? 0 : 40 * Math.cos(normalizeAngle(h - off.rad)); // -40 (into the shore) .. 40 (straight off it)
+    const score = (drives ? open : open * 0.2) + speed + turnAway - repeat + fromShore;
     if (score > bestScore) {
       bestScore = score;
       best = h;
     }
   }
   return best;
+}
+
+/** M3c: the direction straight away from the nearest shore when the ship is close to it (within a hull length), else null. */
+export function shoreDirection(ship: ShipState, islands: readonly Island[]): { rad: number; room: number } | null {
+  if (islands.length === 0) return null;
+  const g = waterGridFor(islands);
+  const room = landClearM(g, ship.x, ship.y);
+  if (room > 70) return null;
+  const d = SHORE_GRADIENT_STEP_M;
+  const gx = landClearM(g, ship.x + d, ship.y) - landClearM(g, ship.x - d, ship.y);
+  const gy = landClearM(g, ship.x, ship.y + d) - landClearM(g, ship.x, ship.y - d);
+  if (Math.hypot(gx, gy) < 1e-6) return null;
+  return { rad: Math.atan2(gy, gx), room };
 }
 
 /** A heading is worth sailing out on only if it gives at least this share of the ship's top speed. */

@@ -14,9 +14,9 @@
   "fineCellM": 10,
   "seed": 1650,
   "active": {
-    "name": "Windward Passage and Cuba",
+    "name": "Cuba, Windward Passage and the Caymans",
     "px": [
-      430,
+      620,
       280,
       1500,
       690
@@ -252,6 +252,78 @@
           532
         ]
       ]
+    },
+    {
+      "name": "Isla de la Juventud",
+      "ellipsePx": [
+        715,
+        478,
+        30,
+        13
+      ]
+    },
+    {
+      "name": "Canarreos 1",
+      "ellipsePx": [
+        765,
+        490,
+        6,
+        3
+      ]
+    },
+    {
+      "name": "Canarreos 2",
+      "ellipsePx": [
+        790,
+        498,
+        5,
+        3
+      ]
+    },
+    {
+      "name": "Canarreos 3",
+      "ellipsePx": [
+        814,
+        506,
+        7,
+        3
+      ]
+    },
+    {
+      "name": "Canarreos 4",
+      "ellipsePx": [
+        842,
+        512,
+        5,
+        3
+      ]
+    },
+    {
+      "name": "Grand Cayman",
+      "ellipsePx": [
+        700,
+        598,
+        18,
+        5
+      ]
+    },
+    {
+      "name": "Cayman Brac",
+      "ellipsePx": [
+        775,
+        552,
+        8,
+        3
+      ]
+    },
+    {
+      "name": "Little Cayman",
+      "ellipsePx": [
+        748,
+        558,
+        6,
+        3
+      ]
     }
   ],
   "cutWater": [
@@ -286,15 +358,6 @@
           1042,
           550
         ]
-      ]
-    },
-    {
-      "name": "Guantanamo bay",
-      "ellipsePx": [
-        938,
-        483,
-        15,
-        11
       ]
     },
     {
@@ -367,10 +430,64 @@
       "name": "Havana harbour",
       "cut": true,
       "ellipsePx": [
-        562,
-        340,
-        13,
-        9
+        790,
+        383,
+        14,
+        13
+      ]
+    },
+    {
+      "name": "Havana strait",
+      "cut": true,
+      "polyPx": [
+        [
+          784,
+          352
+        ],
+        [
+          795,
+          352
+        ],
+        [
+          795,
+          373
+        ],
+        [
+          784,
+          373
+        ]
+      ]
+    },
+    {
+      "name": "Santiago bay",
+      "cut": true,
+      "ellipsePx": [
+        938,
+        476,
+        14,
+        11
+      ]
+    },
+    {
+      "name": "Santiago strait",
+      "cut": true,
+      "polyPx": [
+        [
+          932,
+          481
+        ],
+        [
+          944,
+          481
+        ],
+        [
+          944,
+          502
+        ],
+        [
+          932,
+          502
+        ]
       ]
     }
   ],
@@ -456,24 +573,52 @@
       "name": "Havana",
       "owner": "spain",
       "px": [
-        566,
-        334
+        790,
+        383
       ],
       "town": "large",
       "anchorClearM": 90,
       "towM": 330,
-      "gunRingM": 240
+      "gunRingM": 240,
+      "gunsPx": [
+        [
+          779,
+          360
+        ],
+        [
+          801,
+          367
+        ],
+        [
+          772,
+          383
+        ]
+      ]
     },
     {
       "name": "Santiago",
       "owner": "spain",
       "px": [
         938,
-        484
+        476
       ],
       "town": "medium",
       "anchorClearM": 90,
-      "towM": 330
+      "towM": 330,
+      "gunsPx": [
+        [
+          926,
+          487
+        ],
+        [
+          950,
+          490
+        ],
+        [
+          923,
+          476
+        ]
+      ]
     },
     {
       "name": "Tortuga",
@@ -542,8 +687,8 @@
     {
       "name": "Cuba",
       "px": [
-        950,
-        490
+        790,
+        395
       ]
     },
     {
@@ -657,6 +802,27 @@
         882,
         594
       ]
+    },
+    {
+      "name": "Isla de la Juventud",
+      "px": [
+        715,
+        478
+      ]
+    },
+    {
+      "name": "Grand Cayman",
+      "px": [
+        700,
+        598
+      ]
+    },
+    {
+      "name": "Cayman Brac",
+      "px": [
+        775,
+        552
+      ]
     }
   ],
   "export": {
@@ -729,6 +895,20 @@
       "name": "Puerto Rico south",
       "island": "Puerto Rico",
       "side": "s"
+    }
+  ],
+  "compress": [
+    {
+      "name": "Cuba",
+      "cutPx": [
+        610,
+        800
+      ],
+      "rowsPx": [
+        280,
+        475
+      ],
+      "shiftYPx": 30
     }
   ]
 }

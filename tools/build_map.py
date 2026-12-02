@@ -586,12 +586,19 @@ def make_tower(q, land, wx0, wy0, cell, size, fort):
         return None
     g = q["guns"][idx]
     dx, dy = g["x"] - q["x"], g["y"] - q["y"]
-    n = math.hypot(dx, dy) or 1.0
-    tx, ty = g["x"] + dx / n * 16, g["y"] + dy / n * 16
-    r, c = int((ty - wy0) / cell), int((tx - wx0) / cell)
-    if not (0 <= r < land.shape[0] and 0 <= c < land.shape[1] and land[r, c]):
-        return None
-    if fort and abs(tx - fort["x"]) < fort["half"] + 12 and abs(ty - fort["y"]) < fort["half"] + 12:
+    base = math.atan2(dy, dx)
+    # M3c: guns set by hand sit on the points of a harbour mouth, where "away from the anchorage" is the sea: try the other
+    # directions round the gun, the first spot that is land (and not in the fort) takes the tower.
+    for off in (0, 45, -45, 90, -90, 135, -135, 180):
+        a = base + math.radians(off)
+        tx, ty = g["x"] + math.cos(a) * 16, g["y"] + math.sin(a) * 16
+        r, c = int((ty - wy0) / cell), int((tx - wx0) / cell)
+        if not (0 <= r < land.shape[0] and 0 <= c < land.shape[1] and land[r, c]):
+            continue
+        if fort and abs(tx - fort["x"]) < fort["half"] + 12 and abs(ty - fort["y"]) < fort["half"] + 12:
+            continue
+        break
+    else:
         return None
     return {"x": round(tx), "y": round(ty)}
 
@@ -696,6 +703,12 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
                 ang = math.atan2(r - ar, c - ac)
                 if all(abs(math.atan2(math.sin(ang - g[2]), math.cos(ang - g[2]))) > spread for g in guns):
                     guns.append((wx0 + (c + 0.5) * cell, wy0 + (r + 0.5) * cell, ang))
+        gp = next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("gunsPx")
+        if gp:  # M3c: guns set by hand (on the points of a harbour's mouth), each aimed away from the anchorage
+            guns = []
+            for gx, gy in gp:
+                wx_, wy_ = (gx - ox) * mpp, (gy - oy) * mpp
+                guns.append((wx_, wy_, math.atan2(wy_ - (wy0 + (ar + 0.5) * cell), wx_ - (wx0 + (ac + 0.5) * cell))))
         # the island the port belongs to: the nearest polygon vertex
         best, nearest_island = 1e18, None
         for o in out:
@@ -778,6 +791,15 @@ def main() -> None:
     h0, w0 = land0.shape
     yy, xx = np.mgrid[0:h0, 0:w0]
     same = lambda x, y: (x, y)  # noqa: E731
+    for cp in cfg.get("compress", []):  # M3c: a long island is made shorter: a band of columns is cut out and the west part slides east
+        cx0, cx1 = cp["cutPx"]
+        cy0, cy1 = cp["rowsPx"]
+        shift_y = cp.get("shiftYPx", 0)
+        west = np.zeros_like(land0)
+        west[cy0:cy1, :cx0] = land0[cy0:cy1, :cx0]
+        land0[cy0:cy1, :cx1] = False
+        land0 |= np.roll(np.roll(west, shift_y, 0), cx1 - cx0, 1)
+        print(f"  compress {cp['name']}: cut {cx1 - cx0} px ({(cx1 - cx0) * mpp / 1000:.1f} km), west part slides {cx1 - cx0} px east, {shift_y} px south")
     for mv in cfg.get("moveLand", []):  # the game bends geography: islands moved closer
         x, y = mv["atPx"]
         part = flood(land0, (y, x))
