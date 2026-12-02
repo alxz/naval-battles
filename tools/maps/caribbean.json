@@ -1,712 +1,734 @@
 {
- "note": "Input of tools/build_map.py. Pixels are pixels of caribbean-mask.png (the developer's mock-up, 2000 x 1300). M3b, D48, D83. Geography is bent for the game: islands moved closer, small islands added.",
- "mask": "caribbean-mask.png",
- "landColour": [
-  194,
-  168,
-  120
- ],
- "metresPerPixel": 20,
- "originPx": [
-  1120,
-  510
- ],
- "fineCellM": 10,
- "seed": 1650,
- "active": {
-  "name": "Windward Passage",
-  "px": [
-   740,
-   330,
-   1500,
-   690
+  "note": "Input of tools/build_map.py. Pixels are pixels of caribbean-mask.png (the developer's mock-up, 2000 x 1300). M3b, D48, D83. Geography is bent for the game: islands moved closer, small islands added.",
+  "mask": "caribbean-mask.png",
+  "landColour": [
+    194,
+    168,
+    120
   ],
-  "stormBandM": 400
- },
- "pictureMarginM": 1200,
- "coast": {
-  "capeM": 110,
-  "bayM": 45,
-  "raggedShare": 0.14
- },
- "moveLand": [
-  {
-   "name": "Puerto Rico",
-   "atPx": [
-    1450,
-    565
-   ],
-   "byPx": [
-    -40,
-    0
-   ]
-  },
-  {
-   "name": "Virgin islet",
-   "atPx": [
-    1530,
-    560
-   ],
-   "byPx": [
-    -60,
-    40
-   ]
-  },
-  {
-   "name": "Acklins",
-   "atPx": [
-    955,
-    335
-   ],
-   "byPx": [
-    40,
-    48
-   ]
-  },
-  {
-   "name": "Jamaica",
-   "atPx": [
-    840,
-    575
-   ],
-   "byPx": [
-    0,
-    0
-   ],
-   "scale": 1.225
-  }
- ],
- "addLand": [
-  {
-   "name": "Tortuga",
-   "ellipsePx": [
-    1122,
-    475,
-    30,
-    6
-   ]
-  },
-  {
-   "name": "Little Inagua",
-   "ellipsePx": [
-    1168,
-    402,
-    9,
-    5
-   ]
-  },
-  {
-   "name": "Caicos",
-   "ellipsePx": [
-    1232,
-    438,
-    22,
-    6
-   ]
-  },
-  {
-   "name": "Turks",
-   "ellipsePx": [
-    1278,
-    428,
-    9,
-    5
-   ]
-  },
-  {
-   "name": "Hispaniola north claw",
-   "polyPx": [
-    [
-     1082,
-     505
+  "metresPerPixel": 20,
+  "originPx": [
+    1120,
+    510
+  ],
+  "fineCellM": 10,
+  "seed": 1650,
+  "active": {
+    "name": "Windward Passage and Cuba",
+    "px": [
+      430,
+      280,
+      1500,
+      690
     ],
-    [
-     1112,
-     500
-    ],
-    [
-     1118,
-     528
-    ],
-    [
-     1062,
-     526
-    ],
-    [
-     1036,
-     518
-    ]
-   ]
+    "stormBandM": 400
   },
-  {
-   "name": "Hispaniola south claw",
-   "polyPx": [
-    [
-     1150,
-     560
-    ],
-    [
-     1140,
-     566
-    ],
-    [
-     1100,
-     566
-    ],
-    [
-     1060,
-     568
-    ],
-    [
-     1010,
-     580
-    ],
-    [
-     1006,
-     590
-    ],
-    [
-     1060,
-     596
-    ],
-    [
-     1140,
-     594
-    ],
-    [
-     1175,
-     575
-    ]
-   ]
+  "pictureMarginM": 1200,
+  "coast": {
+    "capeM": 110,
+    "bayM": 45,
+    "raggedShare": 0.14
   },
-  {
-   "name": "Navassa",
-   "ellipsePx": [
-    985,
-    572,
-    5,
-    4
-   ]
+  "moveLand": [
+    {
+      "name": "Puerto Rico",
+      "atPx": [
+        1450,
+        565
+      ],
+      "byPx": [
+        -40,
+        0
+      ]
+    },
+    {
+      "name": "Virgin islet",
+      "atPx": [
+        1530,
+        560
+      ],
+      "byPx": [
+        -60,
+        40
+      ]
+    },
+    {
+      "name": "Acklins",
+      "atPx": [
+        955,
+        335
+      ],
+      "byPx": [
+        40,
+        48
+      ]
+    },
+    {
+      "name": "Jamaica",
+      "atPx": [
+        840,
+        575
+      ],
+      "byPx": [
+        0,
+        0
+      ],
+      "scale": 1.225
+    }
+  ],
+  "addLand": [
+    {
+      "name": "Tortuga",
+      "ellipsePx": [
+        1122,
+        475,
+        30,
+        6
+      ]
+    },
+    {
+      "name": "Little Inagua",
+      "ellipsePx": [
+        1168,
+        402,
+        9,
+        5
+      ]
+    },
+    {
+      "name": "Caicos",
+      "ellipsePx": [
+        1232,
+        438,
+        22,
+        6
+      ]
+    },
+    {
+      "name": "Turks",
+      "ellipsePx": [
+        1278,
+        428,
+        9,
+        5
+      ]
+    },
+    {
+      "name": "Hispaniola north claw",
+      "polyPx": [
+        [
+          1082,
+          505
+        ],
+        [
+          1112,
+          500
+        ],
+        [
+          1118,
+          528
+        ],
+        [
+          1062,
+          526
+        ],
+        [
+          1036,
+          518
+        ]
+      ]
+    },
+    {
+      "name": "Hispaniola south claw",
+      "polyPx": [
+        [
+          1150,
+          560
+        ],
+        [
+          1140,
+          566
+        ],
+        [
+          1100,
+          566
+        ],
+        [
+          1060,
+          568
+        ],
+        [
+          1010,
+          580
+        ],
+        [
+          1006,
+          590
+        ],
+        [
+          1060,
+          596
+        ],
+        [
+          1140,
+          594
+        ],
+        [
+          1175,
+          575
+        ]
+      ]
+    },
+    {
+      "name": "Navassa",
+      "ellipsePx": [
+        985,
+        572,
+        5,
+        4
+      ]
+    },
+    {
+      "name": "Ile-a-Vache",
+      "ellipsePx": [
+        1112,
+        611,
+        10,
+        4
+      ]
+    },
+    {
+      "name": "Beata",
+      "ellipsePx": [
+        1236,
+        612,
+        7,
+        4
+      ]
+    },
+    {
+      "name": "Mona",
+      "ellipsePx": [
+        1361,
+        604,
+        5,
+        3
+      ]
+    },
+    {
+      "name": "Saona",
+      "ellipsePx": [
+        1332,
+        606,
+        6,
+        3
+      ]
+    },
+    {
+      "name": "Samana peninsula",
+      "polyPx": [
+        [
+          1318,
+          514
+        ],
+        [
+          1356,
+          507
+        ],
+        [
+          1380,
+          510
+        ],
+        [
+          1384,
+          524
+        ],
+        [
+          1352,
+          532
+        ],
+        [
+          1324,
+          532
+        ]
+      ]
+    }
+  ],
+  "cutWater": [
+    {
+      "name": "Gulf of Gonave",
+      "polyPx": [
+        [
+          1056,
+          530
+        ],
+        [
+          1100,
+          528
+        ],
+        [
+          1134,
+          538
+        ],
+        [
+          1140,
+          550
+        ],
+        [
+          1112,
+          558
+        ],
+        [
+          1060,
+          562
+        ],
+        [
+          1042,
+          550
+        ]
+      ]
+    },
+    {
+      "name": "Guantanamo bay",
+      "ellipsePx": [
+        938,
+        483,
+        15,
+        11
+      ]
+    },
+    {
+      "name": "Cap-Haitien bay",
+      "ellipsePx": [
+        1236,
+        493,
+        12,
+        9
+      ]
+    }
+  ],
+  "detail": [
+    {
+      "name": "Santo Domingo harbour",
+      "cut": true,
+      "ellipsePx": [
+        1274,
+        589,
+        14,
+        9
+      ]
+    },
+    {
+      "name": "San Juan harbour",
+      "cut": true,
+      "ellipsePx": [
+        1405,
+        586,
+        13,
+        8
+      ]
+    },
+    {
+      "name": "Kingston harbour",
+      "cut": true,
+      "ellipsePx": [
+        868,
+        585,
+        19,
+        9
+      ]
+    },
+    {
+      "name": "Palisadoes",
+      "polyPx": [
+        [
+          858,
+          597
+        ],
+        [
+          895,
+          587
+        ],
+        [
+          904,
+          590
+        ],
+        [
+          904,
+          592
+        ],
+        [
+          860,
+          601
+        ]
+      ]
+    },
+    {
+      "name": "Havana harbour",
+      "cut": true,
+      "ellipsePx": [
+        562,
+        340,
+        13,
+        9
+      ]
+    }
+  ],
+  "reefs": [
+    {
+      "name": "Pedro Bank",
+      "ellipsePx": [
+        830,
+        640,
+        55,
+        14
+      ],
+      "rocks": 30,
+      "rockM": [
+        25,
+        70
+      ],
+      "minGapM": 200
+    },
+    {
+      "name": "Morant Cays",
+      "ellipsePx": [
+        915,
+        625,
+        12,
+        6
+      ],
+      "rocks": 8,
+      "rockM": [
+        20,
+        45
+      ],
+      "minGapM": 200
+    },
+    {
+      "name": "Beata Bank",
+      "ellipsePx": [
+        1275,
+        645,
+        30,
+        10
+      ],
+      "rocks": 16,
+      "rockM": [
+        20,
+        55
+      ],
+      "minGapM": 200
+    },
+    {
+      "name": "Silver Bank",
+      "ellipsePx": [
+        1345,
+        455,
+        25,
+        9
+      ],
+      "rocks": 14,
+      "rockM": [
+        20,
+        55
+      ],
+      "minGapM": 200
+    }
+  ],
+  "ports": [
+    {
+      "name": "Port Royal",
+      "owner": "england",
+      "px": [
+        867,
+        588
+      ],
+      "town": "large",
+      "anchorClearM": 90,
+      "towM": 330,
+      "townPx": [
+        862,
+        594
+      ]
+    },
+    {
+      "name": "Havana",
+      "owner": "spain",
+      "px": [
+        566,
+        334
+      ],
+      "town": "large",
+      "anchorClearM": 90,
+      "towM": 330,
+      "gunRingM": 240
+    },
+    {
+      "name": "Santiago",
+      "owner": "spain",
+      "px": [
+        938,
+        484
+      ],
+      "town": "medium",
+      "anchorClearM": 90,
+      "towM": 330
+    },
+    {
+      "name": "Tortuga",
+      "owner": "france",
+      "px": [
+        1122,
+        488
+      ],
+      "town": "small"
+    },
+    {
+      "name": "Leogane",
+      "owner": "france",
+      "px": [
+        1128,
+        553
+      ],
+      "town": "medium",
+      "towM": 330
+    },
+    {
+      "name": "Santo Domingo",
+      "owner": "spain",
+      "px": [
+        1274,
+        586
+      ],
+      "town": "large",
+      "gunRingM": 240
+    },
+    {
+      "name": "San Juan",
+      "owner": "spain",
+      "px": [
+        1405,
+        590
+      ],
+      "town": "large",
+      "gunRingM": 240
+    }
+  ],
+  "port": {
+    "anchorClearM": 180,
+    "safeWaterM": 255,
+    "openClearM": 40
   },
-  {
-   "name": "Ile-a-Vache",
-   "ellipsePx": [
-    1112,
-    611,
-    10,
-    4
-   ]
+  "afterCut": [
+    {
+      "name": "Gonave",
+      "ellipsePx": [
+        1085,
+        545,
+        14,
+        4
+      ]
+    }
+  ],
+  "names": [
+    {
+      "name": "Hispaniola",
+      "px": [
+        1190,
+        540
+      ]
+    },
+    {
+      "name": "Cuba",
+      "px": [
+        950,
+        490
+      ]
+    },
+    {
+      "name": "Jamaica",
+      "px": [
+        840,
+        575
+      ]
+    },
+    {
+      "name": "Puerto Rico",
+      "px": [
+        1450,
+        565
+      ]
+    },
+    {
+      "name": "Tortuga",
+      "px": [
+        1122,
+        482
+      ]
+    },
+    {
+      "name": "Little Inagua",
+      "px": [
+        1168,
+        402
+      ]
+    },
+    {
+      "name": "Caicos",
+      "px": [
+        1232,
+        438
+      ]
+    },
+    {
+      "name": "Turks",
+      "px": [
+        1278,
+        428
+      ]
+    },
+    {
+      "name": "Navassa",
+      "px": [
+        985,
+        572
+      ]
+    },
+    {
+      "name": "Ile-a-Vache",
+      "px": [
+        1112,
+        611
+      ]
+    },
+    {
+      "name": "Beata",
+      "px": [
+        1236,
+        612
+      ]
+    },
+    {
+      "name": "Mona",
+      "px": [
+        1361,
+        604
+      ]
+    },
+    {
+      "name": "Saona",
+      "px": [
+        1332,
+        606
+      ]
+    },
+    {
+      "name": "Gonave",
+      "px": [
+        1085,
+        545
+      ]
+    },
+    {
+      "name": "Acklins",
+      "px": [
+        995,
+        384
+      ]
+    },
+    {
+      "name": "Great Inagua",
+      "px": [
+        1095,
+        410
+      ]
+    },
+    {
+      "name": "Vieques",
+      "px": [
+        1476,
+        600
+      ]
+    },
+    {
+      "name": "Palisadoes",
+      "px": [
+        882,
+        594
+      ]
+    }
+  ],
+  "export": {
+    "simplifyM": 3,
+    "start": {
+      "x": -1000,
+      "y": -500
+    },
+    "smoothPasses": 2,
+    "bandGapM": 260,
+    "closeCovesM": 80
   },
-  {
-   "name": "Beata",
-   "ellipsePx": [
-    1236,
-    612,
-    7,
-    4
-   ]
-  },
-  {
-   "name": "Mona",
-   "ellipsePx": [
-    1361,
-    604,
-    5,
-    3
-   ]
-  },
-  {
-   "name": "Saona",
-   "ellipsePx": [
-    1332,
-    606,
-    6,
-    3
-   ]
-  },
-  {
-   "name": "Samana peninsula",
-   "polyPx": [
-    [
-     1318,
-     514
-    ],
-    [
-     1356,
-     507
-    ],
-    [
-     1380,
-     510
-    ],
-    [
-     1384,
-     524
-    ],
-    [
-     1352,
-     532
-    ],
-    [
-     1324,
-     532
-    ]
-   ]
-  }
- ],
- "cutWater": [
-  {
-   "name": "Gulf of Gonave",
-   "polyPx": [
-    [
-     1056,
-     530
-    ],
-    [
-     1100,
-     528
-    ],
-    [
-     1134,
-     538
-    ],
-    [
-     1140,
-     550
-    ],
-    [
-     1112,
-     558
-    ],
-    [
-     1060,
-     562
-    ],
-    [
-     1042,
-     550
-    ]
-   ]
-  },
-  {
-   "name": "Guantanamo bay",
-   "ellipsePx": [
-    938,
-    483,
-    15,
-    11
-   ]
-  },
-  {
-   "name": "Cap-Haitien bay",
-   "ellipsePx": [
-    1236,
-    493,
-    12,
-    9
-   ]
-  }
- ],
- "detail": [
-  {
-   "name": "Santo Domingo harbour",
-   "cut": true,
-   "ellipsePx": [
-    1274,
-    589,
-    14,
-    9
-   ]
-  },
-  {
-   "name": "San Juan harbour",
-   "cut": true,
-   "ellipsePx": [
-    1405,
-    586,
-    13,
-    8
-   ]
-  },
-  {
-   "name": "Kingston harbour",
-   "cut": true,
-   "ellipsePx": [
-    868,
-    585,
-    19,
-    9
-   ]
-  },
-  {
-   "name": "Palisadoes",
-   "polyPx": [
-    [
-     858,
-     597
-    ],
-    [
-     895,
-     587
-    ],
-    [
-     904,
-     590
-    ],
-    [
-     904,
-     592
-    ],
-    [
-     860,
-     601
-    ]
-   ]
-  }
- ],
- "reefs": [
-  {
-   "name": "Pedro Bank",
-   "ellipsePx": [
-    830,
-    640,
-    55,
-    14
-   ],
-   "rocks": 30,
-   "rockM": [
-    25,
-    70
-   ],
-   "minGapM": 200
-  },
-  {
-   "name": "Morant Cays",
-   "ellipsePx": [
-    915,
-    625,
-    12,
-    6
-   ],
-   "rocks": 8,
-   "rockM": [
-    20,
-    45
-   ],
-   "minGapM": 200
-  },
-  {
-   "name": "Beata Bank",
-   "ellipsePx": [
-    1275,
-    645,
-    30,
-    10
-   ],
-   "rocks": 16,
-   "rockM": [
-    20,
-    55
-   ],
-   "minGapM": 200
-  },
-  {
-   "name": "Silver Bank",
-   "ellipsePx": [
-    1345,
-    455,
-    25,
-    9
-   ],
-   "rocks": 14,
-   "rockM": [
-    20,
-    55
-   ],
-   "minGapM": 200
-  }
- ],
- "ports": [
-  {
-   "name": "Port Royal",
-   "owner": "england",
-   "px": [
-    867,
-    588
-   ],
-   "town": "large",
-   "anchorClearM": 90,
-   "towM": 330,
-   "townPx": [
-    862,
-    594
-   ]
-  },
-  {
-   "name": "Santiago",
-   "owner": "spain",
-   "px": [
-    938,
-    484
-   ],
-   "town": "medium",
-   "anchorClearM": 90,
-   "towM": 330
-  },
-  {
-   "name": "Tortuga",
-   "owner": "france",
-   "px": [
-    1122,
-    488
-   ],
-   "town": "small"
-  },
-  {
-   "name": "Leogane",
-   "owner": "france",
-   "px": [
-    1128,
-    553
-   ],
-   "town": "medium",
-   "towM": 330
-  },
-  {
-   "name": "Santo Domingo",
-   "owner": "spain",
-   "px": [
-    1274,
-    586
-   ],
-   "town": "large",
-   "gunRingM": 240
-  },
-  {
-   "name": "San Juan",
-   "owner": "spain",
-   "px": [
-    1405,
-    590
-   ],
-   "town": "large",
-   "gunRingM": 240
-  }
- ],
- "port": {
-  "anchorClearM": 180,
-  "safeWaterM": 255,
-  "openClearM": 40
- },
- "afterCut": [
-  {
-   "name": "Gonave",
-   "ellipsePx": [
-    1085,
-    545,
-    14,
-    4
-   ]
-  }
- ],
- "names": [
-  {
-   "name": "Hispaniola",
-   "px": [
-    1190,
-    540
-   ]
-  },
-  {
-   "name": "Cuba",
-   "px": [
-    950,
-    490
-   ]
-  },
-  {
-   "name": "Jamaica",
-   "px": [
-    840,
-    575
-   ]
-  },
-  {
-   "name": "Puerto Rico",
-   "px": [
-    1450,
-    565
-   ]
-  },
-  {
-   "name": "Tortuga",
-   "px": [
-    1122,
-    482
-   ]
-  },
-  {
-   "name": "Little Inagua",
-   "px": [
-    1168,
-    402
-   ]
-  },
-  {
-   "name": "Caicos",
-   "px": [
-    1232,
-    438
-   ]
-  },
-  {
-   "name": "Turks",
-   "px": [
-    1278,
-    428
-   ]
-  },
-  {
-   "name": "Navassa",
-   "px": [
-    985,
-    572
-   ]
-  },
-  {
-   "name": "Ile-a-Vache",
-   "px": [
-    1112,
-    611
-   ]
-  },
-  {
-   "name": "Beata",
-   "px": [
-    1236,
-    612
-   ]
-  },
-  {
-   "name": "Mona",
-   "px": [
-    1361,
-    604
-   ]
-  },
-  {
-   "name": "Saona",
-   "px": [
-    1332,
-    606
-   ]
-  },
-  {
-   "name": "Gonave",
-   "px": [
-    1085,
-    545
-   ]
-  },
-  {
-   "name": "Acklins",
-   "px": [
-    995,
-    384
-   ]
-  },
-  {
-   "name": "Great Inagua",
-   "px": [
-    1095,
-    410
-   ]
-  },
-  {
-   "name": "Vieques",
-   "px": [
-    1476,
-    600
-   ]
-  },
-  {
-   "name": "Palisadoes",
-   "px": [
-    882,
-    594
-   ]
-  }
- ],
- "export": {
-  "simplifyM": 3,
-  "start": {
-   "x": -1000,
-   "y": -500
-  },
-  "smoothPasses": 2,
-  "bandGapM": 260,
-  "closeCovesM": 80
- },
- "villages": [
-  {
-   "name": "Gonave south",
-   "island": "Gonave",
-   "side": "s"
-  },
-  {
-   "name": "Gonave north",
-   "island": "Gonave",
-   "side": "n"
-  },
-  {
-   "name": "Great Inagua south",
-   "island": "Great Inagua",
-   "side": "s"
-  },
-  {
-   "name": "Acklins north",
-   "island": "Acklins",
-   "side": "n"
-  },
-  {
-   "name": "Caicos south",
-   "island": "Caicos",
-   "side": "s"
-  },
-  {
-   "name": "Ile-a-Vache north",
-   "island": "Ile-a-Vache",
-   "side": "n"
-  },
-  {
-   "name": "Beata north",
-   "island": "Beata",
-   "side": "n"
-  },
-  {
-   "name": "Vieques south",
-   "island": "Vieques",
-   "side": "s"
-  },
-  {
-   "name": "Jamaica north",
-   "island": "Jamaica",
-   "side": "n"
-  },
-  {
-   "name": "Cuba south",
-   "island": "Cuba",
-   "side": "s"
-  },
-  {
-   "name": "Hispaniola south",
-   "island": "Hispaniola",
-   "side": "s"
-  },
-  {
-   "name": "Puerto Rico south",
-   "island": "Puerto Rico",
-   "side": "s"
-  }
- ]
+  "villages": [
+    {
+      "name": "Gonave south",
+      "island": "Gonave",
+      "side": "s"
+    },
+    {
+      "name": "Gonave north",
+      "island": "Gonave",
+      "side": "n"
+    },
+    {
+      "name": "Great Inagua south",
+      "island": "Great Inagua",
+      "side": "s"
+    },
+    {
+      "name": "Acklins north",
+      "island": "Acklins",
+      "side": "n"
+    },
+    {
+      "name": "Caicos south",
+      "island": "Caicos",
+      "side": "s"
+    },
+    {
+      "name": "Ile-a-Vache north",
+      "island": "Ile-a-Vache",
+      "side": "n"
+    },
+    {
+      "name": "Beata north",
+      "island": "Beata",
+      "side": "n"
+    },
+    {
+      "name": "Vieques south",
+      "island": "Vieques",
+      "side": "s"
+    },
+    {
+      "name": "Jamaica north",
+      "island": "Jamaica",
+      "side": "n"
+    },
+    {
+      "name": "Cuba south",
+      "island": "Cuba",
+      "side": "s"
+    },
+    {
+      "name": "Hispaniola south",
+      "island": "Hispaniola",
+      "side": "s"
+    },
+    {
+      "name": "Puerto Rico south",
+      "island": "Puerto Rico",
+      "side": "s"
+    }
+  ]
 }

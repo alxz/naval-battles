@@ -22,13 +22,14 @@ describe('the Caribbean map data', () => {
   const land = mapLand();
   const b = mapJson.bounds;
 
-  it('has the 6 ports of D83 with their owners', () => {
+  it('has the 7 ports (D83 + Havana) with their owners', () => {
     const ports = portsOf(land);
-    expect(ports.map((p) => p.name).sort()).toEqual(['Leogane', 'Port Royal', 'San Juan', 'Santiago', 'Santo Domingo', 'Tortuga']);
+    expect(ports.map((p) => p.name).sort()).toEqual(['Havana', 'Leogane', 'Port Royal', 'San Juan', 'Santiago', 'Santo Domingo', 'Tortuga']);
     const owner = (n: string): string | undefined => ports.find((p) => p.name === n)?.owner;
     expect(owner('Port Royal')).toBe('england');
     expect(owner('Tortuga')).toBe('france');
     expect(owner('Santiago')).toBe('spain');
+    expect(owner('Havana')).toBe('spain');
   });
 
   it('keeps every port and the start inside the open area, in water', () => {
