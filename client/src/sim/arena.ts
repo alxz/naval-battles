@@ -211,14 +211,15 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
     // M4b step 2: a bot chooses among the ships it knows (its contacts); a new target must be in view, an old one
     // may be a last known place.
     const old = believedShip(world, ship.id, bot.enemyId, ship.shipClass);
+    const ignored = bot.ignore?.enemyId; // 3s: a siege that was given up
     if (
-      old && !old.sunk && protectedByPort(old) && bot.finishMemory?.enemyId !== old.id && !old.offender &&
+      old && !old.sunk && old.id !== ignored && protectedByPort(old) && bot.finishMemory?.enemyId !== old.id && !old.offender &&
       (bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'idle') &&
       Math.hypot(old.x - ship.x, old.y - ship.y) <= BOTS.engageRange
     ) continue;
     const candidates: ShipState[] = [];
     for (const o of world.ships) {
-      if (o.id === ship.id || o.sunk) continue;
+      if (o.id === ship.id || o.sunk || o.id === ignored) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
       if (known && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water

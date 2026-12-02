@@ -778,6 +778,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
 
   // D74: a new grounding on the way to a port counts against that port.
   ageBlockedPorts(bot, thinkSeconds, p);
+  if (bot.ignore) {
+    bot.ignore.seconds -= thinkSeconds;
+    if (bot.ignore.seconds <= 0) delete bot.ignore;
+  }
   let regrounded = false;
   if (bot.lastGround) bot.lastGround.ageSeconds += thinkSeconds;
   if (ship.aground && !bot.wasAground) {
@@ -821,7 +825,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   }
 
   // --- No enemy (gone or sunk; or peace in the arena): a hurt ship sails to a port, else it lies still. ---
-  if (!enemy || enemy.sunk) {
+  if (!enemy || enemy.sunk || (bot.ignore && bot.ignore.enemyId === enemy.id)) {
+    delete bot.siege;
     const full = params.hullPoints;
     const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p));
     if (port && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
@@ -923,7 +928,15 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (waiting) {
     bot.mode = 'idle';
     delete bot.ramLeft;
-  }
+    // 3s (4 h log: traders hid 10-29 min in Santiago / Havana while a hunter waited outside): a siege that lasts too long is given up.
+    if (!bot.siege || bot.siege.enemyId !== enemy.id) bot.siege = { enemyId: enemy.id, seconds: 0 };
+    bot.siege.seconds += thinkSeconds;
+    if (bot.siege.seconds >= p.siegeSeconds) {
+      bot.ignore = { enemyId: enemy.id, seconds: p.siegeIgnoreSeconds };
+      delete bot.siege;
+      world.events.push({ type: 'siegeEnded', shipId: id, enemyId: enemy.id });
+    }
+  } else if (bot.siege) delete bot.siege;
   // M3 step 6 (D45): ram on purpose when it pays: close, at least nearly as heavy (or the enemy is
   // crippled), faster than the enemy (or it is nearly stopped), our own hull sound; then a roll.
   if (!ramming && !waiting && !goIn && bot.ramMemory === undefined && (bot.mode === 'engage' || bot.mode === 'chase') && distance <= p.ramRangeM) {

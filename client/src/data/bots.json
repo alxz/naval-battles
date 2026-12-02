@@ -74,6 +74,8 @@
   "finishChance": 0.7,
   "finishRecklessChance": 0.08,
   "finishSeconds": 25,
+  "siegeSeconds": 240,
+  "siegeIgnoreSeconds": 600,
   "finishMemorySeconds": 30,
   "berthWaitM": 200,
   "leadMaxSeconds": 30,

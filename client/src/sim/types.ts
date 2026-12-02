@@ -123,6 +123,7 @@ export type SimEvent =
   | { type: 'botUnstick'; shipId: number; x: number; y: number; headingRad: number }
   | { type: 'finishDecision'; shipId: number; enemyId: number; go: boolean; canFinish: boolean; expected: number; enemyHull: number }
   | { type: 'berthWait'; shipId: number; port: string; occupied: number; berths: number }
+  | { type: 'siegeEnded'; shipId: number; enemyId: number } // 3s: a hunter gave up waiting outside a port
   | { type: 'portBlocked'; shipId: number; port: string; seconds: number }
   | { type: 'routePlanned'; shipId: number; stops: { x: number; y: number }[]; kind: 'ports' | 'islands' } // M4b step 5b-1: a bot got its default route
   | { type: 'routePoint'; shipId: number; left: number } // D73: a route point reached; `left` points still ahead (0: the autopilot is off) // D74: a bot gives up a port it cannot get into
@@ -414,6 +415,8 @@ export interface BotState {
   unstickHeadingRad?: number;
   lastUnstick?: { x: number; y: number; headingRad: number; count: number; ageSeconds: number }; // M3b 3c: the last working free (again at the same place: longer, another heading)
   finishLeft?: number; // seconds left of a finishing attack in a port's safe water (mode 'finish')
+  siege?: { enemyId: number; seconds: number }; // 3s: how long it has waited outside a port for this enemy
+  ignore?: { enemyId: number; seconds: number }; // 3s: it gave up the siege of this enemy; no target of that kind for this long
   finishMemory?: { enemyId: number; seconds: number }; // it already decided about this enemy in safe water; ask again after this
   waitingBerth?: boolean; // sailing to a port whose berths are full: waiting off the anchorage
   ramLeft?: number; // M3 step 6: seconds left of a deliberate ram (mode 'ram')
@@ -498,6 +501,8 @@ export interface BotParams {
   finishChance: number; // ...and then goes in with this chance (a personal roll)
   finishRecklessChance: number; // when it cannot, it still goes in with this chance (bots are not always wise)
   finishSeconds: number; // the attack lasts at most this long, then it leaves (it is an offender by then)
+  siegeSeconds: number; // 3s: a hunter that has waited this long outside a port for the same enemy gives it up
+  siegeIgnoreSeconds: number; // ...and leaves that enemy alone for this long (it goes back to its cruise)
   finishMemorySeconds: number; // a "no" stands this long before it may think again about the same enemy
   berthWaitM: number; // a full port: it waits this far off the anchorage
   // M3 step 6 (D45): seamanship part 2
