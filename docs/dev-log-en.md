@@ -4,6 +4,21 @@ Short record of what was done, what went wrong and how it was fixed. Newest entr
 
 ---
 
+## 26 Nov - 2 Dec 2026 — index of the M3b / M3c sessions (detailed entries: `docs/dev-log-m3b-3<letter>.md`, each with EN and RU)
+
+Hours not logged. Results: **M3b done 1 Dec**, **M3c step 1 done 2 Dec**. Version `M3b 3q`, 700 tests.
+- **3, 3b (28-29 Nov):** the Caribbean map from your mock-up (D83); long routes on a coarse grid that starts and ends in open water; Tortuga moved; Port Royal inside the Kingston harbour; gaps between bank rocks; full look-ahead on a tack.
+- **3c-3d:** wind-aware `avoidLand`; repeated working free; coves closed; storm-band gap; bay ports with `towM`; docking fixes in `sailToPort`; chart labels; chart and sail pedal on touch; Santiago into its bay.
+- **3e-3i:** vegetation, cliffs, towns (streets, squares, church, hall, nobles), forts, 12 villages, shore guns, gulls; one top-down pseudo-3D view; waiting spots in open water; `Port.quay` and `isDocked`; scrape damage.
+- **3j-3l:** route clearance rounded up, `routeMarginM`; `startUnstick`; `outlawRenegades`; `bystanderNear`; `shoreGuard`; `inSafeFringe`. Grounding events 76 -> 36.
+- **3l-3n (outside M3b, D37):** Christmas look (1 Dec - 7 Jan): snow, garland, hats on 10% of ships, the snow island Acklins with penguins.
+- **3o:** `escapePoint` for a fleeing bot; **the 4 h arena criterion of M3b met** (0 warnings, 22-33 wins an hour, 5-7 separate groundings).
+- **3p (2 Dec):** all of Cuba on the map, Havana (7th port).
+- **3q (2 Dec):** labels over 24 ships; snow / ice; `slowCourseHeading`; shore-aware `unstickHeading`; Cuba shortened (`compress`); Havana and Santiago in bays behind straits (D88); Isla de la Juventud, Canarreos, Cayman islands; D87-D89 decided. Final checks: 4 x 240 min seeds 5150 / 777 / 31 / 8, warnings 0; seed 777 has more separate groundings (Hispaniola south coast; a trace shows the escape works): left open.
+- **Documents:** plan EN and RU now hold D83-D89 and M3c; D83-D86 had never been written into the plan.
+
+---
+
 ## 26 Nov 2026 — your logs 1009 and 1012; M4b step 5b-3: sail colours (D78)
 
 - **Your logs:** arena 1:50, 0 warnings, 34 collisions; RENEGADE and PIRATE (hidden) lines work. The same ship appears twice because it was sunk and respawned in between (a respawn brings the birth flag back). 50 "runs aground" lines, all near Isla Verde and Pelican Cay: the known groundings of fleeing bots (left to M3b). Battle 1012: 0 warnings, the pirate flag seen (SLOOP 2 under a false england flag).

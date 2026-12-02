@@ -457,3 +457,14 @@ Set up to 4 points on the chart; the ship follows them by itself. **First versio
 | 23 Nov 2026 | Section 14: your route on the chart (D73) |
 | 24 Nov 2026 | Section 15: goal in Solo, sail colours, renegades and false flags (D77, D78, step 5b-2) |
 | 25 Nov 2026 | Section 16: sweeps (oars), why Solo felt slow (D80, D81) |
+| 2 Dec 2026 | Section 17: index of the ideas of 26 Nov - 2 Dec (D84-D86, adventures, phone screen) |
+
+---
+
+## 17. Ideas of 26 Nov - 2 Dec 2026 (index; not scheduled, D37)
+
+Details in `world-ideas-3i-*`, `world-ideas-3o-*`, `world-ideas-3q-*` and the dev logs `dev-log-m3b-3f` (lifeboats). Decision numbers: D84 lifeboats, D85 port life, D86 pirate haven (all proposed); D87-D89 are confirmed and live in the plan.
+- **Lifeboats** after a sinking (D84, with M4 and D64). **Port life** (D85). **Pirate haven** (D86; first version on Isla de la Juventud in M3c).
+- **A winding water channel across western Cuba**; **rivers** (needs a river tool); **elves in the sprites** (only if the Christmas look returns); a **stronger side view** of the whole game (after M3b: a different change); **which fire button is which side** (show the broadside arc of the pressed button, or turn the screen with the ship).
+- **Adventures on the long map** (3q): Havana and the silver fleet, Windward Passage patrols, the Cayman turtle anchorage, a quest board in every port (D20 / D77), fast sailing as a feature (D80).
+- **Phone screen pass** (transparent buttons, smaller minimap and chart text, foldable panels). **Bots and wind:** a proper VMG choice for beating and wearing for square rigs.

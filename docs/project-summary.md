@@ -27,7 +27,13 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.5; integer pixel scaling (logical height 400 computer/tablet, 240 phone). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (26 Nov 2026, plan v0.7)
+## Status (2 Dec 2026, plan v0.7)
+Done: M0-M3, M2b; **M4b "Eyes at Sea"** (D66-D82: perception, fog, foes list, default routes D79, Solo test aids D80, renegades and false flags D82, sail colours D78); **M3b "Caribbean Sea"** (steps 1-4, 3b-3o: map from the mock-up D83, 6 ports with towns / forts / guns, navigation by hull reach, groundings work, 4 h arena criterion met 1 Dec); D73 autopilot, D77 goal in Solo, D76 bosun. **M3c "Cuba and the Caymans" step 1 done 2 Dec (3p, 3q; D87-D89):** Havana (7th port) and Santiago in bays behind straits of 220-240 m, Cuba shortened to ~7.4 km, Isla de la Juventud + Canarreos, three Cayman islands, open area 17.6 x 8.2 km. 3q also: labels over 24 ships, snow / ice look, `slowCourseHeading`, shore-aware `unstickHeading`.
+Order: rest of M3c (bots and trade through Havana, villages, pirate haven D86 first version, your browser check) -> M4 boarding (D64, lifeboats D84 first version) -> Squadrons -> M5+.
+Parked (D37): see `docs/next-chat-prompt.md` (full list). Highlights: 2.5 s pause to change shot type (M4); day/night light and weather pictures; sweeps D81; port life D85; quest board and silver fleet; phone screen pass; VMG tacking; frigate balance pass before R2; split `bot.ts` (~1300 lines); seed 777 groundings on the Hispaniola south coast; fleeing bots in dead-end harbours.
+- **2 Dec: M3c step 1 / 3p-3q (D87-D89)** see above; version `M3b 3q`; 700 tests in 96 files; 4 x 240 min arena on the final map: 0 warnings.
+- **26 Nov - 1 Dec: M3b 3 - 3o** map, towns, navigation (dev logs `docs/dev-log-m3b-3*.md`).
+- Earlier entries of this list: see the dev log (newest first).
 - M0, M1 done. **M2 done → R1 "First Duel"**: guns with ballistics and height, hit boxes, damage, sinking, accuracy (σ gun 1.8°, salvo 0.6°), bot (chase / engage / break-off, personality, tacks, avoids land), HUD panels, banner, sounds and effects, 4 ship classes.
 - **M2b "Open Sea" done** (D37): 6 × 4 km sea with a reef border, 18 generated islands + 2 hand-made (volcano, village), chart (C / ESC), minimap; ship collisions; bots flee at 30% hull; repair at sea to 75%; three bots; a neutral port on the village island (safe water 300 m, repair to 90%, bots use it); fog banks (picture only).
 - **D38:** ships 1.75× faster, wind 0.8 (0.6–1.0). **D39:** bigger ships in the world with new sprites, at the start of M3.
