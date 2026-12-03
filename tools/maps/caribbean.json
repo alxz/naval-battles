@@ -612,21 +612,7 @@
       "town": "large",
       "anchorClearM": 90,
       "towM": 330,
-      "gunRingM": 240,
-      "gunsPx": [
-        [
-          779,
-          360
-        ],
-        [
-          802,
-          367
-        ],
-        [
-          767,
-          383
-        ]
-      ],
+      "gunRingM": 260,
       "fields": 9
     },
     {
@@ -639,21 +625,8 @@
       "town": "medium",
       "anchorClearM": 90,
       "towM": 330,
-      "gunsPx": [
-        [
-          926,
-          487
-        ],
-        [
-          951,
-          490
-        ],
-        [
-          915,
-          476
-        ]
-      ],
-      "fields": 8
+      "fields": 8,
+      "gunRingM": 260
     },
     {
       "name": "Tortuga",
@@ -675,8 +648,8 @@
       "towM": 330,
       "extraGunsPx": [
         [
-          1137,
-          549
+          1098,
+          545
         ]
       ]
     },

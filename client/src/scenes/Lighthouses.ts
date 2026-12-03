@@ -1,20 +1,16 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
-import { BEAM_PERIOD_S, beamHeadingRad, beamPhase, lanternAt } from '../view/lighthouse';
+import { beamPhase, flameBrightness, lanternAt } from '../view/lighthouse';
 import type { Lighthouse } from '../view/lighthouse';
 
-// M3b 3z (your wishes 2 Dec): a big lighthouse on a rocky headland with a steep cliff face, and a light that turns.
-// The tower and the rock are drawn once into a texture (like the port towns); the beam is one wedge picture turned with setRotation.
+// M3b 3z (your wishes 2 Dec): a big lighthouse on a rocky headland with a steep cliff face and a burning light (3aa: no turning beam).
+// The tower and the rock are drawn once into a texture (like the port towns); the flame is one small glowing picture.
 
 const PX = 2; // texture pixels per metre
-const BEAM_LENGTH_M = 700;
-const BEAM_HALF_DEG = 7;
-void BEAM_PERIOD_S;
 
 interface Placed {
   light: Lighthouse;
   tower: Phaser.GameObjects.Image;
-  beam: Phaser.GameObjects.Image;
   glow: Phaser.GameObjects.Image;
   phase: number;
   box: { minX: number; minY: number };
@@ -24,16 +20,15 @@ export class Lighthouses {
   private readonly placed: Placed[] = [];
 
   constructor(scene: Phaser.Scene) {
-    this.makeBeamTexture(scene);
+    this.makeGlowTexture(scene);
     const lights: readonly Lighthouse[] = (mapPicture as { lighthouses?: Lighthouse[] }).lighthouses ?? [];
     for (const light of lights) {
       const key = `lighthouse-${light.name}`;
       const box = { minX: light.x - 34, minY: light.y - light.heightM - 14 };
       if (!scene.textures.exists(key)) this.draw(scene, key, light, box);
       const tower = scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(0.8);
-      const beam = scene.add.image(0, 0, 'lighthouse-beam').setOrigin(0, 0.5).setDepth(3).setBlendMode(Phaser.BlendModes.ADD);
       const glow = scene.add.image(0, 0, 'lighthouse-glow').setDepth(3.1).setBlendMode(Phaser.BlendModes.ADD);
-      this.placed.push({ light, tower, beam, glow, phase: beamPhase(light.name), box });
+      this.placed.push({ light, tower, glow, phase: beamPhase(light.name), box });
     }
   }
 
@@ -44,25 +39,13 @@ export class Lighthouses {
       const lantern = lanternAt(p.light);
       const x = Math.round(lantern.x * s);
       const y = Math.round(lantern.y * s);
-      p.beam.setPosition(x, y).setRotation(beamHeadingRad(seconds, p.phase)).setScale(s);
-      p.glow.setPosition(x, y).setScale(Math.max(1, s));
+      p.glow.setPosition(x, y).setScale(Math.max(1, s)).setAlpha(flameBrightness(seconds, p.phase));
     }
   }
 
-  private makeBeamTexture(scene: Phaser.Scene): void {
-    if (scene.textures.exists('lighthouse-beam')) return;
-    const half = Math.tan((BEAM_HALF_DEG * Math.PI) / 180) * BEAM_LENGTH_M;
+  private makeGlowTexture(scene: Phaser.Scene): void {
+    if (scene.textures.exists('lighthouse-glow')) return;
     const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
-    // several wedges laid over each other: bright on the axis, fading to the edges and to the far end
-    for (let k = 0; k < 6; k++) {
-      const share = 1 - k / 6;
-      const len = BEAM_LENGTH_M * (0.55 + 0.45 * share);
-      const w = half * share;
-      g.fillStyle(0xfff2b0, 0.07);
-      g.fillPoints([new Phaser.Math.Vector2(0, half), new Phaser.Math.Vector2(len, half - w), new Phaser.Math.Vector2(len, half + w)], true);
-    }
-    g.generateTexture('lighthouse-beam', BEAM_LENGTH_M, Math.ceil(half * 2));
-    g.clear();
     g.fillStyle(0xffe9a0, 0.25).fillCircle(8, 8, 8);
     g.fillStyle(0xfff6d0, 0.7).fillCircle(8, 8, 4);
     g.generateTexture('lighthouse-glow', 16, 16);

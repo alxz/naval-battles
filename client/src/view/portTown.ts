@@ -244,9 +244,8 @@ export interface QuayShip {
 
 /**
  * M3b 3y (your wish 2 Dec): the ships lying at a town's piers are the real ship pictures, standing still. Two for a medium or a large
- * town (none for a small one), lined up along the pier with the stern 14 m off the shore and the bow out to sea, so the way a ship
- * lies follows the pier, that is the port's own direction. A fluyt beside the main pier, a caravel beside the farthest side pier
- * (a medium town: 12 m off the main pier and off its one side pier; a large one: off the outer two); 12 m clear of a pier.
+ * town (none for a small one), each lying half-turned (45 degrees) off the pier, stern 14 m off the shore, so the way a ship lies follows the pier,
+ * that is the port's own direction. A fluyt on one side of the main pier, a caravel on the other (sterns 30 m either side of it).
  * `lengths` = the length of each class in metres.
  */
 export function quayShips(pier: readonly number[], size: string, lengths: Readonly<Record<string, number>>): QuayShip[] {
@@ -258,12 +257,17 @@ export function quayShips(pier: readonly number[], size: string, lengths: Readon
   const uy = (y1 - y0) / length;
   const nx = -uy;
   const ny = ux;
-  const heading = Math.atan2(uy, ux);
-  const sides = size === 'large' ? [28, -28] : [12, -28];
+  // 3aa (your note 2 Dec: the side view is a poor angle): half a turn, a 3/4 view: both ships lie 45 degrees off the pier, bows to the same side.
+  const heading = Math.atan2(uy, ux) - Math.PI / 4;
+  const dx = Math.cos(heading);
+  const dy = Math.sin(heading);
+  const sterns = [30, -30]; // the sideways place of each stern, 14 m out along the pier
   const classes: ('fluyt' | 'caravel')[] = ['fluyt', 'caravel'];
-  return sides.map((off, k) => {
+  return sterns.map((lat, k) => {
     const shipClass = classes[k]!;
-    const along = (lengths[shipClass] ?? 50) * 0.5 + 14;
-    return { x: x0 + ux * along + nx * off, y: y0 + uy * along + ny * off, headingRad: heading, shipClass };
+    const half = (lengths[shipClass] ?? 50) / 2;
+    const sx = x0 + ux * 14 + nx * lat;
+    const sy = y0 + uy * 14 + ny * lat;
+    return { x: sx + dx * half, y: sy + dy * half, headingRad: heading, shipClass };
   });
 }

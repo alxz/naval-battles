@@ -111,21 +111,26 @@ describe('the richer port picture (M3b 3e)', () => {
     expect(small.length).toBe(1);
     expect(boatsAt([0, 0, 0, -24], 'large').every((b) => b.kind === 'fishing')).toBe(true);
   });
-  it('quay ships (3y): two in a medium or a large town, none in a small one, bow out to sea, clear of each other and of the piers', () => {
+  it('quay ships (3aa): two in a medium or a large town, none in a small one, half-turned off the pier, clear of each other and of the piers', () => {
     const lengths = { fluyt: 62.4, caravel: 45.6 };
     expect(quayShips([0, 0, 0, -21], 'small', lengths)).toEqual([]);
+    const dist = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
+      const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+      return Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay));
+    };
     for (const size of ['medium', 'large']) {
       const ships = quayShips([0, 0, 0, -21], size, lengths);
       expect(ships.length).toBe(2);
       expect(ships[0]!.shipClass).toBe('fluyt');
       expect(ships[1]!.shipClass).toBe('caravel');
-      for (const q of ships) {
-        expect(q.headingRad).toBeCloseTo(-Math.PI / 2); // the pier runs north, the bow points out to sea
-        expect(q.y).toBeLessThan(0);
-      }
-      expect(Math.abs(ships[0]!.x - ships[1]!.x)).toBeGreaterThan(30);
       const piers = [[0, 0, 0, -21], ...sidePiers([0, 0, 0, -21], size)];
-      for (const q of ships) for (const p of piers) expect(Math.abs(q.x - p[0]!)).toBeGreaterThan(10);
+      const hulls = ships.map((q) => {
+        const half = lengths[q.shipClass] / 2;
+        expect(q.headingRad).toBeCloseTo(-Math.PI / 2 - Math.PI / 4); // the pier runs north: the bow points north-west
+        return { a: { x: q.x - Math.cos(q.headingRad) * half, y: q.y - Math.sin(q.headingRad) * half }, b: { x: q.x + Math.cos(q.headingRad) * half, y: q.y + Math.sin(q.headingRad) * half } };
+      });
+      for (const h of hulls) for (const p of piers) for (let f = 0; f <= 1; f += 0.1) expect(dist(h.a.x + (h.b.x - h.a.x) * f, h.a.y + (h.b.y - h.a.y) * f, p[0]!, p[1]!, p[2]!, p[3]!)).toBeGreaterThan(8);
+      for (let f = 0; f <= 1; f += 0.1) expect(dist(hulls[0]!.a.x + (hulls[0]!.b.x - hulls[0]!.a.x) * f, hulls[0]!.a.y + (hulls[0]!.b.y - hulls[0]!.a.y) * f, hulls[1]!.a.x, hulls[1]!.a.y, hulls[1]!.b.x, hulls[1]!.b.y)).toBeGreaterThan(10);
     }
   });
   it('large and medium ports have a watch tower, not on a gun; small ones and villages none', () => {

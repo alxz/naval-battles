@@ -741,21 +741,26 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
         # land 20 m from the water, 50-300 m from the anchorage, spread round it.
         sr, sc = town_shore(cfg, p, land, wx0, wy0, cell)  # keep the guns off the town's pier and flag
         cfg_ring = next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("gunRingM")
-        if cfg_ring:  # M3b 3f (your wish 29 Nov): guns round the safe-water circle, not hugging the anchorage
-            cand = land & (dist_sea >= 2) & (d >= 120) & (d <= cfg_ring + 90) & (np.hypot(rr - sr, cc - sc) * cell >= 40)
-            order = np.argsort(np.abs(d[cand] - cfg_ring))
-        else:
-            cand = land & (dist_sea >= 2) & (d >= 50) & (d <= 300) & (np.hypot(rr - sr, cc - sc) * cell >= 40)
-            order = np.argsort(d[cand])
-        crs, ccs = rr[cand][order], cc[cand][order]
         guns = []
-        for spread in (0.7, 0.45, 0.25):
-            for r, c in zip(crs.tolist(), ccs.tolist()):
-                if len(guns) == 3:
-                    break
-                ang = math.atan2(r - ar, c - ac)
-                if all(abs(math.atan2(math.sin(ang - g[2]), math.cos(ang - g[2]))) > spread for g in guns):
-                    guns.append((wx0 + (c + 0.5) * cell, wy0 + (r + 0.5) * cell, ang))
+        townd = np.hypot(rr - sr, cc - sc) * cell
+        for max_town in (260, 1e9):  # 3aa (your note 2 Dec: guns too far from the port): within 260 m of the town if the shore allows it
+            guns = []
+            if cfg_ring:  # M3b 3f (your wish 29 Nov): guns round the safe-water circle, not hugging the anchorage
+                cand = land & (dist_sea >= 2) & (d >= 120) & (d <= cfg_ring + 90) & (townd >= 40) & (townd <= max_town)
+                order = np.argsort(np.abs(d[cand] - cfg_ring))
+            else:
+                cand = land & (dist_sea >= 2) & (d >= 50) & (d <= 300) & (townd >= 40) & (townd <= max_town)
+                order = np.argsort(d[cand])
+            crs, ccs = rr[cand][order], cc[cand][order]
+            for spread in (0.7, 0.45, 0.25):
+                for r, c in zip(crs.tolist(), ccs.tolist()):
+                    if len(guns) == 3:
+                        break
+                    ang = math.atan2(r - ar, c - ac)
+                    if all(abs(math.atan2(math.sin(ang - g[2]), math.cos(ang - g[2]))) > spread for g in guns):
+                        guns.append((wx0 + (c + 0.5) * cell, wy0 + (r + 0.5) * cell, ang))
+            if len(guns) == 3:
+                break
         gp = next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("gunsPx")
         if gp:  # M3c: guns set by hand (on the points of a harbour's mouth), each aimed away from the anchorage
             guns = []

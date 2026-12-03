@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import mapPicture from '../data/mapPicture.json';
-import { BEAM_PERIOD_S, beamHeadingRad, beamPhase, lanternAt } from './lighthouse';
+import { beamPhase, flameBrightness, lanternAt } from './lighthouse';
 
 describe('lighthouse (3z)', () => {
-  it('the beam goes once round in its period and never leaves 0..2pi', () => {
-    expect(beamHeadingRad(0)).toBeCloseTo(0);
-    expect(beamHeadingRad(BEAM_PERIOD_S / 4)).toBeCloseTo(Math.PI / 2);
-    expect(beamHeadingRad(BEAM_PERIOD_S)).toBeCloseTo(0);
-    for (let t = -20; t < 40; t += 1.7) {
-      const a = beamHeadingRad(t, 0.3);
-      expect(a).toBeGreaterThanOrEqual(0);
-      expect(a).toBeLessThan(Math.PI * 2 + 1e-9);
+  it('the flame stays between 0.7 and 1 and is not constant', () => {
+    let lo = 9;
+    let hi = 0;
+    for (let s = 0; s < 60; s += 0.1) {
+      const v = flameBrightness(s, 0.4);
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
     }
+    expect(lo).toBeGreaterThanOrEqual(0.7);
+    expect(hi).toBeLessThanOrEqual(1);
+    expect(hi - lo).toBeGreaterThan(0.05);
   });
   it('the lantern is above the foot of the tower', () => {
     const l = lanternAt({ name: 'x', x: 100, y: 50, heightM: 46 });
