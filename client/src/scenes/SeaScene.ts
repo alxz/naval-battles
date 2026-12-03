@@ -15,8 +15,9 @@ import type { ShipLabel } from './ShipBars';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
-import { boardHint, boardingBar, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
-import type { ChoiceNote } from '../view/boardingUi';
+import { onSea, PinchTracker } from '../view/pinch';
+import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
+import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -98,7 +99,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'M' | 'C' | 'V' | 'T' | 'L' | 'B' | 'N' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'N' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -176,6 +177,9 @@ export class SeaScene extends Phaser.Scene {
   private sounds!: Sounds;
   private hitFlash: number[] = []; // seconds of white flash left, per ship index
   private enterKey!: Phaser.Input.Keyboard.Key;
+  private boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
+  private readonly pinch = new PinchTracker();
+  private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
   private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
@@ -268,11 +272,12 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,M,C,V,T,L,B,N,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,M,O,Y,V,T,L,B,N,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
     this.choiceKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE, Phaser.Input.Keyboard.KeyCodes.FOUR].map((code) => keyboard.addKey(code)); // M4-4: the plunder window
+    this.backspaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
     this.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.escKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     makeHudIcons(this);
@@ -315,6 +320,20 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (p.middleButtonDown()) this.toggleSpyglass();
     });
+    // M4-6: two fingers on the sea pinch to zoom (a phone or an iPad); the automatic combat zoom steps aside, as for the wheel.
+    this.input.on('pointermove', () => {
+      const a = this.input.pointer1;
+      const b = this.input.pointer2;
+      const w = this.scale.width;
+      const h = this.scale.height;
+      if (!a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return;
+      const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
+      if (step !== 0) {
+        this.panel.setAutoZoom(false);
+        this.stepManualZoom(step);
+      }
+    });
+    this.input.on('pointerup', () => this.pinch.end());
     this.roster = new Roster(this, isTouch);
     this.arenaHud = new ArenaHud(this, isTouch, {
       onNext: () => this.nextFocus(),
@@ -343,7 +362,7 @@ export class SeaScene extends Phaser.Scene {
     );
     this.helmNotes = new HelmNotes(this);
     this.minimap = new Minimap(this, isTouch, (sea) => {
-      // M3 step 7c: in the arena a click on the minimap moves the view there (C still opens the chart).
+      // M3 step 7c: in the arena a click on the minimap moves the view there (M still opens the chart).
       if (this.arena && !this.chart.isOpen()) this.freeView = sea;
       else this.chart.setOpen(!this.chart.isOpen());
     });
@@ -399,6 +418,7 @@ export class SeaScene extends Phaser.Scene {
         minimap: true,
         fog: true,
         shipBars: true,
+        shipSpeeds: false,
         christmas: true,
         huntPlayer: false,
         hidePirates: false,
@@ -535,7 +555,11 @@ export class SeaScene extends Phaser.Scene {
     // (The arena draws its own names, with the same WANTED rule, in ArenaHud.)
     const wanted = (i: number): ShipLabel => {
       const sh = ships[i];
-      return !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, battleName(sh, PLAYER_ID), '#ffffff') : null;
+      const name = !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, battleName(sh, PLAYER_ID), '#ffffff') : null;
+      // M4-6 (your note 3 Dec): the speed of every ship in view beside its name; off by default (Y).
+      if (!v.shipSpeeds || this.arena || !sh || sh.sunk || i === this.focusIndex || !known[i]?.shown || (known[i]?.detail ?? 0) === 0) return name;
+      const speed = `${sh.speed.toFixed(1)} m/s`;
+      return name ? { text: `${name.text}  ${speed}`, colour: name.colour } : { text: speed, colour: '#cfe6f7' };
     };
     // The arena (D47): sails and crew bars and a flag over every ship. A battle (M3 step 7d, D41,
     // since M4b step 5a by the sight lists): the flag from level 3 (400 m), the rough hull bar to hullGlimpseM
@@ -582,6 +606,8 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'gunFired' && e.shipId !== PLAYER_ID) this.enemyBalls++;
       if (e.type === 'hit' && e.byShipId !== PLAYER_ID && e.shipId === PLAYER_ID && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === PLAYER_ID) this.sunkBy = e.byShipId;
+      const toast = boardingToast(e, PLAYER_ID);
+      if (toast) this.boardToast = { toast, until: this.time.now + 6000 };
       if (e.type === 'captured') {
         if (e.byShipId === PLAYER_ID) this.lastPlunder = { gold: e.gold, cargoT: e.cargoT, joined: e.joined };
         if (e.shipId === PLAYER_ID) this.capturedBy = e.byShipId;
@@ -617,7 +643,7 @@ export class SeaScene extends Phaser.Scene {
     this.wake.update(seconds, wakeShips, s);
     this.rings.visible = v.rangeRings;
     this.rings.labelsVisible = this.touch === null;
-    this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0);
+    this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.touch?.setAmmo(ammoLabel(myShip, true));
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
@@ -777,6 +803,7 @@ export class SeaScene extends Phaser.Scene {
         known,
         decorated: (id) => this.xmas.enabled && this.xmasShips.has(id),
         botEyes: v.botEyes,
+        speeds: v.shipSpeeds,
         ships: shipsOnScreen,
         ship: belowPanels(this.hud.shipRect(), this.hud.targetRect()),
         avoid: hudRects.target,
@@ -810,7 +837,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null), boardingBar(world, PLAYER_ID), this.choiceNote ? null : plunderWindow(world, this.lastPlunder), this.touch !== null, this.choiceNote);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null), boardingBar(world, PLAYER_ID), this.choiceNote ? null : plunderWindow(world, this.lastPlunder), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -912,9 +939,10 @@ export class SeaScene extends Phaser.Scene {
     }
 
     if (Phaser.Input.Keyboard.JustDown(this.keys.G)) this.boardPlayer(); // M4-4: grapple and board
-    if (Phaser.Input.Keyboard.JustDown(this.keys.M)) this.panel.toggleSound();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds; // M4-6: ship speeds on / off
+    if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.chart.setOpen(!this.chart.isOpen());
+    if (Phaser.Input.Keyboard.JustDown(this.keys.M)) this.chart.setOpen(!this.chart.isOpen());
     // D73: N opens the chart in route mode, or switches route mode on and off.
     if (Phaser.Input.Keyboard.JustDown(this.keys.N)) {
       // N again (like the DONE button) ends the route and closes the chart.
@@ -972,7 +1000,10 @@ export class SeaScene extends Phaser.Scene {
     });
     if (Phaser.Input.Keyboard.JustDown(this.keys.Q)) this.firePlayer('port');
     if (Phaser.Input.Keyboard.JustDown(this.keys.E)) this.firePlayer('starboard');
-    if (Phaser.Input.Keyboard.JustDown(this.keys.SPACE)) this.firePlayer('bow');
+    // M4-6: the stern chasers (a trader you took): Backspace, or Shift + Space.
+    const spaceDown = Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+    if (spaceDown) this.firePlayer(this.keys.SHIFT.isDown ? 'stern' : 'bow');
+    if (this.backspaceKey && Phaser.Input.Keyboard.JustDown(this.backspaceKey)) this.firePlayer('stern');
     const shift = this.keys.SHIFT.isDown; // Shift + / Shift - zoom (M3 step 7c)
     const up = this.keys.R.isDown || (!shift && this.raiseKeys.some((k) => k.isDown)) || this.hud.raise || (this.touch?.raise ?? false);
     const down = this.keys.F.isDown || (!shift && this.lowerKeys.some((k) => k.isDown)) || this.hud.lower || (this.touch?.lower ?? false);
@@ -1521,8 +1552,9 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(k.T)) this.nextSpeed();
     if (Phaser.Input.Keyboard.JustDown(k.L)) this.downloadLog();
     if (Phaser.Input.Keyboard.JustDown(k.B)) this.toggleBotEyes();
-    if (Phaser.Input.Keyboard.JustDown(k.M)) this.panel.toggleSound();
-    if (Phaser.Input.Keyboard.JustDown(k.C)) this.chart.setOpen(!this.chart.isOpen());
+    if (Phaser.Input.Keyboard.JustDown(k.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds;
+    if (Phaser.Input.Keyboard.JustDown(k.O)) this.panel.toggleSound();
+    if (Phaser.Input.Keyboard.JustDown(k.M)) this.chart.setOpen(!this.chart.isOpen());
     if (Phaser.Input.Keyboard.JustDown(k.H)) this.panel.toggleDebugText();
     this.readZoomKeys(); // + / - (with or without Shift): the arena has no guns to raise
     if (Phaser.Input.Keyboard.JustDown(k.V)) this.toggleSpyglass();

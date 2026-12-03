@@ -197,10 +197,26 @@ export function createArenaWorld(seed: number, count: number = ARENA.bots, islan
  * its distance, minus a bonus if it is badly hurt (easy to finish off), plus a penalty for
  * every other bot already after it (do not all pile on one ship).
  */
-export function targetScore(ship: ShipState, other: ShipState, chasers: number, p: ArenaParams = ARENA): number {
+export function targetScore(ship: ShipState, other: ShipState, chasers: number, p: ArenaParams = ARENA, attacker = false): number {
   const full = SHIP_CLASSES[other.shipClass]?.hullPoints ?? 1;
   const hurt = 1 - other.hull / full;
-  return Math.hypot(other.x - ship.x, other.y - ship.y) - p.woundedBonusM * hurt + p.crowdPenaltyM * chasers;
+  return Math.hypot(other.x - ship.x, other.y - ship.y) - p.woundedBonusM * hurt + p.crowdPenaltyM * chasers - (attacker ? p.retaliationBonusM : 0);
+}
+
+/** M4-6: every step, remember who hit whom (`retaliationSeconds`), so a ship that is shot at can answer. */
+export function noteHits(world: World, dt: number, p: ArenaParams = ARENA): void {
+  for (const bot of world.bots) {
+    if (bot.hitBy) {
+      bot.hitBy.left -= dt;
+      if (bot.hitBy.left <= 0) delete bot.hitBy;
+    }
+  }
+  for (const e of world.events) {
+    if (e.type !== 'hit' || e.byShipId < 0 || e.byShipId === e.shipId) continue;
+    const bot = world.bots.find((b) => b.shipId === e.shipId);
+    const victim = world.ships.find((s) => s.id === e.shipId);
+    if (bot && victim && world.ships.find((s) => s.id === e.byShipId)?.team !== victim.team) bot.hitBy = { id: e.byShipId, left: p.retaliationSeconds };
+  }
 }
 
 /** Every bot looks round and keeps its target, or takes a clearly better one. */
@@ -211,12 +227,14 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
     // M3 step 5: a bot in a finishing attack keeps its enemy; and an enemy that has just slipped into
     // safe water close by is kept until the bot has weighed a finishing attack (bot.ts finishPlan).
     if ((bot.finishLeft ?? 0) > 0) continue;
+    // M4-6 (your arena log 3 Dec): a ship that is shot at answers. The last hit is remembered for `retaliationSeconds`.
+    const shooterId = bot.hitBy?.id;
     // M4b step 2: a bot chooses among the ships it knows (its contacts); a new target must be in view, an old one
     // may be a last known place.
     const old = believedShip(world, ship.id, bot.enemyId, ship.shipClass);
     const ignored = bot.ignore?.enemyId; // 3s: a siege that was given up
     if (
-      old && !old.sunk && old.id !== ignored && protectedByPort(old) && bot.finishMemory?.enemyId !== old.id && !old.offender &&
+      shooterId === undefined && old && !old.sunk && old.id !== ignored && protectedByPort(old) && bot.finishMemory?.enemyId !== old.id && !old.offender &&
       (bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'idle') &&
       Math.hypot(old.x - ship.x, old.y - ship.y) <= BOTS.engageRange
     ) continue;
@@ -231,19 +249,22 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
     let best: ShipState | undefined;
     let bestScore = Infinity;
     for (const o of candidates) {
-      const score = targetScore(ship, o, chasers(o) * crowdWeight(bot), p); // M3 step 7c: loners keep apart, packs join in
+      const score = targetScore(ship, o, chasers(o) * crowdWeight(bot), p, o.id === shooterId); // M3 step 7c: loners keep apart, packs join in
       if (score < bestScore) {
         bestScore = score;
         best = o;
       }
     }
     const current = candidates.find((o) => o.id === bot.enemyId);
-    const keep = current && targetScore(ship, current, chasers(current) * crowdWeight(bot), p) <= bestScore + p.switchMarginM;
+    const keep = current && targetScore(ship, current, chasers(current) * crowdWeight(bot), p, current.id === shooterId) <= bestScore + p.switchMarginM;
     if (keep || !best || best.id === bot.enemyId) continue;
     bot.enemyId = best.id;
     // A bot that is running, mending or in port only notes its new enemy: it finishes what it
     // is doing first. (Before, a new target sent a half-mended bot straight back into the fight.)
-    if (bot.mode === 'flee' || bot.mode === 'repair' || bot.mode === 'port' || bot.mode === 'outlaw') continue;
+    // ... except a ship waiting for a berth or lying idle outside a port: under fire it fights back (M4-6).
+    const answering = best.id === shooterId && (bot.waitingBerth || bot.mode === 'idle');
+    if (!answering && (bot.mode === 'flee' || bot.mode === 'repair' || bot.mode === 'port' || bot.mode === 'outlaw')) continue;
+    if (answering) bot.waitingBerth = false;
     bot.mode = 'chase';
     bot.chaseSeconds = 0;
     bot.chaseStartDistance = Math.hypot(best.x - ship.x, best.y - ship.y);
@@ -382,6 +403,7 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     for (const bot of world.bots) bot.enemyId = -1;
     return;
   }
+  noteHits(world, dt, p);
   arena.retargetSeconds -= dt;
   if (arena.retargetSeconds <= 0) {
     chooseTargets(world, p);

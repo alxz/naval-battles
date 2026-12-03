@@ -36,6 +36,8 @@
   "woundedBonusM": 300,
   "crowdPenaltyM": 150,
   "switchMarginM": 120,
+  "retaliationBonusM": 900,
+  "retaliationSeconds": 20,
   "spawnTries": 40,
   "escapeQuietSeconds": 60,
   "escapeRangeM": 1500,

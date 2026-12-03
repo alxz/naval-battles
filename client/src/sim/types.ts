@@ -106,6 +106,8 @@ export type SimEvent =
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
+  | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
+  | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
   | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number } // how it sailed the moment before it sank (for the log)
   // Two ships ran into each other at (x, y); how many hull points each lost.
   | { type: 'collision'; shipA: number; shipB: number; damageA: number; damageB: number; x: number; y: number }
@@ -316,6 +318,8 @@ export interface World {
   playerId?: number;
   /** M4-4: the player took a ship and has not decided yet: the prize waits struck (the screen pauses and asks: take / prize / sink / release). */
   prizeWindow?: { captorId: number; prizeId: number };
+  /** M4-5 (D84): boats with the survivors of sunk ships; a ship that touches one takes the men aboard. */
+  lifeboats?: Lifeboat[];
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
@@ -452,6 +456,7 @@ export interface BotState {
   siege?: { enemyId: number; seconds: number }; // 3s: how long it has waited outside a port for this enemy
   ignore?: { enemyId: number; seconds: number }; // 3s: it gave up the siege of this enemy; no target of that kind for this long
   finishMemory?: { enemyId: number; seconds: number }; // it already decided about this enemy in safe water; ask again after this
+  hitBy?: { id: number; left: number }; // M4-6: who hit this ship last (an answer to fire: a target that shoots at us is a better target)
   waitingBerth?: boolean; // sailing to a port whose berths are full: waiting off the anchorage
   ramLeft?: number; // M3 step 6: seconds left of a deliberate ram (mode 'ram')
   ramMemory?: number; // seconds before it may weigh another ram
@@ -804,4 +809,22 @@ export interface PrizeParams {
   valueShare: number; // the captor gets this share of the prize's value when it reaches a port
   seconds: number; // a prize that has not reached a port by then is lost (the arena gives the ship back)
   releaseIgnoreSeconds: number; // a released ship is left alone this long by its captor
+}
+
+/** M4-5 (D84): a boat with survivors. */
+export interface Lifeboat {
+  fromId: number; // the sunk ship
+  x: number;
+  y: number;
+  men: number;
+  seconds: number; // how long it has been afloat
+}
+
+export interface LifeboatParams {
+  share: number; // part of the crew that gets away
+  minMen: number; // fewer than this: no boat
+  seconds: number; // a boat nobody takes vanishes after this
+  pickupM: number; // a ship this near (hull centre) takes the men
+  maxSpeedMs: number; // ... if it goes no faster than this
+  driftMs: number; // the boat drifts down the wind
 }

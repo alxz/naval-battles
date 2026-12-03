@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow } from '../view/boardingUi';
+import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
@@ -25,6 +25,8 @@ export class BoardingUi {
   private readonly flagWin: Phaser.GameObjects.Image;
   private readonly flagLose: Phaser.GameObjects.Image;
   private readonly noteLines: Phaser.GameObjects.Text[] = [];
+  private readonly toastTitle: Phaser.GameObjects.Text;
+  private readonly toastLine: Phaser.GameObjects.Text;
   private readonly okText: Phaser.GameObjects.Text;
   private readonly okHit: Phaser.GameObjects.Zone;
   private noteShown = false;
@@ -49,6 +51,8 @@ export class BoardingUi {
     this.title = text('main', '#ffe066');
     this.info = text('small', '#cfe6f7');
     for (let i = 0; i < 6; i++) this.noteLines.push(text('small', '#e8f2fa', 0));
+    this.toastTitle = text('main', '#ffffff');
+    this.toastLine = text('small', '#e8f2fa');
     this.okText = text('main', '#1b1b1b');
     this.okHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(127);
     this.okHit.on('pointerdown', () => {
@@ -106,7 +110,7 @@ export class BoardingUi {
     this.top.clear();
     this.flagWin.setVisible(false);
     this.flagLose.setVisible(false);
-    for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
+    for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
     this.okHit.disableInteractive();
     this.hintHit.disableInteractive();
     for (const z of this.hits) z.disableInteractive();
@@ -114,11 +118,11 @@ export class BoardingUi {
   }
 
   /** Every frame: what to show now (any of them may be null). */
-  update(hint: BoardHint | null, bar: BoardingBar | null, win: PlunderWindow | null, touch: boolean, note: ChoiceNote | null = null): void {
+  update(hint: BoardHint | null, bar: BoardingBar | null, win: PlunderWindow | null, touch: boolean, note: ChoiceNote | null = null, toast: ShipToast | null = null): void {
     this.hint = win || note ? null : hint;
     this.noteShown = note !== null;
     this.windowShown = win !== null;
-    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines]);
+    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line]);
     if (key === this.drawn) return;
     this.drawn = key;
     this.hide();
@@ -206,6 +210,17 @@ export class BoardingUi {
         zone.setPosition(x + w / 2, ry + (rowH - 3) / 2).setSize(w - 16, rowH - 3).setInteractive();
         zone.input?.hitArea.setTo(0, 0, w - 16, rowH - 3);
       });
+    }
+    if (toast && !win && !note) {
+      const w = Math.min(this.width - 16, Math.max(toast.title.length * 8, toast.line.length * 5.5) + 20);
+      const x = cx - Math.round(w / 2);
+      const y = Math.max(4, Math.round(this.height / 2) - 74);
+      g.fillStyle(0x000000, 0.78);
+      g.fillRoundedRect(x, y, w, 36, 6);
+      g.lineStyle(1, toast.good ? 0x6fd06a : 0xff8070, 0.9);
+      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, 35, 6);
+      paint(this.toastTitle, toast.title, toast.good ? '#9af09a' : '#ff9a8a').setPosition(cx, y + 6).setVisible(true);
+      paint(this.toastLine, toast.line, '#e8f2fa').setPosition(cx, y + 21).setVisible(true);
     }
     if (note) {
       const w = Math.min(this.width - 16, 360);

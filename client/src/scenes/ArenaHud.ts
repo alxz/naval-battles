@@ -27,6 +27,7 @@ export interface ArenaScreen {
   seconds: number;
   known: readonly { shown: boolean }[]; // M4b step 4: names only over ships the screen shows (bot's eyes)
   decorated?: (shipId: number) => boolean; // 3m: a Christmas-decorated ship gets a star in the table
+  speeds?: boolean; // M4-6: the speed of every ship beside its name (Y)
   botEyes: boolean; // the EYES button: BOT = what the watched bot sees, ALL = everything
 }
 
@@ -148,7 +149,7 @@ export class ArenaHud {
       const params = SHIP_CLASSES[ship.shipClass];
       // An offender of a port's peace: "WANTED: ..." in red until it is pardoned (M3 step 6c).
       const tag = screen.botEyes ? '' : botTag(world.bots.find((b) => b.shipId === ship.id), arena.pilots); // what it is doing (D75), only for SEE ALL
-      const look = shipLabel(ship, `#${pilot.number} ${pilot.name} ${pilot.wins}${tag ? ` ${tag}` : ''}`, ship.id === focusId ? '#ffe066' : '#ffffff');
+      const look = shipLabel(ship, `#${pilot.number} ${pilot.name} ${pilot.wins}${screen.speeds ? ` ${ship.speed.toFixed(1)} m/s` : ''}${tag ? ` ${tag}` : ''}`, ship.id === focusId ? '#ffe066' : '#ffffff');
       paint(label.setVisible(true), look.text, look.colour);
       // Above the ship's bars (whole pixels: a text centred on a half pixel shimmers).
       const top = params ? shipBar(params, pose.x, pose.y, pose.headingRad, 1, s).y - 3 : Math.round(pose.y * s) - 30;

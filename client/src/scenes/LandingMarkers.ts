@@ -47,10 +47,11 @@ export class LandingMarkers {
       g.lineBetween(x - r, y - r, x + r, y + r);
       g.lineBetween(x - r, y + r, x + r, y - r);
     }
-    // M3 step 7c: the bow chaser: a small diamond where its ball would land (trained on a ship in its arc).
-    if (gunsOn(params, 'bow') > 0) {
-      const p = turnAbout(ship, predictLanding(ship, params, 'bow', STEP_SECONDS), bowTrainDeg);
-      const ready = reloadLeft(ship, 'bow') <= 0;
+    // M3 step 7c: the chasers: a small diamond where the ball would land (M4-6: the stern too, for a trader you took).
+    for (const chaser of ['bow', 'stern'] as Side[]) {
+      if (gunsOn(params, chaser) <= 0) continue;
+      const p = turnAbout(ship, predictLanding(ship, params, chaser, STEP_SECONDS), chaser === 'bow' ? bowTrainDeg : 0);
+      const ready = reloadLeft(ship, chaser) <= 0;
       const x = p.x * s;
       const y = p.y * s;
       const r = 3 + 1.5 * s;

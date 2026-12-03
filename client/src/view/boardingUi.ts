@@ -5,7 +5,7 @@ import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
 import { crewOf } from '../sim/condition';
 import { prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
-import type { PrizeChoice, ShipState, World } from '../sim/types';
+import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
 
 /** Show the hint for an enemy this near (hull gap, metres): the player sees what to do to get alongside. */
 export const HINT_RANGE_M = 90;
@@ -146,4 +146,25 @@ export function choiceNote(me: ShipState, prize: ShipState, choice: PrizeChoice)
     default:
       return { title: `${name} LET GO`, lines: ['SHE SAILS ON WITH HER FLAG.', `YOU LEAVE HER ALONE FOR ${Math.round(PRIZE.releaseIgnoreSeconds / 60)} MIN.`, 'NOTHING MORE IS GAINED.'] };
   }
+}
+
+/** A short message near your ship (M4-6, your note 3 Dec: "why was there no message that the boarding failed?"). */
+export interface ShipToast {
+  title: string;
+  line: string;
+  good: boolean;
+}
+
+/** The message for a boarding event that concerns `meId` (null for the others; a capture has its own window / banner). */
+export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
+  if (e.type === 'repelled' && e.shipId === meId) {
+    return { title: 'BOARDING REPELLED!', line: `YOU LOST ${e.lostAttackers} MEN, THEY LOST ${e.lostDefenders}. TRY AGAIN IN ${BOARDING.cooldownSeconds} S`, good: false };
+  }
+  if (e.type === 'repelled' && e.targetId === meId) {
+    return { title: 'BOARDERS REPELLED!', line: `YOU LOST ${e.lostDefenders} MEN, THEY LOST ${e.lostAttackers}`, good: true };
+  }
+  if (e.type === 'boarding' && e.targetId === meId && !e.struck) {
+    return { title: 'BOARDED!', line: `${e.attackers} MEN AGAINST YOUR ${e.defenders}`, good: false };
+  }
+  return null;
 }

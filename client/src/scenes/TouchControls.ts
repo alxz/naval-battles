@@ -38,7 +38,7 @@ export class TouchControls {
     scene: Phaser.Scene,
     onSails: (direction: 1 | -1) => void,
     onZoom: () => void,
-    onFire: (side: 'port' | 'starboard' | 'bow') => void,
+    onFire: (side: 'port' | 'starboard' | 'bow' | 'stern') => void,
     onAmmo: () => void,
     onPause: () => void,
     onSpeed: () => void,
@@ -49,6 +49,7 @@ export class TouchControls {
     this.add(scene, 'rudderRight', '>', (down) => (this.right = down));
     this.add(scene, 'firePort', 'L', undefined, () => onFire('port'));
     this.add(scene, 'fireBow', 'B', undefined, () => onFire('bow')); // M3 step 7c: the bow chaser, between L and R
+    this.add(scene, 'fireStern', 'S', undefined, () => onFire('stern')); // M4-6: the stern chasers, left of B
     this.add(scene, 'fireStarboard', 'R', undefined, () => onFire('starboard'));
     this.add(scene, 'sailsLess', '-', (down) => (this.sailsLessHeld = down), () => onSails(-1));
     this.add(scene, 'sailsMore', '+', (down) => (this.sailsMoreHeld = down), () => onSails(1));
@@ -97,10 +98,18 @@ export class TouchControls {
    * The fire buttons show the guns of their side: a yellow letter when loaded; while reloading
    * the button is dark and counts the seconds down.
    */
-  setReload(portSeconds: number, starboardSeconds: number, bowSeconds = 0): void {
+  setReload(portSeconds: number, starboardSeconds: number, bowSeconds = 0, sternSeconds = 0, hasStern = false): void {
+    const sternButton = this.buttons.find((x) => x.name === 'fireStern');
+    if (sternButton) {
+      sternButton.box.setVisible(hasStern);
+      sternButton.label.setVisible(hasStern);
+      if (hasStern) sternButton.box.setInteractive();
+      else sternButton.box.disableInteractive();
+    }
     for (const [name, letter, left] of [
       ['firePort', 'L', portSeconds],
       ['fireBow', 'B', bowSeconds],
+      ['fireStern', 'S', sternSeconds],
       ['fireStarboard', 'R', starboardSeconds],
     ] as const) {
       const b = this.buttons.find((x) => x.name === name);

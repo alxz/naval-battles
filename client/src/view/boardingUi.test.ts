@@ -77,3 +77,17 @@ describe('choice note (M4-4b)', () => {
     expect(choiceNote(me, prize, 'release').lines.join(' ')).toContain('5 MIN');
   });
 });
+
+import { boardingToast } from './boardingUi';
+describe('boarding toast (M4-6)', () => {
+  it('tells you when your boarding fails or you repel boarders', () => {
+    const mine = boardingToast({ type: 'repelled', shipId: 1, targetId: 2, rounds: 6, lostAttackers: 12, lostDefenders: 4 }, 1);
+    expect(mine?.title).toBe('BOARDING REPELLED!');
+    expect(mine?.good).toBe(false);
+    const theirs = boardingToast({ type: 'repelled', shipId: 2, targetId: 1, rounds: 6, lostAttackers: 12, lostDefenders: 4 }, 1);
+    expect(theirs?.title).toBe('BOARDERS REPELLED!');
+    expect(theirs?.good).toBe(true);
+    expect(boardingToast({ type: 'boarding', shipId: 2, targetId: 1, attackers: 30, defenders: 10, struck: false }, 1)?.title).toBe('BOARDED!');
+    expect(boardingToast({ type: 'repelled', shipId: 3, targetId: 4, rounds: 1, lostAttackers: 1, lostDefenders: 1 }, 1)).toBeNull();
+  });
+});

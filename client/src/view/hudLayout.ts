@@ -201,6 +201,7 @@ export type ButtonName =
   | 'ammo'
   | 'zoom'
   | 'fireBow'
+  | 'fireStern'
   | 'pause'
   | 'speed';
 
@@ -229,6 +230,7 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
     sailsLess: at(left(1), row(2)),
     ammo: at(left(2), row(2)), // next to "-": the kind of shot (M3 step 4)
     fireBow: at(right(2), row(2)),
+    fireStern: at(right(3), row(2)), // M4-6: the stern chasers (a trader you took), left of the bow chaser
     gunsDown: at(right(1), row(2)),
     sailsMore: at(left(1), row(3)),
     gunsUp: at(right(1), row(3)),

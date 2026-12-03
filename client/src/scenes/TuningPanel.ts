@@ -28,6 +28,7 @@ export interface TuningValues {
   minimap: boolean; // the small map on the screen
   fog: boolean; // drifting fog banks
   shipBars: boolean; // a small hull bar over every ship
+  shipSpeeds: boolean; // M4-6: the speed of every ship in view beside its name (Y on a computer; off by default)
   christmas: boolean; // 3l: the Christmas skin (snow, baubles, garland, wreaths); it only shows from 1 Dec to 7 Jan
   huntPlayer: boolean; // TEST (M4b 5b-2): warships and pirates are told where you are every 20 s
   hidePirates: boolean; // TEST (M4b 5b-2b3): every bot pirate sails under a false flag (shown beyond 300 m)
@@ -133,6 +134,7 @@ export class TuningPanel {
     view.add(v, 'minimap').name('minimap');
     view.add(v, 'fog').name('fog');
     view.add(v, 'shipBars').name('ship bars');
+    view.add(v, 'shipSpeeds').name('ship speeds (Y)');
     view.add(v, 'christmas').name('Christmas look (1 Dec - 7 Jan)');
 
     // The auto-bot arena (M3 step 2): bots fight each other, you watch; a test tool.

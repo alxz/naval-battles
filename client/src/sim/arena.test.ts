@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA, arenaLineup, chooseTargets, createArenaWorld, stepArena, targetScore } from './arena';
-import { ISLANDS, reefs, SHIP_CLASSES, WORLD } from './data';
+import { ARENA, arenaLineup, chooseTargets, noteHits, createArenaWorld, stepArena, targetScore } from './arena';
+import { AMMO, ISLANDS, reefs, SHIP_CLASSES, WORLD } from './data';
 import { touchesLand } from './land';
 import { Simulation } from './simulation';
 import { STEP_SECONDS } from './step';
@@ -41,6 +41,36 @@ describe('choosing targets', () => {
       expect(w.ships.some((s) => s.id === bot.enemyId)).toBe(true);
     }
     expect(w.events.filter((e) => e.type === 'targetChosen')).toHaveLength(ARENA.bots);
+  });
+});
+
+describe('answering fire (M4-6)', () => {
+  it('a shooter scores better as a target for the ship it hit', () => {
+    const w = createArenaWorld(1);
+    const [a, b] = w.ships;
+    const far = { ...b!, x: a!.x + 500, y: a!.y };
+    expect(targetScore(a!, far, 0, ARENA, true)).toBe(targetScore(a!, far, 0) - ARENA.retaliationBonusM);
+  });
+  it('a hit is remembered for a while; a ship waiting for a berth turns on the shooter', () => {
+    const w = createArenaWorld(3);
+    const victim = w.bots[0]!;
+    const vs = w.ships.find((s) => s.id === victim.shipId)!;
+    const shooter = w.ships.find((s) => s.id !== vs.id && s.team !== vs.team)!;
+    // the shooter is close, the old target far away
+    shooter.x = vs.x + 400;
+    shooter.y = vs.y;
+    victim.mode = 'port';
+    victim.waitingBerth = true;
+    w.events = [{ type: 'hit', shipId: vs.id, byShipId: shooter.id, zone: 'hull', x: 0, y: 0, z: 0, ammo: AMMO.order[0]!, hullLost: 5, sailsLost: 0, crewLost: 0 }];
+    noteHits(w, 1 / 30);
+    expect(victim.hitBy?.id).toBe(shooter.id);
+    w.events = [];
+    chooseTargets(w);
+    expect(victim.enemyId).toBe(shooter.id);
+    expect(victim.mode).toBe('chase');
+    expect(victim.waitingBerth).toBe(false);
+    noteHits(w, ARENA.retaliationSeconds + 1);
+    expect(victim.hitBy).toBeUndefined();
   });
 });
 
