@@ -603,6 +603,56 @@ def make_tower(q, land, wx0, wy0, cell, size, fort):
     return {"x": round(tx), "y": round(ty)}
 
 
+def make_fields(town, centre, radius, want, guns, land, dist_sea, wx0, wy0, cell):
+    """3z: up to `want` fields of sugar cane (axis-aligned rectangles [x, y, w, h], metres) on the land round a town, clear of
+    its houses, streets, squares, fort, tower and guns, 30 m or more from the sea, never touching each other."""
+    def ok_land(x, y):
+        r, c = int((y - wy0) / cell), int((x - wx0) / cell)
+        return 0 <= r < land.shape[0] and 0 <= c < land.shape[1] and bool(land[r, c]) and dist_sea[r, c] >= 3
+
+    blocks = []
+    for h in town.get("houses", []):
+        blocks.append((h[0] - h[2] / 2 - 14, h[1] - h[3] / 2 - 20, h[0] + h[2] / 2 + 14, h[1] + h[3] / 2 + 14))
+    for x0, y0, x1, y1, *w in town.get("streets", []):
+        m = (w[0] if w else 4) / 2 + 12
+        blocks.append((min(x0, x1) - m, min(y0, y1) - m, max(x0, x1) + m, max(y0, y1) + m))
+    for pl in town.get("plazas", []):
+        blocks.append((pl[0] - pl[2] / 2 - 12, pl[1] - pl[3] / 2 - 12, pl[0] + pl[2] / 2 + 12, pl[1] + pl[3] / 2 + 12))
+    fort = town.get("fort")
+    if fort:
+        blocks.append((fort["x"] - fort["half"] - 24, fort["y"] - fort["half"] - 34, fort["x"] + fort["half"] + 24, fort["y"] + fort["half"] + 24))
+    if town.get("tower"):
+        blocks.append((town["tower"]["x"] - 30, town["tower"]["y"] - 30, town["tower"]["x"] + 30, town["tower"]["y"] + 30))
+    for gx, gy in guns:
+        blocks.append((gx - 45, gy - 45, gx + 45, gy + 45))
+    px = town["pier"]
+    blocks.append((min(px[0], px[2]) - 20, min(px[1], px[3]) - 20, max(px[0], px[2]) + 20, max(px[1], px[3]) + 20))
+
+    def free(r):
+        return not any(r[0] < b[2] and r[2] > b[0] and r[1] < b[3] and r[3] > b[1] for b in blocks)
+
+    spots = []
+    for ring in range(110, int(radius) - 30, 16):
+        n = max(8, int(2 * math.pi * ring / 40))
+        for k in range(n):
+            a = 2 * math.pi * (k + 0.5 * (ring // 16 % 2)) / n
+            spots.append((ring + 70 * ((k * 7 + ring * 3) % 11) / 11, centre[0] + math.cos(a) * ring, centre[1] + math.sin(a) * ring, (k * 31 + ring) % 3))
+    spots.sort()
+    fields = []
+    for _, x, y, flip in spots:
+        w, h = ((100, 60), (60, 100), (120, 66))[flip]
+        rect = (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        pts = [(rect[0], rect[1]), (rect[2], rect[1]), (rect[0], rect[3]), (rect[2], rect[3]), (x, y), (x, rect[1]), (x, rect[3]), (rect[0], y), (rect[2], y)]
+        if not all(ok_land(*p) for p in pts) or not free(rect):
+            continue
+        if any(rect[0] < f[0] + f[2] + 10 and rect[2] > f[0] - 10 and rect[1] < f[1] + f[3] + 10 and rect[3] > f[1] - 10 for f in fields):
+            continue
+        fields.append([round(rect[0]), round(rect[1]), w, h])
+        if len(fields) >= want:
+            break
+    return fields
+
+
 def make_villages(cfg, out, land, dist_sea, wx0, wy0, cell):
     """M3b 3f (your wish 29 Nov): small fishing villages on the islands of the sea: a few huts, a pier, a boat or two.
     Each entry of cfg["villages"] names an island and a side (n / s); the village stands at the middle of that coast."""
@@ -712,6 +762,11 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
             for gx, gy in gp:
                 wx_, wy_ = (gx - ox) * mpp, (gy - oy) * mpp
                 guns.append((wx_, wy_, math.atan2(wy_ - (wy0 + (ar + 0.5) * cell), wx_ - (wx0 + (ac + 0.5) * cell))))
+        for gx, gy in next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("extraGunsPx", []):  # 3z: one more gun, on a shore, aimed AT the harbour
+            wx_, wy_ = (gx - ox) * mpp, (gy - oy) * mpp
+            lr_, lc_ = nearest(land & (dist_sea >= 2), int((wy_ - wy0) / cell), int((wx_ - wx0) / cell)) or (0, 0)
+            gx_, gy_ = wx0 + (lc_ + 0.5) * cell, wy0 + (lr_ + 0.5) * cell
+            guns.append((gx_, gy_, math.atan2(wy0 + (ar + 0.5) * cell - gy_, wx0 + (ac + 0.5) * cell - gx_)))
         # the island the port belongs to: the nearest polygon vertex
         best, nearest_island = 1e18, None
         for o in out:
@@ -740,15 +795,7 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
     path = ROOT / "client" / "src" / "data" / "map.json"
     path.write_text(json.dumps(data, separators=(",", ":")))
     # the picture: contour loops of the land at growing depth from the shore (the game paints them as grass and hills)
-    layers = []
-    for name, cells, tol_m in cfg.get("export", {}).get("layers", [["grass", 3, 8], ["trees", 8, 10], ["hills", 25, 14]]):
-        loops2 = trace_loops(land & (dist_sea >= cells))
-        flat = []
-        for lp in loops2:
-            pts = simplify_loop(chaikin([(wx0 + x * cell, wy0 + y * cell) for x, y in lp], passes), tol_m) if len(lp) >= 4 else []
-            if len(pts) >= 3 and area_of(pts) > 400:
-                flat.append([round(v) for q in pts for v in q])
-        layers.append({"name": name, "depthM": round((cells - 0.5) * cell), "loops": flat})
+    q_guns = {q["name"]: [(g["x"], g["y"]) for g in q["guns"]] for q in out_ports}
     towns = []
     for p, q in zip(ports, out_ports):
         fort = make_fort(q, land, wx0, wy0, cell) if p.get("town") == "large" else None
@@ -760,7 +807,40 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
             town["tower"] = tower
         towns.append(town)
     towns += make_villages(cfg, out, land, dist_sea, wx0, wy0, cell)
-    pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers, "towns": towns}
+    # 3z (your wish 2 Dec: the forest pressed on the towns, no fields): round every town the forest and the hills are cleared, and
+    # the ports named in the config get fields of sugar cane inland of the town (rectangles, drawn by the game on the grass).
+    clear = np.zeros(land.shape, dtype=bool)
+    rr_, cc_ = np.mgrid[0:land.shape[0], 0:land.shape[1]]
+    for t in towns:
+        hs = t.get("houses", [])
+        if not hs:
+            continue
+        mx = sum(h[0] for h in hs) / len(hs)
+        my = sum(h[1] for h in hs) / len(hs)
+        size = "village" if t.get("village") else t.get("size", "small")
+        radius = {"large": 420, "medium": 320, "small": 160, "village": 90}.get(size, 160)
+        cfg_p = next((q for q in cfg["ports"] if q["name"] == t.get("port")), {})
+        radius = cfg_p.get("clearM", radius)
+        clear |= np.hypot(wx0 + (cc_ + 0.5) * cell - mx, wy0 + (rr_ + 0.5) * cell - my) <= radius
+        want = cfg_p.get("fields", 0)
+        if want:
+            t["fields"] = make_fields(t, (mx, my), radius, want, q_guns.get(t.get("port"), []), land, dist_sea, wx0, wy0, cell)
+    layers = []
+    for name, cells, tol_m in cfg.get("export", {}).get("layers", [["grass", 3, 8], ["trees", 8, 10], ["hills", 25, 14]]):
+        loops2 = trace_loops(land & (dist_sea >= cells) & ~(clear if name != "grass" else np.zeros_like(clear)))
+        flat = []
+        for lp in loops2:
+            pts = simplify_loop(chaikin([(wx0 + x * cell, wy0 + y * cell) for x, y in lp], passes), tol_m) if len(lp) >= 4 else []
+            if len(pts) >= 3 and area_of(pts) > 400:
+                flat.append([round(v) for q in pts for v in q])
+        layers.append({"name": name, "depthM": round((cells - 0.5) * cell), "loops": flat})
+    lights = []
+    for lh in cfg.get("lighthouses", []):  # 3z: a lighthouse stands on the land cell nearest to its mock-up point, a little inland
+        lx, ly = (lh["px"][0] - ox) * mpp, (lh["px"][1] - oy) * mpp
+        lr_, lc_ = nearest(land & (dist_sea >= 2), int((ly - wy0) / cell), int((lx - wx0) / cell)) or (0, 0)
+        lights.append({"name": lh["name"], "x": round(wx0 + (lc_ + 0.5) * cell), "y": round(wy0 + (lr_ + 0.5) * cell), "heightM": lh.get("heightM", 40)})
+        print(f"  lighthouse {lh['name']} at ({lights[-1]['x']}, {lights[-1]['y']}) m")
+    pic = {"source": "tools/build_map.py (D83); do not edit by hand", "layers": layers, "towns": towns, "lighthouses": lights}
     ppath = ROOT / "client" / "src" / "data" / "mapPicture.json"
     ppath.write_text(json.dumps(pic, separators=(",", ":")))
     # M3b 3i (your Solo test: a ship stopped at the pier was not mended, the anchorage lies 150-230 m off it): the sea end of

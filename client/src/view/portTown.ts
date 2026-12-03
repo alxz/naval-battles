@@ -21,6 +21,8 @@ export interface TownData {
   fort?: Fort;
   /** M3b 3g: the watch tower of a large or medium town, 16 m inland of a shore gun (not on it). */
   tower?: { x: number; y: number };
+  /** M3b 3z: fields of sugar cane inland of the town: [x, y, w, h] in metres. */
+  fields?: number[][];
   /** M3b 3f: a fishing village on an island (no flag of its own, no guns, no gulls). */
   village?: boolean;
   /** M3b 3h: for each shore gun (same order as the port's guns) the bearing, radians, it is aimed at: along the longest open water towards the anchorage. */
@@ -222,6 +224,7 @@ export function townClearRects(town: TownData, marginM = 7): Box[] {
     const [px, py, pw, ph] = pl as number[];
     out.push({ minX: px! - pw! / 2 - 5, minY: py! - ph! / 2 - 5, maxX: px! + pw! / 2 + 5, maxY: py! + ph! / 2 + 5 });
   }
+  for (const [fx, fy, fw, fh] of town.fields ?? []) out.push({ minX: fx! - 2, minY: fy! - 2 - 8, maxX: fx! + fw! + 2, maxY: fy! + fh! + 2 });
   if (town.fort) out.push({ minX: town.fort.x - town.fort.half - 14, minY: town.fort.y - town.fort.half - 24, maxX: town.fort.x + town.fort.half + 14, maxY: town.fort.y + town.fort.half + 14 });
   return out;
 }

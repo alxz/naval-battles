@@ -599,7 +599,8 @@
       "townPx": [
         862,
         594
-      ]
+      ],
+      "fields": 5
     },
     {
       "name": "Havana",
@@ -625,7 +626,8 @@
           767,
           383
         ]
-      ]
+      ],
+      "fields": 9
     },
     {
       "name": "Santiago",
@@ -650,7 +652,8 @@
           915,
           476
         ]
-      ]
+      ],
+      "fields": 8
     },
     {
       "name": "Tortuga",
@@ -669,7 +672,13 @@
         553
       ],
       "town": "medium",
-      "towM": 330
+      "towM": 330,
+      "extraGunsPx": [
+        [
+          1137,
+          549
+        ]
+      ]
     },
     {
       "name": "Santo Domingo",
@@ -679,7 +688,8 @@
         586
       ],
       "town": "large",
-      "gunRingM": 240
+      "gunRingM": 240,
+      "fields": 5
     },
     {
       "name": "San Juan",
@@ -689,7 +699,8 @@
         590
       ],
       "town": "large",
-      "gunRingM": 240
+      "gunRingM": 240,
+      "fields": 5
     },
     {
       "name": "Pirate Haven",
@@ -959,6 +970,24 @@
         475
       ],
       "shiftYPx": 30
+    }
+  ],
+  "lighthouses": [
+    {
+      "name": "Havana light",
+      "px": [
+        806,
+        370
+      ],
+      "heightM": 46
+    },
+    {
+      "name": "Gonave light",
+      "px": [
+        1096,
+        545
+      ],
+      "heightM": 46
     }
   ]
 }

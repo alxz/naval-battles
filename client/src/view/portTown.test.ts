@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import mapPicture from '../data/mapPicture.json';
 import mapJson from '../data/map.json';
-import { barrelAngle, boatsAt, quayShips, gullAt, gullCount, gunBearing, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, wallHeightM, townBox } from './portTown';
+import { isCleared, townClearRects, barrelAngle, boatsAt, quayShips, gullAt, gullCount, gunBearing, houseOf, local, ownerFlag, ROOFS, sidePiers, storeysOf, wallHeightM, townBox } from './portTown';
 import type { TownData } from './portTown';
 
 const town: TownData = {
@@ -213,5 +213,25 @@ describe('the richer port picture (M3b 3e)', () => {
     const a = gullAt({ x: 0, y: 0 }, 2, 7, 0);
     const b = gullAt({ x: 0, y: 0 }, 2, 7, 10);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(5);
+  });
+  it('sugar-cane fields (3z): Havana and Santiago have them, none overlaps a house or another field, all are cleared of trees', () => {
+    const towns = mapPicture.towns as TownData[];
+    for (const name of ['Havana', 'Santiago']) {
+      const t = towns.find((x) => x.port === name)!;
+      expect((t.fields ?? []).length).toBeGreaterThanOrEqual(4);
+      const clear = townClearRects(t);
+      (t.fields ?? []).forEach((f, i) => {
+        const [fx, fy, fw, fh] = f as [number, number, number, number];
+        expect(isCleared(clear, fx + fw / 2, fy + fh / 2)).toBe(true);
+        for (const row of t.houses) {
+          const h = houseOf(row)!;
+          expect(fx < h.x + h.w / 2 && fx + fw > h.x - h.w / 2 && fy < h.y + h.h / 2 && fy + fh > h.y - h.h / 2, `${name} field ${i} on a house`).toBe(false);
+        }
+        (t.fields ?? []).slice(i + 1).forEach((g) => {
+          const [gx, gy, gw, gh] = g as [number, number, number, number];
+          expect(fx < gx + gw && fx + fw > gx && fy < gy + gh && fy + fh > gy).toBe(false);
+        });
+      });
+    }
   });
 });

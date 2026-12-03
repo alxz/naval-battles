@@ -34,6 +34,7 @@ const DETAIL = {
 } as const;
 const TOWN_POINTS = (mapPicture.towns ?? []).map((t) => ({ x: t.flag.x, y: t.flag.y })); // ports and villages: no cliffs on their shore (view/mapDetail.ts)
 const TOWN_CLEAR = (mapPicture.towns ?? []).flatMap((t) => townClearRects(t as TownData));
+const TOWN_FIELDS = (mapPicture.towns ?? []).flatMap((t) => ((t as TownData).fields ?? []) as [number, number, number, number][]);
 const LAYER_COLOUR: Record<string, number> = { grass: COLOURS.grass, trees: COLOURS.trees, hills: COLOURS.hills };
 
 interface Shape {
@@ -229,6 +230,7 @@ export class MapTiles {
     if (this.winter && tile.shapes.some((sh) => sh.snow)) {
       for (const l of this.lakesIn({ minX: ox, minY: oy, maxX: ox + TILE_M, maxY: oy + TILE_M })) drawFrozenLake(g, l.x - ox, l.y - oy, l.rx, l.ry);
     }
+    this.fields(g, ox, oy);
     this.details(g, tile, ox, oy);
     if (this.winter) for (const p of this.peaks) if (p.x > ox - 60 && p.x < ox + TILE_M + 60 && p.y > oy - 20 && p.y < oy + TILE_M + p.h + 20) drawPeak(g, p.x - ox, p.y - oy, p.h);
     g.generateTexture(tile.key, TILE_M, TILE_M);
@@ -295,6 +297,32 @@ export class MapTiles {
         const py = a.y + (b.y - a.y) * t - oy + 4 + 8 * hash01(Math.round(a.x), Math.round(a.y), 80 + k);
         const right = hash01(Math.round(a.x), Math.round(a.y), 90 + k) > 0.5;
         for (let m = 0; m < 1 + (k % 3); m++) drawPenguin(g, px + m * 5, py + (m % 2), right);
+      }
+    }
+  }
+
+  /**
+   * M3b 3z (your wish 2 Dec: no fields round the towns): fields of sugar cane, drawn on the ground of the tiles they touch: a dirt edge,
+   * light green cane in rows (the rows run along the long side), darker furrows between, a few tufts.
+   */
+  private fields(g: Phaser.GameObjects.Graphics, ox: number, oy: number): void {
+    for (const [fx, fy, fw, fh] of TOWN_FIELDS) {
+      if (fx + fw < ox - 4 || fx > ox + TILE_M + 4 || fy + fh < oy - 4 || fy > oy + TILE_M + 4) continue;
+      const x = fx - ox;
+      const y = fy - oy;
+      g.fillStyle(0x8a6b3f, 1).fillRect(x, y, fw, fh); // the dirt edge
+      g.fillStyle(0x9fc356, 1).fillRect(x + 1.5, y + 1.5, fw - 3, fh - 3); // the cane
+      const along = fw >= fh; // the rows run along the long side
+      const rows = Math.floor((along ? fh : fw) / 4);
+      for (let k = 1; k < rows; k++) {
+        g.fillStyle(0x6f9f3a, 1);
+        if (along) g.fillRect(x + 1.5, y + k * 4 - 0.5, fw - 3, 1);
+        else g.fillRect(x + k * 4 - 0.5, y + 1.5, 1, fh - 3);
+      }
+      for (let k = 0; k < 9; k++) {
+        const tx = x + 4 + hash01(Math.round(fx) + k, Math.round(fy), 61) * (fw - 8);
+        const ty = y + 4 + hash01(Math.round(fx), Math.round(fy) + k, 62) * (fh - 8);
+        g.fillStyle(0xc9dc72, 1).fillRect(tx, ty, 2, 1);
       }
     }
   }

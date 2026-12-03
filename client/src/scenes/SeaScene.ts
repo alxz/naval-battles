@@ -8,6 +8,7 @@ import { Christmas } from './Christmas';
 import { isChristmasNow, xmasShipIds } from '../view/season';
 import { Spyglass } from './Spyglass';
 import { PortMarks } from './PortMarks';
+import { Lighthouses } from './Lighthouses';
 import { PortTowns } from './PortTowns';
 import { ShipBars } from './ShipBars';
 import type { ShipLabel } from './ShipBars';
@@ -157,6 +158,7 @@ export class SeaScene extends Phaser.Scene {
   private minimap!: Minimap;
   private portMarks!: PortMarks;
   private portTowns!: PortTowns;
+  private lighthouses!: Lighthouses;
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private shipBars!: ShipBars;
   private fog!: Fog;
@@ -240,6 +242,7 @@ export class SeaScene extends Phaser.Scene {
     this.portMarks = new PortMarks(this);
     this.shipBars = new ShipBars(this);
     this.portTowns = new PortTowns(this); // after ShipBars: it uses the flag pictures made there
+    this.lighthouses = new Lighthouses(this);
     this.fog = new Fog(this);
     this.xmas = new Christmas(this);
     this.rings = new RangeRings(this);
@@ -532,6 +535,7 @@ export class SeaScene extends Phaser.Scene {
     this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
     this.islands.update(s, cam);
     this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom);
+    this.lighthouses.update(s, this.sim.world.tick / 30);
     if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== (this.arena && v.portStats)) {
       this.portNotesOn = this.arena && v.portStats;
       this.portTowns.setNotes(this.portNotesOn ? new Map(PORTS.map((p, k) => [p.name, this.arenaLog.portStats.label(k)])) : null);
