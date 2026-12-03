@@ -386,7 +386,7 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
 
     gunspots = [(g["x"], g["y"]) for g in q.get("guns", [])]
     # a building draws its roof "up" (north) by this many metres: a house 5, a noble house 8, the hall 10, the church 12
-    UP = {"house": 5, "noble": 8, "hall": 10, "church": 12, "warehouse": 5}
+    UP = {"house": 5, "noble": 8, "hall": 10, "church": 12, "warehouse": 5, "barracks": 5}
     houses = []
     need = [1]  # how many cells of land a house needs under it (0 on a thin strip of shore)
 
@@ -522,6 +522,43 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
             if len(houses) >= most_:
                 break
             add("house", x, y, int(rng.integers(7, 12)), int(rng.integers(6, 10)))
+    # 3ac (your note 2 Dec: Port Royal): an outpost beside a lone gun: two barracks and a small pier of its own
+    extra_piers = []
+    op = p.get("outpost")
+    if op and len(q.get("guns", [])) > op["gun"]:
+        og = q["guns"][op["gun"]]
+        gx0, gy0 = og["x"], og["y"]
+        best_dir, best_d = None, 1e9
+        for k in range(16):
+            ang_ = k * math.pi / 8
+            for dist_ in range(8, 80, 4):
+                if not land0(gx0 + math.cos(ang_) * dist_, gy0 + math.sin(ang_) * dist_):
+                    if dist_ < best_d:
+                        best_dir, best_d = ang_, dist_
+                    break
+        if best_dir is not None:
+            ux_, uy_ = math.cos(best_dir), math.sin(best_dir)
+            rx0, ry0 = gx0 + ux_ * (best_d - 4), gy0 + uy_ * (best_d - 4)  # the shore under the pier
+            while land0(rx0 + ux_ * 2, ry0 + uy_ * 2) and math.hypot(rx0 - gx0, ry0 - gy0) < 90:
+                rx0, ry0 = rx0 + ux_ * 2, ry0 + uy_ * 2
+            ex_, ey_ = rx0 + ux_ * 22, ry0 + uy_ * 22
+            if not any(land0(rx0 + ux_ * v, ry0 + uy_ * v) for v in range(8, 23, 4)):
+                extra_piers.append([round(rx0), round(ry0), round(ex_), round(ey_)])
+            along_x = abs(uy_) >= abs(ux_)  # a shore that runs east-west: long sides along x
+            bw, bh = (18, 9) if along_x else (9, 18)
+            cands = []
+            for rad in range(26, 52, 4):
+                for k in range(24):
+                    a_ = k * math.tau / 24
+                    cx_, cy_ = gx0 + math.cos(a_) * rad, gy0 + math.sin(a_) * rad
+                    cands.append((math.hypot(cx_ - rx0, cy_ - ry0), cx_, cy_))
+            placed_ = 0
+            for _, cx_, cy_ in sorted(cands):
+                if placed_ >= op.get("barracks", 2):
+                    break
+                if add("barracks", cx_, cy_, bw, bh):
+                    placed_ += 1
+            print('   outpost', p['name'], 'barracks', placed_, 'pier', bool(extra_piers))
     # a street ends where the houses end (no road to nowhere): trim every cross street to its houses, 12 m beyond
     for i, st in enumerate(list(streets)):
         if i == main_idx or i in protect:
@@ -583,6 +620,8 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
         "gunAim": [aim_of(g) for g in q.get("guns", [])],
         "flag": {"x": round(flag_x), "y": round(flag_y)},
         "pier": [round(px0), round(py0), round(px1), round(py1)],
+        "extraPiers": extra_piers,
+        "gunWorks": [int((p.get("gunWorks") or [])[i]) if i < len(p.get("gunWorks") or []) else 0 for i in range(len(q.get("guns", [])))],
         "streets": [[round(a_), round(b_), round(c_), round(d_), e_] for a_, b_, c_, d_, e_ in streets],
         "plazas": [[round(a_), round(b_), c_, d_, k_] for a_, b_, c_, d_, k_ in plazas],
         "houses": [[round(x), round(y), w, h, k, roof] for x, y, w, h, k, roof in houses],

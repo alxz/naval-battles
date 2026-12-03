@@ -295,6 +295,19 @@ export class PortTowns {
       circle(x0 + h.w * 0.5, y0 + h.h + 1.6, 0.9, 0x6b4a2a); // barrels
       circle(x0 + h.w * 0.5 + 2, y0 + h.h + 1.9, 0.9, 0x5a3d22);
     };
+    // M3b 3ad: a barracks: a long low whitewashed house, a slate-brown roof, a door and a row of windows, a flag on a short pole.
+    const drawBarracks = (h: House): void => {
+      const x0 = h.x - h.w / 2;
+      const y0 = h.y - h.h / 2;
+      const lift = 3.2;
+      groundShadow(x0, y0, h.w, h.h, lift);
+      const { tx, ty, ox } = prism(x0, y0, h.w, h.h, lift, 0xe0d8c0);
+      doorOn(x0, y0, h.w, h.h, ox, lift, 1.5);
+      windowsOn(x0, y0, h.w, h.h, lift, ox, Math.max(2, Math.floor(h.w / 3.5)), 1);
+      hipRoof(tx, ty, h.w, h.h, 0x7a4a3a, 1.4);
+      rect(tx + h.w * 0.5 - 0.2, ty - 3, 0.4, 3, 0x3a2a18); // a flag pole
+      rect(tx + h.w * 0.5 + 0.2, ty - 3, 2.2, 1.3, 0xd8d0b8);
+    };
     // A house of the nobility: two storeys, cream walls, dark tiles, a balcony on the south wall, a walled garden in front.
     const drawNoble = (h: House): void => {
       const bh = h.h - 5;
@@ -474,13 +487,38 @@ export class PortTowns {
     };
     // A shore gun from above, aimed at the way in: an earth bank with turf, a stone parapet round its back, the gun on its
     // carriage with trucks and a trail, balls and a powder barrel. (No crew: at this scale they would be as big as the gun.)
-    const drawGun = (gun: { x: number; y: number }, aim: number, inFort: boolean): void => {
+    const drawGun = (gun: { x: number; y: number }, aim: number, inFort: boolean, works = 0): void => {
       const ax = Math.cos(aim);
       const ay = Math.sin(aim);
       const gx = gun.x - (inFort ? FORT_WALL_M * 0.45 : 0);
       const gy = gun.y - (inFort ? FORT_WALL_M : 0) - 0.8;
       const loc = (u: number, v: number): { x: number; y: number } => ({ x: gx + ax * u - ay * v, y: gy + ay * u + ax * v });
-      if (!inFort) {
+      const ringR = works === 2 ? 13.4 : 10.4;
+      if (!inFort && works > 0) {
+        // M3b 3ad (your note 2 Dec): a closed breastwork round the gun. 1 = a ring of sandbags and stones; 2 = a mighty wall of cut stone with an earth fill.
+        circle(gun.x + 1.6, gun.y + 1.8, ringR + 2.4, 0x000000, 0.28); // shadow on the ground
+        circle(gun.x, gun.y - 0.8, ringR + 1.2, works === 2 ? 0x6f6a5c : 0x7a6a48); // the footing
+        circle(gun.x, gun.y - 0.8, ringR - 2.6, 0x8c7850); // earth inside
+        const n = works === 2 ? 30 : 22;
+        for (let k = 0; k < n; k++) {
+          const t = (k / n) * Math.PI * 2 + 0.2;
+          const rr = ringR - 0.6;
+          const cx = gun.x + Math.cos(t) * rr;
+          const cy = gun.y - 0.8 + Math.sin(t) * rr;
+          if (works === 2) {
+            circle(cx + 0.7, cy + 1.2, 2.5, STONE_DARK); // a block: dark face, light top
+            circle(cx, cy - 0.6, 2.5, k % 2 === 0 ? 0xb4ac96 : STONE);
+          } else {
+            circle(cx + 0.5, cy + 0.9, 1.9, k % 3 === 0 ? STONE_DARK : 0x8a7646); // a sandbag or a stone, shaded
+            circle(cx, cy - 0.4, 1.9, k % 3 === 0 ? STONE : 0xcdb77c);
+          }
+        }
+        if (works === 2) for (let k = 0; k < 15; k++) { // a second, inner course with merlons
+          const t = (k / 15) * Math.PI * 2;
+          circle(gun.x + Math.cos(t) * (ringR - 3.4), gun.y - 1.6 + Math.sin(t) * (ringR - 3.4), 1.4, k % 2 === 0 ? 0xc4bda8 : STONE);
+        }
+      }
+      if (!inFort && works === 0) {
         circle(gun.x + 1.4, gun.y + 1.6, 11.4, 0x5c4d30); // the bank's shaded south-east side
         circle(gun.x, gun.y - 0.8, 10.6, 0x8c7850);
         circle(gun.x - 1.6, gun.y - 2.2, 6.2, 0xa28c5e, 0.5); // lit north-west slope
@@ -492,7 +530,7 @@ export class PortTowns {
       circle(gx, gy, 7.2, inFort ? 0x7e7a6c : 0x5c4a30); // the platform
       circle(gx, gy, 6.4, 0x7a5a38);
       for (let k = -2; k <= 2; k++) g.lineStyle(0.2 * PX, 0x3a2a18, 0.4).lineBetween(X(loc(-6, k * 2.4).x), Y(loc(-6, k * 2.4).y), X(loc(6, k * 2.4).x), Y(loc(6, k * 2.4).y)); // planks
-      if (!inFort) {
+      if (!inFort && works === 0) {
         // the stone parapet: an arc round the back, a dark outer face and a light top, with merlons
         for (let k = 0; k <= 14; k++) {
           const t = aim + Math.PI * (0.62 + (0.76 * k) / 14);
@@ -582,7 +620,7 @@ export class PortTowns {
     }
     void squareAt;
     // 3. Piers (wharves) in the same side view as the houses: a deck of planks, its front face and piles under it, a stack of crates at the root.
-    const piers = [town.pier, ...sidePiers(town.pier, town.size)];
+    const piers = [town.pier, ...sidePiers(town.pier, town.size), ...(town.extraPiers ?? [])];
     piers.forEach((p, i) => {
       const [px0, py0, px1, py1] = p;
       if (px0 === undefined || py0 === undefined || px1 === undefined || py1 === undefined) return;
@@ -634,7 +672,7 @@ export class PortTowns {
     }
     const houses = town.houses.map((row) => houseOf(row)).filter((h): h is House => h !== undefined);
     houses.forEach((h) => {
-      items.push({ y: h.y + h.h / 2, draw: () => (h.kind === 'church' ? drawChurch(h) : h.kind === 'hall' ? drawHall(h, town.owner) : h.kind === 'noble' ? drawNoble(h) : h.kind === 'warehouse' ? drawWarehouse(h) : drawHouse(h, Boolean(town.village))) });
+      items.push({ y: h.y + h.h / 2, draw: () => (h.kind === 'church' ? drawChurch(h) : h.kind === 'hall' ? drawHall(h, town.owner) : h.kind === 'noble' ? drawNoble(h) : h.kind === 'warehouse' ? drawWarehouse(h) : h.kind === 'barracks' ? drawBarracks(h) : drawHouse(h, Boolean(town.village))) });
     });
     const tower = town.tower;
     if (tower) items.push({ y: tower.y + 4, draw: () => drawTower(tower) });
@@ -646,7 +684,7 @@ export class PortTowns {
     guns.forEach((gun, i) => {
       const inFort = town.fort !== undefined && Math.abs(gun.x - town.fort.x) <= town.fort.half + 4 && Math.abs(gun.y - town.fort.y) <= town.fort.half + 4;
       const a = gunBearing(town, i, gun, anchorage);
-      items.push({ y: inFort && town.fort ? town.fort.y + town.fort.half + 0.5 : gun.y + 4, draw: () => drawGun(gun, a, inFort) });
+      items.push({ y: inFort && town.fort ? town.fort.y + town.fort.half + 0.5 : gun.y + 4, draw: () => drawGun(gun, a, inFort, town.gunWorks?.[i] ?? 0) });
     });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();

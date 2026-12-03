@@ -27,6 +27,10 @@ export interface TownData {
   village?: boolean;
   /** M3b 3h: for each shore gun (same order as the port's guns) the bearing, radians, it is aimed at: along the longest open water towards the anchorage. */
   gunAim?: number[];
+  /** M3b 3ad: the breastwork round each shore gun (same order as the guns): 0 none (the old earth bank), 1 a ring of sandbags and stones, 2 a mighty stone-and-earth breastwork. */
+  gunWorks?: number[];
+  /** M3b 3ad: small piers of an outpost (barracks beside a lone gun): [x0, y0, x1, y1], the first point on land. */
+  extraPiers?: number[][];
 }
 
 export interface Fort {
@@ -49,7 +53,7 @@ export interface House {
   roof: number;
 }
 
-export type HouseKind = 'house' | 'church' | 'hall' | 'noble' | 'warehouse';
+export type HouseKind = 'house' | 'church' | 'hall' | 'noble' | 'warehouse' | 'barracks';
 
 export interface Box {
   minX: number;
@@ -65,7 +69,7 @@ export const ROOFS: readonly number[] = [0xa4532f, 0x7f3f2a, 0xb87332, 0x7d6f5c]
 export function houseOf(row: readonly (number | string)[]): House | null {
   const [x, y, w, h, kind, roof] = row;
   if (typeof x !== 'number' || typeof y !== 'number' || typeof w !== 'number' || typeof h !== 'number') return null;
-  const k: HouseKind = kind === 'church' || kind === 'hall' || kind === 'noble' || kind === 'warehouse' ? kind : 'house';
+  const k: HouseKind = kind === 'church' || kind === 'hall' || kind === 'noble' || kind === 'warehouse' || kind === 'barracks' ? kind : 'house';
   return { x, y, w, h, church: k === 'church', kind: k, roof: typeof roof === 'number' ? ((roof % ROOFS.length) + ROOFS.length) % ROOFS.length : 0 };
 }
 
@@ -79,7 +83,7 @@ export function townBox(town: TownData, guns: readonly { x: number; y: number }[
     xs.push(h.x - h.w / 2, h.x + h.w / 2);
     ys.push(h.y - h.h / 2, h.y + h.h / 2);
   }
-  const lines = [town.pier, ...(town.streets ?? []).map((l) => l.slice(0, 4))];
+  const lines = [town.pier, ...(town.extraPiers ?? []), ...(town.streets ?? []).map((l) => l.slice(0, 4))];
   for (const line of lines) {
     for (let i = 0; i + 1 < line.length; i += 2) {
       xs.push(line[i]!);
@@ -92,8 +96,8 @@ export function townBox(town: TownData, guns: readonly { x: number; y: number }[
     ys.push(py! - ph! / 2, py! + ph! / 2);
   }
   for (const g of guns) {
-    xs.push(g.x);
-    ys.push(g.y);
+    xs.push(g.x - 16, g.x + 16);
+    ys.push(g.y - 16, g.y + 16);
   }
   if (town.fort) {
     const f = town.fort;

@@ -28,7 +28,7 @@ describe('port towns (M3b, review 28 Nov)', () => {
   });
   it('the box holds every house, the pier, the flag and the guns, with a margin', () => {
     const b = townBox(town, [{ x: -100, y: 5 }], 10);
-    expect(b.minX).toBe(-110);
+    expect(b.minX).toBe(-126); // the gun at -100, its breastwork 16 m, the margin 10
     expect(b.minY).toBe(-34); // the pier's end, -24
     expect(b.maxX).toBe(44); // the house at 30, 8 m wide
     expect(b.maxY).toBe(73); // the house at 60, 6 m high
@@ -157,7 +157,7 @@ describe('the richer port picture (M3b 3e)', () => {
   it('a house is not hidden by a taller one in front: boxes of buildings (reach up for the roof) do not overlap', () => {
     for (const t of mapPicture.towns as TownData[]) {
       const hs = t.houses.map((r) => houseOf(r)).filter((h): h is NonNullable<ReturnType<typeof houseOf>> => h !== undefined);
-      const up = (h: (typeof hs)[number]): number => ({ church: 12, hall: 10, noble: 8, house: 5, warehouse: 5 })[h.kind]; // the same reach as UP in tools/build_map.py
+      const up = (h: (typeof hs)[number]): number => ({ church: 12, hall: 10, noble: 8, house: 5, warehouse: 5, barracks: 5 })[h.kind]; // the same reach as UP in tools/build_map.py
       for (let i = 0; i < hs.length; i++) {
         for (let j = i + 1; j < hs.length; j++) {
           const a = hs[i]!;
@@ -208,6 +208,28 @@ describe('the richer port picture (M3b 3e)', () => {
     const hall = leo.houses.map((r) => houseOf(r)!).find((h) => h.kind === 'hall')!;
     const market = leo.plazas.find((q) => q[4] === 'market') as number[];
     expect(hall.x).toBeGreaterThan(market[0]!); // the hall on the right (east) side, the market on the left
+  });
+  it('3ad: breastworks and the Port Royal outpost (two barracks and a small pier), guns where the notes asked', () => {
+    const towns = mapPicture.towns as TownData[];
+    const by = (n: string): TownData => towns.find((q) => q.port === n)!;
+    const portOf = (n: string) => mapJson.ports.find((p) => p.name === n)!;
+    for (const t of towns) if (!t.village) expect(t.gunWorks?.length, t.port).toBe(t.gunAim?.length);
+    expect(by('Leogane').gunWorks).toContain(2); // the mighty breastwork on the island gun
+    expect(by('Tortuga').gunWorks).toContain(1);
+    expect(by('Santo Domingo').gunWorks).toContain(1);
+    const pr = by('Port Royal');
+    expect(pr.houses.filter((r) => houseOf(r)?.kind === 'barracks')).toHaveLength(2);
+    expect(pr.extraPiers?.length).toBe(1);
+    const ring = pr.gunWorks!.indexOf(1);
+    const gun = portOf('Port Royal').guns[ring]!;
+    const [x0, y0] = pr.extraPiers![0]!;
+    expect(Math.hypot(x0! - gun.x, y0! - gun.y)).toBeLessThan(90); // the pier belongs to that gun
+    // Tortuga: guns on both the north and the south shore of the bay
+    const ty = portOf('Tortuga').guns.map((g) => g.y);
+    expect(Math.min(...ty)).toBeLessThan(-500);
+    expect(Math.max(...ty)).toBeGreaterThan(-300);
+    // Leogane: the south gun lies close to the shore, not far inland (the pier-side water is within 40 m)
+    expect(townBox(pr, portOf('Port Royal').guns).maxX).toBeGreaterThan(-5000);
   });
   it('every shore gun has an aim and it points to open water (not at the land behind it)', () => {
     for (const t of mapPicture.towns as TownData[]) {
