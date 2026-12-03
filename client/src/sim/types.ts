@@ -567,6 +567,7 @@ export interface BotParams {
   routeStops: number; // M4b step 5b-1: stops in a bot's default route
   renegadeRouteStops: number; // M4b 5b-2: stops in a renegade's route (a wider patrol)
   traderIslandOffsetM: number; // a stop off a big island lies this far off its shore
+  portArriveM: number; // 3ac: a route stop that is a port's anchorage counts as reached inside the safe water (a trader used to turn at 300 m, in the strait, and never came in)
   havenSmugglerShare: number; // 3y: the share of trade ships (by ship id) that dare to trade with the pirate haven (smugglers)
   harbourLengthShare: number; // a ship may use a harbour up an inlet if its length is at most this share of the harbour's radius
   rammerChainShare: number; // and chain shot (to tear the sails) within this share of the chain shot's reach

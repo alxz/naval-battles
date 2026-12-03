@@ -546,6 +546,32 @@ export class PortTowns {
       }
       g.fillStyle(ROAD, 1).fillRect(X(px - pw / 2), Y(py - ph / 2), pw * PX, ph * PX);
       g.lineStyle(0.6 * PX, 0xb8ac90, 1).strokeRect(X(px - pw / 2 + 1), Y(py - ph / 2 + 1), (pw - 2) * PX, (ph - 2) * PX);
+      if (kind === 'market') {
+        // 3ac: a market: two rows of stalls (a plank table under a striped awning) with a gap between them for the crowd
+        const colours = [0xc8553d, 0xe3b34a, 0x4f86b8, 0x5f9a54];
+        const stallW = 6;
+        const n = Math.max(2, Math.floor((pw - 4) / (stallW + 1.5)));
+        for (let row = 0; row < 2; row++) {
+          for (let k = 0; k < n; k++) {
+            const sx = px - pw / 2 + 3 + k * ((pw - 6 - stallW) / Math.max(1, n - 1));
+            const sy = py + (row === 0 ? -ph / 2 + 4.5 : ph / 2 - 3);
+            const c = colours[(k + row * 2) % colours.length]!;
+            extra.push({
+              y: sy + 2,
+              draw: () => {
+                rect(sx, sy - 0.5, stallW, 2.6, 0x6a4a2a); // the table
+                rect(sx + 0.4, sy - 4.6, stallW - 0.8, 3, c); // the awning
+                rect(sx + 0.4, sy - 4.6, stallW - 0.8, 0.7, 0xf2ead2);
+                rect(sx + 0.3, sy - 1.6, 0.5, 3.4, 0x3b2b1a); // two posts
+                rect(sx + stallW - 0.8, sy - 1.6, 0.5, 3.4, 0x3b2b1a);
+                rect(sx + 1.5, sy + 0.2, 1.6, 1.2, 0xd9a441); // goods
+                rect(sx + 3.6, sy + 0.2, 1.4, 1.2, 0x7aa84a);
+              },
+            });
+          }
+        }
+        continue;
+      }
       circle(px, py, 2.8, STONE_DARK);
       circle(px, py, 2, 0x4f86b8); // the well
       for (const [dx, dy] of [[-pw / 2 + 2.5, -ph / 2 + 2.5], [pw / 2 - 2.5, -ph / 2 + 2.5], [-pw / 2 + 2.5, ph / 2 - 2.5], [pw / 2 - 2.5, ph / 2 - 2.5]] as const) {

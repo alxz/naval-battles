@@ -183,10 +183,10 @@ describe('the richer port picture (M3b 3e)', () => {
     expect(wallHeightM(house, 1)).toBeCloseTo(4);
     expect(wallHeightM({ ...house, church: true }, 1)).toBe(7);
   });
-  it('a large port has a town hall and houses of the nobility beside it; smaller towns have none', () => {
+  it('a large port (and Leogane, 3ac) has a town hall and houses of the nobility beside it; smaller towns have none', () => {
     for (const t of mapPicture.towns as TownData[]) {
       const kinds = t.houses.map((r) => houseOf(r)?.kind);
-      if (t.size === 'large' && !t.village) {
+      if ((t.size === 'large' || t.port === 'Leogane') && !t.village) {
         expect(kinds.filter((k) => k === 'hall')).toHaveLength(1);
         expect(kinds.filter((k) => k === 'noble').length).toBeGreaterThanOrEqual(2);
       } else {
@@ -194,6 +194,20 @@ describe('the richer port picture (M3b 3e)', () => {
         expect(kinds).not.toContain('noble');
       }
     }
+  });
+  it('3ac: Havana and Leogane have a market with a road to it, and the guns stand where the note asked', () => {
+    for (const name of ['Havana', 'Leogane']) {
+      const t = (mapPicture.towns as TownData[]).find((q) => q.port === name)!;
+      const market = t.plazas.find((q) => q[4] === 'market') as number[] | undefined;
+      expect(market, name).toBeDefined();
+      const [mx, my] = market as [number, number];
+      // a street ends at the market's edge: the road to it
+      expect(t.streets.some((st) => Math.hypot((st[2] as number) - mx, (st[3] as number) - my) < 20 || Math.hypot((st[0] as number) - mx, (st[1] as number) - my) < 20), name).toBe(true);
+    }
+    const leo = (mapPicture.towns as TownData[]).find((q) => q.port === 'Leogane')!;
+    const hall = leo.houses.map((r) => houseOf(r)!).find((h) => h.kind === 'hall')!;
+    const market = leo.plazas.find((q) => q[4] === 'market') as number[];
+    expect(hall.x).toBeGreaterThan(market[0]!); // the hall on the right (east) side, the market on the left
   });
   it('every shore gun has an aim and it points to open water (not at the land behind it)', () => {
     for (const t of mapPicture.towns as TownData[]) {

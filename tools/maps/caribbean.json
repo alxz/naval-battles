@@ -590,7 +590,7 @@
       "name": "Port Royal",
       "owner": "england",
       "px": [
-        867,
+        863,
         588
       ],
       "town": "large",
@@ -600,7 +600,22 @@
         862,
         594
       ],
-      "fields": 5
+      "fields": 5,
+      "gunsPx": [
+        [
+          869.75,
+          594.75
+        ],
+        [
+          857,
+          598
+        ],
+        [
+          850,
+          582,
+          1
+        ]
+      ]
     },
     {
       "name": "Havana",
@@ -613,20 +628,53 @@
       "anchorClearM": 90,
       "towM": 330,
       "gunRingM": 260,
-      "fields": 9
+      "fields": 9,
+      "gunsPx": [
+        [
+          785.25,
+          395.25
+        ],
+        [
+          806,
+          394
+        ],
+        [
+          773,
+          391
+        ]
+      ],
+      "market": -1
     },
     {
       "name": "Santiago",
       "owner": "spain",
       "px": [
         938,
-        476
+        478
       ],
       "town": "medium",
       "anchorClearM": 90,
       "towM": 330,
       "fields": 8,
-      "gunRingM": 260
+      "gunRingM": 260,
+      "townPx": [
+        935,
+        466
+      ],
+      "gunsPx": [
+        [
+          938.25,
+          463.25
+        ],
+        [
+          932,
+          488
+        ],
+        [
+          946,
+          488
+        ]
+      ]
     },
     {
       "name": "Tortuga",
@@ -641,8 +689,8 @@
       "name": "Leogane",
       "owner": "france",
       "px": [
-        1128,
-        553
+        1118,
+        549
       ],
       "town": "medium",
       "towM": 330,
@@ -650,19 +698,58 @@
         [
           1098,
           545
+        ],
+        [
+          1121,
+          564
         ]
-      ]
+      ],
+      "townPx": [
+        1120,
+        538
+      ],
+      "gunsPx": [
+        [
+          1122.75,
+          538.25
+        ],
+        [
+          1116.75,
+          536.25
+        ]
+      ],
+      "hall": 1,
+      "market": -1,
+      "clearM": 520
     },
     {
       "name": "Santo Domingo",
       "owner": "spain",
       "px": [
         1274,
-        586
+        592
       ],
       "town": "large",
       "gunRingM": 240,
-      "fields": 5
+      "fields": 5,
+      "townPx": [
+        1278,
+        580
+      ],
+      "gunsPx": [
+        [
+          1274.25,
+          577.25
+        ],
+        [
+          1254,
+          583
+        ],
+        [
+          1293,
+          583
+        ]
+      ]
     },
     {
       "name": "San Juan",
@@ -673,7 +760,21 @@
       ],
       "town": "large",
       "gunRingM": 240,
-      "fields": 5
+      "fields": 5,
+      "gunsPx": [
+        [
+          1409.25,
+          577.75
+        ],
+        [
+          1388,
+          576.5
+        ],
+        [
+          1415.75,
+          580.25
+        ]
+      ]
     },
     {
       "name": "Pirate Haven",

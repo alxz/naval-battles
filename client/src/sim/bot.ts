@@ -1032,7 +1032,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   } else if (bot.mode === 'trade') {
     // M3 step 7b: a trader's run from stop to stop (ports and big islands), at a cruising sail.
     bot.side = null;
-    if (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < p.traderArriveM) {
+    if (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p)) {
       pickRouteStop(world, bot, ship, params, islands, p);
     }
     goal = bot.tradeTo ? via(bot.tradeTo) : ship.headingRad;
@@ -1236,7 +1236,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   bot.mode = 'trade';
   bot.side = null;
   delete bot.quietSeconds;
-  if (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < p.traderArriveM) pickRouteStop(world, bot, ship, params, islands, p);
+  if (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p)) pickRouteStop(world, bot, ship, params, islands, p);
   let routed = false;
   let goal = ship.headingRad;
   if (bot.tradeTo) {
@@ -1342,9 +1342,20 @@ function tradeStopsFor(shipClass: string, params: ShipParams, islands: readonly 
   return stops;
 }
 
+/** 3ac: how near a ship must come to a route stop for it to count as reached: inside a port's safe water for a port's anchorage, else `traderArriveM`. */
+export function arriveRadius(stop: Point, islands: readonly Island[], p: BotParams = BOTS): number {
+  const atPort = portsCached(islands).some((port) => Math.hypot(port.x - stop.x, port.y - stop.y) < 5);
+  return atPort ? p.portArriveM : p.traderArriveM;
+}
+
 /** M4b step 5b-1: the next stop of the bot's default route becomes its goal (`tradeTo`); a new route is logged by an event. */
 function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): void {
-  const next = nextRouteStop(world, bot, ship, tradeStopsFor(ship.shipClass, params, islands, p), !!SHIP_CLASSES[ship.shipClass]?.trader, bot.renegade ? p.renegadeRouteStops : p.routeStops, p.traderArriveM);
+  // 3ac (your note 2 Dec: few ships come to the pirate haven): a pirate (or a smuggler) has the haven among its stops, if its ship fits in.
+  const base = tradeStopsFor(ship.shipClass, params, islands, p);
+  const trader = !!SHIP_CLASSES[ship.shipClass]?.trader;
+  const haven = canUseHaven(ship, p) ? portsFor(portsCached(islands), params, p).find((port) => port.haven) : undefined;
+  const sets: StopSets = haven ? (trader ? { ...base, ports: [...base.ports, { x: haven.x, y: haven.y }] } : { ...base, islands: [...base.islands, { x: haven.x, y: haven.y }] }) : base;
+  const next = nextRouteStop(world, bot, ship, sets, trader, bot.renegade ? p.renegadeRouteStops : p.routeStops, p.traderArriveM);
   if (!next) {
     delete bot.tradeTo;
     return;

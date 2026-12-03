@@ -423,6 +423,17 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
         sqx, sqy = W(0, 40)
         sw, sh = sized(34, 20)
         plazas.append([sqx, sqy, sw, sh, "square"])
+        if size == "medium" and p.get("hall"):  # 3ac (your note 2 Dec: Leogane): a hall and nobles' houses beside the square, on one side
+            hs_ = 1 if p["hall"] > 0 else -1
+            hx, hy = W(hs_ * 30, 40)
+            hw, hh = sized(18, 13)
+            ok_hall = add("hall", hx, hy, hw, hh)
+            for u, v in [(hs_ * 54, 46), (hs_ * 30, 60), (hs_ * 54, 64), (hs_ * 76, 50)]:
+                nx, ny = W(u, v)
+                nw, nh = sized(12, 14)
+                add("noble", nx, ny, nw, nh)
+            if os.environ.get('TOWN_DEBUG'):
+                print('   hall(medium)', p['name'], ok_hall)
         if size == "large":
             hx, hy = W(0, 40 + 10 + 9)
             hw, hh = sized(18, 13)
@@ -433,6 +444,32 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
                 nx, ny = W(u, v)
                 nw, nh = sized(12, 14)
                 add("noble", nx, ny, nw, nh)
+    # 3ac (your note 2 Dec: Havana, Leogane): a market (a paved square with stalls) on a side road off the main street
+    protect = set()
+    if p.get("market") and size != "small" and ml >= 56:
+        ms_ = 1 if p["market"] > 0 else -1
+        vm = 104 if size == "large" else 74
+        if vm > ml:
+            vm = ml - 12
+        placed_ = False
+        for sd_ in (ms_, -ms_):
+            for um in (50, 58, 42):
+                mx_, my_ = W(sd_ * um, vm)
+                mw_, mh_ = sized(30, 22)
+                pts_ = [(mx_ + a * mw_ / 2, my_ + b * mh_ / 2) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+                if all(land_at(x_, y_, 1) for x_, y_ in pts_) and not any(abs(mx_ - gx) < 30 and abs(my_ - gy) < 30 for gx, gy in gunspots) \
+                        and not any(abs(mx_ - hx_) * 2 < mw_ + hw_ + 4 and abs(my_ - hy_) * 2 < mh_ + hh_ + 4 for hx_, hy_, hw_, hh_, _k, _r in houses) \
+                        and not any(abs(mx_ - px_) * 2 < mw_ + pw_ + 8 and abs(my_ - py_) * 2 < mh_ + ph_ + 8 for px_, py_, pw_, ph_, _ in plazas):
+                    plazas.append([mx_, my_, mw_, mh_, "market"])
+                    (rx0, ry0), (rx1, ry1) = W(0, vm), W(sd_ * (um - 15), vm)
+                    streets.append([rx0, ry0, rx1, ry1, 5])
+                    protect.add(len(streets) - 1)
+                    placed_ = True
+                    break
+            if placed_:
+                break
+        if os.environ.get('TOWN_DEBUG') or not placed_:
+            print('   market', p['name'], placed_)
     # the church stands at the inland end of the main street in its own churchyard, well away from the shore
     if size != "small" and ml >= 70:
         cvv = ml - 8
@@ -487,7 +524,7 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
             add("house", x, y, int(rng.integers(7, 12)), int(rng.integers(6, 10)))
     # a street ends where the houses end (no road to nowhere): trim every cross street to its houses, 12 m beyond
     for i, st in enumerate(list(streets)):
-        if i == main_idx:
+        if i == main_idx or i in protect:
             continue
         x0, y0, x1, y1, wd = st
         length = math.hypot(x1 - x0, y1 - y0) or 1.0
@@ -764,9 +801,12 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
         gp = next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("gunsPx")
         if gp:  # M3c: guns set by hand (on the points of a harbour's mouth), each aimed away from the anchorage
             guns = []
-            for gx, gy in gp:
-                wx_, wy_ = (gx - ox) * mpp, (gy - oy) * mpp
-                guns.append((wx_, wy_, math.atan2(wy_ - (wy0 + (ar + 0.5) * cell), wx_ - (wx0 + (ac + 0.5) * cell))))
+            for gxy in gp:  # [x, y] aimed away from the anchorage, [x, y, 1] aimed AT it (3ac: guns across the harbour)
+                wx_, wy_ = (gxy[0] - ox) * mpp, (gxy[1] - oy) * mpp
+                lr_, lc_ = nearest(land & (dist_sea >= 2), int((wy_ - wy0) / cell), int((wx_ - wx0) / cell)) or (0, 0)
+                wx_, wy_ = wx0 + (lc_ + 0.5) * cell, wy0 + (lr_ + 0.5) * cell  # 3ac: always on land, 20 m from the water
+                sign = -1 if len(gxy) > 2 and gxy[2] else 1
+                guns.append((wx_, wy_, math.atan2(sign * (wy_ - (wy0 + (ar + 0.5) * cell)), sign * (wx_ - (wx0 + (ac + 0.5) * cell)))))
         for gx, gy in next((q for q in cfg["ports"] if q["name"] == p["name"]), {}).get("extraGunsPx", []):  # 3z: one more gun, on a shore, aimed AT the harbour
             wx_, wy_ = (gx - ox) * mpp, (gy - oy) * mpp
             lr_, lc_ = nearest(land & (dist_sea >= 2), int((wy_ - wy0) / cell), int((wx_ - wx0) / cell)) or (0, 0)

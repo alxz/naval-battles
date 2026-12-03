@@ -14,7 +14,7 @@ export interface TownData {
   pier: number[];
   /** M3b 3i: the streets: [x0, y0, x1, y1, width] (a waterfront street, a main street from the pier, cross streets). */
   streets: number[][];
-  /** M3b 3i: squares and churchyards: [x, y, w, h, 'square' | 'yard']. */
+  /** M3b 3i: squares and churchyards: [x, y, w, h, 'square' | 'yard' | 'market']. */
   plazas: (number | string)[][];
   houses: (number | string)[][];
   /** M3b 3f: a walled fort (large ports): its middle, half its side, the wall that faces the sea. */

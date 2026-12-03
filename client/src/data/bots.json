@@ -127,6 +127,7 @@
   "traderThreatM": 700,
   "traderFightCourage": 0.5,
   "traderArriveM": 300,
+  "portArriveM": 150,
   "searchArriveM": 80,
   "traderCruiseSails": 0.85,
   "warshipCruiseSails": 1,
