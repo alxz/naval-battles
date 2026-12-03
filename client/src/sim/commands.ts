@@ -1,5 +1,6 @@
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
+import { boardingOf, startBoarding } from './boarding';
 import { refitShip, rollCargo } from './condition';
 import { nextRandom } from './random';
 import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD } from './data';
@@ -90,8 +91,14 @@ export function applyCommand(world: World, command: Command): void {
     case 'setAmmo':
       if (AMMO.types[command.ammo]) ship.ammo = command.ammo;
       break;
+    case 'board': {
+      // M4-2 (D93): grapple and board when the rules allow (sim/boarding.ts); otherwise nothing happens.
+      const target = world.ships.find((s) => s.id === command.targetId);
+      if (target) startBoarding(world, ship, target);
+      break;
+    }
     case 'fire':
-      if (ship.struck) break; // M4-1: a struck ship fires no more
+      if (ship.struck || boardingOf(world, ship.id)) break; // M4-1: a struck ship fires no more; M4-2: nor a ship locked in a boarding
       // Port law (D40): firing in a port's safe water is allowed, but it has its price (sim/law.ts).
       if (orderBroadside(world, ship, command.side, STEP_SECONDS, undefined, command.trainDeg ?? 0)) onBroadsideFired(world, ship);
       break;

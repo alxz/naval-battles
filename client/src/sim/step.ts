@@ -1,5 +1,6 @@
 import { stepRenegades } from './renegade';
 import { noteGunfire, rumourOfPlayer, stepPerception } from './perception';
+import { stepBoarding } from './boarding';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
@@ -178,6 +179,7 @@ export function stepWorld(
     }
   }
   collideShips(world, islands); // ships cannot sail through each other
+  stepBoarding(world, dt); // M4-2 (D93): locked pairs drift together; their crews fight in rounds
   stepRepair(world, dt); // crews mend the hull when it is safe
   stepPortRepair(world, dt); // a port does it faster and better
   stepLaw(world, dt); // port law: offenders that stayed away long enough are pardoned

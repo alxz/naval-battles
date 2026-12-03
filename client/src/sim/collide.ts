@@ -50,6 +50,25 @@ export function hullOverlap(a: ShipState, pa: ShipParams, b: ShipState, pb: Ship
   return best;
 }
 
+/**
+ * M4-2: the gap between two hulls (0 when they touch or overlap): the widest gap on the four hull axes (as in hullOverlap).
+ * A close lower bound of the true gap, which is all that "within 15 m for boarding" needs.
+ */
+export function hullGap(a: ShipState, pa: ShipParams, b: ShipState, pb: ShipParams): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let gap = 0;
+  for (const angle of [a.headingRad, a.headingRad + Math.PI / 2, b.headingRad, b.headingRad + Math.PI / 2]) {
+    const ax = Math.cos(angle);
+    const ay = Math.sin(angle);
+    const half = (s: ShipState, p: ShipParams): number =>
+      Math.abs(Math.cos(s.headingRad) * ax + Math.sin(s.headingRad) * ay) * (p.length / 2) +
+      Math.abs(-Math.sin(s.headingRad) * ax + Math.cos(s.headingRad) * ay) * (p.beam / 2);
+    gap = Math.max(gap, Math.abs(dx * ax + dy * ay) - half(a, pa) - half(b, pb));
+  }
+  return gap;
+}
+
 /** Does this ship meet the other with its bow? (The other lies within `bowArcDeg` of dead ahead.) */
 export function strikesWithBow(ship: ShipState, towardX: number, towardY: number, d: DamageParams = DAMAGE): boolean {
   const off = Math.abs(normalizeAngle(Math.atan2(towardY, towardX) - ship.headingRad));

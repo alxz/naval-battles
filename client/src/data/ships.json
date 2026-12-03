@@ -17,7 +17,11 @@
     "mass": 100,
     "crew": 60,
     "sailPoints": 100,
-    "sailCrew": 10
+    "sailCrew": 10,
+    "goldMin": 50,
+    "goldMax": 200,
+    "holdT": 40,
+    "valueGold": 2000
   },
   "brigantine": {
     "name": "Brigantine",
@@ -37,7 +41,11 @@
     "mass": 170,
     "crew": 90,
     "sailPoints": 140,
-    "sailCrew": 16
+    "sailCrew": 16,
+    "goldMin": 80,
+    "goldMax": 300,
+    "holdT": 80,
+    "valueGold": 3500
   },
   "caravel": {
     "name": "Caravel",
@@ -62,7 +70,11 @@
     "cargoMax": 0.6,
     "ladenSlowdown": 0.1,
     "sternGuns": 2,
-    "trader": true
+    "trader": true,
+    "goldMin": 200,
+    "goldMax": 800,
+    "holdT": 150,
+    "valueGold": 3000
   },
   "fluyt": {
     "name": "Fluyt",
@@ -88,7 +100,11 @@
     "cargoMax": 1.0,
     "ladenSlowdown": 0.15,
     "sternGuns": 2,
-    "trader": true
+    "trader": true,
+    "goldMin": 300,
+    "goldMax": 1200,
+    "holdT": 300,
+    "valueGold": 4000
   },
   "frigate": {
     "name": "Frigate",
@@ -108,6 +124,10 @@
     "mass": 600,
     "crew": 180,
     "sailPoints": 240,
-    "sailCrew": 30
+    "sailCrew": 30,
+    "goldMin": 150,
+    "goldMax": 500,
+    "holdT": 200,
+    "valueGold": 8000
   }
 }

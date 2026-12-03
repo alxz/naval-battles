@@ -11,9 +11,10 @@
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
+import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
-import { crewShare, gunsManned, sailShare } from './condition';
-import { havenAccess } from './nation';
+import { crewOf, crewShare, gunsManned, sailShare } from './condition';
+import { havenAccess, isPirate } from './nation';
 import { courageOf, odds, tradeStopSets } from './morale';
 import { nextRouteStop } from './routes';
 import type { StopSets } from './routes';
@@ -23,7 +24,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, WORLD } from './data';
+import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
 import { touchesLand } from './land';
@@ -34,7 +35,7 @@ import { nextRandom } from './random';
 import { stormDepth } from './storm';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
-import type { AmmoType, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
+import type { AmmoType, BoardingParams, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
 
 const SIDES: Side[] = ['port', 'starboard'];
 
@@ -772,6 +773,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const params = ship ? SHIP_CLASSES[ship.shipClass] : undefined;
   if (!ship || !params || ship.sunk) return [];
   if (ship.struck) return []; // M4-1 (D92): struck: it drifts with its sails down and waits (sim/surrender.ts)
+  if (boardingOf(world, ship.id)) return []; // M4-2 (D93): locked in a boarding: the crews fight, the ship drifts
   const thinkSeconds = p.thinkEveryTicks * STEP_SECONDS;
   bot.tackSeconds += thinkSeconds;
   if (bot.lastUnstick) {
@@ -833,7 +835,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     bot.mode = 'idle'; // pardoned: back to the usual life
   }
 
-  // M4-1 (D92): its enemy has struck its colours: no more shooting at it. (M4-2: go and board it.)
+  // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
+  if (enemy && !enemy.sunk && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
+  if (bot.mode === 'board') bot.mode = 'chase';
+  // M4-1 (D92): its enemy has struck its colours and it will not board it: no more shooting at it.
   if (enemy && enemy.struck && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: SURRENDER.rehoistSeconds + 30 };
   // --- No enemy (gone or sunk; or peace in the arena): a hurt ship sails to a port, else it lies still. ---
   if (!enemy || enemy.sunk || (bot.ignore && bot.ignore.enemyId === enemy.id)) {
@@ -1681,6 +1686,44 @@ function steerTo(ship: ShipState, headingRad: number, sails: number, p: BotParam
   const rudder = shapeRudder(p.rudderGain * normalizeAngle(headingRad - ship.headingRad), ship.rudder, p);
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
+  return commands;
+}
+
+/**
+ * M4-2 (D93): does this bot go alongside to board its enemy? A struck enemy within struckRangeM (any hunter with men to spare);
+ * a fighting one only for a pirate, when the enemy is slow (sails shot away or nearly stopped), close, and its crew (as far
+ * as this bot knows it) is much smaller. Never in a port's safe water, never with an offence on its name, never in peace.
+ */
+export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, enemy: ShipState, b: BoardingParams = BOARDING): boolean {
+  if (world.arena?.peace || ship.offender || (ship.boardCooldown ?? 0) > 0) return false;
+  if (crewOf(ship) < params.sailCrew + 4) return false;
+  if (protectedByPort(enemy) || protectedByPort(ship)) return false;
+  const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
+  if (enemy.struck) return d <= b.struckRangeM;
+  if (params.trader || !isPirate(ship) || enemy.crew === undefined) return false;
+  const slow = sailShare(enemy) < b.botSlowSails || enemy.speed < b.botSlowMps;
+  return d <= b.botRangeM && slow && crewOf(ship) >= b.botCrewRatio * crewOf(enemy);
+}
+
+/** M4-2: close in on the enemy, slowing to its speed plus a little, and send `board` once alongside. */
+function boardApproach(world: World, bot: BotState, ship: ShipState, params: ShipParams, enemy: ShipState, islands: readonly Island[], p: BotParams): Command[] {
+  bot.mode = 'board';
+  bot.side = null;
+  const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
+  const pe = SHIP_CLASSES[enemy.shipClass];
+  const reach = (params.length + (pe?.length ?? params.length)) / 4 + BOARDING.rangeM;
+  let steer = interceptBearing(ship, enemy, p);
+  const closing = Math.min(6, Math.max(1, (d - reach) / 25));
+  const sails = d < 250 ? sailsForSpeed(ship, params, world.wind, enemy.speed + closing, 0.05) : 1;
+  const away = avoidLand(ship, params, islands, steer, landLook(false, bot, p), world.wind);
+  if (away !== null) steer = away;
+  const commands: Command[] = [];
+  const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
+  if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
+  if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
+  // The bot sees the other hull right beside it: the rules (sim/boarding.ts) decide whether the grapple holds.
+  const target = world.ships.find((s) => s.id === enemy.id);
+  if (target && canBoard(world, ship, target)) commands.push({ type: 'board', shipId: ship.id, targetId: enemy.id });
   return commands;
 }
 

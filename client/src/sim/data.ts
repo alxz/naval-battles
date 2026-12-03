@@ -13,7 +13,7 @@ import skillsJson from '../data/skills.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, SurrenderParams, WorldBounds } from './types';
+import type { AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, SurrenderParams, BoardingParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -24,6 +24,8 @@ export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; sta
 
 /** M4-1 (D92): surrender (and, from M4-2, boarding) numbers. */
 export const SURRENDER: SurrenderParams = boardingJson.surrender;
+/** M4-2 (D93): boarding numbers. */
+export const BOARDING: BoardingParams = boardingJson.boarding;
 
 /** All ship classes, by id. Balance numbers live in JSON, not in code. */
 export const SHIP_CLASSES: Record<string, ShipParams> = shipsJson;

@@ -45,6 +45,8 @@ function loadCargo(world: World, ship: ShipState): void {
   const load = rollCargo(params, params.cargoMax === undefined ? 0 : nextRandom(world));
   if (load === undefined) delete ship.cargo;
   else ship.cargo = load;
+  delete ship.gold; // M4-2: a new ship brings new gold (rolled when first asked, sim/boarding.ts)
+  delete ship.boardCooldown;
 }
 
 /** Hurt enough that getting away counts (M3 step 7a): hull, sails or crew below escapeHurtShare. */
@@ -222,7 +224,7 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
       if (o.id === ship.id || o.sunk || o.id === ignored) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
-      if (known && !known.struck && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
+      if (known && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
     }
     const chasers = (o: ShipState): number => world.bots.filter((b) => b !== bot && b.enemyId === o.id).length;
     let best: ShipState | undefined;

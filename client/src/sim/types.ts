@@ -25,6 +25,10 @@ export interface ShipParams {
   polar?: string; // M3 step 7a: key into polars.json when the class sails differently from its rig (the fluyt's tall masts); absent = rig
   cargoMin?: number; // M3 step 7a, traders: the hold is this full (0..1) at the least when she comes to sea ...
   cargoMax?: number; // ... and at the most
+  goldMin?: number; // M4-2 (D94): the gold she carries (placeholder until the M5 economy), rolled the first time it is needed ...
+  goldMax?: number; // ... up to this
+  holdT?: number; // M4-2: the hold in tons (plunder moves cargo from hold to hold)
+  valueGold?: number; // M4-2: what the ship is worth (a prize sold in port gives half, M4-3)
   ladenSlowdown?: number; // a full hold takes this share off her speed (0.15 = 15%)
   sternGuns?: number; // M3 step 7b: stern chasers firing astern (absent = none)
   bowGuns?: number; // M3 step 7c: bow chasers firing ahead, round shot only (absent = none)
@@ -112,6 +116,10 @@ export type SimEvent =
   // M4-1 (D92): a ship strikes its colours (reason: a hit that killed men, a hopeless chase, a boarding round), or hoists them again.
   | { type: 'struck'; shipId: number; byShipId: number; reason: 'hit' | 'hopeless' | 'boarded'; crewShare: number; hullShare: number; chance: number }
   | { type: 'rehoisted'; shipId: number; byShipId: number }
+  // M4-2 (D93, D94): a boarding begins, is repelled, or ends in a capture.
+  | { type: 'boarding'; shipId: number; targetId: number; attackers: number; defenders: number; struck: boolean }
+  | { type: 'repelled'; shipId: number; targetId: number; rounds: number; lostAttackers: number; lostDefenders: number }
+  | { type: 'captured'; shipId: number; byShipId: number; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
   // The auto-bot arena (sim/arena.ts):
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
@@ -191,6 +199,8 @@ export interface ShipState {
   ammoLeft?: { chain: number; grape: number }; // broadsides of each left; round shot is not counted yet (bought in port in M5)
   /** M4-1 (D92): it has struck its colours to `byShipId`: sails down, no fire, a white flag. `aloneSeconds`: how long the captor has been away (re-hoists at rehoistSeconds). */
   struck?: { byShipId: number; seconds: number; aloneSeconds: number };
+  gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
+  boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
 }
 
 /**
@@ -292,6 +302,7 @@ export interface World {
   nextBallId: number;
   events: SimEvent[]; // cleared at the start of every step
   bots: BotState[]; // ships steered by the computer (sim/bot.ts)
+  boardings?: Boarding[]; // M4-2 (D93): ships locked together in a boarding
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
@@ -371,7 +382,7 @@ export interface ArenaState {
 }
 
 /** What a bot is doing now (plan 4.9: a state machine). */
-export type BotMode = 'chase' | 'engage' | 'breakOff' | 'flee' | 'repair' | 'port' | 'outlaw' | 'idle' | 'finish' | 'ram' | 'trade';
+export type BotMode = 'chase' | 'engage' | 'breakOff' | 'flee' | 'repair' | 'port' | 'outlaw' | 'idle' | 'finish' | 'ram' | 'trade' | 'board';
 
 /** What makes one bot different from another, drawn once when it is created (seeded random). */
 /** M3 step 7c: the ranges of the bot skills (data/skills.json, sim/skills.ts). */
@@ -597,6 +608,7 @@ export type Command =
   // Test setup now (lil-gui); later sea events can change the wind the same way.
   | { type: 'setWind'; fromRad: number; strength: number }
   | { type: 'setElevation'; shipId: number; valueDeg: number }
+  | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
@@ -718,4 +730,41 @@ export interface SurrenderParams {
   hopelessChance: number; // ... strikes at a weighing with this chance, whatever its crew
   rehoistSeconds: number; // no captor within rehoistRangeM for this long: it hoists its colours again
   rehoistRangeM: number;
+}
+
+/** M4-2 (D93): two ships locked together while their crews fight. */
+export interface Boarding {
+  attackerId: number;
+  defenderId: number;
+  round: number; // rounds fought so far
+  seconds: number; // since the grapple
+  startAttackers: number; // the attacker's crew at the start
+  startDefenders: number;
+  offsetX: number; // the defender's place relative to the attacker, kept while locked
+  offsetY: number;
+}
+
+/** M4-2 (D93): boarding numbers (data/boarding.json "boarding"). */
+export interface BoardingParams {
+  rangeM: number; // hull gap at most
+  relSpeedMps: number; // relative speed at most
+  roundSeconds: number;
+  maxRounds: number; // no result after this many: repelled
+  lossPerPower: number; // k: men lost per round = k x the other side's power
+  rollMin: number;
+  rollMax: number;
+  battleBonus: number; // power x (1 + battleBonus x Battle + moraleBonus x Morale)
+  moraleBonus: number;
+  defenderBonus: number;
+  beatenShare: number; // a crew below this share of its full crew ...
+  beatenFactor: number; // ... fights at this factor
+  repelShare: number; // the attacker's crew share below this: repelled
+  repelLossShare: number; // the attacker lost more than this share of its boarders: repelled
+  cooldownSeconds: number; // wait after being repelled
+  joinShare: number; // D64: this share of the beaten crew joins the winner
+  botCrewRatio: number; // a pirate bot boards a fighting target when its crew is this many times the target's ...
+  botSlowSails: number; // ... and the target's sails are below this share ...
+  botSlowMps: number; // ... or its speed below this
+  botRangeM: number; // ... within this range
+  struckRangeM: number; // any hunter goes to take a struck enemy within this range
 }

@@ -16,5 +16,28 @@
     "hopelessChance": 0.35,
     "rehoistSeconds": 90,
     "rehoistRangeM": 500
+  },
+  "boarding": {
+    "rangeM": 15,
+    "relSpeedMps": 5,
+    "roundSeconds": 2,
+    "maxRounds": 6,
+    "lossPerPower": 0.12,
+    "rollMin": 0.8,
+    "rollMax": 1.2,
+    "battleBonus": 0.04,
+    "moraleBonus": 0.03,
+    "defenderBonus": 1.1,
+    "beatenShare": 0.4,
+    "beatenFactor": 0.7,
+    "repelShare": 0.25,
+    "repelLossShare": 0.5,
+    "cooldownSeconds": 30,
+    "joinShare": 0.05,
+    "botCrewRatio": 1.5,
+    "botSlowSails": 0.4,
+    "botSlowMps": 2,
+    "botRangeM": 500,
+    "struckRangeM": 2500
   }
 }
