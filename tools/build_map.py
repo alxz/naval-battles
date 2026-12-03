@@ -256,8 +256,8 @@ def inside_poly(x, y, pts):
 
 
 TOWN = {  # review 28 Nov (M3b checklist: "a large port is a large town"): radius in metres, most houses
-    "large": (125, 46),
-    "medium": (90, 28),
+    "large": (175, 95),
+    "medium": (135, 56),
     "small": (60, 14),
 }
 
@@ -306,7 +306,7 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
                 return False
         return True
 
-    main_len_ = {"large": 104, "medium": 84, "small": 40}[size]
+    main_len_ = {"large": 170, "medium": 130, "small": 40}[size]  # 3ab (your note: the towns hug the shore): towns reach farther inland
     # the main street must not run into the fort, the tower or a gun: slide the town along the shore until it is free
     best_shore, best_score = None, -1
     for mg in (34, 20, 10):
@@ -354,8 +354,8 @@ def make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort=None, tower=None):
     streets = []  # [x0, y0, x1, y1, width]
     plazas = []  # [x, y, w, h, kind]: "square" (paved) or "yard" (a churchyard, grass inside a low wall)
     VW = 14  # the waterfront street
-    cross_v = {"large": [VW, 44, 84], "medium": [VW, 46], "small": [VW]}[size]
-    main_len = {"large": 104, "medium": 84, "small": 40}[size]
+    cross_v = {"large": [VW, 44, 84, 124, 160], "medium": [VW, 46, 90, 124], "small": [VW]}[size]
+    main_len = {"large": 170, "medium": 130, "small": 40}[size]
     ml = 0
     while ml < main_len and land_at(*W(0, ml + 6), 1):
         ml += 6
@@ -803,10 +803,12 @@ def export_map(cfg, land, ports, dist_land, dist_sea, wx0, wy0, cell, act, band,
     q_guns = {q["name"]: [(g["x"], g["y"]) for g in q["guns"]] for q in out_ports}
     towns = []
     for p, q in zip(ports, out_ports):
-        fort = make_fort(q, land, wx0, wy0, cell) if p.get("town") == "large" else None
+        fort = make_fort(q, land, wx0, wy0, cell) if (p.get("town") == "large" or p.get("fort")) else None
         tower = make_tower(q, land, wx0, wy0, cell, p.get("town"), fort)
         town = make_town(cfg, p, q, land, dist_sea, wx0, wy0, cell, fort, tower)
         if fort:
+            if p.get("moat"):  # 3ab (your note 2 Dec: the haven guns behind a moat or a bastion): a water ditch round the fort wall
+                fort["moat"] = True
             town["fort"] = fort
         if tower:
             town["tower"] = tower

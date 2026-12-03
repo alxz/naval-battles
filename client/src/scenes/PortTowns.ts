@@ -412,12 +412,25 @@ export class PortTowns {
       rect(apex.x - 0.2, apex.y - 2.4, 0.4, 2.4, 0x3b2b1a);
     };
     // A fort from above: a walled square with a bastion on each corner (diamonds), a yard with two barracks, a gate in the south wall.
-    const drawFort = (f: { x: number; y: number; half: number; face: string }, owner: string): void => {
+    const drawFort = (f: { x: number; y: number; half: number; face: string; moat?: boolean }, owner: string): void => {
       const Hw = 5;
       const hf = f.half;
       const T = 5;
       const WALL_TOP = 0xb9b19b;
       rect(f.x - hf - 7, f.y - hf - 7, hf * 2 + 14, hf * 2 + 14, 0xcdb98c, 0.6); // the cleared ground round it
+      if (f.moat) {
+        // 3ab: the moat: a ditch of water 6 m wide round the walls (4 strips), a light edge on the land side, an earth causeway to the gate in the south wall
+        const w0 = hf + 2;
+        const w1 = hf + 8;
+        rect(f.x - w1, f.y - w1, (w1 - w0) * 2 + hf * 2 + 4, w1 - w0, 0x2b6a92); // north
+        rect(f.x - w1, f.y + w0, (w1 - w0) * 2 + hf * 2 + 4, w1 - w0, 0x2b6a92); // south
+        rect(f.x - w1, f.y - w0, w1 - w0, w0 * 2, 0x2b6a92); // west
+        rect(f.x + w0, f.y - w0, w1 - w0, w0 * 2, 0x2b6a92); // east
+        rect(f.x - w1, f.y - w1, (w1 - w0) * 2 + hf * 2 + 4, 0.8, 0x8fc2dc, 0.7);
+        rect(f.x - w1, f.y + w1 - 0.8, (w1 - w0) * 2 + hf * 2 + 4, 0.8, 0x8fc2dc, 0.7);
+        rect(f.x - 4, f.y + w0, 8, w1 - w0, 0x8a6a3c); // the causeway
+        rect(f.x - 4, f.y + w0, 8, 0.8, 0x6b4f2a);
+      }
       g.fillStyle(0x000000, 0.25).fillRect(X(f.x - hf + 6), Y(f.y + hf), (hf * 2 + 8) * PX, 7 * PX);
       rect(f.x - hf + T, f.y - hf + T, hf * 2 - 2 * T, hf * 2 - 2 * T, YARD); // the yard
       rect(f.x - hf + T, f.y - hf + T, hf * 2 - 2 * T, 2.4, 0x000000, 0.14);
@@ -448,8 +461,9 @@ export class PortTowns {
         hipRoof(b.tx, b.ty, bw, 6, 0x8a3f2a, 1.8);
       }
       rect(f.x - 0.4, f.y - 12, 0.8, 11, 0x3b2b1a); // the flagstaff
-      const flag = owner === 'spain' ? 0xd8a31a : owner === 'france' ? 0xf2f2f2 : 0xe8e8e8;
+      const flag = owner === 'spain' ? 0xd8a31a : owner === 'france' ? 0xf2f2f2 : owner === 'pirates' ? 0x151515 : 0xe8e8e8;
       rect(f.x + 0.4, f.y - 12, 5, 3.2, flag);
+      if (owner === 'pirates') rect(f.x + 2.2, f.y - 11.2, 1.2, 1.2, 0xf2f2f2); // a white skull dot
       if (owner === 'england') rect(f.x + 2.4, f.y - 12, 1, 3.2, 0xc4262e);
       if (owner === 'spain') rect(f.x + 0.4, f.y - 11.1, 5, 1.2, 0xc4262e);
       if (owner === 'france') rect(f.x + 0.4, f.y - 12, 1.7, 3.2, 0x2f5fa8);

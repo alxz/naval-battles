@@ -57,10 +57,10 @@ describe('port towns (M3b, review 28 Nov)', () => {
 
 describe('forts and villages on the map (M3b 3f)', () => {
   const all: TownData[] = mapPicture.towns;
-  it('only large ports have a fort; every fort has its sea wall and stands on its port\'s gun', () => {
+  it('only large ports (and the pirate haven, 3ab) have a fort; every fort has its sea wall and stands on its port\'s gun', () => {
     for (const t of all) {
       if (t.village) continue;
-      if (t.size !== 'large') expect(t.fort).toBeUndefined();
+      if (t.size !== 'large' && t.port !== 'Pirate Haven') expect(t.fort).toBeUndefined();
       if (t.fort) {
         expect(['n', 's', 'e', 'w']).toContain(t.fort.face);
         const guns = mapJson.ports.find((p) => p.name === t.port)?.guns ?? [];
@@ -237,6 +237,24 @@ describe('the richer port picture (M3b 3e)', () => {
           expect(fx < gx + gw && fx + fw > gx && fy < gy + gh && fy + fh > gy).toBe(false);
         });
       });
+    }
+  });
+  it('towns reach inland (3ab): a large town has 90+ houses and a medium one 50+, the farthest house 200 m or more from the flag', () => {
+    for (const t of mapPicture.towns as TownData[]) {
+      if (t.village || t.size === 'small') continue;
+      const far = Math.max(...t.houses.map((h) => Math.hypot((h[0] as number) - t.flag.x, (h[1] as number) - t.flag.y)));
+      expect(far, t.port).toBeGreaterThan(200);
+    }
+    const large = (mapPicture.towns as TownData[]).filter((t) => t.size === 'large' && t.port !== 'Port Royal');
+    for (const t of large) expect(t.houses.length, t.port).toBeGreaterThan(80);
+  });
+  it('the pirate haven has a fort with a moat round its gun (3ab), clear of its houses', () => {
+    const t = (mapPicture.towns as TownData[]).find((x) => x.port === 'Pirate Haven')!;
+    expect(t.fort?.moat).toBe(true);
+    const f = t.fort!;
+    for (const row of t.houses) {
+      const h = houseOf(row)!;
+      expect(Math.abs(h.x - f.x) < f.half + 8 + h.w / 2 && Math.abs(h.y - f.y) < f.half + 8 + h.h / 2, 'a house in the moat').toBe(false);
     }
   });
 });

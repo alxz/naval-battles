@@ -34,6 +34,8 @@ export interface Fort {
   y: number;
   half: number;
   face: string;
+  /** 3ab: a water ditch round the wall (the pirate haven). */
+  moat?: boolean;
 }
 
 export interface House {

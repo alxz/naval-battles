@@ -686,7 +686,9 @@
       "anchorClearM": 60,
       "towM": 250,
       "haven": true,
-      "harbourM": 100
+      "harbourM": 100,
+      "fort": true,
+      "moat": true
     }
   ],
   "port": {
