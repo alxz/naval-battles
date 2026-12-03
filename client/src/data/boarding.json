@@ -39,5 +39,13 @@
     "botSlowMps": 2,
     "botRangeM": 500,
     "struckRangeM": 2500
+  },
+  "prize": {
+    "crewShare": 1.0,
+    "crewMin": 4,
+    "spareCrew": 4,
+    "valueShare": 0.5,
+    "seconds": 900,
+    "releaseIgnoreSeconds": 300
   }
 }

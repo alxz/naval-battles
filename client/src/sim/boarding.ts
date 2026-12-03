@@ -7,15 +7,15 @@
  *  - `stepBoarding`: locked ships drift with sails down; every roundSeconds both crews lose men
  *    (k x the other side's power); the defender may strike (with the "boarded" factor); it is captured when it strikes
  *    or has no men left; the attacker is repelled when its crew is too weak, it lost half its boarders, or after maxRounds.
- *  - `capture`: plunder (gold, cargo the hold takes), D64 (5% of the beaten crew joins the winner).
- *    M4-2: then the prize is scuttled (sunk, counts as the captor's win); the choices come in M4-3.
+ *  - `capture`: plunder (gold, cargo the hold takes), D64 (5% of the beaten crew joins the winner),
+ *    then the captor's choice (sim/prize.ts, M4-3).
  *
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
 import { BOARDING, SHIP_CLASSES } from './data';
 import { hullGap } from './collide';
 import { crewOf } from './condition';
-import { damageHull } from './damage';
+import { applyPrizeChoice, prizeChoiceFor } from './prize';
 import { protectedByPort } from './law';
 import { nextRandom } from './random';
 import { checkSurrender } from './surrender';
@@ -65,6 +65,7 @@ export function boardingOf(world: World, shipId: number): Boarding | undefined {
 /** May `a` board `b` now? */
 export function canBoard(world: World, a: ShipState, b: ShipState, p: BoardingParams = BOARDING): boolean {
   if (a.id === b.id || a.sunk || b.sunk || a.struck || a.aground || b.aground) return false;
+  if (a.team === b.team) return false; // M4-3: never your own side (a prize sails under its captor's team)
   if ((a.boardCooldown ?? 0) > 0 || crewOf(a) <= 0) return false;
   if (boardingOf(world, a.id) || boardingOf(world, b.id)) return false;
   if (protectedByPort(a) || protectedByPort(b)) return false;
@@ -112,9 +113,10 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   winner.crew = crewOf(winner) + joined;
   beaten.crew = crewOf(beaten) - joined;
   delete beaten.struck;
-  world.events.push({ type: 'captured', shipId: beaten.id, byShipId: winner.id, rounds, lostAttackers: Math.round(lostAttackers), lostDefenders: Math.round(lostDefenders), gold, cargoT: Math.round(tons), joined });
-  // M4-2: scuttled after the plunder (the prize choices come in M4-3). Counts as the winner's ship sunk.
-  damageHull(world, beaten, beaten.hull + 1, winner.id, undefined, true);
+  const retaken = beaten.prizeOf !== undefined;
+  world.events.push({ type: 'captured', shipId: beaten.id, byShipId: winner.id, retaken, rounds, lostAttackers: Math.round(lostAttackers), lostDefenders: Math.round(lostDefenders), gold, cargoT: Math.round(tons), joined });
+  // M4-3 (D94): then the captor decides: prize, sink or release (the bot rule; the player's window comes in M4-4).
+  applyPrizeChoice(world, winner, beaten, prizeChoiceFor(world, winner, beaten));
 }
 
 function endBoarding(world: World, b: Boarding): void {

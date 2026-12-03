@@ -46,3 +46,16 @@ export function arenaResults(pilots: readonly Pilot[], classOf: (shipId: number)
       hitsPerBall: rate(p),
     }));
 }
+
+/**
+ * M4-3 (your test 3 Dec: on iPad / iPhone the open table showed only three ships of up to 20): as many rows as fit the
+ * screen, best first; when they do not all fit, the last row is the ship you follow (if it is not among the best).
+ */
+export function fitRows<T extends { shipId: number }>(sorted: readonly T[], focusId: number, maxRows: number): T[] {
+  const n = Math.max(1, Math.floor(maxRows));
+  if (sorted.length <= n) return [...sorted];
+  const best = sorted.slice(0, n);
+  if (best.some((r) => r.shipId === focusId)) return best;
+  const mine = sorted.find((r) => r.shipId === focusId);
+  return mine ? [...sorted.slice(0, n - 1), mine] : best;
+}

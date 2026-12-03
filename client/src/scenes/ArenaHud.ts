@@ -9,6 +9,7 @@ import { botTag } from '../view/botTag';
 import { LABEL_SLOTS } from '../view/labelSlots';
 import { shipBar } from '../view/shipBar';
 import { panelCovers, overlaps } from '../view/hudLayout';
+import { fitRows } from '../view/arenaResults';
 import type { Rect } from '../view/hudLayout';
 
 /** The table's plate: darker on a computer, lighter on touch screens (M3 step 4c). */
@@ -62,6 +63,8 @@ export class ArenaHud {
   private bottomY = 0;
   private rightX = 0;
   private topY = 0; // the right edge of the table's plate (the help text H goes to its right, M3 step 7f)
+  private screenHeight = 400; // M4-3: how many table rows fit
+  private lineHeight = 10;
   private open = false; // the full table is open (a tap on the one-line summary opens / closes it)
 
   constructor(scene: Phaser.Scene, touch: boolean, actions: ArenaButtons) {
@@ -98,8 +101,8 @@ export class ArenaHud {
     button('LEAVE', actions.onLeave);
   }
 
-  layout(_width: number, _height: number): void {
-    // (the places are worked out every frame in update)
+  layout(_width: number, height: number): void {
+    this.screenHeight = height; // (the places are worked out every frame in update)
   }
 
   setShown(on: boolean): void {
@@ -154,22 +157,26 @@ export class ArenaHud {
 
     // The score table.
     const sorted = [...arena.pilots].sort((a, b) => pilotScore(b) - pilotScore(a) || a.losses - b.losses);
-    // A phone has little room: the best three, and the ship you follow if it is not among them.
-    const rows = this.touch ? sorted.filter((p, i) => i < 3 || p.shipId === focusId) : sorted;
+    // M4-3 (your test 3 Dec: iPad and iPhone showed only three rows): as many rows as fit under the buttons, best first,
+    // the ship you follow in the last row when not all fit (it was "the best three" on every touch screen).
+    const head = 4 + (following ? 0 : 1);
+    const top = (this.touch ? screen.ship.y + screen.ship.h + 4 : 30) + 26;
+    const rows = fitRows(sorted, focusId, (this.screenHeight - top - 6) / this.lineHeight - head);
     // M3 step 7f: one line by default ("+" = tap to open); the full table on a tap.
     const summary = `ARENA ${clockText}  SPEED x${timeScale}  WINS ${arena.totalWins}${arena.peace ? '  PEACE' : ''}  ${this.open ? '-' : '+'}`;
     const lines = !this.open ? [summary, ...(following ? [] : ['free view: NEXT to follow'])] : [
       summary,
       ...(following ? [] : ['free view: NEXT to follow']),
-      `${' '.repeat(24)}  W   E   L`, // wins, escapes (M3 step 7a), losses
+      `${' '.repeat(24)}  W   E   L   C  GOLD`, // wins, escapes (M3 step 7a), losses, captures (M4-3), gold aboard
       ...rows.map((p) => {
         const ship = world.ships.find((sh) => sh.id === p.shipId);
         const mark = p.shipId === focusId ? '>' : ' ';
         const star = screen.decorated?.(p.shipId) ? '*' : ' ';
-        return `${mark}${star}#${p.number} ${p.name.padEnd(12)} ${(ship?.shipClass ?? '').slice(0, 5).padEnd(5)} ${String(p.wins).padStart(3)} ${String(p.escapes ?? 0).padStart(3)} ${String(p.losses).padStart(3)}${ship?.sunk ? ' sunk' : ''}`;
+        return `${mark}${star}#${p.number} ${p.name.padEnd(12)} ${(ship?.shipClass ?? '').slice(0, 5).padEnd(5)} ${String(p.wins).padStart(3)} ${String(p.escapes ?? 0).padStart(3)} ${String(p.losses).padStart(3)} ${String(p.captures ?? 0).padStart(3)} ${String(ship?.gold ?? '-').padStart(5)}${ship?.sunk ? ' sunk' : ship?.struck ? ' struck' : ship?.prizeOf ? ' prize' : ''}`;
       }),
     ];
     this.board.setText(lines.join('\n'));
+    if (lines.length > 1 && this.board.height > 0) this.lineHeight = this.board.height / lines.length;
     // Place: the buttons first (computer under the top-left icons; touch under the ship and target panels),
     // the table under them (M3 step 7f).
     const x = 8;

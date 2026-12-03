@@ -119,7 +119,11 @@ export type SimEvent =
   // M4-2 (D93, D94): a boarding begins, is repelled, or ends in a capture.
   | { type: 'boarding'; shipId: number; targetId: number; attackers: number; defenders: number; struck: boolean }
   | { type: 'repelled'; shipId: number; targetId: number; rounds: number; lostAttackers: number; lostDefenders: number }
-  | { type: 'captured'; shipId: number; byShipId: number; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
+  // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
+  | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
+  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number }
+  | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
+  | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
   // The auto-bot arena (sim/arena.ts):
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
@@ -127,7 +131,7 @@ export type SimEvent =
   | { type: 'respawn'; shipId: number; x: number; y: number }
   | { type: 'escaped'; shipId: number; byShipId: number; how: 'port' | 'away'; points?: number } // M3 step 7a (arena): hurt, and got away alive; 7b: the points it earned
   | { type: 'botLeaves'; shipId: number; enemyId: number; reason: 'fear' | 'odds' | 'trader'; fear: number; odds: number } // M3 step 7b: a bot leaves a fight early
-  | { type: 'jettison'; shipId: number; cargo: number } // M3 step 7b: cargo over the side
+  | { type: 'jettison'; shipId: number; cargo: number; left: number; x: number; y: number } // M3 step 7b: cargo over the side (M4-3: a part of it, where)
   | { type: 'landHit'; x: number; y: number; z: number } // M3 step 7b: a ball struck the land (a hill, a cliff)
   | { type: 'peace'; totalWins: number }
   // Bots (M3 step 4c / 5): for the arena log.
@@ -201,6 +205,8 @@ export interface ShipState {
   struck?: { byShipId: number; seconds: number; aloneSeconds: number };
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
+  /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
+  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string };
 }
 
 /**
@@ -366,6 +372,7 @@ export interface Pilot {
   sinceSeconds: number; // how long its present ship has been afloat
   escapes?: number; // M3 step 7a: times it was shot at, hurt, and got away alive (half a win each)
   escapePoints?: number; // M3 step 7b: what those escapes are worth (traders: 1 into port, 0.25 at sea)
+  captures?: number; // M4-3: ships it took by boarding (also counted in wins)
 }
 
 export interface ArenaState {
@@ -379,6 +386,8 @@ export interface ArenaState {
   threats?: { shipId: number; byShipId: number; quietSeconds: number }[];
   /** ... and who already got away from whom in this life (one half win per pair and life, not one at every dash into safe water). */
   escapedFrom?: { shipId: number; byShipId: number }[];
+  /** M4-3: ships taken by boarding whose prize voyage has not ended yet (counted once as a loss; they come back when it ends). */
+  taken?: number[];
 }
 
 /** What a bot is doing now (plan 4.9: a state machine). */
@@ -457,6 +466,7 @@ export interface BotState {
   sinceTick?: number; // the tick of its last sinking, or of its birth / rebirth (for "sank nobody for 10 minutes")
   rams?: number; // collisions in which it was the rammer
   renegade?: boolean; // hunts anyone, across the map; hides no more (black flag, wider patrol)
+  jettisonWait?: number; // M4-3: seconds until this trader may throw cargo again
 }
 
 /** Bot behaviour numbers (data/bots.json). */
@@ -569,6 +579,9 @@ export interface BotParams {
   desperateHullShare: number; // ... when its hull or crew is below this share
   jettisonChance: number; // a running trader the enemy gains on throws its cargo over the side (chance per weighing)
   jettisonMinCargo: number;
+  jettisonRangeM: number; // M4-3 (your test 3 Dec): only when the hunter is this close (in gun range): a trader can be caught laden
+  jettisonShare: number; // M4-3: each time it throws this share of what is left (all of it when little is left)
+  jettisonEverySeconds: number; // M4-3: and not again before this many seconds
   traderThreatM: number; // an enemy this close makes a trader decide: run (most) or fight
   traderFightCourage: number; // a trader fights only with at least this courage and the odds in its favour
   traderArriveM: number; // a stop of the trade run is reached this close
@@ -608,6 +621,7 @@ export type Command =
   // Test setup now (lil-gui); later sea events can change the wind the same way.
   | { type: 'setWind'; fromRad: number; strength: number }
   | { type: 'setElevation'; shipId: number; valueDeg: number }
+  | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
   | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
@@ -767,4 +781,17 @@ export interface BoardingParams {
   botSlowMps: number; // ... or its speed below this
   botRangeM: number; // ... within this range
   struckRangeM: number; // any hunter goes to take a struck enemy within this range
+}
+
+/** M4-3 (D94): what a captor does with a ship it has taken. 'take' (move to it) is the player's only, M4-4. */
+export type PrizeChoice = 'take' | 'prize' | 'sink' | 'release';
+
+/** M4-3 (D94): prize numbers (data/boarding.json "prize"). */
+export interface PrizeParams {
+  crewShare: number; // the prize crew: this share of the prize's sailing crew ...
+  crewMin: number; // ... at least this many
+  spareCrew: number; // a bot sends a prize only if it keeps its own sailing crew plus this many
+  valueShare: number; // the captor gets this share of the prize's value when it reaches a port
+  seconds: number; // a prize that has not reached a port by then is lost (the arena gives the ship back)
+  releaseIgnoreSeconds: number; // a released ship is left alone this long by its captor
 }

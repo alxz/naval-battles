@@ -213,11 +213,13 @@ describe('traders (M3 step 7b)', () => {
     expect(Math.hypot(next.x - ship.x, next.y - ship.y)).toBeGreaterThan(3 * BOTS.traderArriveM);
   });
 
-  it('cargo over the side: the command empties the hold (event jettison)', () => {
-    const w = emptyWorld([{ ...shipOf(1, 'fluyt', 0, 0), cargo: 0.8 }]);
+  it('cargo over the side: each command throws a part of what is left, the last bit all (M4-3); event with the place', () => {
+    const w = emptyWorld([{ ...shipOf(1, 'fluyt', 10, 20), cargo: 0.8 }]);
     applyCommand(w, { type: 'jettison', shipId: 1 });
+    expect(w.ships[0]!.cargo).toBeCloseTo(0.8 * (1 - BOTS.jettisonShare));
+    expect(w.events.find((e) => e.type === 'jettison')).toMatchObject({ shipId: 1, x: 10, y: 20 });
+    for (let i = 0; i < 10; i++) applyCommand(w, { type: 'jettison', shipId: 1 });
     expect(w.ships[0]!.cargo).toBe(0);
-    expect(w.events.some((e) => e.type === 'jettison')).toBe(true);
   });
 
   it('escape points: a trader 1 into port, 0.25 at sea; a warship 0.5', () => {

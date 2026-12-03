@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import artJson from '../data/shipArt.json';
 import { sideAngleRad } from '../sim/guns';
 import { ballSpinTurnsPerSecond, ballTexture } from '../view/ballLook';
+import { flotsamCount } from '../view/cargoLook';
 import type { Ball, SimEvent, WindNow } from '../sim/types';
 
 /** Screen pixels up per metre of height: the same number the ship pictures were drawn with. */
@@ -18,6 +19,7 @@ const SMOKE_DRIFT = 8; // m/s at full wind strength
 const SMOKE_BLAST = 3; // m/s: the puff first leaves the gun port outward
 const SMOKE_OUT = 4; // metres outside the hull where it starts
 const BUBBLES = 10; // small splashes around a sinking ship
+const FLOTSAM_SECONDS = 60; // M4-3: barrels and crates of jettisoned cargo float this long
 
 /** A short effect: placed in game metres (so it stays put when the zoom changes), it may drift. */
 interface Fading {
@@ -103,6 +105,22 @@ export class Cannonballs {
           });
         }
       }
+      // M4-3: cargo over the side: barrels and crates bob behind the trader and drift slowly downwind for a minute.
+      if (e.type === 'jettison') {
+        const n = flotsamCount(e.cargo);
+        const back = (headingOf(e.shipId) ?? 0) + Math.PI;
+        for (let k = 0; k < n; k++) {
+          const along = 8 + Math.random() * 30;
+          const side = (Math.random() - 0.5) * 16;
+          const x = e.x + Math.cos(back) * along - Math.sin(back) * side;
+          const y = e.y + Math.sin(back) * along + Math.cos(back) * side;
+          this.addFading(k % 3 === 0 ? 'crate' : 'barrel', x, y, s, FLOTSAM_SECONDS, 1, {
+            vx: Math.cos(downwind) * 0.4 * wind.strength,
+            vy: Math.sin(downwind) * 0.4 * wind.strength,
+            delay: k * 0.15,
+          });
+        }
+      }
       if (e.type === 'hit') this.addFading(e.zone === 'hull' ? 'splinters' : 'canvas', e.x, e.y - e.z * HEIGHT_SCALE, s, 0.6, 2);
       if (e.type === 'sunk') {
         this.addFading('splash', e.x, e.y, s, 2.5, 8);
@@ -177,7 +195,7 @@ export class Cannonballs {
     more: { vx?: number; vy?: number; alpha?: number; delay?: number; rotation?: number } = {},
   ): void {
     const delay = more.delay ?? 0;
-    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : key === 'flash' || key === 'muzzle' ? 4 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
+    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : key === 'flash' || key === 'muzzle' ? 4 : key === 'barrel' || key === 'crate' ? 1 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
     if (key === 'flash' || key === 'muzzle') image.setBlendMode(Phaser.BlendModes.ADD); // fire adds light to the sea
     this.fading.push({ image, x, y, vx: more.vx ?? 0, vy: more.vy ?? 0, age: -delay, life, grow, alpha: more.alpha ?? 1 });
   }
@@ -207,6 +225,16 @@ export class Cannonballs {
     g.fillStyle(0x000000, 1);
     g.fillRect(0, 0, 3, 2);
     g.generateTexture('ball-shadow', 3, 2);
+    g.clear();
+    // M4-3: flotsam of jettisoned cargo: a barrel (3 x 4, hoops) and a crate (4 x 4).
+    g.fillStyle(0x5a3a1c, 1).fillRect(0, 0, 3, 4);
+    g.fillStyle(0x9a6a34, 1).fillRect(1, 0, 1, 4);
+    g.fillStyle(0x2a1a0c, 1).fillRect(0, 1, 3, 1);
+    g.generateTexture('barrel', 3, 4);
+    g.clear();
+    g.fillStyle(0x3a2412, 1).fillRect(0, 0, 4, 4);
+    g.fillStyle(0xb07a3a, 1).fillRect(1, 1, 2, 2);
+    g.generateTexture('crate', 4, 4);
     g.clear();
     g.lineStyle(1, 0xffffff, 1);
     g.strokeCircle(4, 4, 3);

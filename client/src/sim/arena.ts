@@ -17,7 +17,7 @@ import { gridSpot, openWaterSpot } from './spawn';
 import { START_BATTLE_SKILL } from './world';
 import { WIND } from './data';
 import { bearingDegToHeadingRad } from './angles';
-import type { Island, Pilot, ShipState, World } from './types';
+import type { ArenaState, Island, Pilot, ShipState, World } from './types';
 
 export type ArenaParams = typeof arenaJson;
 export const ARENA: ArenaParams = arenaJson;
@@ -224,7 +224,7 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
       if (o.id === ship.id || o.sunk || o.id === ignored) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
-      if (known && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
+      if (known && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
     }
     const chasers = (o: ShipState): number => world.bots.filter((b) => b !== bot && b.enemyId === o.id).length;
     let best: ShipState | undefined;
@@ -254,6 +254,18 @@ function pilotOf(world: World, shipId: number): Pilot | undefined {
   return world.arena?.pilots.find((p) => p.shipId === shipId);
 }
 
+/** M4-3: a win for this pilot (a sinking or a capture); at winsToPeace the arena turns to peace. */
+function creditWin(world: World, arena: ArenaState, winnerId: number, p: ArenaParams): void {
+  const winner = pilotOf(world, winnerId);
+  if (!winner || arena.peace) return;
+  winner.wins++;
+  arena.totalWins++;
+  if (arena.totalWins >= p.winsToPeace) {
+    arena.peace = true;
+    world.events.push({ type: 'peace', totalWins: arena.totalWins });
+  }
+}
+
 /**
  * One arena step, after stepWorld (it reads that step's events):
  * counts balls fired, hits and wins; sinks bring a respawn after respawnSeconds; at winsToPeace
@@ -269,10 +281,34 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     } else if (e.type === 'hit' && e.zone === 'hull') {
       const pilot = pilotOf(world, e.byShipId);
       if (pilot && e.byShipId !== e.shipId) pilot.hullHits++;
+    } else if (e.type === 'captured') {
+      // M4-3 (D94): a capture is a win, like a sinking; the ship is lost to its pilot the first time it is taken.
+      // It comes back (respawn) when its prize voyage ends: sold, lost, sunk; a released ship sails on in the same life.
+      const taken = (arena.taken ??= []);
+      const first = !taken.includes(e.shipId);
+      if (first) {
+        taken.push(e.shipId);
+        const loser = pilotOf(world, e.shipId);
+        if (loser) loser.losses++;
+      }
+      creditWin(world, arena, e.byShipId, p);
+      const taker = pilotOf(world, e.byShipId);
+      if (taker) taker.captures = (taker.captures ?? 0) + 1;
+      arena.retargetSeconds = 0;
+    } else if (e.type === 'prizeChoice' && e.choice === 'release') {
+      arena.taken = (arena.taken ?? []).filter((id) => id !== e.shipId);
+    } else if (e.type === 'prizeSold' || e.type === 'prizeLost') {
+      arena.taken = (arena.taken ?? []).filter((id) => id !== e.shipId);
+      arena.respawns.push({ shipId: e.shipId, seconds: p.respawnSeconds });
+      arena.retargetSeconds = 0;
     } else if (e.type === 'sunk') {
-      const loser = pilotOf(world, e.shipId);
+      // M4-3: a ship already taken (a scuttled prize, or one sunk on its prize voyage) is no new loss; scuttling is no new win.
+      const wasTaken = (arena.taken ?? []).includes(e.shipId);
+      arena.taken = (arena.taken ?? []).filter((id) => id !== e.shipId);
+      const scuttled = wasTaken && world.events.some((x) => x.type === 'prizeChoice' && x.shipId === e.shipId && x.choice === 'sink');
+      const loser = wasTaken ? undefined : pilotOf(world, e.shipId);
       if (loser) loser.losses++;
-      const winner = pilotOf(world, e.byShipId);
+      const winner = scuttled ? undefined : pilotOf(world, e.byShipId);
       if (winner && e.byShipId !== e.shipId && !arena.peace) {
         winner.wins++;
         arena.totalWins++;
@@ -312,7 +348,10 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
       sunk: false,
       repairing: false,
       offender: undefined,
+      team: ship.prizeOf?.team ?? ship.id, // M4-3: a prize goes back to its own colours
     });
+    delete ship.prizeOf;
+    delete ship.struck;
     refitShip(ship); // full sails and crew, the starting ammunition
     if (arena.seed !== undefined) rebirthFlag(ship, arena.seed); // M4b 5b-2 (D82): a new crew sails under the birth flag
     loadCargo(world, ship);

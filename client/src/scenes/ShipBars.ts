@@ -7,6 +7,7 @@ import { BAR_HEIGHT_PX, shipBar } from '../view/shipBar';
 import { paint, textStyle } from './text';
 import { sailShare, crewShare } from '../sim/condition';
 import { HAT_KEY, makeHatTexture } from './Christmas';
+import { crateCount } from '../view/cargoLook';
 import { FLAG_COLOURS, FLAG_KEYS, FLAGS, NATIONS } from '../view/flags';
 import type { FlagKey } from '../view/flags';
 import { BAR_ICONS } from '../view/barIcons';
@@ -124,6 +125,14 @@ export class ShipBars {
       const fx = bar.x - (rows[0]?.length ?? 9) - 4;
       const fy = bar.y - 3; // the 8-pixel flag stands beside the bars (M3 step 7a)
       this.flags[i]?.setTexture(`flag-${nation}`).setPosition(fx - 1, fy - 1).setVisible(true);
+      // M4-3: a trader's cargo, seen at the flag's range: up to 3 small crates under the flag (none: the hold is empty).
+      const crates = params.trader ? crateCount(ship.cargo) : 0;
+      for (let k = 0; k < crates; k++) {
+        const cx = fx - 1 + k * 4;
+        const cy = fy + (rows.length + 2) + 1;
+        g.fillStyle(0x3a2412, 1).fillRect(cx, cy, 4, 4);
+        g.fillStyle(0xb07a3a, 1).fillRect(cx + 1, cy + 1, 2, 2);
+      }
     });
   }
 }

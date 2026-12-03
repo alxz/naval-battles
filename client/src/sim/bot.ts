@@ -24,7 +24,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, WORLD } from './data';
+import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
 import { touchesLand } from './land';
@@ -774,6 +774,12 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (!ship || !params || ship.sunk) return [];
   if (ship.struck) return []; // M4-1 (D92): struck: it drifts with its sails down and waits (sim/surrender.ts)
   if (boardingOf(world, ship.id)) return []; // M4-2 (D93): locked in a boarding: the crews fight, the ship drifts
+  // M4-3 (D94): a prize under a prize crew sails for the nearest port it may use, and fights nobody.
+  if (ship.prizeOf) {
+    const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p, isPirate(ship) || canUseHaven(ship, p)));
+    if (port) return sailToPort(world, bot, ship, params, islands, port, p);
+    return [];
+  }
   const thinkSeconds = p.thinkEveryTicks * STEP_SECONDS;
   bot.tackSeconds += thinkSeconds;
   if (bot.lastUnstick) {
@@ -781,6 +787,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     if (bot.lastUnstick.ageSeconds > UNSTICK_FORGET_SECONDS) delete bot.lastUnstick;
   }
   if (bot.route) bot.route.ageSeconds += thinkSeconds;
+  if (bot.jettisonWait !== undefined) {
+    bot.jettisonWait -= thinkSeconds;
+    if (bot.jettisonWait <= 0) delete bot.jettisonWait;
+  }
   const commands: Command[] = [];
   const id = ship.id;
   // M4b step 2: the enemy is what this ship believes about it (its contact), not the real ship of the world.
@@ -835,8 +845,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     bot.mode = 'idle'; // pardoned: back to the usual life
   }
 
+  // M4-3: its own prize is no enemy any more (the captor knows its own prize: the real ship, not the contact).
+  if (enemy && world.ships.find((s) => s.id === enemy.id)?.prizeOf?.captorId === ship.id && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: PRIZE.seconds };
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
-  if (enemy && !enemy.sunk && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
+  if (enemy && !enemy.sunk && !(bot.ignore && bot.ignore.enemyId === enemy.id) && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
   if (bot.mode === 'board') bot.mode = 'chase';
   // M4-1 (D92): its enemy has struck its colours and it will not board it: no more shooting at it.
   if (enemy && enemy.struck && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: SURRENDER.rehoistSeconds + 30 };
@@ -1000,8 +1012,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
       world.events.push({ type: 'ramDecision', shipId: id, enemyId: enemy.id, go: true, distance, desperate: true });
     }
     // A running trader the enemy gains on throws its cargo over the side (faster without it).
-    if (params.trader && running && (ship.cargo ?? 0) > p.jettisonMinCargo && bot.weighDistance !== undefined && distance < bot.weighDistance - 5 && nextRandom(world) < p.jettisonChance) {
+    // M4-3 (your test 3 Dec): only once the hunter is in gun range, and a part at a time (commands.ts): a quick hunter takes it laden.
+    if (params.trader && running && (ship.cargo ?? 0) > p.jettisonMinCargo && distance < p.jettisonRangeM && (bot.jettisonWait ?? 0) <= 0 && bot.weighDistance !== undefined && distance < bot.weighDistance - 5 && nextRandom(world) < p.jettisonChance) {
       commands.push({ type: 'jettison', shipId: id });
+      bot.jettisonWait = p.jettisonEverySeconds;
     }
     bot.weighDistance = distance;
   }

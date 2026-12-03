@@ -1,9 +1,10 @@
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
 import { boardingOf, startBoarding } from './boarding';
+import { applyPrizeChoice } from './prize';
 import { refitShip, rollCargo } from './condition';
 import { nextRandom } from './random';
-import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD } from './data';
+import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD, BOTS } from './data';
 import { newBot } from './bot';
 import { rollSkills } from './skills';
 import { orderBroadside } from './guns';
@@ -91,6 +92,12 @@ export function applyCommand(world: World, command: Command): void {
     case 'setAmmo':
       if (AMMO.types[command.ammo]) ship.ammo = command.ammo;
       break;
+    case 'prizeDecision': {
+      // M4-3: the captor decides about a ship it has taken (sim/prize.ts). Used by the player's window from M4-4.
+      const prize = world.ships.find((s) => s.id === command.prizeId);
+      if (prize) applyPrizeChoice(world, ship, prize, command.choice);
+      break;
+    }
     case 'board': {
       // M4-2 (D93): grapple and board when the rules allow (sim/boarding.ts); otherwise nothing happens.
       const target = world.ships.find((s) => s.id === command.targetId);
@@ -105,8 +112,11 @@ export function applyCommand(world: World, command: Command): void {
     case 'jettison':
       // M3 step 7b: a trader throws its cargo over the side to run faster (the hold is empty afterwards).
       if ((ship.cargo ?? 0) > 0) {
-        world.events.push({ type: 'jettison', shipId: ship.id, cargo: ship.cargo ?? 0 });
-        ship.cargo = 0;
+        // M4-3: a part of what is left goes over the side each time (all of it when little is left), in barrels and crates you can see.
+        const now = ship.cargo ?? 0;
+        const thrown = now <= BOTS.jettisonMinCargo * 2 ? now : now * BOTS.jettisonShare;
+        ship.cargo = Math.max(0, now - thrown);
+        world.events.push({ type: 'jettison', shipId: ship.id, cargo: thrown, left: ship.cargo, x: ship.x, y: ship.y });
       }
       break;
   }

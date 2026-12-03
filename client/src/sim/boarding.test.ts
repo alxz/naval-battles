@@ -7,6 +7,7 @@ import { hullGap } from './collide';
 import { crewOf } from './condition';
 import { BOARDING, SHIP_CLASSES } from './data';
 import { strike } from './surrender';
+import { prizeCrewFor } from './prize';
 import type { ShipState, World } from './types';
 
 const Y = 3500; // open sea, far from every port
@@ -91,7 +92,7 @@ describe('M4-2 boarding: when it is allowed', () => {
 });
 
 describe('M4-2 boarding: the fight', () => {
-  it('a struck ship is taken at once: plunder, men join, it is scuttled (the captor sank it)', () => {
+  it('a struck ship is taken at once: plunder, men join; the captor with men to spare sends it as a prize (M4-3)', () => {
     const w = pair('sloop', 'fluyt', 5);
     const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
     sloop.crew = 40;
@@ -103,9 +104,10 @@ describe('M4-2 boarding: the fight', () => {
     expect(cap).toMatchObject({ shipId: 2, byShipId: 1, rounds: 0, gold, cargoT: SHIP_CLASSES['sloop']!.holdT });
     expect(sloop.gold).toBeGreaterThanOrEqual(gold);
     expect(sloop.cargo).toBeCloseTo(1);
-    expect(crewOf(sloop)).toBe(40 + Math.round(SHIP_CLASSES['fluyt']!.crew * BOARDING.joinShare));
-    expect(fluyt.sunk).toBe(true);
-    expect(w.events.some((e) => e.type === 'sunk' && e.shipId === 2 && e.byShipId === 1)).toBe(true);
+    expect(crewOf(sloop)).toBe(40 + Math.round(SHIP_CLASSES['fluyt']!.crew * BOARDING.joinShare) - prizeCrewFor('fluyt'));
+    expect(fluyt.sunk).toBe(false);
+    expect(fluyt.prizeOf?.captorId).toBe(1);
+    expect(w.events.some((e) => e.type === 'prizeChoice' && e.shipId === 2 && e.choice === 'prize')).toBe(true);
   });
   it('a full sloop (60) takes a fighting fluyt (18) within a few rounds; the pair stays locked meanwhile', () => {
     for (let seed = 1; seed <= 20; seed++) {

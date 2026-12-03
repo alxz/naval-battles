@@ -1,0 +1,67 @@
+# Naval-Battles — project instructions
+
+## Developer and work style
+- Solo hobby developer, Russian native (English fine), 8–10 h/week. Windows/Linux; MacBook for iOS; tests on PC, iPad, iPhone.
+- Knows JS/PHP/Java/C#; new to Phaser and game dev; learning Python.
+- The assistant writes the larger pieces and explains each new concept before the code; the developer writes small parts and tunes numbers.
+- **Simple first, deeper later.** A new idea gets a small first version and never enters a milestone that has already started (D37 is how we handle new ideas).
+- Reply in Russian when the developer writes Russian. Plan and dev log exist in EN and RU; update both together.
+
+## The game
+Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox against bots. Stage 1: the player is a **Pirate** (D29). Score = net gold gained + ships sunk/captured; manual saves in port, suspend at sea (D30).
+
+## Tech (confirmed)
+- Client: **Phaser 4.2.1 pinned** (D32), TypeScript strict (plain interfaces, no `any`, no enums), Vite, Vitest, lil-gui. Backend later: Python 3.13 via uv, FastAPI, SQLModel, SQLite (after the web alpha). iOS: web app, then Capacitor.
+- Linux server (Ubuntu): `bash scripts/setup-linux.sh` once, then `bash scripts/run-linux.sh dev | preview | test | update | arena` (arena = headless bot arena, logs on port 4180). Test build for testers: `npm run build:test` → one HTML file in `client/dist-test/` (opens from disk, no tuning panel, version shown).
+- Python tools (`uv run --with numpy --with pillow tools/<tool>.py`): `render_ship.py` (ships, 32 directions, D33), `make_islands.py` (islands), `build_map.py` (map, towns, guns, lighthouses; reads `tools/maps/caribbean.json` + mask `caribbean-mask.png`, writes `client/src/data/map.json`, `mapPicture.json`, `docs/art/map-preview.png`), `make_sounds.py`, `range_table.py`, `hit_table.py`.
+- Art, sounds and fonts are made by code or are OFL fonts (Press Start 2P, Silkscreen). No downloaded art.
+
+## Architecture rules
+1. Game rules only in `client/src/sim/`: pure TS, no Phaser. Phaser only in `scenes/`; pure screen logic in `view/`.
+2. Fixed 30 Hz step with interpolation; world state is plain JSON; seeded RNG in the world (never `Math.random` in `sim/`).
+3. Player and bots change the world only by commands (`setRudder`, `setSails`, `setElevation`, `fire`, …). Bots do not cheat.
+4. Numbers and content in JSON (`client/src/data/`).
+5. Units: game metres, seconds; x east, y south; angle 0 = east, clockwise; wind = where it comes from; field names carry units (`headingRad`, `twaDeg`).
+6. A unit test for every formula in `sim/`.
+
+## Scale and display
+1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.5; integer pixel scaling (logical height 400 computer/tablet, 240 phone). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
+
+## Status (3 Dec 2026, version `M4 3`, 764 tests)
+- **Done:** M0–M3, M2b, M4b "Eyes at Sea", M3b "Caribbean Sea", **M3c "Cuba and the Caymans"** by its criterion (8 ports, traffic to all ports, lighthouses, pirate haven, 23 fishing villages; 3ad breastworks `gunWorks` 0/1/2 and Port Royal `outpost` with barracks and `extraPiers`). Still owed: the developer's browser check of 3ad/3ae and a 4 h arena (done at the end of M4).
+- **M4 "Boarding and Capture" in progress.** Plan: `docs/m4-plan-en.md` / `docs/m4-plan-ru.md` (steps M4-1 surrender, M4-2 boarding, M4-3 prizes, M4-4 player UI + take ship, M4-5 lifeboats D84 + tuning; decisions D92–D95 **confirmed** 2 Dec; no player "strike colours" key and no keeping the old ship for now).
+- **M4 1 (done):** `sim/surrender.ts`, `data/boarding.json` (`SURRENDER`): bots strike after losing men (0 at 40% crew → 1 at 20%, factors), hopeless traders strike to a black flag within 300 m; struck = sails down, no fire, white flag (`FLAGS.struck`), re-hoist after 90 s with no captor within 500 m. Arena 90 min: 17 strikes, wins 21 (struck ships are not sunk until boarding exists), warnings 0. Log `docs/dev-log-m4-1(-ru).md`.
+- **M4 2 (done):** `sim/boarding.ts`: command `board` (hull gap ≤ 15 m, ≤ 5 m/s), locked pair, 2 s rounds (power = men × skills × roll, defender × 1.1, k 0.12), capture or repelled (30 s wait); plunder gold (`goldOf`) + cargo (`holdT`), D64 5% join; prize scuttled for now. Bots: `wantsToBoard` / `boardApproach` (struck enemies; pirates also slow weak ones). `tools/boarding_table.py`. Arena 90 min: 18 captures, warnings 0; cargo plunder 0 t because traders jettison early (tune in M4-5).
+- **M4 3 (done):** `sim/prize.ts` (`PRIZE`): bot rule prize / release / sink; prize = full sailing crew, captor's flag and team, sails to a port, sold for half `valueGold`, lost after 15 min, can be retaken; `canBoard` never own team; arena counts a capture as a win and respawns the ship when the voyage ends. Cargo you can see: crates by the flag (`view/cargoLook.ts`), barrels and crates on the water; traders throw cargo only within 450 m, 30% at a time, every 45 s at most. H screen: game counters + per-ship state (`view/m4Status.ts`); (+) table: columns C and GOLD, rows fit the screen (`fitRows`). Arena 90 min: 29 captures, 26 prizes, 9 sold, 8 retaken, warnings 0.
+- **Next:** M4-4 player side (G / BOARD button, boarding bar, plunder window, take the ship, Solo goal counts captures).
+- **Idea D96 (parked, D37):** boarding party size, veterans, landing places (2–3 groups), PvP: `docs/world-ideas-m4-boarding-*.md`.
+- **Parked (D37):** `docs/world-ideas-*.md`: 2.5 s pause to change shot, day/night and weather, sweeps D81, port life D85, quest board, silver fleet, phone screen pass, VMG tacking, frigate balance pass before R2, split `bot.ts`, ice NE, solid quay ships, Solo delivery mode. Old M3 open items: random speed factor, crew fatigue, gun wear in accuracy, headless bot scenarios in Vitest, `tools/validate_data.py`.
+- Plan: `docs/naval-game-plan-v0.7-*.md` (+ `docs/plan-update-3ac-*.md` until folded in); log: `docs/dev-log-*.md`; ideas: `docs/world-ideas-*.md`.
+
+## Map and port model (for editing ports)
+- Port keys in `tools/maps/caribbean.json`: `px` (anchorage = centre of the 255 m safe circle; the builder moves it to open water), `owner`, `town` (large / medium / small), `townPx` (fix the town where it is when `px` moves), `anchorClearM`, `towM`, `gunRingM`, `gunsPx` (hand-set guns, `[x, y]` aimed away, `[x, y, 1]` aimed at the anchorage; snapped to land; the first gun carries the fort), `extraGunsPx` (extra gun aimed at the anchorage), `gunWorks` (per gun: 0 earth bank, 1 sandbag/stone ring, 2 mighty stone ring), `outpost` (`{gun, barracks}`: barracks and a small pier by that gun), `market` (±1: side of a market square with a road), `hall` (±1: hall and nobles on that side, medium towns), `fields`, `clearM` (forest cleared round the town), `haven`, `harbourM`, `fort`, `moat`. Top level: `lighthouses`, `villages` (`island` + `side` n/s, or `atPx`).
+- Law: safe water 255 m (`DAMAGE.port.safeRange`); shore guns fire at offenders within ~450 m; the pier's sea end must stay inside the safe circle. Route stops at ports count as reached inside `portArriveM` 150 m.
+- After changing the map: `build_map.py`, `make_islands.py`, `npm test` (map tests check ports, ways in, towns inland).
+
+## Phaser 4 notes
+- Check calls against `node_modules/phaser/types` (most examples are Phaser 3). No `Geom.Point`; `fillPoints` needs `Math.Vector2`.
+- Keep text above sprites (a Text right after a Graphics broke the next sprite); draw static shapes once into textures.
+- Hit flash: `setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)`.
+- Touch: `addPointer`, CSS `touch-action: none`; iOS audio starts after the first tap.
+- Automated key tests hold a key ~80 ms. Dev build exposes `window.naval` for headless tests.
+- Speed: `setColor` / `setStyle` redraw a Text and re-upload its texture even with the same value: use `paint()` (scenes/text.ts). A Graphics is re-triangulated every frame: draw static shapes once (texture, or draw once and move with setPosition / setRotation). Never read `offsetWidth` and similar layout values every frame.
+
+## How to help
+- Work on the current milestone only; say so if a request conflicts with a confirmed decision.
+- Zips never contain `client/src/data/islands.json` (the developer's copy differs); island pictures and the port's anchorage come from running `make_islands.py` (before `npm test`).
+- **Install block in every delivery** (Git Bash on Windows, repo root; the tools have no pyproject, so `--with` is required every time):
+  ```
+  pwd
+  git rev-parse --show-toplevel
+  unzip -o <zip>
+  uv run --with numpy --with pillow tools/make_islands.py
+  cd client && npm test && npm run dev
+  ```
+- Deliver larger changes as a zip unpacked into the repo root; the developer runs `npm test`, `npm run dev`, then commits (explicit `git add` paths after `pwd` and `git rev-parse --show-toplevel`; `mkdir -p` for new folders).
+- Test every change before delivery: Vitest, build, `build:test`, headless arena: **rebuild the bundle first** (`npx vite build --config vite.headless.config.ts`), then `node .headless/arena.js --minutes 90 --runs 1 --seed 5150 --port 0 --dir <dir>` in the background (an old bundle silently runs old code). The headless browser cannot render the game: the developer checks visuals.
+- Update plan (EN+RU), dev log (EN+RU) and this summary after each step.

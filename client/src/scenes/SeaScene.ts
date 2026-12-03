@@ -13,6 +13,7 @@ import { PortTowns } from './PortTowns';
 import { ShipBars } from './ShipBars';
 import type { ShipLabel } from './ShipBars';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
+import { m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
 import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
 import type { GoalState } from '../view/goal';
@@ -207,6 +208,7 @@ export class SeaScene extends Phaser.Scene {
   private helmNotes!: HelmNotes; // D73 AUTO, and the bosun (24 Nov)
   private bosun = newBosunMemory(); // M4b 5d: who is still in the battle (solo)
   private rosterMemory = newRosterMemory();
+  private m4 = newM4Tally(); // M4-3 (your note 3 Dec): surrenders, boardings, prizes, cargo for the H screen
   private goal: GoalState | null = null; // D77: the goal of this battle
   private goalFlashUntil = -1; // seconds: the goal's result shows in the bosun's place until then
   private arenaLog = new ArenaLog();
@@ -228,6 +230,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createWorld());
     const isTouch = this.sys.game.device.input.touch;
 
@@ -547,6 +550,7 @@ export class SeaScene extends Phaser.Scene {
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);
     this.fog.update(this.sim.world.fog, this.sim.world.wind, s, v.fog);
     const events = this.sim.takeEvents();
+    tallyM4(this.m4, events, this.sim.world.ships[this.focusIndex]?.id ?? PLAYER_ID);
     if (this.arena) this.recordArena(events, seconds);
     else if (this.started) this.recordBattle(events);
     for (const e of events) {
@@ -718,6 +722,8 @@ export class SeaScene extends Phaser.Scene {
           })
             // In the arena you do not steer: the arena keys instead of the ship keys (a shorter box, M3 step 6b).
             .filter((_line, i) => !this.arena || i === 0 || i >= 8))
+            // M4-3: surrender, boarding, prizes and cargo of this game, and the state of the ship you sail or follow.
+            .concat(['', ...m4TallyLines(this.m4), `mine: taken ${this.m4.myCaptures}, gold ${this.m4.myGold}`, shipM4Tag(this.sim.world, myShip), ''])
             .concat(this.botLine())
             .concat(['', this.perf.line(this.game.loop.actualFps)])
         : [],
@@ -1053,7 +1059,8 @@ export class SeaScene extends Phaser.Scene {
       const head = `${name}, ${ship?.shipClass ?? '?'}`;
       if (ship?.sunk) return `${head}: sunk`;
       const skills = skillsText(ship, bot); // M3 step 7c
-      return `${head}${skills ? ` (${skills})` : ''}: ${bot.mode}${bot.side ? `, ${bot.side}` : ''}${bot.tack !== 0 ? `, tack ${bot.tack > 0 ? '+' : '-'}` : ''}`;
+      const m4 = ship ? shipM4Tag(this.sim.world, ship) : ''; // M4-3: struck, boarding, prize, crew, gold, hold
+      return `${head}${skills ? ` (${skills})` : ''}: ${bot.mode}${bot.side ? `, ${bot.side}` : ''}${bot.tack !== 0 ? `, tack ${bot.tack > 0 ? '+' : '-'}` : ''}${m4 ? ` | ${m4}` : ''}`;
     });
   }
 
@@ -1105,6 +1112,7 @@ export class SeaScene extends Phaser.Scene {
     this.goalFlashUntil = -1;
     this.bosun = newBosunMemory();
     this.storeBattleLog(); // the battle that just ended stays downloadable (L) until the next one ends
+    this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createWorld(seed, botMode ? enemiesFor(seed, v.enemyCount) : 1));
     this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, PLAYER_ID) : null; // D77
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
@@ -1375,6 +1383,7 @@ export class SeaScene extends Phaser.Scene {
     const v = this.panel.values;
     const seed = (Date.now() & 0x7fffffff) || 1;
     this.arenaSeed = seed;
+    this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createArenaWorld(seed, v.arenaBots));
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, true, viewJson.soloSpeedScale);

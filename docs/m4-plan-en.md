@@ -1,6 +1,6 @@
 # M4 "Boarding and Capture": implementation plan (2 Dec 2026)
 
-Status: **confirmed 2 Dec 2026** (D92–D95 accepted; no "strike colours" key and no keeping the old ship for now). Progress: M4-1 done, M4-2 done.
+Status: **confirmed 2 Dec 2026** (D92–D95 accepted; no "strike colours" key and no keeping the old ship for now). Progress: M4-1, M4-2, M4-3 done. Idea D96 (boarding parties and tactics, 3 Dec) is parked in `docs/world-ideas-m4-boarding-en.md` (D37).
 Read with: plan v0.7 section 4.7 (capture and boarding), D64 (survivors join the winner), D84 (lifeboats), world-ideas section 8 (surrender after 60% losses).
 Version labels: `M4 1`, `M4 2`, … one per step. Every step: Vitest, build, `build:test`, headless arena 90 min seed 5150, EN+RU dev log.
 
