@@ -166,4 +166,17 @@ describe('M4-2 boarding: bots', () => {
     fluyt.speed = 8; // under sail and sound: no boarding
     expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(false);
   });
+  it('M4-6: a pirate takes a hurt trader that still runs, close by; a sound one it shoots first', () => {
+    const w = pair('brigantine', 'fluyt', 250);
+    const [pirate, fluyt] = [w.ships[0]!, w.ships[1]!];
+    pirate.nation = 'pirates';
+    fluyt.crew = 10;
+    fluyt.speed = 8;
+    fluyt.sailLevel = 1;
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt)).toBe(false); // sound
+    fluyt.hull = SHIP_CLASSES['fluyt']!.hullPoints * 0.3;
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt)).toBe(true); // hurt and close
+    fluyt.x = pirate.x + 450; // too far for the trader rule
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt)).toBe(false);
+  });
 });

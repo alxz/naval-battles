@@ -795,6 +795,8 @@ export interface BoardingParams {
   botSlowSails: number; // ... and the target's sails are below this share ...
   botSlowMps: number; // ... or its speed below this
   botRangeM: number; // ... within this range
+  botTraderRangeM: number; // M4-6: a pirate boards a TRADER (fleeing or not) this close, if it is hurt or outnumbered ...
+  botTraderHullShare: number; // ... its hull share below this (it is already half beaten: take it, do not sink it)
   struckRangeM: number; // any hunter goes to take a struck enemy within this range
 }
 

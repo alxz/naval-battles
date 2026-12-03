@@ -1716,7 +1716,12 @@ export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, 
   if (enemy.struck) return d <= b.struckRangeM;
   if (params.trader || !isPirate(ship) || enemy.crew === undefined) return false;
   const slow = sailShare(enemy) < b.botSlowSails || enemy.speed < b.botSlowMps;
-  return d <= b.botRangeM && slow && crewOf(ship) >= b.botCrewRatio * crewOf(enemy);
+  const outnumbers = crewOf(ship) >= b.botCrewRatio * crewOf(enemy);
+  // M4-6 (your arena log 3 Dec: a pirate shot a hurt trader to pieces instead of taking it): a pirate wants a trader as a prize,
+  // so it goes alongside once the trader is close and hurt (or slow), even while it still runs.
+  const ep = SHIP_CLASSES[enemy.shipClass];
+  if (ep?.trader && outnumbers && d <= b.botTraderRangeM && (slow || enemy.hull <= ep.hullPoints * b.botTraderHullShare)) return true;
+  return d <= b.botRangeM && slow && outnumbers;
 }
 
 /** M4-2: close in on the enemy, slowing to its speed plus a little, and send `board` once alongside. */

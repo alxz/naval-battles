@@ -38,6 +38,8 @@
     "botSlowSails": 0.4,
     "botSlowMps": 2,
     "botRangeM": 500,
+    "botTraderRangeM": 320,
+    "botTraderHullShare": 0.6,
     "struckRangeM": 2500
   },
   "prize": {
@@ -47,5 +49,13 @@
     "valueShare": 0.5,
     "seconds": 900,
     "releaseIgnoreSeconds": 300
+  },
+  "lifeboat": {
+    "share": 0.05,
+    "minMen": 2,
+    "seconds": 120,
+    "pickupM": 30,
+    "maxSpeedMs": 6,
+    "driftMs": 0.4
   }
 }
