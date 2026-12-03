@@ -91,4 +91,32 @@ describe('M4-3 prizes', () => {
     expect(r.bots.find((b) => b.shipId === 1)!.ignore?.enemyId).toBe(2);
     expect(applyPrizeChoice(r, r.ships[0]!, r.ships[1]!, 'take')).toBe(true); // M4-4: the captor moves to the prize (see playerBoarding.test.ts)
   });
+  it('M4-4b: a sold prize starts a new life under the port owner (Solo); in the arena it is left to the arena', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    applyPrizeChoice(w, sloop, fluyt, 'prize');
+    fluyt.x = PORTS[0]!.x;
+    fluyt.y = PORTS[0]!.y;
+    stepPrizes(w, 1);
+    expect(fluyt.nation).toBe(PORTS[0]!.owner ?? 'netherlands');
+    expect(fluyt.team).toBe(1);
+    expect(fluyt.crew).toBe(SHIP_CLASSES['fluyt']!.crew);
+    expect(fluyt.hull).toBe(SHIP_CLASSES['fluyt']!.hullPoints);
+    expect(fluyt.gold).toBeUndefined();
+    expect(w.bots.find((b) => b.shipId === 2)!.mode).toBe('trade');
+    const a = world2('sloop', 'fluyt');
+    a.arena = { taken: [] } as unknown as World['arena'];
+    applyPrizeChoice(a, a.ships[0]!, a.ships[1]!, 'prize');
+    a.ships[1]!.x = PORTS[0]!.x;
+    a.ships[1]!.y = PORTS[0]!.y;
+    stepPrizes(a, 1);
+    expect(a.ships[1]!.nation).toBe('pirates');
+  });
+  it('M4-4b: taking a prize sells the old ship for half its value', () => {
+    const w = world2('sloop', 'fluyt');
+    w.ships[0]!.gold = 10;
+    applyPrizeChoice(w, w.ships[0]!, w.ships[1]!, 'take');
+    expect(w.ships[0]!.gold).toBe(10 + prizeValue('sloop'));
+    expect(w.events.some((e) => e.type === 'oldShipSold' && e.gold === prizeValue('sloop'))).toBe(true);
+  });
 });

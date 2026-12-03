@@ -1,6 +1,6 @@
 // M4-4: what the screen says about boarding: the hint (G / BOARD), the fight bar, the plunder window.
 // Pure: no Phaser (scenes/BoardingUi.ts draws it). Reads the world only.
-import { BOARDING, SHIP_CLASSES } from '../sim/data';
+import { BOARDING, PRIZE, SHIP_CLASSES } from '../sim/data';
 import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
 import { crewOf } from '../sim/condition';
@@ -83,6 +83,8 @@ export interface PlunderChoice {
 }
 
 export interface PlunderWindow {
+  winner: string; // flag key of the captor (view/flags.ts)
+  loser: string; // flag key the beaten ship flew before (crossed out in the window)
   title: string;
   info: string;
   choices: PlunderChoice[];
@@ -109,11 +111,39 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
     return { key: String(i + 1), choice: o.choice, ok: o.ok, label, note: o.ok ? note(o.crewAfter) : o.choice === 'prize' ? 'TOO FEW MEN FOR A PRIZE CREW' : 'NOT POSSIBLE' };
   });
   const bits = plunder ? [`+${plunder.gold} GOLD`, plunder.cargoT > 0 ? `${plunder.cargoT} T CARGO` : '', plunder.joined > 0 ? `${plunder.joined} MEN JOIN` : ''].filter((x) => x !== '') : [];
-  return { title: `${name} TAKEN!`, info: `${bits.join(', ')}${bits.length ? '  ' : ''}GOLD ABOARD ${me.gold ?? 0}`, choices };
+  const loser = prize.prizeOf?.nation ?? prize.nation ?? 'pirates';
+  return { winner: me.nation ?? 'pirates', loser, title: `${name} TAKEN!`, info: `${bits.join(', ')}${bits.length ? '  ' : ''}GOLD ABOARD ${me.gold ?? 0}`, choices };
 }
 
 /** A key '1'..'4' pressed in the window: the choice it stands for (null when that one is not possible). */
 export function choiceForKey(window: PlunderWindow, key: string): PrizeChoice | null {
   const c = window.choices.find((x) => x.key === key);
   return c && c.ok ? c.choice : null;
+}
+
+/** What was chosen, in detail (the second message, with an OK button). Pure: made from the ships just before the decision is carried out. */
+export interface ChoiceNote {
+  title: string;
+  lines: string[];
+}
+
+export function choiceNote(me: ShipState, prize: ShipState, choice: PrizeChoice): ChoiceNote {
+  const name = prize.shipClass.toUpperCase();
+  const worth = prizeValue(prize.shipClass);
+  switch (choice) {
+    case 'take':
+      return {
+        title: `YOU TAKE THE ${name}`,
+        lines: [`YOUR CREW MOVES TO THE ${name}.`, `YOUR OLD ${me.shipClass.toUpperCase()} IS SOLD FOR ${prizeValue(me.shipClass)} GOLD.`, 'GOLD, FAME AND SKILL STAY WITH YOU.'],
+      };
+    case 'prize':
+      return {
+        title: `${name} SENT AS A PRIZE`,
+        lines: [`A PRIZE CREW OF ${prizeCrewFor(prize.shipClass)} SAILS HER TO THE NEAREST PORT.`, `THERE SHE IS SOLD FOR ~${worth} GOLD. A NEW OWNER GETS A NEW SHIP.`, 'THE ENEMY CAN RETAKE HER ON THE WAY.', `IF SHE IS NOT SOLD IN ${Math.round(PRIZE.seconds / 60)} MIN, SHE IS LOST.`],
+      };
+    case 'sink':
+      return { title: `${name} SUNK`, lines: ['SHE GOES DOWN WITH HER FLAG.', 'NOTHING MORE IS GAINED.'] };
+    default:
+      return { title: `${name} LET GO`, lines: ['SHE SAILS ON WITH HER FLAG.', `YOU LEAVE HER ALONE FOR ${Math.round(PRIZE.releaseIgnoreSeconds / 60)} MIN.`, 'NOTHING MORE IS GAINED.'] };
+  }
 }

@@ -4,7 +4,7 @@ import { newBot } from './bot';
 import { applyCommand } from './commands';
 import { canBoard, capture, stepBoarding } from './boarding';
 import { SHIP_CLASSES } from './data';
-import { prizeOptions, stepPrizes } from './prize';
+import { prizeOptions, prizeValue, stepPrizes } from './prize';
 import { Simulation } from './simulation';
 import type { ShipState, World } from './types';
 
@@ -104,7 +104,7 @@ describe('M4-4 the player captures', () => {
     expect(me.team).toBe(0);
     expect(me.nation).toBe('pirates');
     expect(me.struck).toBeUndefined();
-    expect(me.gold).toBe(goldAfterPlunder);
+    expect(me.gold).toBe(goldAfterPlunder + prizeValue(w.ships[1]!.shipClass)); // the old hull is sold for half (M4-4b)
     expect(me.crew).toBe(Math.min(menAfterPlunder, SHIP_CLASSES['caravel']!.crew));
     expect(old.id).toBe(2);
     expect(old.shipClass).toBe('sloop');

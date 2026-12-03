@@ -30,7 +30,7 @@ describe('pause window lines', () => {
     expect(lines[4]).toContain('SUNK');
   });
   it('arena: the table with the sunk marked', () => {
-    const r: ResultRow = { place: 1, roman: 'I', shipId: 7, number: 3, name: 'Kidd', shipClass: 'frigate', wins: 2, escapes: 1, score: 2.5, losses: 0, hitsPerBall: 0.2 };
+    const r: ResultRow = { place: 1, roman: 'I', shipId: 7, number: 3, name: 'Kidd', shipClass: 'frigate', wins: 2, escapes: 1, score: 2.5, losses: 0, captures: 1, gold: 120, prizesSold: 0, hitsPerBall: 0.2 };
     const lines = arenaLines('10:00', [r], new Set([7]));
     expect(lines[3]).toContain('#3 Kidd');
     expect(lines[3]).toContain('2.5');

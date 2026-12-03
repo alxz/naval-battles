@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { BoardHint, BoardingBar, PlunderWindow } from '../view/boardingUi';
+import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
@@ -21,6 +21,13 @@ export class BoardingUi {
   private readonly labels: Phaser.GameObjects.Text[] = [];
   private readonly notes: Phaser.GameObjects.Text[] = [];
   private readonly hits: Phaser.GameObjects.Zone[] = [];
+  private readonly top: Phaser.GameObjects.Graphics; // crosses over the loser's flag (above the flag pictures)
+  private readonly flagWin: Phaser.GameObjects.Image;
+  private readonly flagLose: Phaser.GameObjects.Image;
+  private readonly noteLines: Phaser.GameObjects.Text[] = [];
+  private readonly okText: Phaser.GameObjects.Text;
+  private readonly okHit: Phaser.GameObjects.Zone;
+  private noteShown = false;
   private readonly rope: Phaser.GameObjects.Graphics; // the grapple lines between two locked ships (above the hulls, under the HUD)
   private ropesDrawn = false;
   private width = 640;
@@ -29,15 +36,24 @@ export class BoardingUi {
   private hint: BoardHint | null = null;
   private windowShown = false;
 
-  constructor(scene: Phaser.Scene, onBoard: () => void, onChoice: (choice: PrizeChoice) => void) {
+  constructor(scene: Phaser.Scene, onBoard: () => void, onChoice: (choice: PrizeChoice) => void, onOk: () => void) {
     // Above the HUD, under the banner (depth 130); texts after the plates (see the note in RangeRings.ts).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(125);
+    this.top = scene.add.graphics().setScrollFactor(0).setDepth(126.5);
+    this.flagWin = scene.add.image(0, 0, 'flag-pirates').setScrollFactor(0).setDepth(126).setVisible(false);
+    this.flagLose = scene.add.image(0, 0, 'flag-pirates').setScrollFactor(0).setDepth(126).setVisible(false);
     this.rope = scene.add.graphics().setDepth(2.5); // in the sea (scrolls with the view)
     const text = (kind: TextKind, colour: string, origin = 0.5): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setOrigin(origin, 0).setScrollFactor(0).setDepth(126).setVisible(false);
     this.hintText = text('main', '#1b1b1b');
     this.barText = text('main', '#ffffff');
     this.title = text('main', '#ffe066');
     this.info = text('small', '#cfe6f7');
+    for (let i = 0; i < 6; i++) this.noteLines.push(text('small', '#e8f2fa', 0));
+    this.okText = text('main', '#1b1b1b');
+    this.okHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(127);
+    this.okHit.on('pointerdown', () => {
+      if (this.noteShown) onOk();
+    });
     this.hintHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(127);
     this.hintHit.on('pointerdown', () => {
       if (this.hint?.reason === 'ok') onBoard();
@@ -82,22 +98,27 @@ export class BoardingUi {
   }
 
   isWindowShown(): boolean {
-    return this.windowShown;
+    return this.windowShown || this.noteShown;
   }
 
   private hide(): void {
     this.g.clear();
-    for (const t of [this.hintText, this.barText, this.title, this.info, ...this.labels, ...this.notes]) t.setVisible(false);
+    this.top.clear();
+    this.flagWin.setVisible(false);
+    this.flagLose.setVisible(false);
+    for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
+    this.okHit.disableInteractive();
     this.hintHit.disableInteractive();
     for (const z of this.hits) z.disableInteractive();
     this.drawn = '';
   }
 
   /** Every frame: what to show now (any of them may be null). */
-  update(hint: BoardHint | null, bar: BoardingBar | null, win: PlunderWindow | null, touch: boolean): void {
-    this.hint = win ? null : hint;
+  update(hint: BoardHint | null, bar: BoardingBar | null, win: PlunderWindow | null, touch: boolean, note: ChoiceNote | null = null): void {
+    this.hint = win || note ? null : hint;
+    this.noteShown = note !== null;
     this.windowShown = win !== null;
-    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`)]);
+    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines]);
     if (key === this.drawn) return;
     this.drawn = key;
     this.hide();
@@ -137,28 +158,74 @@ export class BoardingUi {
     }
     if (win) {
       const w = Math.min(this.width - 16, 360);
-      const rowH = touch ? 30 : 26;
-      const h = 44 + rowH * 4 + 8;
+      const rowH = touch ? 36 : 34; // label at +5, note at +19: nothing is clipped
+      const big = this.height >= 320; // flags x3 (42 x 30) on a tall screen, x2 on the phone
+      const fs = big ? 3 : 2;
+      const fh = 10 * fs;
+      const head = fh + 14;
+      const h = head + 14 + rowH * 4 + 10;
       const x = cx - Math.round(w / 2);
-      const y = Math.max(4, Math.round(this.height / 2 - h / 2 - 10));
-      g.fillStyle(0x000000, 0.8);
+      const y = Math.max(4, Math.round(this.height / 2 - h / 2 - 6));
+      g.fillStyle(0x000000, 0.85);
       g.fillRoundedRect(x, y, w, h, 10);
       g.lineStyle(1, 0xffe066, 0.8);
       g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 10);
-      paint(this.title, win.title, '#ffe066').setPosition(cx, y + 8).setVisible(true);
-      paint(this.info, win.info, '#cfe6f7').setPosition(cx, y + 24).setVisible(true);
+      const fy = y + 7 + Math.round(fh / 2);
+      const wx = x + 14 + 7 * fs + 6;
+      const lx = x + w - (14 + 7 * fs + 6);
+      this.flagWin.setTexture(`flag-${win.winner}`).setScale(fs).setPosition(wx, fy).setVisible(true);
+      this.flagLose.setTexture(`flag-${win.loser}`).setScale(fs).setPosition(lx, fy).setVisible(true);
+      // The laurel wreath: leaves along an arc open at the top, round the winner's flag.
+      const r = Math.round(fh / 2) + 8;
+      for (let k = 0; k < 9; k++) {
+        const a = ((40 + k * 16) * Math.PI) / 180; // from the upper side round to the bottom (0 = up)
+        for (const side of [1, -1]) {
+          const px = wx + side * Math.sin(a) * r;
+          const py = fy - Math.cos(a) * r;
+          g.fillStyle(k % 2 === 0 ? 0x4fa84a : 0x3a8a3a, 1);
+          g.fillCircle(Math.round(px), Math.round(py), 2);
+        }
+      }
+      // The loser's flag is crossed out.
+      this.top.lineStyle(2, 0xd02828, 1);
+      const hw = 7 * fs + 2;
+      const hh = 5 * fs + 2;
+      this.top.lineBetween(lx - hw, fy - hh, lx + hw, fy + hh);
+      this.top.lineBetween(lx - hw, fy + hh, lx + hw, fy - hh);
+      paint(this.title, win.title, '#ffe066').setPosition(cx, y + 7 + Math.round((fh - 8) / 2)).setVisible(true);
+      paint(this.info, win.info, '#cfe6f7').setPosition(cx, y + head).setVisible(true);
       win.choices.forEach((c, i) => {
-        const ry = y + 40 + i * rowH;
+        const ry = y + head + 14 + i * rowH;
         this.okRows[i] = c.ok;
         g.fillStyle(c.ok ? 0xffe066 : 0x444444, c.ok ? 0.95 : 0.6);
         g.fillRoundedRect(x + 8, ry, w - 16, rowH - 3, 5);
         const colour = c.ok ? '#1b1b1b' : '#9aa4ac';
-        paint(this.labels[i]!, `${touch ? '' : c.key + ' '}${c.label}`, colour).setPosition(x + 14, ry + 3).setVisible(true);
-        paint(this.notes[i]!, c.note, c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + 15).setVisible(true);
+        paint(this.labels[i]!, `${touch ? '' : c.key + ' '}${c.label}`, colour).setPosition(x + 14, ry + 5).setVisible(true);
+        paint(this.notes[i]!, c.note, c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + 19).setVisible(true);
         const zone = this.hits[i]!;
         zone.setPosition(x + w / 2, ry + (rowH - 3) / 2).setSize(w - 16, rowH - 3).setInteractive();
         zone.input?.hitArea.setTo(0, 0, w - 16, rowH - 3);
       });
+    }
+    if (note) {
+      const w = Math.min(this.width - 16, 360);
+      const lines = note.lines.length;
+      const h = 14 + 8 + 8 + lines * 14 + 12 + 24;
+      const x = cx - Math.round(w / 2);
+      const y = Math.max(4, Math.round(this.height / 2 - h / 2 - 6));
+      g.fillStyle(0x000000, 0.85);
+      g.fillRoundedRect(x, y, w, h, 10);
+      g.lineStyle(1, 0xffe066, 0.8);
+      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 10);
+      paint(this.title, note.title, '#ffe066').setPosition(cx, y + 10).setVisible(true);
+      note.lines.forEach((line, i) => paint(this.noteLines[i]!, line, '#e8f2fa').setPosition(x + 14, y + 30 + i * 14).setVisible(true));
+      const bw = 96;
+      const by = y + h - 30;
+      g.fillStyle(0xffe066, 1);
+      g.fillRoundedRect(cx - bw / 2, by, bw, 22, 6);
+      paint(this.okText, 'OK', '#1b1b1b').setPosition(cx, by + 7).setVisible(true);
+      this.okHit.setPosition(cx, by + 11).setSize(bw, 22).setInteractive();
+      this.okHit.input?.hitArea.setTo(0, 0, bw, 22);
     }
   }
 }

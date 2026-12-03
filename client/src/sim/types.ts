@@ -120,6 +120,7 @@ export type SimEvent =
   | { type: 'boarding'; shipId: number; targetId: number; attackers: number; defenders: number; struck: boolean }
   | { type: 'repelled'; shipId: number; targetId: number; rounds: number; lostAttackers: number; lostDefenders: number }
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
+  | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number }
@@ -379,6 +380,8 @@ export interface Pilot {
   escapes?: number; // M3 step 7a: times it was shot at, hurt, and got away alive (half a win each)
   escapePoints?: number; // M3 step 7b: what those escapes are worth (traders: 1 into port, 0.25 at sea)
   captures?: number; // M4-3: ships it took by boarding (also counted in wins)
+  gold?: number; // M4-4b: plunder from its boardings and the sale of its prizes
+  prizesSold?: number; // M4-4b: its prizes that reached a port (half a point each)
 }
 
 export interface ArenaState {

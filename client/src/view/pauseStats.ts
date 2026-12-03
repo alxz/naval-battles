@@ -51,12 +51,12 @@ export function battleLines(time: string, me: BattleShipRow, foes: readonly Batt
 
 /** The arena table: place, name, class, wins / escapes / losses, score. */
 export function arenaLines(time: string, rows: readonly ResultRow[], sunkIds: ReadonlySet<number>): string[] {
-  const out = [`time ${time}`, '', `${''.padEnd(4)} ${'bot'.padEnd(13)} ${'class'.padEnd(10)} W  E  L score`];
+  const out = [`time ${time}`, '', `${''.padEnd(4)} ${'bot'.padEnd(13)} ${'class'.padEnd(10)} W  E  L  C   GOLD score`];
   for (const r of rows) {
     const name = `#${r.number} ${r.name}`.slice(0, 13).padEnd(13);
     const score = r.score.toFixed(1).padStart(5);
     const mark = sunkIds.has(r.shipId) ? ' +' : '';
-    out.push(`${r.roman.padEnd(4)} ${name} ${r.shipClass.padEnd(10)}${String(r.wins).padStart(2)} ${String(r.escapes).padStart(2)} ${String(r.losses).padStart(2)}${score}${mark}`);
+    out.push(`${r.roman.padEnd(4)} ${name} ${r.shipClass.padEnd(10)}${String(r.wins).padStart(2)} ${String(r.escapes).padStart(2)} ${String(r.losses).padStart(2)} ${String(r.captures).padStart(2)} ${String(r.gold).padStart(6)}${score}${mark}`);
   }
   out.push('', '+ = sunk now (waiting to sail again)');
   return out;

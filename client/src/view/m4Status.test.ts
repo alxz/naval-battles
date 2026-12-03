@@ -32,3 +32,22 @@ describe('M4 statistics on screen (your note 3 Dec)', () => {
     for (const line of m4TallyLines(t)) expect(line.length).toBeLessThanOrEqual(38);
   });
 });
+
+import { m4FinalLines } from './m4Status';
+describe('final lines (M4-4b)', () => {
+  it('count your boardings, plunder and sales', () => {
+    const t = newM4Tally();
+    expect(m4FinalLines(t)).toEqual([]);
+    tallyM4(t, [
+      { type: 'boarding', shipId: 1, targetId: 5, attackers: 30, defenders: 10, struck: true },
+      { type: 'captured', shipId: 5, byShipId: 1, rounds: 1, lostAttackers: 2, lostDefenders: 3, gold: 90, cargoT: 4, joined: 0 },
+      { type: 'oldShipSold', shipId: 5, byShipId: 1, gold: 100, shipClass: 'sloop' },
+      { type: 'prizeSold', shipId: 6, byShipId: 1, gold: 50, port: 0 },
+    ], 1);
+    const lines = m4FinalLines(t);
+    expect(lines[0]).toContain('BOARDED 1');
+    expect(lines[1]).toContain('PLUNDER 240 GOLD');
+    expect(lines[1]).toContain('CARGO 4');
+    expect(lines[2]).toContain('PRIZES SOLD 1  OLD SHIPS SOLD 1');
+  });
+});

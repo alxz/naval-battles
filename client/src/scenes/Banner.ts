@@ -34,7 +34,7 @@ export class Banner {
       scene.add.text(0, 0, '', textStyle(kind, colour)).setOrigin(0.5, 0).setScrollFactor(0).setDepth(131);
     this.title = text('big', '#ffe066');
     this.line = text('main', '#ffffff');
-    this.stats = text('main', '#cfe6f7');
+    this.stats = text('main', '#cfe6f7').setAlign('center');
     this.button = text('main', '#1b1b1b').setText('SAIL AGAIN');
     this.hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(132).setInteractive();
     this.hit.on('pointerdown', () => {
@@ -81,7 +81,8 @@ export class Banner {
     this.wait -= seconds;
     if (this.wait > 0) return;
     const w = 304;
-    const h = 116;
+    const extra = Math.max(0, this.stats.text.split('\n').length - 1) * 12;
+    const h = 116 + extra;
     const x = Math.round(this.width / 2 - w / 2);
     const y = Math.round(this.height / 2 - h / 2 - 20);
     const g = this.g;

@@ -98,7 +98,7 @@ export class ArenaResults {
     const compact = h < 300; // a phone
     const panelW = Math.min(w - 16, 420);
     // The others (place IV and below) go in columns of at most OTHERS_PER_COLUMN lines, and the panel grows to hold them (the list used to creep under the buttons).
-    const others = rows.slice(PODIUM).map((r) => `${r.roman.padEnd(3)} #${r.number} ${r.name.padEnd(12)} ${r.wins} / ${r.escapes} / ${r.losses}`);
+    const others = rows.slice(PODIUM).map((r) => `${r.roman.padEnd(3)} #${r.number} ${r.name.padEnd(12)} ${r.wins} / ${r.escapes} / ${r.losses}  c${r.captures} ${r.gold}g`);
     const columns = others.length > OTHERS_PER_COLUMN ? 2 : 1;
     const perColumn = Math.ceil(others.length / columns);
     this.rest.setText(others.slice(0, perColumn).join('\n'));
@@ -142,7 +142,7 @@ export class ArenaResults {
       showShip(image, row.shipClass, rank === 0 ? 'player' : 'enemy', art, true, 0, 0, Math.PI / 4, compact ? 0.7 : 1);
       image.setVisible(true).setPosition(Math.round(cx), Math.round(shipY - lift));
       const shot = `${Math.round(row.hitsPerBall * 100)}%`;
-      centre(name.setVisible(true).setText(`#${row.number} ${row.name}\n${row.shipClass}\n${row.wins} wins  ${row.escapes} esc  ${row.losses} lost\nhits ${shot}`), cx, shipY + (compact ? 30 : 46));
+      centre(name.setVisible(true).setText(`#${row.number} ${row.name}\n${row.shipClass}\n${row.wins} wins  ${row.escapes} esc  ${row.losses} lost\ntook ${row.captures}  gold ${row.gold}  prizes ${row.prizesSold}\nhits ${shot}`), cx, shipY + (compact ? 30 : 46));
     });
 
     // The others: one short line each.

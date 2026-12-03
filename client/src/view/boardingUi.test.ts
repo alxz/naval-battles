@@ -65,3 +65,15 @@ describe('M4-4 boarding screen logic', () => {
     expect(plunderWindow(worldAt(25), null)).toBeNull();
   });
 });
+
+import { choiceNote } from './boardingUi';
+describe('choice note (M4-4b)', () => {
+  it('says what happens for every choice', () => {
+    const me = { shipClass: 'sloop' } as ShipState;
+    const prize = { shipClass: 'caravel' } as ShipState;
+    expect(choiceNote(me, prize, 'take').lines.join(' ')).toContain('SLOOP IS SOLD');
+    expect(choiceNote(me, prize, 'prize').title).toContain('PRIZE');
+    expect(choiceNote(me, prize, 'sink').lines.length).toBeGreaterThan(0);
+    expect(choiceNote(me, prize, 'release').lines.join(' ')).toContain('5 MIN');
+  });
+});

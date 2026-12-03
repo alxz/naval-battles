@@ -14,6 +14,9 @@ export interface ResultRow {
   escapes: number; // M3 step 7a: got away alive, hurt (half a win each)
   score: number; // wins + 0.5 x escapes
   losses: number;
+  captures: number; // M4-4b: ships taken by boarding (also in wins)
+  gold: number; // M4-4b: plunder and sold prizes
+  prizesSold: number; // M4-4b: prizes that reached a port (half a point each)
   hitsPerBall: number; // its share of balls that hit an enemy hull (0 if it never fired)
 }
 
@@ -43,6 +46,9 @@ export function arenaResults(pilots: readonly Pilot[], classOf: (shipId: number)
       escapes: p.escapes ?? 0,
       score: pilotScore(p),
       losses: p.losses,
+      captures: p.captures ?? 0,
+      gold: p.gold ?? 0,
+      prizesSold: p.prizesSold ?? 0,
       hitsPerBall: rate(p),
     }));
 }

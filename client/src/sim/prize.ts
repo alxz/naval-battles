@@ -18,6 +18,7 @@ import { PRIZE, SHIP_CLASSES } from './data';
 import { crewOf } from './condition';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
+import { PORTS } from './port';
 import { isPirate } from './nation';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
@@ -74,6 +75,10 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState): boo
   const oldBody: ShipState = { ...captor };
   const newBody: ShipState = { ...prize };
   world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice: 'take', prizeCrew: 0 });
+  // Your old ship is sold at the first port for half its value: the gold comes at once (your wish 3 Dec).
+  const oldValue = prizeValue(captor.shipClass);
+  mine.gold += oldValue;
+  world.events.push({ type: 'oldShipSold', shipId: prize.id, byShipId: captor.id, gold: oldValue, shipClass: captor.shipClass });
   setBody(captor, newBody);
   captor.id = oldBody.id;
   captor.team = mine.team;
@@ -142,6 +147,26 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
   return true;
 }
 
+/**
+ * M4-4b: a sold prize starts a new life under its new owner: the flag of the port's nation, a refitted hull, a full crew, an empty
+ * hold, a trader's life again (your test 3 Dec: the sold ship sailed on with your black flag and 31% crew).
+ */
+export function renewSold(world: World, ship: ShipState, port: number): void {
+  const params = SHIP_CLASSES[ship.shipClass];
+  const owner = PORTS[port]?.owner;
+  ship.team = 1;
+  ship.nation = owner ?? 'netherlands'; // a port without an owner: a neutral Dutch trader
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo'] as const) delete ship[key];
+  if (params) {
+    ship.hull = params.hullPoints;
+    ship.crew = params.crew;
+  }
+  ship.reloadPort = 0;
+  ship.reloadStarboard = 0;
+  const bot = world.bots.find((b) => b.shipId === ship.id);
+  if (bot) bot.mode = 'trade';
+}
+
 /** Every step: prize voyages. */
 export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): void {
   const asked = world.prizeWindow;
@@ -161,6 +186,7 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + prize.valueGold;
       world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold: prize.valueGold, port });
       delete ship.prizeOf;
+      if (!world.arena) renewSold(world, ship, port); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {
       world.events.push({ type: 'prizeLost', shipId: ship.id, byShipId: prize.captorId, reason: 'time' });
       delete ship.prizeOf;

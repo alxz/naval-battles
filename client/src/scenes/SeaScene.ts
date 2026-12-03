@@ -13,9 +13,10 @@ import { PortTowns } from './PortTowns';
 import { ShipBars } from './ShipBars';
 import type { ShipLabel } from './ShipBars';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
-import { m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
+import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
-import { boardHint, boardingBar, choiceForKey, plunderWindow } from '../view/boardingUi';
+import { boardHint, boardingBar, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
+import type { ChoiceNote } from '../view/boardingUi';
 import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -177,6 +178,7 @@ export class SeaScene extends Phaser.Scene {
   private enterKey!: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
+  private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
   private decisionPending = false; // a window choice waits for one simulation step
   private lastPlunder: { gold: number; cargoT: number; joined: number } | null = null;
   private capturedBy = 0; // the ship that took yours by boarding (for the banner)
@@ -349,6 +351,9 @@ export class SeaScene extends Phaser.Scene {
       this,
       () => this.boardPlayer(),
       (choice) => this.decide(choice),
+      () => {
+        this.choiceNote = null;
+      },
     );
     this.banner = new Banner(this, () => this.restart(), () => this.downloadLog()); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
@@ -464,7 +469,7 @@ export class SeaScene extends Phaser.Scene {
     const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
     this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, PLAYER_ID, viewJson.soloSlowRangeM) || soloSunk);
     this.touch?.setSpeed(this.soloSpeed, this.soloRun < this.soloSpeed);
-    const asking = !this.arena && this.sim.world.prizeWindow !== undefined;
+    const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null);
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
@@ -805,7 +810,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null), boardingBar(world, PLAYER_ID), plunderWindow(world, this.lastPlunder), this.touch !== null);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null), boardingBar(world, PLAYER_ID), this.choiceNote ? null : plunderWindow(world, this.lastPlunder), this.touch !== null, this.choiceNote);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -883,6 +888,11 @@ export class SeaScene extends Phaser.Scene {
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */
   private readInput(seconds: number): void {
     // M4-4: the plunder window: keys 1..4 decide; the ship takes no other order meanwhile (the sea waits).
+    if (this.choiceNote) {
+      // The detail message: Enter, Space or G (or a tap on OK) closes it.
+      if ([this.keys.SPACE, this.keys.G, this.enterKey].some((k) => k && Phaser.Input.Keyboard.JustDown(k))) this.choiceNote = null;
+      return;
+    }
     const asking = plunderWindow(this.sim.world, this.lastPlunder);
     if (asking) {
       this.choiceKeys.forEach((k, i) => {
@@ -1028,12 +1038,15 @@ export class SeaScene extends Phaser.Scene {
   private duelStats(): string {
     const seconds = Math.round(this.sim.world.tick * STEP_SECONDS);
     const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    return `${time}  hits: you ${this.myDuelHullHits}  enemy ${this.enemyHullHits}`;
+    return [`${time}  hits: you ${this.myDuelHullHits}  enemy ${this.enemyHullHits}`, ...m4FinalLines(this.m4)].join('\n');
   }
 
   /** Fire a broadside. A loaded battery also leaves a ghost cross where it was aimed. */
   /** M4-4: the player's choice in the plunder window. The sea waits meanwhile, so one step is let through to carry the command out. */
   private decide(choice: PrizeChoice): void {
+    const me = this.ship(PLAYER_ID);
+    const prize = this.ship(this.sim.world.prizeWindow?.prizeId ?? -1);
+    if (me && prize) this.choiceNote = makeChoiceNote(me, prize, choice);
     this.sim.queueCommand({ type: 'prizeDecision', shipId: PLAYER_ID, prizeId: this.sim.world.prizeWindow?.prizeId ?? -1, choice });
     this.decisionPending = true;
   }
@@ -1213,6 +1226,7 @@ export class SeaScene extends Phaser.Scene {
     this.sim.queueCommand({ type: 'setWind', fromRad: bearingDegToHeadingRad(v.windFromBearingDeg), strength: v.windStrength });
     this.sim.queueCommand({ type: 'setPlayer', shipId: PLAYER_ID }); // M4-4: your captures open the plunder window
     this.lastPlunder = null;
+    this.choiceNote = null;
     this.capturedBy = 0;
     const world = this.sim.world;
     const me = world.ships[0];

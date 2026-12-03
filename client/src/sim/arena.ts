@@ -23,8 +23,9 @@ export type ArenaParams = typeof arenaJson;
 export const ARENA: ArenaParams = arenaJson;
 
 /** M3 step 7a: the arena score: a win counts 1, getting away alive (hurt) counts half (your rule). */
-export function pilotScore(p: Pick<Pilot, 'wins' | 'escapes' | 'escapePoints'>): number {
-  return p.wins + (p.escapePoints ?? 0.5 * (p.escapes ?? 0));
+export function pilotScore(p: Pick<Pilot, 'wins' | 'escapes' | 'escapePoints' | 'prizesSold'>): number {
+  // M4-4b: a prize that reached a port is worth half a point more (plan M4 2.3).
+  return p.wins + (p.escapePoints ?? 0.5 * (p.escapes ?? 0)) + 0.5 * (p.prizesSold ?? 0);
 }
 
 /**
@@ -293,11 +294,21 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
       }
       creditWin(world, arena, e.byShipId, p);
       const taker = pilotOf(world, e.byShipId);
-      if (taker) taker.captures = (taker.captures ?? 0) + 1;
+      if (taker) {
+        taker.captures = (taker.captures ?? 0) + 1;
+        taker.gold = (taker.gold ?? 0) + e.gold;
+      }
       arena.retargetSeconds = 0;
     } else if (e.type === 'prizeChoice' && e.choice === 'release') {
       arena.taken = (arena.taken ?? []).filter((id) => id !== e.shipId);
     } else if (e.type === 'prizeSold' || e.type === 'prizeLost') {
+      if (e.type === 'prizeSold') {
+        const owner = pilotOf(world, e.byShipId);
+        if (owner) {
+          owner.prizesSold = (owner.prizesSold ?? 0) + 1;
+          owner.gold = (owner.gold ?? 0) + e.gold;
+        }
+      }
       arena.taken = (arena.taken ?? []).filter((id) => id !== e.shipId);
       arena.respawns.push({ shipId: e.shipId, seconds: p.respawnSeconds });
       arena.retargetSeconds = 0;
