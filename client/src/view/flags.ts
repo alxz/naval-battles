@@ -7,6 +7,7 @@
 export { NATIONS, nationFor } from '../sim/nation';
 export type { Nation } from '../sim/nation';
 import type { Nation } from '../sim/nation';
+import { NATIONS as NATIONS_LIST } from '../sim/nation';
 
 /** The colours of the letters ('.' = nothing). */
 export const FLAG_COLOURS: Readonly<Record<string, number>> = {
@@ -24,7 +25,12 @@ export const FLAG_COLOURS: Readonly<Record<string, number>> = {
  * 12 x 8 pixels each (M3 step 7a; 9 x 6 before: the thin Spanish cross was hard to see).
  * At this size every flag is one bold shape that reads at a glance.
  */
-export const FLAGS: Readonly<Record<Nation, readonly string[]>> = {
+/** M4-1: a flag picture: a nation's, or the plain white flag of a ship that has struck its colours. */
+export type FlagKey = Nation | 'struck';
+
+export const FLAGS: Readonly<Record<FlagKey, readonly string[]>> = {
+  // M4-1 (D92): struck: a plain white flag with a grey fold (France's white flag carries a gold lily).
+  struck: ['WWWWWWWWWWWW', 'WWWWWWWWWWWW', 'WWWWWSWWWWWW', 'WWWWSWWWWWWW', 'WWWWWSWWWWWW', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW'],
   // England: the red cross of St George on white, two pixels thick.
   england: ['WWWWWRRWWWWW', 'WWWWWRRWWWWW', 'WWWWWRRWWWWW', 'RRRRRRRRRRRR', 'RRRRRRRRRRRR', 'WWWWWRRWWWWW', 'WWWWWRRWWWWW', 'WWWWWRRWWWWW'],
   // Spain: the Cross of Burgundy, a bold "ragged" red saltire (knots on its arms) on white,
@@ -37,3 +43,6 @@ export const FLAGS: Readonly<Record<Nation, readonly string[]>> = {
   // Pirates: black, a white skull over crossed bones.
   pirates: ['KKKKKKKKKKKK', 'KKKKWWWWKKKK', 'KKKWKWWKWKKK', 'KKKWWWWWWKKK', 'KKKKWKKWKKKK', 'KKWWKKKKWWKK', 'KKKKWWWWKKKK', 'KKWWKKKKWWKK'],
 };
+
+/** Every flag picture (the textures made once in ShipBars). */
+export const FLAG_KEYS: readonly FlagKey[] = [...NATIONS_LIST, 'struck'];

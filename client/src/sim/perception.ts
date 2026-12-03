@@ -285,6 +285,7 @@ export function believedShip(world: World, watcherId: number, otherId: number, f
   };
   if (c.nation) ship.nation = c.nation;
   if (live && c.levelNow >= 3 && live.offender) ship.offender = live.offender; // the flag level: a WANTED ship is known
+  if (live && c.levelNow >= 3 && live.struck) ship.struck = { ...live.struck }; // M4-1: the white flag is seen at the flag level
   if (know4 && live.crew !== undefined) ship.crew = live.crew;
   if (know4 && live.sails !== undefined) ship.sails = live.sails;
   return ship;

@@ -11,6 +11,7 @@
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
+import { strikeIfHopeless } from './surrender';
 import { crewShare, gunsManned, sailShare } from './condition';
 import { havenAccess } from './nation';
 import { courageOf, odds, tradeStopSets } from './morale';
@@ -22,7 +23,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, WORLD } from './data';
+import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
 import { touchesLand } from './land';
@@ -770,6 +771,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const ship = world.ships.find((s) => s.id === bot.shipId);
   const params = ship ? SHIP_CLASSES[ship.shipClass] : undefined;
   if (!ship || !params || ship.sunk) return [];
+  if (ship.struck) return []; // M4-1 (D92): struck: it drifts with its sails down and waits (sim/surrender.ts)
   const thinkSeconds = p.thinkEveryTicks * STEP_SECONDS;
   bot.tackSeconds += thinkSeconds;
   if (bot.lastUnstick) {
@@ -831,6 +833,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     bot.mode = 'idle'; // pardoned: back to the usual life
   }
 
+  // M4-1 (D92): its enemy has struck its colours: no more shooting at it. (M4-2: go and board it.)
+  if (enemy && enemy.struck && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: SURRENDER.rehoistSeconds + 30 };
   // --- No enemy (gone or sunk; or peace in the arena): a hurt ship sails to a port, else it lies still. ---
   if (!enemy || enemy.sunk || (bot.ignore && bot.ignore.enemyId === enemy.id)) {
     delete bot.siege;
@@ -966,6 +970,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
 
   // --- M3 step 7b: weigh the chances (every 3-6 s). ---
   if (weighNow && !finishing && !waiting && !goIn) {
+    // M4-1 (D92): the hopeless trader strikes its colours to the black flag (sim/surrender.ts).
+    if (params.trader && strikeIfHopeless(world, ship, enemy, distance)) return [];
     const o = odds(ship, enemy);
     const fear = bot.fear ?? 0;
     const running = bot.mode === 'flee' || bot.mode === 'repair' || bot.mode === 'breakOff' || (bot.mode === 'port' && distance < p.engageRange);

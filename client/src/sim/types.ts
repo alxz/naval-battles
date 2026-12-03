@@ -109,6 +109,9 @@ export type SimEvent =
   | { type: 'offender'; shipId: number; port: number; reason: 'fired' | 'hit' | 'outlaw' } // 'outlaw' (M3b 3k): a renegade under the black flag came into the safe water
   | { type: 'pirateTurn'; shipId: number; reason: 'idle' | 'law' | 'rams'; renegade: boolean; was: string; falseFlag?: string } // M4b 5b-2: a bot turns pirate (hidden under a false flag, or a renegade with the black one)
   | { type: 'pardoned'; shipId: number; port: number }
+  // M4-1 (D92): a ship strikes its colours (reason: a hit that killed men, a hopeless chase, a boarding round), or hoists them again.
+  | { type: 'struck'; shipId: number; byShipId: number; reason: 'hit' | 'hopeless' | 'boarded'; crewShare: number; hullShare: number; chance: number }
+  | { type: 'rehoisted'; shipId: number; byShipId: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
   // The auto-bot arena (sim/arena.ts):
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
@@ -186,6 +189,8 @@ export interface ShipState {
   cargo?: number; // M3 step 7a: how full the hold is, 0..1 (traders only; absent = empty)
   ammo?: AmmoType; // what the next broadside is loaded with
   ammoLeft?: { chain: number; grape: number }; // broadsides of each left; round shot is not counted yet (bought in port in M5)
+  /** M4-1 (D92): it has struck its colours to `byShipId`: sails down, no fire, a white flag. `aloneSeconds`: how long the captor has been away (re-hoists at rehoistSeconds). */
+  struck?: { byShipId: number; seconds: number; aloneSeconds: number };
 }
 
 /**
@@ -693,4 +698,24 @@ export interface RenegadeParams {
   hoistM: number; // a false flag comes down this close (the black flag goes up)
   falseFlagShare: number; // share of the pirates that start under a false flag
   ramsMin: number; // the bot with the most rams is a renegade, if it has at least this many
+}
+
+/** M4-1 (D92): when a ship strikes its colours (data/boarding.json "surrender"). */
+export interface SurrenderParams {
+  crewHigh: number; // above this crew share it never strikes for its losses
+  crewLow: number; // at this share and below the base chance is 1
+  exponent: number; // the curve between them: ((crewHigh - c) / (crewHigh - crewLow)) ^ exponent
+  traderFactor: number; // x the chance for a trader
+  blackFlagFactor: number; // ... when the enemy flies the black flag
+  poorOdds: number; // ... when our odds are below this
+  poorOddsFactor: number;
+  soundHull: number; // ... when our hull share is above this (a sound ship holds on)
+  soundHullFactor: number;
+  boardedFactor: number; // ... in a boarding round (M4-2)
+  fearFactor: number; // ... when the bot's fear is above its courage
+  hopelessRangeM: number; // the hopeless trader: chased by a black flag within this range ...
+  hopelessOdds: number; // ... odds below this and fear above courage ...
+  hopelessChance: number; // ... strikes at a weighing with this chance, whatever its crew
+  rehoistSeconds: number; // no captor within rehoistRangeM for this long: it hoists its colours again
+  rehoistRangeM: number;
 }

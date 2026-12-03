@@ -1,0 +1,20 @@
+{
+  "surrender": {
+    "crewHigh": 0.4,
+    "crewLow": 0.2,
+    "exponent": 1.5,
+    "traderFactor": 1.5,
+    "blackFlagFactor": 1.3,
+    "poorOdds": 0.5,
+    "poorOddsFactor": 1.3,
+    "soundHull": 0.6,
+    "soundHullFactor": 0.6,
+    "boardedFactor": 1.5,
+    "fearFactor": 1.3,
+    "hopelessRangeM": 300,
+    "hopelessOdds": 0.4,
+    "hopelessChance": 0.35,
+    "rehoistSeconds": 90,
+    "rehoistRangeM": 500
+  }
+}

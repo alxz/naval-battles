@@ -7,8 +7,8 @@ import { BAR_HEIGHT_PX, shipBar } from '../view/shipBar';
 import { paint, textStyle } from './text';
 import { sailShare, crewShare } from '../sim/condition';
 import { HAT_KEY, makeHatTexture } from './Christmas';
-import { FLAG_COLOURS, FLAGS, NATIONS } from '../view/flags';
-import type { Nation } from '../view/flags';
+import { FLAG_COLOURS, FLAG_KEYS, FLAGS, NATIONS } from '../view/flags';
+import type { FlagKey } from '../view/flags';
 import { BAR_ICONS } from '../view/barIcons';
 import { LABEL_SLOTS } from '../view/labelSlots';
 
@@ -33,7 +33,7 @@ export class ShipBars {
     this.g = scene.add.graphics().setDepth(2.5);
     // The flags are drawn once into small pictures (M3 step 6e, speed: before, every pixel of every
     // flag was drawn again in every frame, about 2,900 drawing commands a frame in the arena).
-    for (const nation of NATIONS) {
+    for (const nation of FLAG_KEYS) {
       const key = `flag-${nation}`;
       if (scene.textures.exists(key)) continue;
       const rows = FLAGS[nation];
@@ -64,7 +64,7 @@ export class ShipBars {
     visible: boolean,
     hidden: (i: number) => boolean,
     label: (i: number) => ShipLabel = () => null,
-    flag: (i: number) => Nation | null = () => null,
+    flag: (i: number) => FlagKey | null = () => null,
     detail: (i: number) => 0 | 1 | 2 = () => 1,
     dot: (i: number) => boolean = () => false,
     hat: (i: number) => boolean = () => false,

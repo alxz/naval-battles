@@ -23,7 +23,7 @@ import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from
 import { routeOf, routeTacking, withPoint } from '../sim/autopilot';
 import { nationFor } from '../view/flags';
 import { PerfMeter } from '../view/perfMeter';
-import type { Nation } from '../view/flags';
+import type { FlagKey, Nation } from '../view/flags';
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
 import { sailPedal } from '../view/sailPedal';
@@ -520,7 +520,7 @@ export class SeaScene extends Phaser.Scene {
     const nationOf = (i: number): Nation => (flagSeen(this.sim.world, watcherId, ships[i]!, seeAll) as Nation | undefined) ?? nationFor(this.arenaSeed, ships[i]!.id);
     // M4b step 5a: the flag from the flag level, the bars by the same rule as the bots' lists (knownShips: rough hull
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
-    const flag = (i: number): Nation | null => (!ships[i] || !known[i]?.shown ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? nationOf(i) : null);
+    const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : nationOf(i)) : null); // M4-1: a struck ship shows the white flag
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
     this.xmas.enabled = v.christmas && isChristmasNow();

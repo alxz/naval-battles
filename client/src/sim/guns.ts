@@ -1,5 +1,6 @@
 import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
 import { ammoGuns, ammoParams, loadableAmmo, spendAmmo } from './ammo';
+import { checkSurrender } from './surrender';
 import { crewExposure, crewOf, damageSails, gunsManned, killCrew, reloadFactor } from './condition';
 import { degToRad } from './angles';
 import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
@@ -281,6 +282,8 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
   const hitParams = SHIP_CLASSES[ship.shipClass];
   if (hitParams) frighten(world, ship.id, hitFear(hitParams, hullLost, crewLost), ball.shipId);
   if (hullLost > 0) damageHull(world, ship, hullLost, ball.shipId, undefined, true);
+  // M4-1 (D92): men fell: the crew may strike its colours.
+  if (crewLost > 0 && !ship.sunk) checkSurrender(world, ship, ball.shipId, 'hit');
 }
 
 /**

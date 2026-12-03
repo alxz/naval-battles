@@ -1,5 +1,6 @@
 import { stepRenegades } from './renegade';
 import { noteGunfire, rumourOfPlayer, stepPerception } from './perception';
+import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
 import { cargoSpeedFactor, crewAccelFactor, crewSpeedFactor, crewTurnFactor, sailSpeedFactor } from './condition';
@@ -152,6 +153,7 @@ export function stepWorld(
 ): void {
   world.events = [];
   if (tuning.windDrift && world.tick > 0 && world.tick % WIND_DRIFT_TICKS === 0) driftWind(world, WIND);
+  stepStruck(world, dt); // M4-1 (D92): struck ships keep their sails down; left alone, they hoist their colours again
 
   for (const ship of world.ships) {
     const params = SHIP_CLASSES[ship.shipClass];

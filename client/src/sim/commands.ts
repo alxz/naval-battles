@@ -91,6 +91,7 @@ export function applyCommand(world: World, command: Command): void {
       if (AMMO.types[command.ammo]) ship.ammo = command.ammo;
       break;
     case 'fire':
+      if (ship.struck) break; // M4-1: a struck ship fires no more
       // Port law (D40): firing in a port's safe water is allowed, but it has its price (sim/law.ts).
       if (orderBroadside(world, ship, command.side, STEP_SECONDS, undefined, command.trainDeg ?? 0)) onBroadsideFired(world, ship);
       break;
