@@ -8,7 +8,7 @@
  *               team and sails to a port (bot.ts); it can be boarded and retaken on the way;
  *      sink     scuttled (sunk by the captor);
  *      release  it sails on; its captor leaves it alone for a while; nothing gained (reputation: Stage 2);
- *      take     the player moves to the prize (M4-4): refused here.
+ *      take     the player moves to the prize (M4-4, `takeShip`): his men go over, the old hull is left to sink.
  *  - `stepPrizes`: a prize that reaches any port's safe water is sold (the captor gets valueShare of its value);
  *    one that is still at sea after `seconds` is lost.
  *
@@ -40,9 +40,77 @@ export function prizeChoiceFor(world: World, captor: ShipState, prize: ShipState
   return 'sink';
 }
 
+/** M4-4: the choices the plunder window offers (the same checks as `applyPrizeChoice`), in the order of keys 1..4. */
+export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
+  const crew = crewOf(captor);
+  const prizeCrew = prizeCrewFor(prize.shipClass, p);
+  const fullPrize = SHIP_CLASSES[prize.shipClass]?.crew ?? crew;
+  return [
+    { choice: 'take', ok: crew >= 1, crewAfter: Math.min(crew, fullPrize) }, // all your men go over (as many as the ship holds)
+    { choice: 'prize', ok: crew - prizeCrew >= 1, crewAfter: crew - prizeCrew },
+    { choice: 'sink', ok: true, crewAfter: crew },
+    { choice: 'release', ok: true, crewAfter: crew },
+  ];
+}
+
+/** Replace everything a ship is (but its id) with `body`. */
+function setBody(ship: ShipState, body: Partial<ShipState>): void {
+  const target = ship as unknown as Record<string, unknown>;
+  for (const key of Object.keys(target)) if (key !== 'id') delete target[key];
+  Object.assign(target, body);
+}
+
+/**
+ * M4-4: the player moves to the prize. The ship keeps its id (everything that points at "the player" stays right); its body
+ * becomes the prize's and the old body goes to the prize's id, empty, and sinks (`abandoned`). The captain stays: team, flag,
+ * skills and gold are his. His men go over (as many as the new ship holds); the beaten crew are put ashore.
+ */
+export function takeShip(world: World, captor: ShipState, prize: ShipState): boolean {
+  if (captor.sunk || prize.sunk) return false;
+  const holds = SHIP_CLASSES[prize.shipClass]?.crew ?? crewOf(captor);
+  const men = Math.min(crewOf(captor), holds);
+  if (men < 1) return false;
+  const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0 };
+  const oldBody: ShipState = { ...captor };
+  const newBody: ShipState = { ...prize };
+  world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice: 'take', prizeCrew: 0 });
+  setBody(captor, newBody);
+  captor.id = oldBody.id;
+  captor.team = mine.team;
+  captor.battleSkill = mine.battleSkill;
+  captor.gold = mine.gold;
+  captor.crew = men;
+  captor.sailLevel = 0;
+  captor.rudder = 0;
+  if (mine.nation !== undefined) captor.nation = mine.nation;
+  else delete captor.nation;
+  if (mine.seamanship !== undefined) captor.seamanship = mine.seamanship;
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'abandoned'] as const) delete captor[key];
+  // The old hull: no men, no captain, it goes down at the prize's old id.
+  const prizeId = prize.id;
+  setBody(prize, oldBody);
+  prize.id = prizeId;
+  prize.crew = 0;
+  prize.abandoned = true;
+  prize.sailLevel = 0;
+  prize.rudder = 0;
+  delete prize.struck;
+  prize.hull = 0;
+  prize.sunk = true;
+  world.events.push({ type: 'sunk', shipId: prize.id, byShipId: -2, x: prize.x, y: prize.y });
+  world.bots = world.bots.filter((b) => b.shipId !== prizeId);
+  world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
+  return true;
+}
+
 /** Do it. Returns false when the choice is not possible (then nothing changed). */
 export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipState, choice: PrizeChoice, p: PrizeParams = PRIZE): boolean {
-  if (captor.sunk || prize.sunk || choice === 'take') return false;
+  if (captor.sunk || prize.sunk) return false;
+  if (choice === 'take') {
+    if (!takeShip(world, captor, prize)) return false;
+    delete world.prizeWindow;
+    return true;
+  }
   let prizeCrew = 0;
   if (choice === 'prize') {
     prizeCrew = prizeCrewFor(prize.shipClass, p);
@@ -69,12 +137,20 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
     if (mine) mine.ignore = { enemyId: prize.id, seconds: p.releaseIgnoreSeconds };
   }
   world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice, prizeCrew });
+  if (world.prizeWindow?.prizeId === prize.id) delete world.prizeWindow;
   if (choice === 'sink') damageHull(world, prize, prize.hull + 1, captor.id, undefined, true);
   return true;
 }
 
 /** Every step: prize voyages. */
 export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): void {
+  const asked = world.prizeWindow;
+  if (asked) {
+    // M4-4: the window closes by itself when the prize or the captor is gone (a stray ball sank it).
+    const a = world.ships.find((s) => s.id === asked.captorId);
+    const b = world.ships.find((s) => s.id === asked.prizeId);
+    if (!a || !b || a.sunk || b.sunk) delete world.prizeWindow;
+  }
   for (const ship of world.ships) {
     const prize = ship.prizeOf;
     if (!prize || ship.sunk) continue;

@@ -589,6 +589,7 @@ export function debugLines(info: {
     'Q / E fire port / starboard',
     'SPACE bow chaser  1 2 3 ammo',
     '+ / - guns up / down',
+    'G board (close, slow)  window: 1-4',
     'Shift + / - or wheel: zoom',
     'M sound  C chart  N route  ESC pause  H hide',
     '',

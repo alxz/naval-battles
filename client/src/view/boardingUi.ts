@@ -1,0 +1,119 @@
+// M4-4: what the screen says about boarding: the hint (G / BOARD), the fight bar, the plunder window.
+// Pure: no Phaser (scenes/BoardingUi.ts draws it). Reads the world only.
+import { BOARDING, SHIP_CLASSES } from '../sim/data';
+import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
+import { hullGap } from '../sim/collide';
+import { crewOf } from '../sim/condition';
+import { prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
+import type { PrizeChoice, ShipState, World } from '../sim/types';
+
+/** Show the hint for an enemy this near (hull gap, metres): the player sees what to do to get alongside. */
+export const HINT_RANGE_M = 90;
+
+export type BoardReason = 'ok' | 'far' | 'fast' | 'wait' | 'blocked';
+
+export interface BoardHint {
+  targetId: number;
+  gapM: number;
+  speedMps: number; // relative speed
+  struck: boolean;
+  reason: BoardReason;
+  label: string; // "G BOARD SLOOP" / "SLOW DOWN" ...
+}
+
+/** The nearest enemy within hint range (the struck ones first), and whether the grapple would hold now. */
+export function boardHint(world: World, me: ShipState | undefined, touch: boolean): BoardHint | null {
+  if (!me || me.sunk || me.struck || boardingOf(world, me.id) || world.prizeWindow) return null;
+  const pm = SHIP_CLASSES[me.shipClass];
+  if (!pm) return null;
+  let best: { ship: ShipState; gap: number } | undefined;
+  for (const o of world.ships) {
+    if (o.id === me.id || o.sunk || o.team === me.team) continue;
+    const po = SHIP_CLASSES[o.shipClass];
+    if (!po) continue;
+    const gap = hullGap(me, pm, o, po);
+    if (gap > HINT_RANGE_M) continue;
+    if (!best || (!!o.struck && !best.ship.struck) || (!!o.struck === !!best.ship.struck && gap < best.gap)) best = { ship: o, gap };
+  }
+  if (!best) return null;
+  const speed = relativeSpeed(me, best.ship);
+  const ok = canBoard(world, me, best.ship);
+  let reason: BoardReason = 'ok';
+  if (!ok) {
+    if ((me.boardCooldown ?? 0) > 0) reason = 'wait';
+    else if (best.gap > BOARDING.rangeM) reason = 'far';
+    else if (speed > BOARDING.relSpeedMps) reason = 'fast';
+    else reason = 'blocked'; // aground, a port's safe water, someone else boarding
+  }
+  const name = best.ship.shipClass.toUpperCase();
+  const tag = best.ship.struck ? ' (STRUCK)' : '';
+  const label =
+    reason === 'ok' ? `${touch ? 'BOARD' : 'G: BOARD'} ${name}${tag}` : reason === 'far' ? `CLOSE IN${tag ? ' ' + name + tag : ''}` : reason === 'fast' ? 'SLOW DOWN' : reason === 'wait' ? `WAIT ${Math.ceil(me.boardCooldown ?? 0)} S` : '';
+  return { targetId: best.ship.id, gapM: best.gap, speedMps: speed, struck: !!best.ship.struck, reason, label };
+}
+
+export interface BoardingBar {
+  mine: number;
+  theirs: number;
+  round: number;
+  maxRounds: number;
+  attacking: boolean; // you grappled them (else they grappled you)
+  text: string; // "BOARDING 34 vs 12  2/6"
+}
+
+/** The fight you are in, if any. */
+export function boardingBar(world: World, meId: number): BoardingBar | null {
+  const b = boardingOf(world, meId);
+  if (!b) return null;
+  const attacking = b.attackerId === meId;
+  const me = world.ships.find((s) => s.id === meId);
+  const other = world.ships.find((s) => s.id === (attacking ? b.defenderId : b.attackerId));
+  if (!me || !other) return null;
+  const mine = Math.round(crewOf(me));
+  const theirs = Math.round(crewOf(other));
+  return { mine, theirs, round: b.round, maxRounds: BOARDING.maxRounds, attacking, text: `${attacking ? 'BOARDING' : 'BOARDED!'} ${mine} vs ${theirs}  ${Math.min(b.round + 1, BOARDING.maxRounds)}/${BOARDING.maxRounds}` };
+}
+
+export interface PlunderChoice {
+  key: string; // '1'..'4'
+  choice: PrizeChoice;
+  ok: boolean;
+  label: string;
+  note: string;
+}
+
+export interface PlunderWindow {
+  title: string;
+  info: string;
+  choices: PlunderChoice[];
+}
+
+/** The plunder window (null when no decision is waiting). `plunder`: what the capture brought (from the `captured` event). */
+export function plunderWindow(world: World, plunder: { gold: number; cargoT: number; joined: number } | null): PlunderWindow | null {
+  const w = world.prizeWindow;
+  if (!w) return null;
+  const me = world.ships.find((s) => s.id === w.captorId);
+  const prize = world.ships.find((s) => s.id === w.prizeId);
+  if (!me || !prize) return null;
+  const options = prizeOptions(me, prize);
+  const name = prize.shipClass.toUpperCase();
+  const worth = prizeValue(prize.shipClass);
+  const labels: Record<PrizeChoice, [string, (crewAfter: number) => string]> = {
+    take: ['TAKE THE SHIP', (n) => `YOUR ${n} MEN GO OVER, THE OLD HULL SINKS`],
+    prize: ['SEND AS PRIZE', (n) => `${prizeCrewFor(prize.shipClass)} MEN GO, ${n} STAY. SOLD AT PORT FOR ~${worth} GOLD`],
+    sink: ['SINK IT', () => 'NOTHING MORE'],
+    release: ['LET IT GO', () => 'IT SAILS ON'],
+  };
+  const choices = options.map((o, i) => {
+    const [label, note] = labels[o.choice];
+    return { key: String(i + 1), choice: o.choice, ok: o.ok, label, note: o.ok ? note(o.crewAfter) : o.choice === 'prize' ? 'TOO FEW MEN FOR A PRIZE CREW' : 'NOT POSSIBLE' };
+  });
+  const bits = plunder ? [`+${plunder.gold} GOLD`, plunder.cargoT > 0 ? `${plunder.cargoT} T CARGO` : '', plunder.joined > 0 ? `${plunder.joined} MEN JOIN` : ''].filter((x) => x !== '') : [];
+  return { title: `${name} TAKEN!`, info: `${bits.join(', ')}${bits.length ? '  ' : ''}GOLD ABOARD ${me.gold ?? 0}`, choices };
+}
+
+/** A key '1'..'4' pressed in the window: the choice it stands for (null when that one is not possible). */
+export function choiceForKey(window: PlunderWindow, key: string): PrizeChoice | null {
+  const c = window.choices.find((x) => x.key === key);
+  return c && c.ok ? c.choice : null;
+}

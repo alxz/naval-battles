@@ -53,7 +53,7 @@ export function goldOf(world: World, ship: ShipState): number {
   return ship.gold;
 }
 
-function relativeSpeed(a: ShipState, b: ShipState): number {
+export function relativeSpeed(a: ShipState, b: ShipState): number {
   return Math.hypot(a.speed * Math.cos(a.headingRad) - b.speed * Math.cos(b.headingRad), a.speed * Math.sin(a.headingRad) - b.speed * Math.sin(b.headingRad));
 }
 
@@ -115,7 +115,14 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   delete beaten.struck;
   const retaken = beaten.prizeOf !== undefined;
   world.events.push({ type: 'captured', shipId: beaten.id, byShipId: winner.id, retaken, rounds, lostAttackers: Math.round(lostAttackers), lostDefenders: Math.round(lostDefenders), gold, cargoT: Math.round(tons), joined });
-  // M4-3 (D94): then the captor decides: prize, sink or release (the bot rule; the player's window comes in M4-4).
+  if (world.playerId !== undefined && winner.id === world.playerId) {
+    // M4-4: the player decides (window: take / prize / sink / release). Until then the prize lies still under a white flag.
+    beaten.struck = { byShipId: winner.id, seconds: 0, aloneSeconds: 0 };
+    world.prizeWindow = { captorId: winner.id, prizeId: beaten.id };
+    world.events.push({ type: 'prizeAsk', shipId: beaten.id, byShipId: winner.id });
+    return;
+  }
+  // M4-3 (D94): a bot captor decides by the rule: prize, sink or release.
   applyPrizeChoice(world, winner, beaten, prizeChoiceFor(world, winner, beaten));
 }
 

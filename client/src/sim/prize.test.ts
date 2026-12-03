@@ -81,7 +81,7 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(w, w.ships[0]!, w.ships[1]!, 'prize');
     expect(canBoard(w, w.ships[0]!, w.ships[1]!)).toBe(false);
   });
-  it('sink scuttles; release lets it go and the captor leaves it alone; take is the player only (later)', () => {
+  it('sink scuttles; release lets it go and the captor leaves it alone; take moves the player (M4-4)', () => {
     const w = world2('sloop', 'fluyt');
     applyCommand(w, { type: 'prizeDecision', shipId: 1, prizeId: 2, choice: 'sink' });
     expect(w.ships[1]!.sunk).toBe(true);
@@ -89,6 +89,6 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(r, r.ships[0]!, r.ships[1]!, 'release');
     expect(r.ships[1]!.sunk).toBe(false);
     expect(r.bots.find((b) => b.shipId === 1)!.ignore?.enemyId).toBe(2);
-    expect(applyPrizeChoice(r, r.ships[0]!, r.ships[1]!, 'take')).toBe(false);
+    expect(applyPrizeChoice(r, r.ships[0]!, r.ships[1]!, 'take')).toBe(true); // M4-4: the captor moves to the prize (see playerBoarding.test.ts)
   });
 });

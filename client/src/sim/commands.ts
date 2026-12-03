@@ -23,6 +23,12 @@ export function applyCommand(world: World, command: Command): void {
     return;
   }
 
+  // M4-4: which ship is the player's (a capture by it opens the plunder window).
+  if (command.type === 'setPlayer') {
+    world.playerId = command.shipId;
+    return;
+  }
+
   // Test setup: hand a ship to the computer (a new bot with fresh memory), or take it back.
   if (command.type === 'setBot') {
     world.bots = world.bots.filter((b) => b.shipId !== command.shipId);
@@ -95,7 +101,9 @@ export function applyCommand(world: World, command: Command): void {
     case 'prizeDecision': {
       // M4-3: the captor decides about a ship it has taken (sim/prize.ts). Used by the player's window from M4-4.
       const prize = world.ships.find((s) => s.id === command.prizeId);
-      if (prize) applyPrizeChoice(world, ship, prize, command.choice);
+      // The player's choice counts only while his window is open for that prize.
+      const asked = world.prizeWindow;
+      if (prize && (world.playerId !== ship.id || (asked?.captorId === ship.id && asked.prizeId === prize.id))) applyPrizeChoice(world, ship, prize, command.choice);
       break;
     }
     case 'board': {

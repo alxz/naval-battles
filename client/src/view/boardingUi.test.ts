@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { newBot } from '../sim/bot';
+import { SHIP_CLASSES } from '../sim/data';
+import { applyCommand } from '../sim/commands';
+import { capture } from '../sim/boarding';
+import type { ShipState, World } from '../sim/types';
+import { boardHint, boardingBar, choiceForKey, plunderWindow } from './boardingUi';
+
+function shipOf(id: number, shipClass: string, x: number, y: number): ShipState {
+  return {
+    id, shipClass, x, y, headingRad: 0, speed: 0, rudder: 0, sailLevel: 0, aground: false, elevationDeg: 5,
+    reloadPort: 0, reloadStarboard: 0, hull: SHIP_CLASSES[shipClass]!.hullPoints, sunk: false, battleSkill: 4, team: id === 1 ? 0 : 1, repairing: false,
+  };
+}
+function worldAt(gapY: number): World {
+  const w: World = { tick: 0, rngState: 3, wind: { fromRad: 0, strength: 0.8, baseFromRad: 0 }, ships: [shipOf(1, 'sloop', 0, 3500), shipOf(2, 'fluyt', 0, 3500 + gapY)], balls: [], pendingShots: [], nextBallId: 1, events: [], bots: [] };
+  w.bots.push(newBot(2, 1, w));
+  applyCommand(w, { type: 'setPlayer', shipId: 1 });
+  return w;
+}
+
+describe('M4-4 boarding screen logic', () => {
+  it('no hint when nobody is near; "close in" when far; "slow down" when fast; "board" when alongside', () => {
+    expect(boardHint(worldAt(300), worldAt(300).ships[0], false)).toBeNull();
+    expect(boardHint(worldAt(60), worldAt(60).ships[0], false)?.reason).toBe('far');
+    const fast = worldAt(25);
+    fast.ships[1]!.speed = 9;
+    expect(boardHint(fast, fast.ships[0], false)?.label).toBe('SLOW DOWN');
+    const ok = worldAt(25);
+    const h = boardHint(ok, ok.ships[0], false);
+    expect(h?.reason).toBe('ok');
+    expect(h?.label).toBe('G: BOARD FLUYT');
+    expect(boardHint(ok, ok.ships[0], true)?.label).toBe('BOARD FLUYT');
+  });
+  it('a struck ship is named so and wins over a nearer fighting one', () => {
+    const w = worldAt(25);
+    w.ships.push(shipOf(3, 'brigantine', 0, 3500 - 60));
+    w.ships[2]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
+    expect(boardHint(w, w.ships[0], false)?.targetId).toBe(3);
+  });
+  it('the fight bar shows both crews and the round; none outside a boarding', () => {
+    const w = worldAt(25);
+    expect(boardingBar(w, 1)).toBeNull();
+    applyCommand(w, { type: 'board', shipId: 1, targetId: 2 });
+    const bar = boardingBar(w, 1);
+    expect(bar?.attacking).toBe(true);
+    expect(bar?.text.startsWith('BOARDING ')).toBe(true);
+    expect(boardingBar(w, 2)?.text.startsWith('BOARDED!')).toBe(true);
+  });
+  it('the plunder window lists four choices on keys 1..4; the prize one is off with too few men', () => {
+    const w = worldAt(25);
+    w.ships[1]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
+    capture(w, w.ships[0]!, w.ships[1]!, 0, 0, 0);
+    const win = plunderWindow(w, { gold: 120, cargoT: 8, joined: 2 });
+    expect(win?.title).toBe('FLUYT TAKEN!');
+    expect(win?.info).toContain('+120 GOLD');
+    expect(win?.choices.map((c) => c.choice)).toEqual(['take', 'prize', 'sink', 'release']);
+    expect(choiceForKey(win!, '3')).toBe('sink');
+    w.ships[0]!.crew = 3;
+    const poor = plunderWindow(w, null)!;
+    expect(choiceForKey(poor, '2')).toBeNull();
+    expect(choiceForKey(poor, '9')).toBeNull();
+  });
+  it('no window without a waiting decision', () => {
+    expect(plunderWindow(worldAt(25), null)).toBeNull();
+  });
+});

@@ -120,6 +120,7 @@ export type SimEvent =
   | { type: 'boarding'; shipId: number; targetId: number; attackers: number; defenders: number; struck: boolean }
   | { type: 'repelled'; shipId: number; targetId: number; rounds: number; lostAttackers: number; lostDefenders: number }
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
+  | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number }
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
@@ -207,6 +208,7 @@ export interface ShipState {
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
   prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string };
+  abandoned?: boolean; // M4-4: the hull the player left when he took a prize as his new ship (it goes down empty)
 }
 
 /**
@@ -309,6 +311,10 @@ export interface World {
   events: SimEvent[]; // cleared at the start of every step
   bots: BotState[]; // ships steered by the computer (sim/bot.ts)
   boardings?: Boarding[]; // M4-2 (D93): ships locked together in a boarding
+  /** M4-4: the player's ship (set by `setPlayer`). Its captures open a plunder window instead of the bot rule. Absent = no player (arena, bot tests). */
+  playerId?: number;
+  /** M4-4: the player took a ship and has not decided yet: the prize waits struck (the screen pauses and asks: take / prize / sink / release). */
+  prizeWindow?: { captorId: number; prizeId: number };
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
@@ -622,6 +628,7 @@ export type Command =
   | { type: 'setWind'; fromRad: number; strength: number }
   | { type: 'setElevation'; shipId: number; valueDeg: number }
   | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
+  | { type: 'setPlayer'; shipId: number } // M4-4: this ship is the player's (its captures ask for a decision)
   | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
