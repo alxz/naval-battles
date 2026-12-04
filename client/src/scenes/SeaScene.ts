@@ -22,6 +22,8 @@ import { purseLine } from '../view/purse';
 import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
+import { Messages } from './Messages';
+import { MessageLog } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from '../view/soloSpeed';
@@ -221,6 +223,8 @@ export class SeaScene extends Phaser.Scene {
   private soloRun = 1; // the speed that runs now
   private arenaHud!: ArenaHud;
   private roster!: Roster;
+  private messages!: Messages; // M4d-1: the MESSAGES strip and its list
+  private readonly messageLog = new MessageLog();
   private helmNotes!: HelmNotes; // D73 AUTO, and the bosun (24 Nov)
   private bosun = newBosunMemory(); // M4b 5d: who is still in the battle (solo)
   private rosterMemory = newRosterMemory();
@@ -308,7 +312,8 @@ export class SeaScene extends Phaser.Scene {
     // Mouse wheel: roll to zoom in and out (this turns the automatic combat zoom off: you took over; rolling out at
     // the lowest zoom opens the spyglass for a few seconds);
     // press the wheel to look through the spyglass.
-    this.input.on('wheel', (_p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
       // Rolling out at the lowest zoom opens the spyglass look-out for a few seconds (view/wheelZoom.ts).
       const action = wheelAction(dy, this.spyglassLeft > 0, this.panel.values.zoom <= (viewJson.manualZoomSteps[0] ?? 1) + 1e-6);
       if (action === null) return;
@@ -337,6 +342,7 @@ export class SeaScene extends Phaser.Scene {
     });
     this.input.on('pointerup', () => this.pinch.end());
     this.roster = new Roster(this, isTouch);
+    this.messages = new Messages(this);
     this.arenaHud = new ArenaHud(this, isTouch, {
       onNext: () => this.nextFocus(),
       onSpeed: () => this.nextSpeed(),
@@ -613,6 +619,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'hit' && e.byShipId !== PLAYER_ID && e.shipId === PLAYER_ID && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === PLAYER_ID) this.sunkBy = e.byShipId;
       const toast = boardingToast(e, PLAYER_ID);
+      if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
       else if (toast) this.boardToast = { toast, until: this.time.now + 10000 };
       if (e.type === 'captured') {
@@ -810,6 +817,7 @@ export class SeaScene extends Phaser.Scene {
       this.boardingUi.update(null, null, null, false);
       this.boardingUi.ropes([]);
       this.roster.hide();
+      this.messages.hide();
       this.helmNotes.update('', '', { x: 0, y: 0 });
       this.arenaHud.update(this.sim.world, poses, s, myShip.id, this.freeView === null, this.timeScale, clock(this.sim.world.tick * STEP_SECONDS), {
         known,
@@ -841,6 +849,7 @@ export class SeaScene extends Phaser.Scene {
     const smallZ = smallButtonSize(this.scale.height);
     const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
     this.roster.update(rows, this.touch !== null ? { x: sideX, y: sideY } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
+    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null);
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, PLAYER_ID);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
@@ -1244,6 +1253,7 @@ export class SeaScene extends Phaser.Scene {
     const botMode = v.targetBehaviour === 'bot';
     const seed = (Date.now() & 0x7fffffff) || 1;
     this.pendingToast = null;
+    this.messageLog.clear();
     this.rosterMemory = newRosterMemory();
     this.goalFlashUntil = -1;
     this.bosun = newBosunMemory();
