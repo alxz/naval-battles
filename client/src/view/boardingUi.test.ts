@@ -91,3 +91,12 @@ describe('boarding toast (M4-6)', () => {
     expect(boardingToast({ type: 'repelled', shipId: 3, targetId: 4, rounds: 1, lostAttackers: 1, lostDefenders: 1 }, 1)).toBeNull();
   });
 });
+
+describe('boarding win toast (M4-7)', () => {
+  it('tells you the men lost when you win a boarding; not for a retaken ship or for others', () => {
+    const win = boardingToast({ type: 'captured', shipId: 2, byShipId: 1, rounds: 3, lostAttackers: 5, lostDefenders: 14, gold: 0, cargoT: 0, joined: 0 }, 1);
+    expect(win?.title).toBe('BOARDING WON!');
+    expect(win?.line).toContain('YOU LOST 5');
+    expect(boardingToast({ type: 'captured', shipId: 2, byShipId: 3, rounds: 3, lostAttackers: 5, lostDefenders: 14, gold: 0, cargoT: 0, joined: 0 }, 1)).toBeNull();
+  });
+});

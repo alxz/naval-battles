@@ -18,6 +18,7 @@ export class Roster {
   private readonly rows: Phaser.GameObjects.Text[] = [];
   private readonly summary: Phaser.GameObjects.Text;
   private readonly goal: Phaser.GameObjects.Text; // D77: the goal of the battle, in yellow
+  private readonly purse: Phaser.GameObjects.Text; // M4-7: your gold and what your ship is worth
 
   private readonly touch: boolean;
 
@@ -29,6 +30,7 @@ export class Roster {
     this.summary = scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal.setShadow(1, 1, '#000000', 0, false, true);
+    this.purse = scene.add.text(0, 0, '', textStyle('small', '#ffd24a')).setScrollFactor(0).setDepth(104).setVisible(false);
   }
 
   hide(): void {
@@ -36,23 +38,27 @@ export class Roster {
     this.strike.clear();
     this.summary.setVisible(false);
     this.goal.setVisible(false);
+    this.purse.setVisible(false);
     for (const r of this.rows) r.setVisible(false);
   }
 
   /** `at`: top left corner of the list (a computer), or of the one line (a phone). */
-  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false): void {
+  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, purse = ''): void {
     this.plate.clear();
     this.strike.clear();
     if (rows.length === 0) return this.hide();
     if (this.touch) {
       for (const r of this.rows) r.setVisible(false);
-      paint(this.summary.setVisible(true), rosterSummary(rows)).setPosition(at.x, at.y);
+      paint(this.summary.setVisible(true), `${rosterSummary(rows)}${purse !== '' ? `  ${purse}` : ''}`).setPosition(at.x, at.y);
+      this.purse.setVisible(false);
       paint(this.goal.setVisible(goalText !== ''), goalText).setPosition(at.x, at.y + 24); // under AUTO (y + 12)
       return;
     }
     this.summary.setVisible(false);
     paint(this.goal.setVisible(goalText !== ''), goalText).setPosition(at.x + 2, at.y);
-    const top = at.y + (goalText !== '' ? LINE_H + 2 : 0); // the list starts under the goal line
+    const purseY = at.y + (goalText !== '' ? LINE_H + 2 : 0);
+    paint(this.purse.setVisible(purse !== ''), purse).setPosition(at.x + 2, purseY);
+    const top = purseY + (purse !== '' ? LINE_H + 2 : 0); // the list starts under the goal and purse lines
     const shown = rows.slice(0, MAX_ROWS);
     let width = 0;
     shown.forEach((row, i) => {
@@ -62,7 +68,7 @@ export class Roster {
     });
     for (let i = shown.length; i < MAX_ROWS; i++) this.rows[i]!.setVisible(false);
     this.plate.fillStyle(0x000000, 0.35);
-    this.plate.fillRect(at.x, at.y, Math.max(width + 8, goalText !== '' ? this.goal.width + 4 : 0), shown.length * LINE_H + 6 + (top - at.y));
+    this.plate.fillRect(at.x, at.y, Math.max(width + 8, goalText !== '' ? this.goal.width + 4 : 0, purse !== '' ? this.purse.width + 4 : 0), shown.length * LINE_H + 6 + (top - at.y));
     this.strike.fillStyle(0xcfcfcf, 1);
     shown.forEach((row, i) => {
       if (row.state === 'sunk') this.strike.fillRect(at.x + 3, top + 3 + i * LINE_H + 4, this.rows[i]!.width + 2, 1);

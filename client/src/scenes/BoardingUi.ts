@@ -179,17 +179,49 @@ export class BoardingUi {
       const lx = x + w - (14 + 7 * fs + 6);
       this.flagWin.setTexture(`flag-${win.winner}`).setScale(fs).setPosition(wx, fy).setVisible(true);
       this.flagLose.setTexture(`flag-${win.loser}`).setScale(fs).setPosition(lx, fy).setVisible(true);
-      // The laurel wreath: leaves along an arc open at the top, round the winner's flag.
-      const r = Math.round(fh / 2) + 8;
-      for (let k = 0; k < 9; k++) {
-        const a = ((40 + k * 16) * Math.PI) / 180; // from the upper side round to the bottom (0 = up)
+      // M4-7 (your note 3 Dec): flags a little "3D": a shadow, a pole with a gold knob, a light top edge and a darker bottom edge.
+      for (const fx of [wx, lx]) {
+        const left = fx - 7 * fs;
+        const top = fy - 5 * fs;
+        g.fillStyle(0x000000, 0.55);
+        g.fillRect(left + 3, top + 3, 14 * fs, 10 * fs);
+        g.fillStyle(0x6b4a28, 1);
+        g.fillRect(left - 3, top - 4, 3, 10 * fs + 9);
+        g.fillStyle(0xffe066, 1);
+        g.fillCircle(left - 1, top - 5, 2);
+        this.top.fillStyle(0xffffff, 0.25);
+        this.top.fillRect(left, top, 14 * fs, fs);
+        this.top.fillStyle(0x000000, 0.28);
+        this.top.fillRect(left, top + 10 * fs - fs, 14 * fs, fs);
+        this.top.fillStyle(0x000000, 0.14);
+        this.top.fillRect(left + 14 * fs - fs, top, fs, 10 * fs);
+      }
+      // The golden laurel wreath (bigger, your note 3 Dec): leaf pairs along an arc open at the top, a ribbon at the bottom.
+      const r = Math.round(fh / 2) + 13;
+      const leaf = (bx: number, by: number, tx: number, ty: number, len: number, colour: number): void => {
+        const nx = -ty;
+        const ny = tx;
+        g.fillStyle(colour, 1);
+        g.fillTriangle(bx, by, bx + tx * len * 0.5 + nx * len * 0.35, by + ty * len * 0.5 + ny * len * 0.35, bx + tx * len, by + ty * len);
+        g.fillTriangle(bx, by, bx + tx * len * 0.5 - nx * len * 0.35, by + ty * len * 0.5 - ny * len * 0.35, bx + tx * len, by + ty * len);
+      };
+      const len = 5 + fs;
+      for (let k = 0; k < 10; k++) {
+        const a = ((34 + k * 15) * Math.PI) / 180; // from the upper side round to the bottom (0 = up)
         for (const side of [1, -1]) {
           const px = wx + side * Math.sin(a) * r;
           const py = fy - Math.cos(a) * r;
-          g.fillStyle(k % 2 === 0 ? 0x4fa84a : 0x3a8a3a, 1);
-          g.fillCircle(Math.round(px), Math.round(py), 2);
+          // the leaf points along the arc (towards the bottom), a second one outwards makes the wreath full
+          const tx = side * Math.cos(a);
+          const ty = Math.sin(a);
+          leaf(px, py, tx, ty, len, k % 2 === 0 ? 0xffd23c : 0xd9a21c);
+          leaf(px, py, side * Math.sin(a), -Math.cos(a), len * 0.7, k % 2 === 0 ? 0xf0b92a : 0xffe680);
         }
       }
+      g.fillStyle(0xd02828, 1); // the ribbon
+      g.fillRect(wx - 5, fy + r - 1, 10, 3);
+      g.fillStyle(0xffe066, 1);
+      g.fillCircle(wx, fy + r, 2);
       // The loser's flag is crossed out.
       this.top.lineStyle(2, 0xd02828, 1);
       const hw = 7 * fs + 2;

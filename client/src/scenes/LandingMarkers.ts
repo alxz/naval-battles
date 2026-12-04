@@ -30,7 +30,7 @@ export class LandingMarkers {
     this.ghosts.push({ x, y, age: 0, life: seconds });
   }
 
-  update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0): void {
+  update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern']): void {
     const g = this.g;
     g.clear();
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -49,7 +49,7 @@ export class LandingMarkers {
     }
     // M3 step 7c: the chasers: a small diamond where the ball would land (M4-6: the stern too, for a trader you took).
     for (const chaser of ['bow', 'stern'] as Side[]) {
-      if (gunsOn(params, chaser) <= 0) continue;
+      if (gunsOn(params, chaser) <= 0 || !chasersShown.includes(chaser)) continue;
       const p = turnAbout(ship, predictLanding(ship, params, chaser, STEP_SECONDS), chaser === 'bow' ? bowTrainDeg : 0);
       const ready = reloadLeft(ship, chaser) <= 0;
       const x = p.x * s;

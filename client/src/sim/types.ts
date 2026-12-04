@@ -125,6 +125,7 @@ export type SimEvent =
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
+  | { type: 'salvage'; shipId: number; byShipId: number; gold: number; men: number } // M4-7: a beaten ship sunk on purpose still pays a little
   | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number }
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
   | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
@@ -210,7 +211,7 @@ export interface ShipState {
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
-  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string };
+  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
   abandoned?: boolean; // M4-4: the hull the player left when he took a prize as his new ship (it goes down empty)
 }
 
@@ -811,6 +812,11 @@ export interface PrizeParams {
   valueShare: number; // the captor gets this share of the prize's value when it reaches a port
   seconds: number; // a prize that has not reached a port by then is lost (the arena gives the ship back)
   releaseIgnoreSeconds: number; // a released ship is left alone this long by its captor
+  ownHitsFree: number; // M4-7: the captor's side may hit its own prize this often within ownHitsSeconds without a penalty ...
+  ownHitsSeconds: number;
+  ownHitPenalty: number; // ... each further hit cuts the sale price by this share
+  salvageGoldShare: number; // M4-7: sinking a beaten enemy still brings this share of its value (ship, or cargo gold) ...
+  salvageCrewShare: number; // ... and this share of its crew joins the winner (at least one man)
 }
 
 /** M4-5 (D84): a boat with survivors. */

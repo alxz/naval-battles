@@ -101,9 +101,9 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
   const name = prize.shipClass.toUpperCase();
   const worth = prizeValue(prize.shipClass);
   const labels: Record<PrizeChoice, [string, (crewAfter: number) => string]> = {
-    take: ['TAKE THE SHIP', (n) => `YOUR ${n} MEN GO OVER, THE OLD HULL SINKS`],
+    take: ['TAKE THE SHIP', (n) => `${n} MEN GO OVER. YOUR ${me.shipClass.toUpperCase()} SELLS FOR ~${prizeValue(me.shipClass)}`],
     prize: ['SEND AS PRIZE', (n) => `${prizeCrewFor(prize.shipClass)} MEN GO, ${n} STAY. SOLD AT PORT FOR ~${worth} GOLD`],
-    sink: ['SINK IT', () => 'NOTHING MORE'],
+    sink: ['SINK IT', () => `SALVAGE ~${salvageGold(prize.shipClass, prize.gold)} GOLD`],
     release: ['LET IT GO', () => 'IT SAILS ON'],
   };
   const choices = options.map((o, i) => {
@@ -139,13 +139,21 @@ export function choiceNote(me: ShipState, prize: ShipState, choice: PrizeChoice)
     case 'prize':
       return {
         title: `${name} SENT AS A PRIZE`,
-        lines: [`A PRIZE CREW OF ${prizeCrewFor(prize.shipClass)} SAILS HER TO THE NEAREST PORT.`, `THERE SHE IS SOLD FOR ~${worth} GOLD. A NEW OWNER GETS A NEW SHIP.`, 'THE ENEMY CAN RETAKE HER ON THE WAY.', `IF SHE IS NOT SOLD IN ${Math.round(PRIZE.seconds / 60)} MIN, SHE IS LOST.`],
+        lines: [`A PRIZE CREW OF ${prizeCrewFor(prize.shipClass)} SAILS HER TO THE NEAREST PORT.`, `THERE SHE IS SOLD FOR ~${worth} GOLD. A NEW OWNER GETS A NEW SHIP.`, 'THE ENEMY CAN RETAKE HER. DO NOT SHELL HER: -10% PER HIT.', `IF SHE IS NOT SOLD IN ${Math.round(PRIZE.seconds / 60)} MIN, SHE IS LOST.`],
       };
     case 'sink':
-      return { title: `${name} SUNK`, lines: ['SHE GOES DOWN WITH HER FLAG.', 'NOTHING MORE IS GAINED.'] };
+      return {
+        title: `${name} SUNK`,
+        lines: ['SHE GOES DOWN WITH HER FLAG.', `YOU SALVAGE ~${salvageGold(prize.shipClass, prize.gold)} GOLD AND A FEW MEN.`],
+      };
     default:
       return { title: `${name} LET GO`, lines: ['SHE SAILS ON WITH HER FLAG.', `YOU LEAVE HER ALONE FOR ${Math.round(PRIZE.releaseIgnoreSeconds / 60)} MIN.`, 'NOTHING MORE IS GAINED.'] };
   }
+}
+
+/** M4-7: what sinking a beaten ship still brings in gold (the same rule as the sim's `salvage`). */
+function salvageGold(shipClass: string, cargoGold = 0): number {
+  return Math.round(Math.max(SHIP_CLASSES[shipClass]?.valueGold ?? 0, cargoGold) * PRIZE.salvageGoldShare);
 }
 
 /** A short message near your ship (M4-6, your note 3 Dec: "why was there no message that the boarding failed?"). */
@@ -162,6 +170,9 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   }
   if (e.type === 'repelled' && e.targetId === meId) {
     return { title: 'BOARDERS REPELLED!', line: `YOU LOST ${e.lostDefenders} MEN, THEY LOST ${e.lostAttackers}`, good: true };
+  }
+  if (e.type === 'captured' && e.byShipId === meId && !e.retaken) {
+    return { title: 'BOARDING WON!', line: `YOU LOST ${e.lostAttackers} MEN, THEY LOST ${e.lostDefenders}`, good: true };
   }
   if (e.type === 'boarding' && e.targetId === meId && !e.struck) {
     return { title: 'BOARDED!', line: `${e.attackers} MEN AGAINST YOUR ${e.defenders}`, good: false };

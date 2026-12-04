@@ -29,3 +29,16 @@ export function turnAbout(centre: { x: number; y: number }, p: { x: number; y: n
   const dy = p.y - centre.y;
   return { x: centre.x + dx * Math.cos(a) - dy * Math.sin(a), y: centre.y + dx * Math.sin(a) + dy * Math.cos(a) };
 }
+
+/**
+ * M4-7 (your note 3 Dec: "four sights at once look strange"): a chaser's diamond is drawn only when a foe is in its arc:
+ * within `rangeM`, and within `arcDeg` of the bow (or of the stern).
+ */
+export function foeInChaserArc(me: ShipState, foes: readonly ShipState[], side: 'bow' | 'stern', arcDeg: number, rangeM: number): boolean {
+  const base = side === 'bow' ? me.headingRad : me.headingRad + Math.PI;
+  return foes.some((other) => {
+    if (other.id === me.id || other.sunk) return false;
+    if (Math.hypot(other.x - me.x, other.y - me.y) > rangeM) return false;
+    return Math.abs(wrapRad(Math.atan2(other.y - me.y, other.x - me.x) - base)) * (180 / Math.PI) <= arcDeg;
+  });
+}

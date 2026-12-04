@@ -4,7 +4,7 @@ import { newBot, thinkBot } from './bot';
 import { applyCommand } from './commands';
 import { canBoard } from './boarding';
 import { PRIZE, SHIP_CLASSES } from './data';
-import { applyPrizeChoice, prizeChoiceFor, prizeCrewFor, prizeValue, stepPrizes } from './prize';
+import { applyPrizeChoice, notePrizeHits, prizeChoiceFor, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
 import { PORTS } from './port';
 import type { ShipState, World } from './types';
 
@@ -111,6 +111,54 @@ describe('M4-3 prizes', () => {
     a.ships[1]!.y = PORTS[0]!.y;
     stepPrizes(a, 1);
     expect(a.ships[1]!.nation).toBe('pirates');
+  });
+  it('M4-7: a sold prize shows the port flag everywhere: contacts forget the pirate flag, no black sails', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    w.bots.find((b) => b.shipId === 2)!.renegade = true;
+    w.sight = [{ shipId: 1, contacts: [{ id: 2, level: 3, levelNow: 3, visible: true, x: 0, y: 0, nation: 'pirates', seenTick: 0, firstTick: 0 }] }];
+    applyPrizeChoice(w, sloop, fluyt, 'prize');
+    fluyt.x = PORTS[0]!.x;
+    fluyt.y = PORTS[0]!.y;
+    stepPrizes(w, 1);
+    expect(w.bots.find((b) => b.shipId === 2)!.renegade).toBeUndefined();
+    expect(w.sight[0]!.contacts[0]!.nation).toBe(fluyt.nation);
+    expect(fluyt.nation).not.toBe('pirates');
+  });
+  it('M4-7: shelling your own prize: two hits in 10 s are free, each further one cuts the price by 10%', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    applyPrizeChoice(w, sloop, fluyt, 'prize');
+    const hit = (): void => {
+      w.events = [{ type: 'hit', shipId: 2, byShipId: 1, zone: 'hull', x: 0, y: 0, z: 0, ammo: 'round', hullLost: 1, sailsLost: 0, crewLost: 0 }];
+      notePrizeHits(w);
+    };
+    hit();
+    hit();
+    expect(fluyt.prizeOf!.shelled ?? 0).toBe(0);
+    hit();
+    hit();
+    expect(fluyt.prizeOf!.shelled).toBe(2);
+    expect(prizeSaleGold(fluyt.prizeOf!)).toBe(Math.round(fluyt.prizeOf!.valueGold * 0.8));
+    fluyt.prizeOf!.seconds += 30; // later hits count again from the free ones
+    hit();
+    expect(fluyt.prizeOf!.shelled).toBe(2);
+    // an enemy's hit does not count
+    w.events = [{ type: 'hit', shipId: 2, byShipId: 3, zone: 'hull', x: 0, y: 0, z: 0, ammo: 'round', hullLost: 1, sailsLost: 0, crewLost: 0 }];
+    w.ships.push(shipOf(3, 'sloop'));
+    notePrizeHits(w);
+    expect(fluyt.prizeOf!.shelled).toBe(2);
+  });
+  it('M4-7: sinking a beaten ship still pays: 5% of its value and 1% of its crew (at least one man)', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    sloop.crew = (SHIP_CLASSES['sloop']!.crew ?? 10) - 3;
+    const before = sloop.gold ?? 0;
+    applyPrizeChoice(w, sloop, fluyt, 'sink');
+    const ev = w.events.find((e) => e.type === 'salvage');
+    expect(ev).toBeDefined();
+    expect(sloop.gold).toBe(before + Math.round(SHIP_CLASSES['fluyt']!.valueGold! * PRIZE.salvageGoldShare));
+    expect(sloop.crew).toBe((SHIP_CLASSES['sloop']!.crew ?? 10) - 2);
   });
   it('M4-4b: taking a prize sells the old ship for half its value', () => {
     const w = world2('sloop', 'fluyt');

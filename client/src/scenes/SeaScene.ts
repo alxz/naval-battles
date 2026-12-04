@@ -18,6 +18,7 @@ import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../
 import { onSea, PinchTracker } from '../view/pinch';
 import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
+import { purseLine } from '../view/purse';
 import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -41,7 +42,7 @@ import type { Circle } from '../sim/circle';
 import { STEP_SECONDS, sailingInfo } from '../sim/step';
 import { GUNS } from '../sim/data';
 import { gunsOn, predictLanding, reloadLeft } from '../sim/guns';
-import { turnAbout } from '../view/chaserAim';
+import { foeInChaserArc, turnAbout } from '../view/chaserAim';
 import type { ShipParams, ShipState, Side, SimEvent } from '../sim/types';
 import { battleClasses, createWorld, enemiesFor } from '../sim/world';
 
@@ -182,6 +183,7 @@ export class SeaScene extends Phaser.Scene {
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
+  private pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
   private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
   private decisionPending = false; // a window choice waits for one simulation step
   private lastPlunder: { gold: number; cargoT: number; joined: number } | null = null;
@@ -595,6 +597,10 @@ export class SeaScene extends Phaser.Scene {
     if (!v.fog && this.sim.world.fog) delete this.sim.world.fog;
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);
     this.fog.update(this.sim.world.fog, this.sim.world.wind, s, v.fog);
+    if (this.pendingToast && !this.choiceNote && this.sim.world.prizeWindow === undefined) {
+      this.boardToast = { toast: this.pendingToast, until: this.time.now + 10000 };
+      this.pendingToast = null;
+    }
     const events = this.sim.takeEvents();
     tallyM4(this.m4, events, this.sim.world.ships[this.focusIndex]?.id ?? PLAYER_ID);
     if (this.arena) this.recordArena(events, seconds);
@@ -607,7 +613,8 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'hit' && e.byShipId !== PLAYER_ID && e.shipId === PLAYER_ID && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === PLAYER_ID) this.sunkBy = e.byShipId;
       const toast = boardingToast(e, PLAYER_ID);
-      if (toast) this.boardToast = { toast, until: this.time.now + 6000 };
+      if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
+      else if (toast) this.boardToast = { toast, until: this.time.now + 10000 };
       if (e.type === 'captured') {
         if (e.byShipId === PLAYER_ID) this.lastPlunder = { gold: e.gold, cargoT: e.cargoT, joined: e.joined };
         if (e.shipId === PLAYER_ID) this.capturedBy = e.byShipId;
@@ -647,7 +654,12 @@ export class SeaScene extends Phaser.Scene {
     this.touch?.setAmmo(ammoLabel(myShip, true));
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
-    if (myParams) this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds);
+    if (myParams) {
+      // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
+      const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
+      const shown = (['bow', 'stern'] as const).filter((side) => foeInChaserArc(myShip, hostile, side, viewJson.chaserMarkerArcDeg, viewJson.chaserMarkerRangeM));
+      this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds, 0, shown);
+    }
 
     // 4. The camera (M3 step 8, replaces the camera circle of D43): your ship (or the watched bot) stays in the
     // middle of the screen; under way the view looks ahead along its heading, at most one hull length at full
@@ -823,7 +835,7 @@ export class SeaScene extends Phaser.Scene {
     const goalFull = this.started ? goalLine(this.goal, nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
-    this.roster.update(rows, this.touch !== null ? { x: shipBox.x + shipBox.w + 6, y: shipBox.y + 4 } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id));
+    this.roster.update(rows, this.touch !== null ? { x: shipBox.x + shipBox.w + 6, y: shipBox.y + 4 } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, PLAYER_ID);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
@@ -1234,6 +1246,7 @@ export class SeaScene extends Phaser.Scene {
     const last = this.started ? this.ship(PLAYER_ID) : undefined;
     const botMode = v.targetBehaviour === 'bot';
     const seed = (Date.now() & 0x7fffffff) || 1;
+    this.pendingToast = null;
     this.rosterMemory = newRosterMemory();
     this.goalFlashUntil = -1;
     this.bosun = newBosunMemory();

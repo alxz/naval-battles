@@ -32,7 +32,7 @@ export interface TuningValues {
   christmas: boolean; // 3l: the Christmas skin (snow, baubles, garland, wreaths); it only shows from 1 Dec to 7 Jan
   huntPlayer: boolean; // TEST (M4b 5b-2): warships and pirates are told where you are every 20 s
   hidePirates: boolean; // TEST (M4b 5b-2b3): every bot pirate sails under a false flag (shown beyond 300 m)
-  enemyCount: number; // how many bots fight you (1-5; 0 = random 3-5); used when a battle starts
+  enemyCount: number; // how many bots fight you (1-10; 0 = random 6-8); used when a battle starts
   botClasses: string; // M3 step 7d: the classes of the next battle's bots: 'mix' or one class for all
   sound: boolean; // sound effects on / off (M on a computer)
   volume: number; // 0..1
@@ -182,7 +182,7 @@ export class TuningPanel {
       .add(v, 'targetBehaviour', { 'bot (fights you)': 'bot', 'circle (slow)': 'circle', moored: 'moored' })
       .name('behaviour')
       .onChange(() => callbacks.onTargetBehaviour());
-    target.add(v, 'enemyCount', 0, 5, 1).name('bots (0 = 3-5 random)');
+    target.add(v, 'enemyCount', 0, 10, 1).name('bots (0 = 6-8 random)');
     target.add(v, 'botClasses', ['mix', ...Object.keys(SHIP_CLASSES)]).name('bot classes (next battle)');
     target.add({ restart: () => callbacks.onRestart() }, 'restart').name('restart battle');
     target

@@ -1,7 +1,8 @@
 import { stepRenegades } from './renegade';
 import { noteGunfire, rumourOfPlayer, stepPerception } from './perception';
 import { stepBoarding } from './boarding';
-import { stepPrizes } from './prize';
+import { notePrizeHits, stepPrizes } from './prize';
+import { stepLifeboats } from './lifeboat';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
@@ -187,10 +188,12 @@ export function stepWorld(
   stepLaw(world, dt); // port law: offenders that stayed away long enough are pardoned
   stepShore(world, dt); // the shore guns fire at offenders
   stepGunsAndBalls(world, dt, undefined, islands);
+  notePrizeHits(world); // M4-7: shelling your own prize cuts its price
   if (world.fog) stepFog(world.fog, world.wind, dt); // M4b step 5a: fog banks drift down the wind
   stepRenegades(world); // M4b 5b-2: counts sinkings and rams; a bot may turn pirate or renegade (every 60 s)
   noteGunfire(world); // M4b step 5a: a shot gives the shooter away
   stepPerception(world, islands); // M4b: every ship's list of what it has seen (3 times a second)
   if (tuning.huntPlayer && !world.arena) rumourOfPlayer(world, 1); // TEST switch "bots hunt me" (M4b 5b-2)
+  stepLifeboats(world, dt); // M4-5 (D84): survivors of the ships that sank in this step row away; ships take them aboard
   world.tick += 1;
 }

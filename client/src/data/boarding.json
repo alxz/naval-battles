@@ -48,7 +48,12 @@
     "spareCrew": 4,
     "valueShare": 0.5,
     "seconds": 900,
-    "releaseIgnoreSeconds": 300
+    "releaseIgnoreSeconds": 300,
+    "ownHitsFree": 2,
+    "ownHitsSeconds": 10,
+    "ownHitPenalty": 0.1,
+    "salvageGoldShare": 0.05,
+    "salvageCrewShare": 0.01
   },
   "lifeboat": {
     "share": 0.05,

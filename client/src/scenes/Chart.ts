@@ -97,6 +97,8 @@ export class Chart {
     this.closeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(121).setInteractive();
     this.closeZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.open) return;
+      // M4-7 (your wish 3 Dec): on a computer a click sets or moves a route point even when the chart was opened with M.
+      if (!this.routeMode && !touch && this.routeAllowed && this.fit) this.routeMode = true;
       if (this.routeMode && this.fit) this.routeTap(p.x, p.y); // D73
       else if (!touch || !this.routeAllowed) onClose();
       else this.startLongPress(); // touch: a tap does nothing (the cross closes), a long press starts the route
@@ -350,7 +352,7 @@ export class Chart {
     this.scaleText.setPosition(Math.round(barX + km + 4), barY - 5).setVisible(true);
     const verb = this.touch ? 'tap' : 'click';
     const closeHow = !routeAllowed ? 'tap to close' : 'hold: route';
-    const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  N: done`) : this.touch ? closeHow : 'C or click: close  N: route';
+    const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  N: done`) : this.touch ? closeHow : !routeAllowed ? 'C or click: close' : 'click: route point  M or C: close';
     if (this.foot.text !== howTo) this.foot.setText(howTo);
     this.foot.setVisible(true);
     this.foot.setPosition(paper.x + paper.w - 8 - this.foot.width, paper.y + paper.h - (this.touch ? 11 : 14));

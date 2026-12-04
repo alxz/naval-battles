@@ -108,6 +108,21 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState): boo
   return true;
 }
 
+/**
+ * M4-7 (your idea 3 Dec): sinking a beaten ship still pays a little: `salvageGoldShare` of the ship's value (or of its cargo
+ * gold, whichever is more) and `salvageCrewShare` of its crew (at least one man) joins the winner.
+ */
+export function salvage(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { gold: number; men: number } {
+  const gold = Math.round(Math.max(SHIP_CLASSES[prize.shipClass]?.valueGold ?? 0, prize.gold ?? 0) * p.salvageGoldShare);
+  const men = Math.max(1, Math.round(crewOf(prize) * p.salvageCrewShare));
+  const max = SHIP_CLASSES[captor.shipClass]?.crew ?? crewOf(captor);
+  const taken = Math.max(0, Math.min(men, max - crewOf(captor)));
+  captor.gold = (captor.gold ?? 0) + gold;
+  captor.crew = crewOf(captor) + taken;
+  world.events.push({ type: 'salvage', shipId: prize.id, byShipId: captor.id, gold, men: taken });
+  return { gold, men: taken };
+}
+
 /** Do it. Returns false when the choice is not possible (then nothing changed). */
 export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipState, choice: PrizeChoice, p: PrizeParams = PRIZE): boolean {
   if (captor.sunk || prize.sunk) return false;
@@ -143,7 +158,10 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
   }
   world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice, prizeCrew });
   if (world.prizeWindow?.prizeId === prize.id) delete world.prizeWindow;
-  if (choice === 'sink') damageHull(world, prize, prize.hull + 1, captor.id, undefined, true);
+  if (choice === 'sink') {
+    salvage(world, captor, prize, p);
+    damageHull(world, prize, prize.hull + 1, captor.id, undefined, true);
+  }
   return true;
 }
 
@@ -164,7 +182,37 @@ export function renewSold(world: World, ship: ShipState, port: number): void {
   ship.reloadPort = 0;
   ship.reloadStarboard = 0;
   const bot = world.bots.find((b) => b.shipId === ship.id);
-  if (bot) bot.mode = 'trade';
+  if (bot) {
+    bot.mode = 'trade';
+    delete bot.renegade; // a new life: no black sails from the old one (your note 3 Dec: the sold ship kept the winner's look)
+  }
+  // Everybody who knew the old flag learns the new one: a contact remembers a pirate flag until it sees another.
+  for (const sight of world.sight ?? []) for (const c of sight.contacts) if (c.id === ship.id) c.nation = ship.nation;
+}
+
+/**
+ * M4-7 (your idea 3 Dec): shelling your own prize on its way to port cuts the price. The captor's side may hit it
+ * `ownHitsFree` times within `ownHitsSeconds`; every further hit takes `ownHitPenalty` off the sale price.
+ * Call it after the guns have fired in this step (the hits are in `world.events`).
+ */
+export function notePrizeHits(world: World, p: PrizeParams = PRIZE): void {
+  for (const e of world.events) {
+    if (e.type !== 'hit') continue;
+    const ship = world.ships.find((s) => s.id === e.shipId);
+    const prize = ship?.prizeOf;
+    if (!ship || !prize) continue;
+    const shooter = world.ships.find((s) => s.id === e.byShipId);
+    if (!shooter || shooter.team !== ship.team) continue; // only the captor's own side is punished
+    const times = (prize.hitSeconds ?? []).filter((t) => prize.seconds - t < p.ownHitsSeconds);
+    if (times.length >= p.ownHitsFree) prize.shelled = (prize.shelled ?? 0) + 1;
+    times.push(prize.seconds);
+    prize.hitSeconds = times;
+  }
+}
+
+/** The gold a prize brings now: its value less the cuts for shelling it on the way (never below nothing). */
+export function prizeSaleGold(prize: { valueGold: number; shelled?: number }, p: PrizeParams = PRIZE): number {
+  return Math.round(prize.valueGold * Math.max(0, 1 - (prize.shelled ?? 0) * p.ownHitPenalty));
 }
 
 /** Every step: prize voyages. */
@@ -183,8 +231,9 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
     const port = safePortIndex(ship.x, ship.y);
     if (port >= 0) {
       const captor = world.ships.find((s) => s.id === prize.captorId);
-      if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + prize.valueGold;
-      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold: prize.valueGold, port });
+      const gold = prizeSaleGold(prize, p);
+      if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
+      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port });
       delete ship.prizeOf;
       if (!world.arena) renewSold(world, ship, port); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {

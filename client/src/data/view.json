@@ -51,5 +51,7 @@
     "keepSeconds": 30,
     "fadeSeconds": 5
   },
-  "cameraLeadHulls": 1.0
+  "cameraLeadHulls": 1.0,
+  "chaserMarkerArcDeg": 50,
+  "chaserMarkerRangeM": 650
 }

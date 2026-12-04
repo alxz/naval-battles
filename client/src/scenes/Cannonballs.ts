@@ -3,6 +3,7 @@ import artJson from '../data/shipArt.json';
 import { sideAngleRad } from '../sim/guns';
 import { ballSpinTurnsPerSecond, ballTexture } from '../view/ballLook';
 import { flotsamCount } from '../view/cargoLook';
+import { LIFEBOAT } from '../sim/data';
 import type { Ball, SimEvent, WindNow } from '../sim/types';
 
 /** Screen pixels up per metre of height: the same number the ship pictures were drawn with. */
@@ -121,6 +122,10 @@ export class Cannonballs {
           });
         }
       }
+      // M4-5 (D84): the survivors' boat drifts down the wind as long as it lives in the rules (first version: it just fades at the end).
+      if (e.type === 'lifeboat') {
+        this.addFading('boat', e.x, e.y, s, LIFEBOAT.seconds, 1, { vx: Math.cos(downwind) * LIFEBOAT.driftMs, vy: Math.sin(downwind) * LIFEBOAT.driftMs });
+      }
       if (e.type === 'hit') this.addFading(e.zone === 'hull' ? 'splinters' : 'canvas', e.x, e.y - e.z * HEIGHT_SCALE, s, 0.6, 2);
       if (e.type === 'sunk') {
         this.addFading('splash', e.x, e.y, s, 2.5, 8);
@@ -235,6 +240,16 @@ export class Cannonballs {
     g.fillStyle(0x3a2412, 1).fillRect(0, 0, 4, 4);
     g.fillStyle(0xb07a3a, 1).fillRect(1, 1, 2, 2);
     g.generateTexture('crate', 4, 4);
+    g.clear();
+    // M4-7 (your note 3 Dec: "I did not see the boats"): a bigger lifeboat (16 x 8), pointed at both ends, with oars and men.
+    g.fillStyle(0x2a180a, 1);
+    g.fillRect(2, 2, 12, 4); // the hull
+    g.fillRect(1, 3, 1, 2).fillRect(14, 3, 1, 2); // the pointed ends
+    g.fillStyle(0xc89a54, 1).fillRect(3, 3, 10, 2); // the planks inside
+    g.fillStyle(0xf0d9a0, 1).fillRect(5, 3, 1, 2).fillRect(9, 3, 1, 2); // thwarts
+    g.fillStyle(0xe8e0d0, 1).fillRect(4, 3, 1, 1).fillRect(7, 4, 1, 1).fillRect(11, 3, 1, 1); // heads of the men
+    g.fillStyle(0x6a4a24, 1).fillRect(4, 0, 1, 2).fillRect(4, 6, 1, 2).fillRect(10, 0, 1, 2).fillRect(10, 6, 1, 2); // oars
+    g.generateTexture('boat', 16, 8);
     g.clear();
     g.lineStyle(1, 0xffffff, 1);
     g.strokeCircle(4, 4, 3);
