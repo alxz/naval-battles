@@ -3,7 +3,6 @@ import artJson from '../data/shipArt.json';
 import { sideAngleRad } from '../sim/guns';
 import { ballSpinTurnsPerSecond, ballTexture } from '../view/ballLook';
 import { flotsamCount } from '../view/cargoLook';
-import { LIFEBOAT } from '../sim/data';
 import type { Ball, SimEvent, WindNow } from '../sim/types';
 
 /** Screen pixels up per metre of height: the same number the ship pictures were drawn with. */
@@ -121,10 +120,6 @@ export class Cannonballs {
             delay: k * 0.15,
           });
         }
-      }
-      // M4-5 (D84): the survivors' boat drifts down the wind as long as it lives in the rules (first version: it just fades at the end).
-      if (e.type === 'lifeboat') {
-        this.addFading('boat', e.x, e.y, s, LIFEBOAT.seconds, 1, { vx: Math.cos(downwind) * LIFEBOAT.driftMs, vy: Math.sin(downwind) * LIFEBOAT.driftMs });
       }
       if (e.type === 'hit') this.addFading(e.zone === 'hull' ? 'splinters' : 'canvas', e.x, e.y - e.z * HEIGHT_SCALE, s, 0.6, 2);
       if (e.type === 'sunk') {

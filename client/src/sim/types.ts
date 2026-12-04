@@ -213,7 +213,7 @@ export interface ShipState {
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
-  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
+  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number; portSeconds?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
   abandoned?: boolean; // M4-4: the hull the player left when he took a prize as his new ship (it goes down empty)
 }
 
@@ -825,6 +825,8 @@ export interface PrizeParams {
   ownHitsSeconds: number;
   ownHitPenalty: number; // ... each further hit cuts the sale price by this share
   salvageGoldShare: number; // M4-7: sinking a beaten enemy still brings this share of its value (ship, or cargo gold) ...
+  auctionCentreM: number; // M4-12b: the bidding starts when the prize is this close (m) to the port's anchorage (the centre circle) ...
+  auctionArriveSeconds: number; // ... or after this long in the port's safe water (a crowded harbour)
   auctionSeconds: number; // M4-12 (D100): the bidding at the port lasts this long before the prize is sold ...
   auctionSettleSeconds: number; // ... the ship first rests this long, then turns
   auctionTurns: number; // ... turns clockwise this many times, then the same number back

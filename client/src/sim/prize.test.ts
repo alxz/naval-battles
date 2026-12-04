@@ -31,7 +31,7 @@ function world2(a: string, b: string): World {
 
 /** M4-12: a prize in port water is first auctioned: run the whole bidding. */
 function sell(w: World): void {
-  for (let i = 0; i < PRIZE.auctionSeconds + 2; i++) stepPrizes(w, 1);
+  for (let i = 0; i < PRIZE.auctionArriveSeconds + PRIZE.auctionSeconds + 2; i++) stepPrizes(w, 1);
 }
 
 describe('M4-3 prizes', () => {
@@ -175,6 +175,18 @@ describe('M4-3 prizes', () => {
 });
 
 describe('M4-12 the auction', () => {
+  it('a prize far from the centre circle waits for the bidding: it must reach the centre (or sit a minute in the harbour)', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    applyPrizeChoice(w, sloop, fluyt, 'prize');
+    fluyt.x = PORTS[0]!.x + 200;
+    fluyt.y = PORTS[0]!.y;
+    for (let i = 0; i < PRIZE.auctionArriveSeconds - 5; i++) stepPrizes(w, 1);
+    expect(w.events.some((e) => e.type === 'auction')).toBe(false);
+    fluyt.x = PORTS[0]!.x + PRIZE.auctionCentreM - 1; // now at the centre circle
+    stepPrizes(w, 1);
+    expect(w.events.some((e) => e.type === 'auction')).toBe(true);
+  });
   it('the bidding starts once in port water, the ship waits, the sale comes after auctionSeconds', () => {
     const w = world2('sloop', 'fluyt');
     const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];

@@ -3,7 +3,8 @@ import type { World } from '../sim/types';
 import { paint, textStyle } from './text';
 
 const RING_M = 56; // radius of the glowing ring round the ship on the block (metres)
-const BURST_SECONDS = 5; // the victory ring after the sale
+const BURST_SECONDS = 5; // the victory flash after the sale
+const SPARKS = 14; // the bits the ring bursts into
 const MAX_TEXTS = 4;
 
 /**
@@ -37,9 +38,11 @@ export class Auction {
       if (auction === undefined || ship.sunk) continue;
       const x = ship.x * s;
       const y = ship.y * s;
-      const pulse = 1 + 0.07 * Math.sin(this.clock * 7);
+      // The ring flickers faster and faster as the hammer comes down (auction: 0 -> the last second).
+      const speed = 5 + 14 * Math.min(1, auction / 10);
+      const pulse = 1 + 0.07 * Math.sin(this.clock * speed);
       const r = RING_M * s * pulse;
-      g.fillStyle(0xfff2a0, 0.16);
+      g.fillStyle(0xfff2a0, 0.14 + 0.1 * Math.min(1, auction / 10));
       g.fillCircle(x, y, r);
       g.lineStyle(2, 0xffe066, 0.9);
       g.strokeCircle(x, y, r);
@@ -56,13 +59,25 @@ export class Auction {
         this.bursts.splice(i, 1);
         continue;
       }
+      // It flashes white, then bursts: a ring flies outwards and sparks fly with it, all fading over BURST_SECONDS.
       const k = b.age / BURST_SECONDS;
-      const r = RING_M * s * (1 + 0.6 * Math.min(1, b.age / 0.6));
       const alpha = 1 - k;
-      g.fillStyle(0xffffff, 0.3 * alpha);
-      g.fillCircle(b.x * s, b.y * s, r);
+      const flash = Math.max(0, 1 - b.age / 0.35); // the first third of a second: a bright white disc
+      g.fillStyle(0xffffff, 0.7 * flash);
+      g.fillCircle(b.x * s, b.y * s, RING_M * s * (1 + 0.15 * (1 - flash)));
+      const fly = 1 - Math.pow(1 - Math.min(1, b.age / 1.2), 2); // fast at first, then slowing
+      const r = RING_M * s * (1 + 1.6 * fly);
       g.lineStyle(3, 0xffe066, alpha);
       g.strokeCircle(b.x * s, b.y * s, r);
+      g.lineStyle(1, 0xffffff, alpha);
+      g.strokeCircle(b.x * s, b.y * s, r * 0.85);
+      for (let j = 0; j < SPARKS; j++) {
+        const a = (j / SPARKS) * Math.PI * 2 + (j % 2) * 0.2;
+        const from = RING_M * s * (0.8 + 1.8 * fly);
+        const to = from + (6 + 6 * (j % 3)) * s * 0.5;
+        g.lineStyle(2, j % 2 === 0 ? 0xffe066 : 0xffffff, alpha);
+        g.lineBetween(b.x * s + Math.cos(a) * from, b.y * s + Math.sin(a) * from, b.x * s + Math.cos(a) * to, b.y * s + Math.sin(a) * to);
+      }
     }
   }
 }

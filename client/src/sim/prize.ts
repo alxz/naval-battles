@@ -240,8 +240,11 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
     if (!prize || ship.sunk) continue;
     prize.seconds += dt;
     const port = safePortIndex(ship.x, ship.y);
-    if (port >= 0 && prize.auction === undefined) {
-      // M4-12 (D100): the prize is in port water: the bidding starts; the ship stops and waits (sim/bot.ts leaves it alone).
+    if (port >= 0 && prize.auction === undefined) prize.portSeconds = (prize.portSeconds ?? 0) + dt;
+    const centre = port >= 0 ? PORTS[port] : undefined;
+    const atCentre = !!centre && Math.hypot(ship.x - centre.x, ship.y - centre.y) <= p.auctionCentreM;
+    if (port >= 0 && prize.auction === undefined && (atCentre || (prize.portSeconds ?? 0) >= p.auctionArriveSeconds)) {
+      // M4-12 (D100; b: your test 4 Dec: first sail to the centre circle): the prize is in port water: the bidding starts; the ship stops and waits (sim/bot.ts leaves it alone).
       prize.auction = 0;
       prize.auctionPort = port;
       prize.auctionHeadingRad = ship.headingRad;

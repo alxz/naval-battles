@@ -82,6 +82,7 @@ import { makeHudIcons } from './icons';
 import { Islands, loadIslandPictures } from './Islands';
 import { LandingMarkers } from './LandingMarkers';
 import { Auction } from './Auction';
+import { LifeboatView } from './LifeboatView';
 import { RangeRings } from './RangeRings';
 import { ScreenFit } from './ScreenFit';
 import { loadShipSheets, makeShipTextures, showShip, showSails } from './ShipArt';
@@ -154,6 +155,7 @@ export class SeaScene extends Phaser.Scene {
   private islands!: Islands;
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
+  private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
   private elevationDeg = 5; // what the keys ask for; sent as a command when it changes
   private rings!: RangeRings;
@@ -281,6 +283,7 @@ export class SeaScene extends Phaser.Scene {
     this.markers2 = new LandingMarkers(this);
     this.auction = new Auction(this);
     this.cannonballs = new Cannonballs(this);
+    this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -689,6 +692,7 @@ export class SeaScene extends Phaser.Scene {
     this.rings.labelsVisible = this.touch === null;
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
+    this.lifeboats.update(this.sim.world, s, seconds);
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -1217,6 +1221,11 @@ export class SeaScene extends Phaser.Scene {
         case 'captured': {
           const t = this.sim.world.ships.find((sh) => sh.id === e.shipId);
           if (t) this.sounds.play('hit_canvas', t.x, t.y, ear, halfWidthM, 0.8, -300);
+          break;
+        }
+        case 'rescued': {
+          const rescuer = this.sim.world.ships.find((x) => x.id === e.byShipId);
+          if (rescuer) this.lifeboats.pickup(rescuer.x, rescuer.y);
           break;
         }
         case 'auction':
