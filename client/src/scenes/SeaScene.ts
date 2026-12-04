@@ -15,6 +15,8 @@ import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
 import { onSea, PinchTracker } from '../view/pinch';
+import { DoubleTap, shipUnder, sideToward } from '../view/doubleTap';
+import { elevationForRange } from '../view/strips';
 import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { purseLine } from '../view/purse';
@@ -189,6 +191,8 @@ export class SeaScene extends Phaser.Scene {
   private enterKey!: Phaser.Input.Keyboard.Key;
   private boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
   private readonly pinch = new PinchTracker();
+  private readonly doubleTap = new DoubleTap(); // M4d-6
+  private knownIds = new Map<number, boolean>(); // M4d-6: which ships the player's ship sees (this frame)
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
@@ -354,6 +358,12 @@ export class SeaScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', () => this.pinch.end());
+    // M4d-6 (your idea 4 Dec): a double tap / double click on an enemy ship fires the side that points at it, at the right elevation.
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown()) return;
+      if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
+      if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
+    });
     this.roster = new Roster(this, isTouch);
     this.messages = new Messages(this, () => undefined);
     if (isTouch) {
@@ -738,6 +748,7 @@ export class SeaScene extends Phaser.Scene {
     // A wreck that has melted away is off the chart too.
     const gone = this.sim.world.ships.filter((sh, i) => sh.sunk && wreckGone(this.wreckAge[i] ?? 0, viewJson.wreck)).map((sh) => sh.id);
     const knownById = new Map(this.sim.world.ships.map((sh, i) => [sh.id, !!(known[i]?.shown || known[i]?.dot)]));
+    this.knownIds = knownById;
     updateSightings(
       this.chartState,
       this.sim.world.ships.filter((sh, i) => i !== this.focusIndex && !gone.includes(sh.id)),
@@ -1152,6 +1163,31 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** Touch: the ammunition button loads the next kind (round, chain, grape). */
+  /** M4d-6: the double tap at screen (x, y): the enemy ship under it, the gun side that points at it, the elevation that reaches it, fire. */
+  private fireAt(x: number, y: number): void {
+    const me = this.ship(PLAYER_ID);
+    const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
+    if (!me || !params || me.sunk || !this.started) return;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const cam = this.cameras.main;
+    const foes = this.sim.world.ships
+      .filter((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
+      .map((sh) => ({ id: sh.id, x: sh.x * s - cam.scrollX, y: sh.y * s - cam.scrollY }));
+    const id = shipUnder(x, y, foes);
+    const target = id === null ? undefined : this.ship(id);
+    if (!target) return;
+    const sides = (['port', 'starboard', 'bow', 'stern'] as const).filter((side) => gunsOn(params, side) > 0);
+    const side = sideToward(me.headingRad, Math.atan2(target.y - me.y, target.x - me.x), sides);
+    if (!side) return;
+    const distance = Math.hypot(target.x - me.x, target.y - me.y);
+    const reach = (deg: number): number => gunRange({ ...me, elevationDeg: deg }, params);
+    if (distance > reach(GUNS.maxElevationDeg)) return; // out of range: the tap does nothing
+    const deg = elevationForRange(reach, distance, GUNS.maxElevationDeg);
+    this.elevationDeg = deg;
+    this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: deg });
+    this.firePlayer(side);
+  }
+
   private firePlayer(side: Side): void {
     const me = this.ship(PLAYER_ID);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
