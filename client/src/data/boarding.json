@@ -70,7 +70,8 @@
     "auctionTurnSeconds": 5
   },
   "lifeboat": {
-    "share": 0.05,
+    "share": 0.25,
+    "maxMen": 12,
     "minMen": 2,
     "seconds": 120,
     "pickupM": 30,

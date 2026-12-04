@@ -10,7 +10,7 @@ import type { Lifeboat, LifeboatParams, ShipState, World } from './types';
 
 /** Men in the boat of a ship that sank with `crew` men aboard (0 = no boat). */
 export function boatMen(crew: number, p: LifeboatParams = LIFEBOAT): number {
-  const men = Math.floor(crew * p.share);
+  const men = Math.min(p.maxMen, Math.floor(crew * p.share));
   return men < p.minMen ? 0 : men;
 }
 

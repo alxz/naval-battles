@@ -10,6 +10,11 @@ export const DOUBLE_TAP_PX = 36;
 /** A ship counts as "under the finger" when its centre is this close (px). */
 export const TAP_SHIP_PX = 34;
 
+/** M4d-7: the elevation aims at this many times the distance (your tip 4 Dec: a shot a little far is more accurate). */
+export const AIM_OVERSHOOT = 1.08;
+/** M4d-7: on a phone the fire buttons show while a visible enemy is this close (m). */
+export const FIRE_BUTTONS_RANGE_M = 700;
+
 export class DoubleTap {
   private last: { t: number; x: number; y: number } | null = null;
 

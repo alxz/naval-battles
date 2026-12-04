@@ -15,7 +15,7 @@ import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
 import { onSea, PinchTracker } from '../view/pinch';
-import { DoubleTap, shipUnder, sideToward } from '../view/doubleTap';
+import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
@@ -192,6 +192,7 @@ export class SeaScene extends Phaser.Scene {
   private boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
+  private contactUntil = 0; // M4d-7: until when the fire buttons show (scene clock, ms)
   private knownIds = new Map<number, boolean>(); // M4d-6: which ships the player's ship sees (this frame)
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
@@ -700,6 +701,10 @@ export class SeaScene extends Phaser.Scene {
     this.wake.update(seconds, wakeShips, s);
     this.rings.visible = v.rangeRings;
     this.rings.labelsVisible = this.touch === null;
+    // M4d-7: the fire buttons come back while a visible enemy is within 700 m (and for 4 s after).
+    const nearFoe = this.sim.world.ships.some((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
+    if (nearFoe) this.contactUntil = this.time.now + 4000;
+    this.touch?.setFireShown(this.time.now < this.contactUntil);
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
@@ -1182,7 +1187,7 @@ export class SeaScene extends Phaser.Scene {
     const distance = Math.hypot(target.x - me.x, target.y - me.y);
     const reach = (deg: number): number => gunRange({ ...me, elevationDeg: deg }, params);
     if (distance > reach(GUNS.maxElevationDeg)) return; // out of range: the tap does nothing
-    const deg = elevationForRange(reach, distance, GUNS.maxElevationDeg);
+    const deg = elevationForRange(reach, Math.min(distance * AIM_OVERSHOOT, reach(GUNS.maxElevationDeg)), GUNS.maxElevationDeg); // a little far: more accurate (your tip 4 Dec)
     this.elevationDeg = deg;
     this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: deg });
     this.firePlayer(side);

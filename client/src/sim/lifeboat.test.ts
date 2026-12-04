@@ -16,8 +16,9 @@ function worldOf(ships: ShipState[]): World {
 
 describe('M4-5 lifeboats', () => {
   it('a boat takes a share of the crew; too few men, no boat', () => {
-    expect(boatMen(100)).toBe(Math.floor(100 * LIFEBOAT.share));
-    expect(boatMen(10)).toBe(0);
+    expect(boatMen(100)).toBe(LIFEBOAT.maxMen);
+    expect(boatMen(20)).toBe(Math.floor(20 * LIFEBOAT.share));
+    expect(boatMen(6)).toBe(0);
   });
   it('a ship takes the men, never above its full crew', () => {
     const s = shipOf(2, 'sloop', 0, 0, { crew: SHIP_CLASSES['sloop']!.crew - 3 });

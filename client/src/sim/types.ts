@@ -844,6 +844,7 @@ export interface Lifeboat {
 }
 
 export interface LifeboatParams {
+  maxMen: number; // M4-11c: at most this many men in one boat
   share: number; // part of the crew that gets away
   minMen: number; // fewer than this: no boat
   seconds: number; // a boat nobody takes vanishes after this

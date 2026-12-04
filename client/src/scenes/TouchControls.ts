@@ -38,6 +38,9 @@ export class TouchControls {
   private topDy = -999; // M4d-2: the top buttons slide with the panel (view/topPanel.ts); hidden at first
   private topVisible = false;
   private shipButtonsOn = true;
+  private fireShown = false; // M4d-7: the fire buttons are only on the screen in contact with an enemy
+  private hasStern = false;
+  private fireKey = '';
   private lastSize = { w: 520, h: 240 };
 
   constructor(
@@ -77,6 +80,8 @@ export class TouchControls {
       if (on) b.box.setInteractive();
       else b.box.disableInteractive();
     }
+    this.fireKey = '';
+    this.applyFire();
     this.slideTop(this.topDy, this.topVisible);
     if (!on) {
       this.left = this.right = this.raise = this.lower = this.sailsMoreHeld = this.sailsLessHeld = false;
@@ -120,13 +125,8 @@ export class TouchControls {
    * the button is dark and counts the seconds down.
    */
   setReload(portSeconds: number, starboardSeconds: number, bowSeconds = 0, sternSeconds = 0, hasStern = false): void {
-    const sternButton = this.buttons.find((x) => x.name === 'fireStern');
-    if (sternButton) {
-      sternButton.box.setVisible(hasStern);
-      sternButton.label.setVisible(hasStern);
-      if (hasStern) sternButton.box.setInteractive();
-      else sternButton.box.disableInteractive();
-    }
+    this.hasStern = hasStern;
+    this.applyFire();
     for (const [name, letter, left] of [
       ['firePort', 'L', portSeconds],
       ['fireBow', 'B', bowSeconds],
@@ -142,6 +142,26 @@ export class TouchControls {
       b.box.setStrokeStyle(1, ready ? 0xffe066 : 0xffffff, ready ? 0.9 : 0.35);
       if (!ready) b.box.setFillStyle(0x000000, 0.3);
       else if (b.box.fillColor === 0x000000) b.box.setFillStyle(0xffffff, 0.22);
+    }
+  }
+
+  /** M4d-7 (your idea 4 Dec): show the fire buttons only in contact with an enemy (a double tap fires too); then fainter than the others. */
+  setFireShown(on: boolean): void {
+    this.fireShown = on;
+    this.applyFire();
+  }
+
+  private applyFire(): void {
+    const key = `${this.shipButtonsOn}|${this.fireShown}|${this.hasStern}`;
+    if (key === this.fireKey) return;
+    this.fireKey = key;
+    for (const b of this.buttons) {
+      if (b.name !== 'firePort' && b.name !== 'fireBow' && b.name !== 'fireStern' && b.name !== 'fireStarboard') continue;
+      const on = this.shipButtonsOn && this.fireShown && (b.name !== 'fireStern' || this.hasStern);
+      b.box.setVisible(on).setAlpha(0.6);
+      b.label.setVisible(on);
+      if (on) b.box.setInteractive();
+      else b.box.disableInteractive();
     }
   }
 
