@@ -4,7 +4,7 @@ import { newBot, thinkBot } from './bot';
 import { applyCommand } from './commands';
 import { canBoard } from './boarding';
 import { PRIZE, SHIP_CLASSES } from './data';
-import { applyPrizeChoice, notePrizeHits, prizeChoiceFor, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
+import { applyPrizeChoice, auctionHeading, notePrizeHits, prizeChoiceFor, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
 import { PORTS } from './port';
 import type { ShipState, World } from './types';
 
@@ -27,6 +27,11 @@ function world2(a: string, b: string): World {
   w.ships[1]!.nation = 'spain';
   w.bots.push(newBot(1, 2, w), newBot(2, 1, w));
   return w;
+}
+
+/** M4-12: a prize in port water is first auctioned: run the whole bidding. */
+function sell(w: World): void {
+  for (let i = 0; i < PRIZE.auctionSeconds + 2; i++) stepPrizes(w, 1);
 }
 
 describe('M4-3 prizes', () => {
@@ -67,7 +72,7 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(w, sloop, fluyt, 'prize');
     fluyt.x = PORTS[0]!.x;
     fluyt.y = PORTS[0]!.y;
-    stepPrizes(w, 1);
+    sell(w);
     expect(sloop.gold).toBe(prizeValue('fluyt'));
     expect(fluyt.prizeOf).toBeUndefined();
     expect(w.events.some((e) => e.type === 'prizeSold' && e.shipId === 2)).toBe(true);
@@ -97,7 +102,7 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(w, sloop, fluyt, 'prize');
     fluyt.x = PORTS[0]!.x;
     fluyt.y = PORTS[0]!.y;
-    stepPrizes(w, 1);
+    sell(w);
     expect(fluyt.nation).toBe(PORTS[0]!.owner ?? 'netherlands');
     expect(fluyt.team).toBe(1);
     expect(fluyt.crew).toBe(SHIP_CLASSES['fluyt']!.crew);
@@ -109,7 +114,7 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(a, a.ships[0]!, a.ships[1]!, 'prize');
     a.ships[1]!.x = PORTS[0]!.x;
     a.ships[1]!.y = PORTS[0]!.y;
-    stepPrizes(a, 1);
+    sell(a);
     expect(a.ships[1]!.nation).toBe('pirates');
   });
   it('M4-7: a sold prize shows the port flag everywhere: contacts forget the pirate flag, no black sails', () => {
@@ -120,7 +125,7 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(w, sloop, fluyt, 'prize');
     fluyt.x = PORTS[0]!.x;
     fluyt.y = PORTS[0]!.y;
-    stepPrizes(w, 1);
+    sell(w);
     expect(w.bots.find((b) => b.shipId === 2)!.renegade).toBeUndefined();
     expect(w.sight[0]!.contacts[0]!.nation).toBe(fluyt.nation);
     expect(fluyt.nation).not.toBe('pirates');
@@ -166,5 +171,33 @@ describe('M4-3 prizes', () => {
     applyPrizeChoice(w, w.ships[0]!, w.ships[1]!, 'take');
     expect(w.ships[0]!.gold).toBe(10 + prizeValue('sloop'));
     expect(w.events.some((e) => e.type === 'oldShipSold' && e.gold === prizeValue('sloop'))).toBe(true);
+  });
+});
+
+describe('M4-12 the auction', () => {
+  it('the bidding starts once in port water, the ship waits, the sale comes after auctionSeconds', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    sloop.gold = 0;
+    applyPrizeChoice(w, sloop, fluyt, 'prize');
+    fluyt.x = PORTS[0]!.x;
+    fluyt.y = PORTS[0]!.y;
+    stepPrizes(w, 1);
+    stepPrizes(w, 1);
+    expect(w.events.filter((e) => e.type === 'auction')).toHaveLength(1);
+    expect(w.events.some((e) => e.type === 'prizeSold')).toBe(false);
+    expect(sloop.gold).toBe(0);
+    expect(fluyt.sailLevel).toBe(0);
+    for (let i = 0; i < PRIZE.auctionSeconds; i++) stepPrizes(w, 1);
+    expect(w.events.some((e) => e.type === 'prizeSold')).toBe(true);
+    expect(sloop.gold).toBe(prizeValue('fluyt'));
+  });
+  it('the ship rests, turns clockwise three times and back, then rests', () => {
+    const base = 1;
+    expect(auctionHeading(base, 0)).toBeCloseTo(base);
+    expect(auctionHeading(base, PRIZE.auctionSettleSeconds + PRIZE.auctionTurnSeconds)).toBeCloseTo(base + 2 * Math.PI * PRIZE.auctionTurns);
+    expect(auctionHeading(base, PRIZE.auctionSettleSeconds + 2 * PRIZE.auctionTurnSeconds)).toBeCloseTo(base);
+    expect(auctionHeading(base, 100)).toBeCloseTo(base);
+    expect(auctionHeading(base, PRIZE.auctionSettleSeconds + 1)).toBeGreaterThan(base); // clockwise = growing heading
   });
 });

@@ -81,6 +81,7 @@ import { Hud, debugLines } from './Hud';
 import { makeHudIcons } from './icons';
 import { Islands, loadIslandPictures } from './Islands';
 import { LandingMarkers } from './LandingMarkers';
+import { Auction } from './Auction';
 import { RangeRings } from './RangeRings';
 import { ScreenFit } from './ScreenFit';
 import { loadShipSheets, makeShipTextures, showShip, showSails } from './ShipArt';
@@ -153,6 +154,7 @@ export class SeaScene extends Phaser.Scene {
   private islands!: Islands;
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
+  private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
   private elevationDeg = 5; // what the keys ask for; sent as a command when it changes
   private rings!: RangeRings;
   private markers!: EdgeMarkers;
@@ -277,6 +279,7 @@ export class SeaScene extends Phaser.Scene {
     this.xmas = new Christmas(this);
     this.rings = new RangeRings(this);
     this.markers2 = new LandingMarkers(this);
+    this.auction = new Auction(this);
     this.cannonballs = new Cannonballs(this);
     this.markers = new EdgeMarkers(this);
 
@@ -685,6 +688,7 @@ export class SeaScene extends Phaser.Scene {
     this.rings.visible = v.rangeRings;
     this.rings.labelsVisible = this.touch === null;
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
+    this.auction.update(this.sim.world, s, seconds);
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -1213,6 +1217,18 @@ export class SeaScene extends Phaser.Scene {
         case 'captured': {
           const t = this.sim.world.ships.find((sh) => sh.id === e.shipId);
           if (t) this.sounds.play('hit_canvas', t.x, t.y, ear, halfWidthM, 0.8, -300);
+          break;
+        }
+        case 'auction':
+          // Three short rings of the bell (the player hears them only near the port).
+          for (let i = 0; i < 3; i++) this.time.delayedCall(i * 700, () => this.sounds.play('bell', e.x, e.y, ear, halfWidthM, 0.8, 0));
+          break;
+        case 'prizeSold': {
+          const sold = this.sim.world.ships.find((x) => x.id === e.shipId);
+          if (sold) {
+            this.auction.burst(sold.x, sold.y);
+            this.sounds.play('bell', sold.x, sold.y, ear, halfWidthM, 1, 300);
+          }
           break;
         }
         case 'sunk':

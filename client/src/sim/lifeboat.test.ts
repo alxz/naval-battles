@@ -55,3 +55,20 @@ describe('M4-5 lifeboats', () => {
     expect(v.lifeboats ?? []).toEqual([]);
   });
 });
+
+describe('M4-11 boats to rescue', () => {
+  it('the nearest boat in sight with room aboard; none when the crew is full, far away or its own', async () => {
+    const { boatToRescue } = await import('./lifeboat');
+    const ship = shipOf(2, 'sloop', 0, 0, { crew: SHIP_CLASSES['sloop']!.crew - 4 });
+    const w = worldOf([ship]);
+    w.lifeboats = [
+      { fromId: 5, x: 500, y: 0, men: 3, seconds: 0 },
+      { fromId: 6, x: 200, y: 0, men: 3, seconds: 0 },
+      { fromId: 2, x: 50, y: 0, men: 3, seconds: 0 },
+    ];
+    expect(boatToRescue(w, ship, 700)?.fromId).toBe(6);
+    expect(boatToRescue(w, ship, 100)).toBeNull();
+    const full = shipOf(3, 'sloop', 0, 0, { crew: SHIP_CLASSES['sloop']!.crew });
+    expect(boatToRescue(w, full, 700)).toBeNull();
+  });
+});

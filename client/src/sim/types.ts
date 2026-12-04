@@ -107,6 +107,7 @@ export type SimEvent =
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
+  | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
   | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
   | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number } // how it sailed the moment before it sank (for the log)
@@ -212,7 +213,7 @@ export interface ShipState {
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
-  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
+  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
   abandoned?: boolean; // M4-4: the hull the player left when he took a prize as his new ship (it goes down empty)
 }
 
@@ -603,6 +604,9 @@ export interface BotParams {
   traderArriveM: number; // a stop of the trade run is reached this close
   searchArriveM: number; // M4b (D69): this close to an enemy's last known place with nobody in view, the search is over
   traderCruiseSails: number; // sails set on the trade run
+  rescueSeekM: number; // M4-11: a ship on cruise that sees a lifeboat this close (m) and has room for its men sails to it
+  rescueEnemyM: number; // M4-11: a ship with an enemy farther than this (m) still picks up a boat in sight
+  rescueSlowM: number; // M4-11: within this distance (m) it eases the sails so the boat can come alongside
   warshipCruiseSails: number; // M3b 3k: sails a warship sets on patrol (no enemy in view)
   targetFringeM: number; // M3b 3l: a ship this close outside a port's safe water is not picked as a new target (0 = off)
   escapeSeconds: number; // M3b 3o: how long a fleeing ship stuck in a pocket heads for open water first (0 = off)
@@ -821,6 +825,10 @@ export interface PrizeParams {
   ownHitsSeconds: number;
   ownHitPenalty: number; // ... each further hit cuts the sale price by this share
   salvageGoldShare: number; // M4-7: sinking a beaten enemy still brings this share of its value (ship, or cargo gold) ...
+  auctionSeconds: number; // M4-12 (D100): the bidding at the port lasts this long before the prize is sold ...
+  auctionSettleSeconds: number; // ... the ship first rests this long, then turns
+  auctionTurns: number; // ... turns clockwise this many times, then the same number back
+  auctionTurnSeconds: number; // ... each direction takes this long
   salvageCrewShare: number; // ... and this share of its crew joins the winner (at least one man)
 }
 

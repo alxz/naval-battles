@@ -215,6 +215,17 @@ export function prizeSaleGold(prize: { valueGold: number; shelled?: number }, p:
   return Math.round(prize.valueGold * Math.max(0, 1 - (prize.shelled ?? 0) * p.ownHitPenalty));
 }
 
+/**
+ * M4-12 (D100, your idea 4 Dec): the heading of the ship on the block `t` seconds into the bidding: at rest `auctionSettleSeconds`,
+ * then `auctionTurns` full turns clockwise, then the same number back, then at rest again.
+ */
+export function auctionHeading(baseRad: number, t: number, p: PrizeParams = PRIZE): number {
+  const k = Math.max(0, t - p.auctionSettleSeconds);
+  const out = Math.min(k, p.auctionTurnSeconds) / p.auctionTurnSeconds; // 0..1 clockwise
+  const back = Math.min(Math.max(0, k - p.auctionTurnSeconds), p.auctionTurnSeconds) / p.auctionTurnSeconds; // 0..1 back
+  return baseRad + 2 * Math.PI * p.auctionTurns * (out - back);
+}
+
 /** Every step: prize voyages. */
 export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): void {
   const asked = world.prizeWindow;
@@ -229,13 +240,26 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
     if (!prize || ship.sunk) continue;
     prize.seconds += dt;
     const port = safePortIndex(ship.x, ship.y);
-    if (port >= 0) {
+    if (port >= 0 && prize.auction === undefined) {
+      // M4-12 (D100): the prize is in port water: the bidding starts; the ship stops and waits (sim/bot.ts leaves it alone).
+      prize.auction = 0;
+      prize.auctionPort = port;
+      prize.auctionHeadingRad = ship.headingRad;
+      world.events.push({ type: 'auction', shipId: ship.id, byShipId: prize.captorId, x: ship.x, y: ship.y, port });
+    }
+    if (prize.auction !== undefined) {
+      prize.auction += dt;
+      ship.sailLevel = 0;
+      ship.rudder = 0;
+      ship.headingRad = auctionHeading(prize.auctionHeadingRad ?? ship.headingRad, prize.auction, p);
+      if (prize.auction < p.auctionSeconds) continue;
+      const soldIn = prize.auctionPort ?? port;
       const captor = world.ships.find((s) => s.id === prize.captorId);
       const gold = prizeSaleGold(prize, p);
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
-      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port });
+      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn });
       delete ship.prizeOf;
-      if (!world.arena) renewSold(world, ship, port); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
+      if (!world.arena) renewSold(world, ship, soldIn); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {
       world.events.push({ type: 'prizeLost', shipId: ship.id, byShipId: prize.captorId, reason: 'time' });
       delete ship.prizeOf;

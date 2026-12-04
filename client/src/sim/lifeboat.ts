@@ -52,3 +52,21 @@ export function stepLifeboats(world: World, dt: number, p: LifeboatParams = LIFE
   }
   world.lifeboats = keep;
 }
+
+/**
+ * M4-11 (your question 4 Dec: do the bots save the boats? They did not: 5 boats, 0 men taken in 90 min).
+ * The nearest boat a ship on cruise could take men from: within `seekM` (what a look-out sees from the deck), men that fit aboard.
+ */
+export function boatToRescue(world: World, ship: ShipState, seekM: number): Lifeboat | null {
+  let best: Lifeboat | null = null;
+  let bestD = seekM;
+  for (const boat of world.lifeboats ?? []) {
+    if (boat.fromId === ship.id || menTaken(boat.men, ship) <= 0) continue;
+    const d = Math.hypot(boat.x - ship.x, boat.y - ship.y);
+    if (d < bestD) {
+      best = boat;
+      bestD = d;
+    }
+  }
+  return best;
+}

@@ -61,7 +61,11 @@
     "ownHitsSeconds": 10,
     "ownHitPenalty": 0.1,
     "salvageGoldShare": 0.05,
-    "salvageCrewShare": 0.01
+    "salvageCrewShare": 0.01,
+    "auctionSeconds": 10,
+    "auctionSettleSeconds": 1,
+    "auctionTurns": 3,
+    "auctionTurnSeconds": 3
   },
   "lifeboat": {
     "share": 0.05,

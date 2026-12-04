@@ -13,6 +13,7 @@
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
+import { boatToRescue } from './lifeboat';
 import { crewOf, crewShare, gunsManned, sailShare } from './condition';
 import { havenAccess, isPirate } from './nation';
 import { courageOf, odds, tradeStopSets } from './morale';
@@ -775,6 +776,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (ship.struck) return []; // M4-1 (D92): struck: it drifts with its sails down and waits (sim/surrender.ts)
   if (boardingOf(world, ship.id)) return []; // M4-2 (D93): locked in a boarding: the crews fight, the ship drifts
   // M4-3 (D94): a prize under a prize crew sails for the nearest port it may use, and fights nobody.
+  if (ship.prizeOf?.auction !== undefined) return []; // M4-12 (D100): on the block: it waits for the sale
   if (ship.prizeOf) {
     const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p, isPirate(ship) || canUseHaven(ship, p)));
     if (port) return sailToPort(world, bot, ship, params, islands, port, p);
@@ -873,6 +875,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const distance = Math.hypot(dx, dy);
   const bearing = Math.atan2(dy, dx);
   const hullShare = ship.hull / params.hullPoints;
+  // M4-11: the fight is over or far away (the enemy is beyond rescueEnemyM) and a boat of survivors is in sight: the winner picks them up first.
+  if (distance > p.rescueEnemyM && !ship.offender && hullShare >= 0.5 && boatToRescue(world, ship, p.rescueSeekM)) return cruise(world, bot, ship, params, islands, p);
   const ports = portsOf(islands);
   const nearest = nearestPort(ship.x, ship.y, ports); // any port (to keep clear of it while waiting)
   const port = nearestPort(ship.x, ship.y, portsForBot(bot, ports, params, p, canUseHaven(ship, p))); // a port this ship can use for repairs
@@ -1257,6 +1261,11 @@ export function bystanderNear(world: World, shooterId: number, enemyId: number, 
  * island), like a trader, so that ships meet and find each other, instead of lying still. (First version: no better
  * search; patrol routes and renegades come later in M4b.)
  */
+/** In a port's harbour waters (a boat there is not chased). */
+function towedNow(ship: ShipState, islands: readonly Island[]): boolean {
+  return inHarbour(ship.x, ship.y, portsCached(islands));
+}
+
 function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): Command[] {
   bot.mode = 'trade';
   bot.side = null;
@@ -1273,6 +1282,14 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
     goal = headingVia(bot, ship, islands, portExit(nearest.port, ship, 150), p);
     if (bot.route) routed = true;
   }
+  // M4-11: a boat of survivors in sight and room for them aboard: sail to it, slowly at the end (the boat is taken at 30 m and 6 m/s).
+  const boat = ship.offender ? null : boatToRescue(world, ship, p.rescueSeekM);
+  let rescueSlow = false;
+  if (boat && !towedNow(ship, islands)) {
+    goal = Math.atan2(boat.y - ship.y, boat.x - ship.x);
+    routed = false;
+    rescueSlow = Math.hypot(boat.x - ship.x, boat.y - ship.y) < p.rescueSlowM;
+  }
   if (!routed) delete bot.route;
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
   let steer = towed ? goal : steerWithTacks(goal, params, world.wind, bot, p);
@@ -1283,6 +1300,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   }
   // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
   let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
+  if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
   const touched = contactWith(world, ship.id);

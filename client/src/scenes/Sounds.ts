@@ -5,7 +5,7 @@ import { assetUrl } from '../assets';
 /** The same sound is not started again within this many milliseconds. */
 const SAME_SOUND_GAP_MS = 30;
 
-export const SOUND_KEYS = ['cannon', 'splash', 'hit_wood', 'hit_canvas', 'sink'] as const;
+export const SOUND_KEYS = ['cannon', 'splash', 'hit_wood', 'hit_canvas', 'sink', 'bell'] as const;
 export type SoundKey = (typeof SOUND_KEYS)[number];
 
 /** Half the loudness at this distance from the listener (metres). */
