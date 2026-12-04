@@ -16,3 +16,4 @@ To be folded into `naval-game-plan-v0.7-en.md` later; until then this file is th
 
 ## Decisions
 - D92-D95 confirmed 2 Dec. D96 (boarding parties) parked. D97 (Solo sides Pirate / Renegade / Navy) and the M4c roadmap wait for your yes or no (`docs/solo-roadmap-en.md`).
+- M4-10 (4 Dec): strikes in a boarding only when losing; bold pirates at 0.9 x; 19 of 139 boardings repelled on three 90 min seeds. Decisions 4 Dec: M4c yes (sides first), "slaves" -> "captives", port rule unchanged. D98 proposed (`ui-proposal-mobile-messages-en.md`).

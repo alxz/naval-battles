@@ -100,3 +100,31 @@ describe('boarding win toast (M4-7)', () => {
     expect(boardingToast({ type: 'captured', shipId: 2, byShipId: 3, rounds: 3, lostAttackers: 5, lostDefenders: 14, gold: 0, cargoT: 0, joined: 0 }, 1)).toBeNull();
   });
 });
+
+import { flagWave } from './boardingUi';
+describe('flagWave (M4-10)', () => {
+  it('the pole column stays put, the free end moves; the shade is a grey tint', () => {
+    for (const t of [0, 0.3, 1.7]) expect(flagWave(0, t).dy).toBe(0);
+    const ends = [0, 0.1, 0.2, 0.3, 0.4, 0.5].map((t) => flagWave(13, t).dy);
+    expect(Math.max(...ends) - Math.min(...ends)).toBeGreaterThan(0.5);
+    const s = flagWave(7, 0.2).shade;
+    expect(s & 0xff).toBe((s >> 8) & 0xff);
+    expect(s & 0xff).toBeGreaterThan(150);
+  });
+});
+
+import { wrapWords } from './boardingUi';
+describe('wrapWords (M4-10)', () => {
+  it('wraps at spaces', () => {
+    expect(wrapWords('YOU LOST 35 MEN, THEY LOST 34. TRY AGAIN IN 30 S', 26)).toEqual(['YOU LOST 35 MEN, THEY LOST', '34. TRY AGAIN IN 30 S']);
+    expect(wrapWords('SHORT', 26)).toEqual(['SHORT']);
+  });
+});
+
+describe('rescue and prize sold toasts (M4-10)', () => {
+  it('only for your own ship', () => {
+    expect(boardingToast({ type: 'rescued', shipId: 5, byShipId: 1, men: 3 }, 1)?.title).toBe('MEN RESCUED!');
+    expect(boardingToast({ type: 'rescued', shipId: 5, byShipId: 2, men: 3 }, 1)).toBeNull();
+    expect(boardingToast({ type: 'prizeSold', shipId: 5, byShipId: 1, gold: 600, port: 0 }, 1)?.line).toContain('+600 GOLD');
+  });
+});

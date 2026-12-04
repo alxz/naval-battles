@@ -17,7 +17,9 @@
     "rehoistSeconds": 90,
     "rehoistRangeM": 500,
     "classFactor": {
-      "caravel": 0.35
+      "caravel": 0.35,
+      "brigantine": 0.7,
+      "frigate": 0.7
     }
   },
   "boarding": {
@@ -44,8 +46,9 @@
     "botTraderRangeM": 320,
     "botTraderHullShare": 0.6,
     "struckRangeM": 2500,
-    "botBoldRatio": 1.2,
-    "botBoldShare": 0.5
+    "botBoldRatio": 0.9,
+    "botBoldShare": 0.5,
+    "boardStrikeRatio": 1.0
   },
   "prize": {
     "crewShare": 1.0,

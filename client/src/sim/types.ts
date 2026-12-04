@@ -799,6 +799,7 @@ export interface BoardingParams {
   botRangeM: number; // ... within this range
   botTraderRangeM: number; // M4-6: a pirate boards a TRADER (fleeing or not) this close, if it is hurt or outnumbered ...
   botTraderHullShare: number;
+  boardStrikeRatio: number; // M4-10: a defender may strike in a boarding round only when its men x this are fewer than the boarders
   botBoldRatio: number; // M4-9: a pirate whose crew is this many times the target's boards even a sound target ...
   botBoldShare: number; // ... if its pair hash falls in this share of pairs (some pirates are bold), so some boardings are repelled // ... its hull share below this (it is already half beaten: take it, do not sink it)
   struckRangeM: number; // any hunter goes to take a struck enemy within this range

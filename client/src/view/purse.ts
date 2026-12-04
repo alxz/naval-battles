@@ -7,8 +7,8 @@ export function shipWorth(ship: ShipState): number {
   return prizeValue(ship.shipClass);
 }
 
-/** "GOLD 1250   SHIP ~240" (a computer) or "G 1250" (a phone). */
+/** "GOLD 1250   SHIP ~240" (a computer) or "G 1250 SHIP~240" (a phone, M4-10: the price too). */
 export function purseLine(ship: ShipState, short: boolean): string {
   const gold = Math.round(ship.gold ?? 0);
-  return short ? `G ${gold}` : `GOLD ${gold}   SHIP ~${shipWorth(ship)}`;
+  return short ? `G ${gold} SHIP~${shipWorth(ship)}` : `GOLD ${gold}   SHIP ~${shipWorth(ship)}`;
 }

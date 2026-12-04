@@ -141,7 +141,10 @@ function fightRound(world: World, b: Boarding, att: ShipState, def: ShipState, p
   def.crew = crewOf(def) - roundLoss(powA, crewOf(def), p);
   const lostA = b.startAttackers - crewOf(att);
   const lostD = b.startDefenders - crewOf(def);
-  if (crewOf(def) <= 0 || checkSurrender(world, def, att.id, 'boarded')) {
+  // M4-10 (arena 4 Dec: 101 boardings, 0 repelled: a defender struck in the first rounds even while it had more men):
+  // a defender strikes in a round only when it has fewer men than the boarders (times boardStrikeRatio).
+  const losing = crewOf(def) * p.boardStrikeRatio < crewOf(att);
+  if (crewOf(def) <= 0 || (losing && checkSurrender(world, def, att.id, 'boarded'))) {
     endBoarding(world, b);
     capture(world, att, def, b.round, lostA, lostD, p);
     return;

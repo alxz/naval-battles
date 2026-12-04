@@ -410,7 +410,7 @@ export class Hud {
     this.debugText.setVisible(d.debug).setText(d.debug ? d.debugLines.join('\n') : '');
     // In the arena the bot table fills the top left: the help goes to its right (M3 step 7f).
     if (d.debug) this.debugText.setPosition(this.debugBeside ? this.debugBeside.x : this.layoutNow.debugX, this.debugBeside ? this.debugBeside.y : this.layoutNow.debugY);
-    this.hint.setVisible(!d.debug && !this.touch && !l.narrow).setText('M map   N route   V spyglass   H help');
+    this.hint.setVisible(!d.debug && !this.touch && !l.narrow).setText('M map (click: route)   V spyglass   H help');
     if (d.debug) {
       const b = this.debugText.getBounds();
       this.gfx.debug.fillStyle(0x000000, DEBUG_PLATE_ALPHA); // M3 step 7c: lighter, the sea shows through
@@ -591,7 +591,7 @@ export function debugLines(info: {
     '1 2 3 ammo   + / - guns up / down',
     'G board (close, slow)  window: 1-4',
     'Shift + / - or wheel: zoom',
-    'O sound  M map  Y speeds  N route  ESC',
+    'O sound  M map + route  Y speeds  ESC',
     '',
     `heading ${deg(bearing)} ${compassPoint(bearing)}   sails ${Math.round(info.ship.sailLevel * 100)}%`,
     `speed ${info.ship.speed.toFixed(1)} m/s`,

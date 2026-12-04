@@ -4,6 +4,7 @@ import { BOARDING, PRIZE, SHIP_CLASSES } from '../sim/data';
 import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
 import { crewOf } from '../sim/condition';
+import { PORTS } from '../sim/port';
 import { prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
 
@@ -165,6 +166,13 @@ export interface ShipToast {
 
 /** The message for a boarding event that concerns `meId` (null for the others; a capture has its own window / banner). */
 export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
+  // M4-10 (your wish 4 Dec): men picked up from a boat, and a prize sold, also get a message.
+  if (e.type === 'rescued' && e.byShipId === meId) {
+    return { title: 'MEN RESCUED!', line: `${e.men} SURVIVORS FROM A BOAT JOIN YOUR CREW`, good: true };
+  }
+  if (e.type === 'prizeSold' && e.byShipId === meId) {
+    return { title: 'PRIZE SOLD!', line: `+${e.gold} GOLD${PORTS[e.port] ? ` IN ${PORTS[e.port]!.name.toUpperCase()}` : ''}`, good: true };
+  }
   if (e.type === 'repelled' && e.shipId === meId) {
     return { title: 'BOARDING REPELLED!', line: `YOU LOST ${e.lostAttackers} MEN, THEY LOST ${e.lostDefenders}. TRY AGAIN IN ${BOARDING.cooldownSeconds} S`, good: false };
   }
@@ -178,4 +186,32 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
     return { title: 'BOARDED!', line: `${e.attackers} MEN AGAINST YOUR ${e.defenders}`, good: false };
   }
   return null;
+}
+
+/**
+ * M4-10 (your wish 4 Dec: flags that wave): column `c` (0 at the pole .. 13) of a 14 px flag at time `t` seconds:
+ * how far it moves up or down (in flag pixels, none at the pole) and its shade as a tint (light on the crests, darker in the troughs).
+ */
+export function flagWave(c: number, t: number): { dy: number; shade: number } {
+  const phase = t * 5 - c * 0.6;
+  const dy = Math.sin(phase) * 0.9 * (c / 13);
+  const light = 0.84 + 0.16 * Math.cos(phase) * Math.min(1, c / 4 + 0.25);
+  const v = Math.max(0, Math.min(255, Math.round(255 * light)));
+  return { dy, shade: (v << 16) | (v << 8) | v };
+}
+
+/** M4-10: split a line into lines of at most `max` characters at spaces (a word longer than that stays whole). */
+export function wrapWords(line: string, max: number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const word of line.split(' ')) {
+    if (cur === '') cur = word;
+    else if (cur.length + 1 + word.length <= max) cur += ` ${word}`;
+    else {
+      out.push(cur);
+      cur = word;
+    }
+  }
+  if (cur !== '') out.push(cur);
+  return out;
 }

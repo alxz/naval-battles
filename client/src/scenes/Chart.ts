@@ -352,7 +352,7 @@ export class Chart {
     this.scaleText.setPosition(Math.round(barX + km + 4), barY - 5).setVisible(true);
     const verb = this.touch ? 'tap' : 'click';
     const closeHow = !routeAllowed ? 'tap to close' : 'hold: route';
-    const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  N: done`) : this.touch ? closeHow : !routeAllowed ? 'C or click: close' : 'click: route point  M or C: close';
+    const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  M: done`) : this.touch ? closeHow : !routeAllowed ? 'M or click: close' : 'click: route point  M: close';
     if (this.foot.text !== howTo) this.foot.setText(howTo);
     this.foot.setVisible(true);
     this.foot.setPosition(paper.x + paper.w - 8 - this.foot.width, paper.y + paper.h - (this.touch ? 11 : 14));

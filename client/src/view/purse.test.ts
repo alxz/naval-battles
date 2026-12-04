@@ -9,7 +9,7 @@ describe('purse line (M4-7)', () => {
   it('shows gold and the price your ship would fetch (half its value)', () => {
     expect(shipWorth(ship)).toBe(Math.round((SHIP_CLASSES['sloop']!.valueGold ?? 0) * 0.5));
     expect(purseLine(ship, false)).toBe(`GOLD 1250   SHIP ~${shipWorth(ship)}`);
-    expect(purseLine(ship, true)).toBe('G 1250');
-    expect(purseLine({ ...ship, gold: undefined } as ShipState, true)).toBe('G 0');
+    expect(purseLine(ship, true)).toBe(`G 1250 SHIP~${shipWorth(ship)}`);
+    expect(purseLine({ ...ship, gold: undefined } as ShipState, true)).toBe(`G 0 SHIP~${shipWorth(ship)}`);
   });
 });

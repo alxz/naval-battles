@@ -65,3 +65,59 @@ export function fitRows<T extends { shipId: number }>(sorted: readonly T[], focu
   const mine = sorted.find((r) => r.shipId === focusId);
   return mine ? [...sorted.slice(0, n - 1), mine] : best;
 }
+
+/** M4-10: the columns of the results table (header, alignment) and a short legend for the header letters. */
+export const RESULT_COLUMNS: readonly { key: string; head: string; right: boolean }[] = [
+  { key: 'place', head: 'PL', right: false },
+  { key: 'ship', head: 'SHIP', right: false },
+  { key: 'class', head: 'CLASS', right: false },
+  { key: 'wins', head: 'W', right: true },
+  { key: 'escapes', head: 'E', right: true },
+  { key: 'losses', head: 'L', right: true },
+  { key: 'captures', head: 'C', right: true },
+  { key: 'prizes', head: 'P', right: true },
+  { key: 'gold', head: 'GOLD', right: true },
+  { key: 'hits', head: 'HIT', right: true },
+];
+export const RESULT_LEGEND = 'W won  E escaped  L lost  C taken  P prizes sold  HIT balls on hull';
+
+/** One cell of a row. */
+export function resultCell(r: ResultRow, key: string): string {
+  switch (key) {
+    case 'place':
+      return r.roman;
+    case 'ship':
+      return `#${r.number} ${r.name}`;
+    case 'class':
+      return r.shipClass;
+    case 'wins':
+      return String(r.wins);
+    case 'escapes':
+      return String(r.escapes);
+    case 'losses':
+      return String(r.losses);
+    case 'captures':
+      return String(r.captures);
+    case 'prizes':
+      return String(r.prizesSold);
+    case 'gold':
+      return String(Math.round(r.gold));
+    case 'hits':
+      return `${Math.round(r.hitsPerBall * 100)}%`;
+    default:
+      return '';
+  }
+}
+
+/** The first row shown, kept inside the list (a scroll never runs past the last row). */
+export function clampScroll(offset: number, total: number, visible: number): number {
+  return Math.max(0, Math.min(Math.round(offset), Math.max(0, total - visible)));
+}
+
+/** The scroll bar thumb: its top and height inside a track of `trackH` pixels. */
+export function scrollThumb(offset: number, total: number, visible: number, trackH: number): { top: number; h: number } {
+  if (total <= visible || total === 0) return { top: 0, h: trackH };
+  const h = Math.max(8, Math.round((trackH * visible) / total));
+  const top = Math.round(((trackH - h) * offset) / (total - visible));
+  return { top, h };
+}

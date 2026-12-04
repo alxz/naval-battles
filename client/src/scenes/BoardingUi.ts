@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
+import { flagWave, wrapWords } from '../view/boardingUi';
 import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
+import { isCompact, touchButtonRects } from '../view/hudLayout';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
 
@@ -11,6 +13,9 @@ import type { TextKind } from './text';
  *   - the plunder window: TAKE THE SHIP / SEND AS PRIZE / SINK IT / LET IT GO (keys 1..4, or tap).
  * The scene decides what to show (view/boardingUi.ts) and what the buttons do. Plates are drawn only when something changes.
  */
+const FLAG_W = 14; // the flag pictures are 14 x 10
+const FLAG_H = 10;
+
 export class BoardingUi {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly hintText: Phaser.GameObjects.Text;
@@ -22,8 +27,8 @@ export class BoardingUi {
   private readonly notes: Phaser.GameObjects.Text[] = [];
   private readonly hits: Phaser.GameObjects.Zone[] = [];
   private readonly top: Phaser.GameObjects.Graphics; // crosses over the loser's flag (above the flag pictures)
-  private readonly flagWin: Phaser.GameObjects.Image;
-  private readonly flagLose: Phaser.GameObjects.Image;
+  private readonly cloth: Phaser.GameObjects.Image[][] = [[], []]; // M4-10: each flag as 14 one-pixel columns that wave
+  private wave: { wx: number; lx: number; fy: number; fs: number } | null = null;
   private readonly noteLines: Phaser.GameObjects.Text[] = [];
   private readonly toastTitle: Phaser.GameObjects.Text;
   private readonly toastLine: Phaser.GameObjects.Text;
@@ -42,8 +47,7 @@ export class BoardingUi {
     // Above the HUD, under the banner (depth 130); texts after the plates (see the note in RangeRings.ts).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(125);
     this.top = scene.add.graphics().setScrollFactor(0).setDepth(126.5);
-    this.flagWin = scene.add.image(0, 0, 'flag-pirates').setScrollFactor(0).setDepth(126).setVisible(false);
-    this.flagLose = scene.add.image(0, 0, 'flag-pirates').setScrollFactor(0).setDepth(126).setVisible(false);
+    for (const flag of this.cloth) for (let c = 0; c < FLAG_W; c++) flag.push(scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 0).setScrollFactor(0).setDepth(126).setVisible(false));
     this.rope = scene.add.graphics().setDepth(2.5); // in the sea (scrolls with the view)
     const text = (kind: TextKind, colour: string, origin = 0.5): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setOrigin(origin, 0).setScrollFactor(0).setDepth(126).setVisible(false);
     this.hintText = text('main', '#1b1b1b');
@@ -101,6 +105,31 @@ export class BoardingUi {
     }
   }
 
+  /** M4-10: the two flags of the plunder window as columns of their pictures. */
+  private setWave(winner: string, loser: string, wx: number, lx: number, fy: number, fs: number): void {
+    this.wave = { wx, lx, fy, fs };
+    [winner, loser].forEach((nation, i) => {
+      this.cloth[i]!.forEach((col, c) => col.setTexture(`flag-${nation}`).setCrop(c, 0, 1, FLAG_H).setScale(fs).setVisible(true));
+    });
+    this.waveFlags();
+  }
+
+  /** Every frame: the cloth waves away from the pole (a sine along the flag), darker in the troughs. */
+  private waveFlags(): void {
+    const w = this.wave;
+    if (!w) return;
+    const t = performance.now() / 1000;
+    [w.wx, w.lx].forEach((fx, i) => {
+      const left = fx - (FLAG_W / 2) * w.fs;
+      const top = w.fy - (FLAG_H / 2) * w.fs;
+      this.cloth[i]!.forEach((col, c) => {
+        const k = flagWave(c, t + i * 0.7);
+        col.setPosition(left, Math.round(top + k.dy * w.fs));
+        col.setTint(k.shade);
+      });
+    });
+  }
+
   isWindowShown(): boolean {
     return this.windowShown || this.noteShown;
   }
@@ -108,8 +137,8 @@ export class BoardingUi {
   private hide(): void {
     this.g.clear();
     this.top.clear();
-    this.flagWin.setVisible(false);
-    this.flagLose.setVisible(false);
+    this.wave = null;
+    for (const flag of this.cloth) for (const col of flag) col.setVisible(false);
     for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
     this.okHit.disableInteractive();
     this.hintHit.disableInteractive();
@@ -122,6 +151,7 @@ export class BoardingUi {
     this.hint = win || note ? null : hint;
     this.noteShown = note !== null;
     this.windowShown = win !== null;
+    this.waveFlags();
     const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line]);
     if (key === this.drawn) return;
     this.drawn = key;
@@ -166,38 +196,40 @@ export class BoardingUi {
       const big = this.height >= 320; // flags x3 (42 x 30) on a tall screen, x2 on the phone
       const fs = big ? 3 : 2;
       const fh = 10 * fs;
-      const head = fh + 14;
+      // M4-10 (your test 4 Dec: the wreath ran out of the window at the top): the head is as tall as the wreath.
+      const r = Math.round(fh / 2) + (big ? 13 : 9);
+      const len = 5 + fs;
+      const head = 2 * (r + len) + 10;
       const h = head + 14 + rowH * 4 + 10;
       const x = cx - Math.round(w / 2);
-      const y = Math.max(4, Math.round(this.height / 2 - h / 2 - 6));
+      const y = Math.max(2, Math.round(this.height / 2 - h / 2 - 6));
       g.fillStyle(0x000000, 0.85);
       g.fillRoundedRect(x, y, w, h, 10);
+      // A lighter sky band behind the flags, so their shadow shows (your note: on black there was no 3D).
+      g.fillStyle(0x2e6286, 1);
+      g.fillRoundedRect(x + 4, y + 4, w - 8, head - 8, { tl: 8, tr: 8, bl: 4, br: 4 });
+      g.fillStyle(0x4a86ad, 1);
+      g.fillRoundedRect(x + 4, y + 4, w - 8, Math.round((head - 8) / 3), { tl: 8, tr: 8, bl: 0, br: 0 });
       g.lineStyle(1, 0xffe066, 0.8);
       g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 10);
-      const fy = y + 7 + Math.round(fh / 2);
+      const fy = y + 5 + r + len;
       const wx = x + 14 + 7 * fs + 6;
       const lx = x + w - (14 + 7 * fs + 6);
-      this.flagWin.setTexture(`flag-${win.winner}`).setScale(fs).setPosition(wx, fy).setVisible(true);
-      this.flagLose.setTexture(`flag-${win.loser}`).setScale(fs).setPosition(lx, fy).setVisible(true);
+      this.setWave(win.winner, win.loser, wx, lx, fy, fs);
       // M4-7 (your note 3 Dec): flags a little "3D": a shadow, a pole with a gold knob, a light top edge and a darker bottom edge.
       for (const fx of [wx, lx]) {
         const left = fx - 7 * fs;
         const top = fy - 5 * fs;
-        g.fillStyle(0x000000, 0.55);
-        g.fillRect(left + 3, top + 3, 14 * fs, 10 * fs);
+        g.fillStyle(0x000000, 0.45);
+        g.fillRect(left + 4, top + 5, 14 * fs, 10 * fs);
+        g.fillStyle(0x000000, 0.25);
+        g.fillRect(left + 2, top + 3, 14 * fs + 4, 10 * fs + 4);
         g.fillStyle(0x6b4a28, 1);
         g.fillRect(left - 3, top - 4, 3, 10 * fs + 9);
         g.fillStyle(0xffe066, 1);
         g.fillCircle(left - 1, top - 5, 2);
-        this.top.fillStyle(0xffffff, 0.25);
-        this.top.fillRect(left, top, 14 * fs, fs);
-        this.top.fillStyle(0x000000, 0.28);
-        this.top.fillRect(left, top + 10 * fs - fs, 14 * fs, fs);
-        this.top.fillStyle(0x000000, 0.14);
-        this.top.fillRect(left + 14 * fs - fs, top, fs, 10 * fs);
       }
       // The golden laurel wreath (bigger, your note 3 Dec): leaf pairs along an arc open at the top, a ribbon at the bottom.
-      const r = Math.round(fh / 2) + 13;
       const leaf = (bx: number, by: number, tx: number, ty: number, len: number, colour: number): void => {
         const nx = -ty;
         const ny = tx;
@@ -205,7 +237,6 @@ export class BoardingUi {
         g.fillTriangle(bx, by, bx + tx * len * 0.5 + nx * len * 0.35, by + ty * len * 0.5 + ny * len * 0.35, bx + tx * len, by + ty * len);
         g.fillTriangle(bx, by, bx + tx * len * 0.5 - nx * len * 0.35, by + ty * len * 0.5 - ny * len * 0.35, bx + tx * len, by + ty * len);
       };
-      const len = 5 + fs;
       for (let k = 0; k < 10; k++) {
         const a = ((34 + k * 15) * Math.PI) / 180; // from the upper side round to the bottom (0 = up)
         for (const side of [1, -1]) {
@@ -228,7 +259,7 @@ export class BoardingUi {
       const hh = 5 * fs + 2;
       this.top.lineBetween(lx - hw, fy - hh, lx + hw, fy + hh);
       this.top.lineBetween(lx - hw, fy + hh, lx + hw, fy - hh);
-      paint(this.title, win.title, '#ffe066').setPosition(cx, y + 7 + Math.round((fh - 8) / 2)).setVisible(true);
+      paint(this.title, win.title, '#ffe066').setPosition(cx, fy - 4).setVisible(true);
       paint(this.info, win.info, '#cfe6f7').setPosition(cx, y + head).setVisible(true);
       win.choices.forEach((c, i) => {
         const ry = y + head + 14 + i * rowH;
@@ -244,15 +275,24 @@ export class BoardingUi {
       });
     }
     if (toast && !win && !note) {
-      const w = Math.min(this.width - 16, Math.max(toast.title.length * 8, toast.line.length * 5.5) + 20);
-      const x = cx - Math.round(w / 2);
-      const y = Math.max(4, Math.round(this.height / 2) - 74);
+      // M4-10 (your iPhone test 4 Dec: the message covered the goal and the foes list): on a phone it sits at the bottom,
+      // between the broadside buttons, and wraps to two lines.
+      const phone = touch && isCompact(this.height);
+      const b = phone ? touchButtonRects(this.width, this.height) : null;
+      const gapL = b ? b.firePort.x + b.firePort.w + 4 : 8;
+      const gapR = b ? b.fireStarboard.x - 4 : this.width - 8;
+      const tx = Math.round((gapL + gapR) / 2);
+      const lines = phone ? wrapWords(toast.line, Math.floor((gapR - gapL - 16) / 5.5)) : [toast.line];
+      const w = Math.min(gapR - gapL, Math.max(toast.title.length * 8, ...lines.map((l) => l.length * 5.5)) + 20);
+      const h = 26 + lines.length * 10;
+      const x = tx - Math.round(w / 2);
+      const y = phone ? this.height - 4 - h : Math.max(4, Math.round(this.height / 2) - 74);
       g.fillStyle(0x000000, 0.78);
-      g.fillRoundedRect(x, y, w, 36, 6);
+      g.fillRoundedRect(x, y, w, h, 6);
       g.lineStyle(1, toast.good ? 0x6fd06a : 0xff8070, 0.9);
-      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, 35, 6);
-      paint(this.toastTitle, toast.title, toast.good ? '#9af09a' : '#ff9a8a').setPosition(cx, y + 6).setVisible(true);
-      paint(this.toastLine, toast.line, '#e8f2fa').setPosition(cx, y + 21).setVisible(true);
+      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
+      paint(this.toastTitle, toast.title, toast.good ? '#9af09a' : '#ff9a8a').setPosition(tx, y + 6).setVisible(true);
+      paint(this.toastLine.setLineSpacing(2).setAlign('center'), lines.join('\n'), '#e8f2fa').setPosition(tx, y + 21).setVisible(true);
     }
     if (note) {
       const w = Math.min(this.width - 16, 360);

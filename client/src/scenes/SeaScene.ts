@@ -57,7 +57,7 @@ import { falseFlagFor } from '../sim/nation';
 import { flagSeen, knownShips, observerSeesAll, shotSeen } from '../view/knownShips';
 import { makeFog } from '../sim/fog';
 import { speedScaleFor, wreckAlpha, wreckGone } from '../view/wreck';
-import { GEAR_CSS_H, hudLayout, touchButtonRects } from '../view/hudLayout';
+import { GEAR_CSS_H, HUD_MARGIN, hudLayout, smallButtonSize, touchButtonRects, zoomButtonX } from '../view/hudLayout';
 import type { Rect } from '../view/hudLayout';
 import type { ChartState } from '../view/chart';
 import { leadOffset, nearest, smoothToward } from '../view/combatCamera';
@@ -100,7 +100,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'N' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -274,7 +274,7 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,M,O,Y,V,T,L,B,N,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,M,O,Y,V,T,L,B,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -835,7 +835,12 @@ export class SeaScene extends Phaser.Scene {
     const goalFull = this.started ? goalLine(this.goal, nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
-    this.roster.update(rows, this.touch !== null ? { x: shipBox.x + shipBox.w + 6, y: shipBox.y + 4 } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
+    // M4-10 (your iPhone screenshot 4 Dec: the FOES line ran under the small top buttons): on touch the list starts below them
+    // when it would reach them.
+    const sideX = shipBox.x + shipBox.w + 6;
+    const smallZ = smallButtonSize(this.scale.height);
+    const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
+    this.roster.update(rows, this.touch !== null ? { x: sideX, y: sideY } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, PLAYER_ID);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
@@ -843,7 +848,7 @@ export class SeaScene extends Phaser.Scene {
     this.helmNotes.update(
       autoNote(!!route && !myShip.sunk, routeTacking(route)),
       this.sim.world.tick / 30 < this.goalFlashUntil ? goalText : this.touch !== null ? bosun.replace(', OR ', '\nOR ') : bosun, // the goal's result for 8 s, else the bosun; a phone: two short lines between the buttons
-      this.touch !== null ? { x: shipBox.x + shipBox.w + 6, y: shipBox.y + 16 } : { x: shipBox.x, y: shipBox.y - 12 },
+      this.touch !== null ? { x: sideX, y: sideY + 12 } : { x: shipBox.x, y: shipBox.y - 12 },
       this.touch !== null ? { x: this.scale.width / 2, y: this.scale.height - 40 } : undefined, // a phone: bottom middle, clear of the buttons
       this.touch !== null ? '' : soloSpeedNote(this.soloSpeed, this.soloRun < this.soloSpeed), // a phone: the button shows it (orange = held at x1)
     );
@@ -955,15 +960,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
     if (Phaser.Input.Keyboard.JustDown(this.keys.M)) this.chart.setOpen(!this.chart.isOpen());
-    // D73: N opens the chart in route mode, or switches route mode on and off.
-    if (Phaser.Input.Keyboard.JustDown(this.keys.N)) {
-      // N again (like the DONE button) ends the route and closes the chart.
-      if (this.chart.inRouteMode()) this.chart.setOpen(false);
-      else {
-        if (!this.chart.isOpen()) this.chart.setOpen(true);
-        this.chart.toggleRouteMode();
-      }
-    }
+    // M4-10 (your wish 4 Dec): no N any more: M opens and closes the chart, a click on it sets the route (D73).
 
     // H shows or hides the debug text (keys and all the numbers).
     if (Phaser.Input.Keyboard.JustDown(this.keys.H)) this.panel.toggleDebugText();

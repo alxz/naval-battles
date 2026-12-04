@@ -183,7 +183,7 @@ describe('M4-2 boarding: bots', () => {
 });
 
 describe('M4-9 bold pirates and the caravel', () => {
-  it('a bold pair boards a sound target when the pirate has 1.2 x its crew; a careful or outnumbered pirate does not', () => {
+  it('a bold pair boards a sound target when the pirate has botBoldRatio x its crew; a careful or outnumbered pirate does not', () => {
     const w = pair('brigantine', 'sloop', 250);
     const [pirate, target] = [w.ships[0]!, w.ships[1]!];
     pirate.nation = 'pirates';
@@ -195,7 +195,7 @@ describe('M4-9 bold pirates and the caravel', () => {
     target.crew = 40;
     expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, target, all)).toBe(true);
     expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, target, none)).toBe(false);
-    target.crew = 95; // less than 1.2 x
+    target.crew = 120; // the pirate has less than botBoldRatio x its crew
     expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, target, all)).toBe(false);
   });
   it('isBoldPair is stable and true for about its share of the pairs', () => {
@@ -204,5 +204,18 @@ describe('M4-9 bold pirates and the caravel', () => {
     for (let a = 1; a <= 20; a++) for (let b = 1; b <= 20; b++) if (isBoldPair(a, b, 0.3)) n++;
     expect(n / 400).toBeGreaterThan(0.2);
     expect(n / 400).toBeLessThan(0.4);
+  });
+});
+
+describe('M4-10 a defender strikes in a boarding only when it is losing', () => {
+  it('more men than the boarders: no strike, even with a beaten crew; the boarders are thrown back', () => {
+    const w = pair('sloop', 'brigantine', 5);
+    const [att, def] = [w.ships[0]!, w.ships[1]!];
+    att.crew = 12; // a weak boarding party
+    def.crew = 17; // under 20% of 90: a strike would be certain if it were allowed
+    startBoarding(w, att, def);
+    run(w, 14);
+    expect(w.events.some((e) => e.type === 'captured')).toBe(false);
+    expect(w.events.some((e) => e.type === 'repelled')).toBe(true);
   });
 });
