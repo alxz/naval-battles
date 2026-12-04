@@ -26,7 +26,7 @@ import { TopPanel } from './TopPanel';
 import { AmmoMenu } from './AmmoMenu';
 import { Strips } from './Strips';
 import { gunNotches } from '../view/strips';
-import { MessageLog } from '../view/messageLog';
+import { MessageLog, goalsAnchor } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from '../view/soloSpeed';
@@ -871,12 +871,10 @@ export class SeaScene extends Phaser.Scene {
     const goalFull = this.started ? goalLine(this.goal, nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
-    // M4-10 (your iPhone screenshot 4 Dec: the FOES line ran under the small top buttons): on touch the list starts below them
-    // when it would reach them.
-    const sideX = shipBox.x + shipBox.w + 6;
+    const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
     const smallZ = smallButtonSize(this.scale.height);
     const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
-    this.roster.update(rows, this.touch !== null ? { x: sideX, y: sideY } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
+    this.roster.update(rows, this.touch !== null ? { x: goalsAnchor(this.scale.width, this.scale.height).x, y: goalsAnchor(this.scale.width, this.scale.height).y } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded);

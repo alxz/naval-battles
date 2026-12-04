@@ -82,6 +82,14 @@ export const NARROW_WIDTH = 520;
 /** Computer: the target card sits at the top right, under the tuning panel's title bar. */
 const TARGET_TOP_COMPUTER = 26;
 
+/** Touch: the gap between the corner buttons and the screen edge (M4d-4: they are pressed into the corners). */
+export const EDGE_GAP = 2;
+
+/** Touch: the rudder arrows are a quarter bigger than the other buttons. */
+export function rudderSize(height: number): number {
+  return Math.round(touchButtonSize(height) * 1.25);
+}
+
 /** Touch button size: a bit under a fifth of the screen height, at most 48 logical pixels. */
 export function touchButtonSize(height: number): number {
   return Math.round(Math.min(48, height * 0.17));
@@ -215,25 +223,29 @@ export type ButtonName =
 export function touchButtonRects(width: number, height: number): Record<ButtonName, Rect> {
   const s = touchButtonSize(height);
   const m = BUTTON_MARGIN;
-  const row = (n: number): number => height - n * (s + m); // top of row n (1 = bottom)
-  const left = (n: number): number => m + (n - 1) * (s + m); // column n from the left
-  const right = (n: number): number => width - n * (s + m); // column n from the right
+  const e = EDGE_GAP;
+  const r = rudderSize(height);
   const z = smallButtonSize(height);
   const at = (x: number, y: number, size = s): Rect => ({ x, y, w: size, h: size });
+  // M4d-4 (your test 4 Dec): the rudder arrows are bigger and sit in the bottom corners; the fire buttons stand beside them;
+  // the sail and gun strips (the four old +/- places) hug the screen edges above the rudder.
+  const fireY = height - e - s; // the fire buttons share the bottom line with the rudder
+  const row2 = fireY - m - s; // the second row above the fire buttons
+  const stripBottom = height - e - r - m - s; // the strips end above the rudder arrows
+  const portX = e + r + m;
+  const starX = width - e - r - m - s;
   return {
-    // M3b step 1b (your layout, 24 Nov): the lowest row is rudder and broadside at the edges, the second row the sails
-    // and shot kind at the left and the bow chaser and gun down at the right; "+" above "-", gun up above gun down.
-    rudderLeft: at(left(1), row(1)),
-    firePort: at(left(2), row(1)),
-    fireStarboard: at(right(2), row(1)),
-    rudderRight: at(right(1), row(1)),
-    sailsLess: at(left(1), row(2)),
-    ammo: at(left(2), row(2)), // next to "-": the kind of shot (M3 step 4)
-    fireBow: at(right(2), row(2)),
-    fireStern: at(right(3), row(2)), // M4-6: the stern chasers (a trader you took), left of the bow chaser
-    gunsDown: at(right(1), row(2)),
-    sailsMore: at(left(1), row(3)),
-    gunsUp: at(right(1), row(3)),
+    rudderLeft: at(e, height - e - r, r),
+    firePort: at(portX, fireY),
+    fireStarboard: at(starX, fireY),
+    rudderRight: at(width - e - r, height - e - r, r),
+    sailsLess: at(e, stripBottom),
+    sailsMore: at(e, stripBottom - m - s),
+    ammo: at(portX, row2),
+    fireBow: at(starX, row2),
+    fireStern: at(starX - m - s, row2), // M4-6: the stern chasers (a trader you took), left of the bow chaser
+    gunsDown: at(width - e - s, stripBottom),
+    gunsUp: at(width - e - s, stripBottom - m - s),
     zoom: at(zoomButtonX(width, height), HUD_MARGIN, z),
     pause: at(zoomButtonX(width, height) + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
     speed: at(zoomButtonX(width, height) + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4b 5b-2: time x1 / x2 / x4 in Solo

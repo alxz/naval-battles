@@ -21,15 +21,17 @@ export function stripRect(width: number, height: number, name: StripName): Rect 
 }
 
 /** The drawn track: a third of a button wide, centred in the touch area (the area stays wide so a thumb finds it). */
-export function stripTrack(r: Rect): Rect {
+export function stripTrack(r: Rect, name: StripName = 'sails'): Rect {
   const w = Math.max(4, Math.round(r.w / 3));
-  return { x: r.x + Math.round((r.w - w) / 2), y: r.y, w, h: r.h };
+  const gap = Math.max(2, Math.round((r.w / 2 - w) / 2)); // M4d-4: the track hugs the screen edge, the marker still fits
+  return { x: name === 'sails' ? r.x + gap : r.x + r.w - w - gap, y: r.y, w, h: r.h };
 }
 
 /** The marker: half a button wide, 5 px thick, centred on the track. */
-export function stripThumb(r: Rect, value: number): Rect {
+export function stripThumb(r: Rect, value: number, name: StripName = 'sails'): Rect {
+  const t = stripTrack(r, name);
   const w = Math.max(6, Math.round(r.w / 2));
-  return { x: r.x + Math.round((r.w - w) / 2), y: Math.round(stripY(r, value)) - 2, w, h: 5 };
+  return { x: t.x + Math.round((t.w - w) / 2), y: Math.round(stripY(r, value)) - 2, w, h: 5 };
 }
 
 /** The value 0 (bottom) .. 1 (top) for a finger at screen height `y`; the ends have a little room so they are easy to reach. */

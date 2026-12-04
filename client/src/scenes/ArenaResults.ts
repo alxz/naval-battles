@@ -7,7 +7,7 @@ import { paint, textStyle } from './text';
 import type { TextKind } from './text';
 
 const PODIUM = 3;
-const ROW_H = 10; // one table line (Silkscreen 8 px + 2)
+const ROW_MIN = 10; // one table line (Silkscreen 8 px + 2); the real height is measured (see measureRowH)
 const PLACE_COLOURS = ['#ffd84a', '#d8dde3', '#d9935a']; // gold, silver, bronze
 
 /**
@@ -43,6 +43,7 @@ export class ArenaResults {
   private rows: readonly ResultRow[] = [];
   private offset = 0;
   private visible = 1;
+  private rowH = ROW_MIN;
   private shortClass = false;
   private table = { x: 0, y: 0, w: 0, h: 0, barX: 0 };
   private dragY: number | null = null;
@@ -65,7 +66,7 @@ export class ArenaResults {
     }
     for (const c of RESULT_COLUMNS) {
       this.heads.push(text('small', '#ffe066').setText(c.head).setAlign(c.right ? 'right' : 'left'));
-      this.cols.push(text('small', '#cfe6f7').setAlign(c.right ? 'right' : 'left').setLineSpacing(ROW_H - 8));
+      this.cols.push(text('small', '#cfe6f7').setAlign(c.right ? 'right' : 'left').setLineSpacing(ROW_MIN - 8));
     }
     // The table scrolls: drag it, turn the wheel over it, or tap the arrows.
     this.tableZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(143);
@@ -75,9 +76,9 @@ export class ArenaResults {
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.dragY === null || !this.shown || !p.isDown) return;
-      const steps = Math.trunc((this.dragY - p.y) / ROW_H);
+      const steps = Math.trunc((this.dragY - p.y) / this.rowH);
       if (steps !== 0) {
-        this.dragY -= steps * ROW_H;
+        this.dragY -= steps * this.rowH;
         this.scroll(steps);
       }
     });
@@ -146,7 +147,7 @@ export class ArenaResults {
     this.offset = 0;
     const w = this.width;
     const h = this.height;
-    const compact = h < 300; // a phone
+    const compact = h < 300 || w < 420; // a phone or a narrow window
     const panelW = Math.min(w - 12, 460);
     const panelH = Math.min(h - 12, 380);
     const px = Math.round(w / 2 - panelW / 2);
@@ -191,6 +192,9 @@ export class ArenaResults {
     });
 
     // The table of all ships.
+    // M4d-4 (your test 4 Dec: the long list reached the buttons): measure how high a table line really is in this font and use it.
+    this.rowH = this.measureRowH();
+    const ROW_H = this.rowH;
     const tableTop = shipY + (compact ? 38 : 52);
     const by = py + panelH - (compact ? 20 : 26);
     centre(this.legend.setVisible(true).setText(RESULT_LEGEND), w / 2, tableTop);
@@ -242,6 +246,20 @@ export class ArenaResults {
       b.setVisible(true).setPosition(bx, Math.round(by));
       bx += Math.round(b.width) + gap;
     }
+  }
+
+  /** The real distance between two table lines: the font's own line height plus the spacing, never less than ROW_MIN. */
+  private measureRowH(): number {
+    const probe = this.cols[0]!;
+    const keep = probe.text;
+    probe.setLineSpacing(0).setText('A');
+    const one = probe.height;
+    probe.setText('A\nA');
+    const step = probe.height - one;
+    probe.setText(keep);
+    const rowH = Math.max(ROW_MIN, Math.ceil(step));
+    for (const c of this.cols) c.setLineSpacing(rowH - step);
+    return rowH;
   }
 
   private cell(r: ResultRow, key: string): string {

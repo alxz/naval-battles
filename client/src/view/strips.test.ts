@@ -44,10 +44,12 @@ import { stripTrack, stripThumb } from './strips';
 describe('strip drawing', () => {
   it('track is a third of the area, thumb half, both centred', () => {
     const r = { x: 10, y: 20, w: 36, h: 100 };
-    const t = stripTrack(r);
+    const t = stripTrack(r, 'sails');
     expect(t.w).toBe(12);
-    expect(t.x).toBe(22);
-    const th = stripThumb(r, 0.5);
+    expect(t.x - r.x).toBeLessThan(5);
+    const g = stripTrack(r, 'guns');
+    expect(r.x + r.w - (g.x + g.w)).toBeLessThan(5);
+    const th = stripThumb(r, 0.5, 'sails');
     expect(th.w).toBe(18);
     expect(th.x + th.w / 2).toBe(t.x + t.w / 2);
     expect(th.w).toBeGreaterThan(t.w);

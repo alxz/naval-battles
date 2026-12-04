@@ -94,13 +94,13 @@ export class Strips {
       this.zones[name].setPosition(r.x, r.y).setSize(r.w, r.h);
       this.zones[name].input?.hitArea.setTo(0, 0, r.w, r.h);
       const value = name === 'sails' ? sv : gv;
-      const t = stripTrack(r);
+      const t = stripTrack(r, name);
       g.fillStyle(0xffffff, 0.22);
       g.fillRect(t.x, t.y, t.w, t.h);
       g.lineStyle(1, 0xffffff, 0.6);
       g.strokeRect(t.x + 0.5, t.y + 0.5, t.w - 1, t.h - 1);
       // The part below the thumb is filled: the level at a glance.
-      const th = stripThumb(r, value);
+      const th = stripThumb(r, value, name);
       g.fillStyle(GOLD, 0.35);
       g.fillRect(t.x + 1, th.y + 2, t.w - 2, t.y + t.h - 1 - (th.y + 2));
       // Notches: short ticks left of the track.
@@ -120,7 +120,7 @@ export class Strips {
     this.labels.forEach((label, i) => {
       const n = notches[i];
       if (!n) return void label.setVisible(false);
-      paint(label.setVisible(true), String(n.range)).setPosition(stripTrack(gr).x - 30, Math.round(stripY(gr, n.value)) - 5);
+      paint(label.setVisible(true), String(n.range)).setPosition(stripTrack(gr, 'guns').x - 30, Math.round(stripY(gr, n.value)) - 5);
     });
   }
 }

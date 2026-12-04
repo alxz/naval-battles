@@ -264,7 +264,7 @@ export class Hud {
     this.keyHints.forEach((hint, i) => hint.setPosition(gn.x + 157, gn.y + 9 + i * (ICON_SIZE + 4)));
     // The version: in the guns panel (computer), bottom middle of the screen (phone).
     // (Computer: the bottom right corner of the guns panel, clear of the stern chaser's bar in the middle.)
-    this.versionText.setOrigin(this.touch ? 0.5 : 1, 1).setPosition(this.touch ? Math.round(width / 2) : gn.x + gn.w - 5, this.touch ? height - 3 : gn.y + gn.h - 2);
+    this.versionText.setOrigin(this.touch ? 0.5 : 1, this.touch ? 0 : 1).setPosition(this.touch ? Math.round(width / 2) : gn.x + gn.w - 5, this.touch ? 22 : gn.y + gn.h - 2); // a phone: under the chevron (M4d-4: the bottom band belongs to MESSAGES and GOALS)
     const so = l.sound;
     this.soundIcon.setPosition(so.x + so.w / 2, so.y + so.h / 2).setScale(Math.max(1, Math.floor((so.w * 0.8) / ICON_SIZE)));
     this.debugText.setPosition(l.debugX, l.debugY);

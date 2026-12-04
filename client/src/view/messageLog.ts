@@ -3,7 +3,7 @@
 // Pure (no Phaser): the scene in scenes/Messages.ts draws what this file works out.
 import { wrapWords } from './boardingUi';
 import type { Rect } from './hudLayout';
-import { BUTTON_MARGIN, HUD_MARGIN, touchButtonSize } from './hudLayout';
+import { HUD_MARGIN, touchButtonRects } from './hudLayout';
 
 export interface LogMessage {
   atSeconds: number; // game time
@@ -74,7 +74,6 @@ export const CHAR_W = 5.5;
 /** Most rows the open list shows. */
 export const MAX_ROWS = 10;
 const MIN_ROWS = 3;
-const WIDTH_MAX = 300;
 /** A computer: the strip's top edge (under the icons at 8..24 and the hint line). */
 export const PC_TOP = 34;
 
@@ -112,17 +111,29 @@ export interface MessagesLayout {
  * Where the strip goes. A computer: top left under the icons and the hint line, the list opens downward.
  * A phone or an iPad: at the bottom, between the fire buttons L and R, the list opens upward.
  */
+/** Touch: the free band at the bottom between the corner buttons (x range). */
+export function bottomBand(width: number, height: number): { left: number; right: number } {
+  const b = touchButtonRects(width, height);
+  return { left: b.firePort.x + b.firePort.w + 4, right: b.fireStern.x - 4 };
+}
+
+/** Touch: where the goals line sits: the right half of the bottom band; `y` is the top of its header line. */
+export function goalsAnchor(width: number, height: number): { x: number; y: number; w: number } {
+  const band = bottomBand(width, height);
+  const half = Math.floor((band.right - band.left) / 2);
+  return { x: band.left + half + 2, y: height - HUD_MARGIN - HEAD_H, w: half - 2 };
+}
+
 export function messagesLayout(width: number, height: number, touch: boolean, open: boolean): MessagesLayout {
   const m = HUD_MARGIN;
   const rows = listRows(height);
   let x: number;
   let w: number;
   if (touch) {
-    const s = touchButtonSize(height);
-    const left = 2 * (s + BUTTON_MARGIN) + 4; // two buttons on the left (rudder, broadside; sails, shot kind)
-    const right = width - 3 * (s + BUTTON_MARGIN) - 4; // three on the right (the stern chasers sit in the third column)
-    w = Math.max(120, Math.min(WIDTH_MAX, right - left));
-    x = Math.round(left + (right - left - w) / 2);
+    // M4d-4: the bottom band between the corner buttons is shared: MESSAGES on the left half, GOALS on the right half.
+    const band = bottomBand(width, height);
+    w = Math.max(60, Math.floor((band.right - band.left) / 2) - 2);
+    x = band.left;
   } else {
     // A computer (M4d-2, your screenshot 4 Dec): top left under the sound icons and the key hint line; the right side has the target card and the foes list.
     const right = width < 520 ? width - 184 : width - 8;

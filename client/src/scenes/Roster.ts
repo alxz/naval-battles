@@ -18,6 +18,7 @@ export class Roster {
   private readonly rows: Phaser.GameObjects.Text[] = [];
   private readonly summary: Phaser.GameObjects.Text;
   private readonly goal: Phaser.GameObjects.Text; // D77: the goal of the battle, in yellow
+  private readonly detail: Phaser.GameObjects.Text; // M4d-4: phone: the goal inside the opened block
   private readonly purse: Phaser.GameObjects.Text; // M4-7: your gold and what your ship is worth
 
   private readonly touch: boolean;
@@ -33,6 +34,7 @@ export class Roster {
     this.summary = scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal.setShadow(1, 1, '#000000', 0, false, true);
+    this.detail = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.purse = scene.add.text(0, 0, '', textStyle('small', '#ffd24a')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.head = scene.add.text(0, 0, '', textStyle('small', '#cfe6f7')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.headZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
@@ -48,6 +50,7 @@ export class Roster {
     this.summary.setVisible(false);
     this.goal.setVisible(false);
     this.purse.setVisible(false);
+    this.detail.setVisible(false);
     this.head.setVisible(false);
     this.headZone.disableInteractive();
     for (const r of this.rows) r.setVisible(false);
@@ -62,40 +65,45 @@ export class Roster {
     this.strike.clear();
     this.head.setVisible(false);
     if (rows.length === 0) return this.hide();
-    const pad = this.touch ? 0 : 4;
+    const pad = this.touch ? 2 : 4;
     const mark = this.expanded ? '[-]' : '[+]';
-    paint(this.goal.setVisible(true), `${goalText !== '' ? goalText : rosterSummary(rows)} ${mark}`, goalText !== '' ? '#ffe066' : '#cfe6f7').setPosition(at.x + pad, at.y + 2);
-    this.headZone.setPosition(at.x, at.y).setSize(this.goal.width + 12, LINE_H + 6);
-    if (!this.headZone.input?.enabled) this.headZone.setInteractive();
-    let y = at.y + LINE_H + 5;
-    let width = this.goal.width + pad;
-    if (!this.expanded) {
-      this.summary.setVisible(false);
-      this.purse.setVisible(false);
-      for (const r of this.rows) r.setVisible(false);
-    } else {
-      paint(this.purse.setVisible(purse !== ''), purse).setPosition(at.x + pad, y);
-      if (purse !== '') {
-        y += LINE_H + 1;
-        width = Math.max(width, this.purse.width + pad);
-      }
-      paint(this.summary.setVisible(true), rosterSummary(rows)).setPosition(at.x + pad, y);
-      y += LINE_H + 1;
-      const shown = rows.slice(0, MAX_ROWS);
-      const top = y;
+    // A phone (M4d-4, your idea): the block sits in the bottom band beside MESSAGES: the header "GOALS [+]" is the lowest line,
+    // the details open upwards above it. A computer: the goal line on top, the details below.
+    const up = this.touch;
+    const headText = up ? `GOALS ${mark}` : `${goalText !== '' ? goalText : rosterSummary(rows)} ${mark}`;
+    paint(this.goal.setVisible(true), headText, up || goalText === '' ? '#cfe6f7' : '#ffe066');
+    const shown = this.expanded ? rows.slice(0, MAX_ROWS) : [];
+    const lines: { text: Phaser.GameObjects.Text; label: string; colour: string; indent: number }[] = [];
+    if (this.expanded) {
+      if (up && goalText !== '') lines.push({ text: this.detail, label: goalText, colour: '#ffe066', indent: 0 });
+      if (purse !== '') lines.push({ text: this.purse, label: purse, colour: '#ffd24a', indent: 0 });
+      lines.push({ text: this.summary, label: rosterSummary(rows), colour: '#ffffff', indent: 0 });
       shown.forEach((row, i) => {
-        const text = this.rows[i]!;
-        paint(text.setVisible(true), `${row.name}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`, COLOURS[row.state]).setPosition(at.x + pad + 4, top + i * LINE_H);
-        width = Math.max(width, text.width + 4 + pad);
-      });
-      for (let i = shown.length; i < MAX_ROWS; i++) this.rows[i]!.setVisible(false);
-      y = top + shown.length * LINE_H;
-      this.strike.fillStyle(0xcfcfcf, 1);
-      shown.forEach((row, i) => {
-        if (row.state === 'sunk') this.strike.fillRect(at.x + pad + 3, top + i * LINE_H + 4, this.rows[i]!.width + 2, 1);
+        const label = `${row.name}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`;
+        lines.push({ text: this.rows[i]!, label, colour: COLOURS[row.state], indent: 4 });
       });
     }
+    for (const t of [this.summary, this.purse, this.detail, ...this.rows]) t.setVisible(false);
+    const detailsH = lines.length * LINE_H + (lines.length > 0 ? 4 : 0);
+    const headY = at.y;
+    const top = up ? at.y - detailsH : at.y + LINE_H + 5;
+    let width = this.goal.width + pad;
+    lines.forEach((ln, i) => {
+      paint(ln.text.setVisible(true), ln.label, ln.colour).setPosition(at.x + pad + ln.indent, top + i * LINE_H + (up ? 2 : 0));
+      width = Math.max(width, ln.text.width + ln.indent + pad);
+    });
+    this.goal.setPosition(at.x + pad, headY + 2);
+    this.headZone.setPosition(at.x, headY).setSize(this.goal.width + 12, LINE_H + 6);
+    if (!this.headZone.input?.enabled) this.headZone.setInteractive();
+    this.strike.fillStyle(0xcfcfcf, 1);
+    shown.forEach((row, i) => {
+      if (row.state !== 'sunk') return;
+      const idx = lines.findIndex((l) => l.text === this.rows[i]);
+      if (idx >= 0) this.strike.fillRect(at.x + pad + 3, top + idx * LINE_H + (up ? 2 : 0) + 4, this.rows[i]!.width + 2, 1);
+    });
+    const plateTop = up ? top - 1 : at.y;
+    const plateBottom = up ? headY + LINE_H + 5 : (lines.length > 0 ? top + lines.length * LINE_H : at.y + LINE_H + 5) + 3;
     this.plate.fillStyle(0x000000, 0.35);
-    this.plate.fillRect(at.x, at.y, Math.max(width + 6, this.goal.width + 12), y - at.y + 3);
+    this.plate.fillRect(at.x, plateTop, Math.max(width + 6, this.goal.width + 12), plateBottom - plateTop);
   }
 }
