@@ -15,7 +15,10 @@
     "hopelessOdds": 0.4,
     "hopelessChance": 0.35,
     "rehoistSeconds": 90,
-    "rehoistRangeM": 500
+    "rehoistRangeM": 500,
+    "classFactor": {
+      "caravel": 0.35
+    }
   },
   "boarding": {
     "rangeM": 15,
@@ -40,7 +43,9 @@
     "botRangeM": 500,
     "botTraderRangeM": 320,
     "botTraderHullShare": 0.6,
-    "struckRangeM": 2500
+    "struckRangeM": 2500,
+    "botBoldRatio": 1.2,
+    "botBoldShare": 0.5
   },
   "prize": {
     "crewShare": 1.0,

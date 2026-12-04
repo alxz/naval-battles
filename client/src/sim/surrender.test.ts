@@ -132,3 +132,13 @@ describe('M4-1 surrender: in the world', () => {
     for (let i = 0; i < 50; i++) expect(strikeIfHopeless(w, w.ships[1]!, w.ships[0]!, SURRENDER.hopelessRangeM + 1)).toBe(false);
   });
 });
+
+describe('M4-9 class factor', () => {
+  it('a caravel strikes less often than a fluyt in the same situation', () => {
+    const sit = { crew: 0.37, hull: 0.5, trader: true, blackFlag: false, odds: 0.8, afraid: false, boarded: false };
+    const fluyt = surrenderChance({ ...sit, shipClass: 'fluyt' });
+    const caravel = surrenderChance({ ...sit, shipClass: 'caravel' });
+    expect(caravel).toBeLessThan(fluyt);
+    expect(caravel).toBeCloseTo(Math.min(1, fluyt * 0.35), 5);
+  });
+});

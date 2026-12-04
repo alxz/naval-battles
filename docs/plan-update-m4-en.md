@@ -12,7 +12,7 @@ To be folded into `naval-game-plan-v0.7-en.md` later; until then this file is th
 ## M4 checklist
 - Done: D92, D93, D94, D84 first version, player side, take the ship, final screens, log counters.
 - Result of the 4 h arena (seed 5150): warnings 0; 67 captures; 0 repelled (open); traders struck 64% of lost fights (target 40-60%, caravel 82%); prizes 26 sold, 25 retaken.
-- Open: bots never lose a boarding; caravel strike rate; bots do not rescue lifeboats (proposal in `dev-log-m4-7.md`).
+- M4-9 (4 Dec): caravel class factor 0.35 and bold pirates; repelled boardings now occur (4 of 106 on three 90 min seeds), caravel 55-67%. Open: sloop / brigantine strike rate too high; bots do not rescue lifeboats (proposal in `dev-log-m4-7.md`).
 
 ## Decisions
 - D92-D95 confirmed 2 Dec. D96 (boarding parties) parked. D97 (Solo sides Pirate / Renegade / Navy) and the M4c roadmap wait for your yes or no (`docs/solo-roadmap-en.md`).

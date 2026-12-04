@@ -760,6 +760,7 @@ export interface SurrenderParams {
   hopelessChance: number; // ... strikes at a weighing with this chance, whatever its crew
   rehoistSeconds: number; // no captor within rehoistRangeM for this long: it hoists its colours again
   rehoistRangeM: number;
+  classFactor: Record<string, number>; // M4-9: x the chance for a class (the caravel struck in 82% of its lost fights) ...
 }
 
 /** M4-2 (D93): two ships locked together while their crews fight. */
@@ -797,7 +798,9 @@ export interface BoardingParams {
   botSlowMps: number; // ... or its speed below this
   botRangeM: number; // ... within this range
   botTraderRangeM: number; // M4-6: a pirate boards a TRADER (fleeing or not) this close, if it is hurt or outnumbered ...
-  botTraderHullShare: number; // ... its hull share below this (it is already half beaten: take it, do not sink it)
+  botTraderHullShare: number;
+  botBoldRatio: number; // M4-9: a pirate whose crew is this many times the target's boards even a sound target ...
+  botBoldShare: number; // ... if its pair hash falls in this share of pairs (some pirates are bold), so some boardings are repelled // ... its hull share below this (it is already half beaten: take it, do not sink it)
   struckRangeM: number; // any hunter goes to take a struck enemy within this range
 }
 

@@ -1721,7 +1721,15 @@ export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, 
   // so it goes alongside once the trader is close and hurt (or slow), even while it still runs.
   const ep = SHIP_CLASSES[enemy.shipClass];
   if (ep?.trader && outnumbers && d <= b.botTraderRangeM && (slow || enemy.hull <= ep.hullPoints * b.botTraderHullShare)) return true;
-  return d <= b.botRangeM && slow && outnumbers;
+  if (d <= b.botRangeM && slow && outnumbers) return true;
+  // M4-9 (your yes 3 Dec): some pirates are bold: with a clear crew advantage they board a sound target too, and then not every
+  // boarding wins. Which pirate is bold is a fixed hash of the pair (no random draw in a think step).
+  return d <= b.botRangeM && crewOf(ship) >= b.botBoldRatio * crewOf(enemy) && isBoldPair(ship.id, enemy.id, b.botBoldShare);
+}
+
+/** M4-9: a stable yes / no for a pair of ships, true for about `share` of the pairs. */
+export function isBoldPair(shipId: number, enemyId: number, share: number): boolean {
+  return ((shipId * 7919 + enemyId * 104729) % 1000) / 1000 < share;
 }
 
 /** M4-2: close in on the enemy, slowing to its speed plus a little, and send `board` once alongside. */

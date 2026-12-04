@@ -33,6 +33,7 @@ export interface SurrenderSituation {
   odds: number; // our strength against the enemy's (sim/morale.ts)
   afraid: boolean; // the bot's fear is above its courage
   boarded: boolean; // a boarding round (M4-2)
+  shipClass?: string; // M4-9: for the class factor
 }
 
 /** The chance to strike in this situation (0..1). */
@@ -44,6 +45,7 @@ export function surrenderChance(s: SurrenderSituation, p: SurrenderParams = SURR
   if (s.hull > p.soundHull) f *= p.soundHullFactor;
   if (s.boarded) f *= p.boardedFactor;
   if (s.afraid) f *= p.fearFactor;
+  if (s.shipClass !== undefined) f *= p.classFactor[s.shipClass] ?? 1;
   return Math.min(1, surrenderBase(s.crew, p) * f);
 }
 
@@ -89,6 +91,7 @@ export function situationOf(world: World, ship: ShipState, enemy: ShipState | un
     odds: enemy ? odds(ship, enemy) : 1,
     afraid,
     boarded,
+    shipClass: ship.shipClass,
   };
 }
 
@@ -112,8 +115,9 @@ export function strikeIfHopeless(world: World, ship: ShipState, enemy: ShipState
   if (!params?.trader || !canStrike(world, ship) || !isPirate(enemy) || distanceM > p.hopelessRangeM) return false;
   const s = situationOf(world, ship, enemy);
   if (!s.afraid || s.odds >= p.hopelessOdds) return false;
-  if (nextRandom(world) >= p.hopelessChance) return false;
-  strike(world, ship, enemy.id, 'hopeless', p.hopelessChance);
+  const chance = p.hopelessChance * (p.classFactor[ship.shipClass] ?? 1);
+  if (nextRandom(world) >= chance) return false;
+  strike(world, ship, enemy.id, 'hopeless', chance);
   return true;
 }
 

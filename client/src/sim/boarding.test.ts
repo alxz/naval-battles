@@ -1,7 +1,7 @@
 // M4-2 (D93, D94): boarding and capture.
 import { describe, expect, it } from 'vitest';
 import { boardingOf, boardingPower, canBoard, cargoMoved, goldOf, menWhoJoin, roundLoss, startBoarding, stepBoarding } from './boarding';
-import { newBot, wantsToBoard } from './bot';
+import { isBoldPair, newBot, wantsToBoard } from './bot';
 import { applyCommand } from './commands';
 import { hullGap } from './collide';
 import { crewOf } from './condition';
@@ -163,8 +163,8 @@ describe('M4-2 boarding: bots', () => {
     w.ships[0]!.nation = 'england';
     expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(false);
     w.ships[0]!.nation = 'pirates';
-    fluyt.speed = 8; // under sail and sound: no boarding
-    expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(false);
+    fluyt.speed = 8; // under sail and sound: no boarding (unless the pirate is bold, M4-9)
+    expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt, { ...BOARDING, botBoldShare: 0 })).toBe(false);
   });
   it('M4-6: a pirate takes a hurt trader that still runs, close by; a sound one it shoots first', () => {
     const w = pair('brigantine', 'fluyt', 250);
@@ -173,10 +173,36 @@ describe('M4-2 boarding: bots', () => {
     fluyt.crew = 10;
     fluyt.speed = 8;
     fluyt.sailLevel = 1;
-    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt)).toBe(false); // sound
+    const careful = { ...BOARDING, botBoldShare: 0 }; // no bold pirates here (M4-9 has its own test)
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt, careful)).toBe(false); // sound
     fluyt.hull = SHIP_CLASSES['fluyt']!.hullPoints * 0.3;
     expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt)).toBe(true); // hurt and close
     fluyt.x = pirate.x + 450; // too far for the trader rule
-    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt)).toBe(false);
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, fluyt, careful)).toBe(false);
+  });
+});
+
+describe('M4-9 bold pirates and the caravel', () => {
+  it('a bold pair boards a sound target when the pirate has 1.2 x its crew; a careful or outnumbered pirate does not', () => {
+    const w = pair('brigantine', 'sloop', 250);
+    const [pirate, target] = [w.ships[0]!, w.ships[1]!];
+    pirate.nation = 'pirates';
+    target.speed = 8;
+    target.sailLevel = 1;
+    const all = { ...BOARDING, botBoldShare: 1.01 };
+    const none = { ...BOARDING, botBoldShare: 0 };
+    pirate.crew = 100;
+    target.crew = 40;
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, target, all)).toBe(true);
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, target, none)).toBe(false);
+    target.crew = 95; // less than 1.2 x
+    expect(wantsToBoard(w, pirate, SHIP_CLASSES['brigantine']!, target, all)).toBe(false);
+  });
+  it('isBoldPair is stable and true for about its share of the pairs', () => {
+    expect(isBoldPair(3, 9, 0.3)).toBe(isBoldPair(3, 9, 0.3));
+    let n = 0;
+    for (let a = 1; a <= 20; a++) for (let b = 1; b <= 20; b++) if (isBoldPair(a, b, 0.3)) n++;
+    expect(n / 400).toBeGreaterThan(0.2);
+    expect(n / 400).toBeLessThan(0.4);
   });
 });
