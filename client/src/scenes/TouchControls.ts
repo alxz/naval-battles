@@ -21,6 +21,8 @@ interface Button {
  */
 /** Alpha of the words and icons on the touch buttons. */
 const LABEL_ALPHA = 0.55;
+/** The small buttons in the top panel. */
+const TOP_BUTTONS: readonly ButtonName[] = ['zoom', 'pause', 'speed'];
 
 export class TouchControls {
   /** True while the finger is on the button. */
@@ -32,7 +34,10 @@ export class TouchControls {
   sailsLessHeld = false;
   private readonly buttons: Button[] = [];
   private spyglass: Button | null = null;
-  private pause: Button | null = null;
+  private topDy = -999; // M4d-2: the top buttons slide with the panel (view/topPanel.ts); hidden at first
+  private topVisible = false;
+  private shipButtonsOn = true;
+  private lastSize = { w: 520, h: 240 };
 
   constructor(
     scene: Phaser.Scene,
@@ -60,20 +65,22 @@ export class TouchControls {
     // The button at the top ("zoom" in the layout) is the spyglass: tap to look far for a while.
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', undefined, onZoom, true);
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
-    this.pause = this.add(scene, 'pause', 'II', undefined, onPause, true);
+    this.add(scene, 'pause', 'II', undefined, onPause, true);
     // M4b step 5b-2: the time speed in Solo (T on a computer); hidden in the arena, which has its own.
     this.add(scene, 'speed', 'x1', undefined, onSpeed, true);
   }
 
   /** Show or hide the ship buttons (the auto-bot arena has no ship of yours; the spyglass stays). */
   setShipButtonsVisible(on: boolean): void {
+    this.shipButtonsOn = on;
     for (const b of this.buttons) {
-      if (b === this.spyglass || b === this.pause) continue;
+      if (TOP_BUTTONS.includes(b.name)) continue; // the top buttons follow the panel (slideTop)
       b.box.setVisible(on);
       b.label.setVisible(on);
       if (on) b.box.setInteractive();
       else b.box.disableInteractive();
     }
+    this.slideTop(this.topDy, this.topVisible);
     if (!on) {
       this.left = this.right = this.raise = this.lower = this.sailsMoreHeld = this.sailsLessHeld = false;
     }
@@ -81,16 +88,33 @@ export class TouchControls {
 
   /** Put the buttons in place for a screen of this logical size. */
   layout(width: number, height: number): void {
+    this.lastSize = { w: width, h: height };
     const rects = touchButtonRects(width, height);
     for (const b of this.buttons) {
       const r = rects[b.name];
       const x = r.x + r.w / 2;
-      const y = r.y + r.h / 2;
+      const y = r.y + r.h / 2 + (TOP_BUTTONS.includes(b.name) ? this.topDy : 0);
       b.box.setPosition(x, y).setSize(r.w, r.h);
       b.box.input?.hitArea.setTo(0, 0, r.w, r.h);
       b.label.setPosition(x, y);
       // Icons: as big as fits in whole steps (pixel art stays sharp), at least x1.
       if (b.label instanceof Phaser.GameObjects.Image) b.label.setScale(Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE)));
+    }
+  }
+
+  /** M4d-2: the top buttons move up by `dy` (0 = out, negative = hidden) and show or hide with the panel. */
+  slideTop(dy: number, visible: boolean): void {
+    this.topDy = dy;
+    this.topVisible = visible;
+    const rects = touchButtonRects(this.lastSize.w, this.lastSize.h);
+    for (const b of this.buttons) {
+      if (!TOP_BUTTONS.includes(b.name)) continue;
+      const r = rects[b.name];
+      const on = visible && (b.name !== 'speed' || this.shipButtonsOn);
+      b.box.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(on);
+      b.label.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(on);
+      if (on) b.box.setInteractive();
+      else b.box.disableInteractive();
     }
   }
 

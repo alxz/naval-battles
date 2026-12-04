@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlaps } from './hudLayout';
 import { hudLayout, touchButtonRects } from './hudLayout';
-import { clampOffset, clockText, displayLines, listRows, LOG_LIMIT, MessageLog, messagesLayout, stripText, visibleSlice } from './messageLog';
+import { windowLayout, clampOffset, clockText, displayLines, listRows, LOG_LIMIT, MessageLog, messagesLayout, stripText, visibleSlice } from './messageLog';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'YOU LOST 5 MEN, THEY LOST 8'): LogMessage => ({ atSeconds: n, title: 'BOARDING WON!', line, good: true });
@@ -81,5 +81,19 @@ describe('messagesLayout', () => {
         for (const r of fixed) expect(overlaps(l.head, r)).toBe(false);
       });
     }
+  }
+});
+
+describe('windowLayout', () => {
+  for (const [w, h] of [[683, 384], [520, 240], [633, 292], [590, 410]] as const) {
+    it(`${w}x${h}: the window fits, its cross is inside and rows are at least 3`, () => {
+      const l = windowLayout(w, h);
+      expect(l.panel.x + l.panel.w).toBeLessThanOrEqual(w);
+      expect(l.panel.y + l.panel.h).toBeLessThanOrEqual(h);
+      expect(l.close.x + l.close.w).toBeLessThanOrEqual(l.panel.x + l.panel.w);
+      expect(l.list.y + l.rows * 10).toBeLessThanOrEqual(l.panel.y + l.panel.h);
+      expect(l.rows).toBeGreaterThanOrEqual(3);
+      expect(l.chars).toBeGreaterThan(30);
+    });
   }
 });

@@ -75,6 +75,8 @@ export const CHAR_W = 5.5;
 export const MAX_ROWS = 10;
 const MIN_ROWS = 3;
 const WIDTH_MAX = 300;
+/** A computer: the strip's top edge (under the icons at 8..24 and the hint line). */
+export const PC_TOP = 34;
 
 /** How many rows the open list gets: about a third of the screen height, from 3 to 10. */
 export function listRows(height: number): number {
@@ -107,7 +109,7 @@ export interface MessagesLayout {
 }
 
 /**
- * Where the strip goes. A computer: at the top, in the middle (between the sound icons and the target card), the list opens downward.
+ * Where the strip goes. A computer: top left under the icons and the hint line, the list opens downward.
  * A phone or an iPad: at the bottom, between the fire buttons L and R, the list opens upward.
  */
 export function messagesLayout(width: number, height: number, touch: boolean, open: boolean): MessagesLayout {
@@ -122,15 +124,36 @@ export function messagesLayout(width: number, height: number, touch: boolean, op
     w = Math.max(120, Math.min(WIDTH_MAX, right - left));
     x = Math.round(left + (right - left - w) / 2);
   } else {
-    const left = 100; // the sound, chart, spyglass icons
-    const right = width - 184; // the target card
-    w = Math.max(120, Math.min(WIDTH_MAX, right - left));
-    x = Math.round(left + (right - left - w) / 2);
+    // A computer (M4d-2, your screenshot 4 Dec): top left under the sound icons and the key hint line; the right side has the target card and the foes list.
+    const right = width < 520 ? width - 184 : width - 8;
+    x = m;
+    w = Math.max(120, Math.min(260, right - x));
   }
   const listH = open ? rows * ROW_H + 6 : 0;
-  const headY = touch ? height - m - HEAD_H : m;
+  const headY = touch ? height - m - HEAD_H : PC_TOP;
   const head: Rect = { x, y: headY, w, h: HEAD_H };
   const list: Rect = { x, y: touch ? headY - listH : headY + HEAD_H, w, h: listH };
   const plate: Rect = { x, y: touch ? list.y : head.y, w, h: HEAD_H + listH };
   return { head, list, plate, chars: Math.floor((w - 12) / CHAR_W), rows };
+}
+
+export interface MessagesWindowLayout {
+  panel: Rect;
+  list: Rect;
+  /** The cross that closes the window. */
+  close: Rect;
+  rows: number;
+  chars: number;
+}
+
+/** The big window (M4d-2): nearly the whole screen, a title bar with a cross, the lines under it. */
+export function windowLayout(width: number, height: number): MessagesWindowLayout {
+  const m = 8;
+  const panel: Rect = { x: m, y: m, w: width - 2 * m, h: height - 2 * m };
+  const head = 22;
+  const list: Rect = { x: panel.x + 6, y: panel.y + head + 4, w: panel.w - 12 - 12, h: panel.h - head - 10 }; // 12 px on the right for the scroll bar
+  const rows = Math.max(3, Math.floor(list.h / ROW_H));
+  const size = Math.min(head, 20);
+  const close: Rect = { x: panel.x + panel.w - size - 3, y: panel.y + 2, w: size, h: size };
+  return { panel, list, close, rows, chars: Math.max(20, Math.floor((list.w - 4) / CHAR_W)) };
 }

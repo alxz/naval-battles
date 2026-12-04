@@ -23,6 +23,7 @@ import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
 import { Messages } from './Messages';
+import { TopPanel } from './TopPanel';
 import { MessageLog } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
@@ -223,6 +224,7 @@ export class SeaScene extends Phaser.Scene {
   private soloRun = 1; // the speed that runs now
   private arenaHud!: ArenaHud;
   private roster!: Roster;
+  private topPanel: TopPanel | null = null; // M4d-2: a phone's top buttons in a sliding panel
   private messages!: Messages; // M4d-1: the MESSAGES strip and its list
   private readonly messageLog = new MessageLog();
   private helmNotes!: HelmNotes; // D73 AUTO, and the bosun (24 Nov)
@@ -342,7 +344,11 @@ export class SeaScene extends Phaser.Scene {
     });
     this.input.on('pointerup', () => this.pinch.end());
     this.roster = new Roster(this, isTouch);
-    this.messages = new Messages(this);
+    this.messages = new Messages(this, () => undefined);
+    if (isTouch) this.topPanel = new TopPanel(this, (dy, visible) => {
+      this.touch?.slideTop(dy, visible);
+      this.hud.slideTop(dy, visible);
+    });
     this.arenaHud = new ArenaHud(this, isTouch, {
       onNext: () => this.nextFocus(),
       onSpeed: () => this.nextSpeed(),
@@ -500,7 +506,7 @@ export class SeaScene extends Phaser.Scene {
     const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null);
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
-    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.messages.windowOpen() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
     if (this.arena) {
       this.pickFocus();
@@ -776,6 +782,7 @@ export class SeaScene extends Phaser.Scene {
             crewShare: crewShare(target),
             // M4b step 3: the card shows only what can be seen from here (class and distance; the hull bar within 450 m; sails and crew within 200 m).
             detail: known[this.sim.world.ships.indexOf(target)]?.detail ?? 0, // M4b step 5a: the same rule as the ship bars
+            speedMs: v.shipSpeeds && (known[this.sim.world.ships.indexOf(target)]?.detail ?? 0) > 0 ? target.speed : undefined, // M4d-2: the speed on the card (Y)
           }
         : null,
       debug: v.debugText,
@@ -812,6 +819,7 @@ export class SeaScene extends Phaser.Scene {
       this.xmas.frame(this.time.now / 1000, frames, this.chart.bounds(), this.pauseMenu.bounds() ?? this.arenaResults.bounds());
     }
 
+    this.topPanel?.update(seconds, this.scale.width, this.scale.height, this.arena || this.soloSpeed <= 1 ? '' : `x${this.soloSpeed}`, this.soloRun < this.soloSpeed);
     // 7. The end of the duel: a banner, then "sail again" (button or Enter).
     if (this.arena) {
       this.boardingUi.update(null, null, null, false);
@@ -849,7 +857,9 @@ export class SeaScene extends Phaser.Scene {
     const smallZ = smallButtonSize(this.scale.height);
     const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
     this.roster.update(rows, this.touch !== null ? { x: sideX, y: sideY } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
-    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null);
+    // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
+    const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
+    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded);
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, PLAYER_ID);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
@@ -1324,7 +1334,8 @@ export class SeaScene extends Phaser.Scene {
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
   private onPauseKey(): void {
-    if (this.chart.isOpen()) this.chart.setOpen(false);
+    if (this.messages.windowOpen()) this.messages.closeWindow();
+    else if (this.chart.isOpen()) this.chart.setOpen(false);
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
     else if (this.paused) this.setPaused(false);
     else if (!this.banner.isShown() && !this.ended) this.setPaused(true);

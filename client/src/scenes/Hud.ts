@@ -41,6 +41,8 @@ export interface TargetInfo {
   crewShare: number; // 0..1
   /** M4b step 3: how much of it can be seen from here: 0 = class and distance only, 1 = also the hull bar, 2 = also sails and crew. */
   detail?: 0 | 1 | 2;
+  /** M4d-2: the target's speed (m/s), set only while the speed option (Y) is on and the ship is seen. */
+  speedMs?: number;
 }
 
 /** Everything the HUD needs in one frame. */
@@ -108,6 +110,7 @@ export class Hud {
   private readonly unit: Phaser.GameObjects.Text;
   private readonly status: Phaser.GameObjects.Text;
   private readonly targetText: Phaser.GameObjects.Text;
+  private readonly targetSpeed: Phaser.GameObjects.Text; // M4d-2: the target's speed at the right of its card (Y)
   private readonly elevation: Phaser.GameObjects.Text;
   private readonly range: Phaser.GameObjects.Text;
   private readonly sideText: Record<'port' | 'starboard', Phaser.GameObjects.Text>;
@@ -131,6 +134,8 @@ export class Hud {
   private shipOpen = false; // phone: the full ship panel (compass, sails, bars) is open; closed = a mini panel (M3 step 7e)
   private lastSize = { w: 640, h: 360 };
   private shipZone?: Phaser.GameObjects.Zone;
+  private topDy = -999; // M4d-2: phone: the sound and auto zoom buttons slide with the top panel (view/topPanel.ts)
+  private topVisible = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -152,6 +157,7 @@ export class Hud {
     this.unit = text('small', '#cfe6f7').setText('m/s');
     this.status = text('main', '#ff8070');
     this.targetText = text('main');
+    this.targetSpeed = text('small', '#cfe6f7').setOrigin(1, 0);
     this.elevation = text('main');
     this.range = text('main', '#cfe6f7');
     this.sideText = { port: text('main', '#1b1b1b').setOrigin(0.5), starboard: text('main', '#1b1b1b').setOrigin(0.5) };
@@ -195,6 +201,24 @@ export class Hud {
         this.shipOpen = !this.shipOpen;
         this.layout(this.lastSize.w, this.lastSize.h);
       });
+    }
+  }
+
+  /** M4d-2 (phone): the sound and auto zoom buttons move up by `dy` and show or hide with the top panel. */
+  slideTop(dy: number, visible: boolean): void {
+    this.topDy = dy;
+    this.topVisible = visible;
+    this.placeTop();
+  }
+
+  private placeTop(): void {
+    if (!this.touch) return;
+    const l = this.base;
+    const dy = this.topDy;
+    for (const [icon, r] of [[this.soundIcon, l.sound], [this.autoZoomIcon, l.autoZoom]] as const) {
+      icon.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(this.topVisible);
+      if (this.topVisible) icon.setInteractive();
+      else icon.disableInteractive();
     }
   }
 
@@ -252,6 +276,7 @@ export class Hud {
     };
     place(this.spyglassIcon, l.spyglass);
     place(this.autoZoomIcon, l.autoZoom);
+    this.placeTop();
     this.hint.setPosition(l.autoZoom.x + l.autoZoom.w + 6, ch.y + 4);
   }
 
@@ -352,11 +377,13 @@ export class Hud {
 
     // --- Target ---
     this.targetText.setVisible(target !== null);
+    this.targetSpeed.setVisible(false);
     if (target) {
       const t = l.target;
       const tg = target;
       // "+" after the distance: its crew is repairing.
       this.targetText.setText(`${tg.shipClass}  ${tg.sunk ? 'SUNK' : `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}`}`);
+      if (!this.touch && tg.speedMs !== undefined && !tg.sunk) paint(this.targetSpeed.setVisible(true), `${tg.speedMs.toFixed(1)} m/s`).setPosition(t.x + t.w - 8, t.y + 9).setAlpha(this.fade.target);
       const pad = this.touch ? 6 : 8;
       const row = { x: t.x + pad, y: t.y + t.h - (this.touch ? 8 : 11), w: t.w - 2 * pad, h: this.touch ? 3 : 5 };
       const detail = tg.sunk ? 1 : tg.detail ?? 2;
@@ -397,12 +424,14 @@ export class Hud {
     const mapOnButton = this.touch && d.minimapOn; // the minimap takes the chart button's place
     this.chartIcon.setVisible(!mapOnButton);
     if (this.touch) {
-      for (const b of mapOnButton ? [l.sound, l.autoZoom] : [l.sound, l.autoZoom, l.chart]) {
-        // (the chart button is in the minimap's place, bottom right)
+      for (const [b, top] of (mapOnButton ? [[l.sound, true], [l.autoZoom, true]] : [[l.sound, true], [l.autoZoom, true], [l.chart, false]]) as [Rect, boolean][]) {
+        // (the chart button is in the minimap's place, bottom right; the sound and auto zoom plates slide with the top panel)
+        if (top && !this.topVisible) continue;
+        const y = b.y + (top ? this.topDy : 0);
         this.gfx.sound.fillStyle(0xffffff, 0.22);
-        this.gfx.sound.fillRect(b.x, b.y, b.w, b.h);
+        this.gfx.sound.fillRect(b.x, y, b.w, b.h);
         this.gfx.sound.lineStyle(1, 0xffffff, 0.6);
-        this.gfx.sound.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+        this.gfx.sound.strokeRect(b.x + 0.5, y + 0.5, b.w - 1, b.h - 1);
       }
     }
 
