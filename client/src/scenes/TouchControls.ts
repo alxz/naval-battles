@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { touchButtonRects } from '../view/hudLayout';
-import type { ButtonName } from '../view/hudLayout';
+import type { ButtonName, Rect } from '../view/hudLayout';
+import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
 import { ICON_SIZE } from './icons';
 import { paint, textStyle } from './text';
 
@@ -41,10 +42,9 @@ export class TouchControls {
 
   constructor(
     scene: Phaser.Scene,
-    onSails: (direction: 1 | -1) => void,
     onZoom: () => void,
     onFire: (side: 'port' | 'starboard' | 'bow' | 'stern') => void,
-    onAmmo: () => void,
+    onShotMenu: (anchor: Rect) => void,
     onPause: () => void,
     onSpeed: () => void,
   ) {
@@ -52,16 +52,13 @@ export class TouchControls {
 
     this.add(scene, 'rudderLeft', '<', (down) => (this.left = down));
     this.add(scene, 'rudderRight', '>', (down) => (this.right = down));
-    this.add(scene, 'firePort', 'L', undefined, () => onFire('port'));
-    this.add(scene, 'fireBow', 'B', undefined, () => onFire('bow')); // M3 step 7c: the bow chaser, between L and R
-    this.add(scene, 'fireStern', 'S', undefined, () => onFire('stern')); // M4-6: the stern chasers, left of B
-    this.add(scene, 'fireStarboard', 'R', undefined, () => onFire('starboard'));
-    this.add(scene, 'sailsLess', '-', (down) => (this.sailsLessHeld = down), () => onSails(-1));
-    this.add(scene, 'sailsMore', '+', (down) => (this.sailsMoreHeld = down), () => onSails(1));
-    this.add(scene, 'gunsUp', 'icon-gun-up', (down) => (this.raise = down));
-    this.add(scene, 'gunsDown', 'icon-gun-down', (down) => (this.lower = down));
-    // Next to "-": the kind of shot; each tap loads the next kind (round, chain, grape).
-    this.add(scene, 'ammo', 'RND', undefined, onAmmo, true);
+    // M4d-3: a short press fires (when the finger lifts); a long press opens the shot menu next to the button.
+    const fire = (name: ButtonName, letter: string, side: 'port' | 'starboard' | 'bow' | 'stern'): void => this.addFire(scene, name, letter, side, onFire, onShotMenu);
+    fire('firePort', 'L', 'port');
+    fire('fireBow', 'B', 'bow'); // M3 step 7c: the bow chaser, between L and R
+    fire('fireStern', 'S', 'stern'); // M4-6: the stern chasers, left of B
+    fire('fireStarboard', 'R', 'starboard');
+    // (The sails and the gun elevation are strips now: scenes/Strips.ts.)
     // The button at the top ("zoom" in the layout) is the spyglass: tap to look far for a while.
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', undefined, onZoom, true);
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
@@ -148,12 +145,6 @@ export class TouchControls {
     }
   }
 
-  /** The ammunition button shows the loaded kind and what is left of it ("CHN 5"). */
-  setAmmo(label: string): void {
-    const b = this.buttons.find((x) => x.name === 'ammo');
-    if (b && b.label instanceof Phaser.GameObjects.Text && b.label.text !== label) b.label.setText(label);
-  }
-
   /** The speed button shows the chosen time speed ("x2"); lit while it runs above x1. */
   setSpeed(x: number, held = false): void {
     const b = this.buttons.find((k) => k.name === 'speed');
@@ -167,6 +158,36 @@ export class TouchControls {
   /** The spyglass button is lit (yellow frame) while you look through it. */
   setSpyglass(on: boolean): void {
     this.spyglass?.box.setStrokeStyle(1, on ? 0xffe066 : 0xffffff, on ? 1 : 0.6);
+  }
+
+  private addFire(
+    scene: Phaser.Scene,
+    name: ButtonName,
+    letter: string,
+    side: 'port' | 'starboard' | 'bow' | 'stern',
+    onFire: (side: 'port' | 'starboard' | 'bow' | 'stern') => void,
+    onShotMenu: (anchor: Rect) => void,
+  ): void {
+    const button = this.add(scene, name, letter, undefined, undefined);
+    let timer: Phaser.Time.TimerEvent | null = null;
+    const cancel = (): void => {
+      timer?.remove(false);
+      timer = null;
+    };
+    button.box.on('pointerdown', () => {
+      cancel();
+      timer = scene.time.delayedCall(LONG_PRESS_SECONDS * 1000, () => {
+        timer = null;
+        onShotMenu(touchButtonRects(this.lastSize.w, this.lastSize.h)[name]);
+      });
+    });
+    button.box.on('pointerup', () => {
+      if (!timer) return; // the long press already opened the menu
+      cancel();
+      onFire(side);
+    });
+    button.box.on('pointerout', cancel);
+    button.box.on('pointerupoutside', cancel);
   }
 
   /** `text` is a label, or the key of an icon texture when it starts with "icon-". */

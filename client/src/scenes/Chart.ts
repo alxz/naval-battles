@@ -4,7 +4,8 @@ import { compassPoint, headingRadToBearingDeg } from '../sim/angles';
 import { ISLANDS, WORLD } from '../sim/data';
 import { bounds } from '../sim/geometry';
 import type { ShipState, Wind } from '../sim/types';
-import { chartFit, fromChart, isKnown, placeLabel, pointAt, toChart } from '../view/chart';
+import { centreKeeping, CHART_ZOOMS, chartFit, clipPolygon, clipSegment, fromChart, insideRect, isKnown, placeLabel, pointAt, stepChartZoom, toChart, zoomedFit } from '../view/chart';
+import { PinchTracker } from '../view/pinch';
 import type { LabelBox } from '../view/chart';
 import { ownerFlag } from '../view/portTown';
 import type { ChartFit } from '../view/chart';
@@ -22,6 +23,7 @@ const POINT_GRAB_PX = 12; // a tap this near a route point picks it up (D73)
 const NAME_MIN_METRES = 300; // only islands at least this wide get their name written
 const LONG_PRESS_MS = 450; // touch: holding a finger this long on the chart turns route mode on
 const CLOSE_BOX = 28; // touch: the cross at the top right, a big target
+const DRAG_PX = 7; // M4d-3: a finger or mouse that moves this far on a zoomed chart drags it (it is not a tap)
 
 /**
  * The chart: a sea map on parchment, opened and closed with C or the chart button.
@@ -64,6 +66,15 @@ export class Chart {
   private width = 640;
   private height = 360;
   private top = 14; // the paper starts below the small buttons, so they stay visible
+  // M4d-3 (your wish 4 Dec): zoom (pinch, wheel, [+] [-]) and drag.
+  private zoomIndex = 0;
+  private centre = { x: 0, y: 0 }; // the sea place in the middle of the panel
+  private baseFit: ChartFit | null = null;
+  private panel = { x: 0, y: 0, w: 1, h: 1 };
+  private press: { x: number; y: number; dragged: boolean; longFired: boolean } | null = null;
+  private readonly pinch = new PinchTracker();
+  private readonly zoomInButton: Phaser.GameObjects.Text;
+  private readonly zoomOutButton: Phaser.GameObjects.Text;
 
   constructor(
     scene: Phaser.Scene,
@@ -97,14 +108,46 @@ export class Chart {
     this.closeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(121).setInteractive();
     this.closeZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.open) return;
+      this.press = { x: p.x, y: p.y, dragged: false, longFired: false };
+      if (touch && !this.routeMode && this.routeAllowed) this.startLongPress();
+    });
+    // M4d-3: the tap itself is decided when the finger or button goes up, so a drag or a pinch is not taken for a tap.
+    scene.input.on('pointerup', () => {
+      this.stopLongPress();
+      this.pinch.end();
+      const press = this.press;
+      this.press = null;
+      if (!this.open || !press || press.dragged || press.longFired) return;
       // M4-7 (your wish 3 Dec): on a computer a click sets or moves a route point even when the chart was opened with M.
       if (!this.routeMode && !touch && this.routeAllowed && this.fit) this.routeMode = true;
-      if (this.routeMode && this.fit) this.routeTap(p.x, p.y); // D73
+      if (this.routeMode && this.fit) this.routeTap(press.x, press.y); // D73
       else if (!touch || !this.routeAllowed) onClose();
-      else this.startLongPress(); // touch: a tap does nothing (the cross closes), a long press starts the route
     });
-    this.closeZone.on('pointerup', () => this.stopLongPress());
-    this.closeZone.on('pointerout', () => this.stopLongPress());
+    scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!this.open) return;
+      const a = scene.input.pointer1;
+      const b = scene.input.pointer2;
+      if (a.isDown && b.isDown) {
+        // Two fingers: pinch (a step in or out at the middle between them).
+        this.press = null;
+        this.stopLongPress();
+        const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
+        if (step !== 0) this.zoomBy(step, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        return;
+      }
+      const press = this.press;
+      if (!press || !p.isDown || this.zoomIndex === 0 || !this.baseFit) return;
+      if (!press.dragged && Math.hypot(p.x - press.x, p.y - press.y) < DRAG_PX) return;
+      press.dragged = true;
+      this.stopLongPress();
+      const scale = this.baseFit.scale * (CHART_ZOOMS[this.zoomIndex] ?? 1);
+      this.centre = { x: this.centre.x - (p.x - p.prevPosition.x) / scale, y: this.centre.y - (p.y - p.prevPosition.y) / scale };
+    });
+    scene.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      if (!this.open || !this.paperRect || dy === 0) return;
+      if (!insideRect(p, this.paperRect)) return;
+      this.zoomBy(dy < 0 ? 1 : -1, { x: p.x, y: p.y });
+    });
     // D73: ROUTE (N) turns route mode on and off; CLEAR wipes the route.
     // On a touch screen the buttons are twice as big (Silkscreen 16) and stand at the sides of the chart (your test, 25 Nov).
     const button = (label: string): Phaser.GameObjects.Text => {
@@ -121,6 +164,11 @@ export class Chart {
     // Touch (your test, 29 Nov): the chart fills the screen; a cross at the top right closes it.
     this.closeButton = button('X');
     this.closeButton.on('pointerdown', () => onClose());
+    // M4d-3: zoom buttons ([+] and [-]; a wheel or a pinch does the same).
+    this.zoomInButton = button('+');
+    this.zoomInButton.on('pointerdown', () => this.zoomBy(1));
+    this.zoomOutButton = button('-');
+    this.zoomOutButton.on('pointerdown', () => this.zoomBy(-1));
     for (let i = 0; i < 4; i++) this.pointLabels.push(scene.add.text(0, 0, `${i + 1}`, textStyle('small', '#3d2c17')).setScrollFactor(0).setDepth(122));
     this.setOpen(false);
   }
@@ -175,7 +223,10 @@ export class Chart {
     this.stopLongPress();
     this.longPress = this.scene.time.delayedCall(LONG_PRESS_MS, () => {
       this.longPress = null;
-      if (this.open && this.routeAllowed) this.routeMode = true;
+      if (this.open && this.routeAllowed) {
+        this.routeMode = true;
+        if (this.press) this.press.longFired = true;
+      }
     });
   }
 
@@ -188,15 +239,29 @@ export class Chart {
     return this.open && this.routeMode;
   }
 
+  /** One zoom step in (+1) or out (-1), around the screen point `at` (the middle of the chart when not given). */
+  private zoomBy(dir: 1 | -1, at?: { x: number; y: number }): void {
+    const next = stepChartZoom(this.zoomIndex, dir);
+    if (next === this.zoomIndex || !this.fit || !this.baseFit) return;
+    const point = at ?? { x: this.panel.x + this.panel.w / 2, y: this.panel.y + this.panel.h / 2 };
+    const sea = fromChart(this.fit, WORLD, point);
+    this.zoomIndex = next;
+    this.centre = centreKeeping(sea, point, this.panel, this.baseFit.scale * (CHART_ZOOMS[next] ?? 1));
+  }
+
   setOpen(open: boolean): void {
     this.open = open;
+    if (open) {
+      this.zoomIndex = 0;
+      this.press = null;
+    }
     if (!open) {
       this.stopLongPress();
       this.routeMode = false;
       this.picked = -1;
     }
     this.g.clear();
-    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
+    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
     for (const f of this.portFlags) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
@@ -225,25 +290,40 @@ export class Chart {
 
     // The sea, fitted into the paper with room for the title above and the notes below.
     // Touch: the sea takes all the width (a thin title row above, a thin notes row below).
-    const fit = this.touch
-      ? chartFit(WORLD, { x: paper.x + 2, y: paper.y + 16, w: paper.w - 4, h: paper.h - 16 - 12 })
-      : chartFit(WORLD, { x: paper.x + 8, y: paper.y + 20, w: paper.w - 16, h: paper.h - 38 });
+    const area = this.touch
+      ? { x: paper.x + 2, y: paper.y + 16, w: paper.w - 4, h: paper.h - 16 - 12 }
+      : { x: paper.x + 8, y: paper.y + 20, w: paper.w - 16, h: paper.h - 38 };
+    const baseFit = chartFit(WORLD, area);
+    const zoom = CHART_ZOOMS[this.zoomIndex] ?? 1;
+    const fit = zoomedFit(baseFit, WORLD, area, zoom, this.centre);
+    // The centre follows what the fit allowed (the edges hold the picture back), so a drag never "winds up" beyond the sea.
+    if (this.zoomIndex === 0) this.centre = { x: (WORLD.minX + WORLD.maxX) / 2, y: (WORLD.minY + WORLD.maxY) / 2 };
+    else this.centre = { x: WORLD.minX + (area.x + area.w / 2 - fit.x) / fit.scale, y: WORLD.minY + (area.y + area.h / 2 - fit.y) / fit.scale };
     this.fit = fit;
+    this.baseFit = baseFit;
+    this.panel = area;
     const at = (p: { x: number; y: number }): { x: number; y: number } => toChart(fit, WORLD, p);
     const nw = at({ x: WORLD.minX, y: WORLD.minY });
     const se = at({ x: WORLD.maxX, y: WORLD.maxY });
+    const clip = area;
+    const sx0 = Math.max(nw.x, clip.x);
+    const sy0 = Math.max(nw.y, clip.y);
     g.fillStyle(SEA, 1);
-    g.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    g.fillRect(sx0, sy0, Math.min(se.x, clip.x + clip.w) - sx0, Math.min(se.y, clip.y + clip.h) - sy0);
     g.lineStyle(1, INK, 0.18);
-    for (let x = Math.ceil(WORLD.minX / GRID_METRES) * GRID_METRES; x < WORLD.maxX; x += GRID_METRES) g.lineBetween(at({ x, y: 0 }).x, nw.y, at({ x, y: 0 }).x, se.y);
-    for (let y = Math.ceil(WORLD.minY / GRID_METRES) * GRID_METRES; y < WORLD.maxY; y += GRID_METRES) g.lineBetween(nw.x, at({ x: 0, y }).y, se.x, at({ x: 0, y }).y);
+    const line = (ax: number, ay: number, bx: number, by: number): void => {
+      const c = clipSegment({ x: ax, y: ay }, { x: bx, y: by }, clip);
+      if (c) g.lineBetween(c[0].x, c[0].y, c[1].x, c[1].y);
+    };
+    for (let x = Math.ceil(WORLD.minX / GRID_METRES) * GRID_METRES; x < WORLD.maxX; x += GRID_METRES) line(at({ x, y: 0 }).x, nw.y, at({ x, y: 0 }).x, se.y);
+    for (let y = Math.ceil(WORLD.minY / GRID_METRES) * GRID_METRES; y < WORLD.maxY; y += GRID_METRES) line(nw.x, at({ x: 0, y }).y, se.x, at({ x: 0, y }).y);
 
     // Labels never lie on each other (M3b 3d): the ports' names are placed first, then the islands'.
     const placed: LabelBox[] = [];
     PORTS.forEach((port, i) => {
       const c = at(port);
       const label = this.portNames[i];
-      if (!label) return;
+      if (!label || !insideRect(c, clip, 8)) return;
       label.setText(port.name);
       const x = Math.round(c.x);
       const y = Math.round(c.y);
@@ -261,15 +341,18 @@ export class Chart {
       const known = isKnown(state, island);
       name?.setVisible(false);
       if (!known) return;
-      const points = island.points.map((p) => {
-        const c = at(p);
-        return new Phaser.Math.Vector2(c.x, c.y);
-      });
+      const chartPoints = island.points.map((p) => at(p));
+      const points = clipPolygon(chartPoints, clip).map((c) => new Phaser.Math.Vector2(c.x, c.y));
+      if (points.length < 3) return;
       g.fillStyle(island.kind === 'reef' ? REEF : LAND, 1);
       g.fillPoints(points, true);
       if (island.kind === 'reef') return;
       g.lineStyle(1, INK, 0.9);
-      g.strokePoints(points, true, true);
+      chartPoints.forEach((c, k) => {
+        const d = chartPoints[(k + 1) % chartPoints.length]!;
+        const seg = clipSegment(c, d, clip);
+        if (seg) g.lineBetween(seg[0].x, seg[0].y, seg[1].x, seg[1].y);
+      });
       const b = bounds(island.points);
       if (name && b.maxX - b.minX >= NAME_MIN_METRES) {
         const c = at({ x: (b.minX + b.maxX) / 2, y: b.maxY });
@@ -283,14 +366,19 @@ export class Chart {
       const h = n.name.height;
       const mid = Math.round((n.top + n.bottom) / 2);
       const box = placeLabel(placed, w, h, [{ x: n.cx - w / 2, y: n.bottom + 3 }, { x: n.cx - w / 2, y: n.top - 3 - h }, { x: n.cx - w / 2, y: mid - h / 2 }]);
-      if (box) n.name.setPosition(Math.round(box.x + w / 2), Math.round(box.y + h / 2)).setVisible(true);
+      if (box && insideRect({ x: box.x, y: box.y }, clip) && insideRect({ x: box.x + w, y: box.y + h }, clip)) n.name.setPosition(Math.round(box.x + w / 2), Math.round(box.y + h / 2)).setVisible(true);
     }
 
     // The port (every captain knows where it is): an anchor-red square in a white ring.
     PORTS.forEach((port, i) => {
       const c = at(port);
-      this.portNames[i]?.setVisible(true);
+      const shown = insideRect(c, clip, 8);
+      this.portNames[i]?.setVisible(shown);
       const flag = this.portFlags[i];
+      if (!shown) {
+        flag?.setVisible(false);
+        return;
+      }
       const nation = ownerFlag(port.owner);
       if (flag && nation && flag.texture.key !== `flag-${nation}`) flag.setTexture(`flag-${nation}`); // made by ShipBars, after the chart
       flag?.setPosition(Math.round(c.x) - 1, Math.round(c.y) - 5).setVisible(true);
@@ -306,8 +394,12 @@ export class Chart {
     state.sightings.forEach((s, i) => {
       const c = at(s);
       const colour = s.sunk ? 0x6b6b6b : 0xc0392b;
-      this.arrow(g, c.x, c.y, s.headingRad, 4, colour, s.inSight ? 1 : 0.4);
       let mark = this.marks[i];
+      if (!insideRect(c, clip, 8)) {
+        mark?.setVisible(false);
+        return;
+      }
+      this.arrow(g, c.x, c.y, s.headingRad, 4, colour, s.inSight ? 1 : 0.4);
       if (!mark) {
         mark = this.scene.add.text(0, 0, '', textStyle('small', '#8a2a20')).setScrollFactor(0).setDepth(122);
         this.marks[i] = mark;
@@ -322,20 +414,27 @@ export class Chart {
     route.forEach((pt, i) => {
       const c = at(pt);
       g.lineStyle(1, 0x8a2a20, 0.9);
-      dashed(g, prev.x, prev.y, c.x, c.y);
+      const seg = clipSegment(prev, c, clip);
+      if (seg) dashed(g, seg[0].x, seg[0].y, seg[1].x, seg[1].y);
+      prev = c;
+      if (!insideRect(c, clip, 6)) {
+        this.pointLabels[i]?.setVisible(false);
+        return;
+      }
       const lifted = i === this.picked; // the picked point is yellow and bigger
       g.fillStyle(lifted ? 0xffc21a : 0xffffff, 1);
       g.fillCircle(Math.round(c.x), Math.round(c.y), lifted ? 6 : 4);
       g.lineStyle(1, 0x8a2a20, 1);
       g.strokeCircle(Math.round(c.x), Math.round(c.y), lifted ? 6 : 4);
       this.pointLabels[i]?.setPosition(Math.round(c.x) + 5, Math.round(c.y) - 12).setVisible(true);
-      prev = c;
     });
     for (let i = route.length; i < this.pointLabels.length; i++) this.pointLabels[i]?.setVisible(false);
 
     // Your ship: a yellow arrow with a dark edge.
-    this.arrow(g, mine.x, mine.y, me.headingRad, 6, 0x3d2c17, 1);
-    this.arrow(g, mine.x, mine.y, me.headingRad, 4, 0xffc21a, 1);
+    if (insideRect(mine, clip, 8)) {
+      this.arrow(g, mine.x, mine.y, me.headingRad, 6, 0x3d2c17, 1);
+      this.arrow(g, mine.x, mine.y, me.headingRad, 4, 0xffc21a, 1);
+    }
 
     // Notes: title, wind, scale bar, how to close.
     this.title.setPosition(paper.x + 8, paper.y + 7).setVisible(true);
@@ -349,7 +448,14 @@ export class Chart {
     g.lineBetween(barX, barY, barX + km, barY);
     g.lineBetween(barX, barY - 2, barX, barY + 2);
     g.lineBetween(barX + km, barY - 2, barX + km, barY + 2);
+    const zoomNote = zoom > 1 ? `1 km  x${zoom}` : '1 km';
+    if (this.scaleText.text !== zoomNote) this.scaleText.setText(zoomNote);
     this.scaleText.setPosition(Math.round(barX + km + 4), barY - 5).setVisible(true);
+    // [+] and [-]: bottom left on a computer, the right edge on a touch screen.
+    const zy = this.touch ? Math.round(paper.y + paper.h / 2 - 34) : Math.round(paper.y + paper.h - 36);
+    const zx = this.touch ? Math.round(paper.x + paper.w - this.zoomInButton.width - 6) : paper.x + 8;
+    this.zoomInButton.setPosition(zx, zy).setVisible(true).setAlpha(this.zoomIndex < CHART_ZOOMS.length - 1 ? 1 : 0.4);
+    this.zoomOutButton.setPosition(this.touch ? zx : zx + this.zoomInButton.width + 4, this.touch ? zy + this.zoomInButton.height + 6 : zy).setVisible(true).setAlpha(this.zoomIndex > 0 ? 1 : 0.4);
     const verb = this.touch ? 'tap' : 'click';
     const closeHow = !routeAllowed ? 'tap to close' : 'hold: route';
     const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  M: done`) : this.touch ? closeHow : !routeAllowed ? 'M or click: close' : 'click: route point  M: close';

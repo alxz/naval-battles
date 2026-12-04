@@ -146,3 +146,69 @@ describe('label placing (M3b 3d)', () => {
     expect(placeLabel(placed, 40, 8, [{ x: 10, y: 0 }], true)).toEqual({ x: 10, y: 0, w: 40, h: 8 });
   });
 });
+
+import { centreKeeping, CHART_ZOOMS, clipPolygon, clipSegment, insideRect, stepChartZoom, zoomedFit } from './chart';
+
+describe('chart zoom (M4d-3)', () => {
+  const world = { minX: 0, minY: 0, maxX: 6000, maxY: 4000, reefWidth: 0 };
+  const panel = { x: 10, y: 10, w: 600, h: 400 };
+  const base = chartFit(world, panel);
+
+  it('steps stay inside the list', () => {
+    expect(CHART_ZOOMS[0]).toBe(1);
+    expect(stepChartZoom(0, -1)).toBe(0);
+    expect(stepChartZoom(CHART_ZOOMS.length - 1, 1)).toBe(CHART_ZOOMS.length - 1);
+    expect(stepChartZoom(1, 1)).toBe(2);
+  });
+
+  it('zoom 1 is the whole sea in the panel', () => {
+    const f = zoomedFit(base, world, panel, 1, { x: 100, y: 100 });
+    expect(f.scale).toBeCloseTo(base.scale);
+    expect(f.x).toBeCloseTo(base.x);
+    expect(f.y).toBeCloseTo(base.y);
+  });
+
+  it('zoomed in: the centre is in the middle of the panel, and no gap shows at the edges', () => {
+    const f = zoomedFit(base, world, panel, 2, { x: 3000, y: 2000 });
+    const c = toChart(f, world, { x: 3000, y: 2000 });
+    expect(c.x).toBeCloseTo(310);
+    expect(c.y).toBeCloseTo(210);
+    const corner = zoomedFit(base, world, panel, 4, { x: 0, y: 0 }); // the centre in a corner: held back so the sea fills the panel
+    expect(toChart(corner, world, { x: 0, y: 0 }).x).toBeCloseTo(panel.x);
+    expect(toChart(corner, world, { x: 0, y: 0 }).y).toBeCloseTo(panel.y);
+    const far = zoomedFit(base, world, panel, 4, { x: 6000, y: 4000 });
+    expect(toChart(far, world, { x: 6000, y: 4000 }).x).toBeCloseTo(panel.x + panel.w);
+  });
+
+  it('keeps the place under the fingers while zooming', () => {
+    const f1 = zoomedFit(base, world, panel, 1, { x: 3000, y: 2000 });
+    const at = { x: 500, y: 100 };
+    const sea = fromChart(f1, world, at);
+    const scale2 = base.scale * 2;
+    const centre = centreKeeping(sea, at, panel, scale2);
+    const f2 = zoomedFit(base, world, panel, 2, centre);
+    const back = toChart(f2, world, sea);
+    expect(back.x).toBeCloseTo(at.x, 0);
+    expect(back.y).toBeCloseTo(at.y, 0);
+  });
+
+  it('clips segments and polygons to the panel', () => {
+    const r = { x: 0, y: 0, w: 100, h: 100 };
+    expect(clipSegment({ x: -50, y: 50 }, { x: 150, y: 50 }, r)).toEqual([{ x: 0, y: 50 }, { x: 100, y: 50 }]);
+    expect(clipSegment({ x: -50, y: -50 }, { x: -10, y: 200 }, r)).toBeNull();
+    const poly = clipPolygon([{ x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }], r);
+    const xs = poly.map((p) => p.x);
+    const ys = poly.map((p) => p.y);
+    expect(Math.min(...xs)).toBe(0);
+    expect(Math.max(...xs)).toBe(50);
+    expect(Math.min(...ys)).toBe(0);
+    expect(clipPolygon([{ x: 200, y: 200 }, { x: 300, y: 200 }, { x: 300, y: 300 }], r)).toEqual([]);
+  });
+
+  it('knows what is inside', () => {
+    const r = { x: 0, y: 0, w: 100, h: 100 };
+    expect(insideRect({ x: 50, y: 50 }, r)).toBe(true);
+    expect(insideRect({ x: 2, y: 50 }, r, 5)).toBe(false);
+    expect(insideRect({ x: 150, y: 50 }, r)).toBe(false);
+  });
+});

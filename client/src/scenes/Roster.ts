@@ -53,43 +53,49 @@ export class Roster {
     for (const r of this.rows) r.setVisible(false);
   }
 
-  /** `at`: top left corner of the list (a computer), or of the one line (a phone). */
+  /**
+   * `at`: top left corner of the block. M4d-3 (your idea 4 Dec): the block is folded into one line, the goal in short
+   * (`GOAL: SINK 3 SHIPS 0/3 [+]`); a tap opens it: under the goal come your gold, then the foes (`FOES 3/8` and their names).
+   */
   update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, purse = ''): void {
     this.plate.clear();
     this.strike.clear();
+    this.head.setVisible(false);
     if (rows.length === 0) return this.hide();
-    if (this.touch) {
-      this.head.setVisible(false);
-      this.headZone.disableInteractive();
-      for (const r of this.rows) r.setVisible(false);
-      paint(this.summary.setVisible(true), `${rosterSummary(rows)}${purse !== '' ? `  ${purse}` : ''}`).setPosition(at.x, at.y);
-      this.purse.setVisible(false);
-      paint(this.goal.setVisible(goalText !== ''), goalText).setPosition(at.x, at.y + 24); // under AUTO (y + 12)
-      return;
-    }
-    this.summary.setVisible(false);
-    paint(this.goal.setVisible(goalText !== ''), goalText).setPosition(at.x + 2, at.y);
-    const purseY = at.y + (goalText !== '' ? LINE_H + 2 : 0);
-    paint(this.purse.setVisible(purse !== ''), purse).setPosition(at.x + 2, purseY);
-    // M4d-2 (your note 4 Dec): the list of foes is folded by default: one line "FOES 3/8 [+]", a tap opens it.
-    const headY = purseY + (purse !== '' ? LINE_H + 2 : 0);
-    paint(this.head.setVisible(true), `${rosterSummary(rows)} ${this.expanded ? '[-]' : '[+]'}`).setPosition(at.x + 4, headY + 2);
-    this.headZone.setPosition(at.x, headY).setSize(Math.max(90, this.head.width + 8), LINE_H + 3);
+    const pad = this.touch ? 0 : 4;
+    const mark = this.expanded ? '[-]' : '[+]';
+    paint(this.goal.setVisible(true), `${goalText !== '' ? goalText : rosterSummary(rows)} ${mark}`, goalText !== '' ? '#ffe066' : '#cfe6f7').setPosition(at.x + pad, at.y + 2);
+    this.headZone.setPosition(at.x, at.y).setSize(this.goal.width + 12, LINE_H + 6);
     if (!this.headZone.input?.enabled) this.headZone.setInteractive();
-    const top = headY + LINE_H + 2; // the list starts under the head line
-    const shown = this.expanded ? rows.slice(0, MAX_ROWS) : [];
-    let width = Math.max(0, this.head.width + 4);
-    shown.forEach((row, i) => {
-      const text = this.rows[i]!;
-      paint(text.setVisible(true), `${row.name}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`, COLOURS[row.state]).setPosition(at.x + 4, top + 1 + i * LINE_H);
-      width = Math.max(width, text.width);
-    });
-    for (let i = shown.length; i < MAX_ROWS; i++) this.rows[i]!.setVisible(false);
+    let y = at.y + LINE_H + 5;
+    let width = this.goal.width + pad;
+    if (!this.expanded) {
+      this.summary.setVisible(false);
+      this.purse.setVisible(false);
+      for (const r of this.rows) r.setVisible(false);
+    } else {
+      paint(this.purse.setVisible(purse !== ''), purse).setPosition(at.x + pad, y);
+      if (purse !== '') {
+        y += LINE_H + 1;
+        width = Math.max(width, this.purse.width + pad);
+      }
+      paint(this.summary.setVisible(true), rosterSummary(rows)).setPosition(at.x + pad, y);
+      y += LINE_H + 1;
+      const shown = rows.slice(0, MAX_ROWS);
+      const top = y;
+      shown.forEach((row, i) => {
+        const text = this.rows[i]!;
+        paint(text.setVisible(true), `${row.name}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`, COLOURS[row.state]).setPosition(at.x + pad + 4, top + i * LINE_H);
+        width = Math.max(width, text.width + 4 + pad);
+      });
+      for (let i = shown.length; i < MAX_ROWS; i++) this.rows[i]!.setVisible(false);
+      y = top + shown.length * LINE_H;
+      this.strike.fillStyle(0xcfcfcf, 1);
+      shown.forEach((row, i) => {
+        if (row.state === 'sunk') this.strike.fillRect(at.x + pad + 3, top + i * LINE_H + 4, this.rows[i]!.width + 2, 1);
+      });
+    }
     this.plate.fillStyle(0x000000, 0.35);
-    this.plate.fillRect(at.x, at.y, Math.max(width + 8, goalText !== '' ? this.goal.width + 4 : 0, purse !== '' ? this.purse.width + 4 : 0), shown.length * LINE_H + 2 + (top - at.y));
-    this.strike.fillStyle(0xcfcfcf, 1);
-    shown.forEach((row, i) => {
-      if (row.state === 'sunk') this.strike.fillRect(at.x + 3, top + 1 + i * LINE_H + 4, this.rows[i]!.width + 2, 1);
-    });
+    this.plate.fillRect(at.x, at.y, Math.max(width + 6, this.goal.width + 12), y - at.y + 3);
   }
 }

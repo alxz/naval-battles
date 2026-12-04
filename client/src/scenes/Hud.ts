@@ -382,8 +382,11 @@ export class Hud {
       const t = l.target;
       const tg = target;
       // "+" after the distance: its crew is repairing.
-      this.targetText.setText(`${tg.shipClass}  ${tg.sunk ? 'SUNK' : `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}`}`);
-      if (!this.touch && tg.speedMs !== undefined && !tg.sunk) paint(this.targetSpeed.setVisible(true), `${tg.speedMs.toFixed(1)} m/s`).setPosition(t.x + t.w - 8, t.y + 9).setAlpha(this.fade.target);
+      // M4d-3 (your note 4 Dec): on a computer the card names the class; the distance and the speed come on one small line only
+      // with the test option (Y, off by default). A phone keeps the distance (it has no Y).
+      const detailLine = `${Math.round(tg.distance)}m${tg.speedMs !== undefined ? ` ${tg.speedMs.toFixed(1)}m/s` : ''}${tg.repairing ? ' +' : ''}`;
+      this.targetText.setText(this.touch ? `${tg.shipClass}  ${tg.sunk ? 'SUNK' : `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}`}` : `${tg.shipClass}${tg.sunk ? '  SUNK' : ''}`);
+      if (!this.touch && tg.speedMs !== undefined && !tg.sunk) paint(this.targetSpeed.setVisible(true), detailLine).setPosition(t.x + t.w - 8, t.y + 9).setAlpha(this.fade.target);
       const pad = this.touch ? 6 : 8;
       const row = { x: t.x + pad, y: t.y + t.h - (this.touch ? 8 : 11), w: t.w - 2 * pad, h: this.touch ? 3 : 5 };
       const detail = tg.sunk ? 1 : tg.detail ?? 2;

@@ -189,3 +189,96 @@ export function placeLabel(placed: LabelBox[], w: number, h: number, candidates:
   }
   return null;
 }
+
+// ---- M4d-3 (your wish 4 Dec): zoom the chart (pinch, wheel, [+] [-]) and drag it. ----
+
+/** The zoom steps of the chart. */
+export const CHART_ZOOMS: readonly number[] = [1, 1.5, 2, 3, 4];
+
+/** The next step up (+1) or down (-1) from `index`, kept inside the list. */
+export function stepChartZoom(index: number, dir: 1 | -1): number {
+  return Math.max(0, Math.min(CHART_ZOOMS.length - 1, index + dir));
+}
+
+/**
+ * The fit at a zoom: `base` is the whole sea in the panel (zoom 1); at more, the sea is bigger and `centre` (sea metres) is
+ * in the middle of the panel, but the picture never leaves a gap at the edges (when the sea is bigger than the panel on an axis),
+ * and when it is still smaller it stays centred.
+ */
+export function zoomedFit(base: ChartFit, world: WorldBounds, panel: Rect, zoom: number, centre: { x: number; y: number }): ChartFit {
+  const scale = base.scale * zoom;
+  const w = (world.maxX - world.minX) * scale;
+  const h = (world.maxY - world.minY) * scale;
+  const axis = (size: number, panelPos: number, panelSize: number, c: number, min: number): number => {
+    if (size <= panelSize) return panelPos + (panelSize - size) / 2;
+    const raw = panelPos + panelSize / 2 - (c - min) * scale;
+    return Math.max(panelPos + panelSize - size, Math.min(panelPos, raw));
+  };
+  return { scale, x: axis(w, panel.x, panel.w, centre.x, world.minX), y: axis(h, panel.y, panel.h, centre.y, world.minY) };
+}
+
+/** The centre (sea metres) that keeps the sea place `sea` under the screen point `at` when the scale becomes `scale`. */
+export function centreKeeping(sea: { x: number; y: number }, at: { x: number; y: number }, panel: Rect, scale: number): { x: number; y: number } {
+  return { x: sea.x + (panel.x + panel.w / 2 - at.x) / scale, y: sea.y + (panel.y + panel.h / 2 - at.y) / scale };
+}
+
+/** Clip a segment to a rectangle (Liang-Barsky); null when nothing of it is inside. */
+export function clipSegment(a: { x: number; y: number }, b: { x: number; y: number }, r: Rect): [{ x: number; y: number }, { x: number; y: number }] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const edges: [number, number][] = [
+    [-dx, a.x - r.x],
+    [dx, r.x + r.w - a.x],
+    [-dy, a.y - r.y],
+    [dy, r.y + r.h - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return null;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return null;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return [{ x: a.x + t0 * dx, y: a.y + t0 * dy }, { x: a.x + t1 * dx, y: a.y + t1 * dy }];
+}
+
+/** Clip a polygon to a rectangle (Sutherland-Hodgman); empty when it is all outside. */
+export function clipPolygon(points: readonly { x: number; y: number }[], r: Rect): { x: number; y: number }[] {
+  type P = { x: number; y: number };
+  let out: P[] = points.slice();
+  const edges: { inside: (p: P) => boolean; cut: (a: P, b: P) => P }[] = [
+    { inside: (p) => p.x >= r.x, cut: (a, b) => ({ x: r.x, y: a.y + ((b.y - a.y) * (r.x - a.x)) / (b.x - a.x) }) },
+    { inside: (p) => p.x <= r.x + r.w, cut: (a, b) => ({ x: r.x + r.w, y: a.y + ((b.y - a.y) * (r.x + r.w - a.x)) / (b.x - a.x) }) },
+    { inside: (p) => p.y >= r.y, cut: (a, b) => ({ x: a.x + ((b.x - a.x) * (r.y - a.y)) / (b.y - a.y), y: r.y }) },
+    { inside: (p) => p.y <= r.y + r.h, cut: (a, b) => ({ x: a.x + ((b.x - a.x) * (r.y + r.h - a.y)) / (b.y - a.y), y: r.y + r.h }) },
+  ];
+  for (const e of edges) {
+    const input = out;
+    out = [];
+    input.forEach((cur, i) => {
+      const prev = input[(i + input.length - 1) % input.length]!;
+      const curIn = e.inside(cur);
+      const prevIn = e.inside(prev);
+      if (curIn) {
+        if (!prevIn) out.push(e.cut(prev, cur));
+        out.push(cur);
+      } else if (prevIn) out.push(e.cut(prev, cur));
+    });
+    if (out.length === 0) break;
+  }
+  return out;
+}
+
+/** Is this point inside the rectangle shrunk by `pad`? (Labels, marks and flags leave the chart when it is zoomed.) */
+export function insideRect(p: { x: number; y: number }, r: Rect, pad = 0): boolean {
+  return p.x >= r.x + pad && p.x <= r.x + r.w - pad && p.y >= r.y + pad && p.y <= r.y + r.h - pad;
+}

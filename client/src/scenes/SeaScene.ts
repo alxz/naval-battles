@@ -1,6 +1,5 @@
-import { ammoOf } from '../sim/ammo';
+import { loadableAmmo } from '../sim/ammo';
 import { crewShare, sailShare } from '../sim/condition';
-import { ammoLabel, nextAmmo } from '../view/ammoLabel';
 import { ammoSlots } from '../view/ammoIcons';
 import { PORTS, inSafeWater } from '../sim/port';
 import { Fog } from './Fog';
@@ -24,6 +23,9 @@ import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
 import { Messages } from './Messages';
 import { TopPanel } from './TopPanel';
+import { AmmoMenu } from './AmmoMenu';
+import { Strips } from './Strips';
+import { gunNotches } from '../view/strips';
 import { MessageLog } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
@@ -224,6 +226,9 @@ export class SeaScene extends Phaser.Scene {
   private soloRun = 1; // the speed that runs now
   private arenaHud!: ArenaHud;
   private roster!: Roster;
+  private ammoMenu: AmmoMenu | null = null; // M4d-3: the shot menu (long press on a fire button)
+  private strips: Strips | null = null; // M4d-3: the sail and gun strips
+  private notchCache = { key: '', notches: [] as { range: number; value: number }[] };
   private topPanel: TopPanel | null = null; // M4d-2: a phone's top buttons in a sliding panel
   private messages!: Messages; // M4d-1: the MESSAGES strip and its list
   private readonly messageLog = new MessageLog();
@@ -294,10 +299,9 @@ export class SeaScene extends Phaser.Scene {
     if (isTouch) {
       this.touch = new TouchControls(
         this,
-        (direction) => this.changeSails(direction),
         () => this.toggleSpyglass(),
         (side) => this.firePlayer(side),
-        () => this.cycleAmmo(),
+        (anchor) => this.ammoMenu?.open(anchor),
         () => this.onPauseKey(),
         () => this.cycleSoloSpeed(),
       );
@@ -316,6 +320,7 @@ export class SeaScene extends Phaser.Scene {
     // press the wheel to look through the spyglass.
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
       if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
+      if (this.chart.isOpen()) return; // M4d-3: the wheel zooms the chart while it is open
       // Rolling out at the lowest zoom opens the spyglass look-out for a few seconds (view/wheelZoom.ts).
       const action = wheelAction(dy, this.spyglassLeft > 0, this.panel.values.zoom <= (viewJson.manualZoomSteps[0] ?? 1) + 1e-6);
       if (action === null) return;
@@ -335,7 +340,7 @@ export class SeaScene extends Phaser.Scene {
       const b = this.input.pointer2;
       const w = this.scale.width;
       const h = this.scale.height;
-      if (!a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return;
+      if (this.chart.isOpen() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
       if (step !== 0) {
         this.panel.setAutoZoom(false);
@@ -345,6 +350,22 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.pinch.end());
     this.roster = new Roster(this, isTouch);
     this.messages = new Messages(this, () => undefined);
+    if (isTouch) {
+      this.ammoMenu = new AmmoMenu(this, (type) => this.sim.queueCommand({ type: 'setAmmo', shipId: PLAYER_ID, ammo: type }));
+      this.strips = new Strips(
+        this,
+        (value) => {
+          const me = this.ship(PLAYER_ID);
+          if (me && !me.sunk) this.sim.queueCommand({ type: 'setSails', shipId: PLAYER_ID, value });
+        },
+        (share) => {
+          const me = this.ship(PLAYER_ID);
+          if (!me || me.sunk) return;
+          this.elevationDeg = share * GUNS.maxElevationDeg;
+          this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: this.elevationDeg });
+        },
+      );
+    }
     if (isTouch) this.topPanel = new TopPanel(this, (dy, visible) => {
       this.touch?.slideTop(dy, visible);
       this.hud.slideTop(dy, visible);
@@ -664,7 +685,6 @@ export class SeaScene extends Phaser.Scene {
     this.rings.visible = v.rangeRings;
     this.rings.labelsVisible = this.touch === null;
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
-    this.touch?.setAmmo(ammoLabel(myShip, true));
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -819,7 +839,7 @@ export class SeaScene extends Phaser.Scene {
       this.xmas.frame(this.time.now / 1000, frames, this.chart.bounds(), this.pauseMenu.bounds() ?? this.arenaResults.bounds());
     }
 
-    this.topPanel?.update(seconds, this.scale.width, this.scale.height, this.arena || this.soloSpeed <= 1 ? '' : `x${this.soloSpeed}`, this.soloRun < this.soloSpeed);
+    this.topPanel?.update(seconds, this.scale.width, this.scale.height, '', false); // (no speed on the chevron: your note 4 Dec)
     // 7. The end of the duel: a banner, then "sail again" (button or Enter).
     if (this.arena) {
       this.boardingUi.update(null, null, null, false);
@@ -860,6 +880,14 @@ export class SeaScene extends Phaser.Scene {
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded);
+    // M4d-3: the sail and gun strips and the shot menu (a phone).
+    const shipParams = SHIP_CLASSES[myShip.shipClass];
+    if (this.strips && shipParams) {
+      const key = `${myShip.shipClass}|${loadableAmmo(myShip)}`;
+      if (key !== this.notchCache.key) this.notchCache = { key, notches: gunNotches((deg) => gunRange({ ...myShip, elevationDeg: deg }, shipParams), GUNS.maxElevationDeg) };
+      this.strips.update(this.scale.width, this.scale.height, myShip.sailLevel, myShip.elevationDeg / GUNS.maxElevationDeg, this.notchCache.notches);
+    }
+    this.ammoMenu?.update(myShip, this.scale.width, this.scale.height);
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, PLAYER_ID);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
@@ -1118,11 +1146,6 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** Touch: the ammunition button loads the next kind (round, chain, grape). */
-  private cycleAmmo(): void {
-    const me = this.ship(PLAYER_ID);
-    if (me && !me.sunk) this.sim.queueCommand({ type: 'setAmmo', shipId: PLAYER_ID, ammo: nextAmmo(ammoOf(me)) });
-  }
-
   private firePlayer(side: Side): void {
     const me = this.ship(PLAYER_ID);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
@@ -1507,6 +1530,8 @@ export class SeaScene extends Phaser.Scene {
   private enterArena(): void {
     this.arena = true;
     this.touch?.setShipButtonsVisible(false);
+    this.strips?.setVisible(false);
+    this.ammoMenu?.hide();
     this.arenaHud.setShown(true);
     this.startArena();
   }
@@ -1523,6 +1548,7 @@ export class SeaScene extends Phaser.Scene {
     this.touch?.setSpeed(1);
     this.panel.setArenaSpeed(1);
     this.touch?.setShipButtonsVisible(true);
+    this.strips?.setVisible(true);
     this.arenaHud.setShown(false);
     this.started = false; // start at the sea's start place, not where some bot was
     this.restart();

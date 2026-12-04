@@ -61,6 +61,7 @@ export type AmmoType = 'round' | 'chain' | 'grape';
 export interface AmmoParams {
   name: string;
   short: string; // for the HUD
+  hint: string; // M4d-3: one short line for the shot menu on a phone
   rangeShare: number; // share of the round shot's range (the muzzle speed is cut by its square root)
   spread: number; // multiplies the gun error (sigma_gun)
   pellets: number; // balls per gun (grape: a bag of small balls)
