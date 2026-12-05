@@ -213,6 +213,7 @@ export class Hud {
 
   private placeTop(): void {
     if (!this.touch) return;
+    this.versionText.setVisible(!this.topVisible); // M4d-8 (B5): under the chevron; the open panel covers that place
     const l = this.base;
     const dy = this.topDy;
     for (const [icon, r] of [[this.soundIcon, l.sound], [this.autoZoomIcon, l.autoZoom]] as const) {

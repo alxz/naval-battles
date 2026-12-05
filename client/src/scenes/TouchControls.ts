@@ -38,6 +38,7 @@ export class TouchControls {
   private topDy = -999; // M4d-2: the top buttons slide with the panel (view/topPanel.ts); hidden at first
   private topVisible = false;
   private shipButtonsOn = true;
+  private ammoButton: Button | null = null;
   private fireShown = false; // M4d-7: the fire buttons are only on the screen in contact with an enemy
   private hasStern = false;
   private fireKey = '';
@@ -62,6 +63,9 @@ export class TouchControls {
     fire('fireStern', 'S', 'stern'); // M4-6: the stern chasers, left of B
     fire('fireStarboard', 'R', 'starboard');
     // (The sails and the gun elevation are strips now: scenes/Strips.ts.)
+    // M4d-8 (A1, your yes 5 Dec): a button of its own for the kind of shot, always on the screen (the fire buttons come only in a fight).
+    // It shows the loaded kind ("CHN 5"); a tap opens the shot menu next to it.
+    this.ammoButton = this.add(scene, 'ammo', '', undefined, () => onShotMenu(touchButtonRects(this.lastSize.w, this.lastSize.h).ammo), true);
     // The button at the top ("zoom" in the layout) is the spyglass: tap to look far for a while.
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', undefined, onZoom, true);
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
@@ -143,6 +147,12 @@ export class TouchControls {
       if (!ready) b.box.setFillStyle(0x000000, 0.3);
       else if (b.box.fillColor === 0x000000) b.box.setFillStyle(0xffffff, 0.22);
     }
+  }
+
+  /** M4d-8 (A1): the text of the shot button ("CHN 5"). */
+  setAmmoText(text: string): void {
+    const label = this.ammoButton?.label;
+    if (label instanceof Phaser.GameObjects.Text && label.text !== text) paint(label, text, '#ffe066');
   }
 
   /** M4d-7 (your idea 4 Dec): show the fire buttons only in contact with an enemy (a double tap fires too); then fainter than the others. */

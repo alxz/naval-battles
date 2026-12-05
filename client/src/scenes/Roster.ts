@@ -22,7 +22,6 @@ export class Roster {
   private readonly purse: Phaser.GameObjects.Text; // M4-7: your gold and what your ship is worth
 
   private readonly touch: boolean;
-  private readonly head: Phaser.GameObjects.Text; // M4d-2: PC: "FOES 3/8 [+]", a tap opens and closes the list
   private readonly headZone: Phaser.GameObjects.Zone;
   private expanded = false;
 
@@ -36,7 +35,6 @@ export class Roster {
     this.goal.setShadow(1, 1, '#000000', 0, false, true);
     this.detail = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.purse = scene.add.text(0, 0, '', textStyle('small', '#ffd24a')).setScrollFactor(0).setDepth(104).setVisible(false);
-    this.head = scene.add.text(0, 0, '', textStyle('small', '#cfe6f7')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.headZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
     this.headZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
@@ -51,7 +49,6 @@ export class Roster {
     this.goal.setVisible(false);
     this.purse.setVisible(false);
     this.detail.setVisible(false);
-    this.head.setVisible(false);
     this.headZone.disableInteractive();
     for (const r of this.rows) r.setVisible(false);
   }
@@ -63,7 +60,6 @@ export class Roster {
   update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, purse = ''): void {
     this.plate.clear();
     this.strike.clear();
-    this.head.setVisible(false);
     if (rows.length === 0) return this.hide();
     const pad = this.touch ? 2 : 4;
     const mark = this.expanded ? '[-]' : '[+]';

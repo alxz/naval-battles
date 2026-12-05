@@ -16,6 +16,7 @@ export class LifeboatView {
   private readonly boats: Phaser.GameObjects.Image[] = [];
   private readonly pickups: { x: number; y: number; age: number }[] = [];
   private clock = 0;
+  private readonly slotOf = new Map<number, number>(); // boat (its sunk ship's id) -> picture
 
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(1.3);
@@ -32,8 +33,16 @@ export class LifeboatView {
     const g = this.g.clear();
     const down = world.wind.fromRad + Math.PI;
     const list = world.lifeboats ?? [];
+    // M4d-8 (B4): a picture belongs to the boat (its ship's id), not to the place in the list, so the others do not jump when one is taken.
+    for (const id of [...this.slotOf.keys()]) if (!list.some((b) => b.fromId === id)) this.slotOf.delete(id);
+    for (const boat of list) {
+      if (this.slotOf.has(boat.fromId)) continue;
+      const used = new Set(this.slotOf.values());
+      const free = this.boats.findIndex((_, k) => !used.has(k));
+      if (free >= 0) this.slotOf.set(boat.fromId, free);
+    }
     this.boats.forEach((image, i) => {
-      const boat = list[i];
+      const boat = list.find((b) => this.slotOf.get(b.fromId) === i);
       if (!boat) return void image.setVisible(false);
       const left = LIFEBOAT.seconds - boat.seconds;
       const blink = left < 15 && Math.floor(this.clock * 4) % 2 === 0;

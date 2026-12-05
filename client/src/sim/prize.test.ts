@@ -175,6 +175,21 @@ describe('M4-3 prizes', () => {
 });
 
 describe('M4-12 the auction', () => {
+  it('M4d-8 (A4): the voyage clock stops in port water, so a prize waiting for the bidding is never lost; the ship stops dead', () => {
+    const w = world2('sloop', 'fluyt');
+    const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    applyPrizeChoice(w, sloop, fluyt, 'prize');
+    fluyt.prizeOf!.seconds = PRIZE.seconds - 1;
+    fluyt.x = PORTS[0]!.x + 200;
+    fluyt.y = PORTS[0]!.y;
+    fluyt.speed = 3;
+    for (let i = 0; i < 10; i++) stepPrizes(w, 1);
+    expect(w.events.some((e) => e.type === 'prizeLost')).toBe(false);
+    fluyt.x = PORTS[0]!.x;
+    stepPrizes(w, 1);
+    expect(fluyt.speed).toBe(0);
+    expect(Math.abs(fluyt.headingRad)).toBeLessThanOrEqual(Math.PI);
+  });
   it('a prize far from the centre circle waits for the bidding: it must reach the centre (or sit a minute in the harbour)', () => {
     const w = world2('sloop', 'fluyt');
     const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];

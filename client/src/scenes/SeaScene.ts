@@ -15,6 +15,7 @@ import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
 import { onSea, PinchTracker } from '../view/pinch';
+import { ammoLabel } from '../view/ammoLabel';
 import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
@@ -146,6 +147,9 @@ const SHAKE_COLLISION = { ms: 260, intensity: 0.009 };
  *  3. draws what the simulation says, with the sizes set in the tuning panel.
  * All the rules live in `sim/`.
  */
+/** M4d-8 (B7): logical heights up to this are a phone (240); a tablet is 400. */
+const PHONE_HEIGHT_MAX = 300;
+
 export class SeaScene extends Phaser.Scene {
   private sim!: Simulation;
   private screenFit!: ScreenFit;
@@ -192,6 +196,7 @@ export class SeaScene extends Phaser.Scene {
   private boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
+  private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
   private contactUntil = 0; // M4d-7: until when the fire buttons show (scene clock, ms)
   private knownIds = new Map<number, boolean>(); // M4d-6: which ships the player's ship sees (this frame)
   private backspaceKey?: Phaser.Input.Keyboard.Key;
@@ -702,9 +707,11 @@ export class SeaScene extends Phaser.Scene {
     this.rings.visible = v.rangeRings;
     this.rings.labelsVisible = this.touch === null;
     // M4d-7: the fire buttons come back while a visible enemy is within 700 m (and for 4 s after).
+    this.restoreElevationWhenFired();
+    this.touch?.setAmmoText(ammoLabel(myShip, true));
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.contactUntil = this.time.now + 4000;
-    this.touch?.setFireShown(this.time.now < this.contactUntil);
+    this.touch?.setFireShown(this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil); // B7: a tablet has the room: always
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
@@ -1188,9 +1195,24 @@ export class SeaScene extends Phaser.Scene {
     const reach = (deg: number): number => gunRange({ ...me, elevationDeg: deg }, params);
     if (distance > reach(GUNS.maxElevationDeg)) return; // out of range: the tap does nothing
     const deg = elevationForRange(reach, Math.min(distance * AIM_OVERSHOOT, reach(GUNS.maxElevationDeg)), GUNS.maxElevationDeg); // a little far: more accurate (your tip 4 Dec)
+    // M4d-8 (A2, your rule 5 Dec): the double tap borrows the guns: once the salvo has left, they go back to the angle you set by hand.
+    const manual = this.restoreElevation?.manualDeg ?? this.elevationDeg;
     this.elevationDeg = deg;
     this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: deg });
     this.firePlayer(side);
+    this.restoreElevation = { manualDeg: manual, aimDeg: deg, tick: this.sim.world.tick };
+  }
+
+  /** M4d-8 (A2): after a double-tap salvo has left (no shot of mine is still waiting), set the guns back to the hand-set angle. */
+  private restoreElevationWhenFired(): void {
+    const r = this.restoreElevation;
+    if (!r) return;
+    const world = this.sim.world;
+    if (world.tick <= r.tick + 1 || (world.pendingShots ?? []).some((s) => s.shipId === PLAYER_ID)) return;
+    this.restoreElevation = null;
+    if (this.elevationDeg !== r.aimDeg) return; // you moved the guns yourself meanwhile: keep that
+    this.elevationDeg = r.manualDeg;
+    this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: r.manualDeg });
   }
 
   private firePlayer(side: Side): void {

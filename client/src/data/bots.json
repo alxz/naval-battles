@@ -135,7 +135,7 @@
   "traderCruiseSails": 0.85,
   "rescueSeekM": 700,
   "rescueSlowM": 120,
-  "rescueEnemyM": 500,
+  "rescueEnemyM": 1000,
   "warshipCruiseSails": 1,
   "bystanderClearM": 120,
   "escapeSeconds": 120,

@@ -73,6 +73,7 @@ const MINIMAP_TOUCH_SCALE = 2.4;
 export const TARGET_CARD_RANGE_TOUCH = 400;
 const GUNS_W_COMPUTER = 210; // room for the small +/- gun icons
 const GUNS_TOUCH_H = 26; // touch: two short lines, the angle and the range
+const GUNS_TOUCH_CLEAR = 16; // M4d-8 (B6): room for the range numbers of the gun strip between the plate and the strip
 const GUNS_TOUCH_EXTRA = 6; // "10.0°" needs a little more than a button's width
 export const GEAR_CSS_H = 32; // touch: the tuning gear in the top right corner is about this high
 /** Computer: the row of ammunition icons with their counts above the guns panel (M3 step 4c). */
@@ -150,7 +151,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   // Computer: the guns panel in the bottom middle; in a narrow window above my ship panel,
   // with room for the ammunition row between them.
   const guns: Rect = touch
-    ? { x: b.gunsUp.x - m - buttonSize - GUNS_TOUCH_EXTRA, y: b.gunsUp.y + buttonSize - GUNS_TOUCH_H, w: buttonSize + GUNS_TOUCH_EXTRA, h: GUNS_TOUCH_H }
+    ? { x: b.gunsUp.x - m - GUNS_TOUCH_CLEAR - buttonSize - GUNS_TOUCH_EXTRA, y: b.gunsUp.y + buttonSize - GUNS_TOUCH_H, w: buttonSize + GUNS_TOUCH_EXTRA, h: GUNS_TOUCH_H }
     : narrow
       ? { x: m, y: ship.y - 6 - AMMO_ROW_H - GUNS_H, w: gunsW, h: GUNS_H }
       : { x: Math.round(width / 2 - gunsW / 2), y: height - m - GUNS_H, w: gunsW, h: GUNS_H };

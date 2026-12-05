@@ -1,3 +1,4 @@
+import { normalizeAngle } from './angles';
 /**
  * M4-3 (D94, docs/m4-plan 2.3): what happens to a ship after a capture.
  *
@@ -238,8 +239,8 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
   for (const ship of world.ships) {
     const prize = ship.prizeOf;
     if (!prize || ship.sunk) continue;
-    prize.seconds += dt;
     const port = safePortIndex(ship.x, ship.y);
+    if (port < 0) prize.seconds += dt; // M4d-8 (A4): the clock of the voyage stops in port water: no prize is lost while it waits for the bidding
     if (port >= 0 && prize.auction === undefined) prize.portSeconds = (prize.portSeconds ?? 0) + dt;
     const centre = port >= 0 ? PORTS[port] : undefined;
     const atCentre = !!centre && Math.hypot(ship.x - centre.x, ship.y - centre.y) <= p.auctionCentreM;
@@ -248,13 +249,15 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
       prize.auction = 0;
       prize.auctionPort = port;
       prize.auctionHeadingRad = ship.headingRad;
+      ship.speed = 0; // M4d-8 (B2): it stops dead, so it turns in place instead of drifting through the anchorage
       world.events.push({ type: 'auction', shipId: ship.id, byShipId: prize.captorId, x: ship.x, y: ship.y, port });
     }
     if (prize.auction !== undefined) {
       prize.auction += dt;
       ship.sailLevel = 0;
       ship.rudder = 0;
-      ship.headingRad = auctionHeading(prize.auctionHeadingRad ?? ship.headingRad, prize.auction, p);
+      ship.speed = 0;
+      ship.headingRad = normalizeAngle(auctionHeading(prize.auctionHeadingRad ?? ship.headingRad, prize.auction, p)); // B3: kept in -pi..pi like every heading
       if (prize.auction < p.auctionSeconds) continue;
       const soldIn = prize.auctionPort ?? port;
       const captor = world.ships.find((s) => s.id === prize.captorId);
