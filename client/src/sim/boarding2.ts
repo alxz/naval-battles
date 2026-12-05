@@ -1,0 +1,221 @@
+/**
+ * M4e-2 (D102): boarding v2, the waves. Pure rules: `resolveWave` takes numbers and a roll function and returns what happened.
+ * The world code (sim/boarding.ts) calls it, applies the losses, and decides how the boarding ends.
+ *
+ * One wave: 1 snipers (attackers kill cutters first, defenders kill holders first), grape; 2 ropes are cut;
+ * 3 the boarders cross (as many as the ropes carry); 4 the clash with line 1 (three exchanges); 5 a breakthrough
+ * to the decks if line 1 is broken (two more exchanges against every man left); 6 morale.
+ * Styles: RUSH beats VOLLEY, VOLLEY beats HOLD, HOLD beats RUSH (x styleWin / x styleLose).
+ */
+import { WAVE, BOARDING } from './data';
+import { clamp } from './math';
+import type { AttackPlan, BoardingParams, DefencePlan, WaveParams, WaveStyle } from './types';
+
+export type Preset = 'rush' | 'balanced' | 'careful';
+
+/** Does `a` beat `b`? RUSH > VOLLEY > HOLD > RUSH. */
+export function styleBeats(a: WaveStyle, b: WaveStyle): boolean {
+  return (a === 'rush' && b === 'volley') || (a === 'volley' && b === 'hold') || (a === 'hold' && b === 'rush');
+}
+
+/** The style that beats `s`. */
+export function counterStyle(s: WaveStyle): WaveStyle {
+  return s === 'rush' ? 'hold' : s === 'volley' ? 'rush' : 'volley';
+}
+
+/** Power factor of a style against the other: styleWin, styleLose or 1. */
+export function styleFactor(mine: WaveStyle, other: WaveStyle, p: WaveParams = WAVE): number {
+  return styleBeats(mine, other) ? p.styleWin : styleBeats(other, mine) ? p.styleLose : 1;
+}
+
+/** Chance that one sniper shot hits: base + slope x veterancy, at most snipeMax; rum spoils the aim. */
+export function snipeChance(veterancy: number, rum: boolean, p: WaveParams = WAVE): number {
+  const h = Math.min(p.snipeMax, p.snipeBase + p.snipeVet * clamp(veterancy, 0, 1));
+  return rum ? h * p.rumAim : h;
+}
+
+/** Chance that a rope is cut when `cuttersPerRope` men work on it (0, one, two or more), less with holders on the ropes. */
+export function cutChance(cuttersPerRope: number, holderShare: number, p: WaveParams = WAVE): number {
+  const c = clamp(cuttersPerRope, 0, 2);
+  const base = c <= 1 ? c * p.cutLow : p.cutLow + (c - 1) * (p.cutHigh - p.cutLow);
+  return base * (1 - (1 - p.holderFactor) * clamp(holderShare, 0, 1));
+}
+
+/** Power of a fighting line: men x skill x morale x items x style (the roll is applied by the caller). */
+export function linePower(men: number, battleSkill: number, morale: number, itemFactor: number, style: number, p: WaveParams = WAVE, b: BoardingParams = BOARDING): number {
+  return men * (1 + b.battleBonus * battleSkill) * (p.moraleFloor + p.moraleSlope * clamp(morale, 0, 1)) * itemFactor * style;
+}
+
+/** The most men a side may commit to a wave (the rest stay aboard). */
+export function committedMax(crew: number, p: WaveParams = WAVE): number {
+  return Math.max(0, Math.floor(crew * (1 - p.reserveShare)));
+}
+
+/** The rope range of a plan: 2 .. min(maxRopes, stock, men / menPerRope). */
+export function ropeRange(boarders: number, stock: number, p: WaveParams = WAVE): { min: number; max: number } {
+  const max = Math.max(0, Math.min(p.maxRopes, Math.floor(stock), Math.floor(boarders / p.menPerRope)));
+  return { min: Math.min(2, max), max };
+}
+
+/** Make an attack plan fit what is aboard: whole numbers, men within the committed share, holders one per rope, items within stock. */
+export function fitAttack(plan: AttackPlan, crew: number, ropeStock: number, items: number, ropesNow: number, thrown: boolean, p: WaveParams = WAVE): AttackPlan {
+  const limit = committedMax(crew, p);
+  const boarders = clamp(Math.round(plan.boarders), 0, limit);
+  const snipers = clamp(Math.round(plan.snipers), 0, limit - boarders);
+  const r = ropeRange(boarders, ropeStock, p);
+  const ropes = thrown ? ropesNow : clamp(Math.round(plan.ropes), r.min, r.max);
+  const holders = clamp(Math.round(plan.holders), 0, Math.min(ropes, limit - boarders - snipers));
+  let left = Math.floor(items);
+  const use = (want: boolean): boolean => (want && left > 0 ? (left--, true) : false);
+  return { ropes, boarders, snipers, holders, style: plan.style, grape: use(plan.grape), grenades: use(plan.grenades), armour: use(plan.armour), rum: use(plan.rum) };
+}
+
+/** Make a defence plan fit the crew: whole numbers, the reserve stays aboard, items within stock. */
+export function fitDefence(plan: DefencePlan, crew: number, items: number): DefencePlan {
+  let room = Math.max(0, Math.floor(crew));
+  const take = (n: number): number => {
+    const k = clamp(Math.round(n), 0, room);
+    room -= k;
+    return k;
+  };
+  // The defender has no reserve share: it can put every man into the lines, but the plan's own numbers are what count.
+  const line1 = take(plan.line1);
+  const line2 = take(plan.line2);
+  const snipers = take(plan.snipers);
+  const cutters = take(plan.cutters);
+  let left = Math.floor(items);
+  const use = (want: boolean): boolean => (want && left > 0 ? (left--, true) : false);
+  return { line1, line2, snipers, cutters, style: plan.style, nets: use(plan.nets), grenades: use(plan.grenades), armour: use(plan.armour), rum: use(plan.rum) };
+}
+
+/** How many items a plan uses. */
+export function itemsUsed(plan: AttackPlan | DefencePlan): number {
+  return (plan.grenades ? 1 : 0) + (plan.armour ? 1 : 0) + (plan.rum ? 1 : 0) + ('grape' in plan ? (plan.grape ? 1 : 0) : plan.nets ? 1 : 0);
+}
+
+/** What the screen shows of the enemy: a band that holds the real number, with an error of scoutErrorMin..Max (the roll picks it). */
+export function scoutBand(real: number, roll: number, p: WaveParams = WAVE): { lo: number; hi: number } {
+  const e = p.scoutErrorMin + (p.scoutErrorMax - p.scoutErrorMin) * clamp(roll, 0, 1);
+  return { lo: Math.max(0, Math.round(real * (1 - e))), hi: Math.round(real * (1 + e)) };
+}
+
+export interface WaveInput {
+  ropes: number; // grapples holding at the start of the wave
+  a: AttackPlan; // fitted
+  d: DefencePlan; // fitted
+  aSkill: number;
+  dSkill: number;
+  aVeteran: number;
+  dVeteran: number;
+  aMorale: number;
+  dMorale: number;
+  dReserve: number; // the defender's men who are in no line: they fight on the decks
+}
+
+export interface WaveResult {
+  lostA: number; // boarders, snipers and holders lost
+  lostD: number; // defenders lost, all roles
+  lostLine1: number;
+  ropesCut: number;
+  ropesLeft: number;
+  crossed: number; // boarders who crossed
+  survivors: number; // boarders alive on the enemy deck at the end
+  broke: boolean; // line 1 broken
+  decks: boolean; // the boarders hold the decks: nobody left to stop them
+  deckMen: number; // defenders still fighting on the decks (0 when `decks`)
+  officerA: boolean;
+  officerD: boolean;
+  aMorale: number;
+  dMorale: number;
+  styleWinner: 'attacker' | 'defender' | null;
+}
+
+/** One wave. `roll()` is a seeded random number in [0, 1). */
+export function resolveWave(w: WaveInput, roll: () => number, p: WaveParams = WAVE, b: BoardingParams = BOARDING): WaveResult {
+  const jitter = (): number => 0.7 + 0.6 * roll();
+  let boarders = w.a.boarders;
+  let holders = w.a.holders;
+  let line1 = w.d.line1;
+  let cutters = w.d.cutters;
+  const startA = w.a.boarders + w.a.snipers + w.a.holders;
+  const startD = w.d.line1 + w.d.line2 + w.d.snipers + w.d.cutters;
+  // 1. Snipers: attackers shoot cutters first, then line 1; defenders shoot holders first, then boarders. Grape thins line 1.
+  const hitsA = Math.round(w.a.snipers * p.shots * snipeChance(w.aVeteran, w.a.rum, p) * jitter());
+  const hitsD = Math.round(w.d.snipers * p.shots * snipeChance(w.dVeteran, w.d.rum, p) * jitter());
+  const killCutters = Math.min(cutters, hitsA);
+  cutters -= killCutters;
+  const killLine1 = Math.min(line1, hitsA - killCutters);
+  line1 -= killLine1;
+  const killHolders = Math.min(holders, hitsD);
+  holders -= killHolders;
+  const killBoarders = Math.min(boarders, hitsD - killHolders);
+  boarders -= killBoarders;
+  const officerA = hitsD > 0 && roll() < 1 - Math.pow(1 - p.officerChance, hitsD);
+  const officerD = hitsA > 0 && roll() < 1 - Math.pow(1 - p.officerChance, hitsA);
+  let grape = 0;
+  if (w.a.grape) {
+    grape = Math.min(line1, Math.round(line1 * p.grapeShare));
+    line1 -= grape;
+  }
+  // 2. Ropes.
+  const cutP = cutChance(cutters / Math.max(1, w.ropes), holders / Math.max(1, w.ropes), p);
+  const ropesCut = Math.min(w.ropes, Math.round(w.ropes * cutP * jitter()));
+  const ropesLeft = w.ropes - ropesCut;
+  // 3. Crossing: each rope carries menPerRope men.
+  const crossed = Math.min(boarders, ropesLeft * p.menPerRope);
+  // 4. The clash with line 1, then the decks. The rolls are drawn once per side for the whole wave.
+  const rollA = b.rollMin + (b.rollMax - b.rollMin) * roll();
+  const rollD = b.rollMin + (b.rollMax - b.rollMin) * roll();
+  const sA = styleFactor(w.a.style, w.d.style, p);
+  const sD = styleFactor(w.d.style, w.a.style, p);
+  const itemsA = (w.a.grenades ? p.grenadeFactor : 1) * (w.a.rum ? p.rumPower : 1);
+  const itemsD = (w.d.grenades ? p.grenadeFactor : 1) * (w.d.rum ? p.rumPower : 1) * b.defenderBonus;
+  const netK = w.d.nets ? p.netsFactor : 1; // nets slow the boarders: their power x netsFactor
+  const lossK = (armour: boolean): number => (armour ? p.armourLoss : 1);
+  let mA = crossed;
+  let mD = line1;
+  let lossA = 0;
+  let lossLine1 = 0;
+  if (ropesLeft > 0 && mA > 0) {
+    for (let i = 0; i < p.exchanges && mA > 0 && mD > 0; i++) {
+      const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b) * rollA * netK;
+      const powD = linePower(mD, w.dSkill, w.dMorale, itemsD, sD, p, b) * rollD;
+      const dA = Math.min(mA, b.lossPerPower * powD * lossK(w.a.armour));
+      const dD = Math.min(mD, b.lossPerPower * powA * lossK(w.d.armour));
+      mA -= dA;
+      mD -= dD;
+      lossA += dA;
+      lossLine1 += dD;
+    }
+  }
+  const lineStart = w.d.line1;
+  const broke = ropesLeft > 0 && crossed > 0 && (mD <= 0.0001 || mD <= p.breakShare * lineStart);
+  // 5. Breakthrough: the survivors fight every defender who is left (line 1 remnants, line 2, the reserve, snipers, cutters).
+  let deckMen = 0;
+  let lossDecks = 0;
+  let decks = false;
+  if (broke && mA > 0) {
+    deckMen = mD + w.d.line2 + w.dReserve + w.d.snipers + cutters;
+    const startDeck = deckMen;
+    for (let i = 0; i < p.deckExchanges && mA > 0 && deckMen > 0; i++) {
+      const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b) * rollA * netK;
+      const powD = linePower(deckMen, w.dSkill, w.dMorale, itemsD, sD, p, b) * rollD;
+      const dA = Math.min(mA, b.lossPerPower * powD * lossK(w.a.armour));
+      const dD = Math.min(deckMen, b.lossPerPower * powA * lossK(w.d.armour));
+      mA -= dA;
+      deckMen -= dD;
+      lossA += dA;
+      lossDecks += dD;
+    }
+    decks = deckMen <= p.breakShare * startDeck + 0.0001 && mA > 0;
+  }
+  const lostA = Math.round(killBoarders + killHolders + lossA);
+  const lostD = Math.round(killCutters + killLine1 + grape + lossLine1 + lossDecks);
+  // 6. Morale: the side that lost the smaller share gains; an officer hit, ropes cut and the decks lost cost morale.
+  const shareA = startA > 0 ? Math.min(1, lostA / startA) : 0;
+  const shareD = startD > 0 ? Math.min(1, lostD / startD) : 0;
+  const aMorale = clamp(w.aMorale + p.moraleGain * (shareD - shareA) - (officerA ? p.officerMorale : 0) - (ropesCut > 0 ? p.cutMorale * (ropesCut / Math.max(1, w.ropes)) : 0), 0, 1);
+  const dMorale = clamp(w.dMorale + p.moraleGain * (shareA - shareD) - (officerD ? p.officerMorale : 0) - (decks ? p.decksMorale : 0), 0, 1);
+  const styleWinner = styleBeats(w.a.style, w.d.style) ? 'attacker' : styleBeats(w.d.style, w.a.style) ? 'defender' : null;
+  return { lostA, lostD, lostLine1: Math.round(killLine1 + grape + lossLine1), ropesCut, ropesLeft, crossed, survivors: Math.max(0, Math.round(mA)), broke, decks, deckMen: Math.round(deckMen), officerA, officerD, aMorale, dMorale, styleWinner };
+}

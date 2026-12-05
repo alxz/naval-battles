@@ -263,8 +263,14 @@ export class SeaScene extends Phaser.Scene {
   private arenaModes = new Map<number, string>(); // the last bot mode written to the log
   private logSaveSeconds = 0;
 
+  private startInArena = false; // M4e-1 (D105): the title screen's ARENA button starts the scene in the arena
+
   constructor() {
     super('Sea');
+  }
+
+  init(data?: { arena?: boolean }): void {
+    this.startInArena = !!data?.arena;
   }
 
   preload(): void {
@@ -522,6 +528,7 @@ export class SeaScene extends Phaser.Scene {
     );
     this.screenFit.apply();
     this.restart(); // the first duel: bots at random places
+    if (this.startInArena) this.enterArena(); // M4e-1: from the title screen's ARENA (after its code)
 
     // A click or tap on the sea gives the keyboard back to the game (see releaseFocus).
     this.input.on('pointerdown', () => releaseFocus());

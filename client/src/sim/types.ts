@@ -123,6 +123,10 @@ export type SimEvent =
   // M4-2 (D93, D94): a boarding begins, is repelled, or ends in a capture.
   | { type: 'boarding'; shipId: number; targetId: number; attackers: number; defenders: number; struck: boolean }
   | { type: 'repelled'; shipId: number; targetId: number; rounds: number; lostAttackers: number; lostDefenders: number }
+  // M4e-2 (D102): one wave fought; the ropes were cut and the ships parted; the defender paid a ransom.
+  | { type: 'boardWave'; shipId: number; targetId: number; wave: number; lostAttackers: number; lostDefenders: number; ropesCut: number; ropesLeft: number }
+  | { type: 'parted'; shipId: number; targetId: number; waves: number }
+  | { type: 'ransom'; shipId: number; targetId: number; gold: number; waves: number }
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
@@ -211,6 +215,9 @@ export interface ShipState {
   /** M4-1 (D92): it has struck its colours to `byShipId`: sails down, no fire, a white flag. `aloneSeconds`: how long the captor has been away (re-hoists at rehoistSeconds). */
   struck?: { byShipId: number; seconds: number; aloneSeconds: number };
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
+  veterancy?: number; // M4e-2: the crew's boarding veterancy 0..1 (snipers aim better)
+  boardRopes?: number; // M4e-2: grapples aboard (refilled free in port until the M5 market)
+  boardItems?: number; // M4e-2: boarding items aboard (grape, grenades, nets, armour, rum; one each per wave)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
   prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number; portSeconds?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
@@ -317,6 +324,7 @@ export interface World {
   events: SimEvent[]; // cleared at the start of every step
   bots: BotState[]; // ships steered by the computer (sim/bot.ts)
   boardings?: Boarding[]; // M4-2 (D93): ships locked together in a boarding
+  boardingManual?: boolean; // M4e-2: the player's side of a boarding waits for his plan (false / absent: AUTO)
   /** M4-4: the player's ship (set by `setPlayer`). Its captures open a plunder window instead of the bot rule. Absent = no player (arena, bot tests). */
   playerId?: number;
   /** M4-4: the player took a ship and has not decided yet: the prize waits struck (the screen pauses and asks: take / prize / sink / release). */
@@ -644,6 +652,9 @@ export type Command =
   | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
   | { type: 'setPlayer'; shipId: number } // M4-4: this ship is the player's (its captures ask for a decision)
   | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
+  | { type: 'boardPlan'; shipId: number; plan: AttackPlan | DefencePlan } // M4e-2 (D102): the plan of the next wave (the attacker's or the defender's by the ship)
+  | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)
+  | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
@@ -778,6 +789,74 @@ export interface Boarding {
   startDefenders: number;
   offsetX: number; // the defender's place relative to the attacker, kept while locked
   offsetY: number;
+  // M4e-2 (D102): waves. `round` counts the waves fought.
+  clock: number; // seconds since the last wave (or the grapple)
+  ropes: number; // grapples still holding (0 until the first wave throws them)
+  thrown: boolean; // the first wave has thrown the ropes
+  moraleA: number; // 0..1
+  moraleD: number;
+  lostA: number; // men lost so far
+  lostD: number;
+  attPlan?: AttackPlan; // the plan of the next wave (a bot or AUTO side makes its own when the wave is due)
+  defPlan?: DefencePlan;
+  styleA?: WaveStyle; // the styles of the last wave (a bot counters them)
+  styleD?: WaveStyle;
+  waiting?: 'attacker' | 'defender' | 'parley'; // the screen waits for this side (a manual player)
+  parley?: Parley;
+  parleys: number;
+  parleyAskedWave?: number; // the wave a bot already thought about a ransom in
+  report?: WaveReport;
+}
+
+export type WaveStyle = 'rush' | 'volley' | 'hold';
+
+/** The attacker's plan for one wave (M4e-2). Men: boarders + snipers + holders at most the committed share of the crew. */
+export interface AttackPlan {
+  ropes: number; // used by the first wave only
+  boarders: number;
+  snipers: number;
+  holders: number; // one per rope
+  style: WaveStyle;
+  grape: boolean;
+  grenades: boolean;
+  armour: boolean;
+  rum: boolean;
+}
+
+/** The defender's plan for one wave. */
+export interface DefencePlan {
+  line1: number;
+  line2: number;
+  snipers: number;
+  cutters: number;
+  style: WaveStyle;
+  nets: boolean;
+  grenades: boolean;
+  armour: boolean;
+  rum: boolean;
+}
+
+/** A ransom offer: the attacker asks `share` of the defender's gold; the defender answers (M4e-2). */
+export interface Parley {
+  share: number;
+  from: 'attacker';
+}
+
+/** What a wave did (the screen's report; enemy numbers it shows are bands, see sim/boarding2.ts `scoutBand`). */
+export interface WaveReport {
+  wave: number;
+  lostA: number;
+  lostD: number;
+  ropesCut: number;
+  ropesLeft: number;
+  crossed: number;
+  broke: boolean;
+  decks: boolean;
+  officerA: boolean;
+  officerD: boolean;
+  styleA: WaveStyle;
+  styleD: WaveStyle;
+  styleWinner: 'attacker' | 'defender' | null;
 }
 
 /** M4-2 (D93): boarding numbers (data/boarding.json "boarding"). */
@@ -851,4 +930,48 @@ export interface LifeboatParams {
   pickupM: number; // a ship this near (hull centre) takes the men
   maxSpeedMs: number; // ... if it goes no faster than this
   driftMs: number; // the boat drifts down the wind
+}
+
+/** M4e-2 (D102): numbers of the boarding waves (data/boarding.json "wave"). */
+export interface WaveParams {
+  waveSeconds: number; // a bot / AUTO wave every this many seconds of game time
+  maxWaves: number;
+  reserveShare: number; // this share of the crew always stays aboard
+  menPerRope: number;
+  maxRopes: number;
+  shots: number; // shots per sniper per wave
+  snipeBase: number;
+  snipeVet: number;
+  snipeMax: number;
+  rumAim: number;
+  rumPower: number;
+  officerChance: number; // per sniper hit
+  cutLow: number; // chance a rope is cut with one cutter ...
+  cutHigh: number; // ... with two
+  holderFactor: number;
+  exchanges: number; // clashes with line 1
+  deckExchanges: number; // clashes on the decks after a breakthrough
+  breakShare: number; // a line at or under this share of its start is broken
+  netsFactor: number;
+  grenadeFactor: number;
+  armourLoss: number;
+  grapeShare: number;
+  styleWin: number;
+  styleLose: number;
+  moraleStart: number;
+  moraleFloor: number; // power x (floor + slope x morale)
+  moraleSlope: number;
+  moraleGain: number;
+  officerMorale: number;
+  decksMorale: number;
+  cutMorale: number;
+  repelMorale: number;
+  scoutErrorMin: number;
+  scoutErrorMax: number;
+  parleyShares: number[];
+  maxParleys: number;
+  parleyChance: number; // a bot attacker asks for a ransom at the start of a later wave with this chance ...
+  parleyMinWave: number;
+  ransomCooldownSeconds: number;
+  stock: Record<string, { ropes: number; items: number }>;
 }

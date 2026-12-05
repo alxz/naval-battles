@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
 import { SeaScene } from './scenes/SeaScene';
+import { TitleScene } from './scenes/TitleScene';
 import { loadFonts } from './scenes/text';
 import { BUILD_INFO, TEST_BUILD } from './assets';
 
@@ -20,7 +21,8 @@ function start(): void {
       // NONE: we set the canvas size and its CSS zoom ourselves.
       mode: Phaser.Scale.NONE,
     },
-    scene: [SeaScene],
+    // The splash screen comes first; the dev build can skip it with ?nosplash (for the headless checks).
+    scene: import.meta.env.DEV && new URLSearchParams(window.location.search).has('nosplash') ? [SeaScene, TitleScene] : [TitleScene, SeaScene],
   });
 
   // Development only: lets automated browser tests reach the game (window.naval). Not in the release build.

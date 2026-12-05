@@ -931,8 +931,8 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - **Done when:** a whole Solo battle (find, fight, board, sell) is played on the iPhone with no overlap on the screen and no keyboard.
 
 #### M4e — The face of the game (D102-D105; **next after auction 2**, plan `m4e-plan-en.md`)
-- [ ] M4e-1: splash, HOW screen, arena code.
-- [ ] M4e-2: boarding v2 rules in `sim/` and the bot planner; arena targets for contested boardings.
+- [x] M4e-1: splash, HOW screen, arena code (5 Dec, `M4e 2`).
+- [x] M4e-2: boarding v2 rules in `sim/` and the bot planner; arena targets for contested boardings met on two seeds (5 Dec, `M4e 2`).
 - [ ] M4e-3: boarding screen for the attacker. M4e-4: defender, ransom, capitulation. M4e-5: animation, sound, veterancy, phone, 4 h arena.
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 

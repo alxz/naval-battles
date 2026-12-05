@@ -4,22 +4,25 @@
  *  - `canBoard`: hulls within rangeM (15 m), relative speed at most relSpeedMps (5 m/s), neither aground, neither in a
  *    port's safe water, no boarding running for either, the attacker not struck and not waiting after a repelled try.
  *  - `startBoarding` (the `board` command): a struck target is captured at once; else the two ships are locked together.
- *  - `stepBoarding`: locked ships drift with sails down; every roundSeconds both crews lose men
- *    (k x the other side's power); the defender may strike (with the "boarded" factor); it is captured when it strikes
- *    or has no men left; the attacker is repelled when its crew is too weak, it lost half its boarders, or after maxRounds.
+ *  - `stepBoarding`: locked ships drift with sails down; M4e-2 (D102): the fight goes in WAVES (sim/boarding2.ts). A bot or AUTO
+ *    side plans at once (sim/boardingBot.ts), a manual player's side waits for his plan; a wave is due every WAVE.waveSeconds.
+ *    A defender strikes only when it is losing; it is captured when it strikes or has no men left; the attacker is repelled
+ *    when its morale or crew is too low, or after maxWaves; all ropes cut: the ships part; a ransom may end it (parley).
  *  - `capture`: plunder (gold, cargo the hold takes), D64 (5% of the beaten crew joins the winner),
  *    then the captor's choice (sim/prize.ts, M4-3).
  *
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
-import { BOARDING, SHIP_CLASSES } from './data';
+import { BOARDING, SHIP_CLASSES, WAVE } from './data';
 import { hullGap } from './collide';
 import { crewOf } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
 import { protectedByPort } from './law';
 import { nextRandom } from './random';
 import { checkSurrender } from './surrender';
-import type { Boarding, BoardingParams, ShipParams, ShipState, World } from './types';
+import { fitAttack, fitDefence, itemsUsed, resolveWave } from './boarding2';
+import { botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
+import type { AttackPlan, Boarding, BoardingParams, DefencePlan, ShipState, World } from './types';
 
 /** The fighting power of a crew (plan 4.7): men x skills x a roll; the defender's bonus; a beaten crew fights worse. */
 export function boardingPower(crew: number, fullCrew: number, battleSkill: number, moraleSkill: number, roll: number, defender: boolean, p: BoardingParams = BOARDING): number {
@@ -93,6 +96,14 @@ export function startBoarding(world: World, a: ShipState, b: ShipState, p: Board
     startDefenders: crewOf(b),
     offsetX: b.x - a.x,
     offsetY: b.y - a.y,
+    clock: 0,
+    ropes: 0,
+    thrown: false,
+    moraleA: WAVE.moraleStart,
+    moraleD: WAVE.moraleStart,
+    lostA: 0,
+    lostD: 0,
+    parleys: 0,
   });
   return true;
 }
@@ -126,43 +137,156 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   applyPrizeChoice(world, winner, beaten, prizeChoiceFor(world, winner, beaten));
 }
 
+/** The ropes and items a ship carries for boarding (class stock until the M5 market; refilled free in port). */
+export function boardStock(ship: ShipState): { ropes: number; items: number } {
+  const full = WAVE.stock[ship.shipClass] ?? { ropes: 12, items: 4 };
+  return { ropes: ship.boardRopes ?? full.ropes, items: ship.boardItems ?? full.items };
+}
+
 function endBoarding(world: World, b: Boarding): void {
+  const att = world.ships.find((s) => s.id === b.attackerId);
+  if (att && b.ropes > 0) att.boardRopes = boardStock(att).ropes + b.ropes; // ropes still holding come back
   world.boardings = (world.boardings ?? []).filter((x) => x !== b);
   if (world.boardings.length === 0) delete world.boardings;
 }
 
-/** One round of the fight. */
-function fightRound(world: World, b: Boarding, att: ShipState, def: ShipState, pa: ShipParams, pd: ShipParams, p: BoardingParams): void {
+/** Is this ship's side of a boarding waiting for the player's own plan? */
+function isManual(world: World, shipId: number): boolean {
+  return !!world.boardingManual && world.playerId === shipId;
+}
+
+/** The plan a bot (or AUTO) makes for the attacker now. */
+export function autoAttackPlan(world: World, b: Boarding, att: ShipState, def: ShipState): AttackPlan {
+  const preset = presetFor(crewOf(att) / Math.max(1, crewOf(def)), b.moraleA);
+  const stock = boardStock(att);
+  return presetAttack(preset, crewOf(att), stock.ropes, stock.items, b.ropes, b.thrown, pickStyle(world, b.styleD, preset));
+}
+
+/** The plan a bot (or AUTO) makes for the defender now. */
+export function autoDefencePlan(world: World, b: Boarding, att: ShipState, def: ShipState): DefencePlan {
+  const preset = presetFor(crewOf(def) / Math.max(1, crewOf(att)), b.moraleD);
+  const stock = boardStock(def);
+  return presetDefence(preset, crewOf(def), b.thrown ? b.ropes : 6, stock.items, pickStyle(world, b.styleA, preset));
+}
+
+/** The ships part (all ropes cut) or the defender pays: both are free of each other. */
+function partShips(world: World, b: Boarding, att: ShipState, def: ShipState, cooldown: number): void {
+  endBoarding(world, b);
+  att.boardCooldown = cooldown;
+  def.boardCooldown = Math.max(def.boardCooldown ?? 0, cooldown / 2);
+}
+
+/** The defender pays `share` of its gold and the ships part. */
+export function payRansom(world: World, b: Boarding, att: ShipState, def: ShipState, share: number): void {
+  const gold = Math.round(goldOf(world, def) * share);
+  def.gold = goldOf(world, def) - gold;
+  att.gold = goldOf(world, att) + gold;
+  world.events.push({ type: 'ransom', shipId: att.id, targetId: def.id, gold, waves: b.round });
+  partShips(world, b, att, def, WAVE.ransomCooldownSeconds);
+}
+
+/** One wave: both plans are fitted to what is aboard, resolved, and the losses applied; then the boarding may end. */
+function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa: ShipParamsLike, p: BoardingParams): void {
+  const stockA = boardStock(att);
+  const stockD = boardStock(def);
+  const rawA = b.attPlan ?? autoAttackPlan(world, b, att, def);
+  const rawD = b.defPlan ?? autoDefencePlan(world, b, att, def);
+  const planA = fitAttack(rawA, crewOf(att), stockA.ropes, stockA.items, b.ropes, b.thrown);
+  const planD = fitDefence(rawD, crewOf(def), stockD.items);
+  if (!b.thrown) {
+    b.thrown = true;
+    b.ropes = planA.ropes;
+    att.boardRopes = stockA.ropes - planA.ropes;
+  }
+  att.boardItems = stockA.items - itemsUsed(planA);
+  def.boardItems = stockD.items - itemsUsed(planD);
+  const reserve = Math.max(0, Math.floor(crewOf(def)) - planD.line1 - planD.line2 - planD.snipers - planD.cutters);
+  const r = resolveWave(
+    { ropes: b.ropes, a: planA, d: planD, aSkill: att.battleSkill ?? 0, dSkill: def.battleSkill ?? 0, aVeteran: att.veterancy ?? 0, dVeteran: def.veterancy ?? 0, aMorale: b.moraleA, dMorale: b.moraleD, dReserve: reserve },
+    () => nextRandom(world),
+    WAVE,
+    p,
+  );
+  att.crew = Math.max(0, crewOf(att) - r.lostA);
+  def.crew = Math.max(0, crewOf(def) - r.lostD);
   b.round++;
-  const roll = (): number => p.rollMin + (p.rollMax - p.rollMin) * nextRandom(world);
-  const powA = boardingPower(crewOf(att), pa.crew, att.battleSkill ?? 0, 0, roll(), false, p);
-  const powD = boardingPower(crewOf(def), pd.crew, def.battleSkill ?? 0, 0, roll(), true, p);
-  att.crew = crewOf(att) - roundLoss(powD, crewOf(att), p);
-  def.crew = crewOf(def) - roundLoss(powA, crewOf(def), p);
-  const lostA = b.startAttackers - crewOf(att);
-  const lostD = b.startDefenders - crewOf(def);
-  // M4-10 (arena 4 Dec: 101 boardings, 0 repelled: a defender struck in the first rounds even while it had more men):
-  // a defender strikes in a round only when it has fewer men than the boarders (times boardStrikeRatio).
-  const losing = crewOf(def) * p.boardStrikeRatio < crewOf(att);
-  if (crewOf(def) <= 0 || (losing && checkSurrender(world, def, att.id, 'boarded'))) {
+  b.lostA += r.lostA;
+  b.lostD += r.lostD;
+  b.ropes = r.ropesLeft;
+  b.moraleA = r.aMorale;
+  b.moraleD = r.dMorale;
+  b.styleA = planA.style;
+  b.styleD = planD.style;
+  b.clock = 0;
+  delete b.attPlan;
+  delete b.defPlan;
+  delete b.waiting;
+  b.report = { wave: b.round, lostA: r.lostA, lostD: r.lostD, ropesCut: r.ropesCut, ropesLeft: r.ropesLeft, crossed: r.crossed, broke: r.broke, decks: r.decks, officerA: r.officerA, officerD: r.officerD, styleA: planA.style, styleD: planD.style, styleWinner: r.styleWinner };
+  world.events.push({ type: 'boardWave', shipId: att.id, targetId: def.id, wave: b.round, lostAttackers: r.lostA, lostDefenders: r.lostD, ropesCut: r.ropesCut, ropesLeft: r.ropesLeft });
+  // How it ends.
+  if (crewOf(def) <= 0) {
     endBoarding(world, b);
-    capture(world, att, def, b.round, lostA, lostD, p);
+    capture(world, att, def, b.round, b.lostA, b.lostD, p);
     return;
   }
-  const weak = crewOf(att) < pa.crew * p.repelShare || lostA > b.startAttackers * p.repelLossShare || crewOf(att) <= 0;
-  if (weak || b.round >= p.maxRounds) {
+  // M4-10: a defender strikes only when it is losing (its men x boardStrikeRatio fewer than the boarders on its decks).
+  const losing = crewOf(def) * p.boardStrikeRatio < Math.max(r.survivors, 1);
+  if ((r.decks || b.moraleD < WAVE.repelMorale) && losing && checkSurrender(world, def, att.id, 'boarded')) {
+    endBoarding(world, b);
+    capture(world, att, def, b.round, b.lostA, b.lostD, p);
+    return;
+  }
+  if (r.ropesLeft <= 0) {
+    world.events.push({ type: 'parted', shipId: att.id, targetId: def.id, waves: b.round });
+    partShips(world, b, att, def, p.cooldownSeconds);
+    return;
+  }
+  const weak = crewOf(att) < pa.crew * p.repelShare || b.lostA > b.startAttackers * p.repelLossShare * (1 - WAVE.reserveShare) || b.moraleA < WAVE.repelMorale || crewOf(att) <= 0;
+  if (weak || b.round >= WAVE.maxWaves) {
     endBoarding(world, b);
     att.boardCooldown = p.cooldownSeconds;
-    world.events.push({ type: 'repelled', shipId: att.id, targetId: def.id, rounds: b.round, lostAttackers: Math.round(lostA), lostDefenders: Math.round(lostD) });
+    world.events.push({ type: 'repelled', shipId: att.id, targetId: def.id, rounds: b.round, lostAttackers: Math.round(b.lostA), lostDefenders: Math.round(b.lostD) });
   }
 }
 
-/** Every step (after the ships moved): cooldowns, locked pairs, rounds. */
+interface ShipParamsLike {
+  crew: number;
+}
+
+/** A parley: the defender answers (a bot or AUTO at once; a manual player's screen waits). Returns true while it is open. */
+function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p: BoardingParams): boolean {
+  if (!b.parley) return false;
+  if (isManual(world, def.id)) {
+    b.waiting = 'parley';
+    return true;
+  }
+  const answer = botAnswersRansom(crewOf(def), crewOf(att), b.moraleD, b.parley.share);
+  const share = b.parley.share;
+  delete b.parley;
+  delete b.waiting;
+  if (answer === 'accept') payRansom(world, b, att, def, share);
+  void p;
+  return false;
+}
+
+/** Every step (after the ships moved): cooldowns, locked pairs, waves. */
 export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARDING): void {
   for (const s of world.ships) {
     if (s.boardCooldown !== undefined) {
       s.boardCooldown -= dt;
       if (s.boardCooldown <= 0) delete s.boardCooldown;
+    }
+  }
+  // Ropes and items are refilled free in port (until the M5 market).
+  if (world.tick % 30 === 0) {
+    for (const s of world.ships) {
+      if (s.boardRopes !== undefined || s.boardItems !== undefined) {
+        const full = WAVE.stock[s.shipClass];
+        if (full && protectedByPort(s)) {
+          s.boardRopes = full.ropes;
+          s.boardItems = full.items;
+        }
+      }
     }
   }
   for (const b of [...(world.boardings ?? [])]) {
@@ -185,6 +309,26 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
     def.x = att.x + b.offsetX;
     def.y = att.y + b.offsetY;
     b.seconds += dt;
-    if (b.seconds >= (b.round + 1) * p.roundSeconds) fightRound(world, b, att, def, pa, pd, p);
+    if (stepParley(world, b, att, def, p)) continue;
+    b.clock += dt;
+    const manualA = isManual(world, att.id);
+    const manualD = isManual(world, def.id);
+    const due = (manualA || manualD || b.clock >= WAVE.waveSeconds) && (!manualA || !!b.attPlan) && (!manualD || !!b.defPlan);
+    if (!due) {
+      if (manualA && !b.attPlan) b.waiting = 'attacker';
+      else if (manualD && !b.defPlan) b.waiting = 'defender';
+      continue;
+    }
+    // A bot attacker may ask for a ransom at the start of a later wave (once per wave).
+    if (!b.parley && !manualA && b.round >= WAVE.parleyMinWave - 1 && b.parleyAskedWave !== b.round) {
+      b.parleyAskedWave = b.round;
+      const share = botParleyShare(world, b.round + 1, b.parleys, b.moraleD, crewOf(att) / Math.max(1, crewOf(def)));
+      if (share > 0) {
+        b.parley = { share, from: 'attacker' };
+        b.parleys++;
+        continue;
+      }
+    }
+    fightWave(world, b, att, def, pa, p);
   }
 }

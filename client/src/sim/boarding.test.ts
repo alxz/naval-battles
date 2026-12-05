@@ -5,7 +5,7 @@ import { isBoldPair, newBot, wantsToBoard } from './bot';
 import { applyCommand } from './commands';
 import { hullGap } from './collide';
 import { crewOf } from './condition';
-import { BOARDING, SHIP_CLASSES } from './data';
+import { BOARDING, SHIP_CLASSES, WAVE } from './data';
 import { strike } from './surrender';
 import { prizeCrewFor } from './prize';
 import type { ShipState, World } from './types';
@@ -117,16 +117,16 @@ describe('M4-2 boarding: the fight', () => {
       w.ships[0]!.x += 30; // the attacker moves: the defender follows
       stepBoarding(w, 1 / 30);
       expect(w.ships[1]!.x).toBeCloseTo(w.ships[0]!.x);
-      run(w, BOARDING.roundSeconds * BOARDING.maxRounds + 1);
-      expect(w.events.some((e) => e.type === 'captured' && e.shipId === 2)).toBe(true);
+      run(w, WAVE.waveSeconds * WAVE.maxWaves + 2);
+      expect(w.events.some((e) => e.type === 'captured' && e.shipId === 2) || w.events.some((e) => e.type === 'ransom')).toBe(true); // a ransom may end it too (5%)
       expect(w.boardings).toBeUndefined();
     }
   });
   it('a fluyt crew (18) that boards a full sloop (60) is thrown back and waits before the next try', () => {
     const w = pair('fluyt', 'sloop', 5);
     expect(startBoarding(w, w.ships[0]!, w.ships[1]!)).toBe(true);
-    run(w, BOARDING.roundSeconds * BOARDING.maxRounds + 1);
-    expect(w.events.some((e) => e.type === 'repelled' && e.shipId === 1)).toBe(true);
+    run(w, WAVE.waveSeconds * WAVE.maxWaves + 2);
+    expect(w.events.some((e) => (e.type === 'repelled' || e.type === 'parted') && e.shipId === 1)).toBe(true); // thrown back, or every rope cut
     expect(w.ships[1]!.sunk).toBe(false);
     expect(w.ships[0]!.boardCooldown).toBeGreaterThan(0);
     expect(crewOf(w.ships[0]!)).toBeLessThan(SHIP_CLASSES['fluyt']!.crew);
@@ -214,8 +214,8 @@ describe('M4-10 a defender strikes in a boarding only when it is losing', () => 
     att.crew = 12; // a weak boarding party
     def.crew = 17; // under 20% of 90: a strike would be certain if it were allowed
     startBoarding(w, att, def);
-    run(w, 14);
+    run(w, WAVE.waveSeconds * WAVE.maxWaves + 2);
     expect(w.events.some((e) => e.type === 'captured')).toBe(false);
-    expect(w.events.some((e) => e.type === 'repelled')).toBe(true);
+    expect(w.events.some((e) => e.type === 'repelled' || e.type === 'parted' || e.type === 'ransom')).toBe(true);
   });
 });

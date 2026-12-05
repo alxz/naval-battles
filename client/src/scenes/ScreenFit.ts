@@ -23,9 +23,20 @@ export class ScreenFit {
     this.targetHeight = this.isPhone ? viewJson.logicalHeightPhone : viewJson.logicalHeightComputer;
     this.layout = this.measure();
 
-    window.addEventListener('resize', () => this.apply());
+    window.addEventListener('resize', this.onResize);
     // Turning a phone: the new size is ready only a moment later.
-    window.addEventListener('orientationchange', () => window.setTimeout(() => this.apply(), 300));
+    window.addEventListener('orientationchange', this.onTurn);
+  }
+
+  private readonly onResize = (): void => this.apply();
+  private readonly onTurn = (): void => {
+    window.setTimeout(() => this.apply(), 300);
+  };
+
+  /** M4e-1: the title scene hands the screen to the sea scene: stop listening (its callback would touch a stopped scene). */
+  dispose(): void {
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onTurn);
   }
 
   /** Measure the window again and resize the game. */

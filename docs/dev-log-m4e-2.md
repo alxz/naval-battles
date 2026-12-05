@@ -1,0 +1,25 @@
+# Dev log M4e-1 + M4e-2: the splash screen, the arena code and boarding v2 rules (5 Dec 2026)
+
+Version `M4e 2`, 918 tests (54 new). Done together at the developer's request.
+
+## M4e-1: splash, HOW, arena code (D103, D104, D105)
+- **`scenes/TitleScene.ts`** is the first scene (`main.ts`: `[TitleScene, SeaScene]`; the dev build skips it with `?nosplash`). A sunset sea made by code: sky bands, a sun, a pirate sloop and a distant trader drawn once into textures (side view), waves, gulls. Title in gold with a shadow, `CARIBBEAN 1650-1720`, a plate (tagline and goal from `data/about.json`), buttons **TO BATTLE! / HOW / ARENA**, `A GAME BY AZAP`, the version. On a touch screen the first thing is the blinking **TAP TO SET SAIL** (that tap also unlocks iOS sound); on a computer the menu is there at once (keys Enter / B, H, A).
+- **`view/titleLayout.ts`** (pure, 12 tests): the title in one line (24 or 16 px) or two, the wrapped plate, the buttons in a row or a column, the HOW panel; checked on 6 screen sizes (phone 520 x 240 ... 1000 x 500). The horizon sits below the buttons so the sloop never hides them.
+- **HOW** (`data/howto.json`): keys for a computer, controls for a touch screen, a switch between them (the device's own first), BACK / Esc.
+- **Arena code (D105):** `view/arenaCode.ts` + `data/arenaCode.json` (32 words, a salt): `WORD-DD` = word `hash % 32`, number `(hash >> 8) % 100`, hash = FNV-1a of `salt|YYYY-MM-DD` (local date). `tools/arena_code.py [date]` prints the same code (test: 2026-12-05 = SHANTY-50). ARENA asks for it in a panel with a real `<input>` over the canvas (`scenes/CodeBox.ts`: phone keyboard, paste); a right code is remembered for the day (`localStorage`); the dev build and the headless arena need none. Case, spaces and hyphens do not matter.
+- `ScreenFit.dispose()` so the title scene's resize listeners go away; `SeaScene.init({arena})` starts the arena from the title.
+- The wave / gull / bell sounds of D103 are left for M4e-5 (sound pass).
+
+## M4e-2: boarding v2 rules in `sim/` (D102)
+The boarding now goes in **waves** (plan `m4e-plan-*.md`). The v1 formulas (`boardingPower`, `roundLoss`, plunder, D64) stay; the round is replaced.
+- **`sim/boarding2.ts`** (pure, `resolveWave(input, roll)`, 24 tests): 1 snipers (2 shots, `0.12 + 0.28 x veterancy`, at most 0.40, rum x0.8; the attackers kill cutters first, the defenders holders first; 5% per hit to hit an officer), grape thins line 1 (10%); 2 ropes cut (chance 0 / `cutLow` / `cutHigh` for 0 / 1 / 2 cutters per rope, x0.7 with holders); 3 crossing (each rope carries 6 men); 4 the clash with line 1 (4 exchanges, power = men x skill x morale x items x style, defender x1.1, nets x0.85, grenades x1.2, armour -25% own losses); 5 a broken line 1 (at most 30% left) lets the survivors fight every man left on the decks (3 exchanges); 6 morale. Styles RUSH > VOLLEY > HOLD > RUSH (x1.25 / x0.8). Plans are fitted to what is aboard (`fitAttack`, `fitDefence`: at most 75% of the crew committed, holders one per rope, items within stock). `scoutBand`: the enemy numbers the screen will show, 25-50% off.
+- **`sim/boardingBot.ts`**: presets RUSH / BALANCED / CAREFUL from the strength ratio and morale, the style counters the enemy's last one about half the time, a bot attacker may ask a ransom (5% per wave from wave 2, at most 2 offers), a bot defender pays when it is losing and the price is at most 75%, or when its morale is gone. The same planner is AUTO for the player.
+- **`sim/boarding.ts`**: a wave every `waveSeconds` (6 s) of game time for bots / AUTO; a manual player's side waits (`b.waiting`) for his plan (flag `world.boardingManual`, off until the screen M4e-3). Ends: capture (defender has no men, or strikes when losing: M4-10 rule kept), **parted** (all ropes cut), **repelled** (attacker crew or morale too low, or 4 waves), **ransom**. Ropes and items come from a class stock (`WAVE.stock`; sloop 12 ropes ... frigate 40), the ropes still holding return, refilled free in port. Commands `boardPlan`, `boardParley`, `boardAnswer`; events `boardWave`, `parted`, `ransom`; log lines WAVE / PARTED / RANSOM and a summary line with the shares.
+- New ship fields: `veterancy`, `boardRopes`, `boardItems` (filled in by M4e-5 / M5).
+- **Arena (90 min, seeds 5150 and 777, warnings 0):** contested boardings (the target had not struck): captured 57% / 72%, repelled 23% / 21%, parted 14% / 7%, ransom 6% / 7% (targets 55-70 / 15-30 / 5-15 / 0-10). Numbers tuned: `reserveShare` 0.25, `exchanges` 4, `deckExchanges` 3, `cutLow` 0.55, `cutHigh` 0.8, `parleyChance` 0.05, bots throw the most ropes. Samples are small (30 per run): the 4 h arena in M4e-5 confirms.
+
+## Changed tests
+Three v1 fight tests now wait `waveSeconds x maxWaves` and accept "parted" or "ransom" as an end; `m4Status.test.ts` has the new `Boarding` fields.
+
+## Next
+M4e-3: the attacker's boarding screen (`view/boardingLayout.ts`, `scenes/BoardingScreen.ts`, sliders, the game's sprites half turned away, flags and officers). Until then the player's boardings are AUTO.

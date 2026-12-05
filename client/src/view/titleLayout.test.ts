@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import howto from '../data/howto.json';
+import { ABOUT } from './about';
+import { buttonWidth, howLayout, inside, titleLayout, wrapText } from './titleLayout';
+import type { Rect } from './titleLayout';
+
+const SIZES: [number, number][] = [[520, 240], [568, 240], [640, 400], [711, 400], [1000, 500], [400, 240]];
+
+function within(r: Rect, w: number, h: number): boolean {
+  return r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
+}
+function overlap(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+describe('M4e-1 text wrapping', () => {
+  it('breaks at spaces, never longer than the line, a long word is cut', () => {
+    expect(wrapText('one two three', 7)).toEqual(['one two', 'three']);
+    expect(wrapText('abcdefghij', 4)).toEqual(['abcd', 'efgh', 'ij']);
+    expect(wrapText('', 5)).toEqual([]);
+    for (const l of wrapText(ABOUT.tagline, 30)) expect(l.length).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('M4e-1 the splash layout fits every screen', () => {
+  for (const [w, h] of SIZES) {
+    it(`${w} x ${h}: plate, buttons and footer inside the screen, buttons clear of the plate and of each other`, () => {
+      const l = titleLayout(w, h, ABOUT.title, ABOUT.tagline, ABOUT.goal, true);
+      expect(within(l.plate, w, h)).toBe(true);
+      for (const k of ['battle', 'how', 'arena'] as const) {
+        expect(within(l.buttons[k], w, h)).toBe(true);
+        expect(overlap(l.buttons[k], l.plate)).toBe(false);
+      }
+      expect(overlap(l.buttons.battle, l.buttons.how)).toBe(false);
+      expect(overlap(l.buttons.how, l.buttons.arena)).toBe(false);
+      expect(l.footerY).toBeGreaterThan(l.buttons.arena.y + l.buttons.arena.h - 1);
+    });
+  }
+  it('the title is one big line on a wide screen and two lines on a narrow one', () => {
+    expect(titleLayout(711, 400, ABOUT.title, '', '', false).titleLines).toHaveLength(1);
+    expect(titleLayout(711, 400, ABOUT.title, '', '', false).titleSize).toBe(24);
+    const narrow = titleLayout(300, 240, ABOUT.title, '', '', false);
+    expect(narrow.titleLines).toHaveLength(2);
+    expect(narrow.titleLines.join(' ')).toContain('GUNPOWDER');
+  });
+  it('without the arena there are two buttons and the third is off screen', () => {
+    const l = titleLayout(640, 400, ABOUT.title, ABOUT.tagline, ABOUT.goal, false);
+    expect(l.buttons.arena.w).toBe(0);
+    expect(l.buttons.battle.w).toBe(buttonWidth('TO BATTLE!'));
+  });
+  it('a tap inside a button is found by inside()', () => {
+    const l = titleLayout(640, 400, ABOUT.title, ABOUT.tagline, ABOUT.goal, true);
+    const b = l.buttons.how;
+    expect(inside(b, b.x + 1, b.y + 1)).toBe(true);
+    expect(inside(b, b.x - 1, b.y)).toBe(false);
+  });
+});
+
+describe('M4e-1 the HOW screen', () => {
+  it('the panel, BACK and the switch fit and do not overlap; the lines fit the width', () => {
+    for (const [w, h] of SIZES) {
+      const l = howLayout(w, h);
+      for (const r of [l.panel, l.back, l.toggle]) expect(within(r, w, h)).toBe(true);
+      expect(overlap(l.panel, l.back)).toBe(false);
+      expect(overlap(l.back, l.toggle)).toBe(false);
+      const longest = Math.max(...howto.pc.map((s) => s.length), ...howto.touch.map((s) => s.length), howto.goal.length / 2);
+      if (w >= 520) expect(l.maxChars).toBeGreaterThanOrEqual(longest);
+    }
+  });
+  it('the help lines fit a phone panel (24 lines of 10 px in 240 - 2 margins - a button row)', () => {
+    const l = howLayout(520, 240);
+    const lines = howto.touch.length + wrapText(howto.goal, l.maxChars).length + 1;
+    expect(lines * 10 + 16).toBeLessThanOrEqual(l.panel.h);
+  });
+});

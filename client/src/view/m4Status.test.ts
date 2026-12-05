@@ -13,7 +13,7 @@ describe('M4 statistics on screen (your note 3 Dec)', () => {
     const s = ship({ struck: { byShipId: 1, seconds: 0, aloneSeconds: 0 }, crew: 9.4, gold: 300, cargo: 0.5 });
     expect(shipM4Tag(world([s]), s)).toBe('STRUCK to 1 crew 9/18 gold 300 hold 50%');
     const w = world([s]);
-    w.boardings = [{ attackerId: 1, defenderId: 3, round: 2, seconds: 4, startAttackers: 60, startDefenders: 18, offsetX: 0, offsetY: 0 }];
+    w.boardings = [{ attackerId: 1, defenderId: 3, round: 2, seconds: 4, startAttackers: 60, startDefenders: 18, offsetX: 0, offsetY: 0, clock: 0, ropes: 0, thrown: false, moraleA: 0.75, moraleD: 0.75, lostA: 0, lostD: 0, parleys: 0 }];
     delete s.struck;
     expect(shipM4Tag(w, s)).toContain('BOARDING <- 1 r2');
     const p = ship({ prizeOf: { captorId: 1, seconds: 40.2, valueGold: 2000, team: 3 } });

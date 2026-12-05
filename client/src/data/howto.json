@@ -1,0 +1,29 @@
+{
+  "goal": "GOAL: THE MOST GOLD AND THE MOST SHIPS SUNK OR TAKEN.",
+  "pc": [
+    "A / D          RUDDER",
+    "W / S          SAILS (HOLD = GAS PEDAL)",
+    "Q / E          FIRE PORT / STARBOARD",
+    "SPACE / BKSP   BOW / STERN CHASER",
+    "+ / -          GUNS UP / DOWN",
+    "1 2 3          ROUND, CHAIN, GRAPE",
+    "DOUBLE CLICK   FIRE AT AN ENEMY",
+    "G              BOARD (CLOSE AND SLOW)",
+    "M              CHART, CLICK SETS ROUTE",
+    "T              TIME x1 x2 x4",
+    "WHEEL          ZOOM, ROLL OUT = SPYGLASS",
+    "O  SOUND   H  HELP   ESC  PAUSE"
+  ],
+  "touch": [
+    "RUDDER      ARROWS IN THE BOTTOM CORNERS",
+    "SAILS       STRIP AT THE LEFT EDGE",
+    "GUNS        STRIP AT THE RIGHT EDGE",
+    "FIRE        BUTTONS NEAR AN ENEMY,",
+    "            OR DOUBLE TAP THE ENEMY",
+    "SHOT KIND   HOLD THE SHOT BUTTON",
+    "BOARD       BUTTON WHEN CLOSE AND SLOW",
+    "CHART       MAP BUTTON, HOLD = ROUTE",
+    "ZOOM        PINCH",
+    "MESSAGES    TAP THE STRIP AT THE BOTTOM"
+  ]
+}

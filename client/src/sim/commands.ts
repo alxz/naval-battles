@@ -1,6 +1,7 @@
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
-import { boardingOf, startBoarding } from './boarding';
+import { boardingOf, payRansom, startBoarding } from './boarding';
+import { WAVE } from './data';
 import { applyPrizeChoice } from './prize';
 import { refitShip, rollCargo } from './condition';
 import { nextRandom } from './random';
@@ -110,6 +111,32 @@ export function applyCommand(world: World, command: Command): void {
       // M4-2 (D93): grapple and board when the rules allow (sim/boarding.ts); otherwise nothing happens.
       const target = world.ships.find((s) => s.id === command.targetId);
       if (target) startBoarding(world, ship, target);
+      break;
+    }
+    case 'boardPlan': {
+      // M4e-2 (D102): the plan of the next wave, for the attacker's or the defender's side of this ship's boarding.
+      const b = boardingOf(world, ship.id);
+      if (!b) break;
+      if (b.attackerId === ship.id && 'boarders' in command.plan) b.attPlan = command.plan;
+      else if (b.defenderId === ship.id && 'line1' in command.plan) b.defPlan = command.plan;
+      break;
+    }
+    case 'boardParley': {
+      // The attacker asks for a share of the defender's gold, at most maxParleys times, never less than before.
+      const b = boardingOf(world, ship.id);
+      if (!b || b.attackerId !== ship.id || b.parley || b.parleys >= WAVE.maxParleys) break;
+      b.parley = { share: clamp(command.share, 0, 1), from: 'attacker' };
+      b.parleys++;
+      break;
+    }
+    case 'boardAnswer': {
+      const b = boardingOf(world, ship.id);
+      const att = b && world.ships.find((s) => s.id === b.attackerId);
+      if (!b || !att || !b.parley || b.defenderId !== ship.id) break;
+      const share = b.parley.share;
+      delete b.parley;
+      delete b.waiting;
+      if (command.answer === 'accept') payRansom(world, b, att, ship, share);
       break;
     }
     case 'fire':

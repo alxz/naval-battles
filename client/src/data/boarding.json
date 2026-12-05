@@ -77,5 +77,72 @@
     "pickupM": 30,
     "maxSpeedMs": 6,
     "driftMs": 0.4
+  },
+  "wave": {
+    "waveSeconds": 6,
+    "maxWaves": 4,
+    "reserveShare": 0.25,
+    "menPerRope": 6,
+    "maxRopes": 10,
+    "shots": 2,
+    "snipeBase": 0.12,
+    "snipeVet": 0.28,
+    "snipeMax": 0.4,
+    "rumAim": 0.8,
+    "rumPower": 1.1,
+    "officerChance": 0.05,
+    "cutLow": 0.55,
+    "cutHigh": 0.8,
+    "holderFactor": 0.7,
+    "exchanges": 4,
+    "deckExchanges": 3,
+    "breakShare": 0.3,
+    "netsFactor": 0.85,
+    "grenadeFactor": 1.2,
+    "armourLoss": 0.75,
+    "grapeShare": 0.1,
+    "styleWin": 1.25,
+    "styleLose": 0.8,
+    "moraleStart": 0.75,
+    "moraleFloor": 0.6,
+    "moraleSlope": 0.4,
+    "moraleGain": 0.3,
+    "officerMorale": 0.15,
+    "decksMorale": 0.2,
+    "cutMorale": 0.1,
+    "repelMorale": 0.25,
+    "scoutErrorMin": 0.25,
+    "scoutErrorMax": 0.5,
+    "parleyShares": [
+      0.5,
+      0.75,
+      1
+    ],
+    "maxParleys": 2,
+    "parleyChance": 0.05,
+    "parleyMinWave": 2,
+    "ransomCooldownSeconds": 180,
+    "stock": {
+      "sloop": {
+        "ropes": 12,
+        "items": 4
+      },
+      "brigantine": {
+        "ropes": 20,
+        "items": 8
+      },
+      "caravel": {
+        "ropes": 16,
+        "items": 6
+      },
+      "fluyt": {
+        "ropes": 14,
+        "items": 4
+      },
+      "frigate": {
+        "ropes": 40,
+        "items": 12
+      }
+    }
   }
 }
