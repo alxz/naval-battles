@@ -1,11 +1,10 @@
 # Credits
 
-Placeholder art comes from free packs by **Kenney** (https://kenney.nl), released under CC0 / public domain:
+**Cane, Salt & Gunpowder** — a game by **AZap** (lexdev101@gmail.com).
 
-- Pirate Pack (2D)
-- Pirate Kit (3D models)
-- Monochrome Pirates (2D, pixel art)
-- Cartography Pack (2D)
-- Map Pack (2D)
+- Ships, islands, ports, sounds and all other pictures are made by code in this repository (`tools/render_ship.py`, `tools/make_islands.py`, `tools/build_map.py`, `tools/make_sounds.py`, `tools/make_bell.py`). No downloaded art.
+- Fonts: **Press Start 2P** (CodeMan38) and **Silkscreen** (Jason Kottke), both under the SIL Open Font License 1.1.
+- Engine: Phaser 4 (MIT). Tuning panel: lil-gui (MIT).
+- Early placeholders (Nov 2026) came from free CC0 packs by Kenney (https://kenney.nl); they are no longer used in the game.
 
-Credit is not required, but it is welcome. Any other asset we add must be listed here with its source and licence.
+Any other asset we add must be listed here with its source and licence.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Naval Battles: set up a Linux server (Ubuntu 24.04 / 26.04) to run, test and serve the game.
+# Cane, Salt & Gunpowder (repository naval-battles): set up a Linux server (Ubuntu 24.04 / 26.04) to run, test and serve the game.
 # Run once from the repository root:   bash scripts/setup-linux.sh
 # Safe to run again: it skips what is already installed.
 set -euo pipefail

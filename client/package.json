@@ -2,6 +2,8 @@
   "name": "client",
   "private": true,
   "version": "0.0.0",
+  "description": "Cane, Salt & Gunpowder: a top-down pixel-art naval game, Caribbean 1650-1720",
+  "author": "AZap <lexdev101@gmail.com>",
   "type": "module",
   "scripts": {
     "dev": "vite",

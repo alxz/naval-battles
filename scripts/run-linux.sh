@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Naval Battles on a Linux server. From the repository root:
+# Cane, Salt & Gunpowder (repository naval-battles) on a Linux server. From the repository root:
 #   bash scripts/run-linux.sh dev       dev server with live reload    -> http://<server>:5173
 #   bash scripts/run-linux.sh preview   build, then serve the built game -> http://<server>:4173
 #   bash scripts/run-linux.sh test      unit tests and the build only
