@@ -50,7 +50,7 @@ Status **Confirmed** means you approved it. Do not change these without a new di
 
 | # | Topic | Decision | Why | Status |
 |---|---|---|---|---|
-| D1 | Title | **Naval-Battles** (working title); repository `naval-battles` | Your choice | Confirmed 12 Nov |
+| D1 | Title | **Naval-Battles** (working title); repository `naval-battles` | Your choice | Confirmed 12 Nov · public title changed 5 Dec by D102 |
 | D2 | Engine | **Phaser 4** (2D) | Pixel art is 2D; Phaser supports it directly and is the easiest to learn. Version 4 is stable (4.2.x) | Confirmed 12 Nov |
 | D3 | Camera | **Top-down world.** Ships start as one rotating sprite; later they use pre-rendered direction frames for a 3D look (D18) | The game math stays simple in both cases | Confirmed 12 Nov |
 | D4 | 3D feel | Simulation tracks height `z`; the ball is drawn above its shadow | Real gravity arcs without a 3D engine | Confirmed 12 Nov |
@@ -149,6 +149,7 @@ Status **Confirmed** means you approved it. Do not change these without a new di
 | D99 | More varied Solo goals | Capture a ship, earn gold, reach a port, hunt a renegade, escort, survive, blockade (goals as data) | `world-ideas-solo-goals-en.md` | Idea; with M4c |
 | D100 | The auction of a prize | A prize in port water sails to the centre circle (80 m; 60 s at most), stops, turns once each way (5 s + 5 s) inside a glowing ring with "AUCTION" and three bells, then is sold with a flash and sparks; the voyage clock stops in port water. Auction 2 (melt and a new ship under the new flag) next | Developer 4 Dec; entered M4d by the developer's request (a D37 exception) | **Built M4-12, M4d-5b, M4d-8** |
 | D101 | What a winner does with a struck ship | Bounty for black-flag ships, captives refill the crew, ransom, convoy | `world-ideas-mercy-bounty-en.md` | Idea; bounty and captives after auction 2 |
+| D102 | Game title | Public title **Cane, Salt & Gunpowder** (tree sugar for trade, salt for the sea, gunpowder for war and the navy); each stage gets a short subtitle on a second line (Stage 1 Pirate: one to be chosen, e.g. a *Brethren* / *Under Any Flag* style line, checked first). Repository, folders and `naval-battles` stay as they are (D1). "Salt & Powder", "Sails & Cannons" and "Trade Winds" were rejected: taken by other games or too generic (web search 5 Dec 2026). Logo: two lines, pixel font (idea, `world-ideas`, D37) | Developer's request 5 Dec: a more unique title that shows sailing, trade, navy and pirates | **Chosen 5 Dec; before public use** check Steam, itch.io, App Store, Google Play, USPTO / EUIPO / CIPO (classes 9, 41) and the domain |
 | D51 | WANTED; 3–5 bots | An offender of a port's peace carries a red "WANTED: name" label until pardoned (you and bots). A battle against bots has 3–5 bots at random (the panel can still fix a number) | Developer's request 18 Nov | **Confirmed 19 Nov** |
 | D48 | A Caribbean map | The test sea (6 × 4 km, generated islands) is replaced by a map of the **central Caribbean** from the developer's mockup, in its own milestone **M3b "Caribbean Sea"** after M3, using the mask tool planned for M5 (`tools/build_map.py`). The fixes asked for the test sea (move the central port so ships can sail round its island, the Isla Verde safe-water pocket, a bigger port town, a Spanish port) are made on the new map, not on the test sea. Only cheap picture changes come earlier (the port flag of Spain, clearer shore-gun sprites) | Developer's proposal 18 Nov; island tweaks on the test sea would be thrown away | Proposed 18 Nov (open decision O6) |
 
@@ -1125,6 +1126,7 @@ Closed earlier: side in Stage 1 (D29, 13 Nov), score and saving (D30, 13 Nov), a
 | 4.7: as built in M4 | 4.7 |
 | M3c and M4 checklists closed except the 4 h arena; new milestone M4d | 6.2 |
 | Audit of 3-4 Dec (`audit-2026-12-03-04-ru.md`) and its fixes (M4d-8) | 6.2 |
+| 5 Dec: D102 (public title *Cane, Salt & Gunpowder*; stage subtitles) | 2 |
 
 ### v0.7 (18 Nov 2026) — decisions from the M3 tests, a shorter plan
 
