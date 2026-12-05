@@ -51,9 +51,9 @@ export function committedMax(crew: number, p: WaveParams = WAVE): number {
   return Math.max(0, Math.floor(crew * (1 - p.reserveShare)));
 }
 
-/** The rope range of a plan: 2 .. min(maxRopes, stock, men / menPerRope). */
+/** The rope range of a plan: 2 .. min(maxRopes, stock, boarders / boardersPerRope). */
 export function ropeRange(boarders: number, stock: number, p: WaveParams = WAVE): { min: number; max: number } {
-  const max = Math.max(0, Math.min(p.maxRopes, Math.floor(stock), Math.floor(boarders / p.menPerRope)));
+  const max = Math.max(0, Math.min(p.maxRopes, Math.floor(stock), Math.ceil(boarders / p.boardersPerRope)));
   return { min: Math.min(2, max), max };
 }
 
@@ -164,12 +164,12 @@ export function resolveWave(w: WaveInput, roll: () => number, p: WaveParams = WA
   // 3. Crossing: each rope carries menPerRope men.
   const crossed = Math.min(boarders, ropesLeft * p.menPerRope);
   // 4. The clash with line 1, then the decks. The rolls are drawn once per side for the whole wave.
-  const rollA = b.rollMin + (b.rollMax - b.rollMin) * roll();
-  const rollD = b.rollMin + (b.rollMax - b.rollMin) * roll();
+  const rollA = p.rollMin + (p.rollMax - p.rollMin) * roll();
+  const rollD = p.rollMin + (p.rollMax - p.rollMin) * roll();
   const sA = styleFactor(w.a.style, w.d.style, p);
   const sD = styleFactor(w.d.style, w.a.style, p);
   const itemsA = (w.a.grenades ? p.grenadeFactor : 1) * (w.a.rum ? p.rumPower : 1);
-  const itemsD = (w.d.grenades ? p.grenadeFactor : 1) * (w.d.rum ? p.rumPower : 1) * b.defenderBonus;
+  const itemsD = (w.d.grenades ? p.grenadeFactor : 1) * (w.d.rum ? p.rumPower : 1) * p.defenderBonus;
   const netK = w.d.nets ? p.netsFactor : 1; // nets slow the boarders: their power x netsFactor
   const lossK = (armour: boolean): number => (armour ? p.armourLoss : 1);
   let mA = crossed;
@@ -195,7 +195,7 @@ export function resolveWave(w: WaveInput, roll: () => number, p: WaveParams = WA
   let lossDecks = 0;
   let decks = false;
   if (broke && mA > 0) {
-    deckMen = mD + w.d.line2 + w.dReserve + w.d.snipers + cutters;
+    deckMen = mD + w.d.line2 + w.dReserve * p.deckReserve + w.d.snipers + cutters;
     const startDeck = deckMen;
     for (let i = 0; i < p.deckExchanges && mA > 0 && deckMen > 0; i++) {
       const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b) * rollA * netK;

@@ -937,7 +937,14 @@ export interface WaveParams {
   waveSeconds: number; // a bot / AUTO wave every this many seconds of game time
   maxWaves: number;
   reserveShare: number; // this share of the crew always stays aboard
-  menPerRope: number;
+  menPerRope: number; // men one rope carries across in a wave
+  boardersPerRope: number; // calibration 5 Dec: a plan may throw one rope per this many boarders (more ropes than the crossing needs)
+  deckReserve: number; // share of the defender's reserve that joins the fight on the decks after a breakthrough
+  decksCaptureRatio: number; // decks taken and the defender's men below this x the boarders left: the ship is taken (no surrender roll)
+  repelLossShare: number; // the attacker is thrown back after losing this share of the men he could commit
+  defenderBonus: number; // calibration 5 Dec: the defender's own-deck bonus in a wave (the old rounds used boarding.defenderBonus 1.1)
+  rollMin: number; // calibration 5 Dec: each side's luck in a wave's clash, a roll rollMin..rollMax (wider than the old rounds)
+  rollMax: number;
   maxRopes: number;
   shots: number; // shots per sniper per wave
   snipeBase: number;

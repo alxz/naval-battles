@@ -1,6 +1,6 @@
 // M4-4: what the screen says about boarding: the hint (G / BOARD), the fight bar, the plunder window.
 // Pure: no Phaser (scenes/BoardingUi.ts draws it). Reads the world only.
-import { BOARDING, PRIZE, SHIP_CLASSES } from '../sim/data';
+import { BOARDING, PRIZE, SHIP_CLASSES, WAVE } from '../sim/data';
 import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
 import { crewOf } from '../sim/condition';
@@ -59,7 +59,7 @@ export interface BoardingBar {
   round: number;
   maxRounds: number;
   attacking: boolean; // you grappled them (else they grappled you)
-  text: string; // "BOARDING 34 vs 12  2/6"
+  text: string; // "BOARDING 34 vs 12  WAVE 2/4"
 }
 
 /** The fight you are in, if any. */
@@ -72,7 +72,9 @@ export function boardingBar(world: World, meId: number): BoardingBar | null {
   if (!me || !other) return null;
   const mine = Math.round(crewOf(me));
   const theirs = Math.round(crewOf(other));
-  return { mine, theirs, round: b.round, maxRounds: BOARDING.maxRounds, attacking, text: `${attacking ? 'BOARDING' : 'BOARDED!'} ${mine} vs ${theirs}  ${Math.min(b.round + 1, BOARDING.maxRounds)}/${BOARDING.maxRounds}` };
+  // Audit 5 Dec: boarding v2 fights in waves (at most WAVE.maxWaves), not the old six rounds.
+  const wave = Math.min(b.round + 1, WAVE.maxWaves);
+  return { mine, theirs, round: b.round, maxRounds: WAVE.maxWaves, attacking, text: `${attacking ? 'BOARDING' : 'BOARDED!'} ${mine} vs ${theirs}  WAVE ${wave}/${WAVE.maxWaves}` };
 }
 
 export interface PlunderChoice {

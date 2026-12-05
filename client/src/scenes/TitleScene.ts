@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import howto from '../data/howto.json';
 import { ABOUT } from '../view/about';
 import { codeMatches, dayKey } from '../view/arenaCode';
+import { devUnlocked, unlockDev } from '../view/devUnlock';
 import { howLayout, inside, titleLayout, wrapText } from '../view/titleLayout';
 import type { Rect, TitleLayout } from '../view/titleLayout';
 import { VERSION } from '../view/version';
@@ -13,34 +14,16 @@ import { paint, textStyle } from './text';
  * M4e-1 (D103, D104, D105): the splash screen of "Cane, Salt & Gunpowder". A sunset sea with a pirate sloop, a trader far away and
  * gulls; the title, a short plate (what you are, the goal), the buttons TO BATTLE! / HOW / ARENA and "A GAME BY AZAP".
  * On a touch screen the first thing is TAP TO SET SAIL: that tap also unlocks the sound on an iPhone.
- * ARENA asks for the code of the day (view/arenaCode.ts); the dev build opens it at once.
+ * ARENA asks for the code of the day (view/arenaCode.ts) in every build; the right code also opens the gear until the page is reloaded.
  * The look is made by code (no pictures): a few bands, a sun, two ships drawn once into textures.
  */
 type State = 'tap' | 'menu' | 'how' | 'code';
 
-const ARENA_KEY = 'naval-arena-day';
 const SKY = [0x1b2a5c, 0x34346e, 0x6a4a88, 0xb85a80, 0xe8826c, 0xf6b06a, 0xffd48a];
 const SEA = [0x7a3a5c, 0x3a3f72, 0x24457a, 0x1b3a6b, 0x132f58, 0x0e2547];
 const BTN_FILL = 0x10243c;
 const BTN_EDGE = 0xcfe6f7;
 const GOLD = '#ffe066';
-
-function arenaUnlocked(): boolean {
-  if (import.meta.env.DEV) return true; // the dev build needs no code
-  try {
-    return window.localStorage.getItem(ARENA_KEY) === dayKey(new Date());
-  } catch {
-    return false;
-  }
-}
-
-function rememberArena(): void {
-  try {
-    window.localStorage.setItem(ARENA_KEY, dayKey(new Date()));
-  } catch {
-    // no storage: the code is asked again next time
-  }
-}
 
 /** A ship in side view, bow to the right, drawn once; `k` makes it smaller (the distant trader). */
 function drawShip(g: Phaser.GameObjects.Graphics, k: number, pirate: boolean): void {
@@ -324,7 +307,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private openArena(): void {
-    if (arenaUnlocked()) {
+    if (devUnlocked()) {
       this.startGame(true);
       return;
     }
@@ -339,7 +322,7 @@ export class TitleScene extends Phaser.Scene {
 
   private submitCode(text: string): void {
     if (codeMatches(text, dayKey(new Date()))) {
-      rememberArena();
+      unlockDev();
       this.codeBox.hide();
       this.startGame(true);
       return;

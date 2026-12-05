@@ -50,12 +50,13 @@ describe('M4e-2 numbers', () => {
     expect(linePower(10, 0, 0, 1, 1)).toBeCloseTo(10 * WAVE.moraleFloor);
     expect(linePower(10, 5, 1, 1.2, 1.25)).toBeCloseTo(10 * (1 + 5 * 0.04) * 1.2 * 1.25);
   });
-  it('men committed: the reserve share stays aboard; ropes 2..min(10, stock, men / 6)', () => {
+  it('men committed: the reserve share stays aboard; ropes 2..min(maxRopes, stock, boarders / boardersPerRope rounded up)', () => {
     expect(committedMax(60)).toBe(Math.floor(60 * (1 - WAVE.reserveShare)));
-    expect(ropeRange(40, 12)).toEqual({ min: 2, max: 6 });
-    expect(ropeRange(100, 12)).toEqual({ min: 2, max: 10 });
+    expect(ropeRange(40, 20)).toEqual({ min: 2, max: Math.ceil(40 / WAVE.boardersPerRope) });
+    expect(ropeRange(100, 40)).toEqual({ min: 2, max: WAVE.maxRopes });
     expect(ropeRange(100, 3)).toEqual({ min: 2, max: 3 });
-    expect(ropeRange(5, 12)).toEqual({ min: 0, max: 0 });
+    expect(ropeRange(5, 12)).toEqual({ min: 2, max: 2 });
+    expect(ropeRange(0, 12)).toEqual({ min: 0, max: 0 });
   });
   it('a scouted number is a band around the real one, 25-50% wide each way', () => {
     expect(scoutBand(40, 0)).toEqual({ lo: 30, hi: 50 });
@@ -70,7 +71,7 @@ describe('M4e-2 fitting a plan to what is aboard', () => {
     const p = fitAttack(big, 60, 12, 2, 0, false);
     expect(p.boarders + p.snipers + p.holders).toBeLessThanOrEqual(committedMax(60));
     expect(p.holders).toBeLessThanOrEqual(p.ropes);
-    expect(p.ropes).toBeLessThanOrEqual(10);
+    expect(p.ropes).toBeLessThanOrEqual(WAVE.maxRopes);
     expect(itemsUsed(p)).toBe(2);
   });
   it('after the first wave the ropes are the ones still holding', () => {

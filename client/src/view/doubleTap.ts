@@ -14,6 +14,13 @@ export const TAP_SHIP_PX = 34;
 export const AIM_OVERSHOOT = 1.08;
 /** M4d-7: on a phone the fire buttons show while a visible enemy is this close (m). */
 export const FIRE_BUTTONS_RANGE_M = 700;
+/** Audit 5 Dec (your rule): a double tap on the open sea shows the phone's fire buttons this long (s); while they show, the next one fires. */
+export const SEA_TAP_SHOW_SECONDS = 10;
+
+/** Audit 5 Dec: what a double tap on the open sea (no enemy under the finger) does on a touch screen. */
+export function seaTapAction(fireButtonsShown: boolean): 'reveal' | 'fire' {
+  return fireButtonsShown ? 'fire' : 'reveal';
+}
 
 export class DoubleTap {
   private last: { t: number; x: number; y: number } | null = null;

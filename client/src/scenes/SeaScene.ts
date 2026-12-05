@@ -17,7 +17,7 @@ import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../
 import { onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
-import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, shipUnder, sideToward } from '../view/doubleTap';
+import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
@@ -559,7 +559,7 @@ export class SeaScene extends Phaser.Scene {
     const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null);
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
-    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.messages.windowOpen() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
     if (this.arena) {
       this.pickFocus();
@@ -725,7 +725,7 @@ export class SeaScene extends Phaser.Scene {
     this.restoreElevationWhenFired();
     this.touch?.setAmmoText(ammoLabel(myShip, true));
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
-    if (nearFoe) this.contactUntil = this.time.now + 4000;
+    if (nearFoe) this.contactUntil = Math.max(this.contactUntil, this.time.now + 4000);
     this.touch?.setFireShown(this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil); // B7: a tablet has the room: always
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
@@ -1209,7 +1209,8 @@ export class SeaScene extends Phaser.Scene {
     }
   }
 
-  /** M4d-6: the double tap at screen (x, y): the enemy ship under it, the gun side that points at it, the elevation that reaches it, fire. */
+  /** M4d-6: the double tap at screen (x, y): the enemy ship under it, the gun side that points at it, the elevation that reaches it, fire.
+   * Audit 5 Dec: no enemy under it on a touch screen = the open sea (show the fire buttons, then fire toward the tap). */
   private fireAt(x: number, y: number): void {
     const me = this.ship(PLAYER_ID);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
@@ -1221,14 +1222,32 @@ export class SeaScene extends Phaser.Scene {
       .map((sh) => ({ id: sh.id, x: sh.x * s - cam.scrollX, y: sh.y * s - cam.scrollY }));
     const id = shipUnder(x, y, foes);
     const target = id === null ? undefined : this.ship(id);
-    if (!target) return;
-    const sides = (['port', 'starboard', 'bow', 'stern'] as const).filter((side) => gunsOn(params, side) > 0);
-    const side = sideToward(me.headingRad, Math.atan2(target.y - me.y, target.x - me.x), sides);
-    if (!side) return;
-    const distance = Math.hypot(target.x - me.x, target.y - me.y);
     const reach = (deg: number): number => gunRange({ ...me, elevationDeg: deg }, params);
-    if (distance > reach(GUNS.maxElevationDeg)) return; // out of range: the tap does nothing
-    const deg = elevationForRange(reach, Math.min(distance * AIM_OVERSHOOT, reach(GUNS.maxElevationDeg)), GUNS.maxElevationDeg); // a little far: more accurate (your tip 4 Dec)
+    let aimX: number;
+    let aimY: number;
+    let aimM: number;
+    if (target) {
+      const distance = Math.hypot(target.x - me.x, target.y - me.y);
+      if (distance > reach(GUNS.maxElevationDeg)) return; // out of range: the tap does nothing
+      aimX = target.x;
+      aimY = target.y;
+      aimM = Math.min(distance * AIM_OVERSHOOT, reach(GUNS.maxElevationDeg)); // a little far: more accurate (your tip 4 Dec)
+    } else {
+      // Audit 5 Dec (your rule): on a touch screen a double tap on the open sea first shows the fire buttons for 10 s;
+      // while they show, the next one fires the side toward the tap, aimed at that distance (at most the longest shot).
+      if (!this.touch) return;
+      const now = this.time.now;
+      const shown = this.scale.height > PHONE_HEIGHT_MAX || now < this.contactUntil;
+      this.contactUntil = Math.max(this.contactUntil, now + SEA_TAP_SHOW_SECONDS * 1000);
+      if (seaTapAction(shown) === 'reveal') return;
+      aimX = (x + cam.scrollX) / s;
+      aimY = (y + cam.scrollY) / s;
+      aimM = Math.min(Math.hypot(aimX - me.x, aimY - me.y), reach(GUNS.maxElevationDeg));
+    }
+    const sides = (['port', 'starboard', 'bow', 'stern'] as const).filter((side) => gunsOn(params, side) > 0);
+    const side = sideToward(me.headingRad, Math.atan2(aimY - me.y, aimX - me.x), sides);
+    if (!side) return;
+    const deg = elevationForRange(reach, aimM, GUNS.maxElevationDeg);
     // M4d-8 (A2, your rule 5 Dec): the double tap borrows the guns: once the salvo has left, they go back to the angle you set by hand.
     const manual = this.restoreElevation?.manualDeg ?? this.elevationDeg;
     this.elevationDeg = deg;

@@ -1,3 +1,5 @@
+import { devUnlocked } from '../view/devUnlock';
+import { CodeDialog } from './CodeDialog';
 import GUI from 'lil-gui';
 import { TEST_BUILD } from '../assets';
 import { GUNS, SHIP_CLASSES } from '../sim/data';
@@ -93,6 +95,7 @@ export class TuningPanel {
   private readonly soundController;
   private readonly arenaSpeedController;
   private gearFit: (() => void) | null = null;
+  private readonly dialog = new CodeDialog();
   private gearPos: { topCss: number; rightCss: number } | null = null;
 
   constructor(start: TuningValues, callbacks: TuningCallbacks, startClosed: boolean) {
@@ -101,7 +104,22 @@ export class TuningPanel {
     this.gui = new GUI({ title: 'Tuning' });
     // The single-file test build for testers (npm run build:test): no tuning panel.
     if (TEST_BUILD) this.gui.hide();
-    if (startClosed) {
+    // Audit of 5 Dec (D105): the gear is locked until the code of the day is given (view/devUnlock.ts). While locked the panel
+    // starts closed on every device, and a click on the gear asks for the code instead of opening it.
+    const locked = !devUnlocked();
+    this.gui.domElement.addEventListener(
+      'click',
+      (e) => {
+        if (devUnlocked() || !this.gui._closed) return;
+        const title = this.gui.domElement.querySelector(':scope > .lil-title');
+        if (!title || !(e.target instanceof Node) || !title.contains(e.target)) return;
+        e.stopPropagation();
+        e.preventDefault();
+        this.dialog.show(() => this.gui.open());
+      },
+      true,
+    );
+    if (startClosed || locked) {
       // Touch screens: when closed, the panel is a small gear button in the corner, so it covers
       // nothing; opened, it is the full panel (it scrolls when it is taller than the screen).
       const root = this.gui;
@@ -232,6 +250,11 @@ export class TuningPanel {
    * Phone, panel closed (M3 step 7e): the gear is see-through and sits near the right edge, a little under the
    * top of the minimap (topCss / rightCss in CSS pixels); opened, the panel goes back to the corner.
    */
+  /** The code dialog is open (Solo stands still meanwhile). */
+  askingCode(): boolean {
+    return this.dialog.isOpen();
+  }
+
   placeGear(topCss: number, rightCss: number): void {
     this.gearPos = { topCss, rightCss };
     this.gearFit?.();

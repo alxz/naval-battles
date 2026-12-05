@@ -231,7 +231,9 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
   }
   // M4-10: a defender strikes only when it is losing (its men x boardStrikeRatio fewer than the boarders on its decks).
   const losing = crewOf(def) * p.boardStrikeRatio < Math.max(r.survivors, 1);
-  if ((r.decks || b.moraleD < WAVE.repelMorale) && losing && checkSurrender(world, def, att.id, 'boarded')) {
+  // Calibration 5 Dec: the decks are taken and the men left below are few: the ship is taken without a surrender roll.
+  const overrun = r.decks && crewOf(def) < Math.max(r.survivors, 1) * WAVE.decksCaptureRatio;
+  if (overrun || ((r.decks || b.moraleD < WAVE.repelMorale) && losing && checkSurrender(world, def, att.id, 'boarded'))) {
     endBoarding(world, b);
     capture(world, att, def, b.round, b.lostA, b.lostD, p);
     return;
@@ -241,7 +243,15 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
     partShips(world, b, att, def, p.cooldownSeconds);
     return;
   }
-  const weak = crewOf(att) < pa.crew * p.repelShare || b.lostA > b.startAttackers * p.repelLossShare * (1 - WAVE.reserveShare) || b.moraleA < WAVE.repelMorale || crewOf(att) <= 0;
+  // Calibration 5 Dec: heavy losses throw the attacker back only while he is losing the exchange (a larger share of his men than theirs).
+  const losingShare = b.lostA / Math.max(1, b.startAttackers) > b.lostD / Math.max(1, b.startDefenders);
+  const weak = crewOf(att) < pa.crew * p.repelShare || (losingShare && b.lostA > b.startAttackers * WAVE.repelLossShare * (1 - WAVE.reserveShare)) || b.moraleA < WAVE.repelMorale || crewOf(att) <= 0;
+  // Calibration 5 Dec: after the last wave a defender heavily outnumbered on its own decks gives up.
+  if (b.round >= WAVE.maxWaves && !weak && crewOf(att) >= crewOf(def) * WAVE.decksCaptureRatio) {
+    endBoarding(world, b);
+    capture(world, att, def, b.round, b.lostA, b.lostD, p);
+    return;
+  }
   if (weak || b.round >= WAVE.maxWaves) {
     endBoarding(world, b);
     att.boardCooldown = p.cooldownSeconds;
@@ -264,8 +274,11 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
   const share = b.parley.share;
   delete b.parley;
   delete b.waiting;
-  if (answer === 'accept') payRansom(world, b, att, def, share);
   void p;
+  if (answer === 'accept') {
+    payRansom(world, b, att, def, share);
+    return true; // audit 5 Dec: the boarding is over; no wave may follow in this step
+  }
   return false;
 }
 

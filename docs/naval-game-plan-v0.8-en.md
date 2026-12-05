@@ -152,7 +152,7 @@ Status **Confirmed** means you approved it. Do not change these without a new di
 | D102 | Boarding v2 (Solo full screen) | The developer's design: grapple (ropes), deploy (boarders, snipers, two defence lines, cutters, items), waves with animation, re-plan, parley / ransom; plus presets, AUTO, morale, wave style; same rules for bots | `m4e-plan-en.md` | **Confirmed 5 Dec (A+B and the developer's steps); M4e-2 … M4e-5** |
 | D103 | Splash screen | Side view, title, tagline and goal, TO BATTLE / HOW / ARENA, "A GAME BY AZAP"; English now, Russian later | `m4e-plan-en.md`, `mock-splash.png` | **Confirmed 5 Dec; M4e-1** |
 | D104 | Title | **Cane, Salt & Gunpowder**, by **AZap** (lexdev101@gmail.com); `data/about.json`; repository name, log file names and storage keys stay | Developer 5 Dec | **Confirmed and built 5 Dec (M4d 8b)** |
-| D105 | Arena for developers only | ARENA asks for the code of the day `WORD-DD`; `tools/arena_code.py`; none in the dev build and headless | Developer 5 Dec | **Confirmed 5 Dec; M4e-1** |
+| D105 | Arena and tuning panel for developers only | ARENA and the gear (tuning panel) ask for the code of the day `WORD-DD` in every build; one right code opens both until the page is reloaded; `tools/arena_code.py`; only the headless arena needs none | Developer 5 Dec (gear lock added after his test) | **Confirmed 5 Dec; M4e-1, M4e-2b** |
 | D51 | WANTED; 3–5 bots | An offender of a port's peace carries a red "WANTED: name" label until pardoned (you and bots). A battle against bots has 3–5 bots at random (the panel can still fix a number) | Developer's request 18 Nov | **Confirmed 19 Nov** |
 | D48 | A Caribbean map | The test sea (6 × 4 km, generated islands) is replaced by a map of the **central Caribbean** from the developer's mockup, in its own milestone **M3b "Caribbean Sea"** after M3, using the mask tool planned for M5 (`tools/build_map.py`). The fixes asked for the test sea (move the central port so ships can sail round its island, the Isla Verde safe-water pocket, a bigger port town, a Spanish port) are made on the new map, not on the test sea. Only cheap picture changes come earlier (the port flag of Spain, clearer shore-gun sprites) | Developer's proposal 18 Nov; island tweaks on the test sea would be thrown away | Proposed 18 Nov (open decision O6) |
 
@@ -932,7 +932,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 
 #### M4e — The face of the game (D102-D105; **next after auction 2**, plan `m4e-plan-en.md`)
 - [x] M4e-1: splash, HOW screen, arena code (5 Dec, `M4e 2`).
-- [x] M4e-2: boarding v2 rules in `sim/` and the bot planner; arena targets for contested boardings met on two seeds (5 Dec, `M4e 2`).
+- [x] M4e-2: boarding v2 rules in `sim/` and the bot planner (5 Dec, `M4e 2`). **M4e-2b** (audit after the developer's test): code lock for the arena and the gear in every build, calibration by strength (`boardingCalibration.test.ts`; the arena share of captures is now 84-92% because bots grapple at a median of 2-3 to 1), no wave after a ransom, phone sea double tap shows the fire buttons for 10 s.
 - [ ] M4e-3: boarding screen for the attacker. M4e-4: defender, ransom, capitulation. M4e-5: animation, sound, veterancy, phone, 4 h arena.
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
