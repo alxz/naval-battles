@@ -1,4 +1,4 @@
-# Naval-Battles — project instructions
+# Cane, Salt & Gunpowder (repo naval-battles) — project summary
 
 ## Developer and work style
 - Solo hobby developer, Russian native (English fine), 8–10 h/week. Windows/Linux; MacBook for iOS; tests on PC, iPad, iPhone.
@@ -27,13 +27,14 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.5; integer pixel scaling (logical height 400 computer/tablet, 240 phone). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (5 Dec 2026, version `M4d 8`, 861 tests)
-- **Now:** M4d "A comfortable phone" (D98). **Next, in the developer's order:** auction 2 (D100: melt, a new ship under the new flag) → responsive windows (ARENA RESULTS, plunder window, PAUSED first) → M4c "Sides" (D97) with Solo goals (D99) and bounty / captives (D101) → Squadrons → M5+.
+## Status (5 Dec 2026, version `M4d 9`, 864 tests)
+- **Title (D104, 5 Dec):** **Cane, Salt & Gunpowder**, by **AZap** (lexdev101@gmail.com), in `client/src/data/about.json`.
+- **Now:** M4d "A comfortable phone" (D98). **Next, in the developer's order (5 Dec):** ~~auction 2~~ (done M4d-9) → **M4e "The face of the game" (priority)**: splash D103, arena code D105, boarding v2 D102 (`docs/m4e-plan-*.md`) → responsive windows → M4c "Sides" (D97) with Solo goals (D99) and bounty / captives (D101) → Squadrons → M5+.
 - **Done:** M0-M3, M2b, M4b, M3b; M3c built (8 ports, haven, lighthouses, villages); M4 built (M4-1 … M4-12: surrender D92, boarding D93, after capture D94, lifeboats D84, auction D100).
 - **Owed:** one 4 h arena (two seeds) to close M3c and M4; brigantine / frigate strike rate (target warships 10-25% of lost fights); the developer's browser check of 3ad / 3ae.
-- **M4d steps (one line each; details in `docs/dev-log-m4d-*.md`):** 1 messages strip; 2 big messages window, sliding top panel, PC foes folded; 3 chart zoom, shot menu by long press, thin notched strips, folded goals; 4 bottom band MESSAGES / GOALS, rudder in the corners; 5 / 5b auction first version, bots rescue boats, `LifeboatView`; 6 double tap to fire; 7 aim 8% far, fire buttons only in contact, lifeboats 25% max 12; 8 audit fixes (shot button, guns return to the hand-set angle, no rescue while chasing, prize clock stops in port water, tablet keeps fire buttons).
+- **M4d steps (one line each; details in `docs/dev-log-m4d-*.md`):** 1 messages strip; 2 big messages window, sliding top panel, PC foes folded; 3 chart zoom, shot menu by long press, thin notched strips, folded goals; 4 bottom band MESSAGES / GOALS, rudder in the corners; 5 / 5b auction first version, bots rescue boats, `LifeboatView`; 6 double tap to fire; 7 aim 8% far, fire buttons only in contact, lifeboats 25% max 12; 8 audit fixes (shot button, guns return to the hand-set angle, no rescue while chasing, prize clock stops in port water, tablet keeps fire buttons); 8b rename; 9 auction 2 (`view/saleFade.ts`).
 - **Audit of 3-4 Dec:** `docs/audit-2026-12-03-04-ru.md` (fixed in M4d-8 except the documents' items and B1: rescued enemy sailors still join the rescuer's crew until D101).
-- **Proposals waiting for the developer:** boarding scene for Solo and a splash screen (`docs/ui-proposal-boarding-splash-*.md`).
+- **M4e approved 5 Dec:** `docs/m4e-plan-*.md` (sliders, the game's sprites half turned away, presets, AUTO, items free in port, arena code `WORD-DD`; wave style kept for now). Next step: **M4e-1** splash, HOW, arena code.
 - **Parked (D37):** `docs/world-ideas-*.md`: D96 boarding parties, D81 sweeps, D85 port life, day/night and weather, quest board, silver fleet, VMG tacking, split `bot.ts` (with M4c), ice NE, solid quay ships, Solo delivery mode; old M3 items (random speed factor, crew fatigue, gun wear in accuracy, `tools/validate_data.py`).
 - **Documents:** plan `docs/naval-game-plan-v0.8-*.md` (D1-D101; v0.7 and the `plan-update-*` files are folded in); dev logs `docs/dev-log-*.md`; ideas `docs/world-ideas-*.md`.
 - **Visual checks:** headless Chrome renders the game with `--use-gl=swiftshader --enable-unsafe-swiftshader` (Playwright, `vite preview`); phone context 844 x 390, scale 2, touch. Ship sprites may 404 in preview: black squares, fine for layout checks.

@@ -16,6 +16,7 @@ import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../v
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
 import { onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
+import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
 import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
@@ -224,6 +225,8 @@ export class SeaScene extends Phaser.Scene {
   private targetCircle: Circle | null = null; // the circle the moving target sails round
   private ballsFired = 0; // your balls since the last reset (for the hit count)
   private cameraLead = { x: 0, y: 0 }; // the smoothed look-ahead of the camera (M3 step 8)
+  private sales = new Map<number, { t: number; x: number; y: number; reappeared: boolean }>(); // M4d-9 (auction 2): ship id -> the show after its sale
+  private saleHidden: boolean[] = []; // M4d-9: this frame the ship is hidden by its sale show (no flag)
   private wreckAge: number[] = []; // seconds each sunk ship has been a wreck (0 = afloat)
   private sunkBy = 0; // the ship that sank you (for the banner)
   private enemyBalls = 0; // the enemy's balls this duel (for the banner)
@@ -592,7 +595,11 @@ export class SeaScene extends Phaser.Scene {
       // a placed one is solid again.
       this.wreckAge[i] = ship.sunk ? (this.wreckAge[i] ?? 0) + seconds : 0;
       const age = this.wreckAge[i] ?? 0;
-      image.setAlpha(ship.sunk ? wreckAlpha(age, viewJson.wreck) : 1).setVisible(!(ship.sunk && wreckGone(age, viewJson.wreck)) && (known[i]?.shown ?? true));
+      // M4d-9 (auction 2): a sold prize melts away and (Solo) comes back under its new flag.
+      const sale = this.sales.get(ship.id);
+      const saleK = !sale ? 1 : this.arena ? arenaSaleAlpha(sale.t, Math.hypot(ship.x - sale.x, ship.y - sale.y), viewJson.sale, viewJson.sale.arenaAwayM, viewJson.sale.arenaMaxHiddenSeconds) : saleAlpha(sale.t, viewJson.sale);
+      this.saleHidden[i] = saleK < 0.5;
+      image.setAlpha((ship.sunk ? wreckAlpha(age, viewJson.wreck) : 1) * saleK).setVisible(!(ship.sunk && wreckGone(age, viewJson.wreck)) && (known[i]?.shown ?? true));
       // A hit ship flashes white for a moment (fill tint), then shows its colours again.
       const flash = (this.hitFlash[i] ?? 0) - seconds;
       this.hitFlash[i] = flash;
@@ -603,6 +610,7 @@ export class SeaScene extends Phaser.Scene {
       if (sails) {
         const trader = SHIP_CLASSES[ship.shipClass]?.trader === true;
         showSails(sails, image, ship.shipClass, v.shipArt, v.detailAtZoom, s, sailTint(this.arenaSeed, ship.id, trader, renegades.has(ship.id)), flash > 0);
+        sails.setAlpha(saleK);
       }
     });
 
@@ -626,7 +634,7 @@ export class SeaScene extends Phaser.Scene {
     const nationOf = (i: number): Nation => (flagSeen(this.sim.world, watcherId, ships[i]!, seeAll) as Nation | undefined) ?? nationFor(this.arenaSeed, ships[i]!.id);
     // M4b step 5a: the flag from the flag level, the bars by the same rule as the bots' lists (knownShips: rough hull
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
-    const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : nationOf(i)) : null); // M4-1: a struck ship shows the white flag
+    const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown || this.saleHidden[i] ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : nationOf(i)) : null); // M4-1: a struck ship shows the white flag
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
     this.xmas.enabled = v.christmas && isChristmasNow();
@@ -714,6 +722,7 @@ export class SeaScene extends Phaser.Scene {
     this.touch?.setFireShown(this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil); // B7: a tablet has the room: always
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
+    this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
@@ -1175,6 +1184,24 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** Touch: the ammunition button loads the next kind (round, chain, grape). */
+  /** M4d-9 (auction 2): advance the sale shows; in Solo the ship comes back under its new flag with a second flash and the bell. */
+  private stepSales(seconds: number): void {
+    for (const [id, sale] of this.sales) {
+      sale.t += seconds;
+      const ship = this.ship(id);
+      if (!this.arena && !sale.reappeared && sale.t >= appearAt(viewJson.sale)) {
+        sale.reappeared = true;
+        if (ship && !ship.sunk) {
+          this.auction.burst(ship.x, ship.y);
+          const me = this.ship(PLAYER_ID);
+          if (me) this.sounds.play('bell', ship.x, ship.y, { x: me.x, y: me.y }, this.cameras.main.width / 2 / (this.panel.values.pixelsPerMetre * this.shownZoom), 0.8, 0);
+        }
+      }
+      const over = this.arena ? sale.t > viewJson.sale.arenaMaxHiddenSeconds || (ship && Math.hypot(ship.x - sale.x, ship.y - sale.y) > viewJson.sale.arenaAwayM) : saleDone(sale.t, viewJson.sale);
+      if (over) this.sales.delete(id);
+    }
+  }
+
   /** M4d-6: the double tap at screen (x, y): the enemy ship under it, the gun side that points at it, the elevation that reaches it, fire. */
   private fireAt(x: number, y: number): void {
     const me = this.ship(PLAYER_ID);
@@ -1299,6 +1326,7 @@ export class SeaScene extends Phaser.Scene {
           const sold = this.sim.world.ships.find((x) => x.id === e.shipId);
           if (sold) {
             this.auction.burst(sold.x, sold.y);
+            this.sales.set(sold.id, { t: 0, x: sold.x, y: sold.y, reappeared: false });
             this.sounds.play('bell', sold.x, sold.y, ear, halfWidthM, 1, 300);
           }
           break;
