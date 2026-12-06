@@ -133,6 +133,8 @@ export type SimEvent =
   | { type: 'parleyRefused'; shipId: number; targetId: number; share: number; from: 'attacker' | 'defender' } // M4e-4: a ransom offer or demand was refused
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
+  | { type: 'oldShipSent'; shipId: number; byShipId: number; shipClass: string; men: number; gold: number } // M4e-5b: your old ship sails to port as your prize (sold there for `gold`)
+  | { type: 'oldShipScuttled'; shipId: number; byShipId: number; shipClass: string } // M4e-5b: too few men to sail your old ship: scuttled
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'salvage'; shipId: number; byShipId: number; gold: number; men: number } // M4-7: a beaten ship sunk on purpose still pays a little

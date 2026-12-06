@@ -467,6 +467,8 @@ export class SeaScene extends Phaser.Scene {
         this.decisionPending = true;
       },
       onClosed: () => undefined,
+      onSound: () => this.panel.toggleSound(),
+      soundOn: () => this.panel.values.sound,
     });
     this.banner = new Banner(this, () => this.restart(), () => this.downloadLog()); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
@@ -818,6 +820,7 @@ export class SeaScene extends Phaser.Scene {
       seaView,
       // M4b step 3: in a battle a ship is "in sight" when the viewer's ship has it in view (also off the screen), not when it is on the screen.
       seeAll ? undefined : (sh) => knownById.get(sh.id) ?? false,
+      myShip.team,
     );
     forget(this.chartState, gone);
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), !this.arena);

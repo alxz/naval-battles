@@ -4,7 +4,7 @@ import { newBot, thinkBot } from './bot';
 import { applyCommand } from './commands';
 import { canBoard } from './boarding';
 import { PRIZE, SHIP_CLASSES } from './data';
-import { applyPrizeChoice, auctionHeading, notePrizeHits, prizeChoiceFor, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
+import { applyPrizeChoice, auctionHeading, notePrizeHits, oldShipPlan, prizeChoiceFor, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
 import { PORTS } from './port';
 import type { ShipState, World } from './types';
 
@@ -165,12 +165,41 @@ describe('M4-3 prizes', () => {
     expect(sloop.gold).toBe(before + Math.round(SHIP_CLASSES['fluyt']!.valueGold! * PRIZE.salvageGoldShare));
     expect(sloop.crew).toBe((SHIP_CLASSES['sloop']!.crew ?? 10) - 2);
   });
-  it('M4-4b: taking a prize sells the old ship for half its value', () => {
+  it('M4e-5b: taking a prize with men enough sends the old ship to port as a prize; the gold comes when it is sold', () => {
     const w = world2('sloop', 'fluyt');
-    w.ships[0]!.gold = 10;
-    applyPrizeChoice(w, w.ships[0]!, w.ships[1]!, 'take');
-    expect(w.ships[0]!.gold).toBe(10 + prizeValue('sloop'));
-    expect(w.events.some((e) => e.type === 'oldShipSold' && e.gold === prizeValue('sloop'))).toBe(true);
+    const me = w.ships[0]!;
+    me.gold = 10;
+    me.crew = 40; // fluyt sail crew 10 + a sloop prize crew 10 = 20 needed
+    expect(oldShipPlan(me, w.ships[1]!).send).toBe(true);
+    applyPrizeChoice(w, me, w.ships[1]!, 'take');
+    const old = w.ships[1]!;
+    expect(me.gold).toBe(10);
+    expect(old.sunk).toBe(false);
+    expect(old.shipClass).toBe('sloop');
+    expect(old.prizeOf?.captorId).toBe(1);
+    expect(old.prizeOf?.valueGold).toBe(prizeValue('sloop'));
+    expect(old.team).toBe(me.team);
+    expect(old.crew).toBeGreaterThanOrEqual(prizeCrewFor('sloop'));
+    expect(me.crew! + old.crew!).toBe(40);
+    expect(w.bots.find((b) => b.shipId === 2)?.mode).toBe('port');
+    expect(w.events.some((e) => e.type === 'oldShipSent' && e.gold === prizeValue('sloop'))).toBe(true);
+    old.x = PORTS[0]!.x;
+    old.y = PORTS[0]!.y;
+    sell(w);
+    expect(me.gold).toBe(10 + prizeValue('sloop'));
+  });
+  it('M4e-5b: with too few men the old ship is scuttled, nobody sank it, no gold', () => {
+    const w = world2('sloop', 'frigate');
+    const me = w.ships[0]!;
+    me.gold = 10;
+    me.crew = 19; // the frigate needs 30 to sail
+    expect(oldShipPlan(me, w.ships[1]!).send).toBe(false);
+    applyPrizeChoice(w, me, w.ships[1]!, 'take');
+    expect(me.crew).toBe(19);
+    expect(me.gold).toBe(10);
+    expect(w.ships[1]!.sunk).toBe(true);
+    expect(w.events.some((e) => e.type === 'oldShipScuttled')).toBe(true);
+    expect(w.events.some((e) => e.type === 'sunk' && e.byShipId === -2)).toBe(true);
   });
 });
 

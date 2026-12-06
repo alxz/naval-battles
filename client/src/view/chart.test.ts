@@ -42,6 +42,19 @@ describe('updateSightings', () => {
     expect(chart.sightings[0]).toMatchObject({ x: 300, y: 200, inSight: false });
   });
 
+  it('M4e-5b: your own prize (your team) is a friend: marked green and followed even out of sight', () => {
+    const chart = newChart();
+    const prize = ship(2, 5000, 5000);
+    prize.team = 0;
+    updateSightings(chart, [prize], view, undefined, 0);
+    expect(chart.sightings[0]).toMatchObject({ x: 5000, y: 5000, inSight: false, friend: true });
+    prize.team = 1; // sold: a stranger again, the mark stays where it was last seen
+    prize.x = 6000;
+    updateSightings(chart, [prize], view, undefined, 0);
+    expect(chart.sightings[0]).toMatchObject({ x: 5000, inSight: false });
+    expect(chart.sightings[0]!.friend).toBeUndefined();
+  });
+
   it('a ship never seen has no mark', () => {
     const chart = newChart();
     updateSightings(chart, [ship(3, 5000, 5000)], view);

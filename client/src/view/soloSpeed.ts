@@ -14,12 +14,15 @@ export function nextSoloSpeed(chosen: number): number {
 
 /**
  * True if my ship sees (or hears) another ship within `rangeM` right now (your test of 25 Nov: not at the edge of
- * sight, 1,000+ m, where a bot needs minutes to come, but about 600 m).
+ * sight, 1,000+ m, where a bot needs minutes to come, but about 600 m; your test of 6 Dec: 450 m, about where the flag
+ * and the deck show).
  */
 export function somebodyInView(world: World, myId: number, rangeM: number): boolean {
   const me = world.ships.find((s) => s.id === myId);
   if (!me) return false;
-  return visibleContacts(world, myId).some((c) => Math.hypot(c.x - me.x, c.y - me.y) <= rangeM);
+  // M4e-5b: your own prizes (your team) do not hold the time back.
+  const friends = new Set(world.ships.filter((s) => s.id !== myId && s.team === me.team).map((s) => s.id));
+  return visibleContacts(world, myId).some((c) => !friends.has(c.id) && Math.hypot(c.x - me.x, c.y - me.y) <= rangeM);
 }
 
 /** The speed to run at: the chosen one, but x1 when a ship is near or the player is sunk or in a fight. */

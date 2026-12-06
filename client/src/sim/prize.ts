@@ -9,7 +9,8 @@ import { normalizeAngle } from './angles';
  *               team and sails to a port (bot.ts); it can be boarded and retaken on the way;
  *      sink     scuttled (sunk by the captor);
  *      release  it sails on; its captor leaves it alone for a while; nothing gained (reputation: Stage 2);
- *      take     the player moves to the prize (M4-4, `takeShip`): his men go over, the old hull is left to sink.
+ *      take     the player moves to the prize (M4-4, `takeShip`): his men go over; the old hull sails to port as his prize
+ *               when men are left for it, else it is scuttled (M4e-5b).
  *  - `stepPrizes`: a prize that reaches any port's safe water is sold (the captor gets valueShare of its value);
  *    one that is still at sea after `seconds` is lost.
  *
@@ -46,9 +47,8 @@ export function prizeChoiceFor(world: World, captor: ShipState, prize: ShipState
 export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
   const crew = crewOf(captor);
   const prizeCrew = prizeCrewFor(prize.shipClass, p);
-  const fullPrize = SHIP_CLASSES[prize.shipClass]?.crew ?? crew;
   return [
-    { choice: 'take', ok: crew >= 1, crewAfter: Math.min(crew, fullPrize) }, // all your men go over (as many as the ship holds)
+    { choice: 'take', ok: crew >= 1, crewAfter: oldShipPlan(captor, prize, p).menOver }, // your men go over (as many as the ship holds), less a crew for the old ship
     { choice: 'prize', ok: crew - prizeCrew >= 1, crewAfter: crew - prizeCrew },
     { choice: 'sink', ok: true, crewAfter: crew },
     { choice: 'release', ok: true, crewAfter: crew },
@@ -63,23 +63,34 @@ function setBody(ship: ShipState, body: Partial<ShipState>): void {
 }
 
 /**
- * M4-4: the player moves to the prize. The ship keeps its id (everything that points at "the player" stays right); its body
- * becomes the prize's and the old body goes to the prize's id, empty, and sinks (`abandoned`). The captain stays: team, flag,
- * skills and gold are his. His men go over (as many as the new ship holds); the beaten crew are put ashore.
+ * M4e-5b (your test 6 Dec: "why did my old sloop just sink?"): what becomes of your old ship when you take a prize as your
+ * new one. If you keep at least the new ship's sailing crew after a prize crew for the old one, the old ship sails to the
+ * nearest port as your prize and is sold there (like any prize); else it is scuttled where it lies.
  */
-export function takeShip(world: World, captor: ShipState, prize: ShipState): boolean {
+export function oldShipPlan(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { send: boolean; prizeCrew: number; menOver: number } {
+  const crew = crewOf(captor);
+  const holds = SHIP_CLASSES[prize.shipClass]?.crew ?? crew;
+  const prizeCrew = prizeCrewFor(captor.shipClass, p);
+  const send = crew - prizeCrew >= (SHIP_CLASSES[prize.shipClass]?.sailCrew ?? 1);
+  return { send, prizeCrew: send ? prizeCrew : 0, menOver: Math.min(send ? crew - prizeCrew : crew, holds) };
+}
+
+/**
+ * M4-4: the player moves to the prize. The ship keeps its id (everything that points at "the player" stays right); its body
+ * becomes the prize's and the old body goes to the prize's id. The captain stays: team, flag, skills and gold are his. His
+ * men go over (as many as the new ship holds); the beaten crew are put ashore. M4e-5b: the old ship sails to port as a prize
+ * with a prize crew when there are men enough (`oldShipPlan`), else it is scuttled (`abandoned`, sunk by nobody: -2).
+ */
+export function takeShip(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): boolean {
   if (captor.sunk || prize.sunk) return false;
-  const holds = SHIP_CLASSES[prize.shipClass]?.crew ?? crewOf(captor);
-  const men = Math.min(crewOf(captor), holds);
+  const plan = oldShipPlan(captor, prize, p);
+  const men = plan.menOver;
   if (men < 1) return false;
+  const left = crewOf(captor) - men; // the men who stay on the old ship (the prize crew, and any the new ship cannot hold)
   const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0 };
   const oldBody: ShipState = { ...captor };
   const newBody: ShipState = { ...prize };
-  world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice: 'take', prizeCrew: 0 });
-  // Your old ship is sold at the first port for half its value: the gold comes at once (your wish 3 Dec).
-  const oldValue = prizeValue(captor.shipClass);
-  mine.gold += oldValue;
-  world.events.push({ type: 'oldShipSold', shipId: prize.id, byShipId: captor.id, gold: oldValue, shipClass: captor.shipClass });
+  world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice: 'take', prizeCrew: plan.prizeCrew });
   setBody(captor, newBody);
   captor.id = oldBody.id;
   captor.team = mine.team;
@@ -92,20 +103,34 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState): boo
   else delete captor.nation;
   if (mine.seamanship !== undefined) captor.seamanship = mine.seamanship;
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'abandoned'] as const) delete captor[key];
-  // The old hull: no men, no captain, it goes down at the prize's old id.
   const prizeId = prize.id;
   setBody(prize, oldBody);
   prize.id = prizeId;
-  prize.crew = 0;
-  prize.abandoned = true;
   prize.sailLevel = 0;
   prize.rudder = 0;
-  delete prize.struck;
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold'] as const) delete prize[key];
+  world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
+  const bot = world.bots.find((b) => b.shipId === prizeId);
+  if (plan.send && bot) {
+    // Your old ship, under your flag, sails to the nearest port with its prize crew and is sold there (stepPrizes).
+    prize.crew = Math.max(plan.prizeCrew, left);
+    prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: prizeValue(oldBody.shipClass, p), team: mine.team, nation: mine.nation };
+    bot.enemyId = -1;
+    bot.mode = 'port';
+    delete bot.ignore;
+    delete bot.fear;
+    delete bot.renegade;
+    world.events.push({ type: 'oldShipSent', shipId: prizeId, byShipId: captor.id, shipClass: oldBody.shipClass, men: prize.crew, gold: prizeValue(oldBody.shipClass, p) });
+    return true;
+  }
+  // Too few men to sail her: no men, no captain, she goes down at the prize's old id.
+  prize.crew = 0;
+  prize.abandoned = true;
   prize.hull = 0;
   prize.sunk = true;
+  world.events.push({ type: 'oldShipScuttled', shipId: prizeId, byShipId: captor.id, shipClass: oldBody.shipClass });
   world.events.push({ type: 'sunk', shipId: prize.id, byShipId: -2, x: prize.x, y: prize.y });
   world.bots = world.bots.filter((b) => b.shipId !== prizeId);
-  world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
   return true;
 }
 
@@ -128,7 +153,7 @@ export function salvage(world: World, captor: ShipState, prize: ShipState, p: Pr
 export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipState, choice: PrizeChoice, p: PrizeParams = PRIZE): boolean {
   if (captor.sunk || prize.sunk) return false;
   if (choice === 'take') {
-    if (!takeShip(world, captor, prize)) return false;
+    if (!takeShip(world, captor, prize, p)) return false;
     delete world.prizeWindow;
     return true;
   }

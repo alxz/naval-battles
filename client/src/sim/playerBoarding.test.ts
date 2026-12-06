@@ -91,10 +91,10 @@ describe('M4-4 the player captures', () => {
   it('take: the player keeps id 1 and his flag, in the prize hull; the old hull is left empty and sinks', () => {
     const w = playerWorld('caravel');
     w.ships[0]!.gold = 100;
-    w.ships[0]!.crew = 20;
+    w.ships[0]!.crew = 15;
     capture(w, w.ships[0]!, w.ships[1]!, 0, 0, 0);
     const goldAfterPlunder = w.ships[0]!.gold ?? 0;
-    const menAfterPlunder = w.ships[0]!.crew ?? 0; // 20 and the beaten men who joined (D64)
+    const menAfterPlunder = w.ships[0]!.crew ?? 0; // 15 and the beaten men who joined (D64)
     w.events = [];
     applyCommand(w, { type: 'prizeDecision', shipId: 1, prizeId: 2, choice: 'take' });
     const me = w.ships[0]!;
@@ -104,8 +104,9 @@ describe('M4-4 the player captures', () => {
     expect(me.team).toBe(0);
     expect(me.nation).toBe('pirates');
     expect(me.struck).toBeUndefined();
-    expect(me.gold).toBe(goldAfterPlunder + prizeValue(w.ships[1]!.shipClass)); // the old hull is sold for half (M4-4b)
+    expect(me.gold).toBe(goldAfterPlunder); // M4e-5b: ~17 men cannot sail a caravel (12) and send a sloop (10): no gold, scuttled
     expect(me.crew).toBe(Math.min(menAfterPlunder, SHIP_CLASSES['caravel']!.crew));
+    expect(prizeValue('sloop')).toBeGreaterThan(0);
     expect(old.id).toBe(2);
     expect(old.shipClass).toBe('sloop');
     expect(old.sunk).toBe(true);
@@ -148,7 +149,9 @@ describe('M4-4 the player captures', () => {
     expect(me.shipClass).toBe('caravel');
     expect(me.sunk).toBe(false);
     expect(me.speed).toBeGreaterThan(0);
-    expect(sim.world.ships[1]!.sunk).toBe(true);
-    expect(sim.world.bots.length).toBe(0);
+    // M4e-5b: a full sloop crew can sail the caravel and send the old sloop to port as a prize.
+    expect(sim.world.ships[1]!.sunk).toBe(false);
+    expect(sim.world.ships[1]!.prizeOf?.captorId).toBe(1);
+    expect(sim.world.bots.map((b) => b.mode)).toEqual(['port']);
   });
 });

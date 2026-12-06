@@ -60,6 +60,8 @@ export function tallyM4(t: M4Tally, events: readonly SimEvent[], myId: number): 
     } else if (e.type === 'repelled') {
       t.repelled++;
       if (e.shipId === myId) t.myRepelled++;
+    } else if (e.type === 'oldShipSent' || e.type === 'oldShipScuttled') {
+      if (e.byShipId === myId) t.myOldShips++;
     } else if (e.type === 'oldShipSold') {
       if (e.byShipId === myId) {
         t.myOldShips++;

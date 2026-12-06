@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import artJson from '../data/shipArt.json';
 import { boardStock, boardingOf } from '../sim/boarding';
 import { crewOf } from '../sim/condition';
-import { SHIP_CLASSES, WAVE } from '../sim/data';
+import { WAVE } from '../sim/data';
 import type { AttackPlan, Boarding, DefencePlan, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
 import { boardingLayout, inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { BoardingLayout, Rect } from '../view/boardingLayout';
@@ -37,6 +37,8 @@ import type { Preset } from '../sim/boarding2';
 import { ICONS, ICON_COLOURS, iconSize } from '../view/boardingIcons';
 import { labelMode, labelModeName, nextLabelMode, setLabelMode } from '../view/labelMode';
 import type { IconKey } from '../view/boardingIcons';
+import { HOVER_SECONDS, LONG_PRESS_SECONDS, PRESS_SLOP_PX, TIP_STAY_SECONDS, tipBox, tipText, wrapWords } from '../view/boardingTips';
+import type { TipKey } from '../view/boardingTips';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
 
@@ -59,6 +61,8 @@ export interface BoardingScreenHost {
   onAnswer(answer: 'accept' | 'refuse'): void; // M4e-4: your answer to their ransom demand
   onYield(): void; // M4e-4: you strike in the boarding
   onClosed(): void;
+  onSound(): void; // M4e-5b: sound on / off (the whole game)
+  soundOn(): boolean;
 }
 
 type Phase = 'plan' | 'wave' | 'end';
@@ -78,13 +82,39 @@ interface Figure {
   fallen: boolean;
 }
 
+/** M4e-5b: a smoke puff that grows, fades and drifts with the wind (screen px). */
+interface Puff {
+  x: number;
+  y: number;
+  age: number;
+  life: number;
+  size: number; // px at the start
+  grey: boolean; // dark (powder) or white
+}
+
+/** A bright flash (muzzle, grenade) for a short time. */
+interface Flash {
+  x: number;
+  y: number;
+  age: number;
+  life: number;
+  r: number;
+  hot: boolean; // a grenade: orange and bigger
+}
+
 const POOL = 110;
-const WAVE_SECONDS = 3.4; // the animation of one wave
+const WAVE_SECONDS = 3.6; // the animation of one wave
 const AUTO_DELAY = 0.9; // AUTO presses ATTACK! this long after the plan shows
 const STRIKE_CONFIRM = 3; // M4e-4: seconds a first tap on STRIKE waits for the second
 const SHIP_FRAME_A = 11; // of 32: bow south-west (your ship, on the left)
 const SHIP_FRAME_D = 5; // bow south-east (theirs, on the right)
 const DEPTH = 200;
+const WIDEN = 1.5; // M4e-5b (your wish 6 Dec): the ships are drawn 1.5 x wider, room for crews, nets and fights
+const PUFFS = 90; // smoke puffs in the pool
+const VISIBLE_TOP = 0.28; // the ship pictures: the mast tops are this far down the frame
+const VISIBLE_H = 0.64; // and the ship is this tall (share of the frame)
+const FLAG_W = 14; // the flag pictures are 14 x 10
+const FLAG_H = 10;
 const COLOURS = { plate: 0x0d1a2b, edge: 0xcfe6f7, gold: 0xffe066, red: 0xd04a3a, blue: 0x3f6fd0, dim: 0x4a5a6a, on: 0x2f6b3a, off: 0x1c3a5c };
 
 /** A small fixed random sequence for the animation (the look only, never the rules). */
@@ -108,8 +138,13 @@ export class BoardingScreen {
   private readonly flagD: Phaser.GameObjects.Image;
   private readonly figures: Phaser.GameObjects.Image[] = [];
   private readonly smoke: Phaser.GameObjects.Image[] = [];
+  private puffs: Puff[] = [];
+  private flashes: Flash[] = [];
+  private fired = new Set<string>(); // which shots of this wave were already fired (each fires once)
+  private wind = { x: 1, y: 0 }; // where the smoke drifts (screen, px per second)
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly ui: Phaser.GameObjects.Graphics;
+  private readonly tipG: Phaser.GameObjects.Graphics; // M4e-5b: the tip box, over the texts
   private readonly texts: Phaser.GameObjects.Text[] = [];
   private readonly icons: Phaser.GameObjects.Image[] = [];
   private readonly zone: Phaser.GameObjects.Zone;
@@ -139,6 +174,11 @@ export class BoardingScreen {
   private officerLostA = false;
   private officerLostD = false;
   private dirty = true;
+  // M4e-5b: tips. A press waits to see if it is a tap (on release) or a long press (a tip); the mouse resting shows a tip too.
+  private pressAt: { x: number; y: number; t: number; moved: boolean; acted: boolean; tip: boolean } | null = null;
+  private hoverAt: { x: number; y: number; t: number; key: TipKey | null } | null = null;
+  private tip: { key: TipKey; rect: Rect; stay: number } | null = null; // stay: seconds left (Infinity while hovered)
+  private pulse = 0; // M4e-5b: BOARDED! blinks red and yellow
   // What the screen knows of the fight (refreshed from the world between waves).
   private me: ShipState | null = null;
   private foe: ShipState | null = null;
@@ -153,7 +193,7 @@ export class BoardingScreen {
     makeIconTextures(scene);
     // Order matters (see the Phaser notes): plates, pictures, effects, texts last.
     this.bg = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
-    const img = (d: number): Phaser.GameObjects.Image => scene.add.image(0, 0, 'bf-a').setScrollFactor(0).setDepth(d).setVisible(false);
+    const img = (d: number): Phaser.GameObjects.Image => scene.add.image(0, 0, 'bf-p1-a').setScrollFactor(0).setDepth(d).setVisible(false);
     this.shipA = img(DEPTH + 1);
     this.sailsA = img(DEPTH + 1.1);
     this.shipD = img(DEPTH + 1);
@@ -161,15 +201,19 @@ export class BoardingScreen {
     this.flagA = img(DEPTH + 1.2).setOrigin(0, 1);
     this.flagD = img(DEPTH + 1.2).setOrigin(1, 1);
     for (let i = 0; i < POOL; i++) this.figures.push(img(DEPTH + 2).setOrigin(0.5, 1));
-    for (let i = 0; i < 10; i++) this.smoke.push(scene.add.image(0, 0, 'bf-smoke').setScrollFactor(0).setDepth(DEPTH + 3).setVisible(false));
+    for (let i = 0; i < PUFFS; i++) this.smoke.push(scene.add.image(0, 0, 'bf-smoke').setScrollFactor(0).setDepth(DEPTH + 3).setVisible(false));
     this.fx = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH + 2.5);
     this.ui = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH + 4);
+    this.tipG = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH + 6.5);
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 6);
-    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y));
+    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.press(p.x, p.y));
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (this.open_ && this.dragging && p.isDown) this.drag(p.x);
+      if (!this.open_) return;
+      if (this.dragging && p.isDown) this.drag(p.x);
+      if (this.pressAt && Math.hypot(p.x - this.pressAt.x, p.y - this.pressAt.y) > PRESS_SLOP_PX) this.pressAt.moved = true;
+      if (!p.isDown && !p.wasTouch) this.hover(p.x, p.y);
     });
-    scene.input.on('pointerup', () => (this.dragging = null));
+    scene.input.on('pointerup', (p: Phaser.Input.Pointer) => this.release(p.x, p.y));
     this.hideAll();
   }
 
@@ -205,6 +249,16 @@ export class BoardingScreen {
     this.lostD = 0;
     this.logLines = [mode === 'attack' ? `GRAPPLED! ${crewOf(me)} MEN V ${foe.shipClass.toUpperCase()}` : `BOARDED BY A ${foe.shipClass.toUpperCase()}!`];
     this.logOpen = false;
+    this.pressAt = null;
+    this.hoverAt = null;
+    this.tip = null;
+    this.puffs = [];
+    this.flashes = [];
+    this.fired.clear();
+    // The smoke goes where the wind blows (the wind comes FROM fromRad), on the screen as on the chart (north up).
+    const toRad = world.wind.fromRad + Math.PI;
+    const speed = 10 + 22 * world.wind.strength;
+    this.wind = { x: Math.cos(toRad) * speed, y: Math.sin(toRad) * speed * 0.5 };
     this.tints = tints;
     this.nations = nations;
     this.me = me;
@@ -245,7 +299,11 @@ export class BoardingScreen {
   key(k: 'attack' | 'auto' | 0 | 1 | 2): void {
     if (!this.open_) return;
     if (this.phase === 'end') {
-      if (k === 'attack') this.close();
+      if (k === 'attack' && !this.logOpen) this.close();
+      else if (k === 'attack') {
+        this.logOpen = false;
+        this.dirty = true;
+      }
       return;
     }
     if (this.demand || this.phase !== 'plan' || this.waitingStep) return;
@@ -256,6 +314,12 @@ export class BoardingScreen {
 
   update(world: World, dt: number): void {
     if (!this.open_) return;
+    this.updateTips(dt);
+    if (this.mode === 'defence' && this.phase !== 'end') {
+      const before = Math.floor(this.pulse / 0.5);
+      this.pulse += dt;
+      if (Math.floor(this.pulse / 0.5) !== before) this.dirty = true;
+    }
     const b = this.me ? boardingOf(world, this.me.id) : undefined;
     if (this.strikeArmed > 0) {
       this.strikeArmed = Math.max(0, this.strikeArmed - dt);
@@ -300,7 +364,7 @@ export class BoardingScreen {
       }
     }
     if (this.dirty) this.draw();
-    this.drawFx();
+    this.drawFx(dt);
   }
 
   // --- actions ------------------------------------------------------------------------------------------------------
@@ -400,6 +464,7 @@ export class BoardingScreen {
     if (att ? r.officerD : r.officerA) this.officerLostD = true;
     const sent = att ? (this.plan?.boarders ?? 0) : Math.round(this.info.foeMen * 0.5);
     this.anim = { t: 0, lostA: myLost, lostD: foeLost, ropesCut: r.ropesCut, crossed: r.crossed || Math.min(sent, Math.max(0, r.ropesLeft) * WAVE.menPerRope), decks: r.decks, seed: r.wave * 7919 + r.lostA * 31 + r.lostD };
+    this.fired.clear();
     this.phase = 'wave';
   }
 
@@ -443,6 +508,17 @@ export class BoardingScreen {
       this.dirty = true;
       return;
     }
+    if (inside(l.soundButton, x, y)) {
+      this.host.onSound();
+      this.dirty = true;
+      return;
+    }
+    if (inside(l.logButton, x, y) || (this.logOpen && inside(l.scene, x, y))) {
+      // M4e-5b (your test 6 Dec): the log opens also after the fight, to read how it went.
+      this.logOpen = !this.logOpen;
+      this.dirty = true;
+      return;
+    }
     if (this.phase === 'end') {
       if (inside(this.endButton(), x, y)) this.close();
       return;
@@ -452,11 +528,6 @@ export class BoardingScreen {
       if (inside(d.pay, x, y)) this.answer('accept');
       else if (inside(d.refuse, x, y)) this.answer('refuse');
       else if (inside(l.auto, x, y)) this.toggleAuto();
-      return;
-    }
-    if (inside(l.logButton, x, y) || (this.logOpen && inside(l.scene, x, y))) {
-      this.logOpen = !this.logOpen;
-      this.dirty = true;
       return;
     }
     if (this.phase !== 'plan' || this.waitingStep) return;
@@ -476,6 +547,110 @@ export class BoardingScreen {
       this.host.onParley(share);
     }
     this.dirty = true;
+  }
+
+  /** A finger or the mouse goes down: sliders move at once; everything else waits for the release (a tap) or a long press (a tip). */
+  private press(x: number, y: number): void {
+    this.tip = null;
+    this.hoverAt = null;
+    const onSlider = this.lay.sliders.some((r) => inside(r, x, y)) && this.phase === 'plan' && !this.waitingStep && !this.demand && !this.logOpen;
+    this.pressAt = { x, y, t: 0, moved: false, acted: onSlider, tip: false };
+    if (onSlider) this.tap(x, y);
+    this.dirty = true;
+  }
+
+  private release(x: number, y: number): void {
+    this.dragging = null;
+    const p = this.pressAt;
+    this.pressAt = null;
+    if (!this.open_ || !p) return;
+    if (p.tip) {
+      if (this.tip) this.tip.stay = TIP_STAY_SECONDS;
+      return;
+    }
+    if (!p.acted && Math.hypot(x - p.x, y - p.y) <= PRESS_SLOP_PX * 2) this.tap(p.x, p.y);
+  }
+
+  private hover(x: number, y: number): void {
+    const c = this.controlAt(x, y);
+    const key = c?.key ?? null;
+    if (!this.hoverAt || this.hoverAt.key !== key) {
+      this.hoverAt = { x, y, t: 0, key };
+      if (this.tip && this.tip.stay === Infinity && this.tip.key !== key) {
+        this.tip = null;
+        this.dirty = true;
+      }
+    }
+  }
+
+  private updateTips(dt: number): void {
+    const p = this.pressAt;
+    if (p && !p.tip && !p.moved) {
+      p.t += dt;
+      const c = p.t >= LONG_PRESS_SECONDS ? this.controlAt(p.x, p.y) : null;
+      if (c) {
+        p.tip = true;
+        this.dragging = null;
+        this.tip = { ...c, stay: Infinity };
+        this.dirty = true;
+      }
+    }
+    const h = this.hoverAt;
+    if (h && h.key && !this.pressAt && !this.tip) {
+      h.t += dt;
+      const c = h.t >= HOVER_SECONDS ? this.controlAt(h.x, h.y) : null;
+      if (c) {
+        this.tip = { ...c, stay: Infinity };
+        this.dirty = true;
+      }
+    }
+    if (this.tip && this.tip.stay !== Infinity) {
+      this.tip.stay -= dt;
+      if (this.tip.stay <= 0) {
+        this.tip = null;
+        this.dirty = true;
+      }
+    }
+  }
+
+  /** The control under (x, y) and the tip it has (null: none there, or covered by a card). */
+  private controlAt(x: number, y: number): { key: TipKey; rect: Rect } | null {
+    const l = this.lay;
+    const att = this.mode === 'attack';
+    const list: [Rect, TipKey][] = [[l.soundButton, 'sound'], [l.modeButton, 'labels'], [l.logButton, 'log']];
+    if (this.phase !== 'end' && !this.demand) {
+      const sliders: TipKey[] = att ? ['ropes', 'boarders', 'snipers', 'holders'] : ['line1', 'line2', 'defSnipers', 'cutters'];
+      const items: TipKey[] = att ? ['grape', 'grenades', 'armour', 'rum'] : ['nets', 'grenades', 'armour', 'rum'];
+      l.sliders.forEach((r, i) => list.push([r, sliders[i]!]));
+      l.items.forEach((r, i) => list.push([r, items[i]!]));
+      const presets: TipKey[] = ['rush', 'balanced', 'careful'];
+      l.presets.forEach((r, i) => list.push([r, presets[i]!]));
+      list.push([l.style, 'style'], [l.auto, 'auto'], [l.ransom, att ? 'ransom' : 'offer'], [l.leave, att ? 'leave' : 'strike'], [l.action, att ? 'attack' : 'hold']);
+    }
+    const hit = list.find(([r]) => inside(r, x, y));
+    return hit ? { key: hit[1], rect: hit[0] } : null;
+  }
+
+  /** The tip box over everything: words wrapped to the box, above the control (below when there is no room). */
+  private drawTip(u: Phaser.GameObjects.Graphics, big: boolean): void {
+    if (!this.tip) return;
+    const kind: TextKind = big ? 'main' : 'small';
+    const lineH = big ? 12 : 10;
+    const maxW = Math.min(big ? 340 : 240, this.width - 16);
+    const probe = this.text(kind, '', 0, -100, '#ffffff', 0);
+    const measure = (str: string): number => {
+      paint(probe, str, '#ffffff');
+      return probe.width;
+    };
+    const lines = wrapWords(tipText(this.tip.key), maxW - 12, measure);
+    this.textIndex--;
+    probe.setVisible(false);
+    const w = Math.min(maxW, Math.max(...lines.map(measure)) + 12);
+    const box = tipBox(this.tip.rect, w, lines.length * lineH + 8, { w: this.width, h: this.height });
+    u.fillStyle(0x1a1408, 0.97).fillRect(box.x, box.y, box.w, box.h);
+    u.lineStyle(1, COLOURS.gold, 1).strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+    u.lineStyle(1, COLOURS.gold, 0.8).strokeRect(this.tip.rect.x + 0.5, this.tip.rect.y + 0.5, this.tip.rect.w - 1, this.tip.rect.h - 1);
+    lines.forEach((line, i) => this.text(kind, line, box.x + 6, box.y + 4 + i * lineH, '#ffe8b0', 0, box.w - 8).setDepth(DEPTH + 7));
   }
 
   private tapAttack(x: number, y: number): void {
@@ -571,6 +746,7 @@ export class BoardingScreen {
     this.bg.clear();
     this.fx.clear();
     this.ui.clear();
+    this.tipG.clear();
     for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD, ...this.figures, ...this.smoke]) o.setVisible(false);
     for (const t of this.texts) t.setVisible(false);
     for (const i of this.icons) i.setVisible(false);
@@ -613,6 +789,7 @@ export class BoardingScreen {
       }
     }
     // Whole pixels only: a centred text of odd width would sit on a half pixel and shimmer, so the left edge is rounded.
+    t.setDepth(DEPTH + 5);
     t.setOrigin(0, 0).setPosition(Math.round(x - t.width * originX), Math.round(y + (kindPx(kind) - kindPx(k)) / 2)).setVisible(true);
     this.textIndex++;
     return t;
@@ -642,28 +819,52 @@ export class BoardingScreen {
     g.lineStyle(1, edge, 1).strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
 
+  /**
+   * M4e-5b (your wish 6 Dec): the ships fill the scene. The bigger of the two sets the scale: its picture reaches from the
+   * top of the scene to below the bottom (the bowsprit may hide under the controls); the other is drawn at the same scale,
+   * so a sloop beside a frigate looks small. Both are 1.5 x wider (WIDEN). Quarter steps, so the pixels stay even.
+   */
   private shipScale(): number {
     const sc = this.lay.scene;
     const fa = frameOf(this.me?.shipClass ?? 'sloop') * 2;
     const fd = frameOf(this.foe?.shipClass ?? 'sloop') * 2;
-    // The frames have room round the ship (masts, shadow): the ship itself fills about 60% of one.
-    const k = Math.min((sc.w * 0.85) / (fa + fd), (sc.h * 1.6) / Math.max(fa, fd), 2);
+    // Measured on the pictures (frame 11 and 5 of 32): the ship fills 28% .. 92% of its frame's height and about 45% of its
+    // (widened) width.
+    const kH = (sc.h * 1.06) / (Math.max(fa, fd) * VISIBLE_H);
+    const flagRoom = (FLAG_W + 12) * (this.lay.big ? 3 : 2); // a flag on a staff each side
+    const kW = (sc.w - 2 * flagRoom) / ((fa + fd) * 0.45 * WIDEN * 1.04);
+    const k = Math.min(kH, kW);
     return Math.max(0.25, Math.floor(k * 4) / 4);
   }
 
-  /** The two ships' centres and the scale of their pictures. */
+  /** The two ships' centres (their anchor points) and the scale of their pictures: side by side, the hulls almost touching. */
   private shipPlaces(): { ax: number; ay: number; dx: number; dy: number; k: number } {
     const sc = this.lay.scene;
     const k = this.shipScale();
-    // Side by side as in a real boarding: each hull's half width on the screen, and a gap of about a hull's beam between them.
-    const ext = (side: 'a' | 'd'): number => {
-      const s = this.hullSpan(side, k);
-      return Math.abs(s.ax) * s.half + Math.abs(s.px) * s.beam;
-    };
-    const gap = Math.round(this.hullSpan('a', k).beam * 1.6);
-    const cx = sc.x + sc.w / 2;
-    const y = Math.round(sc.y + sc.h * 0.58);
-    return { ax: Math.round(cx - ext('a') - gap / 2), ay: y, dx: Math.round(cx + ext('d') + gap / 2), dy: y, k };
+    const wa = this.visibleW('a', k);
+    const wd = this.visibleW('d', k);
+    const gap = Math.round(Math.min(wa, wd) * 0.04);
+    const left = sc.x + (sc.w - (wa + gap + wd)) / 2;
+    const fmax = Math.max(frameOf(this.me?.shipClass ?? 'sloop'), frameOf(this.foe?.shipClass ?? 'sloop')) * 2 * k;
+    // The bigger ship's mast tops a little below the top of the scene.
+    const y = Math.round(sc.y + 6 + fmax * (artJson.anchorY - VISIBLE_TOP));
+    return { ax: Math.round(left + wa / 2), ay: y, dx: Math.round(left + wa + gap + wd / 2), dy: y, k };
+  }
+
+  /** The width of a ship's picture on the screen (px): about 45% of its widened frame. */
+  private visibleW(side: 'a' | 'd', k: number): number {
+    const ship = side === 'a' ? this.me : this.foe;
+    return frameOf(ship?.shipClass ?? 'sloop') * 2 * k * 0.45 * WIDEN;
+  }
+
+  /** The box round a ship's picture on the screen (left, top, width, height). */
+  private shipBox(side: 'a' | 'd'): { l: number; t: number; w: number; h: number } {
+    const p = this.shipPlaces();
+    const ship = side === 'a' ? this.me : this.foe;
+    const f = frameOf(ship?.shipClass ?? 'sloop') * 2 * p.k;
+    const w = this.visibleW(side, p.k);
+    const cx = side === 'a' ? p.ax : p.dx;
+    return { l: cx - w / 2, t: (side === 'a' ? p.ay : p.dy) - (artJson.anchorY - VISIBLE_TOP) * f, w, h: f * VISIBLE_H };
   }
 
   private draw(): void {
@@ -685,11 +886,19 @@ export class BoardingScreen {
       g.fillStyle(0x3a6a9a, 0.5).fillRect(Math.round(sc.x + r() * (sc.w - 10)), Math.round(sc.y + 6 + r() * (sc.h - 14)), 6, 1);
     }
     this.drawShips();
+    if (this.phase !== 'end' && !this.logOpen && !this.demand) this.drawDebris(g);
+    // M4e-5b: the ships are bigger than the scene: everything outside it is covered (the controls lie over the bows).
+    u.fillStyle(0x07111d, 1);
+    u.fillRect(0, 0, this.width, sc.y).fillRect(0, sc.y + sc.h, this.width, this.height - sc.y - sc.h);
+    u.fillRect(0, sc.y, sc.x, sc.h).fillRect(sc.x + sc.w, sc.y, this.width - sc.x - sc.w, sc.h);
+    u.lineStyle(1, COLOURS.edge, 0.6).strokeRect(sc.x + 0.5, sc.y + 0.5, sc.w - 1, sc.h - 1);
     this.drawHeader(u, big);
     this.drawControls(u, big);
     this.drawLog(u, big);
     if (this.demand && this.phase === 'plan') this.drawDemand(u, big);
-    if (this.phase === 'end' && this.end) this.drawEnd(u, big);
+    if (this.phase === 'end' && this.end && !this.logOpen) this.drawEnd(u, big);
+    this.tipG.clear();
+    this.drawTip(this.tipG, big);
     const shipsShown = this.phase !== 'end' && !this.logOpen && !this.demand;
     for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD]) if (!shipsShown) o.setVisible(false);
     for (let i = this.textIndex; i < this.texts.length; i++) this.texts[i]!.setVisible(false);
@@ -708,53 +917,94 @@ export class BoardingScreen {
         sails.setVisible(false);
         return;
       }
-      hull.setTexture(key, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k).setPosition(x, y).setVisible(true);
-      if (this.scene.textures.exists(sk)) sails.setTexture(sk, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k).setPosition(x, y).setTint(tint).setVisible(true);
+      hull.setTexture(key, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setVisible(true);
+      if (this.scene.textures.exists(sk)) sails.setTexture(sk, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setTint(tint).setVisible(true);
       else sails.setVisible(false);
     };
     put(this.shipA, this.sailsA, this.me, 'player', SHIP_FRAME_A, p.ax, p.ay, this.tints.a);
     put(this.shipD, this.sailsD, this.foe, 'enemy', SHIP_FRAME_D, p.dx, p.dy, this.tints.d);
-    // Flags on staffs at the sterns (the outer ends), twice their HUD size.
-    const fs = this.lay.big ? 2 : 1;
-    const stA = this.deckPoint('a', -0.85, -0.3); // at the stern (u = -1), on the far side
-    const stD = this.deckPoint('d', -0.85, -0.3);
-    if (this.scene.textures.exists(`flag-${this.nations.a}`)) this.flagA.setTexture(`flag-${this.nations.a}`).setScale(fs).setPosition(stA.x + 1, stA.y - 10 * fs + 6).setVisible(true);
-    if (this.scene.textures.exists(`flag-${this.nations.d}`)) this.flagD.setTexture(`flag-${this.nations.d}`).setScale(fs).setPosition(stD.x - 1, stD.y - 10 * fs + 6).setVisible(true);
+    // M4e-5b (your wish 6 Dec): each flag on its own staff at the outer side of its ship, with water between: yours on the
+    // left of your ship, theirs on the right of theirs.
+    const sc = this.lay.scene;
+    const fs = this.lay.big ? 3 : 2;
+    const fw = FLAG_W * fs;
+    const outA = Math.round(p.ax - this.visibleW('a', p.k) / 2 - 10 * fs);
+    const outD = Math.round(p.dx + this.visibleW('d', p.k) / 2 + 10 * fs);
+    const ax = Math.max(sc.x + 6, outA - fw);
+    const dx = Math.min(sc.x + sc.w - 6 - fw, outD);
+    const top = Math.round(sc.y + sc.h * 0.16);
+    const staff = Math.round(FLAG_H * fs * 2.6);
     const g = this.bg;
-    g.lineStyle(1, 0x2a1c10, 1);
-    g.lineBetween(stA.x, stA.y, stA.x, stA.y - 10 * fs - 2);
-    g.lineBetween(stD.x, stD.y, stD.x, stD.y - 10 * fs - 2);
+    if (this.phase === 'end' || this.logOpen || this.demand) return; // the cards cover the scene: no staffs through them
+    g.fillStyle(0x3a2814, 1).fillRect(ax - 2, top, 2, staff).fillRect(dx + fw, top, 2, staff);
+    g.fillStyle(0xd8b040, 1).fillRect(ax - 3, top - 2, 4, 2).fillRect(dx + fw - 1, top - 2, 4, 2);
+    if (this.scene.textures.exists(`flag-${this.nations.a}`)) this.flagA.setTexture(`flag-${this.nations.a}`).setOrigin(0, 0).setScale(fs).setPosition(ax, top).setVisible(true);
+    if (this.scene.textures.exists(`flag-${this.nations.d}`)) this.flagD.setTexture(`flag-${this.nations.d}`).setOrigin(0, 0).setScale(fs).setPosition(dx, top).setVisible(true);
   }
 
-  /** Half the ship's length on the screen (px) and its axis (bow direction) as drawn. */
-  private hullSpan(side: 'a' | 'd', scale?: number): { half: number; ax: number; ay: number; px: number; py: number; beam: number } {
-    const ship = side === 'a' ? this.me : this.foe;
-    const p = SHIP_CLASSES[ship?.shipClass ?? 'sloop']!;
-    const k = scale ?? this.shipScale();
-    const pxPerM = artJson.size * 2 * k;
-    const frame = side === 'a' ? SHIP_FRAME_A : SHIP_FRAME_D;
-    const h = (frame / 32) * Math.PI * 2;
-    const ax = Math.cos(h);
-    const ay = Math.sin(h) * artJson.heightScale;
-    const n = Math.hypot(ax, ay);
-    // The side toward the other ship: perpendicular to the axis, pointing to the middle of the scene.
-    let px = -ay / n;
-    let py = ax / n;
-    if ((side === 'a' && px < 0) || (side === 'd' && px > 0)) {
-      px = -px;
-      py = -py;
-    }
-    return { half: (p.length * pxPerM * 0.42) / 1, ax: ax / n, ay: ay / n, px, py, beam: p.beam * pxPerM * 0.35 };
-  }
-
-  /** A point on the deck: `u` along the hull (-1 stern .. 1 bow), `v` across (1 = the rail toward the enemy, -1 the far rail). */
-  private deckPoint(side: 'a' | 'd', u: number, v: number): { x: number; y: number } {
+  /** M4e-5b (your wish 6 Dec): planks and splinters in the water round the ships after the first wave (more each wave). */
+  private drawDebris(g: Phaser.GameObjects.Graphics): void {
+    const waves = this.info.round;
+    if (waves < 1) return;
+    const sc = this.lay.scene;
     const p = this.shipPlaces();
-    const s = this.hullSpan(side);
-    const cx = side === 'a' ? p.ax : p.dx;
-    const cy = (side === 'a' ? p.ay : p.dy) - s.beam * 0.4;
-    // u: the stern is -1 (sterns face up-left for yours, up-right for theirs: away from the bows).
-    return { x: Math.round(cx + s.ax * s.half * u + s.px * s.beam * v), y: Math.round(cy + s.ay * s.half * u + s.py * s.beam * v) };
+    const r = rand(77 + (this.me?.id ?? 0) * 13 + (this.foe?.id ?? 0));
+    const n = Math.min(36, 7 * waves);
+    const k = this.lay.big ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 'd' : 'a';
+      const cx = side === 'a' ? p.ax : p.dx;
+      const x = Math.round(cx + (r() - 0.5) * this.visibleW(side, p.k) * 1.4);
+      const y = Math.round(p.ay + (r() - 0.3) * sc.h * 0.55);
+      if (x < sc.x + 2 || x > sc.x + sc.w - 10 || y < sc.y + 2 || y > sc.y + sc.h - 4) continue;
+      const kind = r();
+      if (kind < 0.45) {
+        // a plank: a few px long, light top edge
+        const len = (4 + Math.floor(r() * 6)) * k;
+        g.fillStyle(0x6a4a2a, 1).fillRect(x, y, len, k * 2);
+        g.fillStyle(0x9a7448, 1).fillRect(x, y, len, k);
+      } else if (kind < 0.8) {
+        // splinters
+        g.fillStyle(0x8a6438, 1).fillRect(x, y, 2 * k, k).fillRect(x + 3 * k, y + k, k, k).fillRect(x + k, y + 2 * k, 2 * k, k);
+      } else {
+        // a broken spar with a rag of sail
+        g.fillStyle(0x5a3c20, 1).fillRect(x, y, 9 * k, k);
+        g.fillStyle(0xd8ccb0, 0.9).fillRect(x + 2 * k, y + k, 4 * k, 2 * k);
+      }
+      g.fillStyle(0xbcd8ee, 0.35).fillRect(x - k, y + 2 * k, 3 * k, k); // a ripple
+    }
+  }
+
+  /**
+   * A point on the deck: `u` along the hull (-1 stern .. 1 bow), `v` across (1 = the rail toward the enemy, -1 the far rail).
+   * M4e-5b: measured on the pictures (yours: bow south-west, frame 11; theirs: the mirror, frame 5): the deck runs from the
+   * stern at (84%, 20%) of the picture's box to the bow at (22%, 84%); its half beam is 11% of the box's width.
+   */
+  private deckPoint(side: 'a' | 'd', u: number, v: number): { x: number; y: number } {
+    const b = this.shipBox(side);
+    const mirror = side === 'd';
+    const sx = b.l + b.w * (mirror ? 0.16 : 0.84);
+    const sy = b.t + b.h * 0.2;
+    const bx = b.l + b.w * (mirror ? 0.78 : 0.22);
+    const by = b.t + b.h * 0.84;
+    const k = (u + 1) / 2;
+    const dx = bx - sx;
+    const dy = by - sy;
+    const len = Math.hypot(dx, dy) || 1;
+    // The side toward the other ship: perpendicular to the deck, pointing to the middle of the scene.
+    let nx = dy / len;
+    let ny = -dx / len;
+    if ((side === 'a' && nx < 0) || (side === 'd' && nx > 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const half = b.w * 0.11;
+    return { x: Math.round(sx + dx * k + nx * half * v), y: Math.round(sy + dy * k + ny * half * v) };
+  }
+
+  /** How high above the deck the snipers sit in the rigging (px). */
+  private riggingH(side: 'a' | 'd'): number {
+    return Math.round(this.shipBox(side).h * 0.22);
   }
 
   private ropeEnds(n: number): { a: { x: number; y: number }; d: { x: number; y: number } }[] {
@@ -789,7 +1039,7 @@ export class BoardingScreen {
       const sn = Math.ceil(men / per);
       for (let i = 0; i < sn; i++) {
         const p = this.deckPoint(side, -0.3 + (0.6 * i) / Math.max(1, sn), 0);
-        figs.push({ x: p.x, y: p.y - Math.round(this.hullSpan(side).half * 0.55), side, officer: false, fallen: false });
+        figs.push({ x: p.x, y: p.y - this.riggingH(side), side, officer: false, fallen: false });
       }
     };
     if (dplan && this.phase !== 'end') {
@@ -830,16 +1080,26 @@ export class BoardingScreen {
     const now = this.phase === 'wave' ? this.anim : { lostA: 0, lostD: 0 };
     fallen('a', Math.round(((this.lostSoFar('a') - now.lostA) / per) * 0.5));
     fallen('d', Math.round(((this.lostSoFar('d') - now.lostD) / per) * 0.5));
+    // M4e-5b: each captain stands aft, by the wheel.
+    if (this.phase !== 'end') {
+      figs.push({ ...this.deckPoint('a', -0.8, -0.1), side: 'a', officer: true, fallen: false });
+      figs.push({ ...this.deckPoint('d', -0.8, -0.1), side: 'd', officer: true, fallen: false });
+    }
     if (this.officerLostA) figs.push({ ...this.deckPoint('a', 0.1, 0.7), side: 'a', officer: true, fallen: true });
     if (this.officerLostD) figs.push({ ...this.deckPoint('d', 0.1, 0.7), side: 'd', officer: true, fallen: true });
     figs.sort((a, b) => a.y - b.y);
-    const scale = this.lay.big ? 2 : 1;
+    const scale = this.figScale();
     this.figures.forEach((img, i) => {
       const f = figs[i];
       if (!f || this.phase === 'end' || this.logOpen || this.demand) return void img.setVisible(false);
-      const key = f.fallen ? (f.officer ? 'bf-xo' : 'bf-x') : f.side === 'a' ? (f.officer ? 'bf-ao' : 'bf-a') : f.officer ? 'bf-do' : 'bf-d';
+      const key = f.fallen ? (f.officer ? 'bf-xo' : 'bf-x') : figureKey(f.side === 'a' ? this.nations.a : this.nations.d, f.side, f.officer, i);
       img.setTexture(key).setScale(scale).setPosition(f.x, f.y).setVisible(true).setData('home', { x: f.x, y: f.y, side: f.side, fallen: f.fallen });
     });
+  }
+
+  /** M4e-5b: the figures (and the marks of the wave) grow with the ships: whole steps, at least 1. */
+  private figScale(): number {
+    return Math.max(1, Math.round(this.shipScale() * 0.9));
   }
 
   private lostA = 0;
@@ -848,49 +1108,76 @@ export class BoardingScreen {
     return side === 'a' ? this.lostA : this.lostD;
   }
 
-  /** Every frame: ropes, the wave animation (shots, cut ropes, men crossing, the clash), AUTO's countdown. */
-  private drawFx(): void {
+  /** Every frame: ropes, the wave animation (shots, cut ropes, men crossing, the clash), smoke and flashes, AUTO's countdown. */
+  private drawFx(dt: number): void {
     const g = this.fx.clear();
-    for (const s of this.smoke) s.setVisible(false);
-    if (!this.open_ || this.phase === 'end' || this.logOpen || this.demand) return;
+    const hidden = !this.open_ || this.phase === 'end' || this.logOpen || this.demand !== null;
+    this.stepParticles(dt);
+    if (hidden) {
+      for (const s of this.smoke) s.setVisible(false);
+      return;
+    }
     const thrown = this.info.thrown;
     const planned = this.mode === 'attack' ? (this.plan?.ropes ?? 0) : 0; // defending, we see their ropes only once thrown
     const ropes = this.phase === 'wave' ? this.info.ropes + this.anim.ropesCut : thrown ? this.info.ropes : planned;
     const ends = this.ropeEnds(ropes);
     const t = this.anim.t;
-    const scale = this.lay.big ? 2 : 1;
+    const scale = this.figScale();
+    // M4e-5b: boarding nets along your rail when you defend with them.
+    if (this.mode === 'defence' && this.dplan?.nets) this.drawNets(g, scale);
     ends.forEach((e, i) => {
       const cut = this.phase === 'wave' && i < this.anim.ropesCut && t > 0.7;
       if (cut && t > 1.0) return; // gone
       g.lineStyle(scale, cut ? 0xff5040 : 0xe8d8a8, thrown || this.phase === 'wave' ? 1 : 0.45);
       g.lineBetween(e.a.x, e.a.y, e.d.x, e.d.y);
+      // a grapnel at the far end
+      g.fillStyle(0x9aa0a8, thrown || this.phase === 'wave' ? 1 : 0.45).fillRect(e.d.x - scale, e.d.y - scale, 2 * scale, 2 * scale);
       if (cut) {
         const mx = (e.a.x + e.d.x) / 2;
         const my = (e.a.y + e.d.y) / 2;
         g.lineStyle(2, 0xff5040, 1).lineBetween(mx - 4, my - 4, mx + 4, my + 4).lineBetween(mx - 4, my + 4, mx + 4, my - 4);
       }
     });
-    if (this.phase !== 'wave') {
-      if (this.auto && !this.waitingStep && !this.demand) {
-        const a = this.lay.action;
-        g.fillStyle(COLOURS.gold, 0.35).fillRect(a.x, a.y + a.h - 3, Math.round(a.w * Math.min(1, this.autoClock / AUTO_DELAY)), 3);
-      }
-      return;
+    if (this.phase === 'wave') this.waveFx(g, ends, t, scale);
+    else if (this.auto && !this.waitingStep && !this.demand) {
+      const a = this.lay.action;
+      g.fillStyle(COLOURS.gold, 0.35).fillRect(a.x, a.y + a.h - 3, Math.round(a.w * Math.min(1, this.autoClock / AUTO_DELAY)), 3);
     }
+    this.drawParticles(g, scale);
+  }
+
+  /** The wave, second by second: grape, snipers, men crossing on the ropes, the clash with muskets and grenades, men falling. */
+  private waveFx(g: Phaser.GameObjects.Graphics, ends: { a: { x: number; y: number }; d: { x: number; y: number } }[], t: number, scale: number): void {
     const r = rand(this.anim.seed);
     const per = menPerFigure(Math.max(this.info.myMen, this.info.foeMen, 1));
-    // 0 - 0.7 s: snipers fire (flashes and smoke in the rigging).
-    if (t < 0.9) {
-      for (let i = 0; i < 4; i++) {
-        const side = i % 2 ? 'd' : 'a';
-        const p = this.deckPoint(side, -0.3 + 0.2 * i, 0);
-        const y = p.y - Math.round(this.hullSpan(side).half * 0.55);
-        const on = Math.floor((t + i * 0.13) * 8) % 3 === 0;
-        if (on) g.fillStyle(0xfff2a0, 1).fillRect(p.x - scale, y - scale, 2 * scale, 2 * scale);
-        this.puff(i, p.x + (side === 'a' ? 4 : -4), y - 2, Math.min(1, t * 2), scale);
+    const att = this.mode === 'attack';
+    const big = this.lay.big;
+    // Who does what: the attacker's side and the defender's side on the screen (you are always on the left, 'a').
+    const attSide: 'a' | 'd' = att ? 'a' : 'd';
+    const defSide: 'a' | 'd' = att ? 'd' : 'a';
+    const grape = att ? !!this.plan?.grape : false;
+    const grenades = att ? !!this.plan?.grenades : !!this.dplan?.grenades;
+    // 0.1 - 0.5 s: a load of grape from the attacker's rail (when it was used).
+    if (grape) {
+      for (let i = 0; i < 6; i++) {
+        this.once(`grape${i}`, t >= 0.1 + i * 0.06, () => {
+          const p = this.deckPoint(attSide, -0.6 + 0.24 * i, 1);
+          this.flash(p.x, p.y - 2 * scale, 0.18, 5 * scale, false);
+          this.smokeAt(p.x, p.y - 3 * scale, 3, 9 * scale, true);
+        });
       }
     }
-    // 1.0 - 2.0 s: the boarders cross on the ropes that hold.
+    // 0 - 0.9 s: snipers fire from the rigging, both sides (a flash, then a puff that drifts away).
+    for (let i = 0; i < 6; i++) {
+      const side: 'a' | 'd' = i % 2 ? 'd' : 'a';
+      this.once(`snipe${i}`, t >= 0.05 + i * 0.13, () => {
+        const p = this.deckPoint(side, -0.3 + 0.12 * i, 0);
+        const y = p.y - this.riggingH(side);
+        this.flash(p.x, y, 0.16, 4 * scale, false);
+        this.smokeAt(p.x + (side === 'a' ? 3 : -3) * scale, y - scale, 2, 7 * scale, false);
+      });
+    }
+    // 1.0 - 2.2 s: the boarders cross on the ropes that hold.
     const holding = ends.slice(this.anim.ropesCut);
     if (t >= 1.0 && t < 2.2 && holding.length > 0) {
       const crossing = Math.min(28, Math.ceil(this.anim.crossed / per));
@@ -899,38 +1186,119 @@ export class BoardingScreen {
         const k = Math.min(1, Math.max(0, (t - 1.0 - (i / crossing) * 0.5) / 0.6));
         if (k <= 0 || k >= 1) continue;
         // Attacking, your men cross to them; defending (M4e-4), theirs cross to you.
-        const from = this.mode === 'attack' ? e.a : e.d;
-        const to = this.mode === 'attack' ? e.d : e.a;
+        const from = att ? e.a : e.d;
+        const to = att ? e.d : e.a;
         const x = from.x + (to.x - from.x) * k;
-        const y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 3;
-        g.fillStyle(this.mode === 'attack' ? COLOURS.red : COLOURS.blue, 1).fillRect(Math.round(x) - scale, Math.round(y) - 3 * scale, 2 * scale, 3 * scale);
+        const y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 4 * scale;
+        g.fillStyle(att ? COLOURS.red : COLOURS.blue, 1).fillRect(Math.round(x) - scale, Math.round(y) - 3 * scale, 2 * scale, 3 * scale);
+        g.fillStyle(0xe8b890, 1).fillRect(Math.round(x) - scale, Math.round(y) - 4 * scale, 2 * scale, scale);
       }
     }
-    // 2.0 - 3.2 s: the clash at their rail: flashes, smoke, men falling.
-    if (t >= 1.9 && t < 3.3 && holding.length > 0) {
-      const rail = this.mode === 'attack' ? 'd' : 'a'; // the clash is on the defender's deck
-      for (let i = 0; i < 10; i++) {
-        const p = this.deckPoint(rail, -0.7 + 1.4 * r(), 0.4 + 0.6 * r());
-        if (Math.floor((t * 10 + i * 3) % 4) === 0) g.fillStyle(i % 3 ? 0xffffff : 0xffc040, 1).fillRect(p.x - scale, p.y - 4 * scale, 2 * scale, 2 * scale);
+    // 1.9 - 3.3 s: the clash on the defender's deck: a musket volley, grenades, steel flashing, smoke, men falling.
+    if (holding.length > 0) {
+      for (let i = 0; i < 8; i++) {
+        this.once(`volley${i}`, t >= 1.85 + i * 0.05, () => {
+          const p = this.deckPoint(defSide, -0.7 + 0.2 * i, 0.85);
+          this.flash(p.x, p.y - 4 * scale, 0.18, 5 * scale, false);
+          this.smokeAt(p.x, p.y - 5 * scale, 3, 9 * scale, false);
+        });
       }
-      for (let i = 4; i < 10; i++) {
-        const p = this.deckPoint(rail, -0.6 + 0.2 * (i - 4), 0.8);
-        this.puff(i, p.x, p.y - 6, Math.min(1, (t - 1.9) * 1.5), scale);
+      if (grenades) {
+        for (let i = 0; i < 3; i++) {
+          this.once(`grenade${i}`, t >= 2.1 + i * 0.25, () => {
+            const p = this.deckPoint(defSide, -0.4 + 0.4 * i, 0.6);
+            this.flash(p.x, p.y - 3 * scale, 0.35, (big ? 14 : 8), true);
+            this.smokeAt(p.x, p.y - 4 * scale, 4, 12 * scale, true);
+          });
+        }
+      }
+    }
+    if (t >= 1.9 && t < 3.3 && holding.length > 0) {
+      for (let i = 0; i < 12; i++) {
+        const p = this.deckPoint(defSide, -0.7 + 1.4 * r(), 0.4 + 0.6 * r());
+        if (Math.floor((t * 10 + i * 3) % 4) === 0) g.fillStyle(i % 3 ? 0xffffff : 0xffc040, 1).fillRect(p.x - scale, p.y - 4 * scale, 2 * scale, 2 * scale);
       }
       const k = Math.min(1, (t - 2.0) / 1.0);
       const fa = Math.round(Math.min(14, this.anim.lostA / per) * k);
       const fd = Math.round(Math.min(14, this.anim.lostD / per) * k);
       for (let i = 0; i < fa + fd; i++) {
-        const p = this.deckPoint(rail, -0.7 + 1.4 * r(), 0.5 + 0.5 * r());
+        const p = this.deckPoint(defSide, -0.7 + 1.4 * r(), 0.5 + 0.5 * r());
         g.fillStyle(i < fa ? 0x7a2a20 : 0x24406f, 1).fillRect(p.x - 3 * scale, p.y - scale, 6 * scale, 2 * scale);
       }
     }
   }
 
-  private puff(i: number, x: number, y: number, k: number, scale: number): void {
-    const s = this.smoke[i];
-    if (!s) return;
-    s.setPosition(Math.round(x), Math.round(y - k * 6)).setScale(scale * (0.6 + k)).setAlpha(0.8 * (1 - k * 0.7)).setVisible(true);
+  /** Do `fn` once in this wave, when `when` first becomes true. */
+  private once(key: string, when: boolean, fn: () => void): void {
+    if (!when || this.fired.has(key)) return;
+    this.fired.add(key);
+    fn();
+  }
+
+  private flash(x: number, y: number, life: number, r: number, hot: boolean): void {
+    this.flashes.push({ x, y, age: 0, life, r, hot });
+  }
+
+  /** `n` puffs round (x, y), `size` px across at the start; grey = black powder smoke, else white. */
+  private smokeAt(x: number, y: number, n: number, size: number, grey: boolean): void {
+    const r = rand(Math.round(x * 31 + y * 17 + this.puffs.length));
+    for (let i = 0; i < n; i++) {
+      this.puffs.push({ x: x + (r() - 0.5) * size, y: y + (r() - 0.5) * size * 0.5, age: 0, life: 2.6 + r() * 1.8, size: size * (1.1 + r() * 0.8), grey });
+    }
+    if (this.puffs.length > PUFFS) this.puffs.splice(0, this.puffs.length - PUFFS);
+  }
+
+  private stepParticles(dt: number): void {
+    for (const p of this.puffs) {
+      p.age += dt;
+      const k = Math.min(1, p.age / p.life);
+      p.x += this.wind.x * dt * (0.4 + k);
+      p.y += (this.wind.y * (0.4 + k) - 6) * dt; // and it rises a little
+    }
+    this.puffs = this.puffs.filter((p) => p.age < p.life);
+    for (const f of this.flashes) f.age += dt;
+    this.flashes = this.flashes.filter((f) => f.age < f.life);
+  }
+
+  private drawParticles(g: Phaser.GameObjects.Graphics, scale: number): void {
+    const sc = this.lay.scene;
+    this.smoke.forEach((img, i) => {
+      const p = this.puffs[i];
+      if (!p) return void img.setVisible(false);
+      const k = Math.min(1, p.age / p.life);
+      const size = p.size * (1 + 2.2 * k);
+      const visible = p.x > sc.x && p.x < sc.x + sc.w && p.y > sc.y && p.y < sc.y + sc.h;
+      img.setPosition(Math.round(p.x), Math.round(p.y)).setScale(size / 16).setTint(p.grey ? 0x8a8680 : 0xf4f2ec).setAlpha(Math.min(1, 1.35 * (1 - k) ** 1.3)).setVisible(visible);
+    });
+    for (const f of this.flashes) {
+      const k = f.age / f.life;
+      const r = Math.max(1, Math.round(f.r * (f.hot ? 0.6 + k : 1 - k * 0.5)));
+      if (f.hot) {
+        g.fillStyle(0xff6a1a, 0.9 * (1 - k)).fillCircle(f.x, f.y, r + 2 * scale);
+        g.fillStyle(0xffc040, 1 - k).fillCircle(f.x, f.y, r);
+        g.fillStyle(0xffffff, 1 - k).fillCircle(f.x, f.y, Math.max(1, Math.round(r / 2)));
+      } else {
+        g.fillStyle(0xffd060, 0.9 * (1 - k)).fillCircle(f.x, f.y, r);
+        g.fillStyle(0xffffff, 1 - k).fillCircle(f.x, f.y, Math.max(1, Math.round(r / 2)));
+      }
+    }
+  }
+
+  /** Boarding nets: a net of cords over your rail (you defend with NETS). */
+  private drawNets(g: Phaser.GameObjects.Graphics, scale: number): void {
+    g.lineStyle(1, 0xcab88a, 0.85);
+    const steps = 9;
+    for (let i = 0; i < steps; i++) {
+      const u = -0.8 + (1.6 * i) / (steps - 1);
+      const lo = this.deckPoint('a', u, 1.05);
+      g.lineBetween(lo.x, lo.y, lo.x, lo.y - 7 * scale);
+    }
+    for (let j = 0; j < 3; j++) {
+      const a = this.deckPoint('a', -0.8, 1.05);
+      const b = this.deckPoint('a', 0.8, 1.05);
+      const dy = (2 + j * 2.5) * scale;
+      g.lineBetween(a.x, a.y - dy, b.x, b.y - dy);
+    }
   }
 
   private bar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, k: number, colour: number): void {
@@ -940,11 +1308,15 @@ export class BoardingScreen {
 
   private drawHeader(u: Phaser.GameObjects.Graphics, big: boolean): void {
     const h = this.lay.header;
-    this.plate(u, h, COLOURS.plate, COLOURS.edge, 0.95);
+    // M4e-5b (your test 6 Dec): when they board you, the header is red and BOARDED! blinks yellow and red: danger.
+    const danger = this.mode === 'defence' && this.phase !== 'end';
+    const blink = danger && Math.floor(this.pulse / 0.5) % 2 === 1;
+    if (danger) this.plate(u, h, 0x4a0c0c, blink ? 0xffe066 : 0xff5040, 0.97);
+    else this.plate(u, h, COLOURS.plate, COLOURS.edge, 0.95);
     const wave = Math.min(this.info.round + 1, WAVE.maxWaves);
     const titleKind: TextKind = big ? 'big' : 'main';
     const word = this.mode === 'attack' ? 'BOARDING' : 'BOARDED!';
-    const title = this.text(titleKind, this.phase === 'end' ? word : `${word} - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, '#ffe066', 0.5, h.w - 12);
+    const title = this.text(titleKind, this.phase === 'end' ? word : `${word} - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, blink ? '#ff6a4a' : '#ffe066', 0.5, h.w - 12);
     const lineY = h.y + (big ? 33 : 14);
     const small: TextKind = big ? 'main' : 'small';
     const me = this.me?.shipClass.toUpperCase() ?? '';
@@ -1157,6 +1529,21 @@ export class BoardingScreen {
       u.fillStyle(0x07111d, 0.75).fillRect(l.log.x, l.log.y, l.log.w, l.log.h);
       this.text(kind, this.logLines[this.logLines.length - 1] ?? '', l.log.x + 4, l.log.y + Math.round((l.log.h - 8) / 2), '#e8f2fa', 0, l.log.w - 8);
     }
+    // M4e-5b: sound on / off: a speaker, with waves when on and a red cross when off.
+    const sb = l.soundButton;
+    this.plate(u, sb, COLOURS.plate, COLOURS.edge, 0.95);
+    const on = this.host.soundOn();
+    const k = 1;
+    const cx = Math.round(sb.x + sb.w / 2 - 3 * k);
+    const cy = Math.round(sb.y + sb.h / 2);
+    u.fillStyle(0xffffff, 1).fillRect(cx - 3 * k, cy - k, 2 * k, 2 * k);
+    u.fillTriangle(cx - k, cy - k, cx + 2 * k, cy - 4 * k, cx + 2 * k, cy + 4 * k);
+    u.fillTriangle(cx - k, cy - k, cx + 2 * k, cy + 4 * k, cx - k, cy + k);
+    if (on) {
+      u.fillStyle(0x9be08b, 1).fillRect(cx + 4 * k, cy - k, k, 2 * k).fillRect(cx + 6 * k, cy - 3 * k, k, 6 * k);
+    } else {
+      u.lineStyle(k, 0xff5040, 1).lineBetween(cx + 4 * k, cy - 2 * k, cx + 8 * k, cy + 2 * k).lineBetween(cx + 4 * k, cy + 2 * k, cx + 8 * k, cy - 2 * k);
+    }
     this.plate(u, l.modeButton, COLOURS.plate, COLOURS.edge, 0.95);
     const mode = labelMode();
     this.text('small', mode === 'both' ? 'I+A' : mode === 'icons' ? 'I' : 'A', l.modeButton.x + l.modeButton.w / 2, l.modeButton.y + Math.floor((l.modeButton.h - 8) / 2), '#ffe066', 0.5, l.modeButton.w - 4);
@@ -1189,29 +1576,62 @@ function frameOf(shipClass: string): number {
 }
 
 /**
- * The crew figures, drawn once into textures (3 x 7 logical px): a hat, a face, a coat in the crew's colour, white trousers,
- * a cutlass. Officers: a black tricorne and gold epaulettes. The fallen lie on their side. A small smoke puff.
+ * M4e-5b (your wish 6 Dec): the crew figures, drawn once into textures (5 x 8 logical px), by nation and side:
+ *   pirates   four kinds of clothes (a bandana, a striped shirt, a bare chest with a sash, a waistcoat and a brown hat);
+ *             the side colour (red: you, blue: them) is in each, so the two crews stay easy to tell apart
+ *   spain     soldiers in a steel morion and breastplate, and sailors
+ *   others    sailors in a tarred hat and a jacket of the side colour
+ *   officers  a black tricorne edged in gold, a dark coat with gold epaulettes (a Spanish officer wears a breastplate);
+ *             a pirate captain has a coat of the side colour and a white feather
+ * The fallen lie on their side. A soft smoke puff (16 x 16) is tinted white or powder grey.
  */
+const FIGURE_ROWS: Record<string, string[]> = {
+  p1: ['.ccc.', '.kkk.', 'wwwwe', 'wwwwe', '.ccc.', '.ttt.', '.t.t.', '.d.d.'],
+  p2: ['bbbbb', '.kkk.', 'wcwce', 'cwcwe', '.ddd.', '.ddd.', '.d.d.', '.b.b.'],
+  p3: ['.kkk.', '.kkk.', 'kkkke', 'kkkke', '.ccc.', '.ccc.', '.c.c.', '.k.k.'],
+  p4: ['ddddd', '.kkk.', 'cwcwe', 'cwcce', '.ttt.', '.ttt.', '.t.t.', '.b.b.'],
+  n1: ['.bbb.', '.kkk.', 'cccce', 'cccce', '.www.', '.www.', '.w.w.', '.b.b.'],
+  n2: ['.ddd.', '.kkk.', 'cwcce', 'cccce', '.www.', '.www.', '.w.w.', '.b.b.'],
+  s1: ['..s..', '.sss.', 'sssss', '.kkk.', 'cssce', 'cssce', '.ccc.', '.c.c.'],
+  of: ['gbbbg', 'bbbbb', '.kkk.', 'gnnng', 'ncnne', 'nnnne', '.www.', '.b.b.'],
+  os: ['gbbbg', 'bbbbb', '.kkk.', 'gsssg', 'csssc', 'cnnne', '.www.', '.b.b.'],
+  cp: ['w....', 'gbbbg', '.kkk.', 'gcccg', 'cwcce', 'cccce', '.ttt.', '.b.b.'],
+};
+const FIGURE_INK: Record<string, number> = { k: 0xe8b890, w: 0xf0f0f0, t: 0x3a3a4a, d: 0x6a4a2a, b: 0x141414, s: 0xc8ccd4, g: 0xffd040, n: 0x1c2440, e: 0xd0d8e0 };
+
+/** The texture of one standing figure: by the side's nation, its side colour, officer or not, and its place in the crew. */
+function figureKey(nation: string, side: 'a' | 'd', officer: boolean, i: number): string {
+  const n = (i * 2654435761) >>> 0;
+  let kind: string;
+  if (officer) kind = nation === 'pirates' ? 'cp' : nation === 'spain' ? 'os' : 'of';
+  else if (nation === 'pirates') kind = ['p1', 'p2', 'p3', 'p4'][n % 4]!;
+  else if (nation === 'spain') kind = n % 5 < 3 ? 's1' : 'n1';
+  else kind = n % 3 === 0 ? 'n2' : 'n1';
+  return `bf-${kind}-${side}`;
+}
+
 function makeFigureTextures(scene: Phaser.Scene): void {
-  if (scene.textures.exists('bf-a')) return;
+  if (scene.textures.exists('bf-p1-a')) return;
   const make = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void): void => {
     const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
     draw(g);
     g.generateTexture(key, w, h);
     g.destroy();
   };
-  const man = (coat: number, officer: boolean) => (g: Phaser.GameObjects.Graphics): void => {
-    g.fillStyle(officer ? 0x111111 : 0x3a2a1a, 1).fillRect(officer ? 0 : 1, 0, officer ? 5 : 3, 1); // hat (a tricorne is wider)
-    g.fillStyle(0xe8b890, 1).fillRect(1, 1, 3, 2); // face
-    g.fillStyle(coat, 1).fillRect(1, 3, 3, 2); // coat
-    if (officer) g.fillStyle(0xffd040, 1).fillRect(0, 3, 1, 1).fillRect(4, 3, 1, 1); // epaulettes
-    g.fillStyle(0xf0f0f0, 1).fillRect(1, 5, 3, 2); // trousers
-    g.fillStyle(0xd0d8e0, 1).fillRect(4, 2, 1, 3); // the cutlass
-  };
-  make('bf-a', 5, 7, man(COLOURS.red, false));
-  make('bf-ao', 5, 7, man(COLOURS.red, true));
-  make('bf-d', 5, 7, man(COLOURS.blue, false));
-  make('bf-do', 5, 7, man(COLOURS.blue, true));
+  for (const [kind, rows] of Object.entries(FIGURE_ROWS)) {
+    for (const side of ['a', 'd'] as const) {
+      const coat = side === 'a' ? COLOURS.red : COLOURS.blue;
+      make(`bf-${kind}-${side}`, 5, 8, (g) => {
+        rows.forEach((row, y) => {
+          for (let x = 0; x < row.length; x++) {
+            const c = row[x]!;
+            if (c === '.') continue;
+            g.fillStyle(c === 'c' ? coat : (FIGURE_INK[c] ?? 0xff00ff), 1).fillRect(x, y, 1, 1);
+          }
+        });
+      });
+    }
+  }
   const lying = (officer: boolean) => (g: Phaser.GameObjects.Graphics): void => {
     g.fillStyle(0x8a8a8a, 1).fillRect(0, 1, 7, 2);
     g.fillStyle(0xc8a080, 1).fillRect(0, 1, 2, 2);
@@ -1219,9 +1639,11 @@ function makeFigureTextures(scene: Phaser.Scene): void {
   };
   make('bf-x', 7, 3, lying(false));
   make('bf-xo', 7, 3, lying(true));
-  make('bf-smoke', 8, 8, (g) => {
-    g.fillStyle(0xe8e8e8, 0.55).fillCircle(4, 4, 4);
-    g.fillStyle(0xffffff, 0.7).fillCircle(3, 3, 2);
+  make('bf-smoke', 16, 16, (g) => {
+    g.fillStyle(0xffffff, 0.35).fillCircle(8, 8, 8);
+    g.fillStyle(0xffffff, 0.45).fillCircle(7, 7, 6);
+    g.fillStyle(0xffffff, 0.6).fillCircle(6, 6, 4);
+    g.fillStyle(0xffffff, 0.75).fillCircle(9, 9, 3);
   });
 }
 

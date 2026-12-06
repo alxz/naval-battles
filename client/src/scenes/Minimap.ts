@@ -145,7 +145,7 @@ export class Minimap {
     for (const s of state.sightings) {
       if (s.sunk) continue;
       const c = at(s);
-      g.fillStyle(0xff5040, s.inSight ? 1 : 0.45);
+      g.fillStyle(s.friend ? 0x5ad65a : 0xff5040, s.inSight || s.friend ? 1 : 0.45); // M4e-5b: your prizes green
       g.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 3, 3);
     }
 

@@ -393,18 +393,18 @@ export class Chart {
     // The other ships, where you saw them last.
     state.sightings.forEach((s, i) => {
       const c = at(s);
-      const colour = s.sunk ? 0x6b6b6b : 0xc0392b;
+      const colour = s.sunk ? 0x6b6b6b : s.friend ? 0x2e9e3e : 0xc0392b; // M4e-5b: your prizes green
       let mark = this.marks[i];
       if (!insideRect(c, clip, 8)) {
         mark?.setVisible(false);
         return;
       }
-      this.arrow(g, c.x, c.y, s.headingRad, 4, colour, s.inSight ? 1 : 0.4);
+      this.arrow(g, c.x, c.y, s.headingRad, 4, colour, s.inSight || s.friend ? 1 : 0.4);
       if (!mark) {
         mark = this.scene.add.text(0, 0, '', textStyle('small', '#8a2a20')).setScrollFactor(0).setDepth(122);
         this.marks[i] = mark;
       }
-      mark.setText(s.sunk ? 'sunk' : s.inSight ? '' : '?').setPosition(Math.round(c.x) - 3, Math.round(c.y) - 14).setVisible(true);
+      mark.setText(s.sunk ? 'sunk' : s.friend ? 'prize' : s.inSight ? '' : '?').setPosition(Math.round(c.x) - 3, Math.round(c.y) - 14).setVisible(true);
     });
     for (let i = state.sightings.length; i < this.marks.length; i++) this.marks[i]?.setVisible(false);
 

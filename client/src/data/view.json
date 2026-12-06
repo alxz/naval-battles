@@ -42,7 +42,7 @@
     3
   ],
   "soloSpeedScale": 1.15,
-  "soloSlowRangeM": 600,
+  "soloSlowRangeM": 450,
   "bosunBelowHull": 0.5,
   "bosunSeconds": 10,
   "sale": { "meltSeconds": 2, "hiddenSeconds": 1, "appearSeconds": 1.5, "arenaAwayM": 200, "arenaMaxHiddenSeconds": 60 },

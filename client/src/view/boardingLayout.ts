@@ -19,6 +19,7 @@ export interface BoardingLayout {
   log: Rect; // one line over the lower edge of the scene; [+] opens the whole log over the scene
   logButton: Rect;
   modeButton: Rect; // M4e-5: icons and words / icons only / words only
+  soundButton: Rect; // M4e-5b: sound on / off
   sliders: Rect[]; // ropes, boarders, snipers, holders
   style: Rect;
   items: Rect[]; // grape, grenades, armour, rum
@@ -61,8 +62,10 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   const slidersY = buttonsY - gap - slidersH;
   const scene: Rect = { x: m, y: header.y + headerH + gap, w, h: slidersY - gap - (header.y + headerH + gap) };
   const modeW = big ? 34 : 30;
-  const log: Rect = { x: scene.x + 2, y: scene.y + scene.h - logH - 2, w: scene.w - 4 - (big ? 34 : 26) - (modeW + 2), h: logH };
-  const modeButton: Rect = { x: log.x + log.w + 2, y: log.y, w: modeW, h: logH };
+  const soundW = big ? 26 : 20;
+  const log: Rect = { x: scene.x + 2, y: scene.y + scene.h - logH - 2, w: scene.w - 4 - (big ? 34 : 26) - (modeW + 2) - (soundW + 2), h: logH };
+  const soundButton: Rect = { x: log.x + log.w + 2, y: log.y, w: soundW, h: logH };
+  const modeButton: Rect = { x: soundButton.x + soundW + 2, y: log.y, w: modeW, h: logH };
   const logButton: Rect = { x: modeButton.x + modeW + 2, y: log.y, w: big ? 32 : 24, h: logH };
   // Sliders row: 4 sliders, the style, 4 items.
   const sl = row(m, slidersY, w, slidersH, [1, 1, 1, 1, 0.95, 1.6], gap);
@@ -76,7 +79,7 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   });
   // Buttons row: 3 presets, AUTO, RANSOM, LEAVE, ATTACK!
   const bt = row(m, buttonsY, w, buttonsH, [1.05, 1.05, 1.05, 0.8, 1, 0.85, 1.6], gap);
-  return { big, header, scene, log, logButton, modeButton, sliders, style, items, presets: bt.slice(0, 3), auto: bt[3]!, ransom: bt[4]!, leave: bt[5]!, action: bt[6]! };
+  return { big, header, scene, log, logButton, modeButton, soundButton, sliders, style, items, presets: bt.slice(0, 3), auto: bt[3]!, ransom: bt[4]!, leave: bt[5]!, action: bt[6]! };
 }
 
 /** The value a slider takes when touched at screen x: 0 .. max, by the bar inside the rectangle (whole numbers). */

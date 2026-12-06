@@ -32,4 +32,16 @@ describe('Solo time speed (M4b step 5b-2)', () => {
     w.sight[0]!.contacts[0]!.visible = false; // only a last known place: not near
     expect(somebodyInView(w, me.id, 600)).toBe(false);
   });
+  it('M4e-5b: your own prize nearby does not hold the time back', () => {
+    const w = createWorld(3, 2);
+    const me = w.ships[0]!;
+    const other = w.ships[1]!;
+    me.x = 0;
+    me.y = 0;
+    w.sight = [{ shipId: me.id, contacts: [{ id: other.id, level: 1, levelNow: 1, visible: true, x: 100, y: 0, seenTick: 0, firstTick: 0 }] }];
+    other.team = me.team + 1;
+    expect(somebodyInView(w, me.id, 450)).toBe(true);
+    other.team = me.team;
+    expect(somebodyInView(w, me.id, 450)).toBe(false);
+  });
 });

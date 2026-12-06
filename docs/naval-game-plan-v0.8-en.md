@@ -936,7 +936,8 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4e-3: boarding screen for the attacker (5 Dec, `M4e 3`; your defence stays AUTO); lifeboats picked up by the hull (15 m) with a SLOW DOWN hint, LIFEBOAT LOST log line, BOARD warns FEW MEN!; the events of the player's own commands reach the log.
 - [x] M4e-5a (6 Dec, `M4e 5a`): text on the boarding screen always inside its box, 21 coloured pictograms with a choice (icons and words / icons / words, button `I+A`), steady text (bar height, whole-pixel snap), boarding sounds, richer WAVE log lines (`dev-log-m4e-5a.md`). M4e-5b: animation, veterancy, phone pass, 4 h arena.
 - [x] M4e-4: the defender's screen (5 Dec, `M4e 4`): lines, cutters, items, HOLD!, their demand (PAY / REFUSE), OFFER a ransom, STRIKE with confirmation; the defeat banner waits for CONTINUE.
-- [ ] M4e-5: animation, sound, veterancy, phone, 4 h arena.
+- [x] M4e-5b (6 Dec, `M4e 5b`): your test of 5a: the old ship goes to port as your prize (or is scuttled with too few men), your prizes green on the chart, time slows at 450 m; the boarding screen: big ships 1.5 x wider, flags apart, crews by nation, officers in black and gold, nets, debris, flashes, grenades, smoke drifting with the wind, BOARDED! red and yellow, sound button, log after the fight, a tip on every control (`dev-log-m4e-5b.md`; your game read as a log and ideas: `world-ideas-solo-test-2026-12-06-en.md`, parked).
+- [ ] M4e-5c: phone pass (binoculars at the right edge, pinch zoom, cannon pictures on the fire buttons, no gun panel, the gear in the top panel, portrait splash and turn card), veterancy, new sounds, text fit of the other windows, 4 h arena (closes M3c and M4).
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)
