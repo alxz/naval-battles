@@ -127,6 +127,45 @@ def sink() -> np.ndarray:
     return fade_out(normalise(rush + creak + bubbles, 0.8), 0.4)
 
 
+def musket() -> np.ndarray:
+    """M4e-5c (boarding): a musket shot: a sharp dry crack and a short puff, much lighter than a cannon."""
+    length = 0.5
+    t = seconds(length)
+    crack = band(noise(length), 1800, 8000) * envelope(t, 0.0005, 0.012)
+    pop = thump(t, 420, 160, 0.02) * envelope(t, 0.001, 0.04) * 0.7
+    puff = band(noise(length), 300, 2000) * envelope(t, 0.004, 0.09) * 0.5
+    return fade_out(normalise(crack + pop + puff, 0.75))
+
+
+def steel() -> np.ndarray:
+    """M4e-5c (boarding): cutlasses clashing: three ringing metal clangs with inharmonic overtones, a little apart."""
+    length = 1.0
+    t = seconds(length)
+    out = np.zeros_like(t)
+    for start, base in [(0.0, 1180.0), (0.22, 1420.0), (0.47, 1010.0)]:
+        local = np.maximum(t - start, 0)
+        on = (t >= start).astype(float)
+        ring = sum(np.sin(2 * np.pi * base * k * local) * np.exp(-local / d) for k, d in [(1.0, 0.18), (2.76, 0.09), (5.4, 0.05)])
+        hit = band(noise(length), 2000, 8000) * np.exp(-local / 0.006) * on
+        out += (ring * on + 0.6 * hit) * rng.uniform(0.7, 1.0)
+    return fade_out(normalise(out, 0.6))
+
+
+def roar() -> np.ndarray:
+    """M4e-5c (boarding): men shouting as they cross: a swelling crowd of voiced noise (many low throats), then fading."""
+    length = 1.8
+    t = seconds(length)
+    voices = np.zeros_like(t)
+    for _ in range(14):
+        hz = rng.uniform(110, 260) * (1 + 0.08 * np.sin(2 * np.pi * rng.uniform(2, 5) * t + rng.uniform(0, 6)))
+        saw = 2 * ((np.cumsum(hz) / RATE) % 1.0) - 1
+        voices += saw * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(0.7, 2.0) * t + rng.uniform(0, 6)))
+    vowel = band(voices, 300, 1400)  # the "aaah" of the mouths
+    breath = band(noise(length), 400, 3000) * 0.3
+    swell = np.clip(t / 0.35, 0, 1) * np.exp(-np.maximum(t - 0.6, 0) / 0.5)
+    return fade_out(normalise((vowel + breath) * swell, 0.55), 0.2)
+
+
 def write(name: str, signal: np.ndarray) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     data = (np.clip(signal, -1, 1) * 32767).astype("<i2")
@@ -139,7 +178,8 @@ def write(name: str, signal: np.ndarray) -> None:
 
 
 def main() -> None:
-    for name, make in [("cannon", cannon), ("splash", splash), ("hit_wood", hit_wood), ("hit_canvas", hit_canvas), ("sink", sink)]:
+    # The boarding sounds come last, so the older ones keep their random numbers (the same files as before).
+    for name, make in [("cannon", cannon), ("splash", splash), ("hit_wood", hit_wood), ("hit_canvas", hit_canvas), ("sink", sink), ("musket", musket), ("steel", steel), ("roar", roar)]:
         write(name, make())
 
 

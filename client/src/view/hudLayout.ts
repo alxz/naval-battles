@@ -72,9 +72,6 @@ const MINIMAP_TOUCH_SCALE = 2.4;
 /** Touch: the target card shows only when the enemy is this close (metres); farther away the edge arrows tell the distance. */
 export const TARGET_CARD_RANGE_TOUCH = 400;
 const GUNS_W_COMPUTER = 210; // room for the small +/- gun icons
-const GUNS_TOUCH_H = 26; // touch: two short lines, the angle and the range
-const GUNS_TOUCH_CLEAR = 16; // M4d-8 (B6): room for the range numbers of the gun strip between the plate and the strip
-const GUNS_TOUCH_EXTRA = 6; // "10.0°" needs a little more than a button's width
 export const GEAR_CSS_H = 32; // touch: the tuning gear in the top right corner is about this high
 /** Computer: the row of ammunition icons with their counts above the guns panel (M3 step 4c). */
 export const AMMO_ROW_H = 24;
@@ -134,7 +131,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   // Touch, minimap off: the chart button sits at the right edge under the tuning gear.
   const chartButton: Rect = { x: width - m - buttonSize, y: MAP_EDGE, w: buttonSize, h: Math.round((buttonSize * 2) / 3) };
   const chart: Rect = touch ? chartButton : { x: sound.x + sound.w + 6, y: sound.y, w: sound.w, h: sound.h };
-  const spyglass: Rect = touch ? { x: zoomButtonX(width, height), y: m, w: z, h: z } : { x: chart.x + chart.w + 6, y: chart.y, w: chart.w, h: chart.h };
+  const spyglass: Rect = touch ? b.zoom : { x: chart.x + chart.w + 6, y: chart.y, w: chart.w, h: chart.h };
   const autoZoom: Rect = touch ? { x: sound.x + sound.w + m, y: m, w: z, h: z } : { x: spyglass.x + spyglass.w + 6, y: chart.y, w: chart.w, h: chart.h };
   // Touch (M3 step 4b): a big minimap at the top right, left of the right column of buttons;
   // as wide as MINIMAP_TOUCH_SCALE buttons, but never onto the small buttons in the top middle.
@@ -150,8 +147,9 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     : { x: width - m - TARGET_W, y: TARGET_TOP_COMPUTER, w: TARGET_W, h: TARGET_H };
   // Computer: the guns panel in the bottom middle; in a narrow window above my ship panel,
   // with room for the ammunition row between them.
+  // Touch (M4e-5c, your test 6 Dec): no guns panel any more (the gun strip shows the range); an empty rect off the screen.
   const guns: Rect = touch
-    ? { x: b.gunsUp.x - m - GUNS_TOUCH_CLEAR - buttonSize - GUNS_TOUCH_EXTRA, y: b.gunsUp.y + buttonSize - GUNS_TOUCH_H, w: buttonSize + GUNS_TOUCH_EXTRA, h: GUNS_TOUCH_H }
+    ? { x: 0, y: 0, w: 0, h: 0 }
     : narrow
       ? { x: m, y: ship.y - 6 - AMMO_ROW_H - GUNS_H, w: gunsW, h: GUNS_H }
       : { x: Math.round(width / 2 - gunsW / 2), y: height - m - GUNS_H, w: gunsW, h: GUNS_H };
@@ -212,14 +210,15 @@ export type ButtonName =
   | 'fireBow'
   | 'fireStern'
   | 'pause'
-  | 'speed';
+  | 'speed'
+  | 'gear';
 
 /**
  * Touch buttons (their top left corners and sizes):
  *   row 1 (bottom): "<" and "L" at the left edge, "R" and ">" at the right edge
  *   row 2:          "-" and the shot kind at the left; "B" (bow chaser) and gun down at the right
  *   row 3:          "+" at the left; gun up at the right (above gun down)
- *   zoom:         small, at the top, right of my ship panel; pause: the fourth small button at the top; speed: the fifth
+ *   zoom (the binoculars): small, at the right edge above the gun strip (M4e-5c); gear, pause, speed: small, in the top panel
  */
 export function touchButtonRects(width: number, height: number): Record<ButtonName, Rect> {
   const s = touchButtonSize(height);
@@ -235,6 +234,14 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
   const stripBottom = height - e - r - m - s; // the strips end above the rudder arrows
   const portX = e + r + m;
   const starX = width - e - r - m - s;
+  // M4e-5c (your test 6 Dec): the spyglass (binoculars) stands at the right edge above the gun strip, always at hand; under
+  // the minimap at least. Where that leaves too little room (a phone), the gun strip starts lower.
+  const mapBottom = MAP_EDGE + Math.round((Math.round(s * MINIMAP_TOUCH_SCALE) * 2) / 3);
+  let gunsUpY = stripBottom - m - s;
+  const spyS = isCompact(height) ? Math.round(z * 0.85) : z; // a phone: a little smaller, so the gun strip stays tall
+  const spyY = Math.max(mapBottom + 2, gunsUpY - m - spyS);
+  gunsUpY = Math.max(gunsUpY, spyY + spyS + 2);
+  const top = zoomButtonX(width, height);
   return {
     rudderLeft: at(e, height - e - r, r),
     firePort: at(portX, fireY),
@@ -246,9 +253,10 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
     fireBow: at(starX, row2),
     fireStern: at(starX - m - s, row2), // M4-6: the stern chasers (a trader you took), left of the bow chaser
     gunsDown: at(width - e - s, stripBottom),
-    gunsUp: at(width - e - s, stripBottom - m - s),
-    zoom: at(zoomButtonX(width, height), HUD_MARGIN, z),
-    pause: at(zoomButtonX(width, height) + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
-    speed: at(zoomButtonX(width, height) + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4b 5b-2: time x1 / x2 / x4 in Solo
+    gunsUp: { x: width - e - s, y: gunsUpY, w: s, h: Math.max(1, Math.min(s, stripBottom - 1 - gunsUpY)) }, // (the strip's top; never over gun down)
+    zoom: at(width - e - spyS, spyY, spyS),
+    gear: at(top, HUD_MARGIN, z), // M4e-5c: the tuning gear is a button of the top panel (it was a page element at the edge)
+    pause: at(top + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
+    speed: at(top + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4b 5b-2: time x1 / x2 / x4 in Solo
   };
 }

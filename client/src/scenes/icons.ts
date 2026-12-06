@@ -17,7 +17,10 @@ const ARROW = 0xffe066;
  *   icon-sound-on  a speaker with sound waves                         (sound is on; tap to mute)
  *   icon-sound-off the speaker with a red cross                       (sound is off)
  *   icon-chart     a folded sea chart with an island and a red cross  (open the chart)
- *   icon-spyglass  a brass spyglass                                   (look far: the view zooms out for a while)
+ *   icon-spyglass  binoculars (M4e-5c, your wish 6 Dec; the key keeps its old name) (look far: the view zooms out for a while)
+ *   icon-gear      a cog                                              (the tuning panel; a top-panel button on touch screens)
+ *   icon-cannon-left / -right / -fwd / -back  a gun on its carriage seen from above, the muzzle toward its side
+ *                  (the fire buttons on touch screens: port, starboard, bow chaser, stern chasers)
  *   icon-autozoom-on / -off  a magnifying glass with an "A" (the combat zoom is on) or crossed out (off)
  */
 export function makeHudIcons(scene: Phaser.Scene): void {
@@ -26,7 +29,9 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   drawSpeaker(scene, 'icon-sound-on', true);
   drawSpeaker(scene, 'icon-sound-off', false);
   drawChart(scene, 'icon-chart');
-  drawSpyglass(scene, 'icon-spyglass');
+  drawBinoculars(scene, 'icon-spyglass');
+  drawGear(scene, 'icon-gear');
+  drawCannons(scene);
   drawAutoZoom(scene, 'icon-autozoom-on', true);
   drawAutoZoom(scene, 'icon-autozoom-off', false);
 }
@@ -56,31 +61,99 @@ function drawAutoZoom(scene: Phaser.Scene, key: string, on: boolean): void {
   g.destroy();
 }
 
-/** A spyglass lying from bottom left to top right: three brass sections, a dark eyepiece, a lit lens. */
-function drawSpyglass(scene: Phaser.Scene, key: string): void {
+/** M4e-5c: binoculars from above: two dark barrels with brass rings and light lenses at the top, a bridge between them. */
+function drawBinoculars(scene: Phaser.Scene, key: string): void {
   if (scene.textures.exists(key)) return;
-  const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
-  const sections: [number, number, number][] = [
-    [2, 13, 2], // eyepiece end: thin
-    [6, 9, 3],
-    [10, 5, 4], // objective end: thick
+  const rows = [
+    '................',
+    '..LLLL....LLLL..',
+    '.DLLLLD..DLLLLD.',
+    '.DDDDDD..DDDDDD.',
+    '.DBBBBD..DBBBBD.',
+    '.DDDDDDDDDDDDDD.',
+    '.DDDDDDBBDDDDDD.',
+    '.DDDDDDDDDDDDDD.',
+    '.DBBBBD..DBBBBD.',
+    '.DDDDDD..DDDDDD.',
+    '..DDDD....DDDD..',
+    '..DEED....DEED..',
+    '..DDDD....DDDD..',
+    '................',
+    '................',
+    '................',
   ];
-  for (const [x, y, r] of sections) {
-    for (let t = 0; t < 4; t++) {
-      g.fillStyle(DARK, 1);
-      g.fillRect(x + t - r / 2 - 1, y - t - r / 2 - 1, r + 2, r + 2);
+  pixelIcon(scene, key, rows, { D: 0xd8dee4, B: 0xd9a441, L: 0x7fc8ff, E: 0x8a96a0 }); // light, like the other button pictures
+}
+
+/** M4e-5c: a cog with eight teeth and a hole. */
+function drawGear(scene: Phaser.Scene, key: string): void {
+  if (scene.textures.exists(key)) return;
+  const rows = [
+    '................',
+    '.......WW.......',
+    '...WW..WW..WW...',
+    '...WWWWWWWWWW...',
+    '....WWWWWWWW....',
+    '...WWWW..WWWW...',
+    '.WWWWW....WWWWW.',
+    '.WWWW......WWWW.',
+    '.WWWW......WWWW.',
+    '.WWWWW....WWWWW.',
+    '...WWWW..WWWW...',
+    '....WWWWWWWW....',
+    '...WWWWWWWWWW...',
+    '...WW..WW..WW...',
+    '.......WW.......',
+    '................',
+  ];
+  pixelIcon(scene, key, rows, { W: 0xe8eef2 });
+}
+
+/**
+ * M4e-5c (your wish 6 Dec): the fire buttons show a gun seen from above, its muzzle toward where it fires: left (port),
+ * right (starboard), up (the bow chaser, drawn smaller by its button) and down (the stern chasers). One picture (pointing
+ * left) turned four ways. White and grey, so the button can tint it (yellow when loaded).
+ */
+const CANNON_LEFT = [
+  '................',
+  '................',
+  '................',
+  '..........WW.WW.',
+  '..........WWWWW.',
+  '.MM.......WGGGW.',
+  'MIIIIIIIIIIGGGWK',
+  'MIhhhhhhhhIGGGWK',
+  'MIIIIIIIIIIGGGWK',
+  '.MM.......WGGGW.',
+  '..........WWWWW.',
+  '..........WW.WW.',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+function drawCannons(scene: Phaser.Scene): void {
+  const turn = (rows: string[], times: number): string[] => {
+    let out = rows;
+    for (let t = 0; t < times; t++) out = out.map((_, y) => out.map((row) => row[y] ?? '.').reverse().join('')); // clockwise
+    return out;
+  };
+  // Pointing left; turned clockwise once = pointing up; twice = right; three times = down.
+  const colours = { I: 0xe8eef2, h: 0xffffff, M: 0xffffff, W: 0xb8c4cc, G: 0x8a96a0, K: 0xe8eef2 };
+  const keys: [string, number][] = [['icon-cannon-left', 0], ['icon-cannon-fwd', 1], ['icon-cannon-right', 2], ['icon-cannon-back', 3]];
+  for (const [key, times] of keys) if (!scene.textures.exists(key)) pixelIcon(scene, key, turn(CANNON_LEFT, times), colours);
+}
+
+/** An icon from rows of letters (one letter = one colour, '.' = empty), 16 x 16. */
+function pixelIcon(scene: Phaser.Scene, key: string, rows: readonly string[], colours: Record<string, number>): void {
+  const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const c = colours[row[x]!];
+      if (c !== undefined) g.fillStyle(c, 1).fillRect(x, y, 1, 1);
     }
-  }
-  for (const [x, y, r] of sections) {
-    for (let t = 0; t < 4; t++) {
-      g.fillStyle(t < 2 ? 0xd9a441 : 0xb07d2a, 1);
-      g.fillRect(x + t - r / 2, y - t - r / 2, r, r);
-    }
-  }
-  g.fillStyle(0x3a2a18, 1);
-  g.fillRect(1, 14, 2, 2); // eyepiece
-  g.fillStyle(0xbfe3ff, 1);
-  g.fillRect(13, 1, 2, 2); // the lens catches the light
+  });
   g.generateTexture(key, ICON_SIZE, ICON_SIZE);
   g.destroy();
 }

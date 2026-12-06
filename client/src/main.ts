@@ -39,5 +39,9 @@ function showVersion(): void {
   document.body.appendChild(label);
 }
 
+// M4e-5c (your test 6 Dec: no pinch zoom on the iPad): iOS Safari ignores user-scalable=no and turns a two-finger pinch
+// into its own page zoom (gesture events), cancelling the touches the game wanted. The game takes the pinch itself.
+for (const name of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(name, (e) => e.preventDefault(), { passive: false });
+
 // The pixel fonts must be ready before Phaser draws any text (see scenes/text.ts).
 void loadFonts().then(start);

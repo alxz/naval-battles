@@ -62,6 +62,7 @@ export interface BoardingScreenHost {
   onYield(): void; // M4e-4: you strike in the boarding
   onClosed(): void;
   onSound(): void; // M4e-5b: sound on / off (the whole game)
+  sfx(key: 'musket' | 'steel' | 'roar' | 'cannon' | 'hit_wood', loudness: number, pan: number): void; // M4e-5c: boarding sounds
   soundOn(): boolean;
 }
 
@@ -179,6 +180,7 @@ export class BoardingScreen {
   private hoverAt: { x: number; y: number; t: number; key: TipKey | null } | null = null;
   private tip: { key: TipKey; rect: Rect; stay: number } | null = null; // stay: seconds left (Infinity while hovered)
   private pulse = 0; // M4e-5b: BOARDED! blinks red and yellow
+  private vetAtOpen = 0; // M4e-5c: your crew's veterancy (%) when the boarding began
   // What the screen knows of the fight (refreshed from the world between waves).
   private me: ShipState | null = null;
   private foe: ShipState | null = null;
@@ -263,6 +265,7 @@ export class BoardingScreen {
     this.nations = nations;
     this.me = me;
     this.foe = foe;
+    this.vetAtOpen = Math.round((me.veterancy ?? 0) * 100);
     this.readWorld(world);
     this.freshPlan();
     this.autoClock = 0;
@@ -447,6 +450,9 @@ export class BoardingScreen {
     this.end = card;
     this.demand = null;
     this.logLines.push(card.title);
+    // M4e-5c: a fought boarding won makes your crew more veteran (better snipers, harder blows).
+    const vet = Math.round((this.me?.veterancy ?? 0) * 100);
+    if (card.good && vet > this.vetAtOpen) this.logLines.push(`YOUR CREW: VETERANS ${vet}% (+${vet - this.vetAtOpen})`);
     this.dirty = true;
   }
 
@@ -1164,6 +1170,7 @@ export class BoardingScreen {
           const p = this.deckPoint(attSide, -0.6 + 0.24 * i, 1);
           this.flash(p.x, p.y - 2 * scale, 0.18, 5 * scale, false);
           this.smokeAt(p.x, p.y - 3 * scale, 3, 9 * scale, true);
+          if (i % 2 === 0) this.host.sfx('cannon', 0.35, this.panOf(p.x));
         });
       }
     }
@@ -1175,10 +1182,16 @@ export class BoardingScreen {
         const y = p.y - this.riggingH(side);
         this.flash(p.x, y, 0.16, 4 * scale, false);
         this.smokeAt(p.x + (side === 'a' ? 3 : -3) * scale, y - scale, 2, 7 * scale, false);
+        this.host.sfx('musket', 0.45, this.panOf(p.x));
       });
     }
-    // 1.0 - 2.2 s: the boarders cross on the ropes that hold.
+    // 1.0 - 2.2 s: the boarders cross on the ropes that hold (with a roar), and steel rings in the clash.
     const holding = ends.slice(this.anim.ropesCut);
+    if (holding.length > 0) {
+      this.once('roar', t >= 0.95, () => this.host.sfx('roar', 0.6, 0));
+      this.once('steel1', t >= 2.0, () => this.host.sfx('steel', 0.55, att ? 0.3 : -0.3));
+      this.once('steel2', t >= 2.6, () => this.host.sfx('steel', 0.45, att ? 0.4 : -0.4));
+    }
     if (t >= 1.0 && t < 2.2 && holding.length > 0) {
       const crossing = Math.min(28, Math.ceil(this.anim.crossed / per));
       for (let i = 0; i < crossing; i++) {
@@ -1201,6 +1214,7 @@ export class BoardingScreen {
           const p = this.deckPoint(defSide, -0.7 + 0.2 * i, 0.85);
           this.flash(p.x, p.y - 4 * scale, 0.18, 5 * scale, false);
           this.smokeAt(p.x, p.y - 5 * scale, 3, 9 * scale, false);
+          if (i % 2 === 0) this.host.sfx('musket', 0.55, this.panOf(p.x));
         });
       }
       if (grenades) {
@@ -1209,6 +1223,7 @@ export class BoardingScreen {
             const p = this.deckPoint(defSide, -0.4 + 0.4 * i, 0.6);
             this.flash(p.x, p.y - 3 * scale, 0.35, (big ? 14 : 8), true);
             this.smokeAt(p.x, p.y - 4 * scale, 4, 12 * scale, true);
+            this.host.sfx('hit_wood', 0.6, this.panOf(p.x));
           });
         }
       }
@@ -1226,6 +1241,11 @@ export class BoardingScreen {
         g.fillStyle(i < fa ? 0x7a2a20 : 0x24406f, 1).fillRect(p.x - 3 * scale, p.y - scale, 6 * scale, 2 * scale);
       }
     }
+  }
+
+  /** Where an x on the screen is for the speakers: -1 left .. 1 right. */
+  private panOf(x: number): number {
+    return Math.max(-1, Math.min(1, (x - this.width / 2) / (this.width / 2)));
   }
 
   /** Do `fn` once in this wave, when `when` first becomes true. */

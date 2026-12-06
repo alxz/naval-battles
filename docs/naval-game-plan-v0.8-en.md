@@ -893,7 +893,8 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] **Step 1 (3p, 3q):** Havana and Santiago in bays behind straits (D88), Cuba shortened, Isla de la Juventud and the Canarreos, the Caymans, open area 17.6 x 8.2 km.
 - [x] **3r-3ab:** the Pirate Haven (8th port, D86), haven rules, lighthouses, cane fields, towns inland, quay ships as sprites.
 - [x] **3ac-3ae:** port arrival radius (D90), port layout by hand (D91), breastworks (`gunWorks`), Port Royal outpost, villages (23).
-- [ ] Your browser check of 3ad / 3ae; the 4 h arena on the final map (together with M4's).
+- [ ] Your browser check of 3ad / 3ae.
+- [x] The 4 h arena on the final map (6 Dec, M4e-5c: seeds 5150 and 777, 0 warnings, Havana 30 / 35 visits).
 - **Done when:** the 4 h arena runs on the new map with 0 warnings and Havana gets visits from bots (met in 90 min runs; the 4 h run is owed).
 
 #### M4b — Eyes at Sea: perception (D41, about 2 weeks; before M4 by D54)
@@ -916,7 +917,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 #### M4 — Boarding and capture (D92-D95, D84, D100; **built 2-4 Dec**, M4-1 … M4-12)
 - [x] Surrender (M4-1), boarding rounds (M4-2), prizes (M4-3), the player boards and takes a ship (M4-4, 4b), lifeboats (M4-5), stern chasers and answers to fire (M4-6), prize shelling, salvage, Solo 6-8 bots (M4-7), log counters (M4-8), class factors and bold pirates (M4-9), strikes in a boarding only when losing, results table (M4-10), bots rescue lifeboats (M4-11), the auction (M4-12, D100).
 - [x] A crew that has lost many men surrenders more easily (D92).
-- [ ] 4 h arena (seed 5150 and one more) with 0 warnings; brigantine / frigate strike rate (now 35-100% of lost fights; target warships 10-25%).
+- [x] 4 h arena (seeds 5150 and 777, 6 Dec) with 0 warnings; brigantine / frigate strike rate 24% of lost fights with class factor 0.15 (M4e-5c).
 - **Done when:** you start in a sloop and end the session in a captured brigantine (possible since M4-4). **→ Release R2 "Skirmish"** after the 4 h arena.
 
 #### M4d — A comfortable phone (D98; **in progress**, M4d-1 … M4d-8)
@@ -937,7 +938,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4e-5a (6 Dec, `M4e 5a`): text on the boarding screen always inside its box, 21 coloured pictograms with a choice (icons and words / icons / words, button `I+A`), steady text (bar height, whole-pixel snap), boarding sounds, richer WAVE log lines (`dev-log-m4e-5a.md`). M4e-5b: animation, veterancy, phone pass, 4 h arena.
 - [x] M4e-4: the defender's screen (5 Dec, `M4e 4`): lines, cutters, items, HOLD!, their demand (PAY / REFUSE), OFFER a ransom, STRIKE with confirmation; the defeat banner waits for CONTINUE.
 - [x] M4e-5b (6 Dec, `M4e 5b`): your test of 5a: the old ship goes to port as your prize (or is scuttled with too few men), your prizes green on the chart, time slows at 450 m; the boarding screen: big ships 1.5 x wider, flags apart, crews by nation, officers in black and gold, nets, debris, flashes, grenades, smoke drifting with the wind, BOARDED! red and yellow, sound button, log after the fight, a tip on every control (`dev-log-m4e-5b.md`; your game read as a log and ideas: `world-ideas-solo-test-2026-12-06-en.md`, parked).
-- [ ] M4e-5c: phone pass (binoculars at the right edge, pinch zoom, cannon pictures on the fire buttons, no gun panel, the gear in the top panel, portrait splash and turn card), veterancy, new sounds, text fit of the other windows, 4 h arena (closes M3c and M4).
+- [x] M4e-5c (6 Dec, `M4e 5c`): phone pass (binoculars at the right edge, pinch zoom like the wheel, cannon pictures on the fire buttons, no gun panel, the gear in the top panel, portrait splash and turn card), veterancy (born by gunnery, +0.05 a fought boarding won, power and aim), boarding sounds (musket, steel, roar), pause table fits, warship strike factor 0.15, two 4 h arenas with 0 warnings (`dev-log-m4e-5c.md`). **M4e done; M3c and M4 closed; R2 reached.**
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)

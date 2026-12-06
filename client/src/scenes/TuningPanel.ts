@@ -261,6 +261,22 @@ export class TuningPanel {
     return this.dialog.isOpen();
   }
 
+  /** M4e-5c: on a touch screen the gear is a button of the top panel; the panel's own closed title (the page gear) hides. */
+  useGearButton(): void {
+    this.gearButton = true;
+    this.gearFit?.();
+    this.fitGear();
+  }
+
+  /** M4e-5c: the gear button was tapped: open the panel (after the code of the day when locked, D105). */
+  openFromButton(): void {
+    if (TEST_BUILD) return;
+    if (devUnlocked()) this.gui.open();
+    else this.dialog.show(() => this.gui.open());
+  }
+
+  private gearButton = false;
+
   placeGear(topCss: number, rightCss: number): void {
     this.gearPos = { topCss, rightCss };
     this.gearFit?.();
@@ -268,6 +284,7 @@ export class TuningPanel {
 
   private fitGear(): void {
     const style = this.gui.domElement.style;
+    style.setProperty('visibility', this.gearButton && this.gui._closed ? 'hidden' : 'visible');
     if (this.gui._closed && this.gearPos) {
       style.setProperty('top', `${Math.round(this.gearPos.topCss)}px`);
       style.setProperty('right', `${Math.round(this.gearPos.rightCss)}px`);

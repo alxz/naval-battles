@@ -5,7 +5,7 @@ import { assetUrl } from '../assets';
 /** The same sound is not started again within this many milliseconds. */
 const SAME_SOUND_GAP_MS = 30;
 
-export const SOUND_KEYS = ['cannon', 'splash', 'hit_wood', 'hit_canvas', 'sink', 'bell'] as const;
+export const SOUND_KEYS = ['cannon', 'splash', 'hit_wood', 'hit_canvas', 'sink', 'bell', 'musket', 'steel', 'roar'] as const; // M4e-5c: musket, steel, roar for the boarding screen
 export type SoundKey = (typeof SOUND_KEYS)[number];
 
 /** Half the loudness at this distance from the listener (metres). */
@@ -40,6 +40,11 @@ export class Sounds {
    * @param detuneCents   random pitch spread, +- cents (100 cents = one semitone)
    */
   private readonly lastPlayed = new Map<SoundKey, number>();
+
+  /** M4e-5c: a sound of a full screen (the boarding screen): no place in the sea, `pan` -1 (left) .. 1 (right). */
+  playUi(key: SoundKey, loudness: number, pan = 0, detuneCents = 120): void {
+    this.play(key, pan * 100, 0, { x: 0, y: 0 }, 100, loudness * (1 + Math.abs(pan) / 2.2), detuneCents);
+  }
 
   play(key: SoundKey, x: number, y: number, listener: { x: number; y: number }, halfWidthM: number, loudness: number, detuneCents = 100): void {
     if (!this.enabled || !this.scene.cache.audio.exists(key)) return;

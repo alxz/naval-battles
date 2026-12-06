@@ -28,6 +28,21 @@ export function styleFactor(mine: WaveStyle, other: WaveStyle, p: WaveParams = W
   return styleBeats(mine, other) ? p.styleWin : styleBeats(other, mine) ? p.styleLose : 1;
 }
 
+/**
+ * M4e-5c (plan D102 step 6): a crew that wins a contested boarding (it takes the ship, or throws the boarders back) grows
+ * more veteran: + vetWin, at most 1. Veterancy aims the snipers (snipeChance) and adds to the line power (linePower).
+ */
+export function gainVeterancy(ship: { veterancy?: number }, p: WaveParams = WAVE): number {
+  ship.veterancy = Math.round(Math.min(1, (ship.veterancy ?? 0) + p.vetWin) * 100) / 100;
+  return ship.veterancy;
+}
+
+/** M4e-5c: a bot is born with some veterancy, by its gunners' skill (a good gun crew has seen fights): 0 .. vetBotMax (traders vetTraderMax). */
+export function birthVeterancy(battleSkill: number, gunneryMin: number, gunneryMax: number, trader: boolean, p: WaveParams = WAVE): number {
+  const k = clamp((battleSkill - gunneryMin) / Math.max(1, gunneryMax - gunneryMin), 0, 1);
+  return Math.round(k * (trader ? p.vetTraderMax : p.vetBotMax) * 100) / 100;
+}
+
 /** Chance that one sniper shot hits: base + slope x veterancy, at most snipeMax; rum spoils the aim. */
 export function snipeChance(veterancy: number, rum: boolean, p: WaveParams = WAVE): number {
   const h = Math.min(p.snipeMax, p.snipeBase + p.snipeVet * clamp(veterancy, 0, 1));
@@ -42,8 +57,8 @@ export function cutChance(cuttersPerRope: number, holderShare: number, p: WavePa
 }
 
 /** Power of a fighting line: men x skill x morale x items x style (the roll is applied by the caller). */
-export function linePower(men: number, battleSkill: number, morale: number, itemFactor: number, style: number, p: WaveParams = WAVE, b: BoardingParams = BOARDING): number {
-  return men * (1 + b.battleBonus * battleSkill) * (p.moraleFloor + p.moraleSlope * clamp(morale, 0, 1)) * itemFactor * style;
+export function linePower(men: number, battleSkill: number, morale: number, itemFactor: number, style: number, p: WaveParams = WAVE, b: BoardingParams = BOARDING, veterancy = 0): number {
+  return men * (1 + b.battleBonus * battleSkill) * (p.moraleFloor + p.moraleSlope * clamp(morale, 0, 1)) * itemFactor * style * (1 + p.vetPower * clamp(veterancy, 0, 1));
 }
 
 /** The most men a side may commit to a wave (the rest stay aboard). */
@@ -178,8 +193,8 @@ export function resolveWave(w: WaveInput, roll: () => number, p: WaveParams = WA
   let lossLine1 = 0;
   if (ropesLeft > 0 && mA > 0) {
     for (let i = 0; i < p.exchanges && mA > 0 && mD > 0; i++) {
-      const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b) * rollA * netK;
-      const powD = linePower(mD, w.dSkill, w.dMorale, itemsD, sD, p, b) * rollD;
+      const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b, w.aVeteran) * rollA * netK;
+      const powD = linePower(mD, w.dSkill, w.dMorale, itemsD, sD, p, b, w.dVeteran) * rollD;
       const dA = Math.min(mA, b.lossPerPower * powD * lossK(w.a.armour));
       const dD = Math.min(mD, b.lossPerPower * powA * lossK(w.d.armour));
       mA -= dA;
@@ -198,8 +213,8 @@ export function resolveWave(w: WaveInput, roll: () => number, p: WaveParams = WA
     deckMen = mD + w.d.line2 + w.dReserve * p.deckReserve + w.d.snipers + cutters;
     const startDeck = deckMen;
     for (let i = 0; i < p.deckExchanges && mA > 0 && deckMen > 0; i++) {
-      const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b) * rollA * netK;
-      const powD = linePower(deckMen, w.dSkill, w.dMorale, itemsD, sD, p, b) * rollD;
+      const powA = linePower(mA, w.aSkill, w.aMorale, itemsA, sA, p, b, w.aVeteran) * rollA * netK;
+      const powD = linePower(deckMen, w.dSkill, w.dMorale, itemsD, sD, p, b, w.dVeteran) * rollD;
       const dA = Math.min(mA, b.lossPerPower * powD * lossK(w.a.armour));
       const dD = Math.min(deckMen, b.lossPerPower * powA * lossK(w.d.armour));
       mA -= dA;

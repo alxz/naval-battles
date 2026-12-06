@@ -9,6 +9,7 @@
 // knowledge: a bot still knows only what it sees.
 
 import { BOTS, SHIP_CLASSES, SKILLS } from './data';
+import { birthVeterancy } from './boarding2';
 import { courageOf } from './morale';
 import { nextRandom } from './random';
 import type { BotState, ShipState, SkillParams } from './types';
@@ -22,6 +23,8 @@ function middling(rng: { rngState: number }, lo: number, hi: number): number {
 export function rollSkills(ship: ShipState, bot: BotState, rng: { rngState: number }, s: SkillParams = SKILLS): void {
   ship.seamanship = Math.round(middling(rng, s.seamanshipMin, s.seamanshipMax) * 100) / 100;
   ship.battleSkill = Math.round(middling(rng, s.gunneryMin, s.gunneryMax));
+  // M4e-5c: boarding veterancy by the gunners' skill (no new random draw, so a seed plays as before).
+  ship.veterancy = birthVeterancy(ship.battleSkill, s.gunneryMin, s.gunneryMax, SHIP_CLASSES[ship.shipClass]?.trader === true);
   bot.personality.loner = nextRandom(rng) < s.lonerShare;
   bot.personality.courage = undefined;
   courageOf(bot, SHIP_CLASSES[ship.shipClass], rng, BOTS);
@@ -53,5 +56,6 @@ export function skillsText(ship: ShipState | undefined, bot: BotState | undefine
   if (!ship || ship.seamanship === undefined) return '';
   const courage = bot?.personality.courage;
   const kind = bot?.personality.loner === undefined ? '' : bot.personality.loner ? ' loner' : ' pack';
-  return `sea ${ship.seamanship.toFixed(2)} gun ${ship.battleSkill}${courage === undefined ? '' : ` heart ${courage.toFixed(2)}`}${kind}`;
+  const vet = ship.veterancy ? ` vet ${ship.veterancy.toFixed(2)}` : ''; // M4e-5c
+  return `sea ${ship.seamanship.toFixed(2)} gun ${ship.battleSkill}${courage === undefined ? '' : ` heart ${courage.toFixed(2)}`}${kind}${vet}`;
 }

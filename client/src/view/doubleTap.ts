@@ -35,6 +35,11 @@ export class DoubleTap {
     this.last = { t, x, y };
     return false;
   }
+
+  /** M4e-5c: forget the last tap (a pinch started). */
+  reset(): void {
+    this.last = null;
+  }
 }
 
 /** The id of the nearest ship centre within `radiusPx` of the tap, or null. */

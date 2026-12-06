@@ -155,3 +155,23 @@ describe('M4e-2 a wave', () => {
     expect(x).toEqual(y);
   });
 });
+
+import { birthVeterancy, gainVeterancy, linePower as linePowerVet } from './boarding2';
+describe('M4e-5c veterancy', () => {
+  it('a won boarding adds vetWin, never above 1, in hundredths', () => {
+    const ship: { veterancy?: number } = {};
+    expect(gainVeterancy(ship)).toBe(WAVE.vetWin);
+    ship.veterancy = 0.99;
+    expect(gainVeterancy(ship)).toBe(1);
+  });
+  it('a bot is born with veterancy by its gunnery: the best gunners up to vetBotMax, traders less', () => {
+    expect(birthVeterancy(1, 1, 8, false)).toBe(0);
+    expect(birthVeterancy(8, 1, 8, false)).toBe(WAVE.vetBotMax);
+    expect(birthVeterancy(8, 1, 8, true)).toBe(WAVE.vetTraderMax);
+  });
+  it('veterans fight harder: line power x (1 + vetPower x veterancy)', () => {
+    const raw = linePowerVet(20, 4, 0.75, 1, 1);
+    expect(linePowerVet(20, 4, 0.75, 1, 1, WAVE, undefined, 1)).toBeCloseTo(raw * (1 + WAVE.vetPower), 6);
+    expect(linePowerVet(20, 4, 0.75, 1, 1, WAVE, undefined, 0)).toBeCloseTo(raw, 6);
+  });
+});

@@ -51,6 +51,9 @@ export class TurnDevice {
     const end = { x: cx + 40 * Math.cos(Phaser.Math.DegToRad(300)), y: cy + 40 * Math.sin(Phaser.Math.DegToRad(300)) };
     g.fillStyle(0xffe066, 1);
     g.fillTriangle(end.x + 6, end.y + 1, end.x - 4, end.y - 5, end.x - 1, end.y + 7);
+    // M4e-5c: a narrow upright phone gets the words on three lines, so none is cut at the edges.
+    const words = width < 150 ? 'TURN YOUR\nDEVICE\nSIDEWAYS' : 'TURN YOUR DEVICE\nSIDEWAYS';
+    if (this.text.text !== words) this.text.setText(words);
     this.text.setPosition(cx, cy + 50);
   }
 }

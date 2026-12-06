@@ -81,10 +81,15 @@ export class PauseMenu {
     const h = this.height;
     const bh = 20;
     const gap = 8;
+    // M4e-5c (text fit): a low screen with many ships: the lines close up (spacing 4 > 0), then the title moves up.
+    const chrome = 40 + 12 + bh + 12;
+    if (this.body.lineSpacing !== 4) this.body.setLineSpacing(4);
+    if (Math.round(this.body.height) + chrome > h - 8) this.body.setLineSpacing(0);
+    const tight = Math.round(this.body.height) + chrome > h - 8;
     const bws = this.buttons.map((b) => Math.round(b.text.width) + 16);
     const rowW = bws.reduce((a, b) => a + b, 0) + gap * (bws.length - 1);
     const panelW = Math.min(w - 8, Math.max(rowW, Math.round(this.body.width)) + 24);
-    const panelH = Math.min(h - 8, 40 + Math.round(this.body.height) + 12 + bh + 12);
+    const panelH = Math.min(h - 8, (tight ? 30 : 40) + Math.round(this.body.height) + (tight ? 6 : 12) + bh + (tight ? 6 : 12));
     const px = Math.round(w / 2 - panelW / 2);
     const py = Math.round(h / 2 - panelH / 2);
     this.panelRect = { x: px, y: py, w: panelW, h: panelH };
@@ -98,11 +103,11 @@ export class PauseMenu {
     this.blocker.setPosition(0, 0).setSize(w, h);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, w, h);
-    this.title.setPosition(Math.round(w / 2), py + 12).setVisible(true);
-    this.body.setPosition(px + 12, py + 40).setVisible(true);
+    this.title.setPosition(Math.round(w / 2), py + (tight ? 6 : 12)).setVisible(true);
+    this.body.setPosition(px + 12, py + (tight ? 30 : 40)).setVisible(true);
     // The buttons in a row along the bottom of the window.
     let x = Math.round(w / 2 - rowW / 2);
-    const y = py + panelH - bh - 12;
+    const y = py + panelH - bh - (tight ? 6 : 12);
     this.buttons.forEach((b, i) => {
       const bw = bws[i] ?? 80;
       g.fillStyle(i === 0 ? 0xffe066 : i === 1 ? 0xcfe6f7 : 0xff9d8a, 1);

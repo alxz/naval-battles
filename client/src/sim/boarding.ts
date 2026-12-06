@@ -20,7 +20,7 @@ import { applyPrizeChoice, prizeChoiceFor } from './prize';
 import { protectedByPort } from './law';
 import { nextRandom } from './random';
 import { checkSurrender } from './surrender';
-import { fitAttack, fitDefence, itemsUsed, resolveWave } from './boarding2';
+import { fitAttack, fitDefence, gainVeterancy, itemsUsed, resolveWave } from './boarding2';
 import { botAcceptsOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
 import type { AttackPlan, Boarding, BoardingParams, DefencePlan, ShipState, World } from './types';
 
@@ -125,6 +125,7 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   beaten.crew = crewOf(beaten) - joined;
   delete beaten.struck;
   const retaken = beaten.prizeOf !== undefined;
+  if (rounds > 0) gainVeterancy(winner); // M4e-5c: a fought boarding won (a struck ship taken without a fight teaches nothing)
   world.events.push({ type: 'captured', shipId: beaten.id, byShipId: winner.id, retaken, rounds, lostAttackers: Math.round(lostAttackers), lostDefenders: Math.round(lostDefenders), gold, cargoT: Math.round(tons), joined });
   if (world.playerId !== undefined && winner.id === world.playerId) {
     // M4-4: the player decides (window: take / prize / sink / release). Until then the prize lies still under a white flag.
@@ -270,6 +271,7 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
   if (weak || b.round >= WAVE.maxWaves) {
     endBoarding(world, b);
     att.boardCooldown = p.cooldownSeconds;
+    gainVeterancy(def); // M4e-5c: the defenders threw the boarders back
     world.events.push({ type: 'repelled', shipId: att.id, targetId: def.id, rounds: b.round, lostAttackers: Math.round(b.lostA), lostDefenders: Math.round(b.lostD) });
   }
 }

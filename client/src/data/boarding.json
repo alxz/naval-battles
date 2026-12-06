@@ -18,8 +18,8 @@
     "rehoistRangeM": 500,
     "classFactor": {
       "caravel": 0.35,
-      "brigantine": 0.7,
-      "frigate": 0.7
+      "brigantine": 0.15,
+      "frigate": 0.15
     }
   },
   "boarding": {
@@ -98,6 +98,10 @@
     "snipeBase": 0.12,
     "snipeVet": 0.28,
     "snipeMax": 0.4,
+    "vetWin": 0.05,
+    "vetPower": 0.2,
+    "vetBotMax": 0.4,
+    "vetTraderMax": 0.15,
     "rumAim": 0.8,
     "rumPower": 1.1,
     "officerChance": 0.05,

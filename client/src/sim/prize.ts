@@ -87,7 +87,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   const men = plan.menOver;
   if (men < 1) return false;
   const left = crewOf(captor) - men; // the men who stay on the old ship (the prize crew, and any the new ship cannot hold)
-  const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0 };
+  const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0, veterancy: captor.veterancy };
   const oldBody: ShipState = { ...captor };
   const newBody: ShipState = { ...prize };
   world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice: 'take', prizeCrew: plan.prizeCrew });
@@ -102,6 +102,8 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   if (mine.nation !== undefined) captor.nation = mine.nation;
   else delete captor.nation;
   if (mine.seamanship !== undefined) captor.seamanship = mine.seamanship;
+  if (mine.veterancy !== undefined) captor.veterancy = mine.veterancy; // M4e-5c: the veterans are your men, they go over with you
+  else delete captor.veterancy;
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'abandoned'] as const) delete captor[key];
   const prizeId = prize.id;
   setBody(prize, oldBody);

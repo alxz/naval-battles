@@ -1,7 +1,7 @@
 // M4-6 (your note 3 Dec): pinch to zoom on a phone or an iPad. Pure: the scene feeds the distance between two fingers.
 
 /** Fingers this much further apart (x1.3) zoom in one step, this much closer (/1.3) zoom out one step. */
-export const PINCH_RATIO = 1.3;
+export const PINCH_RATIO = 1.2; // M4e-5c: a little easier (was 1.3)
 
 export class PinchTracker {
   private base = 0;

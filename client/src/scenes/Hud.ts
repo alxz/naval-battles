@@ -253,9 +253,9 @@ export class Hud {
     this.sideText.port.setPosition(gn.x + 20, gn.y + gn.h / 2).setVisible(!this.touch);
     this.sideText.starboard.setPosition(gn.x + gn.w - 20, gn.y + gn.h / 2).setVisible(!this.touch);
     if (this.touch) {
-      // Two short lines, right-aligned to the edge of the button column.
-      this.elevation.setOrigin(1, 0).setPosition(gn.x + gn.w - 3, gn.y + 4);
-      this.range.setOrigin(1, 0).setPosition(gn.x + gn.w - 3, gn.y + 15);
+      // M4e-5c (your test 6 Dec): no angle and range panel on a touch screen: the gun strip shows the range.
+      this.elevation.setVisible(false);
+      this.range.setVisible(false);
     } else {
       this.elevation.setPosition(gn.x + 80, gn.y + 11);
       this.range.setPosition(gn.x + 80, gn.y + 27);
@@ -311,7 +311,7 @@ export class Hud {
     for (const t of [this.elevation, this.range, this.sideText.port, this.sideText.starboard, ...this.keyHints, ...this.gunIcons]) t.setAlpha(this.fade.guns);
 
     // --- Plates ---
-    const panels: PanelName[] = target ? ['ship', 'guns', 'target'] : ['ship', 'guns'];
+    const panels: PanelName[] = (target ? ['ship', 'guns', 'target'] : ['ship', 'guns']).filter((n) => !(this.touch && n === 'guns')) as PanelName[];
     this.plates = panels.map((n) => l[n]);
     for (const name of panels) {
       const r = l[name];

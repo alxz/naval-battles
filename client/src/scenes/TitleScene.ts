@@ -8,6 +8,8 @@ import type { Rect, TitleLayout } from '../view/titleLayout';
 import { VERSION } from '../view/version';
 import { CodeBox } from './CodeBox';
 import { ScreenFit } from './ScreenFit';
+import { TurnDevice } from './TurnDevice';
+import { isPortraitTouch } from '../view/pixelLayout';
 import { paint, textStyle } from './text';
 
 /**
@@ -73,6 +75,8 @@ export class TitleScene extends Phaser.Scene {
   private codeNote!: Phaser.GameObjects.Text;
   private codeBox!: CodeBox;
   private touch = false;
+  private turn!: TurnDevice; // M4e-5c (your test 6 Dec): the splash also asks to turn an upright phone, over everything
+  private turnKey = '';
   private howTouch = false;
   private wrong = 0; // seconds a WRONG CODE note stays
   private width = 640;
@@ -107,6 +111,7 @@ export class TitleScene extends Phaser.Scene {
     this.codeHead = text('big', GOLD).setOrigin(0.5, 0).setText('ARENA CODE');
     this.codeNote = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.codeBox = new CodeBox();
+    this.turn = new TurnDevice(this);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y));
     const kb = this.input.keyboard;
@@ -176,7 +181,9 @@ export class TitleScene extends Phaser.Scene {
       const line = l.titleLines[i % 2];
       const t = this.titleTexts[i]!;
       if (line === undefined) {
-        t.setVisible(false);
+        // M4e-5c (your test 6 Dec): turned from upright to sideways, the second title line of the narrow screen stayed:
+        // an unused line is emptied, so redraw() keeps it hidden.
+        paint(t, '').setVisible(false);
         continue;
       }
       t.setStyle(textStyle(kind, i < 2 ? '#2a1008' : GOLD));
@@ -254,6 +261,7 @@ export class TitleScene extends Phaser.Scene {
   // ---------------------------------------------------------------- input
 
   private tap(x: number, y: number): void {
+    if (this.turn.isShown()) return; // upright: nothing to press until the phone lies sideways
     const l = this.lay;
     if (this.state === 'tap') {
       this.setState('menu');
@@ -358,6 +366,12 @@ export class TitleScene extends Phaser.Scene {
       });
     }
     this.tapText.setAlpha(Math.sin(t * 4) > -0.3 ? 1 : 0.25);
+    const upright = isPortraitTouch(window.innerWidth, window.innerHeight, this.touch);
+    const key = `${upright}|${this.width}|${this.height}`;
+    if (key !== this.turnKey) {
+      this.turnKey = key;
+      this.turn.update(upright, this.width, this.height);
+    }
     if (this.wrong > 0) {
       this.wrong -= delta / 1000;
       if (this.wrong <= 0 && this.state === 'code') this.codeNote.setText("ASK AZAP FOR TODAY'S CODE").setColor('#cfe6f7');

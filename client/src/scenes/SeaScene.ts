@@ -333,6 +333,7 @@ export class SeaScene extends Phaser.Scene {
         (anchor) => this.ammoMenu?.open(anchor),
         () => this.onPauseKey(),
         () => this.cycleSoloSpeed(),
+        () => this.panel.openFromButton(), // M4e-5c: the gear in the top panel
       );
     }
     this.sounds = new Sounds(this);
@@ -371,9 +372,16 @@ export class SeaScene extends Phaser.Scene {
       const h = this.scale.height;
       if (this.chart.isOpen() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
-      if (step !== 0) {
+      if (step === 0) return;
+      this.doubleTap.reset();
+      // M4e-5c (your test 6 Dec): the pinch works like the mouse wheel: step by step, and spreading out past the widest
+      // zoom opens the spyglass (fingers together again put it away).
+      const action = wheelAction(-step, this.spyglassLeft > 0, this.panel.values.zoom <= (viewJson.manualZoomSteps[0] ?? 1) + 1e-6);
+      if (action === 'spyglassOn') this.spyglassLeft = viewJson.spyglassSeconds;
+      else if (action === 'spyglassOff') this.spyglassLeft = 0;
+      else if (action !== null) {
         this.panel.setAutoZoom(false);
-        this.stepManualZoom(step);
+        this.stepManualZoom(action === 'zoomIn' ? 1 : -1);
       }
     });
     this.input.on('pointerup', () => this.pinch.end());
@@ -381,6 +389,7 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen()) return;
       if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
+      if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
       if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
     });
     this.roster = new Roster(this, isTouch);
@@ -468,6 +477,7 @@ export class SeaScene extends Phaser.Scene {
       },
       onClosed: () => undefined,
       onSound: () => this.panel.toggleSound(),
+      sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan),
       soundOn: () => this.panel.values.sound,
     });
     this.banner = new Banner(this, () => this.restart(), () => this.downloadLog()); // last: drawn on top of everything
@@ -556,6 +566,7 @@ export class SeaScene extends Phaser.Scene {
       },
       isTouch,
     );
+    if (this.touch) this.panel.useGearButton(); // M4e-5c: the gear is a top-panel button on touch screens
     this.screenFit.apply();
     this.restart(); // the first duel: bots at random places
     if (this.startInArena) this.enterArena(); // M4e-1: from the title screen's ARENA (after its code)

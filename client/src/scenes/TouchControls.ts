@@ -10,7 +10,12 @@ interface Button {
   box: Phaser.GameObjects.Rectangle;
   label: Phaser.GameObjects.Text | Phaser.GameObjects.Image;
   small: boolean;
+  icon?: Phaser.GameObjects.Image; // M4e-5c: a fire button's gun picture (the label then counts the reload down)
+  noFrame?: boolean; // M4e-5c: the binoculars have no frame
 }
+
+/** M4e-5c: the gun picture of each fire button; the bow chaser's is drawn a step smaller. */
+const CANNON: Partial<Record<ButtonName, string>> = { firePort: 'icon-cannon-left', fireStarboard: 'icon-cannon-right', fireBow: 'icon-cannon-fwd', fireStern: 'icon-cannon-back' };
 
 /**
  * On-screen buttons for phones and tablets (places: `touchButtonRects` in view/hudLayout.ts):
@@ -23,7 +28,7 @@ interface Button {
 /** Alpha of the words and icons on the touch buttons. */
 const LABEL_ALPHA = 0.55;
 /** The small buttons in the top panel. */
-const TOP_BUTTONS: readonly ButtonName[] = ['zoom', 'pause', 'speed'];
+const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'speed'];
 
 export class TouchControls {
   /** True while the finger is on the button. */
@@ -51,6 +56,7 @@ export class TouchControls {
     onShotMenu: (anchor: Rect) => void,
     onPause: () => void,
     onSpeed: () => void,
+    onGear: () => void = () => undefined,
   ) {
     scene.input.addPointer(2); // allow up to 3 fingers at once (rudder + sails + guns)
 
@@ -66,8 +72,13 @@ export class TouchControls {
     // M4d-8 (A1, your yes 5 Dec): a button of its own for the kind of shot, always on the screen (the fire buttons come only in a fight).
     // It shows the loaded kind ("CHN 5"); a tap opens the shot menu next to it.
     this.ammoButton = this.add(scene, 'ammo', '', undefined, () => onShotMenu(touchButtonRects(this.lastSize.w, this.lastSize.h).ammo), true);
-    // The button at the top ("zoom" in the layout) is the spyglass: tap to look far for a while.
+    // M4e-5c (your wish 6 Dec): the spyglass ("zoom" in the layout) is binoculars at the right edge above the gun strip,
+    // always on the screen, with no frame (a tap: look far for a while).
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', undefined, onZoom, true);
+    this.spyglass.noFrame = true;
+    this.spyglass.box.setStrokeStyle().setFillStyle(0xffffff, 0);
+    // M4e-5c: the tuning gear is a button of the top panel.
+    this.add(scene, 'gear', 'icon-gear', undefined, onGear, true);
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
     this.add(scene, 'pause', 'II', undefined, onPause, true);
     // M4b step 5b-2: the time speed in Solo (T on a computer); hidden in the arena, which has its own.
@@ -78,7 +89,7 @@ export class TouchControls {
   setShipButtonsVisible(on: boolean): void {
     this.shipButtonsOn = on;
     for (const b of this.buttons) {
-      if (TOP_BUTTONS.includes(b.name)) continue; // the top buttons follow the panel (slideTop)
+      if (TOP_BUTTONS.includes(b.name) || b.name === 'zoom') continue; // the top buttons follow the panel (slideTop); the binoculars stay
       b.box.setVisible(on);
       b.label.setVisible(on);
       if (on) b.box.setInteractive();
@@ -105,6 +116,10 @@ export class TouchControls {
       b.label.setPosition(x, y);
       // Icons: as big as fits in whole steps (pixel art stays sharp), at least x1.
       if (b.label instanceof Phaser.GameObjects.Image) b.label.setScale(Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE)));
+      if (b.icon) {
+        const k = Math.max(1, Math.floor((r.w * 0.85) / ICON_SIZE) - (b.name === 'fireBow' ? 1 : 0));
+        b.icon.setPosition(x, y).setScale(k);
+      }
     }
   }
 
@@ -140,9 +155,11 @@ export class TouchControls {
       const b = this.buttons.find((x) => x.name === name);
       if (!b || !(b.label instanceof Phaser.GameObjects.Text)) continue;
       const ready = left <= 0;
-      const text = ready ? letter : String(Math.ceil(left));
+      // M4e-5c: loaded = the gun picture in yellow; reloading = a faint gun with the seconds over it.
+      const text = ready ? (b.icon ? '' : letter) : String(Math.ceil(left));
       if (b.label.text !== text) b.label.setText(text);
-      paint(b.label, b.label.text, ready ? '#ffe066' : '#b8c4cc');
+      paint(b.label, b.label.text, ready ? '#ffe066' : '#e8eef2');
+      b.icon?.setTint(ready ? 0xffe066 : 0x9aa5ad).setAlpha(ready ? LABEL_ALPHA + 0.15 : 0.25);
       b.box.setStrokeStyle(1, ready ? 0xffe066 : 0xffffff, ready ? 0.9 : 0.35);
       if (!ready) b.box.setFillStyle(0x000000, 0.3);
       else if (b.box.fillColor === 0x000000) b.box.setFillStyle(0xffffff, 0.22);
@@ -170,6 +187,7 @@ export class TouchControls {
       const on = this.shipButtonsOn && this.fireShown && (b.name !== 'fireStern' || this.hasStern);
       b.box.setVisible(on).setAlpha(0.6);
       b.label.setVisible(on);
+      b.icon?.setVisible(on);
       if (on) b.box.setInteractive();
       else b.box.disableInteractive();
     }
@@ -187,7 +205,9 @@ export class TouchControls {
 
   /** The spyglass button is lit (yellow frame) while you look through it. */
   setSpyglass(on: boolean): void {
-    this.spyglass?.box.setStrokeStyle(1, on ? 0xffe066 : 0xffffff, on ? 1 : 0.6);
+    // M4e-5c: no frame: the binoculars turn yellow while you look through them.
+    const label = this.spyglass?.label;
+    if (label instanceof Phaser.GameObjects.Image) label.setTint(on ? 0xffe066 : 0xffffff).setAlpha(on ? 0.95 : LABEL_ALPHA);
   }
 
   private addFire(
@@ -199,6 +219,8 @@ export class TouchControls {
     onShotMenu: (anchor: Rect) => void,
   ): void {
     const button = this.add(scene, name, letter, undefined, undefined);
+    const key = CANNON[name];
+    if (key) button.icon = scene.add.image(0, 0, key).setScrollFactor(0).setDepth(111).setAlpha(LABEL_ALPHA);
     let timer: Phaser.Time.TimerEvent | null = null;
     const cancel = (): void => {
       timer?.remove(false);
@@ -243,6 +265,7 @@ export class TouchControls {
           .setScrollFactor(0)
           .setDepth(111);
 
+    const button: Button = { name, box, label, small };
     label.setAlpha(LABEL_ALPHA); // M3 step 7e: the labels are fainter, so they hide less of the sea
     box.on('pointerdown', () => {
       box.setFillStyle(0xffffff, 0.45);
@@ -250,14 +273,13 @@ export class TouchControls {
       onTap?.();
     });
     const release = (): void => {
-      box.setFillStyle(0xffffff, 0.22);
+      if (box.fillColor !== 0x000000) box.setFillStyle(0xffffff, button.noFrame ? 0 : 0.22);
       onHold?.(false);
     };
     box.on('pointerup', release);
     box.on('pointerout', release);
     box.on('pointerupoutside', release);
 
-    const button: Button = { name, box, label, small };
     this.buttons.push(button);
     return button;
   }

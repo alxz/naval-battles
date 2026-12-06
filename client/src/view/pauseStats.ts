@@ -35,18 +35,24 @@ export function battleVerdict(me: BattleShipRow, foes: readonly BattleShipRow[])
   return { winner: 'draw', dealt, taken };
 }
 
+const NAME_W = 14; // "brigantine 12" and a space
 const pct = (share: number): string => `${Math.round(Math.max(0, share) * 100)}%`.padStart(5);
 
-/** One line per ship: name, class, hull / sails / crew (or SUNK / GOT AWAY). */
+/**
+ * One line per ship: name, hull / sails / crew (or SUNK / GOT AWAY). M4e-5c (text fit): the bots' names already say the
+ * class ("BRIGANTINE 6"), so there is no class column any more (it cut the numbers off on a small phone); your ship shows
+ * its class in brackets.
+ */
 export function battleLines(time: string, me: BattleShipRow, foes: readonly BattleShipRow[], hitsLine: string): string[] {
   const row = (r: BattleShipRow): string => {
-    const head = `${r.name.slice(0, 11).padEnd(11)} ${r.shipClass.padEnd(10)}`;
+    const name = r.name.toLowerCase().includes(r.shipClass.toLowerCase()) ? r.name : `${r.name} (${r.shipClass})`;
+    const head = name.slice(0, NAME_W).padEnd(NAME_W);
     if (r.sunk) return `${head} SUNK`;
     if (r.gone) return `${head} GOT AWAY`;
     return `${head}${pct(r.hullShare)}${pct(r.sailShare)}${pct(r.crewShare)}`;
   };
   // A monospaced font (Press Start 2P, 8 px a letter): short lines, so it fits a phone.
-  return [`time ${time}  ${hitsLine}`, '', `${'ship'.padEnd(11)} ${'class'.padEnd(10)} hull  sail  crew`, row(me), ...foes.map(row)];
+  return [`time ${time}  ${hitsLine}`, '', `${'ship'.padEnd(NAME_W)} hull  sail  crew`, row(me), ...foes.map(row)];
 }
 
 /** The arena table: place, name, class, wins / escapes / losses, score. */

@@ -962,6 +962,10 @@ export interface WaveParams {
   snipeBase: number;
   snipeVet: number;
   snipeMax: number;
+  vetWin: number; // M4e-5c: veterancy a crew gains by winning a contested boarding (capture or repel)
+  vetPower: number; // M4e-5c: line power x (1 + vetPower x veterancy)
+  vetBotMax: number; // M4e-5c: a warship or pirate bot is born with up to this much (by its gunnery)
+  vetTraderMax: number; // M4e-5c: a trader, up to this much
   rumAim: number;
   rumPower: number;
   officerChance: number; // per sniper hit

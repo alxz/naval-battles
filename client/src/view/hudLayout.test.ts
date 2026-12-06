@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMMO_ROW_H, barColour, hudLayout, overlaps, panelCovers, touchButtonRects } from './hudLayout';
+import { AMMO_ROW_H, EDGE_GAP, barColour, hudLayout, overlaps, panelCovers, touchButtonRects } from './hudLayout';
 import type { Rect } from './hudLayout';
 
 // Logical screen sizes we use: computer, iPad, iPhone (landscape).
@@ -65,6 +65,18 @@ describe('hudLayout', () => {
         for (let j = i + 1; j < buttons.length; j++) expect(overlaps(buttons[i]!, buttons[j]!)).toBe(false);
     });
   }
+
+  it('M4e-5c: the binoculars stand at the right edge, under the minimap and above the gun strip; the gear is in the top row', () => {
+    for (const [w, h] of [[520, 240], [633, 292], [590, 410], [1180, 400]] as const) {
+      const b = touchButtonRects(w, h);
+      const l = hudLayout(w, h, true);
+      expect(b.zoom.x + b.zoom.w).toBe(w - EDGE_GAP);
+      expect(b.zoom.y).toBeGreaterThanOrEqual(l.minimap.y + l.minimap.h);
+      expect(b.zoom.y + b.zoom.h).toBeLessThanOrEqual(b.gunsUp.y);
+      expect(b.gear.y).toBe(b.pause.y);
+      expect(l.spyglass).toEqual(b.zoom);
+    }
+  });
 
   it('the gun-up button is straight above the gun-down button', () => {
     const b = touchButtonRects(590, 410);

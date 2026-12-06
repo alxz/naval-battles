@@ -34,7 +34,7 @@ describe('topPanel', () => {
     it(`${w}x${h}: the plate holds the five buttons and the tab is clear of the other panels`, () => {
       const p = panelRect(w, h);
       const b = touchButtonRects(w, h);
-      for (const r of [b.zoom, b.pause, b.speed]) {
+      for (const r of [b.gear, b.pause, b.speed]) { // M4e-5c: the gear took the spyglass's place (the binoculars are at the right edge)
         expect(r.x).toBeGreaterThanOrEqual(p.x);
         expect(r.x + r.w).toBeLessThanOrEqual(p.x + p.w);
         expect(r.y + r.h).toBeLessThanOrEqual(p.y + p.h);
