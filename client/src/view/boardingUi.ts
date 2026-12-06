@@ -1,12 +1,35 @@
 // M4-4: what the screen says about boarding: the hint (G / BOARD), the fight bar, the plunder window.
 // Pure: no Phaser (scenes/BoardingUi.ts draws it). Reads the world only.
-import { BOARDING, PRIZE, SHIP_CLASSES, WAVE } from '../sim/data';
+import { BOARDING, LIFEBOAT, PRIZE, SHIP_CLASSES, WAVE } from '../sim/data';
+import { boatGap, menTaken } from '../sim/lifeboat';
 import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
 import { crewOf } from '../sim/condition';
 import { PORTS } from '../sim/port';
 import { prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
+
+/** M4e-3: BOARD warns "FEW MEN!" below this x the repel line (boarding.repelShare of the full crew). */
+export const FEW_MEN_MARGIN = 1.4;
+/** M4e-3: a lifeboat within this hull gap (m) gets a hint (slow down / close in / no room). */
+export const BOAT_HINT_M = 80;
+
+/** M4e-3 (your test 5 Dec: "I could not pick up the boat"): what to do to take the nearest boat's men aboard. Never 'ok' (no button). */
+export function boatHint(world: World, me: ShipState | undefined): BoardHint | null {
+  if (!me || me.sunk || me.struck || boardingOf(world, me.id) || world.prizeWindow) return null;
+  let best: { gap: number; men: number; left: number; room: number } | undefined;
+  for (const boat of world.lifeboats ?? []) {
+    if (boat.fromId === me.id) continue;
+    const gap = boatGap(me, boat.x, boat.y);
+    if (gap > BOAT_HINT_M || (best && gap >= best.gap)) continue;
+    best = { gap, men: boat.men, left: Math.max(0, Math.ceil(LIFEBOAT.seconds - boat.seconds)), room: menTaken(boat.men, me) };
+  }
+  if (!best) return null;
+  const speed = Math.abs(me.speed);
+  const label =
+    best.room <= 0 ? 'LIFEBOAT: NO ROOM ABOARD' : speed > LIFEBOAT.maxSpeedMs ? `SLOW DOWN: LIFEBOAT ${best.men} MEN ${best.left} S` : `LIFEBOAT ${best.men} MEN: ALONGSIDE ${best.left} S`;
+  return { targetId: -1, gapM: best.gap, speedMps: speed, struck: false, reason: 'blocked', label };
+}
 
 /** Show the hint for an enemy this near (hull gap, metres): the player sees what to do to get alongside. */
 export const HINT_RANGE_M = 90;
@@ -47,7 +70,9 @@ export function boardHint(world: World, me: ShipState | undefined, touch: boolea
     else reason = 'blocked'; // aground, a port's safe water, someone else boarding
   }
   const name = best.ship.shipClass.toUpperCase();
-  const tag = best.ship.struck ? ' (STRUCK)' : '';
+  // M4e-3 (your test 5 Dec): a boarding with fewer men than the repel line is thrown back at once: say so on the button.
+  const few = !best.ship.struck && crewOf(me) < pm.crew * BOARDING.repelShare * FEW_MEN_MARGIN;
+  const tag = best.ship.struck ? ' (STRUCK)' : few ? ' (FEW MEN!)' : '';
   const label =
     reason === 'ok' ? `${touch ? 'BOARD' : 'G: BOARD'} ${name}${tag}` : reason === 'far' ? `CLOSE IN${tag ? ' ' + name + tag : ''}` : reason === 'fast' ? 'SLOW DOWN' : reason === 'wait' ? `WAIT ${Math.ceil(me.boardCooldown ?? 0)} S` : '';
   return { targetId: best.ship.id, gapM: best.gap, speedMps: speed, struck: !!best.ship.struck, reason, label };
@@ -183,6 +208,16 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   }
   if (e.type === 'captured' && e.byShipId === meId && !e.retaken) {
     return { title: 'BOARDING WON!', line: `YOU LOST ${e.lostAttackers} MEN, THEY LOST ${e.lostDefenders}`, good: true };
+  }
+  // M4e-3: the other two ends of a boarding v2.
+  if (e.type === 'parted' && (e.shipId === meId || e.targetId === meId)) {
+    return e.shipId === meId ? { title: 'ROPES CUT!', line: `THE SHIPS PART AFTER ${e.waves} WAVES`, good: false } : { title: 'ROPES CUT!', line: 'YOUR CUTTERS FREED THE SHIP', good: true };
+  }
+  if (e.type === 'withdrew' && (e.shipId === meId || e.targetId === meId)) {
+    return e.shipId === meId ? { title: 'CAST OFF', line: `YOU LEFT THE FIGHT AFTER ${e.waves} WAVES`, good: false } : { title: 'THEY CAST OFF!', line: 'THE BOARDERS GIVE UP', good: true };
+  }
+  if (e.type === 'ransom' && (e.shipId === meId || e.targetId === meId)) {
+    return e.shipId === meId ? { title: 'RANSOM PAID!', line: `+${e.gold} GOLD, THE SHIPS PART`, good: true } : { title: 'RANSOM PAID', line: `-${e.gold} GOLD, THE SHIPS PART`, good: false };
   }
   if (e.type === 'boarding' && e.targetId === meId && !e.struck) {
     return { title: 'BOARDED!', line: `${e.attackers} MEN AGAINST YOUR ${e.defenders}`, good: false };

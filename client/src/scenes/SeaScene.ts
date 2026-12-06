@@ -19,7 +19,7 @@ import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
 import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
-import { boardHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
+import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { purseLine } from '../view/purse';
 import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
@@ -87,6 +87,9 @@ import { Islands, loadIslandPictures } from './Islands';
 import { LandingMarkers } from './LandingMarkers';
 import { Auction } from './Auction';
 import { LifeboatView } from './LifeboatView';
+import { BoardingScreen } from './BoardingScreen';
+import { shownNation } from '../sim/nation';
+import { boardingOf } from '../sim/boarding';
 import { RangeRings } from './RangeRings';
 import { ScreenFit } from './ScreenFit';
 import { loadShipSheets, makeShipTextures, showShip, showSails } from './ShipArt';
@@ -203,6 +206,7 @@ export class SeaScene extends Phaser.Scene {
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
+  private boardScreen!: BoardingScreen; // M4e-3: the full boarding screen when you grapple (Solo)
   private pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
   private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
   private decisionPending = false; // a window choice waits for one simulation step
@@ -375,7 +379,7 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.pinch.end());
     // M4d-6 (your idea 4 Dec): a double tap / double click on an enemy ship fires the side that points at it, at the right elevation.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown()) return;
+      if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen()) return;
       if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
       if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
     });
@@ -440,6 +444,22 @@ export class SeaScene extends Phaser.Scene {
         this.choiceNote = null;
       },
     );
+    // M4e-3 (D102): your grapple opens the boarding screen; each wave is one step of the sea with your plan.
+    this.boardScreen = new BoardingScreen(this, {
+      onPlan: (plan) => {
+        this.sim.queueCommand({ type: 'boardPlan', shipId: PLAYER_ID, plan });
+        this.decisionPending = true;
+      },
+      onParley: (share) => {
+        this.sim.queueCommand({ type: 'boardParley', shipId: PLAYER_ID, share });
+        this.decisionPending = true;
+      },
+      onLeave: () => {
+        this.sim.queueCommand({ type: 'boardLeave', shipId: PLAYER_ID });
+        this.decisionPending = true;
+      },
+      onClosed: () => undefined,
+    });
     this.banner = new Banner(this, () => this.restart(), () => this.downloadLog()); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
     this.arenaResults = new ArenaResults(
@@ -556,7 +576,11 @@ export class SeaScene extends Phaser.Scene {
     const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
     this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, PLAYER_ID, viewJson.soloSlowRangeM) || soloSunk);
     this.touch?.setSpeed(this.soloSpeed, this.soloRun < this.soloSpeed);
-    const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null);
+    // M4e-3: in Solo your own grapple is planned on the boarding screen (your defence stays AUTO until M4e-4).
+    this.sim.world.boardingManual = !this.arena;
+    this.sim.world.boardingAutoDefence = true;
+    if (!this.arena) this.openBoardingScreen();
+    const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
@@ -682,6 +706,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'gunFired' && e.shipId !== PLAYER_ID) this.enemyBalls++;
       if (e.type === 'hit' && e.byShipId !== PLAYER_ID && e.shipId === PLAYER_ID && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === PLAYER_ID) this.sunkBy = e.byShipId;
+      this.boardScreen.onEvent(e, PLAYER_ID);
       const toast = boardingToast(e, PLAYER_ID);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
@@ -731,6 +756,8 @@ export class SeaScene extends Phaser.Scene {
     this.auction.update(this.sim.world, s, seconds);
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
+    this.boardScreen.update(this.sim.world, seconds);
+    this.panel.setShown(!this.boardScreen.isOpen());
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -946,7 +973,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null), boardingBar(world, PLAYER_ID), this.choiceNote ? null : plunderWindow(world, this.lastPlunder), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, PLAYER_ID), this.choiceNote ? null : plunderWindow(world, this.lastPlunder), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -1012,6 +1039,7 @@ export class SeaScene extends Phaser.Scene {
     this.arenaHud.layout(layout.width, layout.height);
     this.banner.layout(layout.width, layout.height);
     this.boardingUi.layout(layout.width, layout.height);
+    this.boardScreen.layout(layout.width, layout.height);
     this.arenaResults.layout(layout.width, layout.height);
     this.pauseMenu.layout(layout.width, layout.height);
     const buttons = hudLayout(layout.width, layout.height, this.touch !== null).sound;
@@ -1021,8 +1049,33 @@ export class SeaScene extends Phaser.Scene {
     this.minimap.layout(layout.width, layout.height);
   }
 
+  /** M4e-3: open the boarding screen when your own grapple holds (a struck ship is taken at once and opens nothing). */
+  private openBoardingScreen(): void {
+    if (this.boardScreen.isOpen()) return;
+    const world = this.sim.world;
+    const b = boardingOf(world, PLAYER_ID);
+    if (!b || b.attackerId !== PLAYER_ID) return;
+    const me = this.ship(PLAYER_ID);
+    const foe = this.ship(b.defenderId);
+    if (!me || !foe) return;
+    const trader = (s: ShipState): boolean => (SHIP_CLASSES[s.shipClass]?.trader ?? false) === true;
+    const tint = (s: ShipState): number => sailTint(this.arenaSeed, s.id, trader(s), false);
+    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: 'pirates', d: shownNation(foe, 0, 0) ?? 'pirates' });
+  }
+
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */
   private readInput(seconds: number): void {
+    // M4e-3: the boarding screen takes Enter / Space (ATTACK!), 1-3 (presets), 4 (AUTO); the ship takes no order meanwhile.
+    if (this.boardScreen.isOpen()) {
+      const KD = Phaser.Input.Keyboard;
+      if ((this.enterKey && KD.JustDown(this.enterKey)) || KD.JustDown(this.keys.SPACE)) this.boardScreen.key('attack');
+      this.choiceKeys.forEach((k, i) => {
+        if (!KD.JustDown(k)) return;
+        this.boardScreen.key(i === 3 ? 'auto' : (i as 0 | 1 | 2));
+      });
+      [this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
+      return;
+    }
     // M4-4: the plunder window: keys 1..4 decide; the ship takes no other order meanwhile (the sea waits).
     if (this.choiceNote) {
       // The detail message: Enter, Space or G (or a tap on OK) closes it.

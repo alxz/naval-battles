@@ -250,6 +250,12 @@ export class TuningPanel {
    * Phone, panel closed (M3 step 7e): the gear is see-through and sits near the right edge, a little under the
    * top of the minimap (topCss / rightCss in CSS pixels); opened, the panel goes back to the corner.
    */
+  /** M4e-3: hide the gear (and the panel) while a full screen such as the boarding screen is up. */
+  setShown(on: boolean): void {
+    const want = on && !TEST_BUILD ? '' : 'none';
+    if (this.gui.domElement.style.display !== want) this.gui.domElement.style.display = want;
+  }
+
   /** The code dialog is open (Solo stands still meanwhile). */
   askingCode(): boolean {
     return this.dialog.isOpen();

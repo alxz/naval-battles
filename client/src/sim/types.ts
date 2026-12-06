@@ -110,6 +110,7 @@ export type SimEvent =
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
   | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
+  | { type: 'lifeboatLost'; shipId: number; men: number } // M4e-3: nobody took the boat in time
   | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number } // how it sailed the moment before it sank (for the log)
   // Two ships ran into each other at (x, y); how many hull points each lost.
   | { type: 'collision'; shipA: number; shipB: number; damageA: number; damageB: number; x: number; y: number }
@@ -124,8 +125,9 @@ export type SimEvent =
   | { type: 'boarding'; shipId: number; targetId: number; attackers: number; defenders: number; struck: boolean }
   | { type: 'repelled'; shipId: number; targetId: number; rounds: number; lostAttackers: number; lostDefenders: number }
   // M4e-2 (D102): one wave fought; the ropes were cut and the ships parted; the defender paid a ransom.
-  | { type: 'boardWave'; shipId: number; targetId: number; wave: number; lostAttackers: number; lostDefenders: number; ropesCut: number; ropesLeft: number }
+  | { type: 'boardWave'; shipId: number; targetId: number; wave: number; lostAttackers: number; lostDefenders: number; ropesCut: number; ropesLeft: number; report?: WaveReport }
   | { type: 'parted'; shipId: number; targetId: number; waves: number }
+  | { type: 'withdrew'; shipId: number; targetId: number; waves: number } // M4e-3: the attacker left by his own choice
   | { type: 'ransom'; shipId: number; targetId: number; gold: number; waves: number }
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
@@ -325,6 +327,7 @@ export interface World {
   bots: BotState[]; // ships steered by the computer (sim/bot.ts)
   boardings?: Boarding[]; // M4-2 (D93): ships locked together in a boarding
   boardingManual?: boolean; // M4e-2: the player's side of a boarding waits for his plan (false / absent: AUTO)
+  boardingAutoDefence?: boolean; // M4e-3: with boardingManual, the player's defence stays AUTO (his own defence screen comes in M4e-4)
   /** M4-4: the player's ship (set by `setPlayer`). Its captures open a plunder window instead of the bot rule. Absent = no player (arena, bot tests). */
   playerId?: number;
   /** M4-4: the player took a ship and has not decided yet: the prize waits struck (the screen pauses and asks: take / prize / sink / release). */
@@ -655,6 +658,7 @@ export type Command =
   | { type: 'boardPlan'; shipId: number; plan: AttackPlan | DefencePlan } // M4e-2 (D102): the plan of the next wave (the attacker's or the defender's by the ship)
   | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)
   | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
+  | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
@@ -927,7 +931,8 @@ export interface LifeboatParams {
   share: number; // part of the crew that gets away
   minMen: number; // fewer than this: no boat
   seconds: number; // a boat nobody takes vanishes after this
-  pickupM: number; // a ship this near (hull centre) takes the men
+  pickupM: number; // a ship whose centre is this near takes the men (the old rule; M4e-3 adds pickupGapM by the hull)
+  pickupGapM: number; // M4e-3: a ship whose hull is this near the boat takes the men (as near as a boarding)
   maxSpeedMs: number; // ... if it goes no faster than this
   driftMs: number; // the boat drifts down the wind
 }

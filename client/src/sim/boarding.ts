@@ -151,8 +151,16 @@ function endBoarding(world: World, b: Boarding): void {
 }
 
 /** Is this ship's side of a boarding waiting for the player's own plan? */
-function isManual(world: World, shipId: number): boolean {
+function isManual(world: World, shipId: number, side: 'attack' | 'defence'): boolean {
+  if (side === 'defence' && world.boardingAutoDefence) return false;
   return !!world.boardingManual && world.playerId === shipId;
+}
+
+/** M4e-3: the attacker leaves by his own choice: he casts off the ropes he still holds, and waits as after a repulse. */
+export function leaveBoarding(world: World, b: Boarding, att: ShipState, p: BoardingParams = BOARDING): void {
+  world.events.push({ type: 'withdrew', shipId: b.attackerId, targetId: b.defenderId, waves: b.round });
+  endBoarding(world, b);
+  att.boardCooldown = p.cooldownSeconds;
 }
 
 /** The plan a bot (or AUTO) makes for the attacker now. */
@@ -222,7 +230,7 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
   delete b.defPlan;
   delete b.waiting;
   b.report = { wave: b.round, lostA: r.lostA, lostD: r.lostD, ropesCut: r.ropesCut, ropesLeft: r.ropesLeft, crossed: r.crossed, broke: r.broke, decks: r.decks, officerA: r.officerA, officerD: r.officerD, styleA: planA.style, styleD: planD.style, styleWinner: r.styleWinner };
-  world.events.push({ type: 'boardWave', shipId: att.id, targetId: def.id, wave: b.round, lostAttackers: r.lostA, lostDefenders: r.lostD, ropesCut: r.ropesCut, ropesLeft: r.ropesLeft });
+  world.events.push({ type: 'boardWave', shipId: att.id, targetId: def.id, wave: b.round, lostAttackers: r.lostA, lostDefenders: r.lostD, ropesCut: r.ropesCut, ropesLeft: r.ropesLeft, report: b.report });
   // How it ends.
   if (crewOf(def) <= 0) {
     endBoarding(world, b);
@@ -266,7 +274,7 @@ interface ShipParamsLike {
 /** A parley: the defender answers (a bot or AUTO at once; a manual player's screen waits). Returns true while it is open. */
 function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p: BoardingParams): boolean {
   if (!b.parley) return false;
-  if (isManual(world, def.id)) {
+  if (isManual(world, def.id, 'defence')) {
     b.waiting = 'parley';
     return true;
   }
@@ -324,8 +332,8 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
     b.seconds += dt;
     if (stepParley(world, b, att, def, p)) continue;
     b.clock += dt;
-    const manualA = isManual(world, att.id);
-    const manualD = isManual(world, def.id);
+    const manualA = isManual(world, att.id, 'attack');
+    const manualD = isManual(world, def.id, 'defence');
     const due = (manualA || manualD || b.clock >= WAVE.waveSeconds) && (!manualA || !!b.attPlan) && (!manualD || !!b.defPlan);
     if (!due) {
       if (manualA && !b.attPlan) b.waiting = 'attacker';

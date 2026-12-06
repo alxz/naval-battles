@@ -221,3 +221,47 @@ describe('M4e-2 waves in the world', () => {
     expect(boardStock(w.ships[0]!).items).toBe(WAVE.stock['sloop']!.items);
   });
 });
+
+describe('M4e-3 the attacker screen rules', () => {
+  it('boardingAutoDefence: the player as defender stays AUTO (the wave comes by itself) while his attack waits for a plan', () => {
+    const w = pair('brigantine', 'sloop');
+    w.playerId = 2;
+    w.boardingManual = true;
+    w.boardingAutoDefence = true;
+    w.bots = w.bots.filter((b) => b.shipId !== 2);
+    startBoarding(w, w.ships[0]!, w.ships[1]!);
+    run(w, WAVE.waveSeconds + 1);
+    expect(w.events.filter((e) => e.type === 'boardWave').length).toBeGreaterThanOrEqual(1);
+  });
+  it('LEAVE: only the attacker; the ropes come back, a cooldown, a withdrew event', () => {
+    const w = pair('sloop', 'brigantine');
+    const sloop = w.ships[0]!;
+    w.playerId = 1;
+    w.boardingManual = true;
+    startBoarding(w, sloop, w.ships[1]!);
+    applyCommand(w, { type: 'boardLeave', shipId: 2 });
+    expect(w.boardings?.length).toBe(1);
+    applyCommand(w, { type: 'boardLeave', shipId: 1 });
+    expect(w.boardings).toBeUndefined();
+    expect(w.events.some((e) => e.type === 'withdrew' && e.shipId === 1)).toBe(true);
+    expect(sloop.boardCooldown).toBeGreaterThan(0);
+    expect(boardStock(sloop).ropes).toBe(WAVE.stock['sloop']!.ropes);
+  });
+});
+
+describe('M4e-3 audit: events of the player commands', () => {
+  it('the events a player command makes (grapple, leave) come out of the simulation', async () => {
+    const { Simulation } = await import('./simulation');
+    const w = pair('sloop', 'brigantine');
+    w.playerId = 1;
+    w.boardingManual = true;
+    w.bots = w.bots.filter((b) => b.shipId !== 1);
+    const sim = new Simulation(w);
+    sim.queueCommand({ type: 'board', shipId: 1, targetId: 2 });
+    sim.update(1 / 30 + 1e-6);
+    expect(sim.takeEvents().some((e) => e.type === 'boarding' && e.shipId === 1)).toBe(true);
+    sim.queueCommand({ type: 'boardLeave', shipId: 1 });
+    sim.update(1 / 30 + 1e-6);
+    expect(sim.takeEvents().some((e) => e.type === 'withdrew' && e.shipId === 1)).toBe(true);
+  });
+});

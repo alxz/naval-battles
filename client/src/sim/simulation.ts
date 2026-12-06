@@ -47,13 +47,17 @@ export class Simulation {
     let steps = 0;
     while (this.accumulator >= STEP_SECONDS && steps < MAX_STEPS_PER_UPDATE) {
       this.previous = this.snapshot();
+      // M4e-3 audit: the events of the player's own commands (his grapple, LEAVE, a ransom answer) were cleared with the
+      // last step's list and never reached the screen or the log. Now they are kept with the bots' events.
+      this.world.events = []; // (already copied below last step)
       for (const command of this.queue) applyCommand(this.world, command);
       this.queue = [];
+      const playerEvents = this.world.events;
       // The bots think after the player's commands and act through commands too.
-      this.world.events = []; // (already copied below last step) so the bots' own events are kept apart
+      this.world.events = [];
       for (const command of thinkBots(this.world, ISLANDS)) applyCommand(this.world, command);
       for (const command of thinkAutopilot(this.world)) applyCommand(this.world, command); // D73: your route's helmsman
-      const botEvents = this.world.events; // a bot works free, decides on a finishing attack, waits for a berth (log only)
+      const botEvents = [...playerEvents, ...this.world.events]; // a bot works free, decides on a finishing attack, waits for a berth (log only)
       stepWorld(this.world, STEP_SECONDS, this.tuning);
       this.world.events.unshift(...botEvents);
       stepArena(this.world, STEP_SECONDS); // the auto-bot arena only (it reads this step's events)

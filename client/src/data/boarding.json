@@ -75,6 +75,7 @@
     "minMen": 2,
     "seconds": 120,
     "pickupM": 30,
+    "pickupGapM": 15,
     "maxSpeedMs": 6,
     "driftMs": 0.4
   },

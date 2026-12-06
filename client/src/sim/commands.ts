@@ -1,6 +1,6 @@
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
-import { boardingOf, payRansom, startBoarding } from './boarding';
+import { boardingOf, leaveBoarding, payRansom, startBoarding } from './boarding';
 import { WAVE } from './data';
 import { applyPrizeChoice } from './prize';
 import { refitShip, rollCargo } from './condition';
@@ -127,6 +127,12 @@ export function applyCommand(world: World, command: Command): void {
       if (!b || b.attackerId !== ship.id || b.parley || b.parleys >= WAVE.maxParleys) break;
       b.parley = { share: clamp(command.share, 0, 1), from: 'attacker' };
       b.parleys++;
+      break;
+    }
+    case 'boardLeave': {
+      // M4e-3: only the attacker may leave; the ropes still out come back to his stock (endBoarding).
+      const b = boardingOf(world, ship.id);
+      if (b && b.attackerId === ship.id) leaveBoarding(world, b, ship);
       break;
     }
     case 'boardAnswer': {
