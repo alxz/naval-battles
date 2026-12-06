@@ -1,10 +1,10 @@
 // M4e-3 (D102): the rules of the boarding screen's controls, pure. The screen edits one attack plan; these helpers keep it
 // inside what the ship can do (the same fitAttack the sim uses), make the presets and the AUTO plan, and write the report lines.
-import { committedMax, counterStyle, fitAttack, itemsUsed, ropeRange, scoutBand } from '../sim/boarding2';
+import { committedMax, counterStyle, fitAttack, fitDefence, itemsUsed, ropeRange, scoutBand } from '../sim/boarding2';
 import type { Preset } from '../sim/boarding2';
-import { presetAttack, presetFor } from '../sim/boardingBot';
+import { botAnswersRansom, presetAttack, presetDefence, presetFor } from '../sim/boardingBot';
 import { WAVE } from '../sim/data';
-import type { AttackPlan, WaveReport, WaveStyle } from '../sim/types';
+import type { AttackPlan, DefencePlan, WaveReport, WaveStyle } from '../sim/types';
 
 export type SliderKey = 'ropes' | 'boarders' | 'snipers' | 'holders';
 export const SLIDERS: readonly SliderKey[] = ['ropes', 'boarders', 'snipers', 'holders'];
@@ -94,8 +94,9 @@ export function styleWord(s: WaveStyle): string {
   return STYLE_WORD[s];
 }
 
-/** The log lines of one wave (short: they must fit a phone line). */
-export function reportLines(r: WaveReport): string[] {
+/** The log lines of one wave (short: they must fit a phone line). M4e-4: `side` is whose screen it is. */
+export function reportLines(r: WaveReport, side: 'attacker' | 'defender' = 'attacker'): string[] {
+  if (side === 'defender') return defenceLines(r);
   const lines = [`WAVE ${r.wave}: LOST ${r.lostA}, KILLED ${r.lostD}`];
   const style = r.styleWinner === 'attacker' ? 'YOUR STYLE WINS' : r.styleWinner === 'defender' ? 'THEIR STYLE WINS' : 'STYLES EVEN';
   lines.push(`${styleWord(r.styleA)} V ${styleWord(r.styleD)}: ${style}`);
@@ -111,4 +112,76 @@ export function reportLines(r: WaveReport): string[] {
 /** Men per figure on the screen: about `figures` figures for the bigger crew at most. */
 export function menPerFigure(maxMen: number, figures = 28): number {
   return Math.max(1, Math.ceil(maxMen / figures));
+}
+
+// --- M4e-4: the defender's controls ---------------------------------------------------------------------------------
+
+export type DefSliderKey = 'line1' | 'line2' | 'snipers' | 'cutters';
+export const DEF_SLIDERS: readonly DefSliderKey[] = ['line1', 'line2', 'snipers', 'cutters'];
+export type DefItemKey = 'nets' | 'grenades' | 'armour' | 'rum';
+export const DEF_ITEMS: readonly DefItemKey[] = ['nets', 'grenades', 'armour', 'rum'];
+
+/** What the defender has to plan with now. */
+export interface DefContext {
+  crew: number; // men aboard (the defender keeps no reserve share: every man may stand in a line)
+  items: number;
+  ropes: number; // their ropes that hold (0 before the first wave: they have not thrown yet)
+  thrown: boolean;
+}
+
+/** Cutters: at most 2 a rope once the ropes are out; before the first wave, at most CUTTERS_BEFORE of the crew (a guess). */
+export const CUTTERS_BEFORE = 0.25;
+
+export function defSliderMax(plan: DefencePlan, c: DefContext, key: DefSliderKey): number {
+  const others = plan.line1 + plan.line2 + plan.snipers + plan.cutters - plan[key];
+  const room = Math.max(0, Math.floor(c.crew) - others);
+  if (key !== 'cutters') return room;
+  const cap = c.thrown ? 2 * c.ropes : Math.floor(c.crew * CUTTERS_BEFORE);
+  return Math.min(room, cap);
+}
+
+export function setDefSlider(plan: DefencePlan, c: DefContext, key: DefSliderKey, value: number): DefencePlan {
+  const v = Math.max(0, Math.min(Math.round(value), defSliderMax(plan, c, key)));
+  return fitDefence({ ...plan, [key]: v }, c.crew, c.items);
+}
+
+export function toggleDefItem(plan: DefencePlan, c: DefContext, key: DefItemKey): DefencePlan {
+  const next: DefencePlan = { ...plan, [key]: !plan[key] };
+  if (next[key] && itemsUsed(next) > c.items) return plan;
+  return next;
+}
+
+/** A preset's defence, with the style that beats the attacker's last one (HOLD at the first wave: it beats a RUSH). */
+export function presetDefencePlan(preset: Preset, c: DefContext, lastEnemy: WaveStyle | undefined): DefencePlan {
+  const style = lastEnemy ? counterStyle(lastEnemy) : 'hold';
+  const p = presetDefence(preset, c.crew, c.ropes, c.items, style);
+  return setDefSlider(p, c, 'cutters', p.cutters);
+}
+
+/** AUTO for the defender: the bots' preset rule by the strength ratio and the morale. */
+export function autoDefence(c: DefContext, enemyMen: number, morale: number, lastEnemy: WaveStyle | undefined): DefencePlan {
+  return presetDefencePlan(presetFor(c.crew / Math.max(1, enemyMen), morale), c, lastEnemy);
+}
+
+/** AUTO's answer to a ransom demand: the bots' own rule (pay when losing badly or the morale is gone). */
+export function autoAnswer(myMen: number, enemyMen: number, morale: number, share: number): 'accept' | 'refuse' {
+  return botAnswersRansom(myMen, enemyMen, morale, share);
+}
+
+/** The gold a share of yours is. */
+export function ransomGold(gold: number, share: number): number {
+  return Math.round(gold * share);
+}
+
+function defenceLines(r: WaveReport): string[] {
+  const lines = [`WAVE ${r.wave}: LOST ${r.lostD}, KILLED ${r.lostA}`];
+  const style = r.styleWinner === 'defender' ? 'YOUR STYLE WINS' : r.styleWinner === 'attacker' ? 'THEIR STYLE WINS' : 'STYLES EVEN';
+  lines.push(`${styleWord(r.styleD)} V ${styleWord(r.styleA)}: ${style}`);
+  if (r.ropesCut > 0) lines.push(`YOU CUT ${r.ropesCut} ROPE${r.ropesCut > 1 ? 'S' : ''}, ${r.ropesLeft} HOLD`);
+  if (r.decks) lines.push('THEY TAKE YOUR DECKS!');
+  else if (r.broke) lines.push('YOUR FIRST LINE BREAKS!');
+  else if (r.crossed > 0) lines.push(`${r.crossed} CROSSED, YOUR LINE HOLDS`);
+  if (r.officerA) lines.push('YOUR SNIPERS DROP THEIR OFFICER!');
+  if (r.officerD) lines.push('YOUR OFFICER IS SHOT!');
+  return lines;
 }

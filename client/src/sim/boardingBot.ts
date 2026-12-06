@@ -55,6 +55,19 @@ export function botParleyShare(world: World, wave: number, parleys: number, mora
   return p.parleyShares[Math.min(p.parleyShares.length - 1, parleys + (moraleD < 0.4 ? 1 : 0))]!;
 }
 
+/**
+ * M4e-4: a bot attacker's answer to a ransom the defender offers: take it when the fight looks costly. Poor odds (under
+ * offerPoorRatio to 1): half their gold is enough; fair odds (under offerFairRatio): three quarters; strong: only all of it,
+ * and only with low morale. Nothing to take (no gold): refuse.
+ */
+export function botAcceptsOffer(attMen: number, defMen: number, moraleA: number, share: number, gold: number, p: WaveParams = WAVE): 'accept' | 'refuse' {
+  if (gold < 1) return 'refuse';
+  const ratio = attMen / Math.max(1, defMen);
+  if (ratio < p.offerPoorRatio) return share >= 0.5 ? 'accept' : 'refuse';
+  if (ratio < p.offerFairRatio) return share >= 0.75 ? 'accept' : 'refuse';
+  return share >= 1 && moraleA < 0.5 ? 'accept' : 'refuse';
+}
+
 /** A bot (or AUTO) defender's answer to a ransom: accept when it is losing or low on morale and the price is not the whole gold. */
 export function botAnswersRansom(defMen: number, attMen: number, moraleD: number, share: number): 'accept' | 'refuse' {
   const losing = defMen * 1.1 < attMen;

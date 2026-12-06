@@ -91,6 +91,8 @@
     "rollMin": 0.65,
     "rollMax": 1.35,
     "repelLossShare": 0.6,
+    "offerPoorRatio": 1.3,
+    "offerFairRatio": 2,
     "maxRopes": 12,
     "shots": 2,
     "snipeBase": 0.12,

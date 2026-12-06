@@ -934,7 +934,8 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4e-1: splash, HOW screen, arena code (5 Dec, `M4e 2`).
 - [x] M4e-2: boarding v2 rules in `sim/` and the bot planner (5 Dec, `M4e 2`). **M4e-2b** (audit after the developer's test): code lock for the arena and the gear in every build, calibration by strength (`boardingCalibration.test.ts`; the arena share of captures is now 84-92% because bots grapple at a median of 2-3 to 1), no wave after a ransom, phone sea double tap shows the fire buttons for 10 s.
 - [x] M4e-3: boarding screen for the attacker (5 Dec, `M4e 3`; your defence stays AUTO); lifeboats picked up by the hull (15 m) with a SLOW DOWN hint, LIFEBOAT LOST log line, BOARD warns FEW MEN!; the events of the player's own commands reach the log.
-- [ ] M4e-4: defender, ransom, capitulation. M4e-5: animation, sound, veterancy, phone, 4 h arena.
+- [x] M4e-4: the defender's screen (5 Dec, `M4e 4`): lines, cutters, items, HOLD!, their demand (PAY / REFUSE), OFFER a ransom, STRIKE with confirmation; the defeat banner waits for CONTINUE.
+- [ ] M4e-5: animation, sound, veterancy, phone, 4 h arena.
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)

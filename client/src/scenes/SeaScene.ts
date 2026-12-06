@@ -458,6 +458,14 @@ export class SeaScene extends Phaser.Scene {
         this.sim.queueCommand({ type: 'boardLeave', shipId: PLAYER_ID });
         this.decisionPending = true;
       },
+      onAnswer: (answer) => {
+        this.sim.queueCommand({ type: 'boardAnswer', shipId: PLAYER_ID, answer });
+        this.decisionPending = true;
+      },
+      onYield: () => {
+        this.sim.queueCommand({ type: 'boardYield', shipId: PLAYER_ID });
+        this.decisionPending = true;
+      },
       onClosed: () => undefined,
     });
     this.banner = new Banner(this, () => this.restart(), () => this.downloadLog()); // last: drawn on top of everything
@@ -576,9 +584,9 @@ export class SeaScene extends Phaser.Scene {
     const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
     this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, PLAYER_ID, viewJson.soloSlowRangeM) || soloSunk);
     this.touch?.setSpeed(this.soloSpeed, this.soloRun < this.soloSpeed);
-    // M4e-3: in Solo your own grapple is planned on the boarding screen (your defence stays AUTO until M4e-4).
+    // M4e-3 / M4e-4: in Solo your side of a boarding (attack or defence) is planned on the boarding screen.
     this.sim.world.boardingManual = !this.arena;
-    this.sim.world.boardingAutoDefence = true;
+    this.sim.world.boardingAutoDefence = false;
     if (!this.arena) this.openBoardingScreen();
     const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
     const oneStep = asking && this.decisionPending;
@@ -989,7 +997,9 @@ export class SeaScene extends Phaser.Scene {
     const mineTeam = myShip.team;
     const foes = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && sh.team !== mineTeam && !sh.abandoned); // M4-4: your prizes are no foes
     const takenLine = this.capturedBy > 0 ? `Taken by the ${this.ship(this.capturedBy)?.shipClass ?? 'ship'}'s boarders` : '';
-    if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? 'Sunk by the shore guns' : `Sunk by the pirate ${this.ship(this.sunkBy)?.shipClass ?? 'ship'}`, this.duelStats());
+    if (this.boardScreen.isOpen()) {
+      // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
+    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? 'Sunk by the shore guns' : `Sunk by the pirate ${this.ship(this.sunkBy)?.shipClass ?? 'ship'}`, this.duelStats());
     else if (v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.
       const sunk = foes.filter((sh) => sh.sunk).length;
@@ -1054,13 +1064,14 @@ export class SeaScene extends Phaser.Scene {
     if (this.boardScreen.isOpen()) return;
     const world = this.sim.world;
     const b = boardingOf(world, PLAYER_ID);
-    if (!b || b.attackerId !== PLAYER_ID) return;
+    if (!b) return;
+    const attacking = b.attackerId === PLAYER_ID;
     const me = this.ship(PLAYER_ID);
-    const foe = this.ship(b.defenderId);
+    const foe = this.ship(attacking ? b.defenderId : b.attackerId);
     if (!me || !foe) return;
     const trader = (s: ShipState): boolean => (SHIP_CLASSES[s.shipClass]?.trader ?? false) === true;
     const tint = (s: ShipState): number => sailTint(this.arenaSeed, s.id, trader(s), false);
-    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: 'pirates', d: shownNation(foe, 0, 0) ?? 'pirates' });
+    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: 'pirates', d: shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
   }
 
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */

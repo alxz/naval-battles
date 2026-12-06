@@ -129,6 +129,8 @@ export type SimEvent =
   | { type: 'parted'; shipId: number; targetId: number; waves: number }
   | { type: 'withdrew'; shipId: number; targetId: number; waves: number } // M4e-3: the attacker left by his own choice
   | { type: 'ransom'; shipId: number; targetId: number; gold: number; waves: number }
+  | { type: 'yielded'; shipId: number; byShipId: number; waves: number } // M4e-4: the defender struck in a boarding (then 'captured')
+  | { type: 'parleyRefused'; shipId: number; targetId: number; share: number; from: 'attacker' | 'defender' } // M4e-4: a ransom offer or demand was refused
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
@@ -659,6 +661,7 @@ export type Command =
   | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)
   | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
   | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
+  | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
@@ -843,7 +846,7 @@ export interface DefencePlan {
 /** A ransom offer: the attacker asks `share` of the defender's gold; the defender answers (M4e-2). */
 export interface Parley {
   share: number;
-  from: 'attacker';
+  from: 'attacker' | 'defender'; // M4e-4: the defender may offer a ransom too; the other side answers
 }
 
 /** What a wave did (the screen's report; enemy numbers it shows are bands, see sim/boarding2.ts `scoutBand`). */
@@ -946,6 +949,8 @@ export interface WaveParams {
   boardersPerRope: number; // calibration 5 Dec: a plan may throw one rope per this many boarders (more ropes than the crossing needs)
   deckReserve: number; // share of the defender's reserve that joins the fight on the decks after a breakthrough
   decksCaptureRatio: number; // decks taken and the defender's men below this x the boarders left: the ship is taken (no surrender roll)
+  offerPoorRatio: number; // M4e-4: a bot attacker below this men ratio takes half the defender's gold as a ransom
+  offerFairRatio: number; // ... below this, three quarters; above, only all of it with low morale
   repelLossShare: number; // the attacker is thrown back after losing this share of the men he could commit
   defenderBonus: number; // calibration 5 Dec: the defender's own-deck bonus in a wave (the old rounds used boarding.defenderBonus 1.1)
   rollMin: number; // calibration 5 Dec: each side's luck in a wave's clash, a roll rollMin..rollMax (wider than the old rounds)

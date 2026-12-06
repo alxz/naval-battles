@@ -1,6 +1,6 @@
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
-import { boardingOf, leaveBoarding, payRansom, startBoarding } from './boarding';
+import { boardingOf, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
 import { WAVE } from './data';
 import { applyPrizeChoice } from './prize';
 import { refitShip, rollCargo } from './condition';
@@ -123,9 +123,12 @@ export function applyCommand(world: World, command: Command): void {
     }
     case 'boardParley': {
       // The attacker asks for a share of the defender's gold, at most maxParleys times, never less than before.
+      // M4e-4: the defender may offer one too (the attacker answers); both count toward the same maxParleys.
       const b = boardingOf(world, ship.id);
-      if (!b || b.attackerId !== ship.id || b.parley || b.parleys >= WAVE.maxParleys) break;
-      b.parley = { share: clamp(command.share, 0, 1), from: 'attacker' };
+      if (!b || b.parley || b.parleys >= WAVE.maxParleys) break;
+      if (b.attackerId === ship.id) b.parley = { share: clamp(command.share, 0, 1), from: 'attacker' };
+      else if (b.defenderId === ship.id) b.parley = { share: clamp(command.share, 0, 1), from: 'defender' };
+      else break;
       b.parleys++;
       break;
     }
@@ -136,13 +139,25 @@ export function applyCommand(world: World, command: Command): void {
       break;
     }
     case 'boardAnswer': {
+      // The side that did not make the offer answers it (M4e-4: an offer can come from either side).
       const b = boardingOf(world, ship.id);
       const att = b && world.ships.find((s) => s.id === b.attackerId);
-      if (!b || !att || !b.parley || b.defenderId !== ship.id) break;
-      const share = b.parley.share;
+      const def = b && world.ships.find((s) => s.id === b.defenderId);
+      if (!b || !att || !def || !b.parley) break;
+      const answering = b.parley.from === 'attacker' ? b.defenderId : b.attackerId;
+      if (answering !== ship.id) break;
+      const { share, from } = b.parley;
       delete b.parley;
       delete b.waiting;
-      if (command.answer === 'accept') payRansom(world, b, att, ship, share);
+      if (command.answer === 'accept') payRansom(world, b, att, def, share);
+      else world.events.push({ type: 'parleyRefused', shipId: ship.id, targetId: from === 'attacker' ? att.id : def.id, share, from });
+      break;
+    }
+    case 'boardYield': {
+      // M4e-4: only the defender may strike in a boarding.
+      const b = boardingOf(world, ship.id);
+      const att = b && world.ships.find((s) => s.id === b.attackerId);
+      if (b && att && b.defenderId === ship.id) yieldBoarding(world, b, att, ship);
       break;
     }
     case 'fire':

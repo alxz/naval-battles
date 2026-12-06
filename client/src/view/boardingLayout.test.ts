@@ -94,3 +94,38 @@ describe('M4e-3 plan controls', () => {
     expect(menPerFigure(180)).toBe(7);
   });
 });
+
+import { CUTTERS_BEFORE, autoAnswer, autoDefence, defSliderMax, presetDefencePlan, ransomGold, setDefSlider, toggleDefItem } from './boardingPlan';
+import type { DefContext } from './boardingPlan';
+
+describe('M4e-4 defence controls', () => {
+  const c: DefContext = { crew: 50, items: 4, ropes: 0, thrown: false };
+  it('the lines never hold more men than aboard; cutters: a share of the crew before the ropes, 2 a rope after', () => {
+    let p = presetDefencePlan('balanced', c, undefined);
+    p = setDefSlider(p, c, 'line1', 999);
+    expect(p.line1 + p.line2 + p.snipers + p.cutters).toBeLessThanOrEqual(50);
+    expect(defSliderMax(p, c, 'cutters')).toBeLessThanOrEqual(Math.floor(50 * CUTTERS_BEFORE));
+    const later: DefContext = { ...c, ropes: 3, thrown: true };
+    p = setDefSlider({ ...p, line1: 10 }, later, 'cutters', 99);
+    expect(p.cutters).toBe(6);
+  });
+  it('items while the hold has them; the first wave answers a RUSH with HOLD; the style beats their last', () => {
+    expect(presetDefencePlan('rush', c, undefined).style).toBe('hold');
+    expect(presetDefencePlan('rush', c, 'volley').style).toBe('rush');
+    const p = toggleDefItem({ ...presetDefencePlan('careful', { ...c, items: 0 }, undefined) }, { ...c, items: 0 }, 'nets');
+    expect(p.nets).toBe(false);
+  });
+  it('AUTO: a strong crew puts more men in the first line; AUTO pays only when it must', () => {
+    expect(autoDefence(c, 20, 0.75, undefined).line1).toBeGreaterThanOrEqual(autoDefence(c, 120, 0.75, undefined).line1);
+    expect(autoAnswer(50, 30, 0.8, 0.5)).toBe('refuse');
+    expect(autoAnswer(20, 60, 0.8, 0.5)).toBe('accept');
+    expect(ransomGold(401, 0.5)).toBe(201);
+  });
+  it('the defender log speaks of your losses first', () => {
+    const r = { wave: 1, lostA: 9, lostD: 4, ropesCut: 2, ropesLeft: 1, crossed: 12, broke: false, decks: false, officerA: true, officerD: false, styleA: 'rush' as const, styleD: 'hold' as const, styleWinner: 'defender' as const };
+    const lines = reportLines(r, 'defender');
+    expect(lines[0]).toBe('WAVE 1: LOST 4, KILLED 9');
+    expect(lines.join(' ')).toContain('YOU CUT 2 ROPES');
+    for (const l of lines) expect(l.length).toBeLessThanOrEqual(32);
+  });
+});

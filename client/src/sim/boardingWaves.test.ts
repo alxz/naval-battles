@@ -1,7 +1,7 @@
 // M4e-2 (D102): waves in the world: plans by commands, the player's side waiting, ransom, ropes, stock, bots.
 import { describe, expect, it } from 'vitest';
 import { boardStock, goldOf, startBoarding, stepBoarding } from './boarding';
-import { botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
+import { botAcceptsOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
 import { newBot } from './bot';
 import { applyCommand } from './commands';
 import { crewOf } from './condition';
@@ -177,14 +177,16 @@ describe('M4e-2 waves in the world', () => {
     applyCommand(w, { type: 'boardAnswer', shipId: 2, answer: 'accept' });
     expect(w.events.some((e) => e.type === 'ransom')).toBe(true);
   });
-  it('only maxParleys offers; only the attacker asks; only the defender answers', () => {
+  it('only maxParleys offers; the side that did not make the offer answers it (M4e-4: the defender may offer too)', () => {
     const w = pair('sloop', 'fluyt');
     w.playerId = 2;
     w.boardingManual = true;
     startBoarding(w, w.ships[0]!, w.ships[1]!);
-    applyCommand(w, { type: 'boardParley', shipId: 2, share: 0.5 });
+    applyCommand(w, { type: 'boardParley', shipId: 9, share: 0.5 }); // not in this boarding
     expect(w.boardings?.[0]?.parley).toBeUndefined();
     applyCommand(w, { type: 'boardParley', shipId: 1, share: 0.5 });
+    applyCommand(w, { type: 'boardParley', shipId: 2, share: 0.5 }); // one offer at a time
+    expect(w.boardings?.[0]?.parley?.from).toBe('attacker');
     applyCommand(w, { type: 'boardAnswer', shipId: 1, answer: 'accept' });
     expect(w.events.some((e) => e.type === 'ransom')).toBe(false);
     applyCommand(w, { type: 'boardAnswer', shipId: 2, answer: 'refuse' });
@@ -263,5 +265,66 @@ describe('M4e-3 audit: events of the player commands', () => {
     sim.queueCommand({ type: 'boardLeave', shipId: 1 });
     sim.update(1 / 30 + 1e-6);
     expect(sim.takeEvents().some((e) => e.type === 'withdrew' && e.shipId === 1)).toBe(true);
+  });
+});
+
+describe('M4e-4 the defender: offers, answers, striking', () => {
+  function defending(): { w: ReturnType<typeof pair>; att: ShipState; me: ShipState } {
+    const w = pair('brigantine', 'sloop');
+    w.playerId = 2;
+    w.boardingManual = true;
+    w.bots = w.bots.filter((b) => b.shipId !== 2);
+    const att = w.ships[0]!;
+    const me = w.ships[1]!;
+    me.gold = 400;
+    startBoarding(w, att, me);
+    return { w, att, me };
+  }
+  it('a bot attacker takes half when its odds are poor, three quarters when fair, only all of it when strong and shaken; no gold: no deal', () => {
+    expect(botAcceptsOffer(30, 30, 0.7, 0.5, 100)).toBe('accept');
+    expect(botAcceptsOffer(50, 30, 0.7, 0.5, 100)).toBe('refuse');
+    expect(botAcceptsOffer(50, 30, 0.7, 0.75, 100)).toBe('accept');
+    expect(botAcceptsOffer(90, 30, 0.7, 1, 100)).toBe('refuse');
+    expect(botAcceptsOffer(90, 30, 0.4, 1, 100)).toBe('accept');
+    expect(botAcceptsOffer(30, 30, 0.7, 1, 0)).toBe('refuse');
+  });
+  it('the player as defender waits for his plan: no wave comes by itself', () => {
+    const { w } = defending();
+    run(w, WAVE.waveSeconds * 2);
+    expect(w.events.some((e) => e.type === 'boardWave')).toBe(false);
+    expect(w.boardings?.[0]?.waiting).toBe('defender');
+  });
+  it('the defender offers; the bot attacker answers at once (refused: an event, the fight goes on; accepted: gold moves, the ships part)', () => {
+    const { w, att, me } = defending();
+    applyCommand(w, { type: 'boardParley', shipId: 2, share: 0.5 });
+    expect(w.boardings?.[0]?.parley?.from).toBe('defender');
+    run(w, 0.1);
+    const accepted = w.events.some((e) => e.type === 'ransom');
+    const refused = w.events.some((e) => e.type === 'parleyRefused' && e.from === 'defender');
+    expect(accepted || refused).toBe(true);
+    if (accepted) expect(att.gold).toBeGreaterThan(0);
+    else expect(me.gold).toBe(400);
+  });
+  it('a bot demand: the player answers REFUSE (an event, the boarding goes on) or PAY', () => {
+    const { w, me } = defending();
+    w.boardings![0]!.parley = { share: 0.5, from: 'attacker' };
+    applyCommand(w, { type: 'boardAnswer', shipId: 1, answer: 'accept' }); // the wrong side: ignored
+    expect(w.boardings?.[0]?.parley).toBeDefined();
+    applyCommand(w, { type: 'boardAnswer', shipId: 2, answer: 'refuse' });
+    expect(w.events.some((e) => e.type === 'parleyRefused')).toBe(true);
+    expect(w.boardings?.length).toBe(1);
+    w.boardings![0]!.parley = { share: 0.5, from: 'attacker' };
+    applyCommand(w, { type: 'boardAnswer', shipId: 2, answer: 'accept' });
+    expect(me.gold).toBe(200);
+    expect(w.boardings).toBeUndefined();
+  });
+  it('STRIKE: only the defender; the attacker takes the ship (yielded, then captured)', () => {
+    const { w } = defending();
+    applyCommand(w, { type: 'boardYield', shipId: 1 });
+    expect(w.boardings?.length).toBe(1);
+    applyCommand(w, { type: 'boardYield', shipId: 2 });
+    expect(w.boardings).toBeUndefined();
+    expect(w.events.some((e) => e.type === 'yielded' && e.shipId === 2)).toBe(true);
+    expect(w.events.some((e) => e.type === 'captured' && e.shipId === 2 && e.byShipId === 1)).toBe(true);
   });
 });

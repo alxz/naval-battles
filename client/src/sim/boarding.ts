@@ -21,7 +21,7 @@ import { protectedByPort } from './law';
 import { nextRandom } from './random';
 import { checkSurrender } from './surrender';
 import { fitAttack, fitDefence, itemsUsed, resolveWave } from './boarding2';
-import { botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
+import { botAcceptsOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
 import type { AttackPlan, Boarding, BoardingParams, DefencePlan, ShipState, World } from './types';
 
 /** The fighting power of a crew (plan 4.7): men x skills x a roll; the defender's bonus; a beaten crew fights worse. */
@@ -156,6 +156,13 @@ function isManual(world: World, shipId: number, side: 'attack' | 'defence'): boo
   return !!world.boardingManual && world.playerId === shipId;
 }
 
+/** M4e-4: the defender strikes in the boarding (your capitulation): the attacker takes the ship as after a won wave. */
+export function yieldBoarding(world: World, b: Boarding, att: ShipState, def: ShipState, p: BoardingParams = BOARDING): void {
+  world.events.push({ type: 'yielded', shipId: def.id, byShipId: att.id, waves: b.round });
+  endBoarding(world, b);
+  capture(world, att, def, b.round, b.lostA, b.lostD, p);
+}
+
 /** M4e-3: the attacker leaves by his own choice: he casts off the ropes he still holds, and waits as after a repulse. */
 export function leaveBoarding(world: World, b: Boarding, att: ShipState, p: BoardingParams = BOARDING): void {
   world.events.push({ type: 'withdrew', shipId: b.attackerId, targetId: b.defenderId, waves: b.round });
@@ -274,6 +281,23 @@ interface ShipParamsLike {
 /** A parley: the defender answers (a bot or AUTO at once; a manual player's screen waits). Returns true while it is open. */
 function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p: BoardingParams): boolean {
   if (!b.parley) return false;
+  if (b.parley.from === 'defender') {
+    // M4e-4: the defender offered; the attacker answers (a player attacker by boardAnswer, a bot by its rule).
+    if (isManual(world, att.id, 'attack')) {
+      b.waiting = 'parley';
+      return true;
+    }
+    const share = b.parley.share;
+    const answer = botAcceptsOffer(crewOf(att), crewOf(def), b.moraleA, share, goldOf(world, def));
+    delete b.parley;
+    delete b.waiting;
+    if (answer === 'accept') {
+      payRansom(world, b, att, def, share);
+      return true;
+    }
+    world.events.push({ type: 'parleyRefused', shipId: att.id, targetId: def.id, share, from: 'defender' });
+    return false;
+  }
   if (isManual(world, def.id, 'defence')) {
     b.waiting = 'parley';
     return true;
@@ -287,6 +311,7 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
     payRansom(world, b, att, def, share);
     return true; // audit 5 Dec: the boarding is over; no wave may follow in this step
   }
+  world.events.push({ type: 'parleyRefused', shipId: def.id, targetId: att.id, share, from: 'attacker' });
   return false;
 }
 

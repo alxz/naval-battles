@@ -3,10 +3,19 @@ import artJson from '../data/shipArt.json';
 import { boardStock, boardingOf } from '../sim/boarding';
 import { crewOf } from '../sim/condition';
 import { SHIP_CLASSES, WAVE } from '../sim/data';
-import type { AttackPlan, Boarding, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
+import type { AttackPlan, Boarding, DefencePlan, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
 import { boardingLayout, inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { BoardingLayout, Rect } from '../view/boardingLayout';
 import {
+  CUTTERS_BEFORE,
+  DEF_ITEMS,
+  DEF_SLIDERS,
+  autoAnswer,
+  autoDefence,
+  presetDefencePlan,
+  ransomGold,
+  setDefSlider,
+  toggleDefItem,
   ITEMS,
   PRESETS,
   SLIDERS,
@@ -23,7 +32,7 @@ import {
   styleWord,
   toggleItem,
 } from '../view/boardingPlan';
-import type { ItemKey, PlanContext, SliderKey } from '../view/boardingPlan';
+import type { DefContext, DefItemKey, DefSliderKey, ItemKey, PlanContext, SliderKey } from '../view/boardingPlan';
 import type { Preset } from '../sim/boarding2';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
@@ -41,13 +50,16 @@ import type { TextKind } from './text';
  * Keys: Enter or Space = ATTACK!, 1 / 2 / 3 = presets, 4 = AUTO. The rules of the controls are pure in view/boardingPlan.ts.
  */
 export interface BoardingScreenHost {
-  onPlan(plan: AttackPlan): void;
+  onPlan(plan: AttackPlan | DefencePlan): void;
   onParley(share: number): void;
   onLeave(): void;
+  onAnswer(answer: 'accept' | 'refuse'): void; // M4e-4: your answer to their ransom demand
+  onYield(): void; // M4e-4: you strike in the boarding
   onClosed(): void;
 }
 
 type Phase = 'plan' | 'wave' | 'end';
+type Mode = 'attack' | 'defence';
 
 interface EndCard {
   title: string;
@@ -66,6 +78,7 @@ interface Figure {
 const POOL = 110;
 const WAVE_SECONDS = 3.4; // the animation of one wave
 const AUTO_DELAY = 0.9; // AUTO presses ATTACK! this long after the plan shows
+const STRIKE_CONFIRM = 3; // M4e-4: seconds a first tap on STRIKE waits for the second
 const SHIP_FRAME_A = 11; // of 32: bow south-west (your ship, on the left)
 const SHIP_FRAME_D = 5; // bow south-east (theirs, on the right)
 const DEPTH = 200;
@@ -101,13 +114,18 @@ export class BoardingScreen {
   private lay: BoardingLayout = boardingLayout(640, 400);
   private open_ = false;
   private phase: Phase = 'plan';
+  private mode: Mode = 'attack';
   private plan: AttackPlan | null = null;
+  private dplan: DefencePlan | null = null; // M4e-4: your defence
+  private demand: { share: number; gold: number } | null = null; // M4e-4: they ask a ransom (a card with PAY / REFUSE)
+  private strikeArmed = 0; // M4e-4: seconds left to confirm STRIKE
+  private refused = false;
   private preset: Preset = 'balanced';
   private auto = false;
   private autoClock = 0;
   private logLines: string[] = [];
   private logOpen = false;
-  private dragging: SliderKey | null = null;
+  private dragging: SliderKey | DefSliderKey | null = null;
   private waitingStep = false; // a plan or a parley was sent; the next step answers
   private parleyAsked: number | null = null;
   private anim = { t: 0, lostA: 0, lostD: 0, ropesCut: 0, crossed: 0, decks: false, seed: 1 };
@@ -120,7 +138,7 @@ export class BoardingScreen {
   // What the screen knows of the fight (refreshed from the world between waves).
   private me: ShipState | null = null;
   private foe: ShipState | null = null;
-  private info = { round: 0, ropes: 0, thrown: false, moraleA: 0.75, moraleD: 0.75, parleys: 0, lastEnemy: undefined as WaveStyle | undefined, myMen: 0, foeMen: 0, ropeStock: 0, items: 0 };
+  private info = { round: 0, ropes: 0, thrown: false, myMorale: 0.75, foeMorale: 0.75, parleys: 0, lastEnemy: undefined as WaveStyle | undefined, myMen: 0, foeMen: 0, ropeStock: 0, items: 0 };
   private tints = { a: 0xffffff, d: 0xffffff };
   private nations = { a: 'pirates', d: 'pirates' };
 
@@ -161,8 +179,12 @@ export class BoardingScreen {
     return this.open_;
   }
 
-  /** Open for your grapple of `foe` (call once, when the boarding starts). */
-  open(world: World, me: ShipState, foe: ShipState, tints: { a: number; d: number }, nations: { a: string; d: string }): void {
+  /**
+   * Open when your grapple holds (mode 'attack') or when they grapple you (M4e-4, mode 'defence'). Your ship is always on the
+   * left (red coats), theirs on the right (blue coats).
+   */
+  open(world: World, me: ShipState, foe: ShipState, tints: { a: number; d: number }, nations: { a: string; d: string }, mode: Mode = 'attack'): void {
+    this.mode = mode;
     this.open_ = true;
     this.phase = 'plan';
     this.end = null;
@@ -170,36 +192,48 @@ export class BoardingScreen {
     this.pendingReport = null;
     this.waitingStep = false;
     this.parleyAsked = null;
+    this.demand = null;
+    this.strikeArmed = 0;
     this.officerLostA = false;
     this.officerLostD = false;
     this.lostA = 0;
     this.lostD = 0;
-    this.logLines = [`GRAPPLED! ${crewOf(me)} MEN V ${foe.shipClass.toUpperCase()}`];
+    this.logLines = [mode === 'attack' ? `GRAPPLED! ${crewOf(me)} MEN V ${foe.shipClass.toUpperCase()}` : `BOARDED BY A ${foe.shipClass.toUpperCase()}!`];
     this.logOpen = false;
     this.tints = tints;
     this.nations = nations;
     this.me = me;
     this.foe = foe;
     this.readWorld(world);
-    this.plan = this.auto ? this.autoPlanNow() : presetPlan(this.preset, this.ctx(), this.info.lastEnemy);
+    this.freshPlan();
     this.autoClock = 0;
     this.zone.setSize(this.width, this.height).setInteractive();
     this.zone.input?.hitArea.setTo(0, 0, this.width, this.height);
     this.dirty = true;
   }
 
-  /** Events of the step that fought your wave (or answered your ransom). */
+  /** Events of the step that fought the wave (or answered a ransom). */
   onEvent(e: SimEvent, meId: number): void {
     if (!this.open_) return;
-    if (e.type === 'boardWave' && e.shipId === meId) {
-      // The report itself is read from the boarding (or, at the end, made from the event).
-      this.pendingReport ??= e.report ?? { wave: e.wave, lostA: e.lostAttackers, lostD: e.lostDefenders, ropesCut: e.ropesCut, ropesLeft: e.ropesLeft, crossed: 0, broke: false, decks: false, officerA: false, officerD: false, styleA: this.plan?.style ?? 'rush', styleD: this.info.lastEnemy ?? 'hold', styleWinner: null };
+    const att = this.mode === 'attack';
+    const ours = (e.type === 'boardWave' && (att ? e.shipId === meId : e.targetId === meId));
+    if (ours && e.type === 'boardWave') {
+      this.pendingReport ??= e.report ?? { wave: e.wave, lostA: e.lostAttackers, lostD: e.lostDefenders, ropesCut: e.ropesCut, ropesLeft: e.ropesLeft, crossed: 0, broke: false, decks: false, officerA: false, officerD: false, styleA: 'rush', styleD: 'hold', styleWinner: null };
     }
-    if (e.type === 'captured' && e.byShipId === meId) this.pendingEnd = { title: 'SHIP TAKEN!', line: `YOU LOST ${e.lostAttackers}, THEY LOST ${e.lostDefenders}. PLUNDER: ${e.gold} GOLD`, good: true };
-    if (e.type === 'repelled' && e.shipId === meId) this.pendingEnd = { title: 'THROWN BACK!', line: `YOU LOST ${e.lostAttackers} MEN, KILLED ${e.lostDefenders}`, good: false };
-    if (e.type === 'parted' && e.shipId === meId) this.pendingEnd = { title: 'ROPES CUT!', line: `THE SHIPS PART AFTER ${e.waves} WAVES`, good: false };
-    if (e.type === 'ransom' && e.shipId === meId) this.pendingEnd = { title: 'RANSOM PAID!', line: `+${e.gold} GOLD. THE SHIPS PART`, good: true };
-    if (e.type === 'withdrew' && e.shipId === meId) this.pendingEnd = { title: 'CAST OFF', line: `YOU LEFT AFTER ${e.waves} WAVES`, good: false };
+    if (att) {
+      if (e.type === 'captured' && e.byShipId === meId) this.pendingEnd = { title: 'SHIP TAKEN!', line: `YOU LOST ${e.lostAttackers}, THEY LOST ${e.lostDefenders}. PLUNDER: ${e.gold} GOLD`, good: true };
+      if (e.type === 'repelled' && e.shipId === meId) this.pendingEnd = { title: 'THROWN BACK!', line: `YOU LOST ${e.lostAttackers} MEN, KILLED ${e.lostDefenders}`, good: false };
+      if (e.type === 'parted' && e.shipId === meId) this.pendingEnd = { title: 'ROPES CUT!', line: `THE SHIPS PART AFTER ${e.waves} WAVES`, good: false };
+      if (e.type === 'ransom' && e.shipId === meId) this.pendingEnd = { title: 'RANSOM PAID!', line: `+${e.gold} GOLD. THE SHIPS PART`, good: true };
+      if (e.type === 'withdrew' && e.shipId === meId) this.pendingEnd = { title: 'CAST OFF', line: `YOU LEFT AFTER ${e.waves} WAVES`, good: false };
+    } else {
+      if (e.type === 'captured' && e.shipId === meId) this.pendingEnd = { title: 'YOUR SHIP IS TAKEN', line: `YOU LOST ${e.lostDefenders}, KILLED ${e.lostAttackers}`, good: false };
+      if (e.type === 'repelled' && e.targetId === meId) this.pendingEnd = { title: 'THROWN BACK!', line: `THE BOARDERS GIVE UP. YOU LOST ${e.lostDefenders}`, good: true };
+      if (e.type === 'parted' && e.targetId === meId) this.pendingEnd = { title: 'ROPES CUT!', line: 'YOUR CUTTERS SET YOU FREE', good: true };
+      if (e.type === 'ransom' && e.targetId === meId) this.pendingEnd = { title: 'RANSOM PAID', line: `-${e.gold} GOLD. THEY CAST OFF`, good: false };
+      if (e.type === 'withdrew' && e.targetId === meId) this.pendingEnd = { title: 'THEY CAST OFF!', line: `THEY GIVE UP AFTER ${e.waves} WAVES`, good: true };
+    }
+    if (e.type === 'parleyRefused' && e.targetId === meId) this.refused = true;
   }
 
   /** Enter / Space, 1-3, 4 from the scene's keys. */
@@ -209,7 +243,7 @@ export class BoardingScreen {
       if (k === 'attack') this.close();
       return;
     }
-    if (this.phase !== 'plan' || this.waitingStep) return;
+    if (this.demand || this.phase !== 'plan' || this.waitingStep) return;
     if (k === 'attack') this.attack();
     else if (k === 'auto') this.toggleAuto();
     else this.pickPreset(PRESETS[k]!);
@@ -218,17 +252,24 @@ export class BoardingScreen {
   update(world: World, dt: number): void {
     if (!this.open_) return;
     const b = this.me ? boardingOf(world, this.me.id) : undefined;
+    if (this.strikeArmed > 0) {
+      this.strikeArmed = Math.max(0, this.strikeArmed - dt);
+      if (this.strikeArmed === 0) this.dirty = true;
+    }
     if (this.waitingStep) {
-      // The step with our plan has run when the wave count moved, the parley closed, or the boarding ended.
-      const ended = !b || b.attackerId !== this.me?.id;
+      // The step with our plan has run when a wave came, the parley closed, they asked a ransom, or the boarding ended.
+      const ended = !b || (this.mode === 'attack' ? b.attackerId !== this.me?.id : b.defenderId !== this.me?.id);
       const fought = this.pendingReport !== null;
       const answered = this.parleyAsked !== null && (!b || !b.parley);
-      if (ended || fought || answered) {
+      const asked = this.mode === 'defence' && !!b && b.parley?.from === 'attacker' && b.waiting === 'parley';
+      if (ended || fought || answered || asked) {
         this.waitingStep = false;
-        if (this.parleyAsked !== null && !this.pendingEnd && b) this.logLines.push(`THEY REFUSE ${Math.round(this.parleyAsked * 100)}%!`);
+        if (this.parleyAsked !== null && !this.pendingEnd && b && this.refused) this.logLines.push(`THEY REFUSE ${Math.round(this.parleyAsked * 100)}%!`);
         this.parleyAsked = null;
+        this.refused = false;
         if (fought) this.startWave(b);
         else if (ended) this.finish(this.pendingEnd ?? { title: 'THE FIGHT IS OVER', line: '', good: false });
+        else if (asked && b?.parley) this.showDemand(b.parley.share);
         if (b) this.readWorld(world);
         this.dirty = true;
       }
@@ -240,14 +281,18 @@ export class BoardingScreen {
         else {
           this.phase = 'plan';
           this.readWorld(world);
-          this.plan = this.auto ? this.autoPlanNow() : this.keepPlan();
+          if (this.auto) this.freshPlan();
+          else this.keepPlan();
           this.autoClock = 0;
         }
         this.dirty = true;
       }
     } else if (this.phase === 'plan' && this.auto && !this.waitingStep) {
       this.autoClock += dt;
-      if (this.autoClock >= AUTO_DELAY) this.attack();
+      if (this.autoClock >= AUTO_DELAY) {
+        if (this.demand) this.answer(autoAnswer(this.info.myMen, this.info.foeMen, this.info.myMorale, this.demand.share));
+        else this.attack();
+      }
     }
     if (this.dirty) this.draw();
     this.drawFx();
@@ -259,34 +304,66 @@ export class BoardingScreen {
     return { crew: this.info.myMen, ropeStock: this.info.ropeStock, items: this.info.items, ropesNow: this.info.ropes, thrown: this.info.thrown };
   }
 
-  private autoPlanNow(): AttackPlan {
-    return autoPlan(this.ctx(), this.info.foeMen, this.info.moraleA, this.info.lastEnemy);
+  private dctx(): DefContext {
+    return { crew: this.info.myMen, items: this.info.items, ropes: this.info.ropes, thrown: this.info.thrown };
+  }
+
+  /** A new plan for this mode: AUTO's, or the chosen preset's. */
+  private freshPlan(): void {
+    if (this.mode === 'attack') {
+      this.plan = this.auto ? autoPlan(this.ctx(), this.info.foeMen, this.info.myMorale, this.info.lastEnemy) : presetPlan(this.preset, this.ctx(), this.info.lastEnemy);
+    } else {
+      this.dplan = this.auto ? autoDefence(this.dctx(), this.info.foeMen, this.info.myMorale, this.info.lastEnemy) : presetDefencePlan(this.preset, this.dctx(), this.info.lastEnemy);
+    }
   }
 
   /** The last plan carried to the next wave, fitted to the men and ropes left. */
-  private keepPlan(): AttackPlan {
-    const p = this.plan ?? presetPlan(this.preset, this.ctx(), this.info.lastEnemy);
-    return setSlider(p, this.ctx(), 'boarders', p.boarders);
+  private keepPlan(): void {
+    if (this.mode === 'attack') {
+      const p = this.plan ?? presetPlan(this.preset, this.ctx(), this.info.lastEnemy);
+      this.plan = setSlider(p, this.ctx(), 'boarders', p.boarders);
+    } else {
+      const p = this.dplan ?? presetDefencePlan(this.preset, this.dctx(), this.info.lastEnemy);
+      this.dplan = setDefSlider(p, this.dctx(), 'cutters', p.cutters);
+    }
   }
 
   private attack(): void {
-    if (!this.plan || this.phase !== 'plan' || this.waitingStep) return;
+    const plan = this.mode === 'attack' ? this.plan : this.dplan;
+    if (!plan || this.phase !== 'plan' || this.waitingStep || this.demand) return;
     this.pendingReport = null;
     this.waitingStep = true;
-    this.host.onPlan(this.plan);
+    this.host.onPlan(plan);
   }
 
   private toggleAuto(): void {
     this.auto = !this.auto;
     this.autoClock = 0;
-    if (this.auto) this.plan = this.autoPlanNow();
+    if (this.auto) this.freshPlan();
     this.dirty = true;
   }
 
   private pickPreset(p: Preset): void {
     this.preset = p;
     this.auto = false;
-    this.plan = presetPlan(p, this.ctx(), this.info.lastEnemy);
+    this.freshPlan();
+    this.dirty = true;
+  }
+
+  /** They demand a ransom (you defend): a card with PAY / REFUSE over the scene. */
+  private showDemand(share: number): void {
+    const gold = ransomGold(this.me?.gold ?? 0, share);
+    this.demand = { share, gold };
+    this.autoClock = 0;
+    this.logLines.push(`THEY DEMAND ${Math.round(share * 100)}%: ${gold} GOLD`);
+  }
+
+  private answer(a: 'accept' | 'refuse'): void {
+    if (!this.demand) return;
+    this.logLines.push(a === 'accept' ? 'YOU PAY THE RANSOM' : 'YOU REFUSE TO PAY!');
+    this.demand = null;
+    this.waitingStep = true;
+    this.host.onAnswer(a);
     this.dirty = true;
   }
 
@@ -299,6 +376,7 @@ export class BoardingScreen {
   private finish(card: EndCard): void {
     this.phase = 'end';
     this.end = card;
+    this.demand = null;
     this.logLines.push(card.title);
     this.dirty = true;
   }
@@ -306,12 +384,17 @@ export class BoardingScreen {
   private startWave(b: Boarding | undefined): void {
     const r = b?.report && b.report.wave === this.pendingReport?.wave ? b.report : this.pendingReport!;
     this.pendingReport = null;
-    for (const line of reportLines(r)) this.logLines.push(line);
-    this.lostA += r.lostA;
-    this.lostD += r.lostD;
-    if (r.officerA) this.officerLostA = true;
-    if (r.officerD) this.officerLostD = true;
-    this.anim = { t: 0, lostA: r.lostA, lostD: r.lostD, ropesCut: r.ropesCut, crossed: r.crossed || Math.min(this.plan?.boarders ?? 0, Math.max(0, r.ropesLeft) * WAVE.menPerRope), decks: r.decks, seed: r.wave * 7919 + r.lostA * 31 + r.lostD };
+    const att = this.mode === 'attack';
+    for (const line of reportLines(r, att ? 'attacker' : 'defender')) this.logLines.push(line);
+    // Left (a) is always you, right (d) always them.
+    const myLost = att ? r.lostA : r.lostD;
+    const foeLost = att ? r.lostD : r.lostA;
+    this.lostA += myLost;
+    this.lostD += foeLost;
+    if (att ? r.officerA : r.officerD) this.officerLostA = true;
+    if (att ? r.officerD : r.officerA) this.officerLostD = true;
+    const sent = att ? (this.plan?.boarders ?? 0) : Math.round(this.info.foeMen * 0.5);
+    this.anim = { t: 0, lostA: myLost, lostD: foeLost, ropesCut: r.ropesCut, crossed: r.crossed || Math.min(sent, Math.max(0, r.ropesLeft) * WAVE.menPerRope), decks: r.decks, seed: r.wave * 7919 + r.lostA * 31 + r.lostD };
     this.phase = 'wave';
   }
 
@@ -322,19 +405,28 @@ export class BoardingScreen {
     if (foe) this.foe = foe;
     const b = me ? boardingOf(world, me.id) : undefined;
     const stock = me ? boardStock(me) : { ropes: 0, items: 0 };
+    const att = this.mode === 'attack';
     this.info = {
       round: b?.round ?? this.info.round,
       ropes: b?.ropes ?? 0,
       thrown: b?.thrown ?? false,
-      moraleA: b?.moraleA ?? this.info.moraleA,
-      moraleD: b?.moraleD ?? this.info.moraleD,
+      myMorale: b ? (att ? b.moraleA : b.moraleD) : this.info.myMorale,
+      foeMorale: b ? (att ? b.moraleD : b.moraleA) : this.info.foeMorale,
       parleys: b?.parleys ?? this.info.parleys,
-      lastEnemy: b?.styleD,
+      lastEnemy: att ? b?.styleD : b?.styleA,
       myMen: me ? Math.floor(crewOf(me)) : 0,
       foeMen: foe ? Math.floor(crewOf(foe)) : 0,
       ropeStock: stock.ropes,
       items: stock.items,
     };
+  }
+
+  private demandButtons(): { pay: Rect; refuse: Rect } {
+    const sc = this.lay.scene;
+    const w = this.lay.big ? 130 : 90;
+    const h = this.lay.big ? 30 : 22;
+    const y = Math.round(sc.y + sc.h * 0.6);
+    return { pay: { x: Math.round(sc.x + sc.w / 2 - w - 8), y, w, h }, refuse: { x: Math.round(sc.x + sc.w / 2 + 8), y, w, h } };
   }
 
   private tap(x: number, y: number): void {
@@ -343,12 +435,40 @@ export class BoardingScreen {
       if (inside(this.endButton(), x, y)) this.close();
       return;
     }
+    if (this.demand) {
+      const d = this.demandButtons();
+      if (inside(d.pay, x, y)) this.answer('accept');
+      else if (inside(d.refuse, x, y)) this.answer('refuse');
+      else if (inside(l.auto, x, y)) this.toggleAuto();
+      return;
+    }
     if (inside(l.logButton, x, y) || (this.logOpen && inside(l.scene, x, y))) {
       this.logOpen = !this.logOpen;
       this.dirty = true;
       return;
     }
-    if (this.phase !== 'plan' || this.waitingStep || !this.plan) return;
+    if (this.phase !== 'plan' || this.waitingStep) return;
+    if (this.mode === 'attack') this.tapAttack(x, y);
+    else this.tapDefence(x, y);
+    PRESETS.forEach((p, i) => {
+      if (inside(l.presets[i]!, x, y)) this.pickPreset(p);
+    });
+    if (inside(l.auto, x, y)) this.toggleAuto();
+    if (inside(l.action, x, y)) this.attack();
+    const share = nextRansomShare(this.info.parleys);
+    if (inside(l.ransom, x, y) && share !== null && this.info.round >= 1) {
+      this.parleyAsked = share;
+      this.refused = false;
+      this.logLines.push(this.mode === 'attack' ? `YOU DEMAND ${Math.round(share * 100)}% OF THEIR GOLD` : `YOU OFFER ${Math.round(share * 100)}% OF YOUR GOLD`);
+      this.waitingStep = true;
+      this.host.onParley(share);
+    }
+    this.dirty = true;
+  }
+
+  private tapAttack(x: number, y: number): void {
+    const l = this.lay;
+    if (!this.plan) return;
     const c = this.ctx();
     SLIDERS.forEach((key, i) => {
       if (!inside(l.sliders[i]!, x, y) || (key === 'ropes' && c.thrown)) return;
@@ -366,37 +486,66 @@ export class BoardingScreen {
         this.auto = false;
       }
     });
-    PRESETS.forEach((p, i) => {
-      if (inside(l.presets[i]!, x, y)) this.pickPreset(p);
-    });
-    if (inside(l.auto, x, y)) this.toggleAuto();
-    if (inside(l.action, x, y)) this.attack();
     if (inside(l.leave, x, y)) {
       this.waitingStep = true;
       this.host.onLeave();
     }
-    const share = nextRansomShare(this.info.parleys);
-    if (inside(l.ransom, x, y) && share !== null && this.info.round >= 1) {
-      this.parleyAsked = share;
-      this.logLines.push(`YOU DEMAND ${Math.round(share * 100)}% OF THEIR GOLD`);
-      this.waitingStep = true;
-      this.host.onParley(share);
+  }
+
+  private tapDefence(x: number, y: number): void {
+    const l = this.lay;
+    if (!this.dplan) return;
+    const c = this.dctx();
+    DEF_SLIDERS.forEach((key, i) => {
+      if (!inside(l.sliders[i]!, x, y)) return;
+      this.dragging = key;
+      this.auto = false;
+      this.drag(x);
+    });
+    if (inside(l.style, x, y)) {
+      this.dplan = { ...this.dplan, style: nextStyle(this.dplan.style) };
+      this.auto = false;
+    }
+    DEF_ITEMS.forEach((key, i) => {
+      if (inside(l.items[i]!, x, y)) {
+        this.dplan = toggleDefItem(this.dplan!, c, key);
+        this.auto = false;
+      }
+    });
+    // STRIKE asks once more: the first tap arms it for STRIKE_CONFIRM seconds ("SURE?"), the second strikes.
+    if (inside(l.leave, x, y)) {
+      if (this.strikeArmed > 0) {
+        this.strikeArmed = 0;
+        this.logLines.push('YOU STRIKE YOUR COLOURS');
+        this.waitingStep = true;
+        this.host.onYield();
+      } else this.strikeArmed = STRIKE_CONFIRM;
+    }
+  }
+
+  private drag(x: number): void {
+    if (!this.dragging) return;
+    const i = (this.mode === 'attack' ? (SLIDERS as readonly string[]) : (DEF_SLIDERS as readonly string[])).indexOf(this.dragging);
+    if (i < 0) return;
+    const at = sliderValueAt(this.lay.sliders[i]!, x, this.sliderScale(this.dragging));
+    if (this.mode === 'attack' && this.plan) {
+      const key = this.dragging as SliderKey;
+      const c = this.ctx();
+      const v = Math.max(sliderMin(this.plan, c, key), at);
+      this.plan = setSlider(this.plan, c, key, Math.min(v, sliderMax(this.plan, c, key)));
+    } else if (this.mode === 'defence' && this.dplan) {
+      this.dplan = setDefSlider(this.dplan, this.dctx(), this.dragging as DefSliderKey, at);
     }
     this.dirty = true;
   }
 
-  private drag(x: number): void {
-    if (!this.dragging || !this.plan) return;
-    const i = SLIDERS.indexOf(this.dragging);
-    const c = this.ctx();
-    const max = sliderMax(this.plan, c, this.dragging);
-    const v = Math.max(sliderMin(this.plan, c, this.dragging), sliderValueAt(this.lay.sliders[i]!, x, this.sliderScale(this.dragging)));
-    this.plan = setSlider(this.plan, c, this.dragging, Math.min(v, max));
-    this.dirty = true;
-  }
-
   /** A slider's full scale: its own limit with the others at 0, so the knob does not jump while the others change. */
-  private sliderScale(key: SliderKey): number {
+  private sliderScale(key: SliderKey | DefSliderKey): number {
+    if (this.mode === 'defence') {
+      const c = this.dctx();
+      if (key === 'cutters') return Math.max(1, c.thrown ? 2 * c.ropes : Math.floor(c.crew * CUTTERS_BEFORE));
+      return Math.max(1, Math.floor(c.crew));
+    }
     if (!this.plan) return 1;
     const c = this.ctx();
     if (key === 'ropes') return Math.max(1, sliderMax(this.plan, c, 'ropes'));
@@ -478,8 +627,9 @@ export class BoardingScreen {
     this.drawHeader(u, big);
     this.drawControls(u, big);
     this.drawLog(u, big);
+    if (this.demand && this.phase === 'plan') this.drawDemand(u, big);
     if (this.phase === 'end' && this.end) this.drawEnd(u, big);
-    const shipsShown = this.phase !== 'end' && !this.logOpen;
+    const shipsShown = this.phase !== 'end' && !this.logOpen && !this.demand;
     for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD]) if (!shipsShown) o.setVisible(false);
     for (let i = this.textIndex; i < this.texts.length; i++) this.texts[i]!.setVisible(false);
     this.layFigures();
@@ -571,24 +721,42 @@ export class BoardingScreen {
     };
     const myMen = this.info.myMen;
     const foeMen = this.info.foeMen;
-    if (plan && this.phase !== 'end') {
+    const dplan = this.mode === 'defence' ? this.dplan : null;
+    const up = (side: 'a' | 'd', men: number): void => {
+      // Snipers up in the rigging: above the deck, near the masts.
+      const sn = Math.ceil(men / per);
+      for (let i = 0; i < sn; i++) {
+        const p = this.deckPoint(side, -0.3 + (0.6 * i) / Math.max(1, sn), 0);
+        figs.push({ x: p.x, y: p.y - Math.round(this.hullSpan(side).half * 0.55), side, officer: false, fallen: false });
+      }
+    };
+    if (dplan && this.phase !== 'end') {
+      // M4e-4: your defence: line 1 at the rail toward them, line 2 behind it, cutters at the rope ends, the rest aft.
+      place('a', dplan.line1, -0.7, 0.7, 0.55, 0.85, !this.officerLostA);
+      place('a', dplan.line2, -0.6, 0.6, 0.05, 0.35);
+      place('a', dplan.cutters, -0.6, 0.6, 0.95, 1.0);
+      place('a', Math.max(0, myMen - dplan.line1 - dplan.line2 - dplan.cutters - dplan.snipers), -0.5, 0.4, -0.75, -0.3);
+      up('a', dplan.snipers);
+    } else if (plan && this.mode === 'attack' && this.phase !== 'end') {
       const committed = plan.boarders + plan.snipers + plan.holders;
       place('a', plan.boarders, -0.7, 0.7, 0.55, 0.85, !this.officerLostA);
       place('a', plan.holders, -0.6, 0.6, 0.95, 1.0);
       place('a', Math.max(0, myMen - committed), -0.6, 0.5, -0.7, -0.1);
-      // Snipers up in the rigging: above the deck, near the masts.
-      const sn = Math.ceil(plan.snipers / per);
-      for (let i = 0; i < sn; i++) {
-        const p = this.deckPoint('a', -0.3 + (0.6 * i) / Math.max(1, sn), 0);
-        figs.push({ x: p.x, y: p.y - Math.round(this.hullSpan('a').half * 0.55), side: 'a', officer: false, fallen: false });
-      }
+      up('a', plan.snipers);
     } else {
       place('a', myMen, -0.6, 0.6, -0.5, 0.8, !this.officerLostA);
     }
-    // Theirs: a line at the rail, a second line behind, some up in the rigging (what we expect; we do not see their plan).
-    place('d', foeMen * 0.5, -0.7, 0.7, 0.6, 0.9, !this.officerLostD);
-    place('d', foeMen * 0.3, -0.6, 0.6, 0.1, 0.4);
-    place('d', foeMen * 0.2, -0.5, 0.5, -0.7, -0.3);
+    // Theirs, as we expect it (we do not see their plan): defending, a line at the rail and one behind; attacking (M4e-4),
+    // boarders crowding their rail, a few up in the rigging, the rest aft.
+    if (this.mode === 'attack') {
+      place('d', foeMen * 0.5, -0.7, 0.7, 0.6, 0.9, !this.officerLostD);
+      place('d', foeMen * 0.3, -0.6, 0.6, 0.1, 0.4);
+      place('d', foeMen * 0.2, -0.5, 0.5, -0.7, -0.3);
+    } else {
+      place('d', foeMen * 0.55, -0.7, 0.7, 0.6, 0.95, !this.officerLostD);
+      up('d', foeMen * 0.1);
+      place('d', foeMen * 0.35, -0.5, 0.5, -0.7, -0.2);
+    }
     // Fallen men of this boarding lie on the decks (a few, for the look).
     const fallen = (side: 'a' | 'd', n: number): void => {
       for (let i = 0; i < Math.min(12, n); i++) {
@@ -606,7 +774,7 @@ export class BoardingScreen {
     const scale = this.lay.big ? 2 : 1;
     this.figures.forEach((img, i) => {
       const f = figs[i];
-      if (!f || this.phase === 'end' || this.logOpen) return void img.setVisible(false);
+      if (!f || this.phase === 'end' || this.logOpen || this.demand) return void img.setVisible(false);
       const key = f.fallen ? (f.officer ? 'bf-xo' : 'bf-x') : f.side === 'a' ? (f.officer ? 'bf-ao' : 'bf-a') : f.officer ? 'bf-do' : 'bf-d';
       img.setTexture(key).setScale(scale).setPosition(f.x, f.y).setVisible(true).setData('home', { x: f.x, y: f.y, side: f.side, fallen: f.fallen });
     });
@@ -622,9 +790,10 @@ export class BoardingScreen {
   private drawFx(): void {
     const g = this.fx.clear();
     for (const s of this.smoke) s.setVisible(false);
-    if (!this.open_ || this.phase === 'end' || this.logOpen) return;
+    if (!this.open_ || this.phase === 'end' || this.logOpen || this.demand) return;
     const thrown = this.info.thrown;
-    const ropes = this.phase === 'wave' ? this.info.ropes + this.anim.ropesCut : thrown ? this.info.ropes : (this.plan?.ropes ?? 0);
+    const planned = this.mode === 'attack' ? (this.plan?.ropes ?? 0) : 0; // defending, we see their ropes only once thrown
+    const ropes = this.phase === 'wave' ? this.info.ropes + this.anim.ropesCut : thrown ? this.info.ropes : planned;
     const ends = this.ropeEnds(ropes);
     const t = this.anim.t;
     const scale = this.lay.big ? 2 : 1;
@@ -640,7 +809,7 @@ export class BoardingScreen {
       }
     });
     if (this.phase !== 'wave') {
-      if (this.auto && !this.waitingStep) {
+      if (this.auto && !this.waitingStep && !this.demand) {
         const a = this.lay.action;
         g.fillStyle(COLOURS.gold, 0.35).fillRect(a.x, a.y + a.h - 3, Math.round(a.w * Math.min(1, this.autoClock / AUTO_DELAY)), 3);
       }
@@ -667,26 +836,30 @@ export class BoardingScreen {
         const e = holding[i % holding.length]!;
         const k = Math.min(1, Math.max(0, (t - 1.0 - (i / crossing) * 0.5) / 0.6));
         if (k <= 0 || k >= 1) continue;
-        const x = e.a.x + (e.d.x - e.a.x) * k;
-        const y = e.a.y + (e.d.y - e.a.y) * k - Math.sin(k * Math.PI) * 3;
-        g.fillStyle(COLOURS.red, 1).fillRect(Math.round(x) - scale, Math.round(y) - 3 * scale, 2 * scale, 3 * scale);
+        // Attacking, your men cross to them; defending (M4e-4), theirs cross to you.
+        const from = this.mode === 'attack' ? e.a : e.d;
+        const to = this.mode === 'attack' ? e.d : e.a;
+        const x = from.x + (to.x - from.x) * k;
+        const y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 3;
+        g.fillStyle(this.mode === 'attack' ? COLOURS.red : COLOURS.blue, 1).fillRect(Math.round(x) - scale, Math.round(y) - 3 * scale, 2 * scale, 3 * scale);
       }
     }
     // 2.0 - 3.2 s: the clash at their rail: flashes, smoke, men falling.
     if (t >= 1.9 && t < 3.3 && holding.length > 0) {
+      const rail = this.mode === 'attack' ? 'd' : 'a'; // the clash is on the defender's deck
       for (let i = 0; i < 10; i++) {
-        const p = this.deckPoint('d', -0.7 + 1.4 * r(), 0.4 + 0.6 * r());
+        const p = this.deckPoint(rail, -0.7 + 1.4 * r(), 0.4 + 0.6 * r());
         if (Math.floor((t * 10 + i * 3) % 4) === 0) g.fillStyle(i % 3 ? 0xffffff : 0xffc040, 1).fillRect(p.x - scale, p.y - 4 * scale, 2 * scale, 2 * scale);
       }
       for (let i = 4; i < 10; i++) {
-        const p = this.deckPoint('d', -0.6 + 0.2 * (i - 4), 0.8);
+        const p = this.deckPoint(rail, -0.6 + 0.2 * (i - 4), 0.8);
         this.puff(i, p.x, p.y - 6, Math.min(1, (t - 1.9) * 1.5), scale);
       }
       const k = Math.min(1, (t - 2.0) / 1.0);
       const fa = Math.round(Math.min(14, this.anim.lostA / per) * k);
       const fd = Math.round(Math.min(14, this.anim.lostD / per) * k);
       for (let i = 0; i < fa + fd; i++) {
-        const p = this.deckPoint('d', -0.7 + 1.4 * r(), 0.5 + 0.5 * r());
+        const p = this.deckPoint(rail, -0.7 + 1.4 * r(), 0.5 + 0.5 * r());
         g.fillStyle(i < fa ? 0x7a2a20 : 0x24406f, 1).fillRect(p.x - 3 * scale, p.y - scale, 6 * scale, 2 * scale);
       }
     }
@@ -708,7 +881,8 @@ export class BoardingScreen {
     this.plate(u, h, COLOURS.plate, COLOURS.edge, 0.95);
     const wave = Math.min(this.info.round + 1, WAVE.maxWaves);
     const titleKind: TextKind = big ? 'big' : 'main';
-    this.text(titleKind, this.phase === 'end' ? 'BOARDING' : `BOARDING - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, '#ffe066');
+    const word = this.mode === 'attack' ? 'BOARDING' : 'BOARDED!';
+    this.text(titleKind, this.phase === 'end' ? word : `${word} - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, '#ffe066');
     const lineY = h.y + (big ? 33 : 14);
     const small: TextKind = big ? 'main' : 'small';
     const me = this.me?.shipClass.toUpperCase() ?? '';
@@ -719,44 +893,70 @@ export class BoardingScreen {
     this.text(small, `${foe} ${enemyBand(this.info.foeMen, this.info.round + 1)} MEN`, h.x + h.w - 6, nameY, '#9ab8ff', 1);
     const bw = Math.min(big ? 150 : 90, Math.floor(h.w * 0.22));
     this.text('small', 'MORALE', h.x + 6, lineY, '#cfe6f7', 0);
-    this.bar(u, h.x + 6 + 40, lineY + 2, bw, big ? 5 : 4, this.info.moraleA, 0xd8b040);
+    this.bar(u, h.x + 6 + 40, lineY + 2, bw, big ? 5 : 4, this.info.myMorale, 0xd8b040);
     this.text('small', 'MORALE', h.x + h.w - 6, lineY, '#cfe6f7', 1);
-    this.bar(u, h.x + h.w - 6 - 40 - bw, lineY + 2, bw, big ? 5 : 4, this.info.moraleD, 0xd8b040);
-    const ropes = this.info.thrown ? `ROPES ${this.info.ropes} HOLD` : `ROPES ${this.plan?.ropes ?? 0} OF ${this.info.ropeStock}`;
+    this.bar(u, h.x + h.w - 6 - 40 - bw, lineY + 2, bw, big ? 5 : 4, this.info.foeMorale, 0xd8b040);
+    const ropes =
+      this.mode === 'defence'
+        ? this.info.thrown
+          ? `THEIR ROPES ${this.info.ropes}`
+          : 'ROPES: NOT YET'
+        : this.info.thrown
+          ? `ROPES ${this.info.ropes} HOLD`
+          : `ROPES ${this.plan?.ropes ?? 0} OF ${this.info.ropeStock}`;
     this.text('small', `${ropes}   ITEMS ${this.info.items}`, h.x + h.w / 2, lineY, '#e8d8a8');
+  }
+
+  /** The four sliders and four items of this mode: label, value, scale, greyed. */
+  private controlRows(): { sliders: { name: string; value: number; scale: number; off: boolean }[]; items: { name: string; on: boolean }[]; style: WaveStyle } | null {
+    if (this.mode === 'attack') {
+      const plan = this.plan;
+      if (!plan) return null;
+      const c = this.ctx();
+      const names: Record<SliderKey, string> = { ropes: 'ROPES', boarders: 'BOARDERS', snipers: 'SNIPERS', holders: 'HOLDERS' };
+      const itemNames: Record<ItemKey, string> = { grape: 'GRAPE', grenades: 'GRENADES', armour: 'ARMOUR', rum: 'RUM' };
+      return {
+        sliders: SLIDERS.map((k) => ({ name: names[k], value: plan[k], scale: this.sliderScale(k), off: k === 'ropes' && c.thrown })),
+        items: ITEMS.map((k) => ({ name: itemNames[k], on: plan[k] })),
+        style: plan.style,
+      };
+    }
+    const plan = this.dplan;
+    if (!plan) return null;
+    const names: Record<DefSliderKey, string> = { line1: 'LINE 1', line2: 'LINE 2', snipers: 'SNIPERS', cutters: 'CUTTERS' };
+    const itemNames: Record<DefItemKey, string> = { nets: 'NETS', grenades: 'GRENADES', armour: 'ARMOUR', rum: 'RUM' };
+    return {
+      sliders: DEF_SLIDERS.map((k) => ({ name: names[k], value: plan[k], scale: this.sliderScale(k), off: false })),
+      items: DEF_ITEMS.map((k) => ({ name: itemNames[k], on: plan[k] })),
+      style: plan.style,
+    };
   }
 
   private drawControls(u: Phaser.GameObjects.Graphics, big: boolean): void {
     const l = this.lay;
-    const plan = this.plan;
-    if (!plan) return;
-    const c = this.ctx();
-    const locked = this.phase !== 'plan' || this.waitingStep;
+    const rows = this.controlRows();
+    if (!rows) return;
+    const locked = this.phase !== 'plan' || this.waitingStep || this.demand !== null;
     const label: TextKind = big ? 'main' : 'small';
-    const names: Record<SliderKey, string> = { ropes: 'ROPES', boarders: 'BOARDERS', snipers: 'SNIPERS', holders: 'HOLDERS' };
-    SLIDERS.forEach((key, i) => {
+    rows.sliders.forEach((sl, i) => {
       const r = l.sliders[i]!;
-      const off = key === 'ropes' && c.thrown;
-      this.plate(u, r, COLOURS.plate, off ? COLOURS.dim : COLOURS.edge, 0.95);
-      const value = plan[key];
-      this.text(label, `${names[key]} ${value}`, r.x + r.w / 2, r.y + 3, off ? '#7a8a9a' : '#ffffff');
+      this.plate(u, r, COLOURS.plate, sl.off ? COLOURS.dim : COLOURS.edge, 0.95);
+      this.text(label, `${sl.name} ${sl.value}`, r.x + r.w / 2, r.y + 3, sl.off ? '#7a8a9a' : '#ffffff');
       const ty = r.y + r.h - (big ? 14 : 10);
-      const scale = this.sliderScale(key);
       u.fillStyle(0x30465e, 1).fillRect(r.x + 4, ty, r.w - 8, big ? 5 : 4);
-      const kx = sliderKnobX(r, value, scale);
-      u.fillStyle(off ? 0x5a6a7a : 0xd04a3a, 1).fillRect(r.x + 4, ty, kx - r.x - 4, big ? 5 : 4);
-      u.fillStyle(off ? 0x7a8a9a : 0xffe066, 1).fillRect(kx - (big ? 3 : 2), ty - (big ? 4 : 3), big ? 6 : 4, big ? 13 : 10);
+      const kx = sliderKnobX(r, sl.value, sl.scale);
+      u.fillStyle(sl.off ? 0x5a6a7a : this.mode === 'attack' ? 0xd04a3a : 0x3f6fd0, 1).fillRect(r.x + 4, ty, kx - r.x - 4, big ? 5 : 4);
+      u.fillStyle(sl.off ? 0x7a8a9a : 0xffe066, 1).fillRect(kx - (big ? 3 : 2), ty - (big ? 4 : 3), big ? 6 : 4, big ? 13 : 10);
     });
     const st = l.style;
     this.plate(u, st, COLOURS.off, COLOURS.edge, 0.95);
     this.text('small', 'STYLE', st.x + st.w / 2, st.y + 2, '#cfe6f7');
-    this.text(big ? 'main' : 'main', styleWord(plan.style), st.x + st.w / 2, st.y + (big ? 14 : 11), '#ffe066');
+    this.text('main', styleWord(rows.style), st.x + st.w / 2, st.y + (big ? 14 : 11), '#ffe066');
     this.text('small', this.info.lastEnemy ? `THEY: ${styleWord(this.info.lastEnemy)}` : 'THEY: ?', st.x + st.w / 2, st.y + st.h - (big ? 12 : 10), '#9ab8ff');
-    const itemNames: Record<ItemKey, string> = { grape: 'GRAPE', grenades: 'GRENADES', armour: 'ARMOUR', rum: 'RUM' };
-    ITEMS.forEach((key, i) => {
+    rows.items.forEach((it, i) => {
       const r = l.items[i]!;
-      this.plate(u, r, plan[key] ? COLOURS.on : COLOURS.plate, plan[key] ? 0x9be08b : COLOURS.dim, 0.95);
-      this.text('small', itemNames[key], r.x + r.w / 2, r.y + Math.round((r.h - 8) / 2), plan[key] ? '#ffffff' : '#9aa8b4');
+      this.plate(u, r, it.on ? COLOURS.on : COLOURS.plate, it.on ? 0x9be08b : COLOURS.dim, 0.95);
+      this.text('small', it.name, r.x + r.w / 2, r.y + Math.round((r.h - 8) / 2), it.on ? '#ffffff' : '#9aa8b4');
     });
     const presetNames: Record<Preset, string> = { rush: 'RUSH', balanced: 'BALANCED', careful: 'CAREFUL' };
     PRESETS.forEach((p, i) => {
@@ -765,20 +965,43 @@ export class BoardingScreen {
       this.plate(u, r, on ? 0x274a72 : COLOURS.plate, on ? COLOURS.gold : COLOURS.edge, 0.95);
       this.text(big ? 'main' : 'small', presetNames[p], r.x + r.w / 2, r.y + Math.round((r.h - 8) / 2), on ? '#ffe066' : '#ffffff');
     });
+    const mid = (r: Rect): number => r.y + Math.round((r.h - 8) / 2);
     this.plate(u, l.auto, this.auto ? COLOURS.on : COLOURS.plate, this.auto ? 0x9be08b : COLOURS.edge, 0.95);
-    this.text(big ? 'main' : 'small', 'AUTO', l.auto.x + l.auto.w / 2, l.auto.y + Math.round((l.auto.h - 8) / 2), this.auto ? '#ffffff' : '#cfe6f7');
+    this.text(big ? 'main' : 'small', 'AUTO', l.auto.x + l.auto.w / 2, mid(l.auto), this.auto ? '#ffffff' : '#cfe6f7');
     const share = nextRansomShare(this.info.parleys);
     const canParley = share !== null && this.info.round >= 1;
+    const verb = this.mode === 'attack' ? 'RANSOM' : 'OFFER';
     this.plate(u, l.ransom, COLOURS.plate, canParley ? COLOURS.edge : COLOURS.dim, 0.95);
-    this.text(big ? 'main' : 'small', share !== null ? `RANSOM ${Math.round(share * 100)}%` : 'NO PARLEY', l.ransom.x + l.ransom.w / 2, l.ransom.y + Math.round((l.ransom.h - 8) / 2), canParley ? '#ffffff' : '#6a7a8a');
-    this.plate(u, l.leave, COLOURS.plate, COLOURS.edge, 0.95);
-    this.text(big ? 'main' : 'small', 'LEAVE', l.leave.x + l.leave.w / 2, l.leave.y + Math.round((l.leave.h - 8) / 2), '#ffffff');
+    this.text(big ? 'main' : 'small', share !== null ? `${verb} ${Math.round(share * 100)}%` : 'NO PARLEY', l.ransom.x + l.ransom.w / 2, mid(l.ransom), canParley ? '#ffffff' : '#6a7a8a');
+    const armed = this.strikeArmed > 0;
+    this.plate(u, l.leave, armed ? 0x6a1c1c : COLOURS.plate, armed ? 0xff8a7a : COLOURS.edge, 0.95);
+    const leaveWord = this.mode === 'attack' ? 'LEAVE' : armed ? 'SURE?' : 'STRIKE';
+    this.text(big ? 'main' : 'small', leaveWord, l.leave.x + l.leave.w / 2, mid(l.leave), armed ? '#ffd0c8' : '#ffffff');
     const a = l.action;
     u.fillStyle(locked ? 0x6a5a2a : COLOURS.gold, 1).fillRect(a.x, a.y, a.w, a.h);
     u.lineStyle(1, 0xffffff, 1).strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
     const kind: TextKind = big ? 'big' : 'main';
-    this.text(kind, locked ? '...' : this.auto ? 'AUTO...' : 'ATTACK!', a.x + a.w / 2, a.y + Math.round((a.h - (big ? 16 : 8)) / 2), '#1b1b1b');
+    const go = this.mode === 'attack' ? 'ATTACK!' : 'HOLD!';
+    this.text(kind, locked ? '...' : this.auto ? 'AUTO...' : go, a.x + a.w / 2, a.y + Math.round((a.h - (big ? 16 : 8)) / 2), '#1b1b1b');
     if (locked) u.fillStyle(0x000000, 0.25).fillRect(l.sliders[0]!.x, l.sliders[0]!.y, l.action.x - l.sliders[0]!.x - 2, l.action.y + l.action.h - l.sliders[0]!.y);
+  }
+
+  /** M4e-4: their ransom demand over the scene: the share, the gold, PAY and REFUSE (AUTO answers by the bots' rule). */
+  private drawDemand(u: Phaser.GameObjects.Graphics, big: boolean): void {
+    const d = this.demand!;
+    const sc = this.lay.scene;
+    u.fillStyle(0x07111d, 0.82).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
+    this.text(big ? 'big' : 'main', 'THEY DEMAND A RANSOM', sc.x + sc.w / 2, sc.y + sc.h * 0.22, '#ffe066');
+    this.text(big ? 'main' : 'small', `${Math.round(d.share * 100)}% OF YOUR GOLD: ${d.gold} GOLD. THEY CAST OFF IF YOU PAY`, sc.x + sc.w / 2, sc.y + sc.h * 0.22 + (big ? 26 : 16), '#e8f2fa');
+    const bt = this.demandButtons();
+    u.fillStyle(COLOURS.gold, 1).fillRect(bt.pay.x, bt.pay.y, bt.pay.w, bt.pay.h);
+    this.text('main', 'PAY', bt.pay.x + bt.pay.w / 2, bt.pay.y + Math.round((bt.pay.h - 8) / 2), '#1b1b1b');
+    u.fillStyle(0x6a1c1c, 1).fillRect(bt.refuse.x, bt.refuse.y, bt.refuse.w, bt.refuse.h);
+    u.lineStyle(1, 0xffffff, 1).strokeRect(bt.refuse.x + 0.5, bt.refuse.y + 0.5, bt.refuse.w - 1, bt.refuse.h - 1);
+    this.text('main', 'REFUSE', bt.refuse.x + bt.refuse.w / 2, bt.refuse.y + Math.round((bt.refuse.h - 8) / 2), '#ffffff');
+    if (this.auto) {
+      u.fillStyle(COLOURS.gold, 0.5).fillRect(bt.pay.x, bt.pay.y + bt.pay.h + 4, Math.round((bt.refuse.x + bt.refuse.w - bt.pay.x) * Math.min(1, this.autoClock / AUTO_DELAY)), 2);
+    }
   }
 
   private drawLog(u: Phaser.GameObjects.Graphics, big: boolean): void {
