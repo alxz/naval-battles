@@ -97,6 +97,8 @@ import { sailTint } from '../view/sailColour';
 import { TouchControls } from './TouchControls';
 import { TuningPanel, releaseFocus } from './TuningPanel';
 import { Wake } from './Wake';
+import { screenToWorld, turnAngle, worldToScreen, halfDiagonal } from '../view/worldTurn';
+import { setWorldTurns, worldTurns } from '../view/turnMode';
 import { ArenaHud } from './ArenaHud';
 import { ArenaResults } from './ArenaResults';
 import { PauseMenu } from './PauseMenu';
@@ -162,6 +164,12 @@ export class SeaScene extends Phaser.Scene {
   private sailImages: Phaser.GameObjects.Image[] = []; // D78: the cloth layer over each ship's picture
   private water!: Phaser.GameObjects.TileSprite;
   private wake!: Wake;
+  /** M4f-1: the camera that draws the HUD (it never turns); the main camera draws the sea and turns with your ship. */
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private readonly newObjects: Phaser.GameObjects.GameObject[] = [];
+  /** M4f-1: how far the main camera is turned now (radians, clockwise; 0 = the old look). */
+  private turn = 0;
+  private readonly seaTexts: Phaser.GameObjects.Text[] = [];
   private islands!: Islands;
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
@@ -288,11 +296,18 @@ export class SeaScene extends Phaser.Scene {
     this.sim = new Simulation(createWorld());
     const isTouch = this.sys.game.device.input.touch;
 
+    // M4f-1: two cameras. Everything with scroll factor 0 (the HUD, the windows) belongs to the UI camera that never turns;
+    // the rest (sea, islands, ships, shots) to the main camera, which turns around your ship in the "world turns" view.
+    this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (go: Phaser.GameObjects.GameObject) => this.newObjects.push(go));
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, () => this.sortObjects());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE));
+
     makeShipTextures(this);
     this.makeWaterTexture();
 
     // The water is a tiled picture that stays on the screen and slides when the ship moves.
-    this.water = this.add.tileSprite(0, 0, 640, 360, 'water').setOrigin(0, 0).setScrollFactor(0);
+    this.water = this.add.tileSprite(0, 0, 640, 360, 'water').setOrigin(0.5, 0.5).setScrollFactor(0).setData('world', true);
     this.wake = new Wake(this);
     this.islands = new Islands(this);
     this.spyglass = new Spyglass(this);
@@ -522,6 +537,7 @@ export class SeaScene extends Phaser.Scene {
         windDrift: true,
         debugText: false,
         minimap: true,
+        worldTurns: worldTurns(),
         fog: true,
         shipBars: true,
         shipSpeeds: false,
@@ -540,6 +556,7 @@ export class SeaScene extends Phaser.Scene {
       },
       {
         onLogicalHeight: (h) => this.screenFit.setTargetHeight(h),
+        onWorldTurns: (on) => setWorldTurns(on),
         onSpeedScale: (s) => (this.sim.tuning.speedScale = speedScaleFor(s, this.arena, viewJson.soloSpeedScale)),
         onPlaceTarget: (d) => this.placeTarget(d),
         onTargetClass: () => this.placeTarget(this.targetDistance()),
@@ -632,6 +649,10 @@ export class SeaScene extends Phaser.Scene {
 
     // 3. Draw every ship between the last two steps, so the motion looks smooth.
     const poses = this.sim.world.ships.map((_ship, i) => this.sim.pose(i, alpha));
+    // M4f-1: the view turns so that your ship's bow points north-east (Solo, your ship only; the arena keeps the sea still).
+    const focusPose = poses[this.focusIndex];
+    this.turn = focusPose && !this.arena && !this.freeView && this.panel.values.worldTurns ? turnAngle(true, focusPose.headingRad) : 0;
+    const turned = this.turn !== 0;
     // M4b step 3: the screen shows only what the viewer's ship knows. The arena observer sees everything, or
     // (step 4, B / EYES) only what the watched bot sees, with the same rules as a battle.
     const seeAll = observerSeesAll(this.arena, v.botEyes);
@@ -642,7 +663,7 @@ export class SeaScene extends Phaser.Scene {
       const image = this.shipImages[i];
       if (!pose || !image) return;
       const owner = i === this.focusIndex ? 'player' : 'enemy';
-      showShip(image, ship.shipClass, owner, v.shipArt, v.detailAtZoom, pose.x, pose.y, pose.headingRad, s);
+      showShip(image, ship.shipClass, owner, v.shipArt, v.detailAtZoom, pose.x, pose.y, pose.headingRad, s, this.turn);
       // A sunk ship fades into the sea, stays a faint wreck for a while, then the picture goes (view/wreck.ts);
       // a placed one is solid again.
       this.wreckAge[i] = ship.sunk ? (this.wreckAge[i] ?? 0) + seconds : 0;
@@ -698,9 +719,18 @@ export class SeaScene extends Phaser.Scene {
     }
     const xmasShip = (i: number): boolean => this.xmas.enabled && !!ships[i] && !ships[i]!.sunk && this.xmasShips.has(ships[i]!.id) && (known[i]?.shown ?? false);
     this.xmas.ships(this.shipImages, this.sailImages, xmasShip);
-    this.shipBars.update(ships, poses, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
-    this.islands.update(s, cam);
-    this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom);
+    // (M4f-1: the bars are drawn after the camera has moved, in screen places.)
+    const drawBars = (): void => {
+      const centre = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s };
+      const onScreen = poses.map((p) => {
+        if (!p) return undefined;
+        const q = worldToScreen(p, centre, s, this.turn, cam.width, cam.height);
+        return { x: q.x / s, y: q.y / s, headingRad: p.headingRad + this.turn };
+      });
+      this.shipBars.update(ships, onScreen, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
+    };
+    this.islands.update(s, cam, turned);
+    this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom, this.turn);
     this.lighthouses.update(s, this.sim.world.tick / 30);
     if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== (this.arena && v.portStats)) {
       this.portNotesOn = this.arena && v.portStats;
@@ -806,12 +836,15 @@ export class SeaScene extends Phaser.Scene {
       this.cameraCentre = { x: me.x + this.cameraLead.x, y: me.y + this.cameraLead.y };
     }
     cam.centerOn(this.cameraCentre.x * s, this.cameraCentre.y * s);
+    cam.setRotation(this.turn);
+    drawBars();
 
     // The water slides under the camera. Whole zoom steps keep the water pixels even.
     const z = this.shownZoom;
     this.water.setTileScale(z);
-    this.water.tilePositionX = cam.scrollX / z;
-    this.water.tilePositionY = cam.scrollY / z;
+    this.water.setPosition(cam.width / 2, cam.height / 2);
+    this.water.tilePositionX = (cam.scrollX + cam.width / 2 - this.water.width / 2) / z;
+    this.water.tilePositionY = (cam.scrollY + cam.height / 2 - this.water.height / 2) / z;
 
     // The chart learns what is on the screen now: islands, and where the other ships are.
     const seaView = {
@@ -843,7 +876,8 @@ export class SeaScene extends Phaser.Scene {
     for (const p of enemies) {
       const distance = Math.hypot(p.x - me.x, p.y - me.y);
       if (seeAll && distance > viewJson.sightingRange) continue;
-      contacts.push({ screenX: p.x * s - cam.scrollX, screenY: p.y * s - cam.scrollY, distance });
+      const at = this.toScreen(p.x, p.y, s);
+      contacts.push({ screenX: at.x, screenY: at.y, distance });
     }
     const hudRects = hudLayout(cam.width, cam.height, this.touch !== null);
     const buttonRects = this.touch ? Object.values(touchButtonRects(cam.width, cam.height)) : [];
@@ -861,8 +895,11 @@ export class SeaScene extends Phaser.Scene {
     const rangeM = params ? gunRange(myShip, params) : 0;
     // Ship centres on the screen: a HUD panel over one of them turns see-through.
     // A wreck never makes a panel see-through: only ships that float count.
-    const shipsOnScreen = poses.flatMap((p, i) => (this.sim.world.ships[i]?.sunk || !(known[i]?.shown ?? true) ? [] : [{ x: p.x * s - cam.scrollX, y: p.y * s - cam.scrollY }]));
-    const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW, halfH };
+    const shipsOnScreen = poses.flatMap((p, i) => (this.sim.world.ships[i]?.sunk || !(known[i]?.shown ?? true) ? [] : [this.toScreen(p.x, p.y, s)]));
+    // The minimap's frame: the box that holds the (turned) screen.
+    const cosT = Math.abs(Math.cos(this.turn));
+    const sinT = Math.abs(Math.sin(this.turn));
+    const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW: halfW * cosT + halfH * sinT, halfH: halfW * sinT + halfH * cosT };
     this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
@@ -901,6 +938,7 @@ export class SeaScene extends Phaser.Scene {
             speedMs: v.shipSpeeds && (known[this.sim.world.ships.indexOf(target)]?.detail ?? 0) > 0 ? target.speed : undefined, // M4d-2: the speed on the card (Y)
           }
         : null,
+      turnRad: this.turn,
       debug: v.debugText,
       debugLines: v.debugText
         ? (this.arena ? ['SPACE next ship  T speed  L log', 'B bot view  + / - zoom  ESC pause', 'H hide this', ''] : []).concat(debugLines({
@@ -1027,6 +1065,39 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** Which whole zoom step to show now. */
+  /** M4f-1: the screen place (logical pixels) of a world place (metres), with the camera's turn. */
+  private toScreen(x: number, y: number, s: number): { x: number; y: number } {
+    const cam = this.cameras.main;
+    return worldToScreen({ x, y }, { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s }, s, this.turn, cam.width, cam.height);
+  }
+
+  /** The opposite: the world place (metres) under a screen place. */
+  private toWorld(x: number, y: number, s: number): { x: number; y: number } {
+    const cam = this.cameras.main;
+    return screenToWorld({ x, y }, { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s }, s, this.turn, cam.width, cam.height);
+  }
+
+  /**
+   * M4f-1: sorts the new game objects between the two cameras (before drawing, when their scroll factor is known):
+   * scroll factor 0 = the HUD, the UI camera; the rest = the sea, the main camera. The water has scroll factor 0 but belongs to the sea.
+   * Texts of the sea (port names, "SOLD") are kept upright against the turn.
+   */
+  private sortObjects(): void {
+    for (const go of this.newObjects.splice(0)) {
+      if (!go.active) continue;
+      const flow = go as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor;
+      const sea = flow.scrollFactorX !== 0 || go.getData('world') === true;
+      if (sea) this.uiCam.ignore(go);
+      else this.cameras.main.ignore(go);
+      if (sea && go instanceof Phaser.GameObjects.Text) this.seaTexts.push(go);
+    }
+    for (let i = this.seaTexts.length - 1; i >= 0; i--) {
+      const t = this.seaTexts[i]!;
+      if (!t.active) this.seaTexts.splice(i, 1);
+      else t.setRotation(-this.turn);
+    }
+  }
+
   private chooseZoom(): number {
     const v = this.panel.values;
     const me = this.sim.world.ships[this.focusIndex];
@@ -1044,6 +1115,7 @@ export class SeaScene extends Phaser.Scene {
       spareToZoomInPx: viewJson.autoZoomSpareInPx,
       closeFightRange: v.closeFightRange,
       closeFightRangeSpare: viewJson.closeFightRangeSpare,
+      turnRad: this.turn,
     });
   }
 
@@ -1057,7 +1129,10 @@ export class SeaScene extends Phaser.Scene {
   /** The screen got a new logical size: resize the camera, water and buttons. */
   private onLayout(layout: PixelLayout): void {
     this.cameras.main.setSize(layout.width, layout.height);
-    this.water.setSize(layout.width, layout.height);
+    this.uiCam.setSize(layout.width, layout.height);
+    // M4f-1: the water is as wide as the screen's diagonal, so a turned view has no empty corners.
+    const side = Math.ceil(halfDiagonal(layout.width, layout.height) * 2) + 2;
+    this.water.setSize(side, side);
     this.touch?.layout(layout.width, layout.height);
     this.hud.layout(layout.width, layout.height);
     this.arenaHud.layout(layout.width, layout.height);
@@ -1294,10 +1369,9 @@ export class SeaScene extends Phaser.Scene {
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
     if (!me || !params || me.sunk || !this.started) return;
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
-    const cam = this.cameras.main;
     const foes = this.sim.world.ships
       .filter((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
-      .map((sh) => ({ id: sh.id, x: sh.x * s - cam.scrollX, y: sh.y * s - cam.scrollY }));
+      .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
     const id = shipUnder(x, y, foes);
     const target = id === null ? undefined : this.ship(id);
     const reach = (deg: number): number => gunRange({ ...me, elevationDeg: deg }, params);
@@ -1318,8 +1392,9 @@ export class SeaScene extends Phaser.Scene {
       const shown = this.scale.height > PHONE_HEIGHT_MAX || now < this.contactUntil;
       this.contactUntil = Math.max(this.contactUntil, now + SEA_TAP_SHOW_SECONDS * 1000);
       if (seaTapAction(shown) === 'reveal') return;
-      aimX = (x + cam.scrollX) / s;
-      aimY = (y + cam.scrollY) / s;
+      const at = this.toWorld(x, y, s);
+      aimX = at.x;
+      aimY = at.y;
       aimM = Math.min(Math.hypot(aimX - me.x, aimY - me.y), reach(GUNS.maxElevationDeg));
     }
     const sides = (['port', 'starboard', 'bow', 'stern'] as const).filter((side) => gunsOn(params, side) > 0);

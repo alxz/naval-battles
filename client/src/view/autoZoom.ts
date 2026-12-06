@@ -1,5 +1,6 @@
 // Pure helper: the automatic combat zoom. Positions in game metres, screen sizes in logical pixels.
 import type { Point } from './combatCamera';
+import { rotate } from './worldTurn';
 
 export interface ZoomFitOptions {
   widthPx: number; // the screen, in logical pixels
@@ -9,6 +10,7 @@ export interface ZoomFitOptions {
   spareToZoomInPx: number; // extra room needed before zooming in (stops flip-flopping)
   closeFightRange: number; // metres: zoom in past the smallest step only when the enemy is this close
   closeFightRangeSpare: number; // metres: once zoomed in, stay until the enemy is this much farther
+  turnRad?: number; // M4f-1: the camera turns by this much (world-turns mode): the enemy is looked for on the turned screen
 }
 
 /**
@@ -21,7 +23,8 @@ export function fitsAtZoom(player: Point, enemy: Point, zoom: number, o: ZoomFit
   const halfH = o.heightPx / 2 / s;
   const c = player;
   const m = marginPx / s;
-  return Math.abs(enemy.x - c.x) <= halfW - m && Math.abs(enemy.y - c.y) <= halfH - m;
+  const d = rotate({ x: enemy.x - c.x, y: enemy.y - c.y }, o.turnRad ?? 0);
+  return Math.abs(d.x) <= halfW - m && Math.abs(d.y) <= halfH - m;
 }
 
 /**

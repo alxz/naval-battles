@@ -110,7 +110,10 @@ export function showShip(
   y: number,
   headingRad: number,
   s: number,
+  turnRad = 0,
 ): void {
+  // M4f-1: when the camera turns by `turnRad`, a picture is chosen for the direction the ship has ON THE SCREEN and turned
+  // back by the same amount, so it stays upright and sharp (the camera turns only its place). Boxes just turn with the camera.
   const hasPictures = art !== 0 && artJson.classes.includes(shipClass) && artJson.directions.includes(art);
   if (!hasPictures) {
     const key = boxKey(shipClass, owner);
@@ -120,11 +123,11 @@ export function showShip(
   }
   const detail = detailAtZoom && s >= 1.5 && artJson.details.includes(2) ? 2 : 1;
   const key = sheetKey(shipClass, owner, art, detail);
-  const frame = directionFrame(headingRad, art);
+  const frame = directionFrame(headingRad + turnRad, art);
   if (image.texture.key !== key || image.frame.name !== String(frame)) image.setTexture(key, frame);
   image
     .setOrigin(artJson.anchorX, artJson.anchorY)
-    .setRotation(0)
+    .setRotation(-turnRad)
     .setScale(s / detail)
     .setPosition(x * s, y * s);
 }

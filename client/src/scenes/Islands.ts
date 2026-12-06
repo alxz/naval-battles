@@ -68,9 +68,13 @@ export class Islands {
   }
 
   /** s = screen pixels per metre. */
-  update(s: number, cam: Phaser.Cameras.Scene2D.Camera): void {
+  update(s: number, cam: Phaser.Cameras.Scene2D.Camera, turned = false): void {
     for (const { object, x, y } of this.placed) object.setPosition(x * s, y * s).setScale(s);
-    this.tiles.update(s, cam.scrollX, cam.scrollY, cam.width, cam.height);
+    // M4f-1: a turned view shows the sea out to the corners of the screen's circle: ask for a square as wide as the diagonal.
+    const side = turned ? Math.hypot(cam.width, cam.height) : 0;
+    const padX = turned ? (side - cam.width) / 2 : 0;
+    const padY = turned ? (side - cam.height) / 2 : 0;
+    this.tiles.update(s, cam.scrollX - padX, cam.scrollY - padY, cam.width + 2 * padX, cam.height + 2 * padY);
   }
 
   /** The reef: pale shallow water with dark rocks and white foam. A fixed pattern, so it never flickers. */

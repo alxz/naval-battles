@@ -61,28 +61,31 @@ function drawAutoZoom(scene: Phaser.Scene, key: string, on: boolean): void {
   g.destroy();
 }
 
-/** M4e-5c: binoculars from above: two dark barrels with brass rings and light lenses at the top, a bridge between them. */
+/**
+ * M4f-1 (your note 6 Dec): binoculars turned half a turn, in the pseudo-3D look of the ships: the near barrel is bigger and
+ * lower, the far one higher; brass rings; sea-green glass with a white glint. Light and dark outline, like the other pictures.
+ */
 function drawBinoculars(scene: Phaser.Scene, key: string): void {
   if (scene.textures.exists(key)) return;
   const rows = [
-    '................',
-    '..LLLL....LLLL..',
-    '.DLLLLD..DLLLLD.',
-    '.DDDDDD..DDDDDD.',
-    '.DBBBBD..DBBBBD.',
-    '.DDDDDDDDDDDDDD.',
-    '.DDDDDDBBDDDDDD.',
-    '.DDDDDDDDDDDDDD.',
-    '.DBBBBD..DBBBBD.',
-    '.DDDDDD..DDDDDD.',
-    '..DDDD....DDDD..',
-    '..DEED....DEED..',
-    '..DDDD....DDDD..',
-    '................',
-    '................',
-    '................',
+    '.........KKKK...',
+    '..KKKK...KEEK...',
+    '..KEEK...KSSK...',
+    '..KSSK...KSTK...',
+    '.KKSSTK..KSSTK..',
+    '.KSSSTKBBKSSTK..',
+    '.KSSTTKBBKSSTTK.',
+    '.KSSSTTKKKSSTTK.',
+    'KKSSSTTKKKSSTTK.',
+    'KSSSSTTTKKBBBBBK',
+    'KBBBBBBBKKBGGGGK',
+    'KBGGGGGBKKBGggGK',
+    'KBGggGGBKKBGGGGK',
+    'KBGgWGGBK.KBGGBK',
+    '.KBGGGBK...KKKK.',
+    '..KKKKK.........',
   ];
-  pixelIcon(scene, key, rows, { D: 0xd8dee4, B: 0xd9a441, L: 0x7fc8ff, E: 0x8a96a0 }); // light, like the other button pictures
+  pixelIcon(scene, key, rows, { K: 0x1c242c, S: 0xd8dee4, T: 0x8a96a0, E: 0x4a5660, B: 0xd9a441, G: 0x2fa088, g: 0x7fe8c8, W: 0xffffff });
 }
 
 /** M4e-5c: a cog with eight teeth and a hole. */

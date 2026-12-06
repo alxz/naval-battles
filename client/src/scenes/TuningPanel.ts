@@ -28,6 +28,7 @@ export interface TuningValues {
   windDrift: boolean;
   debugText: boolean; // the debug text with keys and numbers (H on a computer)
   minimap: boolean; // the small map on the screen
+  worldTurns: boolean; // M4f-1: the world turns around your ship (its bow to the north-east); off = the ship turns (the old look)
   fog: boolean; // drifting fog banks
   shipBars: boolean; // a small hull bar over every ship
   shipSpeeds: boolean; // M4-6: the speed of every ship in view beside its name (Y on a computer; off by default)
@@ -53,6 +54,8 @@ export interface TuningInfo {
 }
 
 export interface TuningCallbacks {
+  /** M4f-1: the view mode changed (world turns / ship turns): the scene keeps the choice. */
+  onWorldTurns: (on: boolean) => void;
   onLogicalHeight: (height: number) => void;
   onSpeedScale: (scale: number) => void;
   /** Put the target on your starboard beam at this distance (metres). */
@@ -150,6 +153,7 @@ export class TuningPanel {
     view.add(v, 'rangeRings').name('range rings');
     this.debugController = view.add(v, 'debugText').name('debug text (H)');
     view.add(v, 'minimap').name('minimap');
+    view.add(v, 'worldTurns').name('world turns (not the ship)').onChange((on: boolean) => callbacks.onWorldTurns(on));
     view.add(v, 'fog').name('fog');
     view.add(v, 'shipBars').name('ship bars');
     view.add(v, 'shipSpeeds').name('ship speeds (Y)');

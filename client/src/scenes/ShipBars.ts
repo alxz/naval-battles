@@ -31,7 +31,7 @@ export class ShipBars {
   private readonly hats: Phaser.GameObjects.Image[] = []; // 3m: the Santa hat that marks a decorated ship
 
   constructor(scene: Phaser.Scene) {
-    this.g = scene.add.graphics().setDepth(2.5);
+    this.g = scene.add.graphics().setScrollFactor(0).setDepth(2.5); // M4f-1: drawn in screen pixels (the poses it gets are screen places), so the bars stay upright when the world turns
     // The flags are drawn once into small pictures (M3 step 6e, speed: before, every pixel of every
     // flag was drawn again in every frame, about 2,900 drawing commands a frame in the arena).
     for (const nation of FLAG_KEYS) {
@@ -51,13 +51,13 @@ export class ShipBars {
       fg.generateTexture(key, w, h);
       fg.destroy();
     }
-    for (let i = 0; i < MAX_LABELS; i++) this.flags.push(scene.add.image(0, 0, `flag-${NATIONS[0]}`).setOrigin(0, 0).setDepth(2.5).setVisible(false));
+    for (let i = 0; i < MAX_LABELS; i++) this.flags.push(scene.add.image(0, 0, `flag-${NATIONS[0]}`).setOrigin(0, 0).setScrollFactor(0).setDepth(2.5).setVisible(false));
     makeHatTexture(scene);
-    for (let i = 0; i < MAX_LABELS; i++) this.hats.push(scene.add.image(0, 0, HAT_KEY).setOrigin(0, 0).setDepth(2.5).setVisible(false));
-    for (let i = 0; i < MAX_LABELS; i++) this.labels.push(scene.add.text(0, 0, '', textStyle('small')).setDepth(3).setVisible(false));
+    for (let i = 0; i < MAX_LABELS; i++) this.hats.push(scene.add.image(0, 0, HAT_KEY).setOrigin(0, 0).setScrollFactor(0).setDepth(2.5).setVisible(false));
+    for (let i = 0; i < MAX_LABELS; i++) this.labels.push(scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(3).setVisible(false));
   }
 
-  /** `poses[i]` is where ship i is drawn; `hidden(i)` skips a ship (your own, which has its own panel). */
+  /** `poses[i]` is where ship i is drawn ON THE SCREEN, in screen pixels / s (M4f-1); `hidden(i)` skips a ship (your own, which has its own panel). */
   update(
     ships: readonly ShipState[],
     poses: readonly ({ x: number; y: number; headingRad: number } | undefined)[],

@@ -56,4 +56,13 @@ describe('autoZoom', () => {
     expect(autoZoom(1, steps, me, { x: 130, y: 0 }, o)).toBe(1);
     expect(autoZoom(2, steps, me, { x: 150, y: 0 }, o)).toBe(1);
   });
+
+  it('M4f-1: with a turned view the enemy is looked for on the turned screen', () => {
+    // An enemy 190 m straight south: on the 640 x 360 screen (half height 180 m at x1) it is too far; turned a quarter (clockwise)
+    // it lies 190 m to the west, and the half width is 320 m: it fits.
+    const far = { x: 0, y: 190 };
+    expect(autoZoom(1, steps, me, far, { ...computer, closeFightRange: 400, turnRad: 0 })).toBe(1);
+    expect(autoZoom(2, steps, me, far, { ...computer, closeFightRange: 400, turnRad: 0 })).toBe(1);
+    expect(autoZoom(1, steps, me, { x: 0, y: 90 }, { ...computer, closeFightRange: 400, turnRad: Math.PI / 2 })).toBe(2); // 90 m west fits at x2 (half width 160 m)
+  });
 });

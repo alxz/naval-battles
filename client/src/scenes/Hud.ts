@@ -47,6 +47,7 @@ export interface TargetInfo {
 
 /** Everything the HUD needs in one frame. */
 export interface HudData {
+  turnRad?: number; // M4f-1: the camera's turn (world-turns mode); the compass rose turns with it
   ship: ShipState;
   hullMax: number;
   sailShare: number; // my sails 0..1 (M3 step 4)
@@ -328,6 +329,7 @@ export class Hud {
       windStrength: d.wind.strength,
       noGoDeg: sailing.noGoDeg,
       twaDeg: sailing.twaDeg,
+      turnRad: d.turnRad,
     });
     this.speed.setText(ship.speed.toFixed(1));
     const c = l.shipSmall;

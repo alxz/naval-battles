@@ -129,9 +129,9 @@ export class PortTowns {
   }
 
   /** s = screen pixels per metre; seconds = the clock of the world (the gulls fly by it). */
-  update(s: number, seconds = 0, art: ArtChoice = 0, detailAtZoom = false): void {
+  update(s: number, seconds = 0, art: ArtChoice = 0, detailAtZoom = false, turnRad = 0): void {
     for (const m of this.quay) {
-      showShip(m.hull, m.shipClass, 'enemy', art, detailAtZoom, m.x, m.y, m.headingRad, s);
+      showShip(m.hull, m.shipClass, 'enemy', art, detailAtZoom, m.x, m.y, m.headingRad, s, turnRad);
       showSails(m.sails, m.hull, m.shipClass, art, detailAtZoom, s, m.tint, false);
       if (m.flag) {
         // the flag at the stern, a little above the deck: stern = behind the middle along the heading

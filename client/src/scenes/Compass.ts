@@ -8,6 +8,7 @@ export interface CompassInfo {
   windStrength: number; // 0..1
   noGoDeg: number; // half-width of the no-go zone around the wind
   twaDeg: number;
+  turnRad?: number; // M4f-1: the world is turned by this much on the screen: the whole rose turns with it (north is not up any more)
 }
 
 /**
@@ -29,7 +30,7 @@ export class Compass {
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(102);
     this.north = scene.add
       .text(0, 0, 'N', textStyle('main'))
-      .setOrigin(0.5, 1)
+      .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
       .setDepth(103);
   }
@@ -39,7 +40,13 @@ export class Compass {
     this.cx = cx;
     this.cy = cy;
     this.r = r;
-    this.north.setPosition(cx, cy - r + 9);
+    this.north.setPosition(cx, cy - r + 5);
+  }
+
+  private northAt(turn: number): void {
+    // The N letter and the tick sit where north is on the screen.
+    const a = -Math.PI / 2 + turn;
+    this.north.setPosition(Math.round(this.cx + Math.cos(a) * (this.r - 5)), Math.round(this.cy + Math.sin(a) * (this.r - 5)));
   }
 
   /** See-through when a ship passes under the panel. */
@@ -52,25 +59,27 @@ export class Compass {
     const { cx, cy, r } = this;
     const g = this.g;
     g.clear();
+    const turn = info.turnRad ?? 0;
+    this.northAt(turn);
 
     // Background and ring.
     g.fillStyle(0x000000, 0.35);
     g.fillCircle(cx, cy, r + 2);
     g.lineStyle(1, 0xffffff, 0.6);
     g.strokeCircle(cx, cy, r);
-    g.lineBetween(cx, cy - r, cx, cy - r + 3); // north tick
+    g.lineBetween(cx + Math.cos(-Math.PI / 2 + turn) * r, cy + Math.sin(-Math.PI / 2 + turn) * r, cx + Math.cos(-Math.PI / 2 + turn) * (r - 3), cy + Math.sin(-Math.PI / 2 + turn) * (r - 3)); // north tick
 
     // No-go zone around the direction the wind comes from.
     const noGo = (info.noGoDeg * Math.PI) / 180;
     g.fillStyle(0xe04a3a, 0.35);
     g.beginPath();
-    g.slice(cx, cy, r, info.windFromRad - noGo, info.windFromRad + noGo, false);
+    g.slice(cx, cy, r, info.windFromRad + turn - noGo, info.windFromRad + turn + noGo, false);
     g.fillPath();
 
     // Wind arrow: from the windward edge across the rose, head on the downwind side.
     const len = r * (0.5 + 0.4 * info.windStrength);
-    const fx = Math.cos(info.windFromRad);
-    const fy = Math.sin(info.windFromRad);
+    const fx = Math.cos(info.windFromRad + turn);
+    const fy = Math.sin(info.windFromRad + turn);
     const tailX = cx + fx * len;
     const tailY = cy + fy * len;
     const headX = cx - fx * len;
@@ -83,8 +92,8 @@ export class Compass {
     // Heading needle with a small bow triangle.
     const inIrons = info.twaDeg < info.noGoDeg;
     const colour = inIrons ? 0xff5040 : 0xffffff;
-    const hx = Math.cos(info.headingRad);
-    const hy = Math.sin(info.headingRad);
+    const hx = Math.cos(info.headingRad + turn);
+    const hy = Math.sin(info.headingRad + turn);
     const tipX = cx + hx * (r - 3);
     const tipY = cy + hy * (r - 3);
     g.lineStyle(2, colour, 1);
