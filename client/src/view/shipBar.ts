@@ -25,7 +25,10 @@ export interface BarBox {
  */
 export function shipBar(params: ShipParams, x: number, y: number, headingRad: number, share: number, s: number): BarBox {
   const width = Math.round(Math.min(BAR_MAX_WIDTH_PX, Math.max(BAR_MIN_WIDTH_PX, params.length * 0.5 * s)));
-  const reach = (params.length / 2) * Math.abs(Math.sin(headingRad)) + params.beam / 2;
+  // M4e-5: the same height for every heading. It used to follow the hull's tilt (sin of the heading), so while a ship
+  // turned the bar and the name over it stepped up and down by whole pixels: the text seemed to tremble.
+  void headingRad;
+  const reach = params.length / 2;
   const mast = params.mastHeight * artJson.heightScale;
   const top = Math.max(reach, mast) * s + BAR_GAP_PX;
   const clamped = Math.min(1, Math.max(0, share));

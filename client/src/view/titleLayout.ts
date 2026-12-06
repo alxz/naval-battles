@@ -69,7 +69,7 @@ export function titleLayout(width: number, height: number, title: string, taglin
   const plateW = Math.min(width - 2 * MARGIN, 440);
   const maxChars = Math.floor((plateW - 16) / 8);
   const plateLines = [...wrapText(tagline, maxChars), '', ...wrapText(goal, maxChars)];
-  const plateH = plateLines.length * 10 + 12;
+  const plateH = plateLines.length * 11 + 14; // M4e-5: the real line pitch is 11 px (8 px letters + 2 spacing + 1), not 10
   const plateY = subtitleY + 18;
   const plate: Rect = { x: Math.round((width - plateW) / 2), y: plateY, w: plateW, h: plateH };
   // Buttons: TO BATTLE! HOW ARENA in a row when they fit, in a column when not.

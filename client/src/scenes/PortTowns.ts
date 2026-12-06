@@ -5,7 +5,7 @@ import { PORTS } from '../sim/port';
 import { sailTint } from '../view/sailColour';
 import { showShip, showSails } from './ShipArt';
 import type { ArtChoice } from './ShipArt';
-import { paint, textStyle } from './text';
+import { paint, textStyle, snap } from './text';
 import { hash01 } from '../view/mapDetail';
 import { boatsAt, quayShips, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
@@ -149,7 +149,7 @@ export class PortTowns {
       const y = Math.round(p.flagY * s);
       p.pole.setPosition(x, y);
       p.flag?.setPosition(x + 1, y - POLE_PX);
-      p.label?.setPosition(x, y - POLE_PX - Math.round(5 * s) - 6);
+      if (p.label) snap(p.label, x, y - POLE_PX - Math.round(5 * s) - 6);
     }
   }
 

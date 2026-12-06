@@ -34,6 +34,9 @@ import {
 } from '../view/boardingPlan';
 import type { DefContext, DefItemKey, DefSliderKey, ItemKey, PlanContext, SliderKey } from '../view/boardingPlan';
 import type { Preset } from '../sim/boarding2';
+import { ICONS, ICON_COLOURS, iconSize } from '../view/boardingIcons';
+import { labelMode, labelModeName, nextLabelMode, setLabelMode } from '../view/labelMode';
+import type { IconKey } from '../view/boardingIcons';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
 
@@ -108,6 +111,7 @@ export class BoardingScreen {
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly ui: Phaser.GameObjects.Graphics;
   private readonly texts: Phaser.GameObjects.Text[] = [];
+  private readonly icons: Phaser.GameObjects.Image[] = [];
   private readonly zone: Phaser.GameObjects.Zone;
   private width = 640;
   private height = 400;
@@ -146,6 +150,7 @@ export class BoardingScreen {
     this.scene = scene;
     this.host = host;
     makeFigureTextures(scene);
+    makeIconTextures(scene);
     // Order matters (see the Phaser notes): plates, pictures, effects, texts last.
     this.bg = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
     const img = (d: number): Phaser.GameObjects.Image => scene.add.image(0, 0, 'bf-a').setScrollFactor(0).setDepth(d).setVisible(false);
@@ -431,6 +436,13 @@ export class BoardingScreen {
 
   private tap(x: number, y: number): void {
     const l = this.lay;
+    if (inside(l.modeButton, x, y)) {
+      const next = nextLabelMode(labelMode());
+      setLabelMode(next);
+      this.logLines.push(`BUTTONS: ${labelModeName(next)}`);
+      this.dirty = true;
+      return;
+    }
     if (this.phase === 'end') {
       if (inside(this.endButton(), x, y)) this.close();
       return;
@@ -561,20 +573,68 @@ export class BoardingScreen {
     this.ui.clear();
     for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD, ...this.figures, ...this.smoke]) o.setVisible(false);
     for (const t of this.texts) t.setVisible(false);
+    for (const i of this.icons) i.setVisible(false);
     this.zone.disableInteractive();
   }
 
   private textIndex = 0;
-  private text(kind: TextKind, s: string, x: number, y: number, colour = '#ffffff', originX = 0.5): void {
+  private text(kind: TextKind, words: string | readonly string[], x: number, y: number, colour = '#ffffff', originX = 0.5, maxW = 0): Phaser.GameObjects.Text {
     let t = this.texts[this.textIndex];
     if (!t) {
       t = this.scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(DEPTH + 5);
       this.texts.push(t);
     }
+    // M4e-5: a text that has a box (maxW) never leaves it. `words` may list shorter wordings, tried in order at the same
+    // size; if none fits, the last one steps the size down (24 > 16 > 8 px, then the narrow font) and as a last resort is
+    // cut. The width is measured from the real picture, so both fonts are right.
+    const variants = typeof words === 'string' ? [words] : words;
+    const ladder: TextKind[] = ['huge', 'big', 'main', 'small'];
+    let k = kind;
+    this.applyKind(t, k, colour);
+    let s = variants[0] ?? '';
+    paint(t, s, colour);
+    if (maxW > 0) {
+      for (const v of variants) {
+        s = v;
+        paint(t, s, colour);
+        if (t.width <= maxW) break;
+      }
+      let at = ladder.indexOf(k);
+      while (t.width > maxW && at < ladder.length - 1) {
+        at++;
+        k = ladder[at]!;
+        this.applyKind(t, k, colour);
+        paint(t, s, colour);
+      }
+      let cut = s;
+      while (t.width > maxW && cut.length > 1) {
+        cut = cut.slice(0, -1);
+        paint(t, cut, colour);
+      }
+    }
+    // Whole pixels only: a centred text of odd width would sit on a half pixel and shimmer, so the left edge is rounded.
+    t.setOrigin(0, 0).setPosition(Math.round(x - t.width * originX), Math.round(y + (kindPx(kind) - kindPx(k)) / 2)).setVisible(true);
+    this.textIndex++;
+    return t;
+  }
+
+  private applyKind(t: Phaser.GameObjects.Text, kind: TextKind, colour: string): void {
     const style = textStyle(kind, colour);
     if (t.style.fontFamily !== style.fontFamily || t.style.fontSize !== style.fontSize) t.setStyle(style);
-    paint(t, s, colour).setOrigin(originX, 0).setPosition(Math.round(x), Math.round(y)).setVisible(true);
-    this.textIndex++;
+  }
+
+  private iconIndex = 0;
+  /** A pictogram (white, tinted) centred at (cx, cy); `scale` whole numbers only. */
+  private icon(key: IconKey, cx: number, cy: number, tint: number, scale: number): void {
+    let im = this.icons[this.iconIndex];
+    if (!im) {
+      im = this.scene.add.image(0, 0, `bi-${key}`).setScrollFactor(0).setDepth(DEPTH + 5);
+      this.icons.push(im);
+    }
+    const size = iconSize(key);
+    im.setTexture(`bi-${key}`).setOrigin(0, 0).setScale(scale).setTint(tint).setVisible(true);
+    im.setPosition(Math.round(cx - (size.w * scale) / 2), Math.round(cy - (size.h * scale) / 2));
+    this.iconIndex++;
   }
 
   private plate(g: Phaser.GameObjects.Graphics, r: Rect, fill: number, edge: number, alpha = 1): void {
@@ -609,6 +669,7 @@ export class BoardingScreen {
   private draw(): void {
     this.dirty = false;
     this.textIndex = 0;
+    this.iconIndex = 0;
     const l = this.lay;
     const big = l.big;
     const g = this.bg.clear();
@@ -632,6 +693,7 @@ export class BoardingScreen {
     const shipsShown = this.phase !== 'end' && !this.logOpen && !this.demand;
     for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD]) if (!shipsShown) o.setVisible(false);
     for (let i = this.textIndex; i < this.texts.length; i++) this.texts[i]!.setVisible(false);
+    for (let i = this.iconIndex; i < this.icons.length; i++) this.icons[i]!.setVisible(false);
     this.layFigures();
   }
 
@@ -882,15 +944,17 @@ export class BoardingScreen {
     const wave = Math.min(this.info.round + 1, WAVE.maxWaves);
     const titleKind: TextKind = big ? 'big' : 'main';
     const word = this.mode === 'attack' ? 'BOARDING' : 'BOARDED!';
-    this.text(titleKind, this.phase === 'end' ? word : `${word} - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, '#ffe066');
+    const title = this.text(titleKind, this.phase === 'end' ? word : `${word} - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, '#ffe066', 0.5, h.w - 12);
     const lineY = h.y + (big ? 33 : 14);
     const small: TextKind = big ? 'main' : 'small';
     const me = this.me?.shipClass.toUpperCase() ?? '';
     const foe = this.foe?.shipClass.toUpperCase() ?? '';
     // A computer: the names on the second line (the 16 px title fills the first); a phone: beside the 8 px title.
     const nameY = big ? h.y + 23 : h.y + 3;
-    this.text(small, `YOU ${me} ${this.info.myMen} MEN`, h.x + 6, nameY, '#ff9a8a', 0);
-    this.text(small, `${foe} ${enemyBand(this.info.foeMen, this.info.round + 1)} MEN`, h.x + h.w - 6, nameY, '#9ab8ff', 1);
+    const nameW = big ? Math.floor(h.w / 2) - 10 : Math.floor((h.w - title.width) / 2) - 10;
+    this.text(small, [`YOU ${me} ${this.info.myMen} MEN`, `${me} ${this.info.myMen}`, `${this.info.myMen}`], h.x + 6, nameY, '#ff9a8a', 0, nameW);
+    const band = enemyBand(this.info.foeMen, this.info.round + 1);
+    this.text(small, [`${foe} ${band} MEN`, `${foe} ${band}`, band], h.x + h.w - 6, nameY, '#9ab8ff', 1, nameW);
     const bw = Math.min(big ? 150 : 90, Math.floor(h.w * 0.22));
     this.text('small', 'MORALE', h.x + 6, lineY, '#cfe6f7', 0);
     this.bar(u, h.x + 6 + 40, lineY + 2, bw, big ? 5 : 4, this.info.myMorale, 0xd8b040);
@@ -904,7 +968,22 @@ export class BoardingScreen {
         : this.info.thrown
           ? `ROPES ${this.info.ropes} HOLD`
           : `ROPES ${this.plan?.ropes ?? 0} OF ${this.info.ropeStock}`;
-    this.text('small', `${ropes}   ITEMS ${this.info.items}`, h.x + h.w / 2, lineY, '#e8d8a8');
+    const ropeNum = this.mode === 'defence' ? (this.info.thrown ? `${this.info.ropes}` : '-') : this.info.thrown ? `${this.info.ropes}` : `${this.plan?.ropes ?? 0}/${this.info.ropeStock}`;
+    const midW = h.w - 2 * (6 + 40 + bw) - 8;
+    const full = this.text('small', `${ropes}   ITEMS ${this.info.items}`, h.x + h.w / 2, lineY, '#e8d8a8', 0.5);
+    if (full.width > midW) {
+      // Too narrow for the words: pictograms (anchor = ropes, bomb = items) and the numbers.
+      this.textIndex--;
+      const a = this.text('small', ropeNum, 0, lineY, '#e8d8a8', 0);
+      const b = this.text('small', `${this.info.items}`, 0, lineY, '#e8d8a8', 0);
+      const total = 12 + 2 + a.width + 8 + 10 + 2 + b.width;
+      let cx = h.x + (h.w - total) / 2;
+      this.icon('anchor', cx + 6, lineY + 4, 0xe8d8a8, 1);
+      a.setX(Math.round(cx + 14));
+      cx += 14 + a.width + 8;
+      this.icon('bomb', cx + 5, lineY + 4, 0xe8d8a8, 1);
+      b.setX(Math.round(cx + 12));
+    }
   }
 
   /** The four sliders and four items of this mode: label, value, scale, greyed. */
@@ -932,16 +1011,69 @@ export class BoardingScreen {
     };
   }
 
+  /**
+   * One labelled control (M4e-5): a coloured pictogram and a short word as a group centred in `r`, by the player's choice
+   * (labelMode): 'both' (default), 'icons' only, or 'text' only. `words` lists wordings from long to short; the first that fits
+   * is used (an empty last one leaves the pictogram alone). Pictograms keep their own colours; `dim` greys them.
+   */
+  private labelled(r: Rect, key: IconKey | null, words: readonly string[], colour: string, dim: boolean, big: boolean, kindOverride?: TextKind): void {
+    const mode = labelMode();
+    const scale = big ? 2 : 1;
+    const midY = r.y + Math.round((r.h - 8) / 2);
+    const tint = dim ? 0x7a8a9a : 0xffffff;
+    const showIcon = key !== null && mode !== 'text';
+    const showWord = mode !== 'icons' || key === null;
+    if (!showWord) {
+      this.icon(key!, r.x + r.w / 2, r.y + r.h / 2, tint, scale);
+      return;
+    }
+    const iw = showIcon ? iconSize(key!).w * scale : 0;
+    const gap = showIcon ? 4 : 0;
+    // In text-only mode the words are not trimmed to nothing: drop an empty wording.
+    const list = showIcon ? words : words.filter((w) => w !== '');
+    const kind: TextKind = kindOverride ?? (mode === 'text' ? (big ? 'main' : 'small') : 'small');
+    const t = this.text(kind, list.length > 0 ? list : [''], 0, midY, colour, 0, r.w - iw - gap - 6);
+    const total = iw + (t.text === '' ? 0 : gap) + t.width;
+    const x0 = r.x + (r.w - total) / 2;
+    if (showIcon) this.icon(key!, x0 + iw / 2, r.y + r.h / 2, tint, scale);
+    t.setX(Math.round(x0 + iw + (t.text === '' ? 0 : gap)));
+  }
+
+  /** Like `labelled`, but the pictogram is always drawn at 1 x (the small item boxes). */
+  private labelledSmall(r: Rect, key: IconKey | null, words: readonly string[], colour: string, dim: boolean): void {
+    this.labelled(r, key, words, colour, dim, false);
+  }
+
   private drawControls(u: Phaser.GameObjects.Graphics, big: boolean): void {
     const l = this.lay;
     const rows = this.controlRows();
     if (!rows) return;
     const locked = this.phase !== 'plan' || this.waitingStep || this.demand !== null;
-    const label: TextKind = big ? 'main' : 'small';
+    const mode = labelMode();
+    const sc = big ? 2 : 1; // pictograms: whole-number scale
+    const iconPx = (key: IconKey): number => iconSize(key).w * sc;
+    const sliderIcons: Record<string, IconKey[]> = {
+      ROPES: ['anchor'], BOARDERS: ['cutlass'], SNIPERS: ['sight'], HOLDERS: ['shield'], 'LINE 1': ['shield'], 'LINE 2': ['shield', 'shield'], CUTTERS: ['axe'],
+    };
+    const shortName: Record<string, string> = { ROPES: 'ROPES', BOARDERS: 'BOARD', SNIPERS: 'SNIPE', HOLDERS: 'HOLD', 'LINE 1': 'L1', 'LINE 2': 'L2', CUTTERS: 'CUT' };
     rows.sliders.forEach((sl, i) => {
       const r = l.sliders[i]!;
       this.plate(u, r, COLOURS.plate, sl.off ? COLOURS.dim : COLOURS.edge, 0.95);
-      this.text(label, `${sl.name} ${sl.value}`, r.x + r.w / 2, r.y + 3, sl.off ? '#7a8a9a' : '#ffffff');
+      const tint = sl.off ? 0x7a8a9a : 0xffffff;
+      const keys = mode === 'text' ? [] : (sliderIcons[sl.name] ?? []);
+      const colour = sl.off ? '#7a8a9a' : '#ffffff';
+      // Words from long to short; the exact number always stays.
+      const words = mode === 'icons' ? [`${sl.value}`] : [`${sl.name} ${sl.value}`, `${shortName[sl.name] ?? sl.name} ${sl.value}`, `${sl.value}`];
+      const iconsW = keys.reduce((n, k) => n + iconPx(k) + 1, -1);
+      const num = this.text('small', words, 0, r.y + 3 + (big ? 7 : 0), colour, 0, r.w - 8 - (keys.length > 0 ? iconsW + 4 : 0));
+      const total = (keys.length > 0 ? iconsW + 4 : 0) + num.width;
+      let cx = r.x + (r.w - total) / 2;
+      const rowMid = r.y + 3 + (big ? 11 : 4);
+      keys.forEach((k) => {
+        this.icon(k, cx + iconPx(k) / 2, rowMid, tint, sc);
+        cx += iconPx(k) + 1;
+      });
+      num.setX(Math.round(cx + (keys.length > 0 ? 3 : 0)));
       const ty = r.y + r.h - (big ? 14 : 10);
       u.fillStyle(0x30465e, 1).fillRect(r.x + 4, ty, r.w - 8, big ? 5 : 4);
       const kx = sliderKnobX(r, sl.value, sl.scale);
@@ -950,39 +1082,46 @@ export class BoardingScreen {
     });
     const st = l.style;
     this.plate(u, st, COLOURS.off, COLOURS.edge, 0.95);
-    this.text('small', 'STYLE', st.x + st.w / 2, st.y + 2, '#cfe6f7');
-    this.text('main', styleWord(rows.style), st.x + st.w / 2, st.y + (big ? 14 : 11), '#ffe066');
-    this.text('small', this.info.lastEnemy ? `THEY: ${styleWord(this.info.lastEnemy)}` : 'THEY: ?', st.x + st.w / 2, st.y + st.h - (big ? 12 : 10), '#9ab8ff');
+    this.text('small', 'STYLE', st.x + st.w / 2, st.y + 2, '#cfe6f7', 0.5, st.w - 4);
+    this.text('main', styleWord(rows.style), st.x + st.w / 2, st.y + (big ? 14 : 11), '#ffe066', 0.5, st.w - 4);
+    this.text('small', this.info.lastEnemy ? `THEY: ${styleWord(this.info.lastEnemy)}` : 'THEY: ?', st.x + st.w / 2, st.y + st.h - (big ? 12 : 10), '#9ab8ff', 0.5, st.w - 4);
+    const itemIcons: Record<string, IconKey> = { GRAPE: 'grape', GRENADES: 'bomb', ARMOUR: 'helmet', RUM: 'bottle', NETS: 'net' };
+    const itemWords: Record<string, string[]> = { GRAPE: ['GRAPE'], GRENADES: ['GRENADES', 'BOMBS', 'BOMB'], ARMOUR: ['ARMOUR', 'ARMOR', 'MAIL'], RUM: ['RUM'], NETS: ['NETS', 'NET'] };
     rows.items.forEach((it, i) => {
       const r = l.items[i]!;
       this.plate(u, r, it.on ? COLOURS.on : COLOURS.plate, it.on ? 0x9be08b : COLOURS.dim, 0.95);
-      this.text('small', it.name, r.x + r.w / 2, r.y + Math.round((r.h - 8) / 2), it.on ? '#ffffff' : '#9aa8b4');
+      const ik = itemIcons[it.name];
+      const words = itemWords[it.name] ?? [it.name];
+      // A computer draws the pictogram at its size (12 px); a phone's item row is only 14 px high, so it also stays 1 x.
+      const rr: Rect = { ...r };
+      this.labelledSmall(rr, ik ?? null, [...words, ''], it.on ? '#ffffff' : '#9aa8b4', !it.on);
     });
-    const presetNames: Record<Preset, string> = { rush: 'RUSH', balanced: 'BALANCED', careful: 'CAREFUL' };
+    const presetNames: Record<Preset, string[]> = { rush: ['RUSH'], balanced: ['BALANCED', 'BALANCE', 'BAL'], careful: ['CAREFUL', 'CARE'] };
+    const presetIcons: Record<Preset, IconKey> = { rush: 'rush', balanced: 'balance', careful: 'eye' };
     PRESETS.forEach((p, i) => {
       const r = l.presets[i]!;
       const on = !this.auto && this.preset === p;
       this.plate(u, r, on ? 0x274a72 : COLOURS.plate, on ? COLOURS.gold : COLOURS.edge, 0.95);
-      this.text(big ? 'main' : 'small', presetNames[p], r.x + r.w / 2, r.y + Math.round((r.h - 8) / 2), on ? '#ffe066' : '#ffffff');
+      this.labelled(r, presetIcons[p], [...presetNames[p], ''], on ? '#ffe066' : '#ffffff', false, big);
     });
-    const mid = (r: Rect): number => r.y + Math.round((r.h - 8) / 2);
     this.plate(u, l.auto, this.auto ? COLOURS.on : COLOURS.plate, this.auto ? 0x9be08b : COLOURS.edge, 0.95);
-    this.text(big ? 'main' : 'small', 'AUTO', l.auto.x + l.auto.w / 2, mid(l.auto), this.auto ? '#ffffff' : '#cfe6f7');
+    this.labelled(l.auto, 'auto', ['AUTO', ''], this.auto ? '#ffffff' : '#cfe6f7', false, big);
     const share = nextRansomShare(this.info.parleys);
     const canParley = share !== null && this.info.round >= 1;
-    const verb = this.mode === 'attack' ? 'RANSOM' : 'OFFER';
     this.plate(u, l.ransom, COLOURS.plate, canParley ? COLOURS.edge : COLOURS.dim, 0.95);
-    this.text(big ? 'main' : 'small', share !== null ? `${verb} ${Math.round(share * 100)}%` : 'NO PARLEY', l.ransom.x + l.ransom.w / 2, mid(l.ransom), canParley ? '#ffffff' : '#6a7a8a');
+    const verb = this.mode === 'attack' ? 'RANSOM' : 'OFFER';
+    const pct = share !== null ? `${Math.round(share * 100)}%` : '';
+    this.labelled(l.ransom, 'coin', share !== null ? [`${verb} ${pct}`, pct] : ['NO PARLEY', ''], canParley ? '#ffffff' : '#6a7a8a', !canParley, big);
     const armed = this.strikeArmed > 0;
     this.plate(u, l.leave, armed ? 0x6a1c1c : COLOURS.plate, armed ? 0xff8a7a : COLOURS.edge, 0.95);
-    const leaveWord = this.mode === 'attack' ? 'LEAVE' : armed ? 'SURE?' : 'STRIKE';
-    this.text(big ? 'main' : 'small', leaveWord, l.leave.x + l.leave.w / 2, mid(l.leave), armed ? '#ffd0c8' : '#ffffff');
+    if (armed) this.labelled(l.leave, 'flag', ['SURE?', ''], '#ffd0c8', false, big);
+    else this.labelled(l.leave, this.mode === 'attack' ? 'exit' : 'flag', this.mode === 'attack' ? ['LEAVE', ''] : ['STRIKE', ''], '#ffffff', false, big);
     const a = l.action;
     u.fillStyle(locked ? 0x6a5a2a : COLOURS.gold, 1).fillRect(a.x, a.y, a.w, a.h);
     u.lineStyle(1, 0xffffff, 1).strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
-    const kind: TextKind = big ? 'big' : 'main';
     const go = this.mode === 'attack' ? 'ATTACK!' : 'HOLD!';
-    this.text(kind, locked ? '...' : this.auto ? 'AUTO...' : go, a.x + a.w / 2, a.y + Math.round((a.h - (big ? 16 : 8)) / 2), '#1b1b1b');
+    const actionWords = locked ? ['...'] : this.auto ? ['AUTO...'] : [go, go.replace('!', '')];
+    this.labelled({ x: a.x, y: a.y + (big ? 8 : 4), w: a.w, h: a.h - (big ? 16 : 8) }, this.mode === 'attack' ? 'swords' : 'shield', actionWords, '#1b1b1b', locked, big, big ? 'big' : 'main');
     if (locked) u.fillStyle(0x000000, 0.25).fillRect(l.sliders[0]!.x, l.sliders[0]!.y, l.action.x - l.sliders[0]!.x - 2, l.action.y + l.action.h - l.sliders[0]!.y);
   }
 
@@ -991,14 +1130,14 @@ export class BoardingScreen {
     const d = this.demand!;
     const sc = this.lay.scene;
     u.fillStyle(0x07111d, 0.82).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
-    this.text(big ? 'big' : 'main', 'THEY DEMAND A RANSOM', sc.x + sc.w / 2, sc.y + sc.h * 0.22, '#ffe066');
-    this.text(big ? 'main' : 'small', `${Math.round(d.share * 100)}% OF YOUR GOLD: ${d.gold} GOLD. THEY CAST OFF IF YOU PAY`, sc.x + sc.w / 2, sc.y + sc.h * 0.22 + (big ? 26 : 16), '#e8f2fa');
+    this.text(big ? 'big' : 'main', 'THEY DEMAND A RANSOM', sc.x + sc.w / 2, sc.y + sc.h * 0.22, '#ffe066', 0.5, sc.w - 12);
+    this.text(big ? 'main' : 'small', `${Math.round(d.share * 100)}% OF YOUR GOLD: ${d.gold} GOLD. THEY CAST OFF IF YOU PAY`, sc.x + sc.w / 2, sc.y + sc.h * 0.22 + (big ? 26 : 16), '#e8f2fa', 0.5, sc.w - 12);
     const bt = this.demandButtons();
     u.fillStyle(COLOURS.gold, 1).fillRect(bt.pay.x, bt.pay.y, bt.pay.w, bt.pay.h);
-    this.text('main', 'PAY', bt.pay.x + bt.pay.w / 2, bt.pay.y + Math.round((bt.pay.h - 8) / 2), '#1b1b1b');
+    this.labelled(bt.pay, 'coin', ['PAY', ''], '#1b1b1b', false, false, 'main');
     u.fillStyle(0x6a1c1c, 1).fillRect(bt.refuse.x, bt.refuse.y, bt.refuse.w, bt.refuse.h);
     u.lineStyle(1, 0xffffff, 1).strokeRect(bt.refuse.x + 0.5, bt.refuse.y + 0.5, bt.refuse.w - 1, bt.refuse.h - 1);
-    this.text('main', 'REFUSE', bt.refuse.x + bt.refuse.w / 2, bt.refuse.y + Math.round((bt.refuse.h - 8) / 2), '#ffffff');
+    this.labelled(bt.refuse, 'cross', ['REFUSE', 'NO', ''], '#ffffff', false, false, 'main');
     if (this.auto) {
       u.fillStyle(COLOURS.gold, 0.5).fillRect(bt.pay.x, bt.pay.y + bt.pay.h + 4, Math.round((bt.refuse.x + bt.refuse.w - bt.pay.x) * Math.min(1, this.autoClock / AUTO_DELAY)), 2);
     }
@@ -1013,13 +1152,16 @@ export class BoardingScreen {
       const lineH = big ? 12 : 10;
       const rows = Math.floor((sc.h - 8) / lineH) - 1;
       const lines = this.logLines.slice(-rows);
-      lines.forEach((s, i) => this.text(kind, s, sc.x + 6, sc.y + 4 + i * lineH, '#e8f2fa', 0));
+      lines.forEach((s, i) => this.text(kind, s, sc.x + 6, sc.y + 4 + i * lineH, '#e8f2fa', 0, sc.w - 12));
     } else {
       u.fillStyle(0x07111d, 0.75).fillRect(l.log.x, l.log.y, l.log.w, l.log.h);
-      this.text(kind, this.logLines[this.logLines.length - 1] ?? '', l.log.x + 4, l.log.y + Math.round((l.log.h - 8) / 2), '#e8f2fa', 0);
+      this.text(kind, this.logLines[this.logLines.length - 1] ?? '', l.log.x + 4, l.log.y + Math.round((l.log.h - 8) / 2), '#e8f2fa', 0, l.log.w - 8);
     }
+    this.plate(u, l.modeButton, COLOURS.plate, COLOURS.edge, 0.95);
+    const mode = labelMode();
+    this.text('small', mode === 'both' ? 'I+A' : mode === 'icons' ? 'I' : 'A', l.modeButton.x + l.modeButton.w / 2, l.modeButton.y + Math.floor((l.modeButton.h - 8) / 2), '#ffe066', 0.5, l.modeButton.w - 4);
     this.plate(u, l.logButton, COLOURS.plate, COLOURS.edge, 0.95);
-    this.text(kind, this.logOpen ? '[-]' : '[+]', l.logButton.x + l.logButton.w / 2, l.logButton.y + Math.round((l.logButton.h - 8) / 2), '#ffffff');
+    this.icon(this.logOpen ? 'cross' : 'lines', l.logButton.x + l.logButton.w / 2, l.logButton.y + l.logButton.h / 2, 0xffffff, 1);
   }
 
   private endButton(): Rect {
@@ -1033,11 +1175,11 @@ export class BoardingScreen {
     const sc = this.lay.scene;
     const e = this.end!;
     u.fillStyle(0x07111d, 0.85).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
-    this.text(big ? 'huge' : 'big', e.title, sc.x + sc.w / 2, sc.y + sc.h * 0.25, e.good ? '#7be07b' : '#ff8a7a');
-    this.text(big ? 'main' : 'small', e.line, sc.x + sc.w / 2, sc.y + sc.h * 0.25 + (big ? 34 : 22), '#e8f2fa');
+    this.text(big ? 'huge' : 'big', e.title, sc.x + sc.w / 2, sc.y + sc.h * 0.25, e.good ? '#7be07b' : '#ff8a7a', 0.5, sc.w - 12);
+    this.text(big ? 'main' : 'small', e.line, sc.x + sc.w / 2, sc.y + sc.h * 0.25 + (big ? 34 : 22), '#e8f2fa', 0.5, sc.w - 12);
     const b = this.endButton();
     u.fillStyle(COLOURS.gold, 1).fillRect(b.x, b.y, b.w, b.h);
-    this.text('main', 'CONTINUE', b.x + b.w / 2, b.y + Math.round((b.h - 8) / 2), '#1b1b1b');
+    this.text('main', 'CONTINUE', b.x + b.w / 2, b.y + Math.round((b.h - 8) / 2), '#1b1b1b', 0.5, b.w - 8);
   }
 }
 
@@ -1080,5 +1222,30 @@ function makeFigureTextures(scene: Phaser.Scene): void {
   make('bf-smoke', 8, 8, (g) => {
     g.fillStyle(0xe8e8e8, 0.55).fillCircle(4, 4, 4);
     g.fillStyle(0xffffff, 0.7).fillCircle(3, 3, 2);
+  });
+}
+
+const KIND_PX: Record<TextKind, number> = { small: 8, main: 8, big: 16, huge: 24 };
+function kindPx(kind: TextKind): number {
+  return KIND_PX[kind];
+}
+
+/** One white texture per pictogram (view/boardingIcons.ts). */
+function makeIconTextures(scene: Phaser.Scene): void {
+  (Object.keys(ICONS) as IconKey[]).forEach((key) => {
+    if (scene.textures.exists(`bi-${key}`)) return;
+    const rows = ICONS[key];
+    const size = iconSize(key);
+    const colours = ICON_COLOURS[key];
+    const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const c = row[x];
+        if (c === '.' || c === undefined) continue;
+        g.fillStyle(c === 'a' ? colours.accent : c === 'w' ? 0xffffff : colours.base, 1).fillRect(x, y, 1, 1);
+      }
+    });
+    g.generateTexture(`bi-${key}`, size.w, size.h);
+    g.destroy();
   });
 }

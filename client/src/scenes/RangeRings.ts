@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
-import { textStyle } from './text';
+import { textStyle, snap } from './text';
 
 /**
  * Distance rings around your ship (100, 150, 200 m) and a light preview of the
@@ -58,7 +58,7 @@ export class RangeRings {
     g.setPosition(px, py).setRotation(headingRad);
     // Their distance written at the upper left (the top centre holds the target card).
     const diag = Math.SQRT1_2;
-    rings.forEach((r, i) => this.labels[i]?.setPosition(px - r * s * diag - 1, py - r * s * diag - 1));
+    rings.forEach((r, i) => { const lb = this.labels[i]; if (lb) snap(lb, px - r * s * diag - 1, py - r * s * diag - 1); });
   }
 
   /** The zoom the rings were last drawn for (NaN: not drawn yet). */

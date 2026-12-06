@@ -39,6 +39,17 @@ export function paint(t: Phaser.GameObjects.Text, text: string, colour?: string)
   return t;
 }
 
+/**
+ * Put a text where its picture's top-left corner falls on a whole pixel, whatever its origin. A text centred (origin 0.5)
+ * with an odd width, or one that follows a moving ship at fractional places, otherwise lies on half pixels and seems to
+ * tremble (M4e-5).
+ */
+export function snap(t: Phaser.GameObjects.Text, x: number, y: number): Phaser.GameObjects.Text {
+  const ox = t.width * t.originX;
+  const oy = t.height * t.originY;
+  return t.setPosition(Math.round(x - ox) + ox, Math.round(y - oy) + oy);
+}
+
 /** The text style for one kind of text. */
 export function textStyle(kind: TextKind, colour = '#ffffff'): Phaser.Types.GameObjects.Text.TextStyle {
   const k = KINDS[kind];

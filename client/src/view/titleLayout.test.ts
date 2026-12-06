@@ -67,9 +67,9 @@ describe('M4e-1 the HOW screen', () => {
       if (w >= 520) expect(l.maxChars).toBeGreaterThanOrEqual(longest);
     }
   });
-  it('the help lines fit a phone panel (24 lines of 10 px in 240 - 2 margins - a button row)', () => {
+  it('the help lines fit a phone panel (24 lines of 11 px in 240 - 2 margins - a button row)', () => {
     const l = howLayout(520, 240);
     const lines = howto.touch.length + wrapText(howto.goal, l.maxChars).length + 1;
-    expect(lines * 10 + 16).toBeLessThanOrEqual(l.panel.h);
+    expect(lines * 11 + 16).toBeLessThanOrEqual(l.panel.h);
   });
 });

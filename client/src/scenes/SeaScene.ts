@@ -1398,6 +1398,22 @@ export class SeaScene extends Phaser.Scene {
           if (a) this.sounds.play('hit_wood', a.x, a.y, ear, halfWidthM, 0.9, 400);
           break;
         }
+        case 'boardWave': {
+          // M4e-5: each wave of boarding is a clash of steel and a volley: wood and canvas, lower for a bigger loss.
+          const t = this.sim.world.ships.find((sh) => sh.id === e.targetId);
+          if (t) {
+            this.sounds.play('hit_wood', t.x, t.y, ear, halfWidthM, 0.7, 500);
+            this.sounds.play('hit_canvas', t.x, t.y, ear, halfWidthM, 0.6, e.lostAttackers + e.lostDefenders > 20 ? -200 : 100);
+          }
+          break;
+        }
+        case 'ransom':
+        case 'yielded': {
+          const bellId = e.type === 'ransom' ? e.targetId : e.shipId;
+          const t = this.sim.world.ships.find((sh) => sh.id === bellId);
+          if (t) this.sounds.play('bell', t.x, t.y, ear, halfWidthM, 0.7, -100);
+          break;
+        }
         case 'captured': {
           const t = this.sim.world.ships.find((sh) => sh.id === e.shipId);
           if (t) this.sounds.play('hit_canvas', t.x, t.y, ear, halfWidthM, 0.8, -300);
