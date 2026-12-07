@@ -5,7 +5,7 @@
  * Not for a ship that was abandoned by its captain (taking a prize as the player's ship) or that nobody sank at sea.
  */
 import { crewOf } from './condition';
-import { LIFEBOAT, SHIP_CLASSES } from './data';
+import { crewCap, LIFEBOAT, SHIP_CLASSES } from './data';
 import type { Lifeboat, LifeboatParams, ShipState, World } from './types';
 
 /** Men in the boat of a ship that sank with `crew` men aboard (0 = no boat). */
@@ -14,9 +14,9 @@ export function boatMen(crew: number, p: LifeboatParams = LIFEBOAT): number {
   return men < p.minMen ? 0 : men;
 }
 
-/** How many of the boat's men a ship can take (its crew never goes above full). */
+/** How many of the boat's men a ship can take (M4c-4: up to its full crew plus the class's surplus, CREW_SURPLUS). */
 export function menTaken(boatMen: number, ship: ShipState, p: LifeboatParams = LIFEBOAT): number {
-  const full = SHIP_CLASSES[ship.shipClass]?.crew ?? crewOf(ship);
+  const full = SHIP_CLASSES[ship.shipClass] ? crewCap(ship.shipClass) : crewOf(ship);
   void p;
   return Math.max(0, Math.min(boatMen, Math.floor(full - crewOf(ship))));
 }

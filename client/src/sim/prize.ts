@@ -16,7 +16,7 @@ import { normalizeAngle } from './angles';
  *
  * Pure rules: numbers in data/boarding.json "prize".
  */
-import { PRIZE, SHIP_CLASSES } from './data';
+import { crewCap, PRIZE, SHIP_CLASSES } from './data';
 import { wholeCrew } from './condition';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
@@ -143,7 +143,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
 export function salvage(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { gold: number; men: number } {
   const gold = Math.round(Math.max(SHIP_CLASSES[prize.shipClass]?.valueGold ?? 0, prize.gold ?? 0) * p.salvageGoldShare);
   const men = Math.max(1, Math.round(wholeCrew(prize) * p.salvageCrewShare));
-  const max = SHIP_CLASSES[captor.shipClass]?.crew ?? wholeCrew(captor);
+  const max = SHIP_CLASSES[captor.shipClass] ? crewCap(captor.shipClass) : wholeCrew(captor);
   const taken = Math.max(0, Math.min(men, max - wholeCrew(captor)));
   captor.gold = (captor.gold ?? 0) + gold;
   captor.crew = wholeCrew(captor) + taken;

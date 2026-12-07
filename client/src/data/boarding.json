@@ -69,6 +69,13 @@
     "auctionTurns": 1,
     "auctionTurnSeconds": 5
   },
+  "surplus": {
+    "sloop": 3,
+    "fluyt": 5,
+    "caravel": 5,
+    "brigantine": 6,
+    "frigate": 10
+  },
   "lifeboat": {
     "share": 0.25,
     "maxMen": 12,

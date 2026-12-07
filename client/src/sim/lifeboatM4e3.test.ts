@@ -1,6 +1,6 @@
 // M4e-3 (your test 5 Dec: "I could not pick up the boat"): the hull gap rule, the lost boat, the hints.
 import { describe, expect, it } from 'vitest';
-import { BOARDING, LIFEBOAT, SHIP_CLASSES } from './data';
+import { BOARDING, crewCap, LIFEBOAT, SHIP_CLASSES } from './data';
 import { boatGap, canPickUp, stepLifeboats } from './lifeboat';
 import { boatHint, boardHint } from '../view/boardingUi';
 import type { ShipState, World } from './types';
@@ -25,7 +25,7 @@ describe('M4e-3 lifeboats', () => {
     expect(canPickUp(shipOf(1, 'sloop', 0, 0, { crew: 20 }), boat)).toBe(true);
     expect(canPickUp(shipOf(1, 'sloop', -40, 0, { crew: 20 }), boat)).toBe(false);
     expect(canPickUp(shipOf(1, 'sloop', 0, 0, { crew: 20, speed: LIFEBOAT.maxSpeedMs + 1 }), boat)).toBe(false);
-    expect(canPickUp(shipOf(1, 'sloop', 0, 0, { crew: sloop.crew }), boat)).toBe(false); // no room
+    expect(canPickUp(shipOf(1, 'sloop', 0, 0, { crew: crewCap('sloop') }), boat)).toBe(false); // no room
   });
   it('an untaken boat leaves a LIFEBOAT LOST event', () => {
     const w = worldOf([]);
@@ -40,7 +40,7 @@ describe('M4e-3 lifeboats', () => {
     expect(boatHint(w, me)?.label).toBe(`SLOW DOWN: LIFEBOAT 5 MEN ${LIFEBOAT.seconds - 20} S`);
     me.speed = 3;
     expect(boatHint(w, me)?.label).toContain('ALONGSIDE');
-    me.crew = sloop.crew;
+    me.crew = crewCap('sloop');
     expect(boatHint(w, me)?.label).toBe('LIFEBOAT: NO ROOM ABOARD');
     expect(boatHint(w, me)?.reason).not.toBe('ok');
   });

@@ -38,6 +38,14 @@ export const LIFEBOAT: LifeboatParams = boardingJson.lifeboat;
 /** All ship classes, by id. Balance numbers live in JSON, not in code. */
 export const SHIP_CLASSES: Record<string, ShipParams> = shipsJson;
 
+/** M4c-4 (your rule 7 Dec): men a ship may take aboard above its full crew (survivors of a lifeboat, men who join after a boarding). */
+export const CREW_SURPLUS: Record<string, number> = boardingJson.surplus;
+
+/** M4c-4: the most men a ship of this class may carry in an emergency: the full crew plus the class's surplus. */
+export function crewCap(shipClass: string): number {
+  return (SHIP_CLASSES[shipClass]?.crew ?? 0) + (CREW_SURPLUS[shipClass] ?? 0);
+}
+
 /** The three polar tables, by rig name. */
 export const POLARS: Record<string, Polar> = polarsJson;
 

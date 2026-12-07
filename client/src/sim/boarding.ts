@@ -13,7 +13,7 @@
  *
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
-import { BOARDING, SHIP_CLASSES, WAVE } from './data';
+import { BOARDING, crewCap, SHIP_CLASSES, WAVE } from './data';
 import { hullGap } from './collide';
 import { crewOf, wholeCrew } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
@@ -124,7 +124,7 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   // M4c-3: men are counted whole from here on (what the plunder window shows is what goes and what stays)
   winner.crew = wholeCrew(winner);
   beaten.crew = wholeCrew(beaten);
-  const joined = menWhoJoin(beaten.crew, winner.crew, pw?.crew ?? winner.crew, p);
+  const joined = menWhoJoin(beaten.crew, winner.crew, pw ? crewCap(winner.shipClass) : winner.crew, p);
   winner.crew += joined;
   beaten.crew -= joined;
   delete beaten.struck;

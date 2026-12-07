@@ -1,6 +1,6 @@
 // M4-5 (D84): lifeboats.
 import { describe, expect, it } from 'vitest';
-import { LIFEBOAT, SHIP_CLASSES } from './data';
+import { CREW_SURPLUS, crewCap, LIFEBOAT, SHIP_CLASSES } from './data';
 import { boatMen, menTaken, stepLifeboats } from './lifeboat';
 import type { ShipState, World } from './types';
 
@@ -20,9 +20,17 @@ describe('M4-5 lifeboats', () => {
     expect(boatMen(20)).toBe(Math.floor(20 * LIFEBOAT.share));
     expect(boatMen(6)).toBe(0);
   });
-  it('a ship takes the men, never above its full crew', () => {
+  it('a ship takes the men up to its full crew plus the class surplus (M4c-4)', () => {
     const s = shipOf(2, 'sloop', 0, 0, { crew: SHIP_CLASSES['sloop']!.crew - 3 });
-    expect(menTaken(10, s)).toBe(3);
+    expect(menTaken(10, s)).toBe(3 + 3);
+    const full = shipOf(3, 'frigate', 0, 0, { crew: SHIP_CLASSES['frigate']!.crew });
+    expect(menTaken(12, full)).toBe(10);
+    const over = shipOf(4, 'sloop', 0, 0, { crew: SHIP_CLASSES['sloop']!.crew + 3 });
+    expect(menTaken(5, over)).toBe(0);
+  });
+  it('the surplus per class is as set by the developer (7 Dec)', () => {
+    expect(CREW_SURPLUS).toEqual({ sloop: 3, fluyt: 5, caravel: 5, brigantine: 6, frigate: 10 });
+    expect(crewCap('brigantine')).toBe(SHIP_CLASSES['brigantine']!.crew + 6);
   });
   it('a sunk ship launches a boat; a ship alongside takes the men', () => {
     const dead = shipOf(1, 'frigate', 0, 0, { sunk: true, hull: 0 });
@@ -69,7 +77,7 @@ describe('M4-11 boats to rescue', () => {
     ];
     expect(boatToRescue(w, ship, 700)?.fromId).toBe(6);
     expect(boatToRescue(w, ship, 100)).toBeNull();
-    const full = shipOf(3, 'sloop', 0, 0, { crew: SHIP_CLASSES['sloop']!.crew });
+    const full = shipOf(3, 'sloop', 0, 0, { crew: crewCap('sloop') });
     expect(boatToRescue(w, full, 700)).toBeNull();
   });
 });
