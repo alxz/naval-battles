@@ -947,6 +947,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4c-3 (7 Dec, `M4c 3`): headway upwind 3 m/s bow-to-wind, 5 at the edge, up to 10 by seamanship, fading out beyond the no-go angle; the ship card (I) as a table with pictures (gold moved there); every count of men whole (`wholeCrew`); on a computer MESSAGES is a newspaper icon with the unread count and GOALS hangs under the minimap, both lists 160 px wide (`dev-log-m4c-3.md`).
 - [x] M4c-4 (7 Dec, `M4c 4`): men above the full crew (sloop +3, fluyt +5, caravel +5, brigantine +6, frigate +10) from lifeboats, after a boarding and from salvage; the arena rescues 34-49 men in 90 min (was 7); `dev-log-m4c-4.md`.
 - [x] M4c-5 (7 Dec, `M4c 5`): phone boarding screen: items in a column in the scene, ONE preset button (a long press lists three), taller sliders, no sails, fewer figures; tablet unchanged; `dev-log-m4c-5.md`.
+- [x] M4c-5b (7 Dec, `M4c 5b`): after your iPhone test: 16 px text and 2 x pictograms on the phone boarding screen, pictograms by default, three buttons top left, items in a full-height column, the ship card full screen with its own top-panel button; `dev-log-m4c-5b.md`.
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)

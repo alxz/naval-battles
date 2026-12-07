@@ -19,6 +19,7 @@ const ARROW = 0xffe066;
  *   icon-chart     a folded sea chart with an island and a red cross  (open the chart)
  *   icon-spyglass  binoculars (M4e-5c, your wish 6 Dec; the key keeps its old name) (look far: the view zooms out for a while)
  *   icon-gear      a cog                                              (the tuning panel; a top-panel button on touch screens)
+ *   icon-ship      a ship with a mast and a sail                     (M4c-5b: the ship card, a top-panel button on touch screens)
  *   icon-cannon-left / -right / -fwd / -back  a gun on its carriage seen from above, the muzzle toward its side
  *                  (the fire buttons on touch screens: port, starboard, bow chaser, stern chasers)
  *   icon-autozoom-on / -off  a magnifying glass with an "A" (the combat zoom is on) or crossed out (off)
@@ -31,6 +32,7 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   drawChart(scene, 'icon-chart');
   drawBinoculars(scene, 'icon-spyglass');
   drawGear(scene, 'icon-gear');
+  drawShipCard(scene, 'icon-ship');
   drawCannons(scene);
   drawAutoZoom(scene, 'icon-autozoom-on', true);
   drawAutoZoom(scene, 'icon-autozoom-off', false);
@@ -89,6 +91,30 @@ function drawBinoculars(scene: Phaser.Scene, key: string): void {
 }
 
 /** M4e-5c: a cog with eight teeth and a hole. */
+/** M4c-5b (your wish 7 Dec): a ship (hull, mast, white sail), so the ship card's button is told apart from pause and the rest. */
+function drawShipCard(scene: Phaser.Scene, key: string): void {
+  if (scene.textures.exists(key)) return;
+  const rows = [
+    '................',
+    '.......M........',
+    '.......MS.......',
+    '.......MSSS.....',
+    '.......MSSSSS...',
+    '.......MSSSSSS..',
+    '.......MSSSSSS..',
+    '.......MSSSSS...',
+    '.......MSSSS....',
+    '.......M........',
+    '.BBBBBBMBBBBBB..',
+    '.BBBBBBBBBBBBBB.',
+    '..BBBBBBBBBBBB..',
+    '...BBBBBBBBBB...',
+    '................',
+    '................',
+  ];
+  pixelIcon(scene, key, rows, { M: 0x7a4a22, S: 0xf4f0e0, B: 0xd89a4a });
+}
+
 function drawGear(scene: Phaser.Scene, key: string): void {
   if (scene.textures.exists(key)) return;
   const rows = [

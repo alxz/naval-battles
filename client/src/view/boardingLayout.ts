@@ -51,23 +51,32 @@ export function row(x: number, y: number, w: number, h: number, shares: readonly
 
 export function boardingLayout(width: number, height: number): BoardingLayout {
   const big = height >= BIG_HEIGHT;
-  const m = big ? 8 : 4; // margin
+  const m = big ? 8 : 3; // margin
   const gap = big ? 6 : 3;
   const headerH = big ? 44 : 28;
-  const buttonsH = big ? 34 : 30;
-  const slidersH = big ? 46 : 40; // M4c-5: a phone's sliders are taller (bigger numbers)
-  const logH = big ? 14 : 11;
+  const buttonsH = 34; // M4c-5b: a phone's buttons are as tall as a computer's (2 x pictograms)
+  const slidersH = 46; // M4c-5b: the same on a phone (16 px numbers, 2 x pictograms)
+  const logH = big ? 14 : 17; // a phone: one line of 16 px text
   const w = width - 2 * m;
   const header: Rect = { x: m, y: m, w, h: headerH };
   const buttonsY = height - m - buttonsH;
   const slidersY = buttonsY - gap - slidersH;
   const scene: Rect = { x: m, y: header.y + headerH + gap, w, h: slidersY - gap - (header.y + headerH + gap) };
-  const modeW = big ? 34 : 30;
-  const soundW = big ? 26 : 20;
-  const log: Rect = { x: scene.x + 2, y: scene.y + scene.h - logH - 2, w: scene.w - 4 - (big ? 34 : 26) - (modeW + 2) - (soundW + 2), h: logH };
-  const soundButton: Rect = { x: log.x + log.w + 2, y: log.y, w: soundW, h: logH };
-  const modeButton: Rect = { x: soundButton.x + soundW + 2, y: log.y, w: modeW, h: logH };
-  const logButton: Rect = { x: modeButton.x + modeW + 2, y: log.y, w: big ? 32 : 24, h: logH };
+  const modeW = big ? 34 : 46;
+  const soundW = big ? 26 : 46;
+  let log: Rect = { x: scene.x + 2, y: scene.y + scene.h - logH - 2, w: scene.w - 4 - (big ? 34 : 26) - (modeW + 2) - (soundW + 2), h: logH };
+  let soundButton: Rect = { x: log.x + log.w + 2, y: log.y, w: soundW, h: logH };
+  let modeButton: Rect = { x: soundButton.x + soundW + 2, y: log.y, w: modeW, h: logH };
+  let logButton: Rect = { x: modeButton.x + modeW + 2, y: log.y, w: big ? 32 : 46, h: logH };
+  if (!big) {
+    // M4c-5b (your iPhone test): the three small buttons lie at the top left of the scene, about 2 x higher and 1.5 x wider:
+    // the log menu first, then the sound, then the labels. The last log line takes the scene's bottom; the items stand right.
+    const bh = 22;
+    logButton = { x: scene.x + 2, y: scene.y + 2, w: 46, h: bh };
+    soundButton = { x: logButton.x + 48, y: scene.y + 2, w: 46, h: bh };
+    modeButton = { x: soundButton.x + 48, y: scene.y + 2, w: 46, h: bh };
+    log = { x: scene.x + 2, y: scene.y + scene.h - logH - 2, w: scene.w - 4 - 43 - 2, h: logH };
+  }
   if (!big) return phoneLayout({ header, scene, log, logButton, modeButton, soundButton }, m, gap, w, slidersY, slidersH, buttonsY, buttonsH);
   // Sliders row: 4 sliders, the style, 4 items.
   const sl = row(m, slidersY, w, slidersH, [1, 1, 1, 1, 0.95, 1.6], gap);
@@ -101,12 +110,12 @@ function phoneLayout(
 ): BoardingLayout {
   const sl = row(m, slidersY, w, slidersH, [1, 1, 1, 1, 0.95], gap);
   const sc = top.scene;
-  const itemW = 26;
-  const itemH = Math.max(14, Math.min(24, Math.floor((sc.h - 4 - top.log.h - 3 * 3 - 4) / 4)));
-  const items = [0, 1, 2, 3].map((i) => ({ x: sc.x + sc.w - itemW - 3, y: sc.y + 2 + i * (itemH + 3), w: itemW, h: itemH }));
-  const bt = row(m, buttonsY, w, buttonsH, [1.5, 0.9, 1.2, 0.9, 1.7], gap);
+  const itemW = 39; // 1.5 x the first version; the whole scene height is shared by the four
+  const itemH = Math.floor((sc.h - 4 - 3 * 2) / 4);
+  const items = [0, 1, 2, 3].map((i) => ({ x: sc.x + sc.w - itemW - 2, y: sc.y + 2 + i * (itemH + 2), w: itemW, h: itemH }));
+  const bt = row(m, buttonsY, w, buttonsH, [1.3, 0.9, 1.3, 0.9, 1.8], gap);
   const pb = bt[0]!;
-  const menuH = 20;
+  const menuH = 24;
   const menuW = Math.max(pb.w, 90);
   const bottom = top.log.y - 3;
   const presetMenu = [0, 1, 2].map((i) => ({ x: pb.x, y: bottom - (3 - i) * menuH - (2 - i) * 2, w: menuW, h: menuH }));

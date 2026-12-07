@@ -50,7 +50,7 @@ export function ease(f: number): number {
 export function panelRect(width: number, height: number): Rect {
   const z = smallButtonSize(height);
   const m = HUD_MARGIN;
-  return { x: zoomButtonX(width, height) - m, y: 0, w: 5 * z + 4 * m + 2 * m, h: z + 2 * m };
+  return { x: zoomButtonX(width, height) - m, y: 0, w: 6 * z + 5 * m + 2 * m, h: z + 2 * m }; // six buttons (M4c-5b: the ship card)
 }
 
 /** How far the buttons are moved up now (0 when out, -(plate height) when hidden). */

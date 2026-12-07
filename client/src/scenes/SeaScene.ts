@@ -361,6 +361,7 @@ export class SeaScene extends Phaser.Scene {
         () => this.onPauseKey(),
         () => this.cycleSoloSpeed(),
         () => this.panel.openFromButton(), // M4e-5c: the gear in the top panel
+        () => this.toggleConsole(), // M4c-5b: the ship card
       );
     }
     this.sounds = new Sounds(this);

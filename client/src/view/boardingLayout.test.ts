@@ -15,7 +15,7 @@ describe('M4e-3 boarding layout', () => {
   for (const [w, h] of [[519, 240], [400, 240], [711, 400], [1024, 400]] as const) {
     it(`${w} x ${h}: everything on the screen, no control over another, the scene tall enough`, () => {
       const l = boardingLayout(w, h);
-      const controls = [...l.sliders, l.style, ...l.items, ...l.presets, l.auto, l.ransom, l.leave, l.action, l.header];
+      const controls = [...l.sliders, l.style, ...l.items, ...l.presets, l.auto, l.ransom, l.leave, l.action, l.header, l.logButton, l.soundButton, l.modeButton];
       for (const r of [...controls, l.scene]) {
         expect(r.x).toBeGreaterThanOrEqual(0);
         expect(r.y).toBeGreaterThanOrEqual(0);
@@ -37,7 +37,9 @@ describe('M4e-3 boarding layout', () => {
         expect(r.x).toBeGreaterThanOrEqual(l.scene.x);
         expect(r.x + r.w).toBeLessThanOrEqual(l.scene.x + l.scene.w);
         expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
-        expect(r.y + r.h).toBeLessThanOrEqual(l.log.y); // above the log line
+        expect(r.y + r.h).toBeLessThanOrEqual(l.scene.y + l.scene.h);
+        expect(r.x).toBeGreaterThanOrEqual(l.log.x + l.log.w); // the log line is left of the column
+        expect(r.w).toBeGreaterThanOrEqual(39);
         expect(r.x).toBe(l.items[0]!.x); // one column
       }
       for (let i = 1; i < l.items.length; i++) expect(l.items[i]!.y).toBeGreaterThan(l.items[i - 1]!.y + l.items[i - 1]!.h - 1);
@@ -45,7 +47,15 @@ describe('M4e-3 boarding layout', () => {
         expect(r.x + r.w).toBeLessThanOrEqual(w);
         expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
       }
-      expect(l.sliders[0]!.h).toBeGreaterThanOrEqual(40);
+      expect(l.sliders[0]!.h).toBeGreaterThanOrEqual(46);
+      // the three small buttons: at the top left of the scene, log first, then sound, then labels; about 2 x higher, 1.5 x wider
+      expect(l.logButton.x).toBeLessThan(l.soundButton.x);
+      expect(l.soundButton.x).toBeLessThan(l.modeButton.x);
+      for (const b of [l.logButton, l.soundButton, l.modeButton]) {
+        expect(b.y).toBeLessThan(l.scene.y + 6);
+        expect(b.h).toBeGreaterThanOrEqual(22);
+        expect(b.w).toBeGreaterThanOrEqual(45);
+      }
     });
   }
   it('a big screen keeps its three preset buttons and no list', () => {

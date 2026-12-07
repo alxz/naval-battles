@@ -30,7 +30,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'M4c 5 (M4c-5 7 Dec: phone boarding screen: items in a column in the scene, ONE preset button (long press lists three), bigger sliders, no sails, fewer figures; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'M4c 5b (M4c-5b 7 Dec: your iPhone test of the phone boarding screen: 16 px numbers and names, pictograms by default, three buttons top left, items column, ship card full screen with a top-panel button; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 

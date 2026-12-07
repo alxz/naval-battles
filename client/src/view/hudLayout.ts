@@ -102,8 +102,8 @@ export function isCompact(height: number): boolean {
 
 /** The zoom button (touch) sits to the right of my ship panel; its left edge. */
 export function zoomButtonX(width: number, height: number): number {
-  // Five small buttons in the middle of the top edge: spyglass, sound, auto zoom, pause (M3 step 7c), time speed (5b-2).
-  return Math.round(width / 2 - smallButtonSize(height) * 2.5 - HUD_MARGIN * 2);
+  // Six small buttons in the middle of the top edge: gear, sound, auto zoom, pause (M3 step 7c), time speed (5b-2), the ship card (M4c-5b).
+  return Math.round(width / 2 - smallButtonSize(height) * 3 - HUD_MARGIN * 2.5) + 4; // (+4: clear of a tablet's ship panel)
 }
 
 /** The small buttons at the top on touch screens (zoom, sound) are this big. */
@@ -138,7 +138,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   // Touch (M3 step 4b): a big minimap at the top right, left of the right column of buttons;
   // as wide as MINIMAP_TOUCH_SCALE buttons, but never onto the small buttons in the top middle.
   const mapRight = width - MAP_EDGE;
-  const mapW = Math.max(buttonSize, Math.min(Math.round(buttonSize * MINIMAP_TOUCH_SCALE), mapRight - (b.speed.x + b.speed.w + m)));
+  const mapW = Math.max(buttonSize, Math.min(Math.round(buttonSize * MINIMAP_TOUCH_SCALE), mapRight - (b.ship.x + b.ship.w + m)));
   const minimap: Rect = touch
     ? { x: mapRight - mapW, y: MAP_EDGE, w: mapW, h: Math.round((mapW * 2) / 3) }
     : { x: width - m - MINIMAP_W, y: height - m - (narrow ? 0 : GOALS_STRIP_PC) - MINIMAP_H, w: MINIMAP_W, h: MINIMAP_H }; // the goals strip hangs under it (M4c-3); in a narrow window it stands above it
@@ -213,6 +213,7 @@ export type ButtonName =
   | 'fireStern'
   | 'pause'
   | 'speed'
+  | 'ship' // M4c-5b: the ship card (what is aboard), a button of the top panel
   | 'gear';
 
 /**
@@ -260,5 +261,6 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
     gear: at(top, HUD_MARGIN, z), // M4e-5c: the tuning gear is a button of the top panel (it was a page element at the edge)
     pause: at(top + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
     speed: at(top + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4b 5b-2: time x1 / x2 / x4 in Solo
+    ship: at(top + 5 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4c-5b (your iPhone test): opens the ship card
   };
 }

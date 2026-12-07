@@ -36,3 +36,14 @@ export function setLabelMode(m: LabelMode): void {
 export function labelModeName(m: LabelMode): string {
   return m === 'both' ? 'ICONS AND WORDS' : m === 'icons' ? 'ICONS ONLY' : 'WORDS ONLY';
 }
+
+/** M4c-5b: a phone shows pictograms only unless the player chose otherwise (there is no room for both); nothing is saved. */
+export function useDefaultLabelMode(m: LabelMode): void {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(KEY);
+  } catch {
+    saved = null;
+  }
+  if (!MODES.some((x) => x === saved)) current = m;
+}

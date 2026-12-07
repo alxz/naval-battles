@@ -37,7 +37,8 @@ import type { DefContext, DefItemKey, DefSliderKey, ItemKey, PlanContext, Slider
 import type { Preset } from '../sim/boarding2';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
-import { labelMode, labelModeName, nextLabelMode, setLabelMode } from '../view/labelMode';
+import { labelMode, labelModeName, nextLabelMode, setLabelMode, useDefaultLabelMode } from '../view/labelMode';
+import type { LabelMode } from '../view/labelMode';
 import type { IconKey } from '../view/boardingIcons';
 import { HOVER_SECONDS, LONG_PRESS_SECONDS, PRESS_SLOP_PX, TIP_STAY_SECONDS, tipBox, tipText, wrapWords } from '../view/boardingTips';
 import type { TipKey } from '../view/boardingTips';
@@ -242,6 +243,7 @@ export class BoardingScreen {
   open(world: World, me: ShipState, foe: ShipState, tints: { a: number; d: number }, nations: { a: string; d: string }, mode: Mode = 'attack'): void {
     this.mode = mode;
     this.open_ = true;
+    if (!this.lay.big) useDefaultLabelMode('icons'); // M4c-5b: a phone: pictograms only, unless the player chose otherwise
     this.phase = 'plan';
     this.end = null;
     this.pendingEnd = null;
@@ -972,6 +974,7 @@ export class BoardingScreen {
         return;
       }
       hull.setTexture(key, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setVisible(true);
+      // M4c-5b: no sails on a phone (less clutter).
       if (this.lay.big && this.scene.textures.exists(sk)) sails.setTexture(sk, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setTint(tint).setVisible(true);
       else sails.setVisible(false);
     };
@@ -1382,19 +1385,23 @@ export class BoardingScreen {
     if (danger) this.plate(u, h, 0x4a0c0c, blink ? 0xffe066 : 0xff5040, 0.97);
     else this.plate(u, h, COLOURS.plate, COLOURS.edge, 0.95);
     const wave = Math.min(this.info.round + 1, WAVE.maxWaves);
-    const titleKind: TextKind = big ? 'big' : 'main';
+    const titleKind: TextKind = 'big';
     const word = this.mode === 'attack' ? 'BOARDING' : 'BOARDED!';
-    const title = this.text(titleKind, this.phase === 'end' ? word : `${word} - WAVE ${wave}/${WAVE.maxWaves}`, h.x + h.w / 2, h.y + 3, blink ? '#ff6a4a' : '#ffe066', 0.5, h.w - 12);
-    const lineY = h.y + (big ? 33 : 14);
-    const small: TextKind = big ? 'main' : 'small';
-    const me = this.me?.shipClass.toUpperCase() ?? '';
-    const foe = this.foe?.shipClass.toUpperCase() ?? '';
+    // M4c-5b: a phone: 16 px for the title, the names and the men; the title is just WAVE n/4 (the header is red when boarded).
+    const titleText = big ? `${word} - WAVE ${wave}/${WAVE.maxWaves}` : `WAVE ${wave}/${WAVE.maxWaves}`;
+    const title = this.text(titleKind, this.phase === 'end' ? word : titleText, h.x + h.w / 2, h.y + 3, blink ? '#ff6a4a' : '#ffe066', 0.5, h.w - 12);
+    const lineY = h.y + (big ? 33 : 19);
+    const small: TextKind = big ? 'main' : 'big';
+    const short: Record<string, string> = { SLOOP: 'SLOOP', FLUYT: 'FLUYT', CARAVEL: 'CARAV', BRIGANTINE: 'BRIG', FRIGATE: 'FRIG' };
+    const full = (c: string | undefined): string => c?.toUpperCase() ?? '';
+    const me = big ? full(this.me?.shipClass) : (short[full(this.me?.shipClass)] ?? full(this.me?.shipClass));
+    const foe = big ? full(this.foe?.shipClass) : (short[full(this.foe?.shipClass)] ?? full(this.foe?.shipClass));
     // A computer: the names on the second line (the 16 px title fills the first); a phone: beside the 8 px title.
     const nameY = big ? h.y + 23 : h.y + 3;
     const nameW = big ? Math.floor(h.w / 2) - 10 : Math.floor((h.w - title.width) / 2) - 10;
-    this.text(small, [`YOU ${me} ${this.info.myMen} MEN`, `${me} ${this.info.myMen}`, `${this.info.myMen}`], h.x + 6, nameY, '#ff9a8a', 0, nameW);
+    this.text(small, big ? [`YOU ${me} ${this.info.myMen} MEN`, `${me} ${this.info.myMen}`, `${this.info.myMen}`] : [`${me} ${this.info.myMen}`, `${this.info.myMen}`], h.x + 6, nameY, '#ff9a8a', 0, nameW);
     const band = enemyBand(this.info.foeMen, this.info.round + 1);
-    this.text(small, [`${foe} ${band} MEN`, `${foe} ${band}`, band], h.x + h.w - 6, nameY, '#9ab8ff', 1, nameW);
+    this.text(small, big ? [`${foe} ${band} MEN`, `${foe} ${band}`, band] : [`${foe} ${band}`, band], h.x + h.w - 6, nameY, '#9ab8ff', 1, nameW);
     const bw = Math.min(big ? 150 : 90, Math.floor(h.w * 0.22));
     this.text('small', 'MORALE', h.x + 6, lineY, '#cfe6f7', 0);
     this.bar(u, h.x + 6 + 40, lineY + 2, bw, big ? 5 : 4, this.info.myMorale, 0xd8b040);
@@ -1410,8 +1417,8 @@ export class BoardingScreen {
           : `ROPES ${this.plan?.ropes ?? 0} OF ${this.info.ropeStock}`;
     const ropeNum = this.mode === 'defence' ? (this.info.thrown ? `${this.info.ropes}` : '-') : this.info.thrown ? `${this.info.ropes}` : `${this.plan?.ropes ?? 0}/${this.info.ropeStock}`;
     const midW = h.w - 2 * (6 + 40 + bw) - 8;
-    const full = this.text('small', `${ropes}   ITEMS ${this.info.items}`, h.x + h.w / 2, lineY, '#e8d8a8', 0.5);
-    if (full.width > midW) {
+    const fullLine = this.text('small', `${ropes}   ITEMS ${this.info.items}`, h.x + h.w / 2, lineY, '#e8d8a8', 0.5);
+    if (fullLine.width > midW) {
       // Too narrow for the words: pictograms (anchor = ropes, bomb = items) and the numbers.
       this.textIndex--;
       const a = this.text('small', ropeNum, 0, lineY, '#e8d8a8', 0);
@@ -1456,10 +1463,10 @@ export class BoardingScreen {
    * (labelMode): 'both' (default), 'icons' only, or 'text' only. `words` lists wordings from long to short; the first that fits
    * is used (an empty last one leaves the pictogram alone). Pictograms keep their own colours; `dim` greys them.
    */
-  private labelled(r: Rect, key: IconKey | null, words: readonly string[], colour: string, dim: boolean, big: boolean, kindOverride?: TextKind): void {
-    const mode = labelMode();
-    const scale = big ? 2 : 1;
-    const midY = r.y + Math.round((r.h - 8) / 2);
+  private labelled(r: Rect, key: IconKey | null, words: readonly string[], colour: string, dim: boolean, big: boolean, kindOverride?: TextKind, forceBoth = false): void {
+    const phone = !this.lay.big;
+    const mode: LabelMode = forceBoth ? 'both' : labelMode();
+    const scale = big || phone ? 2 : 1;
     const tint = dim ? 0x7a8a9a : 0xffffff;
     const showIcon = key !== null && mode !== 'text';
     const showWord = mode !== 'icons' || key === null;
@@ -1471,7 +1478,8 @@ export class BoardingScreen {
     const gap = showIcon ? 4 : 0;
     // In text-only mode the words are not trimmed to nothing: drop an empty wording.
     const list = showIcon ? words : words.filter((w) => w !== '');
-    const kind: TextKind = kindOverride ?? (mode === 'text' ? (big ? 'main' : 'small') : 'small');
+    const kind: TextKind = kindOverride ?? (phone ? (mode === 'text' ? 'big' : 'main') : mode === 'text' ? (big ? 'main' : 'small') : 'small');
+    const midY = r.y + Math.round((r.h - (kind === 'big' ? 16 : 8)) / 2);
     const t = this.text(kind, list.length > 0 ? list : [''], 0, midY, colour, 0, r.w - iw - gap - 6);
     const total = iw + (t.text === '' ? 0 : gap) + t.width;
     const x0 = r.x + (r.w - total) / 2;
@@ -1490,7 +1498,7 @@ export class BoardingScreen {
     if (!rows) return;
     const locked = this.phase !== 'plan' || this.waitingStep || this.demand !== null;
     const mode = labelMode();
-    const sc = big ? 2 : 1; // pictograms: whole-number scale
+    const sc = 2; // pictograms: whole-number scale (a phone too: M4c-5b)
     const iconPx = (key: IconKey): number => iconSize(key).w * sc;
     const sliderIcons: Record<string, IconKey[]> = {
       ROPES: ['anchor'], BOARDERS: ['cutlass'], SNIPERS: ['sight'], HOLDERS: ['shield'], 'LINE 1': ['shield'], 'LINE 2': ['shield', 'shield'], CUTTERS: ['axe'],
@@ -1505,26 +1513,26 @@ export class BoardingScreen {
       // Words from long to short; the exact number always stays.
       const words = mode === 'icons' ? [`${sl.value}`] : [`${sl.name} ${sl.value}`, `${shortName[sl.name] ?? sl.name} ${sl.value}`, `${sl.value}`];
       const iconsW = keys.reduce((n, k) => n + iconPx(k) + 1, -1);
-      const num = this.text('small', words, 0, r.y + 3 + (big ? 7 : 0), colour, 0, r.w - 8 - (keys.length > 0 ? iconsW + 4 : 0));
+      const num = this.text(big ? 'small' : 'big', words, 0, r.y + (big ? 10 : 5), colour, 0, r.w - 8 - (keys.length > 0 ? iconsW + 4 : 0));
       const total = (keys.length > 0 ? iconsW + 4 : 0) + num.width;
       let cx = r.x + (r.w - total) / 2;
-      const rowMid = r.y + 3 + (big ? 11 : 4);
+      const rowMid = r.y + 3 + 11;
       keys.forEach((k) => {
         this.icon(k, cx + iconPx(k) / 2, rowMid, tint, sc);
         cx += iconPx(k) + 1;
       });
       num.setX(Math.round(cx + (keys.length > 0 ? 3 : 0)));
-      const ty = r.y + r.h - (big ? 14 : 10);
-      u.fillStyle(0x30465e, 1).fillRect(r.x + 4, ty, r.w - 8, big ? 5 : 4);
+      const ty = r.y + r.h - 14;
+      u.fillStyle(0x30465e, 1).fillRect(r.x + 4, ty, r.w - 8, 5);
       const kx = sliderKnobX(r, sl.value, sl.scale);
-      u.fillStyle(sl.off ? 0x5a6a7a : this.mode === 'attack' ? 0xd04a3a : 0x3f6fd0, 1).fillRect(r.x + 4, ty, kx - r.x - 4, big ? 5 : 4);
-      u.fillStyle(sl.off ? 0x7a8a9a : 0xffe066, 1).fillRect(kx - (big ? 3 : 2), ty - (big ? 4 : 3), big ? 6 : 4, big ? 13 : 10);
+      u.fillStyle(sl.off ? 0x5a6a7a : this.mode === 'attack' ? 0xd04a3a : 0x3f6fd0, 1).fillRect(r.x + 4, ty, kx - r.x - 4, 5);
+      u.fillStyle(sl.off ? 0x7a8a9a : 0xffe066, 1).fillRect(kx - 3, ty - 4, 6, 13);
     });
     const st = l.style;
     this.plate(u, st, COLOURS.off, COLOURS.edge, 0.95);
     this.text('small', 'STYLE', st.x + st.w / 2, st.y + 2, '#cfe6f7', 0.5, st.w - 4);
-    this.text('main', styleWord(rows.style), st.x + st.w / 2, st.y + (big ? 14 : 11), '#ffe066', 0.5, st.w - 4);
-    this.text('small', this.info.lastEnemy ? `THEY: ${styleWord(this.info.lastEnemy)}` : 'THEY: ?', st.x + st.w / 2, st.y + st.h - (big ? 12 : 10), '#9ab8ff', 0.5, st.w - 4);
+    this.text(big ? 'main' : 'big', styleWord(rows.style), st.x + st.w / 2, st.y + (big ? 14 : 14), '#ffe066', 0.5, st.w - 4);
+    this.text('small', this.info.lastEnemy ? `THEY: ${styleWord(this.info.lastEnemy)}` : 'THEY: ?', st.x + st.w / 2, st.y + st.h - (big ? 12 : 11), '#9ab8ff', 0.5, st.w - 4);
     const itemIcons: Record<string, IconKey> = { GRAPE: 'grape', GRENADES: 'bomb', ARMOUR: 'helmet', RUM: 'bottle', NETS: 'net' };
     const itemWords: Record<string, string[]> = { GRAPE: ['GRAPE'], GRENADES: ['GRENADES', 'BOMBS', 'BOMB'], ARMOUR: ['ARMOUR', 'ARMOR', 'MAIL'], RUM: ['RUM'], NETS: ['NETS', 'NET'] };
     rows.items.forEach((it, i) => {
@@ -1534,7 +1542,8 @@ export class BoardingScreen {
       const words = itemWords[it.name] ?? [it.name];
       // A computer draws the pictogram at its size (12 px); a phone's item row is only 14 px high, so it also stays 1 x.
       const rr: Rect = { ...r };
-      this.labelledSmall(rr, ik ?? null, l.big ? [...words, ''] : [''], it.on ? '#ffffff' : '#9aa8b4', !it.on);
+      if (l.big) this.labelledSmall(rr, ik ?? null, [...words, ''], it.on ? '#ffffff' : '#9aa8b4', !it.on);
+      else if (ik) this.icon(ik, r.x + r.w / 2, r.y + r.h / 2, it.on ? 0xffffff : 0x7a8a9a, 2); // M4c-5b: a phone: the picture only, 2 x
     });
     const presetNames: Record<Preset, string[]> = { rush: ['RUSH'], balanced: ['BALANCED', 'BALANCE', 'BAL'], careful: ['CAREFUL', 'CARE'] };
     const presetIcons: Record<Preset, IconKey> = { rush: 'rush', balanced: 'balance', careful: 'eye' };
@@ -1542,7 +1551,7 @@ export class BoardingScreen {
       // M4c-5: ONE preset button: the chosen preset's picture and word, and "..." in the corner: a long press lists the three.
       const r = l.presets[0]!;
       this.plate(u, r, this.auto ? COLOURS.plate : 0x274a72, this.auto ? COLOURS.edge : COLOURS.gold, 0.95);
-      this.labelled({ ...r, w: r.w - 8 }, presetIcons[this.preset], [...presetNames[this.preset], ''], this.auto ? '#ffffff' : '#ffe066', false, false);
+      this.labelled({ ...r, w: r.w - 8 }, presetIcons[this.preset], [...presetNames[this.preset], ''], this.auto ? '#ffffff' : '#ffe066', false, true);
       u.fillStyle(0xffe066, 1);
       for (let d = 0; d < 3; d++) u.fillRect(r.x + r.w - 9 + d * 3, r.y + r.h - 4, 1, 1);
     }
@@ -1559,23 +1568,23 @@ export class BoardingScreen {
     this.plate(u, l.ransom, COLOURS.plate, canParley ? COLOURS.edge : COLOURS.dim, 0.95);
     const verb = this.mode === 'attack' ? 'RANSOM' : 'OFFER';
     const pct = share !== null ? `${Math.round(share * 100)}%` : '';
-    this.labelled(l.ransom, 'coin', share !== null ? [`${verb} ${pct}`, pct] : ['NO PARLEY', ''], canParley ? '#ffffff' : '#6a7a8a', !canParley, big);
+    this.labelled(l.ransom, 'coin', big ? (share !== null ? [`${verb} ${pct}`, pct] : ['NO PARLEY', '']) : share !== null ? [pct] : [''], canParley ? '#ffffff' : '#6a7a8a', !canParley, big, big ? undefined : 'big', !big);
     const armed = this.strikeArmed > 0;
     this.plate(u, l.leave, armed ? 0x6a1c1c : COLOURS.plate, armed ? 0xff8a7a : COLOURS.edge, 0.95);
-    if (armed) this.labelled(l.leave, 'flag', ['SURE?', ''], '#ffd0c8', false, big);
+    if (armed) this.labelled(l.leave, 'flag', big ? ['SURE?', ''] : ['SURE?', '?'], '#ffd0c8', false, big, big ? undefined : 'big', !big);
     else this.labelled(l.leave, this.mode === 'attack' ? 'exit' : 'flag', this.mode === 'attack' ? ['LEAVE', ''] : ['STRIKE', ''], '#ffffff', false, big);
     const a = l.action;
     u.fillStyle(locked ? 0x6a5a2a : COLOURS.gold, 1).fillRect(a.x, a.y, a.w, a.h);
     u.lineStyle(1, 0xffffff, 1).strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
     const go = this.mode === 'attack' ? 'ATTACK!' : 'HOLD!';
     const actionWords = locked ? ['...'] : this.auto ? ['AUTO...'] : [go, go.replace('!', '')];
-    this.labelled({ x: a.x, y: a.y + (big ? 8 : 4), w: a.w, h: a.h - (big ? 16 : 8) }, this.mode === 'attack' ? 'swords' : 'shield', actionWords, '#1b1b1b', locked, big, big ? 'big' : 'main');
+    this.labelled({ x: a.x, y: a.y + (big ? 8 : 2), w: a.w, h: a.h - (big ? 16 : 4) }, this.mode === 'attack' ? 'swords' : 'shield', actionWords, '#1b1b1b', locked, big, 'big', !big);
     if (this.presetMenuOpen && l.presetMenu.length === PRESETS.length) {
       PRESETS.forEach((p, i) => {
         const r = l.presetMenu[i]!;
         const on = !this.auto && this.preset === p;
         this.plate(u, r, on ? 0x274a72 : 0x10223a, on ? COLOURS.gold : COLOURS.edge, 1);
-        this.labelled(r, presetIcons[p], [...presetNames[p], ''], on ? '#ffe066' : '#ffffff', false, false, 'main');
+        this.labelled(r, presetIcons[p], presetNames[p], on ? '#ffe066' : '#ffffff', false, true, 'big', true);
       });
     }
     if (locked) u.fillStyle(0x000000, 0.25).fillRect(l.sliders[0]!.x, l.sliders[0]!.y, l.action.x - l.sliders[0]!.x - 2, l.action.y + l.action.h - l.sliders[0]!.y);
@@ -1626,13 +1635,14 @@ export class BoardingScreen {
       lines.forEach((s, i) => this.text(kind, s, sc.x + 6, sc.y + 4 + i * lineH, '#e8f2fa', 0, sc.w - 12));
     } else {
       u.fillStyle(0x07111d, 0.75).fillRect(l.log.x, l.log.y, l.log.w, l.log.h);
-      this.text(kind, this.logLines[this.logLines.length - 1] ?? '', l.log.x + 4, l.log.y + Math.round((l.log.h - 8) / 2), '#e8f2fa', 0, l.log.w - 8);
+      const lk: TextKind = big ? kind : 'big';
+      this.text(lk, this.logLines[this.logLines.length - 1] ?? '', l.log.x + 4, l.log.y + Math.round((l.log.h - (big ? 8 : 16)) / 2), '#e8f2fa', 0, l.log.w - 8);
     }
     // M4e-5b: sound on / off: a speaker, with waves when on and a red cross when off.
     const sb = l.soundButton;
     this.plate(u, sb, COLOURS.plate, COLOURS.edge, 0.95);
     const on = this.host.soundOn();
-    const k = 1;
+    const k = big ? 1 : 2; // a phone: a bigger speaker
     const cx = Math.round(sb.x + sb.w / 2 - 3 * k);
     const cy = Math.round(sb.y + sb.h / 2);
     u.fillStyle(0xffffff, 1).fillRect(cx - 3 * k, cy - k, 2 * k, 2 * k);
@@ -1645,9 +1655,9 @@ export class BoardingScreen {
     }
     this.plate(u, l.modeButton, COLOURS.plate, COLOURS.edge, 0.95);
     const mode = labelMode();
-    this.text('small', mode === 'both' ? 'I+A' : mode === 'icons' ? 'I' : 'A', l.modeButton.x + l.modeButton.w / 2, l.modeButton.y + Math.floor((l.modeButton.h - 8) / 2), '#ffe066', 0.5, l.modeButton.w - 4);
+    this.text(big ? 'small' : 'big', mode === 'both' ? ['I+A', 'IA'] : mode === 'icons' ? 'I' : 'A', l.modeButton.x + l.modeButton.w / 2, l.modeButton.y + Math.floor((l.modeButton.h - (big ? 8 : 16)) / 2), '#ffe066', 0.5, l.modeButton.w - 4);
     this.plate(u, l.logButton, COLOURS.plate, COLOURS.edge, 0.95);
-    this.icon(this.logOpen ? 'cross' : 'lines', l.logButton.x + l.logButton.w / 2, l.logButton.y + l.logButton.h / 2, 0xffffff, 1);
+    this.icon(this.logOpen ? 'cross' : 'lines', l.logButton.x + l.logButton.w / 2, l.logButton.y + l.logButton.h / 2, 0xffffff, big ? 1 : 2);
   }
 
   private endButton(): Rect {
