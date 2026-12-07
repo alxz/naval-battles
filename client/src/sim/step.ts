@@ -61,7 +61,8 @@ export function targetSpeed(ship: ShipState, params: ShipParams, wind: WindNow, 
   const polarMps = params.maxSpeed * tuning.speedScale * share * seamanshipSpeed(ship);
   // M4c-2: close to the wind the sails still give a crawl (sim/upwind.ts): a floor under the polar speed, never above it
   // where the polar is higher. Only the near-wind part (up to the no-go angle plus a little) is lifted.
-  const crawl = twa < noGoDeg + UPWIND_BLEND_DEG ? upwindMps(twa, noGoDeg, ship) : 0;
+  // it fades out over UPWIND_BLEND_DEG beyond the no-go angle, so the speed does not jump where the polar takes over
+  const crawl = twa < noGoDeg + UPWIND_BLEND_DEG ? upwindMps(twa, noGoDeg, ship) * Math.min(1, (noGoDeg + UPWIND_BLEND_DEG - twa) / UPWIND_BLEND_DEG) : 0;
   const speed = Math.max(polarMps, crawl) * ship.sailLevel * windFactor(wind.strength) * sailSpeedFactor(ship) * crewSpeedFactor(ship) * cargoSpeedFactor(ship);
   return damagedSpeed(speed, ship.hull / params.hullPoints);
 }

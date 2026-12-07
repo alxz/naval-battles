@@ -50,3 +50,20 @@ describe('upwindMps (M4c-2)', () => {
     expect(targetSpeed(s, sloop, wind)).toBe(0);
   });
 });
+
+describe('M4c-3: faster headway (your test 7 Dec)', () => {
+  it('a bow into the wind still makes 3 m/s for an average crew, and the best crews reach 8-10 m/s at the edge', () => {
+    expect(UPWIND.minMps).toBe(3);
+    expect(upwindMps(0, noGo, { seamanship: 1 })).toBeCloseTo(3, 9);
+    expect(upwindMps(noGo, noGo, { seamanship: 1.2 })).toBeGreaterThanOrEqual(8);
+    expect(upwindMps(noGo, noGo, { seamanship: 1.2 })).toBeLessThanOrEqual(10);
+  });
+  it('the crawl fades out beyond the no-go angle, so the speed never jumps up and down where the polar takes over', () => {
+    let last = targetSpeed(ship(noGo - 1, 1.2), sloop, wind);
+    for (let deg = noGo; deg <= noGo + 30; deg++) {
+      const v = targetSpeed(ship(deg, 1.2), sloop, wind);
+      expect(Math.abs(v - last)).toBeLessThan(2.5);
+      last = v;
+    }
+  });
+});

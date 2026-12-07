@@ -1,29 +1,47 @@
 import type Phaser from 'phaser';
-import { textStyle } from './text';
+import { iconSize } from '../view/boardingIcons';
+import { cardColumns } from '../view/shipConsole';
+import type { CardCell, ShipCard } from '../view/shipConsole';
+import { makeIconTextures } from './iconTextures';
+import { snap, textStyle } from './text';
+
+const DEPTH = 138;
+const GOLD = '#ffe066';
+const LABEL = '#9fc4e0';
+const VALUE = '#ffffff';
+const GREY = '#6f8294';
+const ICON_BOX = 12; // the widest picture
+const GAP = 4;
 
 /**
- * M4f-2 (your note 6 Dec): the ship console, a window with what is aboard (the men, the reserve, the boarding stock, the
- * powder). The scene gives the lines (view/shipConsole.ts) and pauses Solo while it is open. A tap anywhere, I or ESC closes it.
+ * M4f-2 (your note 6 Dec) / M4c-3 (your note 7 Dec): the ship card, a window with what is aboard as a compact table:
+ * a picture, a name and a number for every kind of thing, in as few columns as the screen needs to show it all. The scene
+ * gives the card (view/shipConsole.ts) and pauses Solo while it is open. A tap anywhere, I or ESC closes it.
  */
 export class ShipConsole {
+  private readonly scene: Phaser.Scene;
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly blocker: Phaser.GameObjects.Zone;
   private readonly title: Phaser.GameObjects.Text;
-  private readonly body: Phaser.GameObjects.Text;
   private readonly close: Phaser.GameObjects.Text;
+  private readonly texts: Phaser.GameObjects.Text[] = [];
+  private readonly images: Phaser.GameObjects.Image[] = [];
   private shown = false;
   private width = 640;
   private height = 360;
+  private card: ShipCard | null = null;
+  private touch = false;
 
   constructor(scene: Phaser.Scene, onClose: () => void) {
-    this.g = scene.add.graphics().setScrollFactor(0).setDepth(138);
-    this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(138);
+    this.scene = scene;
+    makeIconTextures(scene);
+    this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
+    this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH);
     this.blocker.on('pointerdown', () => {
       if (this.shown) onClose();
     });
-    this.title = scene.add.text(0, 0, 'SHIP', textStyle('big', '#ffe066')).setOrigin(0.5, 0).setScrollFactor(0).setDepth(139);
-    this.body = scene.add.text(0, 0, '', textStyle('main', '#cfe6f7')).setScrollFactor(0).setDepth(139);
-    this.close = scene.add.text(0, 0, 'TAP TO CLOSE', textStyle('small', '#ffe9a8')).setOrigin(0.5, 0).setScrollFactor(0).setDepth(139);
+    this.title = scene.add.text(0, 0, 'SHIP', textStyle('big', GOLD)).setOrigin(0.5, 0).setScrollFactor(0).setDepth(DEPTH + 1);
+    this.close = scene.add.text(0, 0, 'TAP TO CLOSE', textStyle('small', '#ffe9a8')).setOrigin(0.5, 0).setScrollFactor(0).setDepth(DEPTH + 1);
     this.hide();
   }
 
@@ -37,13 +55,11 @@ export class ShipConsole {
     if (this.shown) this.draw();
   }
 
-  /** Open the window (or refresh its lines). `touch`: the closing hint says TAP; a computer says I OR TAP. */
-  show(lines: readonly string[], touch: boolean): void {
+  /** Open the window (or refresh it). `touch`: the closing hint says TAP; a computer says I OR CLICK. */
+  show(card: ShipCard, touch: boolean): void {
     this.shown = true;
-    // A low screen (a phone) uses the 8 px font, so about 36 characters fit a line.
-    this.body.setStyle(textStyle(this.height < 300 ? 'small' : 'main', '#cfe6f7'));
-    this.body.setText(lines.join('\n').toUpperCase());
-    this.close.setText(touch ? 'TAP TO CLOSE' : 'I OR CLICK TO CLOSE');
+    this.card = card;
+    this.touch = touch;
     this.draw();
   }
 
@@ -51,29 +67,110 @@ export class ShipConsole {
     this.shown = false;
     this.g.clear().setVisible(false);
     this.blocker.disableInteractive();
-    for (const o of [this.title, this.body, this.close]) o.setVisible(false);
+    this.title.setVisible(false);
+    this.close.setVisible(false);
+    for (const t of this.texts) t.setVisible(false);
+    for (const i of this.images) i.setVisible(false);
+  }
+
+  private textAt = 0;
+  private imageAt = 0;
+
+  private text(s: string, kind: 'small' | 'main', colour: string, x: number, y: number, rightAligned = false): Phaser.GameObjects.Text {
+    let t = this.texts[this.textAt];
+    if (!t) {
+      t = this.scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(DEPTH + 1);
+      this.texts.push(t);
+    }
+    this.textAt++;
+    t.setStyle(textStyle(kind, colour));
+    t.setText(s).setOrigin(rightAligned ? 1 : 0, 0).setVisible(true);
+    snap(t, x, y);
+    return t;
+  }
+
+  private image(key: string, x: number, y: number, tint: number | null): void {
+    let im = this.images[this.imageAt];
+    if (!im) {
+      im = this.scene.add.image(0, 0, key).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 1);
+      this.images.push(im);
+    }
+    this.imageAt++;
+    im.setTexture(key).setVisible(true).setPosition(Math.round(x), Math.round(y));
+    if (tint === null) im.clearTint();
+    else im.setTint(tint);
+  }
+
+  /** The width of the widest of these words, measured with the real font. */
+  private widest(words: readonly string[], kind: 'small' | 'main'): number {
+    const probe = this.scene.add.text(0, 0, '', textStyle(kind)).setVisible(false);
+    let w = 0;
+    for (const s of words) w = Math.max(w, probe.setText(s).width);
+    probe.destroy();
+    return Math.ceil(w);
   }
 
   private draw(): void {
+    const card = this.card;
+    if (!card) return;
     const w = this.width;
     const h = this.height;
-    const small = h < 300;
-    const bodyW = Math.round(this.body.width);
-    const bodyH = Math.round(this.body.height);
-    const titleH = small ? 12 : 28;
-    const panelW = Math.min(w - 8, bodyW + 24);
-    const panelH = Math.min(h - 8, titleH + bodyH + (small ? 22 : 34));
+    const low = h < 300;
+    const kind: 'small' | 'main' = low ? 'small' : 'main';
+    const rowH = low ? 12 : 14;
+    const cells: CardCell[] = card.sections.flatMap((s) => s.cells);
+    const labelW = this.widest(cells.map((c) => c.label), kind);
+    const valueW = this.widest(cells.map((c) => c.value), kind);
+    const cellW = ICON_BOX + GAP + labelW + 8 + valueW + 12;
+    const titleH = low ? 12 : 26;
+    const secTitleH = low ? 11 : 14;
+    const noteH = low ? 10 : 12;
+    const footH = low ? 14 : 22;
+    const maxCols = cardColumns(w, cellW);
+    const heightFor = (cols: number): number =>
+      titleH + footH + 8 + card.sections.reduce((sum, s) => sum + secTitleH + Math.ceil(s.cells.length / cols) * rowH + (s.note && !low ? noteH : 0) + 4, 0);
+    let cols = 1;
+    while (cols < maxCols && heightFor(cols) > h - 8) cols++;
+    const noteW = low ? 0 : this.widest(card.sections.map((s) => s.note ?? ''), 'small');
+    const panelW = Math.min(w - 8, Math.max(cols * cellW, noteW) + 24);
+    const panelH = Math.min(h - 8, heightFor(cols));
     const px = Math.round(w / 2 - panelW / 2);
     const py = Math.round(h / 2 - panelH / 2);
+    this.textAt = 0;
+    this.imageAt = 0;
     const g = this.g.clear().setVisible(true);
     g.fillStyle(0x000000, 0.4).fillRect(0, 0, w, h);
-    g.fillStyle(0x0d2233, 0.92).fillRoundedRect(px, py, panelW, panelH, 8);
+    g.fillStyle(0x0d2233, 0.94).fillRoundedRect(px, py, panelW, panelH, 8);
     g.lineStyle(1, 0xffe066, 0.8).strokeRoundedRect(px + 0.5, py + 0.5, panelW - 1, panelH - 1, 8);
     this.blocker.setPosition(0, 0).setSize(w, h);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, w, h);
-    this.title.setPosition(Math.round(w / 2), py + (small ? 4 : 8)).setVisible(true);
-    this.body.setPosition(px + 12, py + titleH + (small ? 6 : 12)).setVisible(true);
-    this.close.setPosition(Math.round(w / 2), py + panelH - (small ? 12 : 20)).setVisible(true);
+    this.title.setText(card.title).setStyle(textStyle(low ? 'main' : 'big', GOLD));
+    this.title.setPosition(Math.round(w / 2), py + (low ? 3 : 7)).setVisible(true);
+    const x0 = px + Math.round((panelW - cols * cellW) / 2) + 6;
+    let y = py + titleH + 4;
+    for (const s of card.sections) {
+      this.text(s.title, 'small', GOLD, px + 12, y);
+      g.fillStyle(0xffe066, 0.35).fillRect(px + 12, y + secTitleH - 3, panelW - 24, 1);
+      y += secTitleH;
+      s.cells.forEach((c, i) => {
+        const cx = x0 + (i % cols) * cellW;
+        const cy = y + Math.floor(i / cols) * rowH;
+        const size = iconSize(c.icon);
+        this.image(`bi-${c.icon}`, cx + (ICON_BOX - size.w) / 2, cy + Math.round((rowH - 2 - size.h) / 2), c.dim ? 0x6f8294 : null);
+        this.text(c.label, kind, c.dim ? GREY : LABEL, cx + ICON_BOX + GAP, cy + (low ? 1 : 2));
+        this.text(c.value, kind, c.dim ? GREY : VALUE, cx + cellW - 12, cy + (low ? 1 : 2), true);
+      });
+      y += Math.ceil(s.cells.length / cols) * rowH;
+      if (s.note && !low) {
+        this.text(s.note, 'small', GREY, px + 12, y);
+        y += noteH;
+      }
+      y += 4;
+    }
+    for (let i = this.textAt; i < this.texts.length; i++) this.texts[i]?.setVisible(false);
+    for (let i = this.imageAt; i < this.images.length; i++) this.images[i]?.setVisible(false);
+    this.close.setText(this.touch ? 'TAP TO CLOSE' : 'I OR CLICK TO CLOSE');
+    this.close.setPosition(Math.round(w / 2), py + panelH - (low ? 11 : 17)).setVisible(true);
   }
 }

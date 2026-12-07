@@ -257,3 +257,20 @@ describe('M4-12 the auction', () => {
     expect(auctionHeading(base, PRIZE.auctionSettleSeconds + 1)).toBeGreaterThan(base); // clockwise = growing heading
   });
 });
+
+describe('M4c-3: men are whole numbers (your test 7 Dec)', () => {
+  it('a crew of 38.6 counts as 39 in the plunder options, and what goes over plus what stays is exactly that', async () => {
+    const { createWorld } = await import('./world');
+    const { prizeOptions, oldShipPlan, prizeCrewFor } = await import('./prize');
+    const w = createWorld(3, 2);
+    const me = w.ships[0]!;
+    const other = w.ships[1]!;
+    me.crew = 38.6;
+    const opts = prizeOptions(me, other);
+    for (const o of opts) expect(Number.isInteger(o.crewAfter)).toBe(true);
+    expect(opts.find((o) => o.choice === 'sink')?.crewAfter).toBe(39);
+    expect(opts.find((o) => o.choice === 'prize')?.crewAfter).toBe(39 - prizeCrewFor(other.shipClass));
+    const plan = oldShipPlan(me, other);
+    expect(Number.isInteger(plan.menOver)).toBe(true);
+  });
+});

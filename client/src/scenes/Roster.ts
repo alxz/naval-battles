@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { RosterRow } from '../view/roster';
 import { rosterSummary } from '../view/roster';
+import { wrapWords } from '../view/boardingUi';
 import { paint, textStyle } from './text';
 
 const MAX_ROWS = 10;
@@ -18,23 +19,24 @@ export class Roster {
   private readonly rows: Phaser.GameObjects.Text[] = [];
   private readonly summary: Phaser.GameObjects.Text;
   private readonly goal: Phaser.GameObjects.Text; // D77: the goal of the battle, in yellow
-  private readonly detail: Phaser.GameObjects.Text; // M4d-4: phone: the goal inside the opened block
-  private readonly purse: Phaser.GameObjects.Text; // M4-7: your gold and what your ship is worth
+  private readonly goalRows: Phaser.GameObjects.Text[] = []; // M4c-3: the goal, wrapped, inside the opened block
 
   private readonly touch: boolean;
+  /** M4c-3 (your note 7 Dec): a computer hangs the block from the bottom edge under the minimap, `dockW` px wide, opening upwards. */
+  private readonly dockW: number | null;
   private readonly headZone: Phaser.GameObjects.Zone;
   private expanded = false;
 
-  constructor(scene: Phaser.Scene, touch: boolean) {
+  constructor(scene: Phaser.Scene, touch: boolean, dockW: number | null = null) {
     this.touch = touch;
+    this.dockW = dockW;
     this.plate = scene.add.graphics().setScrollFactor(0).setDepth(100);
     this.strike = scene.add.graphics().setScrollFactor(0).setDepth(106);
     for (let i = 0; i < MAX_ROWS; i++) this.rows.push(scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(104).setVisible(false));
     this.summary = scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal.setShadow(1, 1, '#000000', 0, false, true);
-    this.detail = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
-    this.purse = scene.add.text(0, 0, '', textStyle('small', '#ffd24a')).setScrollFactor(0).setDepth(104).setVisible(false);
+    for (let i = 0; i < 3; i++) this.goalRows.push(scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false));
     this.headZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
     this.headZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
@@ -47,8 +49,7 @@ export class Roster {
     this.strike.clear();
     this.summary.setVisible(false);
     this.goal.setVisible(false);
-    this.purse.setVisible(false);
-    this.detail.setVisible(false);
+    for (const t of this.goalRows) t.setVisible(false);
     this.headZone.disableInteractive();
     for (const r of this.rows) r.setVisible(false);
   }
@@ -57,7 +58,7 @@ export class Roster {
    * `at`: top left corner of the block. M4d-3 (your idea 4 Dec): the block is folded into one line, the goal in short
    * (`GOAL: SINK 3 SHIPS 0/3 [+]`); a tap opens it: under the goal come your gold, then the foes (`FOES 3/8` and their names).
    */
-  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, purse = ''): void {
+  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false): void {
     this.plate.clear();
     this.strike.clear();
     if (rows.length === 0) return this.hide();
@@ -65,21 +66,24 @@ export class Roster {
     const mark = this.expanded ? '[-]' : '[+]';
     // A phone (M4d-4, your idea): the block sits in the bottom band beside MESSAGES: the header "GOALS [+]" is the lowest line,
     // the details open upwards above it. A computer: the goal line on top, the details below.
-    const up = this.touch;
+    const up = this.touch || this.dockW !== null;
     const headText = up ? `GOALS ${mark}` : `${goalText !== '' ? goalText : rosterSummary(rows)} ${mark}`;
     paint(this.goal.setVisible(true), headText, up || goalText === '' ? '#cfe6f7' : '#ffe066');
     const shown = this.expanded ? rows.slice(0, MAX_ROWS) : [];
     const lines: { text: Phaser.GameObjects.Text; label: string; colour: string; indent: number }[] = [];
     if (this.expanded) {
-      if (up && goalText !== '') lines.push({ text: this.detail, label: goalText, colour: '#ffe066', indent: 0 });
-      if (purse !== '') lines.push({ text: this.purse, label: purse, colour: '#ffd24a', indent: 0 });
+      if (up && goalText !== '') {
+        const chars = this.dockW !== null ? Math.floor((this.dockW - 2 * pad - 2) / 5.5) : 99;
+        wrapWords(goalText, chars).slice(0, this.goalRows.length).forEach((part, i) => lines.push({ text: this.goalRows[i]!, label: part, colour: '#ffe066', indent: 0 }));
+      }
+      // (your gold is on the ship card, key I: M4c-3)
       lines.push({ text: this.summary, label: rosterSummary(rows), colour: '#ffffff', indent: 0 });
       shown.forEach((row, i) => {
         const label = `${row.name}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`;
         lines.push({ text: this.rows[i]!, label, colour: COLOURS[row.state], indent: 4 });
       });
     }
-    for (const t of [this.summary, this.purse, this.detail, ...this.rows]) t.setVisible(false);
+    for (const t of [this.summary, ...this.goalRows, ...this.rows]) t.setVisible(false);
     const detailsH = lines.length * LINE_H + (lines.length > 0 ? 4 : 0);
     const headY = at.y;
     const top = up ? at.y - detailsH : at.y + LINE_H + 5;
@@ -89,7 +93,7 @@ export class Roster {
       width = Math.max(width, ln.text.width + ln.indent + pad);
     });
     this.goal.setPosition(at.x + pad, headY + 2);
-    this.headZone.setPosition(at.x, headY).setSize(this.goal.width + 12, LINE_H + 6);
+    this.headZone.setPosition(at.x, headY).setSize(this.dockW ?? this.goal.width + 12, LINE_H + 6);
     if (!this.headZone.input?.enabled) this.headZone.setInteractive();
     this.strike.fillStyle(0xcfcfcf, 1);
     shown.forEach((row, i) => {
@@ -100,6 +104,7 @@ export class Roster {
     const plateTop = up ? top - 1 : at.y;
     const plateBottom = up ? headY + LINE_H + 5 : (lines.length > 0 ? top + lines.length * LINE_H : at.y + LINE_H + 5) + 3;
     this.plate.fillStyle(0x000000, 0.35);
-    this.plate.fillRect(at.x, plateTop, Math.max(width + 6, this.goal.width + 12), plateBottom - plateTop);
+    const plateW = this.dockW ?? Math.max(width + 6, this.goal.width + 12);
+    this.plate.fillRect(at.x, plateTop, plateW, plateBottom - plateTop);
   }
 }

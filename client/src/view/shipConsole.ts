@@ -1,37 +1,92 @@
-// M4f-2 (your note 6 Dec): the ship console. In Solo a window (key I on a computer, a click or a long press on your ship panel)
-// shows what is aboard: the men, the powder, the boarding stock. Pure: it makes the lines; the scene draws them.
+// M4f-2 (your note 6 Dec) / M4c-3 (your note 7 Dec): the ship card (key I, a click or a long press on your ship panel).
+// In Solo it shows what is aboard as a compact table: a picture, a name and a number for every kind of thing. Pure: it makes the
+// cells; scenes/ShipConsole.ts draws them in as many columns as the screen holds.
 import { SHIP_CLASSES } from '../sim/data';
 import { ammoLeftOf } from '../sim/ammo';
 import { boardStock, goldOf } from '../sim/boarding';
 import { committedMax } from '../sim/boarding2';
-import { crewOf } from '../sim/condition';
+import { wholeCrew } from '../sim/condition';
 import type { ShipState, World } from '../sim/types';
+import type { IconKey } from './boardingIcons';
 
-/** The lines of the console for one ship (capitals, short: a phone line holds about 30 characters). */
-export function shipConsoleLines(world: World, ship: ShipState): string[] {
+export interface CardCell {
+  icon: IconKey;
+  label: string; // capitals, short
+  value: string;
+  dim: boolean; // nothing of it aboard: drawn grey
+}
+
+export interface CardSection {
+  title: string;
+  cells: CardCell[];
+  note?: string; // one small line under the cells
+}
+
+export interface ShipCard {
+  title: string; // the class
+  sections: CardSection[];
+}
+
+function cell(icon: IconKey, label: string, value: string | number, dim = false): CardCell {
+  return { icon, label, value: String(value), dim: dim || value === 0 || value === '0' };
+}
+
+/** The ship card for one ship. Every number of men is whole (wholeCrew), as in the plunder window. */
+export function shipCard(world: World, ship: ShipState): ShipCard {
   const p = SHIP_CLASSES[ship.shipClass];
-  const crew = Math.floor(crewOf(ship));
+  const crew = wholeCrew(ship);
   const crewFull = p?.crew ?? crew;
   const hull = Math.round(ship.hull);
   const sails = Math.round(ship.sails ?? p?.sailPoints ?? 0);
   const stock = boardStock(ship);
   const send = committedMax(crew);
-  const vet = Math.round((ship.veterancy ?? 0) * 100);
-  const lines = [
-    `${(p?.name ?? ship.shipClass).toUpperCase()}, GOLD ${goldOf(world, ship)}`,
-    `HULL ${hull}/${p?.hullPoints ?? hull}  SAILS ${sails}/${p?.sailPoints ?? sails}`,
-    '',
-    `CREW ${crew} OF ${crewFull}`,
-    `  TO BOARD OR SHOOT: UP TO ${send}`,
-    `  ALWAYS ABOARD (RESERVE): ${Math.max(0, crew - send)}`,
-    `  VETERANCY ${vet}% (SNIPERS AIM BETTER)`,
-    '',
-    `ROPES ${stock.ropes}   ITEMS ${stock.items}`,
-    '  (GRAPE, GRENADES, NETS, ARMOUR, RUM:',
-    '   ONE OF EACH PER WAVE)',
-    '',
-    `CHAIN ${ammoLeftOf(ship, 'chain')}  GRAPE ${ammoLeftOf(ship, 'grape')}  (BROADSIDES; ROUND: NO LIMIT)`,
+  const veterans = Math.min(crew, Math.round((ship.veterancy ?? 0) * crew));
+  const items = Math.floor(stock.items);
+  const kind = (icon: IconKey, label: string): CardCell => cell(icon, label, items > 0 ? '1/WAVE' : '0', items <= 0);
+  const hold = Math.round((ship.cargo ?? 0) * 100);
+  const sections: CardSection[] = [
+    {
+      title: 'SHIP',
+      cells: [
+        cell('coin', 'GOLD', goldOf(world, ship)),
+        cell('hull', 'HULL', `${hull}/${p?.hullPoints ?? hull}`),
+        cell('sail', 'SAILS', `${sails}/${p?.sailPoints ?? sails}`),
+        ...(hold > 0 ? [cell('barrel', 'HOLD', `${hold}%`)] : []),
+      ],
+    },
+    {
+      title: 'CREW',
+      cells: [
+        cell('man', 'MEN', `${crew}/${crewFull}`),
+        cell('officer', 'OFFICERS', crew > 0 ? 1 : 0),
+        cell('veteran', 'VETERANS', veterans),
+        cell('cutlass', 'BOARDERS', `<=${send}`, send <= 0),
+        cell('sight', 'SNIPERS', `<=${send}`, send <= 0),
+        cell('shield', 'RESERVE', Math.max(0, crew - send)),
+      ],
+      note: `BOARDERS + SNIPERS: ${send} MEN AT MOST`,
+    },
+    {
+      title: 'BOARDING STORES',
+      cells: [
+        cell('rope', 'ROPES', stock.ropes),
+        cell('check', 'ITEMS', items),
+        kind('grape', 'GRAPE'),
+        kind('bomb', 'GRENADES'),
+        kind('helmet', 'ARMOUR'),
+        kind('bottle', 'RUM'),
+        kind('net', 'NETS'),
+      ],
+    },
+    {
+      title: 'GUNPOWDER (BROADSIDES)',
+      cells: [cell('ball', 'ROUND', 'FREE'), cell('chain', 'CHAIN', ammoLeftOf(ship, 'chain')), cell('grape', 'GRAPESHOT', ammoLeftOf(ship, 'grape'))],
+    },
   ];
-  if ((ship.cargo ?? 0) > 0) lines.push(`HOLD ${Math.round((ship.cargo ?? 0) * 100)}% FULL`);
-  return lines;
+  return { title: (p?.name ?? ship.shipClass).toUpperCase(), sections };
+}
+
+/** Which cells fit on one row: as many columns as the width holds (1 .. 4), each as wide as the longest cell needs. */
+export function cardColumns(width: number, cellWidth: number): number {
+  return Math.max(1, Math.min(4, Math.floor((width - 24) / Math.max(1, cellWidth))));
 }

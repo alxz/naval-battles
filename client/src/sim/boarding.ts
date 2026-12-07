@@ -15,7 +15,7 @@
  */
 import { BOARDING, SHIP_CLASSES, WAVE } from './data';
 import { hullGap } from './collide';
-import { crewOf } from './condition';
+import { crewOf, wholeCrew } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
 import { protectedByPort } from './law';
 import { nextRandom } from './random';
@@ -121,9 +121,12 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
     winner.cargo = Math.min(1, (winner.cargo ?? 0) + tons / pw.holdT);
     beaten.cargo = Math.max(0, (beaten.cargo ?? 0) - tons / pb.holdT);
   }
-  const joined = menWhoJoin(crewOf(beaten), crewOf(winner), pw?.crew ?? crewOf(winner), p);
-  winner.crew = crewOf(winner) + joined;
-  beaten.crew = crewOf(beaten) - joined;
+  // M4c-3: men are counted whole from here on (what the plunder window shows is what goes and what stays)
+  winner.crew = wholeCrew(winner);
+  beaten.crew = wholeCrew(beaten);
+  const joined = menWhoJoin(beaten.crew, winner.crew, pw?.crew ?? winner.crew, p);
+  winner.crew += joined;
+  beaten.crew -= joined;
   delete beaten.struck;
   const retaken = beaten.prizeOf !== undefined;
   if (rounds > 0) gainVeterancy(winner); // M4e-5c: a fought boarding won (a struck ship taken without a fight teaches nothing)

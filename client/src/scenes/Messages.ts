@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, stripText, visibleSlice, windowLayout } from '../view/messageLog';
 import type { DisplayLine, MessageLog } from '../view/messageLog';
+import { iconSize } from '../view/boardingIcons';
+import { makeIconTextures } from './iconTextures';
 import { paint, textStyle } from './text';
 
 const GOOD = '#9af09a';
@@ -31,11 +33,17 @@ export class Messages {
   private seenVersion = -1;
 
   private readonly window: MessagesWindow;
+  private readonly paper: Phaser.GameObjects.Image; // M4c-3: a computer: the newspaper icon of the closed block
+  private readonly unread: Phaser.GameObjects.Text;
+  private readTotal = 0; // the messages seen when the list was last open
   private readonly plus: Phaser.GameObjects.Text;
   private readonly plusZone: Phaser.GameObjects.Zone;
 
   constructor(scene: Phaser.Scene, onWindow: (open: boolean) => void) {
+    makeIconTextures(scene);
     this.window = new MessagesWindow(scene, () => onWindow(false));
+    this.paper = scene.add.image(0, 0, 'bi-paper').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
+    this.unread = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(100);
     this.head = scene.add.text(0, 0, '', textStyle('small', '#e8f2fa')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.sign = scene.add.text(0, 0, '+', textStyle('main', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
@@ -102,6 +110,8 @@ export class Messages {
     this.g.clear();
     this.head.setVisible(false);
     this.sign.setVisible(false);
+    this.paper.setVisible(false);
+    this.unread.setVisible(false);
     for (const r of this.rows) r.setVisible(false);
     this.plus.setVisible(false);
     this.plusZone.disableInteractive();
@@ -142,7 +152,10 @@ export class Messages {
     }
     this.rowsShown = l.rows;
     this.offset = clampOffset(this.offset, this.lines.length, l.rows);
-    const key = `${width}|${height}|${touch}|${this.open}|${log.version}|${this.offset}`;
+    if (log.total < this.readTotal) this.readTotal = log.total; // a new battle started a new log
+    if (this.open) this.readTotal = log.total; // an open list is read
+    const unread = Math.max(0, log.total - this.readTotal);
+    const key = `${width}|${height}|${touch}|${this.open}|${log.version}|${this.offset}|${unread}`;
     if (key === this.key && this.shown) return;
     this.key = key;
     this.shown = true;
@@ -162,10 +175,21 @@ export class Messages {
 
     const newest = log.items[log.items.length - 1]!;
     const count = `MESSAGES ${log.items.length}`;
-    const room = l.chars - count.length - 3;
-    const headText = this.open || room < 8 ? count : `${count} | ${stripText(newest, room)}`;
-    this.head.setText(headText).setColor(this.open ? '#e8f2fa' : newest.good ? GOOD : BAD).setPosition(l.head.x + 5, l.head.y + 3).setVisible(true);
-    this.sign.setText(this.open ? '-' : '+').setPosition(l.head.x + l.head.w - 14, l.head.y + 3).setVisible(true);
+    if (touch) {
+      const room = l.chars - count.length - 3;
+      const headText = this.open || room < 8 ? count : `${count} | ${stripText(newest, room)}`;
+      this.head.setText(headText).setColor(this.open ? '#e8f2fa' : newest.good ? GOOD : BAD).setPosition(l.head.x + 5, l.head.y + 3).setVisible(true);
+      this.paper.setVisible(false);
+      this.unread.setVisible(false);
+      this.sign.setText(this.open ? '-' : '+').setPosition(l.head.x + l.head.w - 14, l.head.y + 3).setVisible(true);
+    } else {
+      // A computer (your note 7 Dec): closed, just a newspaper and the number of unread messages; open, the same icon with the count.
+      const size = iconSize('paper');
+      this.paper.setPosition(l.head.x + 4, l.head.y + Math.round((HEAD_H - size.h) / 2)).setTint(unread > 0 ? 0xffffff : 0x9fb4c4).setVisible(true);
+      this.unread.setText(this.open ? `${log.items.length}` : unread > 0 ? `${unread}` : '').setColor(unread > 0 && !this.open ? '#ffe066' : '#e8f2fa').setPosition(l.head.x + 4 + size.w + 4, l.head.y + 3).setVisible(true);
+      this.head.setVisible(false);
+      this.sign.setText(this.open ? '-' : '').setPosition(l.head.x + l.head.w - 14, l.head.y + 3).setVisible(this.open);
+    }
     this.headZone.setPosition(l.head.x, l.head.y).setSize(l.head.w, HEAD_H).setInteractive();
     // The [+] (open the big window) sits left of the - sign, only while the list is open.
     this.plus.setPosition(l.head.x + l.head.w - 44, l.head.y + 4).setVisible(this.open);

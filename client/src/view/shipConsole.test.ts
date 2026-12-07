@@ -1,25 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../sim/world';
-import { shipConsoleLines } from './shipConsole';
+import { ICONS } from './boardingIcons';
+import { cardColumns, shipCard } from './shipConsole';
 
-describe('ship console (M4f-2)', () => {
-  it('lists the crew, the reserve and the boarding stock of a fresh ship', () => {
+function cells(w: ReturnType<typeof createWorld>, ship = w.ships[0]!) {
+  return shipCard(w, ship).sections.flatMap((s) => s.cells);
+}
+
+describe('ship card (M4f-2, M4c-3)', () => {
+  it('lists gold, hull, sails, crew, ropes, items and powder of a fresh ship, each with a picture that exists', () => {
     const w = createWorld(3, 1);
-    const me = w.ships[0]!;
-    const lines = shipConsoleLines(w, me);
-    expect(lines[0]).toMatch(/^SLOOP, GOLD \d+$/);
-    expect(lines.join('\n')).toMatch(/CREW \d+ OF \d+/);
-    expect(lines.join('\n')).toMatch(/ROPES \d+ {3}ITEMS \d+/);
-    expect(lines.join('\n')).toMatch(/CHAIN \d+ {2}GRAPE \d+/);
+    const card = shipCard(w, w.ships[0]!);
+    expect(card.title).toBe('SLOOP');
+    const labels = card.sections.flatMap((s) => s.cells.map((c) => c.label));
+    for (const l of ['GOLD', 'HULL', 'SAILS', 'MEN', 'OFFICERS', 'VETERANS', 'BOARDERS', 'SNIPERS', 'RESERVE', 'ROPES', 'ITEMS', 'GRAPE', 'GRENADES', 'ARMOUR', 'RUM', 'NETS', 'ROUND', 'CHAIN', 'GRAPESHOT']) expect(labels, l).toContain(l);
+    for (const c of cells(w)) expect(ICONS[c.icon], c.label).toBeDefined();
+    expect(cells(w).find((c) => c.label === 'MEN')?.value).toMatch(/^\d+\/\d+$/);
   });
 
-  it('follows the men lost and the veterancy', () => {
+  it('counts whole men: a crew of 38.6 is 39, and the veterans and the reserve are whole too', () => {
     const w = createWorld(3, 1);
     const me = w.ships[0]!;
-    me.crew = 10;
+    me.crew = 38.6;
     me.veterancy = 0.35;
-    const text = shipConsoleLines(w, me).join('\n');
-    expect(text).toContain('CREW 10 OF');
-    expect(text).toContain('VETERANCY 35%');
+    const c = cells(w, me);
+    expect(c.find((x) => x.label === 'MEN')?.value.startsWith('39/')).toBe(true);
+    expect(c.find((x) => x.label === 'VETERANS')?.value).toBe('14');
+    for (const x of c) expect(/\./.test(x.value), `${x.label} ${x.value}`).toBe(false);
+  });
+
+  it('greys what is not aboard: no men, no items, no powder', () => {
+    const w = createWorld(3, 1);
+    const me = w.ships[0]!;
+    me.crew = 0;
+    me.boardItems = 0;
+    const c = cells(w, me);
+    expect(c.find((x) => x.label === 'OFFICERS')?.dim).toBe(true);
+    expect(c.find((x) => x.label === 'RUM')?.dim).toBe(true);
+    expect(c.find((x) => x.label === 'MEN')?.dim).toBe(false);
+  });
+
+  it('the columns follow the width, from one to four', () => {
+    expect(cardColumns(300, 160)).toBe(1);
+    expect(cardColumns(520, 160)).toBe(3);
+    expect(cardColumns(900, 160)).toBe(4);
+    expect(cardColumns(100, 300)).toBe(1);
   });
 });

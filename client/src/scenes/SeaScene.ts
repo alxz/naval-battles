@@ -21,7 +21,6 @@ import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, s
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
-import { purseLine } from '../view/purse';
 import { chooseGoal, goalBannerWord, goalLine, noteCaptured, noteSunk } from '../view/goal';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
@@ -33,7 +32,7 @@ import { TopPanel } from './TopPanel';
 import { AmmoMenu } from './AmmoMenu';
 import { Strips } from './Strips';
 import { gunNotches } from '../view/strips';
-import { MessageLog, goalsAnchor } from '../view/messageLog';
+import { LIST_W_PC, MessageLog, goalsAnchor, goalsAnchorPc } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from '../view/soloSpeed';
@@ -57,7 +56,7 @@ import { gunsOn, predictLanding, reloadLeft } from '../sim/guns';
 import { foeInChaserArc, turnAbout } from '../view/chaserAim';
 import type { ShipParams, ShipState, Side, SimEvent } from '../sim/types';
 import { battleClasses, createWorld, enemiesFor } from '../sim/world';
-import { shipConsoleLines } from '../view/shipConsole';
+import { shipCard } from '../view/shipConsole';
 import { SAVE_EVERY_SECONDS, clearSession, loadSession, saveSession } from '../view/sessionSave';
 import type { SessionSnapshot } from '../view/sessionSave';
 import { ShipConsole } from './ShipConsole';
@@ -421,7 +420,7 @@ export class SeaScene extends Phaser.Scene {
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
       if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
     });
-    this.roster = new Roster(this, isTouch);
+    this.roster = new Roster(this, isTouch, isTouch ? null : LIST_W_PC);
     this.messages = new Messages(this, () => undefined);
     if (isTouch) {
       this.ammoMenu = new AmmoMenu(this, (type) => this.sim.queueCommand({ type: 'setAmmo', shipId: PLAYER_ID, ammo: type }));
@@ -1036,7 +1035,6 @@ export class SeaScene extends Phaser.Scene {
     // M4b 5d (D75): the list of the other ships (a battle only, not the arena).
     updateRosterMemory(this.rosterMemory, this.sim.world.ships, known, PLAYER_ID);
     const rows = this.started ? rosterRows(this.sim.world.ships, known, this.rosterMemory, PLAYER_ID) : [];
-    const card = this.hud.targetBox();
     const shipBox = this.hud.shipRect();
     const nameOf = (id: number): string => {
       const sh = this.sim.world.ships.find((x) => x.id === id);
@@ -1048,7 +1046,7 @@ export class SeaScene extends Phaser.Scene {
     const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
     const smallZ = smallButtonSize(this.scale.height);
     const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
-    this.roster.update(rows, this.touch !== null ? { x: goalsAnchor(this.scale.width, this.scale.height).x, y: goalsAnchor(this.scale.width, this.scale.height).y } : { x: card.x, y: card.y + card.h + 6 }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.started && !myShip.sunk ? purseLine(myShip, this.touch !== null) : '');
+    this.roster.update(rows, this.touch !== null ? { x: goalsAnchor(this.scale.width, this.scale.height).x, y: goalsAnchor(this.scale.width, this.scale.height).y } : goalsAnchorPc(this.scale.width, this.scale.height), goalText, (id) => this.xmas.enabled && this.xmasShips.has(id));
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded);
@@ -1805,7 +1803,7 @@ export class SeaScene extends Phaser.Scene {
     }
     const me = this.ship(PLAYER_ID);
     if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen()) return;
-    this.shipConsole.show(shipConsoleLines(this.sim.world, me), this.touch !== null);
+    this.shipConsole.show(shipCard(this.sim.world, me), this.touch !== null);
   }
 
   private setPaused(on: boolean): void {

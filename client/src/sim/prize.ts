@@ -17,7 +17,7 @@ import { normalizeAngle } from './angles';
  * Pure rules: numbers in data/boarding.json "prize".
  */
 import { PRIZE, SHIP_CLASSES } from './data';
-import { crewOf } from './condition';
+import { wholeCrew } from './condition';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { PORTS } from './port';
@@ -38,14 +38,14 @@ export function prizeValue(shipClass: string, p: PrizeParams = PRIZE): number {
 export function prizeChoiceFor(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): PrizeChoice {
   if (!world.bots.some((b) => b.shipId === prize.id)) return 'sink'; // your own ship taken: it is lost
   const mine = SHIP_CLASSES[captor.shipClass];
-  if (mine && crewOf(captor) - prizeCrewFor(prize.shipClass, p) >= mine.sailCrew + p.spareCrew) return 'prize';
+  if (mine && wholeCrew(captor) - prizeCrewFor(prize.shipClass, p) >= mine.sailCrew + p.spareCrew) return 'prize';
   if (SHIP_CLASSES[prize.shipClass]?.trader && !isPirate(captor)) return 'release';
   return 'sink';
 }
 
 /** M4-4: the choices the plunder window offers (the same checks as `applyPrizeChoice`), in the order of keys 1..4. */
 export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
-  const crew = crewOf(captor);
+  const crew = wholeCrew(captor);
   const prizeCrew = prizeCrewFor(prize.shipClass, p);
   return [
     { choice: 'take', ok: crew >= 1, crewAfter: oldShipPlan(captor, prize, p).menOver }, // your men go over (as many as the ship holds), less a crew for the old ship
@@ -68,7 +68,7 @@ function setBody(ship: ShipState, body: Partial<ShipState>): void {
  * nearest port as your prize and is sold there (like any prize); else it is scuttled where it lies.
  */
 export function oldShipPlan(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { send: boolean; prizeCrew: number; menOver: number } {
-  const crew = crewOf(captor);
+  const crew = wholeCrew(captor);
   const holds = SHIP_CLASSES[prize.shipClass]?.crew ?? crew;
   const prizeCrew = prizeCrewFor(captor.shipClass, p);
   const send = crew - prizeCrew >= (SHIP_CLASSES[prize.shipClass]?.sailCrew ?? 1);
@@ -86,7 +86,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   const plan = oldShipPlan(captor, prize, p);
   const men = plan.menOver;
   if (men < 1) return false;
-  const left = crewOf(captor) - men; // the men who stay on the old ship (the prize crew, and any the new ship cannot hold)
+  const left = wholeCrew(captor) - men; // the men who stay on the old ship (the prize crew, and any the new ship cannot hold)
   const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0, veterancy: captor.veterancy };
   const oldBody: ShipState = { ...captor };
   const newBody: ShipState = { ...prize };
@@ -142,11 +142,11 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
  */
 export function salvage(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { gold: number; men: number } {
   const gold = Math.round(Math.max(SHIP_CLASSES[prize.shipClass]?.valueGold ?? 0, prize.gold ?? 0) * p.salvageGoldShare);
-  const men = Math.max(1, Math.round(crewOf(prize) * p.salvageCrewShare));
-  const max = SHIP_CLASSES[captor.shipClass]?.crew ?? crewOf(captor);
-  const taken = Math.max(0, Math.min(men, max - crewOf(captor)));
+  const men = Math.max(1, Math.round(wholeCrew(prize) * p.salvageCrewShare));
+  const max = SHIP_CLASSES[captor.shipClass]?.crew ?? wholeCrew(captor);
+  const taken = Math.max(0, Math.min(men, max - wholeCrew(captor)));
   captor.gold = (captor.gold ?? 0) + gold;
-  captor.crew = crewOf(captor) + taken;
+  captor.crew = wholeCrew(captor) + taken;
   world.events.push({ type: 'salvage', shipId: prize.id, byShipId: captor.id, gold, men: taken });
   return { gold, men: taken };
 }
@@ -162,8 +162,8 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
   let prizeCrew = 0;
   if (choice === 'prize') {
     prizeCrew = prizeCrewFor(prize.shipClass, p);
-    if (crewOf(captor) - prizeCrew < 1) return false;
-    captor.crew = crewOf(captor) - prizeCrew;
+    if (wholeCrew(captor) - prizeCrew < 1) return false;
+    captor.crew = wholeCrew(captor) - prizeCrew;
     prize.crew = prizeCrew; // the beaten crew are prisoners below deck
     const old = prize.prizeOf; // a retaken prize remembers what it was at first
     prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: prizeValue(prize.shipClass, p), team: old?.team ?? prize.team, nation: old ? old.nation : prize.nation };

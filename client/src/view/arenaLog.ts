@@ -30,7 +30,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'M4c 2 (M4c-2 7 Dec: headway against the wind 1-5 m/s by skill (no more in irons), the bot beats to windward when it goes alongside, a captor that has struck itself no longer keeps a prize struck, own flag by the compass, target flag on its card, flags on the chart, friend and prize marks; sides (D97) of M4c-1; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'M4c 3 (M4c-3 7 Dec: headway against the wind 3-10 m/s, whole men on the plunder window, the ship card (I) as a table with pictures, messages as a newspaper icon with unread count, goals under the minimap; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 

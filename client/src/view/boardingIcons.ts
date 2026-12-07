@@ -4,7 +4,9 @@
 
 export type IconKey =
   | 'swords' | 'shield' | 'flag' | 'exit' | 'auto' | 'coin' | 'cross' | 'rush' | 'balance' | 'eye'
-  | 'grape' | 'bomb' | 'helmet' | 'bottle' | 'net' | 'anchor' | 'cutlass' | 'sight' | 'axe' | 'lines' | 'check';
+  | 'grape' | 'bomb' | 'helmet' | 'bottle' | 'net' | 'anchor' | 'cutlass' | 'sight' | 'axe' | 'lines' | 'check'
+  // M4c-3 (the ship card, key I): what is aboard
+  | 'paper' | 'man' | 'officer' | 'veteran' | 'rope' | 'hull' | 'sail' | 'ball' | 'chain' | 'barrel';
 
 export const ICONS: Record<IconKey, readonly string[]> = {
   swords: ['#..........#', '##........##', '.##......##.', '..##....##..', '...##..##...', '....####....', '....####....', '...aa..aa...', '..aaa..aaa..', '.aa.a..a.aa.', 'aa........aa', 'a..........a'],
@@ -27,6 +29,16 @@ export const ICONS: Record<IconKey, readonly string[]> = {
   sight: ['.....##.....', '.....##.....', '...######...', '..#..##..#..', '.#...##...#.', '#####..#####', '#####..#####', '.#...##...#.', '..#..##..#..', '...######...', '.....##.....', '.....##.....'],
   axe: ['..###.....', '.####.....', '#####.a...', '#####.a...', '.####.a...', '..###.a...', '......a...', '......a...', '......a...', '......a...'],
   lines: ['##########', '..........', '##########', '..........', '##########'],
+  paper: ['############', '#aaaa#aaaaa#', '#aaaa#######', '#aaaa#aaaaa#', '############', '#aaaaaaaaaa#', '############', '#aaaaaaaaaa#'],
+  man: ['..###..', '..###..', '..###..', '.#####.', '#.###.#', '#.###.#', '..###..', '..#.#..', '..#.#..', '.##.##.'],
+  officer: ['..######..', '.########.', 'aaaaaaaaaa', '..wwwwww..', '..wwwwww..', '...wwww...', '.aa####aa.', '#a######a#', '#.######.#', '..##..##..'],
+  veteran: ['.....#.....', '.....#.....', '....###....', '###########', '.#########.', '..#######..', '...#####...', '..###.###..', '.###...###.'],
+  rope: ['..######..', '.##....##.', '##.####.##', '#.##..##.#', '#.#....#.#', '#.##..##.#', '##.####.##', '.##....##a', '..######aa', '.......aa.'],
+  hull: ['#........#', '##########', '.########.', '..######..'],
+  sail: ['a#........', 'a##.......', 'a###......', 'a####.....', 'a#####....', 'a######...', 'a#######..', 'a########.', 'a.........', '#########a'],
+  ball: ['..####..', '.#wwww#.', '#wwwwww#', '########', '########', '########', '.######.', '..####..'],
+  chain: ['###....###', '####..####', '###....###', '.#.####.#.', '###....###', '####..####'],
+  barrel: ['.########.', '##########', 'aaaaaaaaaa', '##########', '##########', 'aaaaaaaaaa', '##########', '.########.'],
   check: ['..........#', '.........##', '........##.', '#......##..', '##....##...', '.##..##....', '..####.....', '...##......'],
 };
 
@@ -52,6 +64,16 @@ export const ICON_COLOURS: Record<IconKey, { base: number; accent: number }> = {
   axe: { base: 0xc8d2de, accent: 0xa8742e },
   lines: { base: 0xffffff, accent: 0xffffff },
   check: { base: 0x4fd16a, accent: 0xffffff },
+  paper: { base: 0xe8e0c8, accent: 0x59636f },
+  man: { base: 0x8fd3ff, accent: 0xffffff },
+  officer: { base: 0x2b2f3a, accent: 0xffd040 },
+  veteran: { base: 0xffd040, accent: 0xffffff },
+  rope: { base: 0xd8b070, accent: 0xa8742e },
+  hull: { base: 0xb07a45, accent: 0xffffff },
+  sail: { base: 0xf2e8c9, accent: 0xa8742e },
+  ball: { base: 0x59636f, accent: 0xffffff },
+  chain: { base: 0xa8742e, accent: 0xffffff },
+  barrel: { base: 0xb07a45, accent: 0xffd040 },
 };
 
 export interface IconSize {

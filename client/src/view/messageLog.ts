@@ -3,7 +3,7 @@
 // Pure (no Phaser): the scene in scenes/Messages.ts draws what this file works out.
 import { wrapWords } from './boardingUi';
 import type { Rect } from './hudLayout';
-import { HUD_MARGIN, touchButtonRects } from './hudLayout';
+import { HUD_MARGIN, hudLayout, touchButtonRects } from './hudLayout';
 
 export interface LogMessage {
   atSeconds: number; // game time
@@ -19,8 +19,11 @@ export class MessageLog {
   readonly items: LogMessage[] = [];
   /** Grows with every change, so the scene redraws only when something happened. */
   version = 0;
+  /** Every message ever added (not cut by LOG_LIMIT): the scene counts the unread ones against it (M4c-3). */
+  total = 0;
 
   add(m: LogMessage): void {
+    this.total++;
     this.items.push(m);
     if (this.items.length > LOG_LIMIT) this.items.shift();
     this.version++;
@@ -28,6 +31,7 @@ export class MessageLog {
 
   clear(): void {
     this.items.length = 0;
+    this.total = 0;
     this.version++;
   }
 }
@@ -76,6 +80,10 @@ export const MAX_ROWS = 10;
 const MIN_ROWS = 3;
 /** A computer: the strip's top edge (under the icons at 8..24 and the hint line). */
 export const PC_TOP = 34;
+/** A computer (M4c-3, your note 7 Dec): the messages list and the goals list are equally wide, as narrow as they can be. */
+export const LIST_W_PC = 160;
+/** A computer: the closed MESSAGES block is a newspaper icon and the number of unread messages. */
+export const PAPER_W_PC = 50;
 
 /** How many rows the open list gets: about a third of the screen height, from 3 to 10. */
 export function listRows(height: number): number {
@@ -118,6 +126,14 @@ export function bottomBand(width: number, height: number): { left: number; right
 }
 
 /** Touch: where the goals line sits: the right half of the bottom band; `y` is the top of its header line. */
+/** A computer (M4c-3, your note 7 Dec): the goals block hangs from the bottom right corner, directly under the minimap. */
+export function goalsAnchorPc(width: number, height: number): { x: number; y: number; w: number } {
+  const l = hudLayout(width, height, false);
+  const x = width - HUD_MARGIN - LIST_W_PC;
+  // A narrow window keeps the minimap in the corner (the gun panel is near): the strip stands above it, the list opens upwards.
+  return { x, y: l.narrow ? l.minimap.y - 4 - HEAD_H : height - HUD_MARGIN - HEAD_H, w: LIST_W_PC };
+}
+
 export function goalsAnchor(width: number, height: number): { x: number; y: number; w: number } {
   const band = bottomBand(width, height);
   const half = Math.floor((band.right - band.left) / 2);
@@ -138,14 +154,16 @@ export function messagesLayout(width: number, height: number, touch: boolean, op
     // A computer (M4d-2, your screenshot 4 Dec): top left under the sound icons and the key hint line; the right side has the target card and the foes list.
     const right = width < 520 ? width - 184 : width - 8;
     x = m;
-    w = Math.max(120, Math.min(260, right - x));
+    w = Math.max(120, Math.min(LIST_W_PC, right - x));
   }
   const listH = open ? rows * ROW_H + 6 : 0;
   const headY = touch ? height - m - HEAD_H : PC_TOP;
+  const chars = Math.floor((w - 12) / CHAR_W);
+  if (!touch && !open) w = Math.min(w, PAPER_W_PC); // closed on a computer: just the icon and the count
   const head: Rect = { x, y: headY, w, h: HEAD_H };
   const list: Rect = { x, y: touch ? headY - listH : headY + HEAD_H, w, h: listH };
   const plate: Rect = { x, y: touch ? list.y : head.y, w, h: HEAD_H + listH };
-  return { head, list, plate, chars: Math.floor((w - 12) / CHAR_W), rows };
+  return { head, list, plate, chars, rows };
 }
 
 export interface MessagesWindowLayout {

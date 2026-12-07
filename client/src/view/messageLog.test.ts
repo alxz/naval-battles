@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlaps } from './hudLayout';
 import { hudLayout, touchButtonRects } from './hudLayout';
-import { windowLayout, clampOffset, clockText, displayLines, listRows, LOG_LIMIT, MessageLog, messagesLayout, stripText, visibleSlice } from './messageLog';
+import { goalsAnchorPc, windowLayout, clampOffset, clockText, displayLines, listRows, LOG_LIMIT, MessageLog, messagesLayout, stripText, visibleSlice } from './messageLog';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'YOU LOST 5 MEN, THEY LOST 8'): LogMessage => ({ atSeconds: n, title: 'BOARDING WON!', line, good: true });
@@ -82,6 +82,31 @@ describe('messagesLayout', () => {
       });
     }
   }
+});
+
+describe('M4c-3 computer lists', () => {
+  it('the open messages list and the goals block are equally wide; closed, messages is a small icon block', () => {
+    const open = messagesLayout(683, 384, false, true);
+    expect(open.plate.w).toBe(goalsAnchorPc(683, 384).w);
+    const closed = messagesLayout(683, 384, false, false);
+    expect(closed.plate.w).toBeLessThan(open.plate.w / 2);
+    expect(closed.chars).toBe(open.chars);
+  });
+  it('the goals block stays at the bottom edge and does not touch the minimap above it', () => {
+    for (const [w, h] of [[683, 384], [520, 400], [900, 500]] as const) {
+      const a = goalsAnchorPc(w, h);
+      const map = hudLayout(w, h, false).minimap;
+      expect(overlaps({ x: a.x, y: a.y, w: a.w, h: 14 }, map)).toBe(false);
+      expect(a.y + 14).toBeLessThanOrEqual(h);
+      expect(a.y).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it('counts every message, also past the log limit', () => {
+    const log = new MessageLog();
+    for (let i = 0; i < LOG_LIMIT + 5; i++) log.add({ atSeconds: i, title: 'T', line: '', good: true });
+    expect(log.total).toBe(LOG_LIMIT + 5);
+    expect(log.items.length).toBe(LOG_LIMIT);
+  });
 });
 
 describe('windowLayout', () => {

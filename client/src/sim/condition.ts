@@ -25,6 +25,15 @@ export function crewOf(ship: ShipState): number {
   return ship.crew ?? paramsOf(ship)?.crew ?? 0;
 }
 
+/**
+ * M4c-3 (your test 7 Dec: "we cannot show men as fractions"): the crew as a whole number of men (rounded to the nearest, so
+ * 38.6 reads and counts as 39). Everything a player reads or decides on (the plunder window, the console, who goes over to a
+ * prize) uses this one number, so what is written is what is sent and what stays.
+ */
+export function wholeCrew(ship: ShipState): number {
+  return Math.max(0, Math.round(crewOf(ship)));
+}
+
 /** Crew 0..1 of a full crew. */
 export function crewShare(ship: ShipState): number {
   const full = paramsOf(ship)?.crew ?? 0;

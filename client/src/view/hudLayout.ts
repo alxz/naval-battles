@@ -67,6 +67,8 @@ const TARGET_H = 30;
 const GUNS_H = 46;
 const MINIMAP_W = 108; // computer: 6 x 4 km at 18 px per km
 const MINIMAP_H = 72;
+/** Computer (M4c-3): the height of the goals strip under the minimap, with a gap (view/messageLog.ts goalsAnchorPc: HEAD_H 14 + 4). */
+const GOALS_STRIP_PC = 18;
 /** Touch: the minimap is this many buttons wide (M3 step 4b: it was one, too small on a phone). */
 const MINIMAP_TOUCH_SCALE = 2.4;
 /** Touch: the target card shows only when the enemy is this close (metres); farther away the edge arrows tell the distance. */
@@ -139,7 +141,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   const mapW = Math.max(buttonSize, Math.min(Math.round(buttonSize * MINIMAP_TOUCH_SCALE), mapRight - (b.speed.x + b.speed.w + m)));
   const minimap: Rect = touch
     ? { x: mapRight - mapW, y: MAP_EDGE, w: mapW, h: Math.round((mapW * 2) / 3) }
-    : { x: width - m - MINIMAP_W, y: height - m - MINIMAP_H, w: MINIMAP_W, h: MINIMAP_H };
+    : { x: width - m - MINIMAP_W, y: height - m - (narrow ? 0 : GOALS_STRIP_PC) - MINIMAP_H, w: MINIMAP_W, h: MINIMAP_H }; // the goals strip hangs under it (M4c-3); in a narrow window it stands above it
   // Computer: the target card at the top right (M3 step 4c: in the middle it covered the key hints).
   // Touch: at the left edge, under my ship.
   const target: Rect = touch

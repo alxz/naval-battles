@@ -35,7 +35,8 @@ import {
 } from '../view/boardingPlan';
 import type { DefContext, DefItemKey, DefSliderKey, ItemKey, PlanContext, SliderKey } from '../view/boardingPlan';
 import type { Preset } from '../sim/boarding2';
-import { ICONS, ICON_COLOURS, iconSize } from '../view/boardingIcons';
+import { iconSize } from '../view/boardingIcons';
+import { makeIconTextures } from './iconTextures';
 import { labelMode, labelModeName, nextLabelMode, setLabelMode } from '../view/labelMode';
 import type { IconKey } from '../view/boardingIcons';
 import { HOVER_SECONDS, LONG_PRESS_SECONDS, PRESS_SLOP_PX, TIP_STAY_SECONDS, tipBox, tipText, wrapWords } from '../view/boardingTips';
@@ -1713,22 +1714,3 @@ function kindPx(kind: TextKind): number {
   return KIND_PX[kind];
 }
 
-/** One white texture per pictogram (view/boardingIcons.ts). */
-function makeIconTextures(scene: Phaser.Scene): void {
-  (Object.keys(ICONS) as IconKey[]).forEach((key) => {
-    if (scene.textures.exists(`bi-${key}`)) return;
-    const rows = ICONS[key];
-    const size = iconSize(key);
-    const colours = ICON_COLOURS[key];
-    const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
-    rows.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        const c = row[x];
-        if (c === '.' || c === undefined) continue;
-        g.fillStyle(c === 'a' ? colours.accent : c === 'w' ? 0xffffff : colours.base, 1).fillRect(x, y, 1, 1);
-      }
-    });
-    g.generateTexture(`bi-${key}`, size.w, size.h);
-    g.destroy();
-  });
-}
