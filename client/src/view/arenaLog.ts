@@ -30,7 +30,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'M4c 4 (M4c-4 7 Dec: a ship may take men above its full crew from lifeboats, after a boarding and from salvage: sloop +3, fluyt +5, caravel +5, brigantine +6, frigate +10; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'M4c 5 (M4c-5 7 Dec: phone boarding screen: items in a column in the scene, ONE preset button (long press lists three), bigger sliders, no sails, fewer figures; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 

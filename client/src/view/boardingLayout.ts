@@ -23,7 +23,8 @@ export interface BoardingLayout {
   sliders: Rect[]; // ropes, boarders, snipers, holders
   style: Rect;
   items: Rect[]; // grape, grenades, armour, rum
-  presets: Rect[]; // rush, balanced, careful
+  presets: Rect[]; // rush, balanced, careful (a phone: ONE button that cycles them; a long press opens presetMenu)
+  presetMenu: Rect[]; // M4c-5: a phone: the three presets in a list over the scene (opened by a long press on the preset button); empty on a big screen
   auto: Rect;
   ransom: Rect;
   leave: Rect;
@@ -53,8 +54,8 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   const m = big ? 8 : 4; // margin
   const gap = big ? 6 : 3;
   const headerH = big ? 44 : 28;
-  const buttonsH = big ? 34 : 24;
-  const slidersH = big ? 46 : 34;
+  const buttonsH = big ? 34 : 30;
+  const slidersH = big ? 46 : 40; // M4c-5: a phone's sliders are taller (bigger numbers)
   const logH = big ? 14 : 11;
   const w = width - 2 * m;
   const header: Rect = { x: m, y: m, w, h: headerH };
@@ -67,6 +68,7 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   const soundButton: Rect = { x: log.x + log.w + 2, y: log.y, w: soundW, h: logH };
   const modeButton: Rect = { x: soundButton.x + soundW + 2, y: log.y, w: modeW, h: logH };
   const logButton: Rect = { x: modeButton.x + modeW + 2, y: log.y, w: big ? 32 : 24, h: logH };
+  if (!big) return phoneLayout({ header, scene, log, logButton, modeButton, soundButton }, m, gap, w, slidersY, slidersH, buttonsY, buttonsH);
   // Sliders row: 4 sliders, the style, 4 items.
   const sl = row(m, slidersY, w, slidersH, [1, 1, 1, 1, 0.95, 1.6], gap);
   const sliders = sl.slice(0, 4);
@@ -79,7 +81,36 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   });
   // Buttons row: 3 presets, AUTO, RANSOM, LEAVE, ATTACK!
   const bt = row(m, buttonsY, w, buttonsH, [1.05, 1.05, 1.05, 0.8, 1, 0.85, 1.6], gap);
-  return { big, header, scene, log, logButton, modeButton, soundButton, sliders, style, items, presets: bt.slice(0, 3), auto: bt[3]!, ransom: bt[4]!, leave: bt[5]!, action: bt[6]! };
+  return { big, header, scene, log, logButton, modeButton, soundButton, sliders, style, items, presets: bt.slice(0, 3), presetMenu: [], auto: bt[3]!, ransom: bt[4]!, leave: bt[5]!, action: bt[6]! };
+}
+
+/**
+ * M4c-5 (your design of 7 Dec for a phone): four sliders and the STYLE in a taller row; the four items in a column inside the
+ * scene at its right edge (a tap switches one, a long press tells what it is); ONE preset button (a tap goes to the next
+ * preset, a long press opens the list); AUTO, RANSOM, LEAVE and the big ATTACK! beside it.
+ */
+function phoneLayout(
+  top: Pick<BoardingLayout, 'header' | 'scene' | 'log' | 'logButton' | 'modeButton' | 'soundButton'>,
+  m: number,
+  gap: number,
+  w: number,
+  slidersY: number,
+  slidersH: number,
+  buttonsY: number,
+  buttonsH: number,
+): BoardingLayout {
+  const sl = row(m, slidersY, w, slidersH, [1, 1, 1, 1, 0.95], gap);
+  const sc = top.scene;
+  const itemW = 26;
+  const itemH = Math.max(14, Math.min(24, Math.floor((sc.h - 4 - top.log.h - 3 * 3 - 4) / 4)));
+  const items = [0, 1, 2, 3].map((i) => ({ x: sc.x + sc.w - itemW - 3, y: sc.y + 2 + i * (itemH + 3), w: itemW, h: itemH }));
+  const bt = row(m, buttonsY, w, buttonsH, [1.5, 0.9, 1.2, 0.9, 1.7], gap);
+  const pb = bt[0]!;
+  const menuH = 20;
+  const menuW = Math.max(pb.w, 90);
+  const bottom = top.log.y - 3;
+  const presetMenu = [0, 1, 2].map((i) => ({ x: pb.x, y: bottom - (3 - i) * menuH - (2 - i) * 2, w: menuW, h: menuH }));
+  return { big: false, ...top, sliders: sl.slice(0, 4), style: sl[4]!, items, presets: [pb], presetMenu, auto: bt[1]!, ransom: bt[2]!, leave: bt[3]!, action: bt[4]! };
 }
 
 /** The value a slider takes when touched at screen x: 0 .. max, by the bar inside the rectangle (whole numbers). */

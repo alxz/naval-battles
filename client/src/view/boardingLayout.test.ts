@@ -28,6 +28,31 @@ describe('M4e-3 boarding layout', () => {
       expect(l.big).toBe(h >= 330);
     });
   }
+  for (const [w, h] of [[519, 240], [400, 240], [568, 320]] as const) {
+    it(`M4c-5 phone ${w} x ${h}: ONE preset button, the items in a column inside the scene, the preset list on the screen`, () => {
+      const l = boardingLayout(w, h);
+      expect(l.presets.length).toBe(1);
+      expect(l.presetMenu.length).toBe(3);
+      for (const r of l.items) {
+        expect(r.x).toBeGreaterThanOrEqual(l.scene.x);
+        expect(r.x + r.w).toBeLessThanOrEqual(l.scene.x + l.scene.w);
+        expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
+        expect(r.y + r.h).toBeLessThanOrEqual(l.log.y); // above the log line
+        expect(r.x).toBe(l.items[0]!.x); // one column
+      }
+      for (let i = 1; i < l.items.length; i++) expect(l.items[i]!.y).toBeGreaterThan(l.items[i - 1]!.y + l.items[i - 1]!.h - 1);
+      for (const r of l.presetMenu) {
+        expect(r.x + r.w).toBeLessThanOrEqual(w);
+        expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
+      }
+      expect(l.sliders[0]!.h).toBeGreaterThanOrEqual(40);
+    });
+  }
+  it('a big screen keeps its three preset buttons and no list', () => {
+    const l = boardingLayout(1024, 400);
+    expect(l.presets.length).toBe(3);
+    expect(l.presetMenu.length).toBe(0);
+  });
   it('a row fills its width exactly', () => {
     const r = row(10, 0, 300, 20, [1, 2, 1], 4);
     expect(r[0]!.x).toBe(10);

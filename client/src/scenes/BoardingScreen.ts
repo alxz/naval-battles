@@ -428,6 +428,9 @@ export class BoardingScreen {
     this.host.onPlan(plan);
   }
 
+  /** M4c-5: a phone's preset list is open (a long press on the preset button). */
+  private presetMenuOpen = false;
+
   private toggleAuto(): void {
     this.auto = !this.auto;
     this.autoClock = 0;
@@ -460,6 +463,7 @@ export class BoardingScreen {
   }
 
   private close(): void {
+    this.presetMenuOpen = false;
     this.open_ = false;
     this.hideAll();
     this.host.onClosed();
@@ -563,11 +567,24 @@ export class BoardingScreen {
       return;
     }
     if (this.phase !== 'plan' || this.waitingStep) return;
+    if (this.presetMenuOpen) {
+      const k = l.presetMenu.findIndex((r) => inside(r, x, y));
+      if (k >= 0) this.pickPreset(PRESETS[k]!);
+      this.presetMenuOpen = false;
+      this.dirty = true;
+      return;
+    }
+    if (l.presets.length === 1 && inside(l.presets[0]!, x, y)) {
+      this.pickPreset(PRESETS[(PRESETS.indexOf(this.preset) + 1) % PRESETS.length]!);
+      return;
+    }
     if (this.mode === 'attack') this.tapAttack(x, y);
     else this.tapDefence(x, y);
-    PRESETS.forEach((p, i) => {
-      if (inside(l.presets[i]!, x, y)) this.pickPreset(p);
-    });
+    if (l.presets.length === PRESETS.length) {
+      PRESETS.forEach((p, i) => {
+        if (inside(l.presets[i]!, x, y)) this.pickPreset(p);
+      });
+    }
     if (inside(l.auto, x, y)) this.toggleAuto();
     if (inside(l.action, x, y)) this.attack();
     const share = nextRansomShare(this.info.parleys);
@@ -620,7 +637,11 @@ export class BoardingScreen {
     if (p && !p.tip && !p.moved) {
       p.t += dt;
       const c = p.t >= LONG_PRESS_SECONDS ? this.controlAt(p.x, p.y) : null;
-      if (c) {
+      if (c && this.lay.presets.length === 1 && c.key === 'rush' && this.phase === 'plan' && !this.waitingStep) {
+        p.tip = true; // M4c-5: a long press on the phone's preset button opens the list of the three
+        this.presetMenuOpen = true;
+        this.dirty = true;
+      } else if (c) {
         p.tip = true;
         this.dragging = null;
         this.tip = { ...c, stay: Infinity };
@@ -951,7 +972,7 @@ export class BoardingScreen {
         return;
       }
       hull.setTexture(key, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setVisible(true);
-      if (this.scene.textures.exists(sk)) sails.setTexture(sk, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setTint(tint).setVisible(true);
+      if (this.lay.big && this.scene.textures.exists(sk)) sails.setTexture(sk, frame).setOrigin(artJson.anchorX, artJson.anchorY).setScale(p.k * WIDEN, p.k).setPosition(x, y).setTint(tint).setVisible(true);
       else sails.setVisible(false);
     };
     put(this.shipA, this.sailsA, this.me, 'player', SHIP_FRAME_A, p.ax, p.ay, this.tints.a);
@@ -1053,7 +1074,7 @@ export class BoardingScreen {
   private layFigures(): void {
     const figs: Figure[] = [];
     const plan = this.plan;
-    const per = menPerFigure(Math.max(this.info.myMen, this.info.foeMen, 1));
+    const per = menPerFigure(Math.max(this.info.myMen, this.info.foeMen, 1)) * (this.lay.big ? 1 : 2); // M4c-5: a phone draws half as many figures
     const r = rand(this.info.round * 131 + 7);
     const place = (side: 'a' | 'd', men: number, u0: number, u1: number, v0: number, v1: number, officer = false): void => {
       const n = Math.ceil(Math.max(0, men) / per);
@@ -1513,11 +1534,19 @@ export class BoardingScreen {
       const words = itemWords[it.name] ?? [it.name];
       // A computer draws the pictogram at its size (12 px); a phone's item row is only 14 px high, so it also stays 1 x.
       const rr: Rect = { ...r };
-      this.labelledSmall(rr, ik ?? null, [...words, ''], it.on ? '#ffffff' : '#9aa8b4', !it.on);
+      this.labelledSmall(rr, ik ?? null, l.big ? [...words, ''] : [''], it.on ? '#ffffff' : '#9aa8b4', !it.on);
     });
     const presetNames: Record<Preset, string[]> = { rush: ['RUSH'], balanced: ['BALANCED', 'BALANCE', 'BAL'], careful: ['CAREFUL', 'CARE'] };
     const presetIcons: Record<Preset, IconKey> = { rush: 'rush', balanced: 'balance', careful: 'eye' };
-    PRESETS.forEach((p, i) => {
+    if (l.presets.length === 1) {
+      // M4c-5: ONE preset button: the chosen preset's picture and word, and "..." in the corner: a long press lists the three.
+      const r = l.presets[0]!;
+      this.plate(u, r, this.auto ? COLOURS.plate : 0x274a72, this.auto ? COLOURS.edge : COLOURS.gold, 0.95);
+      this.labelled({ ...r, w: r.w - 8 }, presetIcons[this.preset], [...presetNames[this.preset], ''], this.auto ? '#ffffff' : '#ffe066', false, false);
+      u.fillStyle(0xffe066, 1);
+      for (let d = 0; d < 3; d++) u.fillRect(r.x + r.w - 9 + d * 3, r.y + r.h - 4, 1, 1);
+    }
+    (l.presets.length === PRESETS.length ? PRESETS : []).forEach((p, i) => {
       const r = l.presets[i]!;
       const on = !this.auto && this.preset === p;
       this.plate(u, r, on ? 0x274a72 : COLOURS.plate, on ? COLOURS.gold : COLOURS.edge, 0.95);
@@ -1541,6 +1570,14 @@ export class BoardingScreen {
     const go = this.mode === 'attack' ? 'ATTACK!' : 'HOLD!';
     const actionWords = locked ? ['...'] : this.auto ? ['AUTO...'] : [go, go.replace('!', '')];
     this.labelled({ x: a.x, y: a.y + (big ? 8 : 4), w: a.w, h: a.h - (big ? 16 : 8) }, this.mode === 'attack' ? 'swords' : 'shield', actionWords, '#1b1b1b', locked, big, big ? 'big' : 'main');
+    if (this.presetMenuOpen && l.presetMenu.length === PRESETS.length) {
+      PRESETS.forEach((p, i) => {
+        const r = l.presetMenu[i]!;
+        const on = !this.auto && this.preset === p;
+        this.plate(u, r, on ? 0x274a72 : 0x10223a, on ? COLOURS.gold : COLOURS.edge, 1);
+        this.labelled(r, presetIcons[p], [...presetNames[p], ''], on ? '#ffe066' : '#ffffff', false, false, 'main');
+      });
+    }
     if (locked) u.fillStyle(0x000000, 0.25).fillRect(l.sliders[0]!.x, l.sliders[0]!.y, l.action.x - l.sliders[0]!.x - 2, l.action.y + l.action.h - l.sliders[0]!.y);
   }
 
