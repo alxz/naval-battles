@@ -24,6 +24,7 @@ import { degToRad, normalizeAngle } from './angles';
 import { DAMAGE, SHIP_CLASSES } from './data';
 import { damageHull } from './damage';
 import { touchesLand } from './land';
+import { inTruce } from './truce';
 import { STEP_SECONDS } from './step';
 import type { DamageParams, Island, ShipParams, ShipState, World } from './types';
 
@@ -164,7 +165,9 @@ export function collideShips(world: World, islands: readonly Island[], d: Damage
         (a.speed * Math.sin(a.headingRad) - b.speed * Math.sin(b.headingRad)) * hit.ny;
       const ownA = a.speed * (Math.cos(a.headingRad) * hit.nx + Math.sin(a.headingRad) * hit.ny);
       const ownB = -b.speed * (Math.cos(b.headingRad) * hit.nx + Math.sin(b.headingRad) * hit.ny);
-      const isPaused = paused(world, a.id, b.id);
+      // M4c-5c (your test 7 Dec: 13 s after a repelled boarding the two hulls met, -25 and -29 hull): the pause after a boarding
+      // covers hulls too; they are still pushed apart, but nothing is lost.
+      const isPaused = paused(world, a.id, b.id) || inTruce(world, a.id, b.id);
       if (isPaused) keepPause(world, a.id, b.id, d);
       const damage = isPaused
         ? { a: 0, b: 0 }

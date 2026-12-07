@@ -60,3 +60,27 @@ describe('truce in the guns (M4f-2)', () => {
     expect(broadsideHits(true)).toBe(0);
   });
 });
+
+describe('truce and hulls (M4c-5c)', () => {
+  // Two sloops overlapping, one driving into the other: with a truce nobody loses hull, without one both do.
+  function hullLost(truce: boolean): number {
+    const w = createWorld(7, 1);
+    w.ships = w.ships.slice(0, 1);
+    const a = w.ships[0]!;
+    const b = { ...a, id: 2, x: a.x, y: a.y + 6, team: 1 };
+    a.headingRad = Math.PI / 2;
+    a.speed = 5;
+    b.headingRad = Math.PI / 2;
+    b.speed = 0;
+    w.ships.push(b);
+    w.bots = [];
+    const before = a.hull + b.hull;
+    if (truce) startTruce(w, a.id, b.id, 30);
+    for (let i = 0; i < 60; i++) stepWorld(w, 1 / 30, { speedScale: 1, windDrift: false });
+    return before - (a.hull + b.hull);
+  }
+  it('hulls that meet during the truce lose nothing; without it they do', () => {
+    expect(hullLost(false)).toBeGreaterThan(0);
+    expect(hullLost(true)).toBe(0);
+  });
+});

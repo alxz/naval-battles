@@ -690,8 +690,8 @@ export class BoardingScreen {
   private drawTip(u: Phaser.GameObjects.Graphics, big: boolean): void {
     if (!this.tip) return;
     const kind: TextKind = big ? 'main' : 'small';
-    const lineH = big ? 12 : 10;
-    const maxW = Math.min(big ? 340 : 240, this.width - 16);
+    const lineH = big ? 12 : 9;
+    const maxW = Math.min(big ? 340 : 200, this.width - 16); // M4c-5c: a phone's tip is narrower and tighter
     const probe = this.text(kind, '', 0, -100, '#ffffff', 0);
     const measure = (str: string): number => {
       paint(probe, str, '#ffffff');
@@ -1513,7 +1513,9 @@ export class BoardingScreen {
       // Words from long to short; the exact number always stays.
       const words = mode === 'icons' ? [`${sl.value}`] : [`${sl.name} ${sl.value}`, `${shortName[sl.name] ?? sl.name} ${sl.value}`, `${sl.value}`];
       const iconsW = keys.reduce((n, k) => n + iconPx(k) + 1, -1);
-      const num = this.text(big ? 'small' : 'big', words, 0, r.y + (big ? 10 : 5), colour, 0, r.w - 8 - (keys.length > 0 ? iconsW + 4 : 0));
+      // M4c-5c (your note 7 Dec: only numbers on the buttons): a phone in pictograms mode adds the short word above the number.
+      const withWord = !big && mode === 'icons';
+      const num = this.text(big ? 'small' : 'big', words, 0, r.y + (big ? 10 : withWord ? 12 : 5), colour, 0, r.w - 8 - (keys.length > 0 ? iconsW + 4 : 0));
       const total = (keys.length > 0 ? iconsW + 4 : 0) + num.width;
       let cx = r.x + (r.w - total) / 2;
       const rowMid = r.y + 3 + 11;
@@ -1522,6 +1524,7 @@ export class BoardingScreen {
         cx += iconPx(k) + 1;
       });
       num.setX(Math.round(cx + (keys.length > 0 ? 3 : 0)));
+      if (withWord) this.text('main', [shortName[sl.name] ?? sl.name, ''], num.x, r.y + 3, sl.off ? '#6a7a8a' : '#9fc4e0', 0, r.x + r.w - 3 - num.x);
       const ty = r.y + r.h - 14;
       u.fillStyle(0x30465e, 1).fillRect(r.x + 4, ty, r.w - 8, 5);
       const kx = sliderKnobX(r, sl.value, sl.scale);

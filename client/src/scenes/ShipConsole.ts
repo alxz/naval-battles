@@ -32,13 +32,20 @@ export class ShipConsole {
   private card: ShipCard | null = null;
   private touch = false;
 
+  private page = 0; // M4c-5c: a phone with 16 px letters shows the card in pages; a tap goes on, the last tap closes
+  private pages = 1;
+
   constructor(scene: Phaser.Scene, onClose: () => void) {
     this.scene = scene;
     makeIconTextures(scene);
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH);
     this.blocker.on('pointerdown', () => {
-      if (this.shown) onClose();
+      if (!this.shown) return;
+      if (this.page < this.pages - 1) {
+        this.page++;
+        this.draw();
+      } else onClose();
     });
     this.title = scene.add.text(0, 0, 'SHIP', textStyle('big', GOLD)).setOrigin(0.5, 0).setScrollFactor(0).setDepth(DEPTH + 1);
     this.close = scene.add.text(0, 0, 'TAP TO CLOSE', textStyle('small', '#ffe9a8')).setOrigin(0.5, 0).setScrollFactor(0).setDepth(DEPTH + 1);
@@ -58,6 +65,7 @@ export class ShipConsole {
   /** Open the window (or refresh it). `touch`: the closing hint says TAP; a computer says I OR CLICK. */
   show(card: ShipCard, touch: boolean): void {
     this.shown = true;
+    this.page = 0;
     this.card = card;
     this.touch = touch;
     this.draw();
@@ -141,12 +149,50 @@ export class ShipConsole {
     };
     let lv = levels[levels.length - 1]!;
     let pl = plan(lv);
-    for (const cand of levels) {
-      const c = plan(cand);
-      if (c.need <= h - 4) {
-        lv = cand;
-        pl = c;
-        break;
+    let secs = card.sections;
+    this.pages = 1;
+    // M4c-5c (your note 7 Dec: still too small): on a phone first try 16 px letters in up to three pages, whole sections each.
+    let paged = false;
+    if (low) {
+      const big = levels[0]!;
+      const labelW = this.widest(cells.map((c) => c.label), big.kind);
+      const valueW = this.widest(cells.map((c) => c.value), big.kind);
+      const cellW = ICON_BOX + GAP + labelW + 8 + valueW + 12;
+      const cols = cardColumns(w, cellW);
+      const room = h - 4 - big.titleH - big.footH - 8;
+      const secH = (sec: (typeof card.sections)[number]): number => big.secTitleH + Math.ceil(sec.cells.length / cols) * big.rowH + 4;
+      const pgs: (typeof card.sections)[] = [];
+      let cur: typeof card.sections = [];
+      let used = 0;
+      let fits = true;
+      for (const sec of card.sections) {
+        if (secH(sec) > room) fits = false;
+        if (cur.length > 0 && used + secH(sec) > room) {
+          pgs.push(cur);
+          cur = [];
+          used = 0;
+        }
+        cur.push(sec);
+        used += secH(sec);
+      }
+      if (cur.length > 0) pgs.push(cur);
+      if (fits && pgs.length <= 3) {
+        paged = true;
+        lv = big;
+        pl = { cols, cellW, need: h - 4 };
+        this.pages = pgs.length;
+        this.page = Math.min(this.page, pgs.length - 1);
+        secs = pgs[this.page]!;
+      }
+    }
+    if (!paged) {
+      for (const cand of levels) {
+        const c = plan(cand);
+        if (c.need <= h - 4) {
+          lv = cand;
+          pl = c;
+          break;
+        }
       }
     }
     const { kind, rowH, titleH, secTitleH, noteH, footH } = lv;
@@ -170,7 +216,7 @@ export class ShipConsole {
     this.title.setPosition(Math.round(w / 2), py + (low ? 3 : 7)).setVisible(true);
     const x0 = px + Math.round((panelW - cols * cellW) / 2) + 6;
     let y = py + titleH + 4;
-    for (const s of card.sections) {
+    for (const s of secs) {
       this.text(s.title, lv.kind === 'big' ? 'main' : 'small', GOLD, px + 12, y);
       g.fillStyle(0xffe066, 0.35).fillRect(px + 12, y + secTitleH - 3, panelW - 24, 1);
       y += secTitleH;
@@ -192,7 +238,7 @@ export class ShipConsole {
     }
     for (let i = this.textAt; i < this.texts.length; i++) this.texts[i]?.setVisible(false);
     for (let i = this.imageAt; i < this.images.length; i++) this.images[i]?.setVisible(false);
-    this.close.setText(this.touch ? 'TAP TO CLOSE' : 'I OR CLICK TO CLOSE');
+    this.close.setText(this.pages > 1 && this.page < this.pages - 1 ? `TAP: NEXT ${this.page + 1}/${this.pages}` : this.touch ? 'TAP TO CLOSE' : 'I OR CLICK TO CLOSE');
     this.close.setPosition(Math.round(w / 2), py + panelH - (low ? 10 : 17)).setVisible(true);
   }
 }

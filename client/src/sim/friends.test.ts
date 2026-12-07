@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { createWorld } from './world';
+import { callFriends, canCome, fightOf } from './friends';
+import { stepPerception } from './perception';
+import { newBot } from './bot';
+import type { World } from './types';
+
+/** You (id 1, team 0) at the origin, an enemy (id 2, team 1) 600 m east, a friend warship (id 3, team 0) 3000 m west. */
+function scene(): World {
+  const w = createWorld(11, 1);
+  w.playerId = 1;
+  const [me, foe] = w.ships as [any, any];
+  me.x = 0; me.y = 0; me.team = 0;
+  foe.x = 600; foe.y = 0; foe.team = 1;
+  w.ships.push({ ...foe, id: 3, shipClass: 'brigantine', x: -3000, y: 0, team: 0, hull: 9999 });
+  w.bots = [newBot(2, 1, { rngState: 5 }), newBot(3, 1, { rngState: 6 })];
+  w.bots[1]!.mode = 'trade';
+  w.bots[1]!.enemyId = 1;
+  stepPerception(w, [], 1);
+  w.tick = 150; // on the 5 s beat
+  return w;
+}
+
+describe('friends come to your fight (M4c-6)', () => {
+  it('your fight is the nearest enemy you see; far or unseen ones are not', () => {
+    const w = scene();
+    expect(fightOf(w, w.ships[0]!)?.id).toBe(2);
+    w.ships[1]!.x = 4000;
+    expect(fightOf(w, w.ships[0]!)).toBeNull();
+  });
+
+  it('a warship friend in range gets the enemy and a contact; the enemy and traders do not come', () => {
+    const w = scene();
+    const me = w.ships[0]!;
+    expect(canCome(w, w.ships[2]!, me)).toBe(true);
+    expect(canCome(w, w.ships[1]!, me)).toBe(false);
+    expect(callFriends(w, 1)).toBe(1);
+    expect(w.bots[1]!.enemyId).toBe(2);
+    const c = w.sight!.find((s) => s.shipId === 3)!.contacts.find((q) => q.id === 2)!;
+    expect(c.x).toBeCloseTo(600, 0);
+  });
+
+  it('only on the beat, and not for a friend out of range or with a foe of its own in view', () => {
+    const w = scene();
+    w.tick = 151;
+    expect(callFriends(w, 1)).toBe(0);
+    w.tick = 150;
+    w.ships[2]!.x = -9000;
+    expect(callFriends(w, 1)).toBe(0);
+  });
+});
+
+describe('the called friend really sails to the fight', () => {
+  it('after the call a friend in trade mode closes the distance to the enemy', async () => {
+    const { thinkBots } = await import('./bot');
+    const { applyCommand } = await import('./commands');
+    const { stepWorld, STEP_SECONDS } = await import('./step');
+    const w = scene();
+    const steady = { speedScale: 1, windDrift: false };
+    const d0 = Math.hypot(w.ships[2]!.x - w.ships[1]!.x, w.ships[2]!.y - w.ships[1]!.y);
+    for (let i = 0; i < 30 * 90; i++) {
+      callFriends(w, 1);
+      for (const c of thinkBots(w, [])) applyCommand(w, c);
+      stepWorld(w, STEP_SECONDS, steady, []);
+      stepPerception(w, [], 1);
+    }
+    const d1 = Math.hypot(w.ships[2]!.x - w.ships[1]!.x, w.ships[2]!.y - w.ships[1]!.y);
+    expect(d1).toBeLessThan(d0 - 500);
+  });
+});

@@ -1,4 +1,5 @@
 import { stepRenegades } from './renegade';
+import { callFriends } from './friends';
 import { noteGunfire, rumourOfPlayer, stepPerception } from './perception';
 import { stepBoarding } from './boarding';
 import { notePrizeHits, stepPrizes } from './prize';
@@ -202,6 +203,7 @@ export function stepWorld(
   stepRenegades(world); // M4b 5b-2: counts sinkings and rams; a bot may turn pirate or renegade (every 60 s)
   noteGunfire(world); // M4b step 5a: a shot gives the shooter away
   stepPerception(world, islands); // M4b: every ship's list of what it has seen (3 times a second)
+  if (world.playerId !== undefined && !world.arena) callFriends(world, world.playerId); // M4c-6: your friends come to your fight
   if (tuning.huntPlayer && !world.arena) rumourOfPlayer(world, 1); // TEST switch "bots hunt me" (M4b 5b-2)
   stepLifeboats(world, dt); // M4-5 (D84): survivors of the ships that sank in this step row away; ships take them aboard
   world.tick += 1;

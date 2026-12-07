@@ -1,0 +1,6 @@
+{
+  "everySeconds": 5,
+  "fightRangeM": 1500,
+  "callRangeM": 5000,
+  "minHullShare": 0.45
+}

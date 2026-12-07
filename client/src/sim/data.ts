@@ -1,5 +1,6 @@
 import ammoJson from '../data/ammo.json';
 import boardingJson from '../data/boarding.json';
+import friendsJson from '../data/friends.json';
 import botsJson from '../data/bots.json';
 import damageJson from '../data/damage.json';
 import gunsJson from '../data/guns.json';
@@ -136,3 +137,12 @@ export const DAMAGE: DamageParams = damageJson;
 
 /** The shore guns of a port (port law, D40). */
 export const SHORE: ShoreParams = shoreJson;
+
+/** M4c-6: how your friends come to your fight (sim/friends.ts). */
+export interface FriendParams {
+  everySeconds: number; // how often your fight is announced
+  fightRangeM: number; // an enemy you see this close is your fight
+  callRangeM: number; // friends within this range of you hear of it
+  minHullShare: number; // a friend with less hull than this stays out
+}
+export const FRIENDS: FriendParams = friendsJson;
