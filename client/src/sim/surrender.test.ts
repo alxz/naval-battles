@@ -100,6 +100,13 @@ describe('M4-1 surrender: in the world', () => {
     for (let s = 0; s < SURRENDER.rehoistSeconds * 2; s++) stepStruck(w, 1);
     expect(w.ships[1]!.struck).toBeDefined();
   });
+  it('M4c-2: a captor that has struck itself does not keep the other ship struck (two ships that struck to each other)', () => {
+    const w = emptyWorld([shipOf(1, 'sloop', X + 100), shipOf(2, 'sloop')]);
+    strike(w, w.ships[0]!, 2, 'hit', 1);
+    strike(w, w.ships[1]!, 1, 'hit', 1);
+    for (let s = 0; s < SURRENDER.rehoistSeconds + 2; s++) stepStruck(w, 1);
+    expect(w.ships[0]!.struck).toBeUndefined(); // the first to wait out the time is free; the other then has a free captor close by
+  });
   it('the hopeless trader: afraid, outmatched, a black flag close by: it may strike with a full crew; never to a nation flag', () => {
     let struck = 0;
     for (let seed = 1; seed <= 200; seed++) {

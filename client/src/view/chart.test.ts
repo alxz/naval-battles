@@ -31,6 +31,29 @@ describe('discover', () => {
   });
 });
 
+describe('updateSightings: flags and friends (M4c-2)', () => {
+  it('keeps the flag seen while the ship is in sight, and the last flag when it is out of sight', () => {
+    const chart = newChart();
+    const s = ship(2, 100, 100);
+    updateSightings(chart, [s], view, () => true, undefined, () => 'spain');
+    expect(chart.sightings[0]!.nation).toBe('spain');
+    updateSightings(chart, [s], view, () => false, undefined, () => 'england');
+    expect(chart.sightings[0]!.nation).toBe('spain'); // out of sight: nothing new is seen
+    updateSightings(chart, [s], view, () => true, undefined, () => undefined); // in sight, flag too far to read: the old one stays
+    expect(chart.sightings[0]!.nation).toBe('spain');
+  });
+  it('a friend of your team is marked friend; a prize is marked prize too', () => {
+    const chart = newChart();
+    const mate = ship(2, 100, 100);
+    mate.team = 0;
+    const prize = ship(3, 200, 100);
+    prize.team = 0;
+    prize.prizeOf = { captorId: 1, seconds: 0, valueGold: 1, team: 1 };
+    updateSightings(chart, [mate, prize], view, () => false, 0);
+    expect(chart.sightings.map((x) => [x.friend, x.prize ?? false])).toEqual([[true, false], [true, true]]);
+  });
+});
+
 describe('updateSightings', () => {
   it('follows a ship on the screen; keeps the last place, pale, when it leaves', () => {
     const chart = newChart();

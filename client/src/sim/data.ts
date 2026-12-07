@@ -10,10 +10,11 @@ import mapJson from '../data/map.json';
 import polarsJson from '../data/polars.json';
 import shoreJson from '../data/shore.json';
 import skillsJson from '../data/skills.json';
+import upwindJson from '../data/upwind.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
+import type { AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -44,6 +45,9 @@ export const POLARS: Record<string, Polar> = polarsJson;
 export function polarOf(params: { rig: string; polar?: string }): Polar | undefined {
   return POLARS[params.polar ?? params.rig];
 }
+
+/** M4c-2 (your wish 7 Dec): the slow way a ship makes headway close to the wind (sim/upwind.ts). */
+export const UPWIND: UpwindParams = upwindJson;
 
 /** M3 step 7c: the bot skills (sim/skills.ts). */
 export const SKILLS: SkillParams = skillsJson;

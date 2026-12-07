@@ -426,6 +426,15 @@ export interface ArenaState {
 /** What a bot is doing now (plan 4.9: a state machine). */
 export type BotMode = 'chase' | 'engage' | 'breakOff' | 'flee' | 'repair' | 'port' | 'outlaw' | 'idle' | 'finish' | 'ram' | 'trade' | 'board';
 
+/** M4c-2: headway against the wind (data/upwind.json). All ships have it from the start; a skilled crew makes more of it. */
+export interface UpwindParams {
+  minMps: number; // speed with the bow dead into the wind (before the crew's skill)
+  edgeMps: number; // speed at the edge of the no-go angle (before the crew's skill)
+  topMps: number; // no crew makes more than this
+  skillGain: number; // how fast it grows with seamanship: factor = 1 + skillGain x (seamanship - 1)
+  minSkillFactor: number; // the worst crews still make this share
+}
+
 /** What makes one bot different from another, drawn once when it is created (seeded random). */
 /** M3 step 7c: the ranges of the bot skills (data/skills.json, sim/skills.ts). */
 export interface SkillParams {

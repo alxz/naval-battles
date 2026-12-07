@@ -42,6 +42,7 @@ export class Chart {
   private readonly portNames: Phaser.GameObjects.Text[];
   private readonly portFlags: (Phaser.GameObjects.Image | null)[];
   private readonly marks: Phaser.GameObjects.Text[] = [];
+  private readonly shipFlags: Phaser.GameObjects.Image[] = []; // M4c-2: the flag of a ship in sight, beside its mark
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
   private open = false;
@@ -262,7 +263,7 @@ export class Chart {
     }
     this.g.clear();
     for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
-    for (const f of this.portFlags) f?.setVisible(false);
+    for (const f of [...this.portFlags, ...this.shipFlags]) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
   }
@@ -397,16 +398,28 @@ export class Chart {
       let mark = this.marks[i];
       if (!insideRect(c, clip, 8)) {
         mark?.setVisible(false);
+        this.shipFlags[i]?.setVisible(false);
         return;
       }
       this.arrow(g, c.x, c.y, s.headingRad, 4, colour, s.inSight || s.friend ? 1 : 0.4);
+      // M4c-2 (your note 7 Dec): a ship whose flag was seen carries it on the chart (more faintly when it is out of sight now).
+      const key = s.nation && !s.sunk && this.scene.textures.exists(`flag-${s.nation}`) ? `flag-${s.nation}` : null;
+      let fl = this.shipFlags[i];
+      if (key) {
+        if (!fl) {
+          fl = this.scene.add.image(0, 0, key).setOrigin(0, 1).setScrollFactor(0).setDepth(122);
+          this.shipFlags[i] = fl;
+        }
+        fl.setTexture(key).setPosition(Math.round(c.x) + 4, Math.round(c.y) - 4).setAlpha(s.inSight || s.friend ? 1 : 0.5).setVisible(true);
+      } else fl?.setVisible(false);
       if (!mark) {
         mark = this.scene.add.text(0, 0, '', textStyle('small', '#8a2a20')).setScrollFactor(0).setDepth(122);
         this.marks[i] = mark;
       }
-      mark.setText(s.sunk ? 'sunk' : s.friend ? 'prize' : s.inSight ? '' : '?').setPosition(Math.round(c.x) - 3, Math.round(c.y) - 14).setVisible(true);
+      mark.setText(s.sunk ? 'sunk' : s.friend ? (s.prize ? 'prize' : 'friend') : s.inSight ? '' : '?').setPosition(Math.round(c.x) - 3, Math.round(c.y) - 14).setVisible(true);
     });
     for (let i = state.sightings.length; i < this.marks.length; i++) this.marks[i]?.setVisible(false);
+    for (let i = state.sightings.length; i < this.shipFlags.length; i++) this.shipFlags[i]?.setVisible(false);
 
     // D73: your route, from the ship through the points, numbered.
     const mine = at(me);

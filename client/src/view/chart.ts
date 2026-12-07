@@ -28,6 +28,8 @@ export interface Sighting {
   headingRad: number;
   inSight: boolean; // on the screen now
   sunk: boolean;
+  nation?: string; // M4c-2: the flag seen on it when it was last in sight with the flag visible (400 m or the spyglass): the chart draws it
+  prize?: boolean; // M4c-2: a friend that is a prize of yours (the chart says 'prize'; other friends say 'friend')
   friend?: boolean; // M4e-5b: your own prize (your team): green on the chart and the minimap, always where it is now
 }
 
@@ -66,7 +68,7 @@ export function isKnown(state: ChartState, island: Island): boolean {
  * Update the marks of the other ships: one in sight is marked where it is now;
  * one out of sight keeps its old mark (if it has one) and is no longer "in sight".
  */
-export function updateSightings(state: ChartState, others: readonly ShipState[], view: SeaRect, seen: (ship: ShipState) => boolean = (ship) => inside(ship, view), friendTeam?: number): void {
+export function updateSightings(state: ChartState, others: readonly ShipState[], view: SeaRect, seen: (ship: ShipState) => boolean = (ship) => inside(ship, view), friendTeam?: number, flagOf?: (ship: ShipState) => string | undefined): void {
   // `seen`: is this ship in sight now? (Default: it is on the screen. M4b step 3: in a battle, the viewer's contact list says.)
   // M4e-5b (your test 6 Dec): a ship of your own team (your prize under your flag) is marked as a friend; you know where your
   // own prize crew sails, so its mark follows it even out of sight.
@@ -76,10 +78,18 @@ export function updateSightings(state: ChartState, others: readonly ShipState[],
     const inSight = seen(ship);
     if (inSight || friend) {
       const now: Sighting = { shipId: ship.id, shipClass: ship.shipClass, x: ship.x, y: ship.y, headingRad: ship.headingRad, inSight, sunk: ship.sunk };
-      if (friend) now.friend = true;
+      if (friend) {
+        now.friend = true;
+        if (ship.prizeOf) now.prize = true;
+      }
+      const nation = inSight ? flagOf?.(ship) : undefined; // out of sight: the last flag seen stays
+      if (nation) now.nation = nation;
       if (old) {
         Object.assign(old, now);
-        if (!friend) delete old.friend;
+        if (!friend) {
+          delete old.friend;
+          delete old.prize;
+        }
       } else state.sightings.push(now);
     } else if (old) {
       old.inSight = false;

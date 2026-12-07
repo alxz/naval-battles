@@ -1,3 +1,4 @@
+import type { FlagKey } from '../view/flags';
 import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
@@ -43,6 +44,8 @@ export interface TargetInfo {
   detail?: 0 | 1 | 2;
   /** M4d-2: the target's speed (m/s), set only while the speed option (Y) is on and the ship is seen. */
   speedMs?: number;
+  /** M4c-2: the flag the player can see on the target (the same rule as the flag over the ship: 400 m or the spyglass), or null. */
+  flag?: FlagKey | null;
 }
 
 /** Everything the HUD needs in one frame. */
@@ -111,6 +114,7 @@ export class Hud {
   private readonly unit: Phaser.GameObjects.Text;
   private readonly status: Phaser.GameObjects.Text;
   private readonly targetText: Phaser.GameObjects.Text;
+  private readonly targetFlag: Phaser.GameObjects.Image; // M4c-2: the target's flag on its card
   private readonly targetSpeed: Phaser.GameObjects.Text; // M4d-2: the target's speed at the right of its card (Y)
   private readonly elevation: Phaser.GameObjects.Text;
   private readonly range: Phaser.GameObjects.Text;
@@ -159,6 +163,7 @@ export class Hud {
     this.unit = text('small', '#cfe6f7').setText('m/s');
     this.status = text('main', '#ff8070');
     this.targetText = text('main');
+    this.targetFlag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
     this.targetSpeed = text('small', '#cfe6f7').setOrigin(1, 0);
     this.elevation = text('main');
     this.range = text('main', '#cfe6f7');
@@ -353,6 +358,7 @@ export class Hud {
       twaDeg: sailing.twaDeg,
       turnRad: d.turnRad,
     });
+    this.compass.setFlag(ship.nation ? (ship.nation as FlagKey) : null); // M4c-2: my own flag by the compass
     this.speed.setText(ship.speed.toFixed(1));
     const c = l.shipSmall;
     const mini = this.touch && c && !this.shipOpen;
@@ -396,13 +402,14 @@ export class Hud {
     }
     const inIrons = sailing.twaDeg < sailing.noGoDeg;
     const law = d.offender === 'inside' ? 'OFFENDER!' : d.offender === 'outside' ? `PARDON ${Math.ceil(d.pardonSeconds)}s` : '';
-    const status = ship.sunk ? 'SUNK!' : ship.aground ? 'AGROUND!' : law !== '' ? law : ship.repairing ? 'REPAIRING' : d.safeWater ? 'SAFE WATER' : inIrons ? 'IN IRONS!' : '';
+    const status = ship.sunk ? 'SUNK!' : ship.aground ? 'AGROUND!' : law !== '' ? law : ship.repairing ? 'REPAIRING' : d.safeWater ? 'SAFE WATER' : inIrons ? 'HEADWIND - SLOW' : '';
     const colour = status === 'REPAIRING' || status === 'SAFE WATER' ? '#7be07a' : d.offender === 'outside' && status === law ? '#ffd24a' : '#ff8070';
     paint(this.status, status, colour);
 
     // --- Target ---
     this.targetText.setVisible(target !== null);
     this.targetSpeed.setVisible(false);
+    this.targetFlag.setVisible(false);
     if (target) {
       const t = l.target;
       const tg = target;
@@ -411,6 +418,8 @@ export class Hud {
       // with the test option (Y, off by default). A phone keeps the distance (it has no Y).
       const detailLine = `${Math.round(tg.distance)}m${tg.speedMs !== undefined ? ` ${tg.speedMs.toFixed(1)}m/s` : ''}${tg.repairing ? ' +' : ''}`;
       this.targetText.setText(this.touch ? `${tg.shipClass}  ${tg.sunk ? 'SUNK' : `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}`}` : `${tg.shipClass}${tg.sunk ? '  SUNK' : ''}`);
+      const tgFlag = tg.flag && !tg.sunk && this.targetFlag.scene.textures.exists(`flag-${tg.flag}`) ? tg.flag : null;
+      if (tgFlag) this.targetFlag.setTexture(`flag-${tgFlag}`).setPosition(Math.round(this.targetText.x + this.targetText.width + 6), Math.round(this.targetText.y)).setAlpha(this.fade.target).setVisible(true);
       if (!this.touch && tg.speedMs !== undefined && !tg.sunk) paint(this.targetSpeed.setVisible(true), detailLine).setPosition(t.x + t.w - 8, t.y + 9).setAlpha(this.fade.target);
       const pad = this.touch ? 6 : 8;
       const row = { x: t.x + pad, y: t.y + t.h - (this.touch ? 8 : 11), w: t.w - 2 * pad, h: this.touch ? 3 : 5 };

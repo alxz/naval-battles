@@ -74,7 +74,7 @@ export function friendEnemyFor(ships: readonly ShipState[], friend: ShipState): 
 
 /** Words for the first message of a battle. */
 export function sideLine(side: PlayerSide, navyNation: Nation): { title: string; line: string } {
-  if (side === 'pirate') return { title: 'YOU SAIL AS A PIRATE', line: 'Black flag. Pirates are your brothers; every other ship is a prize.' };
-  if (side === 'navy') return { title: `YOU SERVE ${navyNation.toUpperCase()}`, line: `Ships of ${navyNation} are friends. Pirates and other nations are enemies.` };
-  return { title: 'YOU ARE A RENEGADE', line: 'Black flag against everybody. Nobody is your friend.' };
+  if (side === 'pirate') return { title: 'YOU SAIL AS A PIRATE', line: 'Your flag is the black one (by the compass). Pirates are your brothers; every other ship is a prize.' };
+  if (side === 'navy') return { title: `YOU SERVE ${navyNation.toUpperCase()}`, line: `Your flag is ${navyNation} (by the compass). Ships of ${navyNation} are friends; pirates and other nations are enemies.` };
+  return { title: 'YOU ARE A RENEGADE', line: 'Your flag is the black one (by the compass), against everybody. Nobody is your friend.' };
 }

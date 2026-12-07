@@ -22,6 +22,10 @@ import { DEFAULT_TUNING } from './types';
 import { inHarbour, portsCached, stepPortRepair } from './port';
 import { driftWind } from './wind';
 import { seamanshipSpeed, seamanshipTurn } from './skills';
+import { upwindMps } from './upwind';
+
+/** The crawl floor of sim/upwind.ts also covers this many degrees beyond the no-go angle, where the polar is still very low. */
+const UPWIND_BLEND_DEG = 10;
 
 /** One simulation step is 1/30 of a second. */
 export const STEP_SECONDS = 1 / 30;
@@ -53,8 +57,12 @@ export function windFactor(strength: number): number {
  *   x seamanship                      (M3 step 7c: bot skills, 0.85..1.2; the Navigation skill joins in M6)
  */
 export function targetSpeed(ship: ShipState, params: ShipParams, wind: WindNow, tuning: Tuning = DEFAULT_TUNING): number {
-  const { share } = sailingInfo(ship, params, wind);
-  const speed = params.maxSpeed * tuning.speedScale * share * ship.sailLevel * windFactor(wind.strength) * sailSpeedFactor(ship) * crewSpeedFactor(ship) * cargoSpeedFactor(ship) * seamanshipSpeed(ship);
+  const { share, twaDeg: twa, noGoDeg } = sailingInfo(ship, params, wind);
+  const polarMps = params.maxSpeed * tuning.speedScale * share * seamanshipSpeed(ship);
+  // M4c-2: close to the wind the sails still give a crawl (sim/upwind.ts): a floor under the polar speed, never above it
+  // where the polar is higher. Only the near-wind part (up to the no-go angle plus a little) is lifted.
+  const crawl = twa < noGoDeg + UPWIND_BLEND_DEG ? upwindMps(twa, noGoDeg, ship) : 0;
+  const speed = Math.max(polarMps, crawl) * ship.sailLevel * windFactor(wind.strength) * sailSpeedFactor(ship) * crewSpeedFactor(ship) * cargoSpeedFactor(ship);
   return damagedSpeed(speed, ship.hull / params.hullPoints);
 }
 

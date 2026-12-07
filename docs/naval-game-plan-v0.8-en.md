@@ -943,6 +943,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4f-2 (6 Dec, `M4f 2`): the world does not turn by default; 15 s cease-fire after a boarding without a capture; wave result card; ship console (I); end banner wraps; the battle kept in sessionStorage and a pause when the page goes to the background (`dev-log-m4f-2.md`).
 - [x] M4f-3 (7 Dec, `M4f 3`): responsive windows (canvas CSS size on a small phone); two 4 h arenas, warnings 0, M3c and M4 closed (`dev-log-m4f-3.md`).
 - [x] M4c-1 (7 Dec, `M4c 1`): sides Pirate / Navy / Renegade chosen on the title screen (flag, friends and enemies by `team`), friends fight the nearest enemy, goals by side (take a prize, sink a pirate / N enemies); `dev-log-m4c-1.md`. Next: bounty / captives (D101), Squadrons, M5+.
+- [x] M4c-2 (7 Dec, `M4c 2`): headway against the wind (1 m/s bow-to-wind to 3 m/s at the no-go edge, up to 5 by seamanship; never faster than a reach), the bot beats to windward when going alongside, a struck captor no longer keeps a prize struck (arena stuck bots), your flag by the compass and the target's on its card, flags and friend / prize marks on the chart; `dev-log-m4c-2.md`. Arena factions: not built (parking, D37).
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)

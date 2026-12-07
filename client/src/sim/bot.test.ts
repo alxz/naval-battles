@@ -168,7 +168,10 @@ describe('bot scenarios (headless)', () => {
     });
     const preferred = w.bots[0]!.personality.preferredRange;
     const average = late.reduce((a, b) => a + b, 0) / late.length;
-    expect(Math.abs(average - preferred)).toBeLessThan(BOTS.rangeBand);
+    // M4c-2: close to the wind a ship now crawls (sim/upwind.ts) instead of stopping, so the bot may swing nearer than its
+    // preferred range now and then; what matters is that it does not hover at long range.
+    expect(average).toBeLessThan(preferred + BOTS.rangeBand);
+    expect(average).toBeGreaterThan(preferred / 3);
   });
 
   it('keeps clear of an island between it and the enemy', () => {

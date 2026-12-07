@@ -134,7 +134,9 @@ export function stepStruck(world: World, dt: number, p: SurrenderParams = SURREN
     ship.rudder = 0;
     s.seconds += dt;
     const captor = world.ships.find((o) => o.id === s.byShipId);
-    const near = !!captor && !captor.sunk && Math.hypot(captor.x - ship.x, captor.y - ship.y) <= p.rehoistRangeM;
+    // M4c-2 (arena log 7 Dec: two sloops struck to each other and lay still for 40 minutes): a captor that has struck itself
+    // cannot take anyone, so it does not keep the other's colours down.
+    const near = !!captor && !captor.sunk && !captor.struck && Math.hypot(captor.x - ship.x, captor.y - ship.y) <= p.rehoistRangeM;
     s.aloneSeconds = near ? 0 : s.aloneSeconds + dt;
     if (s.aloneSeconds >= p.rehoistSeconds) {
       delete ship.struck;

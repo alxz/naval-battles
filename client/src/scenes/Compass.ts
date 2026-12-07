@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { FlagKey } from '../view/flags';
 import { textStyle } from './text';
 
 /** What the compass shows. All angles in sim radians/degrees as named. */
@@ -23,11 +24,13 @@ export class Compass {
   private cx = 0;
   private cy = 0;
   private r = 30;
+  private readonly flag: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene) {
     // Part of the HUD, drawn above the panel backgrounds, text after the graphics:
     // see the note about Text after Graphics in RangeRings.ts.
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(102);
+    this.flag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 0).setScrollFactor(0).setDepth(103).setVisible(false);
     this.north = scene.add
       .text(0, 0, 'N', textStyle('main'))
       .setOrigin(0.5, 0.5)
@@ -41,6 +44,17 @@ export class Compass {
     this.cy = cy;
     this.r = r;
     this.north.setPosition(cx, cy - r + 5);
+    this.flag.setPosition(Math.round(cx - r - 1), Math.round(cy - r - 1));
+  }
+
+  /**
+   * M4c-2 (your note 7 Dec): my own flag, small, in the top left corner of the compass. null = none (or a mini compass).
+   * The flag pictures are made by ShipBars; until they exist the flag stays hidden.
+   */
+  setFlag(key: FlagKey | null): void {
+    const ready = key !== null && this.r >= 14 && this.flag.scene.textures.exists(`flag-${key}`);
+    if (ready && key !== null) this.flag.setTexture(`flag-${key}`);
+    this.flag.setVisible(ready);
   }
 
   private northAt(turn: number): void {
@@ -53,6 +67,7 @@ export class Compass {
   setAlpha(alpha: number): void {
     this.g.setAlpha(alpha);
     this.north.setAlpha(alpha);
+    this.flag.setAlpha(alpha);
   }
 
   update(info: CompassInfo): void {

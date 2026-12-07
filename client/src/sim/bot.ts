@@ -1763,7 +1763,12 @@ function boardApproach(world: World, bot: BotState, ship: ShipState, params: Shi
   const reach = (params.length + (pe?.length ?? params.length)) / 4 + BOARDING.rangeM;
   let steer = interceptBearing(ship, enemy, p);
   const closing = Math.min(6, Math.max(1, (d - reach) / 25));
-  const sails = d < 250 ? sailsForSpeed(ship, params, world.wind, enemy.speed + closing, 0.05) : 1;
+  let sails = d < 250 ? sailsForSpeed(ship, params, world.wind, enemy.speed + closing, 0.05) : 1;
+  // M4c-2 (your arena log 7 Dec: #9 circled two struck sloops for 15 minutes): the struck ships lay to windward and the
+  // approach steered straight at them, so the brigantine sat in irons. It beats against the wind like a chase does.
+  steer = steerWithTacks(steer, params, world.wind, bot, p);
+  // A ship beating to windward needs way on to come about: it keeps its sails full until the last stretch.
+  if (bot.tack !== 0 && d > reach + 60) sails = 1;
   const away = avoidLand(ship, params, islands, steer, landLook(false, bot, p), world.wind);
   if (away !== null) steer = away;
   const commands: Command[] = [];

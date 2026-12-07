@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAMAGE, SHIP_CLASSES } from './data';
+import { DAMAGE, SHIP_CLASSES, UPWIND } from './data';
 import { STEP_SECONDS, damageSpeedFactor, damagedSpeed, sailingInfo, stepShip, stepWorld, targetSpeed, windFactor } from './step';
 import type { ShipState, WindNow } from './types';
 import { createWorld } from './world';
@@ -41,10 +41,10 @@ describe('targetSpeed (plan 4.3)', () => {
     expect(targetSpeed(s, sloop, { fromRad: NORTH, strength: 0.5 })).toBeCloseTo(sloop.maxSpeed * 0.9 * 0.5 * 0.7);
   });
 
-  it('bow into the wind: zero ("in irons")', () => {
+  it('bow into the wind: only the crawl of sim/upwind.ts (minMps), not a stop', () => {
     const s = newShip(NORTH);
     s.sailLevel = 1;
-    expect(targetSpeed(s, sloop, northWind)).toBe(0);
+    expect(targetSpeed(s, sloop, northWind)).toBeCloseTo(UPWIND.minMps * windFactor(northWind.strength), 6);
     expect(sailingInfo(s, sloop, northWind).twaDeg).toBeCloseTo(0);
   });
 });
@@ -71,12 +71,13 @@ describe('stepShip: speed', () => {
     expect(s.speed).toBeCloseTo(sloop.maxSpeed * 0.9, 1);
   });
 
-  it('turning into the wind slows the ship down to a stop', () => {
+  it('turning into the wind slows the ship down to the upwind crawl', () => {
     const s = newShip(NORTH);
     s.speed = 8;
     s.sailLevel = 1;
     run(s, 60);
-    expect(s.speed).toBeLessThan(0.01);
+    expect(s.speed).toBeCloseTo(targetSpeed(s, sloop, northWind), 1);
+    expect(s.speed).toBeLessThan(UPWIND.edgeMps);
   });
 
   it('speedScale 2 doubles the target speed', () => {

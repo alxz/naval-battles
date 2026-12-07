@@ -900,6 +900,10 @@ export class SeaScene extends Phaser.Scene {
       // M4b step 3: in a battle a ship is "in sight" when the viewer's ship has it in view (also off the screen), not when it is on the screen.
       seeAll ? undefined : (sh) => knownById.get(sh.id) ?? false,
       myShip.team,
+      (sh) => {
+        const k = flag(this.sim.world.ships.indexOf(sh)); // M4c-2: the flag as far as it can be seen (a struck ship's white flag is not a nation)
+        return k && k !== 'struck' ? k : undefined;
+      },
     );
     forget(this.chartState, gone);
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), !this.arena);
@@ -971,6 +975,7 @@ export class SeaScene extends Phaser.Scene {
             // M4b step 3: the card shows only what can be seen from here (class and distance; the hull bar within 450 m; sails and crew within 200 m).
             detail: known[this.sim.world.ships.indexOf(target)]?.detail ?? 0, // M4b step 5a: the same rule as the ship bars
             speedMs: v.shipSpeeds && (known[this.sim.world.ships.indexOf(target)]?.detail ?? 0) > 0 ? target.speed : undefined, // M4d-2: the speed on the card (Y)
+            flag: flag(this.sim.world.ships.indexOf(target)), // M4c-2: the target's flag, as far as it can be seen
           }
         : null,
       turnRad: this.turn,
@@ -1877,7 +1882,7 @@ export class SeaScene extends Phaser.Scene {
     this.battleModes.clear();
     const world = this.sim.world;
     for (const line of headerLines(world, seed)) this.battleLog.add(0, line);
-    this.battleLog.add(0, `battle with ${world.ships.length - 1} bots (seed ${seed}); you sail under the black flag:`);
+    this.battleLog.add(0, `battle with ${world.ships.length - 1} bots (seed ${seed}); you sail under the ${world.ships[0]?.nation === 'pirates' || !world.ships[0]?.nation ? 'black' : world.ships[0].nation} flag:`);
     if (this.sim.tuning.huntPlayer) this.battleLog.add(0, 'TEST: "bots hunt me" is ON (warships and pirates are told where you are)');
     if (this.goal) this.battleLog.add(0, goalLine(this.goal, (id) => who(world, id)) + ` (seed ${seed % 2 === 0 ? 'even' : 'odd'})`);
     for (const ship of world.ships) {
