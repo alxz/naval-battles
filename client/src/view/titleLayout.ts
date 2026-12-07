@@ -114,6 +114,38 @@ export function howLayout(width: number, height: number): HowLayout {
   return { panel, textX: panel.x + 8, textY: panel.y + 8, maxChars: Math.floor((panelW - 16) / 8), back, toggle };
 }
 
+export interface SideRow {
+  side: string;
+  button: Rect;
+  textX: number;
+  textY: number;
+  lines: string[];
+}
+
+export interface SideLayout {
+  headY: number;
+  rows: SideRow[];
+  back: Rect;
+}
+
+/** M4c-1: the screen where you choose your side: a header, one row per side (button and its words), BACK below. */
+export function sideLayout(width: number, height: number, items: readonly { side: string; label: string; text: string }[]): SideLayout {
+  const bw = Math.max(...items.map((i) => buttonWidth(i.label)));
+  const total = Math.min(width - 2 * MARGIN, 520);
+  const left = Math.round((width - total) / 2);
+  const maxChars = Math.floor((total - bw - GAP) / 8);
+  const phone = height < 300;
+  const rows: SideRow[] = [];
+  let y = (phone ? 8 : 18) + 16 + (phone ? 8 : 12);
+  for (const it of items) {
+    const lines = wrapText(it.text, maxChars);
+    const h = Math.max(BUTTON_H, lines.length * 11);
+    rows.push({ side: it.side, button: { x: left, y, w: bw, h: BUTTON_H }, textX: left + bw + GAP, textY: y + Math.max(0, Math.round((h - lines.length * 11) / 2)) + 1, lines });
+    y += h + (phone ? 6 : 12);
+  }
+  return { headY: phone ? 8 : 18, rows, back: { x: left, y, w: buttonWidth('BACK'), h: BUTTON_H } };
+}
+
 export function inside(r: Rect, x: number, y: number): boolean {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShipState } from '../sim/types';
-import { chooseGoal, goalBannerWord, goalLine, noteSunk } from './goal';
+import { chooseGoal, goalBannerWord, goalLine, noteCaptured, noteSunk } from './goal';
 
 const ship = (id: number, nation: string): ShipState => ({ id, nation }) as unknown as ShipState;
 const names = (id: number): string => `SHIP ${id}`;
@@ -68,5 +68,30 @@ describe('goalLine (D77)', () => {
     expect(goalBannerWord(t, names)).toBe('');
     noteSunk(p, 3, 1, 1, 2);
     expect(goalBannerWord(p, names)).toBe('GOAL DONE: PIRATE SHIP 3 SUNK');
+  });
+});
+
+describe('goals by side (M4c-1, D99)', () => {
+  const t = (id: number, nation: string, team: number): ShipState => ({ id, nation, team }) as unknown as ShipState;
+  const navyFleet = [t(1, 'england', 0), t(2, 'england', 0), t(3, 'pirates', 1), t(4, 'spain', 1)];
+  it('navy: friends are no goal; the pirate or the enemies are', () => {
+    expect(chooseGoal(4, navyFleet, 1, 'navy')!.goal).toEqual({ kind: 'sinkPirate', targetId: 3 });
+    expect(chooseGoal(5, navyFleet, 1, 'navy')!.goal).toEqual({ kind: 'sinkShips', count: 2 }); // 2 enemies, not 3 bots
+  });
+  it('pirate: take a prize on an even seed, else sink ships (never "sink the pirate")', () => {
+    const f = [t(1, 'pirates', 0), t(2, 'pirates', 0), t(3, 'spain', 1), t(4, 'france', 1)];
+    expect(chooseGoal(4, f, 1, 'pirate')!.goal).toEqual({ kind: 'captureShip' });
+    expect(chooseGoal(5, f, 1, 'pirate')!.goal).toEqual({ kind: 'sinkShips', count: 2 });
+  });
+  it('no enemies, no goal', () => {
+    expect(chooseGoal(4, [t(1, 'england', 0), t(2, 'england', 0)], 1, 'navy')).toBeNull();
+  });
+  it('captureShip: done by a prize, lost when nobody is left', () => {
+    const s = chooseGoal(4, [t(1, 'pirates', 0), t(3, 'spain', 1)], 1, 'pirate')!;
+    expect(noteCaptured(s)).toBe('done');
+    expect(goalLine(s, names)).toBe('GOAL DONE: PRIZE TAKEN');
+    const lost = chooseGoal(4, [t(1, 'pirates', 0), t(3, 'spain', 1)], 1, 'pirate')!;
+    expect(noteSunk(lost, 3, 1, 1, 0)).toBe('failed');
+    expect(goalLine(lost, names)).toContain('LOST');
   });
 });

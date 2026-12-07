@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import howto from '../data/howto.json';
 import { ABOUT } from './about';
-import { buttonWidth, howLayout, inside, titleLayout, wrapText } from './titleLayout';
+import sidesJson from '../data/sides.json';
+import { buttonWidth, howLayout, inside, sideLayout, titleLayout, wrapText } from './titleLayout';
 import type { Rect } from './titleLayout';
 
 const SIZES: [number, number][] = [[520, 240], [568, 240], [640, 400], [711, 400], [1000, 500], [400, 240]];
@@ -71,5 +72,23 @@ describe('M4e-1 the HOW screen', () => {
     const l = howLayout(520, 240);
     const lines = howto.touch.length + wrapText(howto.goal, l.maxChars).length + 1;
     expect(lines * 11 + 16).toBeLessThanOrEqual(l.panel.h);
+  });
+});
+
+describe('sideLayout (M4c-1)', () => {
+  const items = sidesJson.sides;
+  it.each(SIZES)('at %i x %i every row, text and BACK lie inside the screen and do not overlap', (w, h) => {
+    const l = sideLayout(w, h, items);
+    expect(l.rows).toHaveLength(3);
+    let prevBottom = 0;
+    for (const r of l.rows) {
+      expect(r.button.x).toBeGreaterThanOrEqual(0);
+      expect(r.button.x + r.button.w).toBeLessThanOrEqual(w);
+      expect(r.button.y).toBeGreaterThanOrEqual(prevBottom);
+      expect(r.textX + Math.max(...r.lines.map((x) => x.length)) * 8).toBeLessThanOrEqual(w);
+      prevBottom = Math.max(r.button.y + r.button.h, r.textY + r.lines.length * 11);
+    }
+    expect(l.back.y).toBeGreaterThanOrEqual(prevBottom);
+    expect(l.back.y + l.back.h).toBeLessThanOrEqual(h);
   });
 });

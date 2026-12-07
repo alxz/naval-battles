@@ -1,0 +1,8 @@
+{
+  "header": "CHOOSE YOUR SIDE",
+  "sides": [
+    { "side": "pirate", "label": "PIRATE", "text": "Black flag. Other pirates are your brothers. Every ship of a nation is a prize." },
+    { "side": "navy", "label": "NAVY", "text": "You serve one nation (drawn each battle). Its ships are friends; pirates and all other nations are enemies." },
+    { "side": "renegade", "label": "RENEGADE", "text": "Black flag against everybody. Nobody is your friend." }
+  ]
+}

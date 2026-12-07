@@ -3,7 +3,9 @@ import howto from '../data/howto.json';
 import { ABOUT } from '../view/about';
 import { codeMatches, dayKey } from '../view/arenaCode';
 import { devUnlocked, unlockDev } from '../view/devUnlock';
-import { howLayout, inside, titleLayout, wrapText } from '../view/titleLayout';
+import sidesJson from '../data/sides.json';
+import { howLayout, inside, sideLayout, titleLayout, wrapText } from '../view/titleLayout';
+import type { PlayerSide } from '../sim/sides';
 import type { Rect, TitleLayout } from '../view/titleLayout';
 import { VERSION } from '../view/version';
 import { CodeBox } from './CodeBox';
@@ -19,7 +21,7 @@ import { paint, textStyle } from './text';
  * ARENA asks for the code of the day (view/arenaCode.ts) in every build; the right code also opens the gear until the page is reloaded.
  * The look is made by code (no pictures): a few bands, a sun, two ships drawn once into textures.
  */
-type State = 'tap' | 'menu' | 'how' | 'code';
+type State = 'tap' | 'menu' | 'how' | 'code' | 'side';
 
 const SKY = [0x1b2a5c, 0x34346e, 0x6a4a88, 0xb85a80, 0xe8826c, 0xf6b06a, 0xffd48a];
 const SEA = [0x7a3a5c, 0x3a3f72, 0x24457a, 0x1b3a6b, 0x132f58, 0x0e2547];
@@ -71,6 +73,8 @@ export class TitleScene extends Phaser.Scene {
   private footer!: Phaser.GameObjects.Text;
   private version!: Phaser.GameObjects.Text;
   private howText!: Phaser.GameObjects.Text;
+  private sideHead!: Phaser.GameObjects.Text; // M4c-1: the side screen
+  private sideTexts: Phaser.GameObjects.Text[] = [];
   private codeHead!: Phaser.GameObjects.Text;
   private codeNote!: Phaser.GameObjects.Text;
   private codeBox!: CodeBox;
@@ -103,11 +107,13 @@ export class TitleScene extends Phaser.Scene {
     for (let i = 0; i < 4; i++) this.titleTexts.push(text('huge', i < 2 ? '#2a1008' : GOLD, i < 2 ? 11 : 12).setOrigin(0.5, 0));
     this.subtitle = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.plateText = text('main', '#ffffff');
-    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'BACK', 'TOUCH', 'KEYS', 'OK', 'CANCEL']) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
+    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'BACK', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
     this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText('TAP TO SET SAIL');
     this.footer = text('main', '#cfe6f7').setOrigin(0.5, 0).setText(`A GAME BY ${ABOUT.author.toUpperCase()}`);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
     this.howText = text('main', '#ffffff');
+    this.sideHead = text('big', GOLD).setOrigin(0.5, 0).setText(sidesJson.header).setVisible(false);
+    for (let i = 0; i < sidesJson.sides.length; i++) this.sideTexts.push(text('main', '#cfe6f7').setVisible(false));
     this.codeHead = text('big', GOLD).setOrigin(0.5, 0).setText('ARENA CODE');
     this.codeNote = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.codeBox = new CodeBox();
@@ -197,6 +203,9 @@ export class TitleScene extends Phaser.Scene {
     const how = howLayout(this.width, this.height);
     const lines = (this.howTouch ? howto.touch : howto.pc).concat([''], wrapText(howto.goal, how.maxChars));
     this.howText.setText(lines.join('\n')).setLineSpacing(2).setPosition(how.textX, how.textY);
+    const sl = sideLayout(this.width, this.height, sidesJson.sides);
+    this.sideHead.setPosition(c, sl.headY);
+    sl.rows.forEach((r, i) => this.sideTexts[i]!.setText(r.lines.join('\n')).setLineSpacing(2).setPosition(r.textX, r.textY));
     this.codeHead.setPosition(c, Math.round(this.height / 2) - 44);
     this.codeNote.setPosition(c, Math.round(this.height / 2) + 20);
   }
@@ -243,9 +252,16 @@ export class TitleScene extends Phaser.Scene {
       g.fillStyle(0x08162a, 0.85).fillRect(how.panel.x, how.panel.y, how.panel.w, how.panel.h);
       g.lineStyle(1, BTN_EDGE, 0.8).strokeRect(how.panel.x + 0.5, how.panel.y + 0.5, how.panel.w - 1, how.panel.h - 1);
     }
-    show('BACK', how.back, this.state === 'how');
+    const sideOn = this.state === 'side';
+    const sl = sideLayout(this.width, this.height, sidesJson.sides);
+    show('BACK', sideOn ? sl.back : how.back, this.state === 'how' || sideOn);
     show('TOUCH', how.toggle, this.state === 'how' && !this.howTouch);
     show('KEYS', how.toggle, this.state === 'how' && this.howTouch);
+    this.sideHead.setVisible(sideOn);
+    sl.rows.forEach((r, i) => {
+      this.sideTexts[i]!.setVisible(sideOn);
+      show(sidesJson.sides[i]!.label, r.button, sideOn, r.side === 'pirate');
+    });
     if (this.state === 'code') {
       const c = this.codeButtons();
       g.fillStyle(0x08162a, 0.9).fillRect(c.field.x - 12, c.field.y - 54, c.field.w + 24, 150);
@@ -268,9 +284,14 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     if (this.state === 'menu') {
-      if (inside(l.buttons.battle, x, y)) this.startGame(false);
+      if (inside(l.buttons.battle, x, y)) this.setState('side');
       else if (inside(l.buttons.how, x, y)) this.setState('how');
       else if (inside(l.buttons.arena, x, y)) this.openArena();
+    } else if (this.state === 'side') {
+      const sl = sideLayout(this.width, this.height, sidesJson.sides);
+      const row = sl.rows.find((r) => inside(r.button, x, y));
+      if (row) this.startGame(false, row.side as PlayerSide);
+      else if (inside(sl.back, x, y)) this.setState('menu');
     } else if (this.state === 'how') {
       const how = howLayout(this.width, this.height);
       if (inside(how.back, x, y)) this.setState('menu');
@@ -292,12 +313,16 @@ export class TitleScene extends Phaser.Scene {
     if (this.state === 'tap') {
       if (k === 'enter' || k === ' ') this.setState('menu');
     } else if (this.state === 'menu') {
-      if (k === 'enter' || k === 'b') this.startGame(false);
+      if (k === 'enter' || k === 'b') this.setState('side');
       else if (k === 'h') this.setState('how');
       else if (k === 'a') {
         e.preventDefault(); // the letter must not land in the code field that opens
         this.openArena();
       }
+    } else if (this.state === 'side') {
+      const hit = sidesJson.sides.find((x, i) => k === String(i + 1) || k === x.label[0]!.toLowerCase());
+      if (hit) this.startGame(false, hit.side as PlayerSide);
+      else if (k === 'escape' || k === 'backspace') this.setState('menu');
     } else if (this.state === 'how') {
       if (k === 'escape' || k === 'enter' || k === 'backspace') this.setState('menu');
       else if (k === 't') {
@@ -344,9 +369,9 @@ export class TitleScene extends Phaser.Scene {
     this.setState('menu');
   }
 
-  private startGame(arena: boolean): void {
+  private startGame(arena: boolean, side?: PlayerSide): void {
     this.codeBox.hide();
-    this.scene.start('Sea', { arena });
+    this.scene.start('Sea', { arena, side });
   }
 
   // ---------------------------------------------------------------- the moving sea

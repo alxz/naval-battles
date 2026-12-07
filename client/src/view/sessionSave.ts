@@ -16,6 +16,8 @@ export const MAX_AGE_MS = 12 * 3600 * 1000;
 /** What of the scene (not the world) a battle needs to go on. */
 export interface SessionScene {
   seed: number;
+  side?: string; // M4c-1: Side of the battle (older saves have none)
+  navyNation?: string;
   goal: unknown; // GoalState or null (the scene gives it back as it is)
   battleStartedAt: string;
   log: string[]; // the battle log's lines (its summary counters start again)

@@ -22,7 +22,10 @@ import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { purseLine } from '../view/purse';
-import { chooseGoal, goalBannerWord, goalLine, noteSunk } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, noteCaptured, noteSunk } from '../view/goal';
+import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
+import type { PlayerSide } from '../sim/sides';
+import type { Nation as SimNation } from '../sim/nation';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
 import { Messages } from './Messages';
@@ -287,8 +290,12 @@ export class SeaScene extends Phaser.Scene {
     super('Sea');
   }
 
-  init(data?: { arena?: boolean }): void {
+  private side: PlayerSide = 'renegade'; // M4c-1 (D97): the side you sail for in Solo, chosen on the title screen
+  private navyNation: SimNation = 'england';
+
+  init(data?: { arena?: boolean; side?: PlayerSide }): void {
     this.startInArena = !!data?.arena;
+    if (data?.side) this.side = data.side;
   }
 
   preload(): void {
@@ -793,11 +800,15 @@ export class SeaScene extends Phaser.Scene {
       // M4-4: a ship you take (as a prize or as your new ship) counts for the goal like a ship you sank; a sunk one is counted by its `sunk` event.
       if (e.type === 'prizeChoice' && e.byShipId === PLAYER_ID && (e.choice === 'prize' || e.choice === 'take') && this.goal) {
         const afloat = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && sh.id !== e.shipId && !sh.sunk && sh.team !== (this.ship(PLAYER_ID)?.team ?? 0)).length;
-        if (noteSunk(this.goal, e.shipId, PLAYER_ID, PLAYER_ID, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
+        // M4c-1: a ship of your own side that you took (not likely) is no goal; "take a prize" is done by any enemy prize.
+        const wasFriend = this.sim.world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === (this.ship(PLAYER_ID)?.team ?? 0);
+        if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, PLAYER_ID, PLAYER_ID, afloat))) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'sunk' && e.shipId !== PLAYER_ID && e.byShipId !== -2 && this.goal) {
-        const afloat = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && !sh.sunk).length;
-        if (noteSunk(this.goal, e.shipId, e.byShipId, PLAYER_ID, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
+        const myTeam = this.ship(PLAYER_ID)?.team ?? 0;
+        const afloat = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && !sh.sunk && (this.side === 'renegade' || sh.team !== myTeam)).length;
+        const wasFriend = this.side !== 'renegade' && this.ship(e.shipId)?.team === myTeam; // M4c-1: a friend that went down is no kill
+        if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, PLAYER_ID, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'hit' && e.byShipId === PLAYER_ID && e.zone === 'hull') this.myDuelHullHits++;
     }
@@ -1185,7 +1196,7 @@ export class SeaScene extends Phaser.Scene {
     if (!me || !foe) return;
     const trader = (s: ShipState): boolean => (SHIP_CLASSES[s.shipClass]?.trader ?? false) === true;
     const tint = (s: ShipState): number => sailTint(this.arenaSeed, s.id, trader(s), false);
-    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: 'pirates', d: shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
+    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: me.nation ?? 'pirates', d: shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
   }
 
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */
@@ -1628,7 +1639,9 @@ export class SeaScene extends Phaser.Scene {
     this.storeBattleLog(); // the battle that just ended stays downloadable (L) until the next one ends
     this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createWorld(seed, botMode ? enemiesFor(seed, v.enemyCount) : 1));
-    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, PLAYER_ID) : null; // D77
+    this.navyNation = navyNationFor(seed);
+    if (botMode) applySide(this.sim.world.ships, PLAYER_ID, this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
+    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, PLAYER_ID, this.side) : null; // D77, D99
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     // M3 step 7d: the classes of the bots (the panel's "bot classes": a mix, or one class for all).
     const classes = battleClasses(seed, this.sim.world.ships.length - 1, botMode ? v.botClasses : v.targetClass);
@@ -1689,6 +1702,11 @@ export class SeaScene extends Phaser.Scene {
     if (v.hidePirates && botMode) this.hidePirates(true); // TEST switch stays on for the next battle
     this.battleSeed = seed;
     this.startBattleLog(seed);
+    if (botMode) {
+      const sl = sideLine(this.side, this.navyNation); // M4c-1: the first message says which side you sail for
+      this.messageLog.add({ atSeconds: 0, title: sl.title, line: sl.line, good: true });
+      this.battleLog.add(0, `${sl.title}. ${sl.line}`);
+    }
   }
 
   // --- M4f-2: the session save -----------------------------------------------------------------------------------------
@@ -1715,7 +1733,7 @@ export class SeaScene extends Phaser.Scene {
       v: 1,
       savedAt: Date.now(),
       world: this.sim.world,
-      scene: { seed: this.battleSeed, goal: this.goal, battleStartedAt: this.battleStartedAt, log: this.battleLog.exportLines(), counts: c },
+      scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, log: this.battleLog.exportLines(), counts: c },
     });
   }
 
@@ -1725,6 +1743,8 @@ export class SeaScene extends Phaser.Scene {
     this.sim = new Simulation(snap.world);
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, false, viewJson.soloSpeedScale);
     this.sim.tuning.windDrift = v.windDrift;
+    this.side = (snap.scene.side as PlayerSide | undefined) ?? 'renegade'; // M4c-1 (saves of M4f have none)
+    this.navyNation = (snap.scene.navyNation as SimNation | undefined) ?? 'england';
     this.goal = snap.scene.goal as GoalState | null;
     this.battleSeed = snap.scene.seed;
     this.battleStartedAt = snap.scene.battleStartedAt;
@@ -1911,10 +1931,20 @@ export class SeaScene extends Phaser.Scene {
     const params = target ? SHIP_CLASSES[target.shipClass] : undefined;
     if (!target || !params) return;
     // In "bot" mode the computer sails every enemy ship; in the other modes none.
+    const myTeam = this.ship(PLAYER_ID)?.team ?? 0;
     for (const sh of this.sim.world.ships) {
       if (sh.id === PLAYER_ID) continue;
-      const isBot = this.sim.world.bots.some((b) => b.shipId === sh.id);
-      if ((v.targetBehaviour === 'bot') !== isBot) {
+      const bot = this.sim.world.bots.find((b) => b.shipId === sh.id);
+      // M4c-1: a friend of your side fights the nearest enemy (not you); it picks a new one when its enemy has gone down.
+      if (v.targetBehaviour === 'bot' && sh.team === myTeam && !sh.prizeOf && !sh.sunk) {
+        const enemy = bot ? this.ship(bot.enemyId) : undefined;
+        if (!bot || !enemy || enemy.sunk) {
+          const id = friendEnemyFor(this.sim.world.ships, sh);
+          if (id !== null && id !== bot?.enemyId) this.sim.queueCommand({ type: 'setBot', shipId: sh.id, enemyId: id, skilled: !bot });
+        }
+        continue;
+      }
+      if ((v.targetBehaviour === 'bot') !== !!bot) {
         this.sim.queueCommand({ type: 'setBot', shipId: sh.id, enemyId: v.targetBehaviour === 'bot' ? PLAYER_ID : null, skilled: true });
       }
     }
