@@ -44,6 +44,11 @@ export class ScreenFit {
     this.layout = this.measure();
     this.scale.setZoom(this.layout.cssZoom);
     this.scale.resize(this.layout.width, this.layout.height);
+    // M4f-3: with zoom 1 -> 1 Phaser leaves the canvas CSS size from the first guess (640 x 360), so a small phone (568 x 320)
+    // got a canvas bigger than the screen and every window was cut at the left and top. Set the CSS size ourselves.
+    const canvas = this.scale.canvas;
+    canvas.style.width = `${this.layout.width * this.layout.cssZoom}px`;
+    canvas.style.height = `${this.layout.height * this.layout.cssZoom}px`;
     this.onChange(this.layout);
   }
 

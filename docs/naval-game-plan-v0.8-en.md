@@ -928,7 +928,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] Fire buttons only in contact on a phone (always on a tablet); a shot button always on the screen (M4d-7, 8).
 - [x] Also in M4d by the developer's request: bots rescue lifeboats, the auction (M4-11, M4-12), audit fixes (M4d-8).
 - [x] Auction 2: melt and the ship back under the new flag (D100, M4d-9).
-- [ ] Responsive windows: ARENA RESULTS, plunder window, PAUSED first, then the others (wrapping, smaller fonts, moving buttons).
+- [x] Responsive windows (7 Dec, `M4f 3`): the small-phone canvas was bigger than the screen (CSS size left at 640 x 360); fixed in `ScreenFit`; MESSAGES, ARENA RESULTS, PAUSED, plunder window and splash checked at 1100 x 640, 844 x 390, 568 x 320 (`dev-log-m4f-3.md`). The 4 h arenas (seeds 5150, 777: warnings 0) close M3c and M4.
 - **Done when:** a whole Solo battle (find, fight, board, sell) is played on the iPhone with no overlap on the screen and no keyboard.
 
 #### M4e — The face of the game (D102-D105; **next after auction 2**, plan `m4e-plan-en.md`)
@@ -941,6 +941,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4e-5c (6 Dec, `M4e 5c`): phone pass (binoculars at the right edge, pinch zoom like the wheel, cannon pictures on the fire buttons, no gun panel, the gear in the top panel, portrait splash and turn card), veterancy (born by gunnery, +0.05 a fought boarding won, power and aim), boarding sounds (musket, steel, roar), pause table fits, warship strike factor 0.15, two 4 h arenas with 0 warnings (`dev-log-m4e-5c.md`). **M4e done; M3c and M4 closed; R2 reached.**
 - [x] M4f-1 (6 Dec, `M4f 1`): the world turns around your ship (bow to the north-east; a Tuning switch brings back the old look), new binoculars icon (`dev-log-m4f-1.md`).
 - [x] M4f-2 (6 Dec, `M4f 2`): the world does not turn by default; 15 s cease-fire after a boarding without a capture; wave result card; ship console (I); end banner wraps; the battle kept in sessionStorage and a pause when the page goes to the background (`dev-log-m4f-2.md`).
+- [x] M4f-3 (7 Dec, `M4f 3`): responsive windows (canvas CSS size on a small phone); two 4 h arenas, warnings 0, M3c and M4 closed (`dev-log-m4f-3.md`).
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)
