@@ -84,7 +84,18 @@ export class Banner {
     // M4-7 (your note 3 Dec): on a computer the lines of the final screen stand further apart (a phone keeps the tight 12 px).
     const pitch = touch ? 12 : 18;
     this.stats.setLineSpacing(pitch - 8);
-    const extra = Math.max(0, this.stats.text.split('\n').length - 1) * pitch + (touch ? 0 : 6);
+    // M4f-2 (your screenshot 6 Dec): a line wider than the plate wraps inside it (the title steps down to the 8 px size).
+    const inner = w - 16;
+    this.line.setWordWrapWidth(inner, true).setAlign('center');
+    this.stats.setWordWrapWidth(inner, true);
+    const bigStyle = textStyle('big', String(this.title.style.color));
+    const wantSmall = this.title.text.length * 16 > inner;
+    const titleStyle = wantSmall ? textStyle('main', String(this.title.style.color)) : bigStyle;
+    if (this.title.style.fontSize !== titleStyle.fontSize) this.title.setStyle(titleStyle);
+    const lineRows = Math.max(1, this.line.getWrappedText().length);
+    const lineExtra = (lineRows - 1) * 10;
+    const statRows = Math.max(1, this.stats.getWrappedText().length);
+    const extra = (statRows - 1) * pitch + (touch ? 0 : 6) + lineExtra;
     const h = 116 + extra;
     const x = Math.round(this.width / 2 - w / 2);
     const y = Math.round(this.height / 2 - h / 2 - 20);
@@ -109,7 +120,7 @@ export class Banner {
     const cx = Math.round(this.width / 2);
     this.title.setPosition(cx, y + 14).setVisible(true);
     this.line.setPosition(cx, y + 42).setVisible(true);
-    this.stats.setPosition(cx, y + (touch ? 58 : 62)).setVisible(true);
+    this.stats.setPosition(cx, y + (touch ? 58 : 62) + lineExtra).setVisible(true);
     this.button.setText(touch ? 'SAIL AGAIN' : 'SAIL AGAIN (Enter)').setPosition(bx + bw / 2, by + 6).setVisible(true);
     this.hit.setPosition(bx + bw / 2, by + bh / 2).setSize(bw, bh);
     if (!this.hit.input?.enabled) this.hit.setInteractive();

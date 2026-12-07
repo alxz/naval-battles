@@ -31,6 +31,7 @@ import {
   sliderMin,
   styleWord,
   toggleItem,
+  waveResultCard,
 } from '../view/boardingPlan';
 import type { DefContext, DefItemKey, DefSliderKey, ItemKey, PlanContext, SliderKey } from '../view/boardingPlan';
 import type { Preset } from '../sim/boarding2';
@@ -105,6 +106,7 @@ interface Flash {
 
 const POOL = 110;
 const WAVE_SECONDS = 3.6; // the animation of one wave
+const RESULT_SECONDS = 6; // M4f-2: the wave result card stays this long (a tap, Enter or Space closes it sooner)
 const AUTO_DELAY = 0.9; // AUTO presses ATTACK! this long after the plan shows
 const STRIKE_CONFIRM = 3; // M4e-4: seconds a first tap on STRIKE waits for the second
 const SHIP_FRAME_A = 11; // of 32: bow south-west (your ship, on the left)
@@ -172,6 +174,8 @@ export class BoardingScreen {
   private end: EndCard | null = null;
   private pendingEnd: EndCard | null = null;
   private pendingReport: WaveReport | null = null;
+  private lastReport: WaveReport | null = null; // M4f-2: the wave just fought, for the result card
+  private resultCard: { title: string; lines: string[]; left: number } | null = null; // M4f-2: the card in the middle after a wave
   private officerLostA = false;
   private officerLostD = false;
   private dirty = true;
@@ -241,6 +245,8 @@ export class BoardingScreen {
     this.end = null;
     this.pendingEnd = null;
     this.pendingReport = null;
+    this.lastReport = null;
+    this.resultCard = null;
     this.waitingStep = false;
     this.parleyAsked = null;
     this.demand = null;
@@ -309,6 +315,11 @@ export class BoardingScreen {
       }
       return;
     }
+    if (this.resultCard) {
+      this.resultCard = null;
+      this.dirty = true;
+      if (k === 'attack') return;
+    }
     if (this.demand || this.phase !== 'plan' || this.waitingStep) return;
     if (k === 'attack') this.attack();
     else if (k === 'auto') this.toggleAuto();
@@ -346,6 +357,13 @@ export class BoardingScreen {
         this.dirty = true;
       }
     }
+    if (this.resultCard) {
+      this.resultCard.left -= dt;
+      if (this.resultCard.left <= 0 || this.phase !== 'plan') {
+        this.resultCard = null;
+        this.dirty = true;
+      }
+    }
     if (this.phase === 'wave') {
       this.anim.t += dt;
       if (this.anim.t >= WAVE_SECONDS) {
@@ -353,6 +371,7 @@ export class BoardingScreen {
         else {
           this.phase = 'plan';
           this.readWorld(world);
+          if (this.lastReport) this.resultCard = { ...waveResultCard(this.lastReport, this.mode === 'attack' ? 'attacker' : 'defender', this.info), left: RESULT_SECONDS };
           if (this.auto) this.freshPlan();
           else this.keepPlan();
           this.autoClock = 0;
@@ -459,6 +478,7 @@ export class BoardingScreen {
   private startWave(b: Boarding | undefined): void {
     const r = b?.report && b.report.wave === this.pendingReport?.wave ? b.report : this.pendingReport!;
     this.pendingReport = null;
+    this.lastReport = r;
     const att = this.mode === 'attack';
     for (const line of reportLines(r, att ? 'attacker' : 'defender')) this.logLines.push(line);
     // Left (a) is always you, right (d) always them.
@@ -507,6 +527,11 @@ export class BoardingScreen {
 
   private tap(x: number, y: number): void {
     const l = this.lay;
+    if (this.resultCard && inside(l.scene, x, y)) {
+      this.resultCard = null; // M4f-2: a tap on the card or the scene closes it
+      this.dirty = true;
+      return;
+    }
     if (inside(l.modeButton, x, y)) {
       const next = nextLabelMode(labelMode());
       setLabelMode(next);
@@ -902,6 +927,7 @@ export class BoardingScreen {
     this.drawControls(u, big);
     this.drawLog(u, big);
     if (this.demand && this.phase === 'plan') this.drawDemand(u, big);
+    if (this.resultCard && this.phase === 'plan' && !this.demand && !this.logOpen) this.drawResult(u, big);
     if (this.phase === 'end' && this.end && !this.logOpen) this.drawEnd(u, big);
     this.tipG.clear();
     this.drawTip(this.tipG, big);
@@ -1533,6 +1559,21 @@ export class BoardingScreen {
     if (this.auto) {
       u.fillStyle(COLOURS.gold, 0.5).fillRect(bt.pay.x, bt.pay.y + bt.pay.h + 4, Math.round((bt.refuse.x + bt.refuse.w - bt.pay.x) * Math.min(1, this.autoClock / AUTO_DELAY)), 2);
     }
+  }
+
+  /** M4f-2: the result of the wave in the middle of the scene on a see-through plate (a tap closes it). */
+  private drawResult(u: Phaser.GameObjects.Graphics, big: boolean): void {
+    const c = this.resultCard!;
+    const sc = this.lay.scene;
+    const lineH = big ? 16 : 11;
+    const w = Math.min(sc.w - 16, big ? 340 : 220);
+    const h = (c.lines.length + 2) * lineH + 8;
+    const x = Math.round(sc.x + (sc.w - w) / 2);
+    const y = Math.round(sc.y + (sc.h - h) / 2);
+    u.fillStyle(0x07111d, 0.86).fillRect(x, y, w, h);
+    u.lineStyle(1, COLOURS.gold, 0.9).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    this.text(big ? 'main' : 'small', c.title, x + w / 2, y + 5, '#ffe066', 0.5, w - 8);
+    c.lines.forEach((s, i) => this.text(big ? 'main' : 'small', s, x + w / 2, y + 5 + (i + 1.5) * lineH, '#e8f2fa', 0.5, w - 8));
   }
 
   private drawLog(u: Phaser.GameObjects.Graphics, big: boolean): void {

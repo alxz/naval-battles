@@ -346,6 +346,8 @@ export interface World {
   arena?: ArenaState;
   /** M3 step 6 (D44): pairs of ships that just collided: no new damage between them before `untilTick`. Absent = none. */
   contacts?: { a: number; b: number; untilTick: number; avoidUntilTick?: number }[];
+  /** M4f-2: pairs that just ended a boarding without a capture: no hits between them before `untilTick` (sim/truce.ts). */
+  truces?: { a: number; b: number; untilTick: number }[];
   /** M4b (D41): what every ship has seen of the others (sim/perception.ts). Made at the first update if absent. */
   sight?: ShipSight[];
   /** M4b step 5a: fog banks for the rules (sim/fog.ts). Absent = clear air everywhere. */
@@ -996,5 +998,6 @@ export interface WaveParams {
   parleyChance: number; // a bot attacker asks for a ransom at the start of a later wave with this chance ...
   parleyMinWave: number;
   ransomCooldownSeconds: number;
+  truceSeconds: number; // M4f-2: after a boarding that ends without a capture the two ships may not hit each other this long
   stock: Record<string, { ropes: number; items: number }>;
 }

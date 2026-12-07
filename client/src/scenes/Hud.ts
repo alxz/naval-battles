@@ -145,6 +145,7 @@ export class Hud {
     onToggleChart: () => void,
     onToggleSpyglass: () => void,
     onToggleAutoZoom: () => void,
+    onShipConsole: () => void,
   ) {
     this.touch = touch;
     // Order matters (see the note about Text after Graphics in RangeRings.ts): the plates
@@ -195,10 +196,31 @@ export class Hud {
     this.spyglassIcon.on('pointerdown', () => onToggleSpyglass());
     this.autoZoomIcon = scene.add.image(0, 0, 'icon-autozoom-on').setScrollFactor(0).setDepth(104).setInteractive();
     this.autoZoomIcon.on('pointerdown', () => onToggleAutoZoom());
-    // Phone: a tap on the ship panel opens / closes the full panel (the compass in its usual size).
-    if (touch) {
-      this.shipZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(104).setInteractive();
+    // M4f-2: the ship panel opens the ship console: a click on a computer; on a phone a long press (a short tap still opens /
+    // closes the full panel: the compass in its usual size).
+    this.shipZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(104).setInteractive();
+    if (!touch) {
+      this.shipZone.on('pointerdown', () => onShipConsole());
+    } else {
+      let timer: Phaser.Time.TimerEvent | null = null;
+      let longDone = false;
       this.shipZone.on('pointerdown', () => {
+        longDone = false;
+        timer = scene.time.delayedCall(450, () => {
+          longDone = true;
+          onShipConsole();
+        });
+      });
+      const release = (): void => {
+        timer?.remove();
+        timer = null;
+      };
+      this.shipZone.on('pointerout', release);
+      this.shipZone.on('pointerupoutside', release);
+      this.shipZone.on('pointerup', () => {
+        if (!timer) return;
+        release();
+        if (longDone) return;
         this.shipOpen = !this.shipOpen;
         this.layout(this.lastSize.w, this.lastSize.h);
       });

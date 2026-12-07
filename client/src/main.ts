@@ -4,6 +4,7 @@ import { SeaScene } from './scenes/SeaScene';
 import { TitleScene } from './scenes/TitleScene';
 import { loadFonts } from './scenes/text';
 import { BUILD_INFO, TEST_BUILD } from './assets';
+import { hasSession } from './view/sessionSave';
 
 function start(): void {
   // The size here is only a first guess. SeaScene measures the screen and picks
@@ -21,8 +22,9 @@ function start(): void {
       // NONE: we set the canvas size and its CSS zoom ourselves.
       mode: Phaser.Scale.NONE,
     },
-    // The splash screen comes first; the dev build can skip it with ?nosplash (for the headless checks).
-    scene: import.meta.env.DEV && new URLSearchParams(window.location.search).has('nosplash') ? [SeaScene, TitleScene] : [TitleScene, SeaScene],
+    // The splash screen comes first; the dev build can skip it with ?nosplash (for the headless checks). M4f-2: a battle kept
+    // in the session (the page was loaded again after the phone slept) skips it too and goes on.
+    scene: (import.meta.env.DEV && new URLSearchParams(window.location.search).has('nosplash')) || hasSession() ? [SeaScene, TitleScene] : [TitleScene, SeaScene],
   });
 
   // Development only: lets automated browser tests reach the game (window.naval). Not in the release build.

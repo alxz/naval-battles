@@ -4,7 +4,7 @@ import { committedMax, itemsUsed } from '../sim/boarding2';
 import { WAVE } from '../sim/data';
 import { boardingLayout, inside, row, sliderKnobX, sliderValueAt } from './boardingLayout';
 import type { Rect } from './boardingLayout';
-import { autoPlan, enemyBand, menPerFigure, nextRansomShare, nextStyle, presetPlan, reportLines, setSlider, sliderMax, toggleItem } from './boardingPlan';
+import { autoPlan, enemyBand, menPerFigure, nextRansomShare, nextStyle, presetPlan, reportLines, setSlider, sliderMax, toggleItem, waveResultCard } from './boardingPlan';
 import type { PlanContext } from './boardingPlan';
 
 function overlap(a: Rect, b: Rect): boolean {
@@ -127,5 +127,21 @@ describe('M4e-4 defence controls', () => {
     expect(lines[0]).toBe('WAVE 1: LOST 4, KILLED 9');
     expect(lines.join(' ')).toContain('YOU CUT 2 ROPES');
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(32);
+  });
+});
+
+describe('wave result card (M4f-2)', () => {
+  const r = { wave: 2, lostA: 12, lostD: 30, ropesCut: 2, ropesLeft: 4, crossed: 24, broke: false, decks: false, officerA: false, officerD: false, styleA: 'rush' as const, styleD: 'hold' as const, styleWinner: null };
+  it('names the killed, the lost, the men and the stock for the attacker', () => {
+    const c = waveResultCard(r, 'attacker', { myMen: 40, foeMen: 18, ropeStock: 6, items: 3 });
+    expect(c.title).toBe('WAVE 2 RESULT');
+    expect(c.lines[0]).toBe('YOU KILLED 30, YOU LOST 12');
+    expect(c.lines[1]).toBe('MEN LEFT: YOU 40, THEM 18');
+    expect(c.lines.join(' ')).toContain('STOCK: 6 ROPES, 3 ITEMS');
+  });
+  it('swaps killed and lost for the defender', () => {
+    const c = waveResultCard(r, 'defender', { myMen: 10, foeMen: 20, ropeStock: 0, items: 2 });
+    expect(c.lines[0]).toBe('YOU KILLED 12, YOU LOST 30');
+    expect(c.lines.join(' ')).toContain('CUTTERS CUT 2');
   });
 });

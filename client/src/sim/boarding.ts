@@ -19,6 +19,7 @@ import { crewOf } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
 import { protectedByPort } from './law';
 import { nextRandom } from './random';
+import { startTruce } from './truce';
 import { checkSurrender } from './surrender';
 import { fitAttack, fitDefence, gainVeterancy, itemsUsed, resolveWave } from './boarding2';
 import { botAcceptsOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
@@ -169,6 +170,7 @@ export function leaveBoarding(world: World, b: Boarding, att: ShipState, p: Boar
   world.events.push({ type: 'withdrew', shipId: b.attackerId, targetId: b.defenderId, waves: b.round });
   endBoarding(world, b);
   att.boardCooldown = p.cooldownSeconds;
+  startTruce(world, att.id, b.defenderId);
 }
 
 /** The plan a bot (or AUTO) makes for the attacker now. */
@@ -189,6 +191,7 @@ export function autoDefencePlan(world: World, b: Boarding, att: ShipState, def: 
 function partShips(world: World, b: Boarding, att: ShipState, def: ShipState, cooldown: number): void {
   endBoarding(world, b);
   att.boardCooldown = cooldown;
+  startTruce(world, att.id, def.id);
   def.boardCooldown = Math.max(def.boardCooldown ?? 0, cooldown / 2);
 }
 
@@ -271,6 +274,7 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
   if (weak || b.round >= WAVE.maxWaves) {
     endBoarding(world, b);
     att.boardCooldown = p.cooldownSeconds;
+    startTruce(world, att.id, def.id);
     gainVeterancy(def); // M4e-5c: the defenders threw the boarders back
     world.events.push({ type: 'repelled', shipId: att.id, targetId: def.id, rounds: b.round, lostAttackers: Math.round(b.lostA), lostDefenders: Math.round(b.lostD) });
   }

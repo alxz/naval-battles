@@ -11,6 +11,7 @@ import { ballDamage, isOffenderOf } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
 import { gunneryReload } from './skills';
+import { inTruce } from './truce';
 import type { HitZone } from './hits';
 import type { AmmoType, Ball, GunParams, Island, PendingShot, ShipParams, ShipState, Side, World } from './types';
 
@@ -214,7 +215,9 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     // M3 step 7b: a hill or a cliff on the way stops the ball before it reaches a ship behind it.
     const blocked = ballBlocked(terrain, from, { x: ball.x, y: ball.y, z: ball.z });
     const shipFirst = hit && (!blocked || Math.hypot(hit.point.x - from.x, hit.point.y - from.y) <= Math.hypot(blocked.x - from.x, blocked.y - from.y));
-    if (hit && shipFirst) {
+    if (hit && shipFirst && inTruce(world, ball.shipId, hit.ship.id)) {
+      // M4f-2: just after a boarding the two ships do not hit each other: the ball flies on through.
+    } else if (hit && shipFirst) {
       hitBalls.add(ball.id);
       applyHit(world, hit.ship, ball, hit.zone, hit.point, g);
     } else if (blocked) {

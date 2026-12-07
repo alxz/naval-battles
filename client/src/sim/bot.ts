@@ -10,6 +10,7 @@
 // only through commands, like the player. Its shots get the same random errors as the player's.
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
+import { inTruce } from './truce';
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
@@ -1224,6 +1225,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M3b 3k (your test 30 Nov: 5 offenders in a minute at Santiago): shooting at an offender in safe water, the bots also hit
   // the law-abiding ships around it and became offenders in turn. Hold the fire while a protected ship is near the aim point.
   if (!goIn && bystanderNear(world, ship.id, enemy.id, target, ports, p.bystanderClearM)) return commands;
+  if (inTruce(world, ship.id, enemy.id)) return commands; // M4f-2: no fire at the ship it has just parted from in a boarding
   const aimDistance = Math.hypot(target.x - ship.x, target.y - ship.y);
   const maxDeg = GUNS.maxElevationDeg;
   const longest = predictLanding({ ...ship, speed: 0, elevationDeg: maxDeg }, params, side, STEP_SECONDS);

@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { createWorld } from './world';
+import { inTruce, startTruce, truceSecondsLeft } from './truce';
+import { orderBroadside } from './guns';
+import { stepWorld } from './step';
+
+describe('truce after a boarding (M4f-2)', () => {
+  it('holds for its seconds, for the pair only, in either order', () => {
+    const w = createWorld(5, 2);
+    expect(inTruce(w, 0, 1)).toBe(false);
+    startTruce(w, 0, 1, 15);
+    expect(inTruce(w, 0, 1)).toBe(true);
+    expect(inTruce(w, 1, 0)).toBe(true);
+    expect(inTruce(w, 0, 2)).toBe(false);
+    expect(truceSecondsLeft(w, 0, 1)).toBeCloseTo(15, 1);
+  });
+
+  it('ends after the seconds and is dropped from the world', () => {
+    const w = createWorld(5, 2);
+    startTruce(w, 0, 1, 15);
+    w.tick += 15 * 30 + 1;
+    expect(inTruce(w, 0, 1)).toBe(false);
+    expect(w.truces).toBeUndefined();
+  });
+
+  it('a second start only lengthens the same pair', () => {
+    const w = createWorld(5, 2);
+    startTruce(w, 0, 1, 5);
+    startTruce(w, 1, 0, 15);
+    expect(w.truces).toHaveLength(1);
+    expect(truceSecondsLeft(w, 0, 1)).toBeCloseTo(15, 1);
+  });
+});
+
+describe('truce in the guns (M4f-2)', () => {
+  // Two sloops 60 m apart; ship 1 fires its starboard broadside at ship 2 and the balls fly for 4 s.
+  function broadsideHits(truce: boolean): number {
+    const w = createWorld(7, 1);
+    w.ships = w.ships.slice(0, 1);
+    const a = w.ships[0]!;
+    const b = { ...a, id: 2, x: a.x, y: a.y + 60, team: 1 };
+    a.headingRad = 0;
+    a.elevationDeg = 2;
+    a.speed = 0;
+    b.speed = 0;
+    w.ships.push(b);
+    w.bots = [];
+    if (truce) startTruce(w, a.id, b.id, 30);
+    let hits = 0;
+    for (let i = 0; i < 4 * 30; i++) {
+      if (i === 0) orderBroadside(w, a, 'starboard', 1 / 30);
+      stepWorld(w, 1 / 30, { speedScale: 1, windDrift: false });
+      hits += w.events.filter((e) => e.type === 'hit' && e.shipId === b.id).length;
+    }
+    return hits;
+  }
+
+  it('hits without a truce and none with one', () => {
+    expect(broadsideHits(false)).toBeGreaterThan(0);
+    expect(broadsideHits(true)).toBe(0);
+  });
+});

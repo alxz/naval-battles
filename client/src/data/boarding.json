@@ -136,6 +136,7 @@
     "parleyChance": 0.05,
     "parleyMinWave": 2,
     "ransomCooldownSeconds": 180,
+    "truceSeconds": 15,
     "stock": {
       "sloop": {
         "ropes": 12,

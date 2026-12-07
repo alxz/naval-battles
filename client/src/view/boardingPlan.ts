@@ -109,6 +109,21 @@ export function reportLines(r: WaveReport, side: 'attacker' | 'defender' = 'atta
   return lines;
 }
 
+/**
+ * M4f-2 (your test 6 Dec): the card in the middle of the screen after a wave: who was killed, who was lost, the men and the
+ * stock left. `side` is whose screen it is; `now` is what is aboard after the wave.
+ */
+export function waveResultCard(r: WaveReport, side: 'attacker' | 'defender', now: { myMen: number; foeMen: number; ropeStock: number; items: number }): { title: string; lines: string[] } {
+  const att = side === 'attacker';
+  const mine = att ? r.lostA : r.lostD;
+  const theirs = att ? r.lostD : r.lostA;
+  const lines = [`YOU KILLED ${Math.round(theirs)}, YOU LOST ${Math.round(mine)}`, `MEN LEFT: YOU ${now.myMen}, THEM ${now.foeMen}`];
+  if (att) lines.push(`ROPES HOLDING ${r.ropesLeft}${r.ropesCut > 0 ? ` (${r.ropesCut} CUT)` : ''}`);
+  else lines.push(r.ropesCut > 0 ? `YOUR CUTTERS CUT ${r.ropesCut}, ${r.ropesLeft} HOLD` : `${r.ropesLeft} ROPES HOLD`);
+  lines.push(att ? `STOCK: ${now.ropeStock} ROPES, ${now.items} ITEMS` : `STOCK: ${now.items} ITEMS`);
+  return { title: `WAVE ${r.wave} RESULT`, lines };
+}
+
 /** Men per figure on the screen: about `figures` figures for the bigger crew at most. */
 export function menPerFigure(maxMen: number, figures = 28): number {
   return Math.max(1, Math.ceil(maxMen / figures));

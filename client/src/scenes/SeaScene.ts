@@ -54,6 +54,10 @@ import { gunsOn, predictLanding, reloadLeft } from '../sim/guns';
 import { foeInChaserArc, turnAbout } from '../view/chaserAim';
 import type { ShipParams, ShipState, Side, SimEvent } from '../sim/types';
 import { battleClasses, createWorld, enemiesFor } from '../sim/world';
+import { shipConsoleLines } from '../view/shipConsole';
+import { SAVE_EVERY_SECONDS, clearSession, loadSession, saveSession } from '../view/sessionSave';
+import type { SessionSnapshot } from '../view/sessionSave';
+import { ShipConsole } from './ShipConsole';
 
 /** M3 step 7d: a trader this far from you has got away (the battle can end without it). */
 const TRADER_GONE_M = 1500;
@@ -116,7 +120,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -184,6 +188,7 @@ export class SeaScene extends Phaser.Scene {
   private sailHeld = 0; // seconds a sail key has been held (gas pedal)
   private sailHeldLevel: number | null = null;
   private pauseMenu!: PauseMenu; // M3 step 7c: ESC
+  private shipConsole!: ShipConsole; // M4f-2: what is aboard (I)
   private paused = false;
   private ended = false; // M3 step 7c: a battle stopped with END GAME stays still under its banner
   private turnDevice!: TurnDevice;
@@ -271,6 +276,7 @@ export class SeaScene extends Phaser.Scene {
   private arenaStartedAt = '';
   private battleLog = new ArenaLog(); // M3 step 7d: the log of a battle against bots
   private battleStartedAt = '';
+  private battleSeed = 0; // M4f-2: kept with the session save
   private battleModes = new Map<number, string>();
   private arenaModes = new Map<number, string>(); // the last bot mode written to the log
   private logSaveSeconds = 0;
@@ -329,7 +335,7 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,M,O,Y,V,T,L,B,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -359,6 +365,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.chart.setOpen(!this.chart.isOpen()),
       () => this.toggleSpyglass(),
       () => this.panel.setAutoZoom(!this.panel.values.autoZoom),
+      () => this.toggleConsole(),
     );
     // Mouse wheel: roll to zoom in and out (this turns the automatic combat zoom off: you took over; rolling out at
     // the lowest zoom opens the spyglass for a few seconds);
@@ -506,6 +513,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.arenaResults.hide(),
       () => this.downloadLog(),
     );
+    this.shipConsole = new ShipConsole(this, () => this.toggleConsole());
     this.pauseMenu = new PauseMenu(
       this,
       () => this.setPaused(false),
@@ -585,7 +593,20 @@ export class SeaScene extends Phaser.Scene {
     );
     if (this.touch) this.panel.useGearButton(); // M4e-5c: the gear is a top-panel button on touch screens
     this.screenFit.apply();
-    this.restart(); // the first duel: bots at random places
+    // M4f-2: a battle kept in the browser's session (the page was thrown out of memory while the phone was locked) goes on;
+    // else the first duel: bots at random places.
+    const kept = this.startInArena ? null : loadSession();
+    if (kept) this.restoreSession(kept);
+    else this.restart();
+    const hide = (): void => {
+      if (document.visibilityState === 'hidden') this.onHidden();
+    };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', this.onHidden);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', this.onHidden);
+    });
     if (this.startInArena) this.enterArena(); // M4e-1: from the title screen's ARENA (after its code)
 
     // A click or tap on the sea gives the keyboard back to the game (see releaseFocus).
@@ -609,6 +630,9 @@ export class SeaScene extends Phaser.Scene {
       this.steerTarget();
     }
 
+    this.saveClock += seconds;
+    if (this.saveClock >= SAVE_EVERY_SECONDS) this.saveNow();
+
     // 1. Let the simulation catch up with real time (the arena can run faster).
     const simStart = performance.now();
     const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
@@ -621,7 +645,7 @@ export class SeaScene extends Phaser.Scene {
     const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
-    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.shipConsole.isShown() || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
     if (this.arena) {
       this.pickFocus();
@@ -1141,6 +1165,7 @@ export class SeaScene extends Phaser.Scene {
     this.boardScreen.layout(layout.width, layout.height);
     this.arenaResults.layout(layout.width, layout.height);
     this.pauseMenu.layout(layout.width, layout.height);
+    this.shipConsole.layout(layout.width, layout.height);
     const buttons = hudLayout(layout.width, layout.height, this.touch !== null).sound;
     this.chart.layout(layout.width, layout.height, buttons.y + buttons.h + 6);
     // Phone: the tuning gear, see-through, half over the lower edge of the minimap, near the right edge.
@@ -1209,6 +1234,7 @@ export class SeaScene extends Phaser.Scene {
 
     // H shows or hides the debug text (keys and all the numbers).
     if (Phaser.Input.Keyboard.JustDown(this.keys.H)) this.panel.toggleDebugText();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.toggleConsole();
     // L saves the battle log (M3 step 7d), as in the arena.
     if (Phaser.Input.Keyboard.JustDown(this.keys.L)) this.downloadLog();
 
@@ -1661,16 +1687,100 @@ export class SeaScene extends Phaser.Scene {
     this.hitFlash = [];
     this.chartState.sightings = []; // a new duel: the islands you know stay on the chart, the old ship marks go
     if (v.hidePirates && botMode) this.hidePirates(true); // TEST switch stays on for the next battle
+    this.battleSeed = seed;
     this.startBattleLog(seed);
+  }
+
+  // --- M4f-2: the session save -----------------------------------------------------------------------------------------
+
+  private saveClock = 0; // real seconds since the last save
+
+  /** The page goes to the background (lock screen, another app, a turned phone, a closed tab): keep the battle, and stop it. */
+  private readonly onHidden = (): void => {
+    if (!this.started || this.arena) return;
+    if (!this.paused && !this.ended && !this.banner.isShown() && !this.boardScreen.isOpen()) this.setPaused(true);
+    this.saveNow();
+  };
+
+  /** Keep the battle in the session storage; forget it when the battle is over. */
+  private saveNow(): void {
+    this.saveClock = 0;
+    if (!this.started || this.arena) return;
+    if (this.ended || this.banner.isShown()) {
+      clearSession();
+      return;
+    }
+    const c = { ballsFired: this.ballsFired, hullHits: this.hullHits, enemyBalls: this.enemyBalls, enemyHullHits: this.enemyHullHits, myDuelHullHits: this.myDuelHullHits, sunkBy: this.sunkBy, capturedBy: this.capturedBy };
+    saveSession({
+      v: 1,
+      savedAt: Date.now(),
+      world: this.sim.world,
+      scene: { seed: this.battleSeed, goal: this.goal, battleStartedAt: this.battleStartedAt, log: this.battleLog.exportLines(), counts: c },
+    });
+  }
+
+  /** Go on with a kept battle: the same world, paused, so you can look round before the sea moves again. */
+  private restoreSession(snap: SessionSnapshot): void {
+    const v = this.panel.values;
+    this.sim = new Simulation(snap.world);
+    this.sim.tuning.speedScale = speedScaleFor(v.speedScale, false, viewJson.soloSpeedScale);
+    this.sim.tuning.windDrift = v.windDrift;
+    this.goal = snap.scene.goal as GoalState | null;
+    this.battleSeed = snap.scene.seed;
+    this.battleStartedAt = snap.scene.battleStartedAt;
+    this.battleLog = new ArenaLog();
+    this.battleLog.importLines(snap.scene.log);
+    const gone = Math.max(0, Math.round((Date.now() - snap.savedAt) / 1000));
+    this.battleLog.add(snap.world.tick * STEP_SECONDS, `SESSION RESTORED: the page was loaded again after ${gone} s away; the battle goes on from here (the summary counts start again)`);
+    const c = snap.scene.counts;
+    this.ballsFired = c.ballsFired;
+    this.hullHits = c.hullHits;
+    this.enemyBalls = c.enemyBalls;
+    this.enemyHullHits = c.enemyHullHits;
+    this.myDuelHullHits = c.myDuelHullHits;
+    this.sunkBy = c.sunkBy;
+    this.capturedBy = c.capturedBy;
+    this.m4 = newM4Tally();
+    this.messageLog.clear();
+    this.rosterMemory = newRosterMemory();
+    this.bosun = newBosunMemory();
+    this.goalFlashUntil = -1;
+    this.pendingToast = null;
+    this.lastPlunder = null;
+    this.choiceNote = null;
+    this.started = true;
+    this.ended = false;
+    this.banner.hide();
+    this.rebuildShipImages();
+    this.wake.clear();
+    this.elevationDeg = this.ship(PLAYER_ID)?.elevationDeg ?? 5;
+    this.lastRudder = 0;
+    this.targetCircle = null;
+    this.cameraCentre = null;
+    this.hitFlash = [];
+    this.chartState.sightings = [];
+    this.setPaused(true);
   }
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
   private onPauseKey(): void {
-    if (this.messages.windowOpen()) this.messages.closeWindow();
+    if (this.shipConsole.isShown()) this.toggleConsole();
+    else if (this.messages.windowOpen()) this.messages.closeWindow();
     else if (this.chart.isOpen()) this.chart.setOpen(false);
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
     else if (this.paused) this.setPaused(false);
     else if (!this.banner.isShown() && !this.ended) this.setPaused(true);
+  }
+
+  /** M4f-2: the ship console (I, a click on the ship panel, a long press on a phone): what is aboard. Solo stops while it is open. */
+  private toggleConsole(): void {
+    if (this.shipConsole.isShown()) {
+      this.shipConsole.hide();
+      return;
+    }
+    const me = this.ship(PLAYER_ID);
+    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen()) return;
+    this.shipConsole.show(shipConsoleLines(this.sim.world, me), this.touch !== null);
   }
 
   private setPaused(on: boolean): void {
@@ -1719,6 +1829,7 @@ export class SeaScene extends Phaser.Scene {
     const verdict = battleVerdict(me, foes);
     const words = endWords(verdict.winner, verdict.dealt, verdict.taken);
     this.ended = true;
+    clearSession(); // M4f-2: the battle is over: a reload starts a new one
     this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `END GAME pressed: ${words.title} ${words.line}`);
     this.banner.request(verdict.winner === 'you' ? 'win' : verdict.winner === 'enemy' ? 'lose' : 'draw', words.line, this.duelStats(), words.title, true);
   }

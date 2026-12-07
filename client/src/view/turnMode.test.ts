@@ -4,9 +4,9 @@ import { forgetWorldTurns, setWorldTurns, worldTurns } from './turnMode';
 describe('turnMode', () => {
   afterEach(() => forgetWorldTurns());
 
-  it('the world turns by default', () => {
+  it('the ship turns by default (the old look)', () => {
     forgetWorldTurns();
-    expect(worldTurns()).toBe(true);
+    expect(worldTurns()).toBe(false);
   });
 
   it('remembers the choice in the session even when storage is not there', () => {

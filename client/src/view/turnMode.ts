@@ -1,5 +1,5 @@
-// M4f-1: which way the view turns. true (the default) = the world turns around your ship, which stays in the middle with its
-// bow to the north-east; false = the world stands still and the ship turns (the old look). Kept in the browser
+// M4f-1: which way the view turns. true = the world turns around your ship, which stays in the middle with its
+// bow to the north-east; false (the default since M4f-2, your test 6 Dec: it made you dizzy) = the world stands still and the ship turns (the old look). Kept in the browser
 // (localStorage can throw in private windows: then it just stays in memory).
 
 const KEY = 'naval.worldTurns';
@@ -14,7 +14,7 @@ export function worldTurns(): boolean {
   } catch {
     saved = null;
   }
-  current = saved === null ? true : saved === 'yes';
+  current = saved === 'yes';
   return current;
 }
 
