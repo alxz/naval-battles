@@ -796,6 +796,16 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   }
   const commands: Command[] = [];
   const id = ship.id;
+  // M4c-8 (your test 8 Dec, "team-kill"): the target may have changed sides since it was chosen: a prize you took hoists your flag
+  // and your friends must stop shooting it. A target of the bot's own team is no enemy any more.
+  const sameTeamTarget = bot.enemyId >= 0 ? world.ships.find((s) => s.id === bot.enemyId) : undefined;
+  if (sameTeamTarget && sameTeamTarget.id !== ship.id && sameTeamTarget.team === ship.team) {
+    bot.enemyId = -1;
+    delete bot.finishLeft;
+    delete bot.finishMemory;
+    delete bot.siege;
+    if (bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'board') bot.mode = 'idle';
+  }
   // M4b step 2: the enemy is what this ship believes about it (its contact), not the real ship of the world.
   const enemy = believedShip(world, id, bot.enemyId, ship.shipClass);
   const seen = !world.sight || !!contactOf(world, id, bot.enemyId)?.visible; // in view right now (else: the last known place)

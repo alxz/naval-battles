@@ -68,3 +68,20 @@ describe('the called friend really sails to the fight', () => {
     expect(d1).toBeLessThan(d0 - 500);
   });
 });
+
+describe('a prize that hoisted your flag is no target for your friends (M4c-8)', () => {
+  it('a bot whose target changed to its own team drops it and fires no more', async () => {
+    const { thinkBots } = await import('./bot');
+    const w = scene();
+    const friend = w.ships[2]!;
+    friend.x = 300; friend.y = 0; // close to the "prize" (ship 2)
+    const bot = w.bots[1]!;
+    bot.mode = 'engage';
+    bot.enemyId = 2;
+    w.ships[1]!.team = 0; // the enemy was taken as a prize: your team now
+    w.ships[1]!.prizeOf = { captorId: 1, seconds: 0, valueGold: 100, team: 1 };
+    const cmds = thinkBots(w, []);
+    expect(bot.enemyId).toBe(-1);
+    expect(cmds.some((c) => c.type === 'fire')).toBe(false);
+  });
+});

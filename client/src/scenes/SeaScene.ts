@@ -47,6 +47,7 @@ import { bearingDegToHeadingRad, headingRadToBearingDeg } from '../sim/angles';
 import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES, WORLD } from '../sim/data';
 import { touchesLand } from '../sim/land';
 import { openWaterSpot } from '../sim/spawn';
+import { respawnSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import { circleRudder } from '../sim/circle';
 import type { Circle } from '../sim/circle';
@@ -1669,10 +1670,20 @@ export class SeaScene extends Phaser.Scene {
     const sloop = SHIP_CLASSES['sloop'];
     if (me && sloop) {
       // Where the last duel ended, if that is open water (a ship that sank on the shore starts at the old place).
-      if (last && !touchesLand({ ...me, x: last.x, y: last.y, headingRad: last.headingRad }, sloop, ISLANDS)) {
+      let here: { x: number; y: number } = last ?? me;
+      if (last?.sunk && botMode) {
+        // M4c-8 (your test 8 Dec): a lost ship means a new life under your side: the new ship appears in the centre of the nearest
+        // port of your side (a renegade: in the open sea, out of any port's guns), not at the wreck, where the shore guns were.
+        const spot = respawnSpot(this.side, this.navyNation, last, PORTS);
+        const blocked = (x: number, y: number): boolean => touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
+        const heading = seaHeading(spot.x, spot.y, blocked);
+        const free = blocked(spot.x, spot.y) ? openWaterSpot(world, ISLANDS, spot, 0, 400, sloop, []) : spot;
+        const at = free ?? spot;
+        this.sim.queueCommand({ type: 'placeShip', shipId: PLAYER_ID, x: at.x, y: at.y, headingRad: heading, shipClass: 'sloop' });
+        here = at;
+      } else if (last && !touchesLand({ ...me, x: last.x, y: last.y, headingRad: last.headingRad }, sloop, ISLANDS)) {
         this.sim.queueCommand({ type: 'placeShip', shipId: PLAYER_ID, x: last.x, y: last.y, headingRad: last.headingRad, shipClass: 'sloop' });
       }
-      const here = last ?? me;
       if (botMode) {
         const placed: ShipState[] = [{ ...me, x: here.x, y: here.y }];
         for (const [k, bot] of world.ships.slice(1).entries()) {
