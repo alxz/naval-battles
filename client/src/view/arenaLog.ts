@@ -30,7 +30,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'M4c 8 (M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'M4c 9 (M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 
@@ -452,7 +452,7 @@ export class ArenaLog {
       } else if (e.type === 'prizeSold') {
         this.prizesSold++;
         this.prizeGold += e.gold;
-        this.add(now, `PRIZE SOLD: ${who(world, e.shipId)} reached ${PORTS[e.port]?.name ?? 'a port'}: ${e.gold} gold to ${who(world, e.byShipId)}`);
+        this.add(now, `PRIZE SOLD: ${who(world, e.shipId)} reached ${PORTS[e.port]?.name ?? 'a port'}: ${e.gold} gold to ${who(world, e.byShipId)}${e.bounty ? ` (bounty ${e.bounty})` : ''}`);
       } else if (e.type === 'prizeLost') {
         this.prizesLost++;
         this.add(now, `PRIZE LOST: ${who(world, e.shipId)} did not reach a port in time`);

@@ -1,5 +1,6 @@
 // M4-2 (D93, D94): boarding and capture.
 import { describe, expect, it } from 'vitest';
+import { crewCap } from './data';
 import { boardingOf, boardingPower, canBoard, cargoMoved, goldOf, menWhoJoin, roundLoss, startBoarding, stepBoarding } from './boarding';
 import { isBoldPair, newBot, wantsToBoard } from './bot';
 import { applyCommand } from './commands';
@@ -49,9 +50,16 @@ describe('M4-2 boarding: formulas', () => {
     expect(roundLoss(500, 3)).toBe(3);
   });
   it('D64: 5% of the beaten crew join, never above the winner full crew', () => {
-    expect(menWhoJoin(40, 30, 60)).toBe(2);
+    expect(menWhoJoin(40, 50, 60)).toBe(2); // above 70% of the full crew: only the 5%
     expect(menWhoJoin(40, 59, 60)).toBe(1);
     expect(menWhoJoin(40, 60, 60)).toBe(0);
+  });
+  it('M4c-9 (D101): a winner below 70% of its full crew also presses captives into service (35% in all), up to the full crew', () => {
+    expect(menWhoJoin(40, 30, 60)).toBe(14);
+    expect(menWhoJoin(40, 41, 60)).toBe(14); // 41 / 60 = 68%
+    expect(menWhoJoin(40, 42, 60)).toBe(2); // 70%: not short any more
+    expect(menWhoJoin(10, 5, 60)).toBe(4); // 35% of 10 = 3.5 -> 4
+    expect(menWhoJoin(100, 10, 20)).toBe(10); // never above the full crew
   });
   it('plunder moves the cargo the winner hold still takes', () => {
     expect(cargoMoved(1, 300, 0, 40)).toBe(40);
@@ -104,7 +112,7 @@ describe('M4-2 boarding: the fight', () => {
     expect(cap).toMatchObject({ shipId: 2, byShipId: 1, rounds: 0, gold, cargoT: SHIP_CLASSES['sloop']!.holdT });
     expect(sloop.gold).toBeGreaterThanOrEqual(gold);
     expect(sloop.cargo).toBeCloseTo(1);
-    expect(crewOf(sloop)).toBe(40 + Math.round(SHIP_CLASSES['fluyt']!.crew * BOARDING.joinShare) - prizeCrewFor('fluyt'));
+    expect(crewOf(sloop)).toBe(40 + menWhoJoin(SHIP_CLASSES['fluyt']!.crew, 40, crewCap('sloop')) - prizeCrewFor('fluyt'));
     expect(fluyt.sunk).toBe(false);
     expect(fluyt.prizeOf?.captorId).toBe(1);
     expect(w.events.some((e) => e.type === 'prizeChoice' && e.shipId === 2 && e.choice === 'prize')).toBe(true);

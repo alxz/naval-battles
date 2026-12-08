@@ -138,7 +138,7 @@ export type SimEvent =
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'salvage'; shipId: number; byShipId: number; gold: number; men: number } // M4-7: a beaten ship sunk on purpose still pays a little
-  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number }
+  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number }
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
   | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
@@ -897,6 +897,8 @@ export interface BoardingParams {
   repelLossShare: number; // the attacker lost more than this share of its boarders: repelled
   cooldownSeconds: number; // wait after being repelled
   joinShare: number; // D64: this share of the beaten crew joins the winner
+  pressBelow: number; // M4c-9 (D101): a winner with less than this share of its full crew ...
+  pressShare: number; // ... also presses this share of the beaten crew into service (captives refill the crew)
   botCrewRatio: number; // a pirate bot boards a fighting target when its crew is this many times the target's ...
   botSlowSails: number; // ... and the target's sails are below this share ...
   botSlowMps: number; // ... or its speed below this
@@ -917,6 +919,7 @@ export interface PrizeParams {
   crewShare: number; // the prize crew: this share of the prize's sailing crew ...
   crewMin: number; // ... at least this many
   spareCrew: number; // a bot sends a prize only if it keeps its own sailing crew plus this many
+  bountyShare: number; // M4c-9 (D101): a prize that was under the black flag brings this share of its value more, from a port of a nation
   valueShare: number; // the captor gets this share of the prize's value when it reaches a port
   seconds: number; // a prize that has not reached a port by then is lost (the arena gives the ship back)
   releaseIgnoreSeconds: number; // a released ship is left alone this long by its captor

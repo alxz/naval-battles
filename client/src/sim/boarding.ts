@@ -38,7 +38,9 @@ export function roundLoss(otherPower: number, crew: number, p: BoardingParams = 
 
 /** D64: how many of the beaten crew join the winner (never above the winner's full crew). */
 export function menWhoJoin(beatenCrew: number, winnerCrew: number, winnerFull: number, p: BoardingParams = BOARDING): number {
-  return Math.max(0, Math.min(Math.round(beatenCrew * p.joinShare), winnerFull - winnerCrew));
+  // M4c-9 (D101): a winner short of men (below `pressBelow` of its full crew) also presses captives into service.
+  const share = p.joinShare + (winnerFull > 0 && winnerCrew / winnerFull < p.pressBelow ? p.pressShare : 0);
+  return Math.max(0, Math.min(Math.round(beatenCrew * share), winnerFull - winnerCrew));
 }
 
 /** Plunder: tons of cargo that move from the beaten hold to the winner's (what the winner's hold still takes). */

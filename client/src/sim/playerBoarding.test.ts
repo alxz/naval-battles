@@ -93,6 +93,7 @@ describe('M4-4 the player captures', () => {
     w.ships[0]!.gold = 100;
     w.ships[0]!.crew = 15;
     capture(w, w.ships[0]!, w.ships[1]!, 0, 0, 0);
+    w.ships[0]!.crew = 17; // M4c-9: captives now fill a short crew; this test keeps the old 15 + 2 men (too few to send the old ship)
     const goldAfterPlunder = w.ships[0]!.gold ?? 0;
     const menAfterPlunder = w.ships[0]!.crew ?? 0; // 15 and the beaten men who joined (D64)
     w.events = [];

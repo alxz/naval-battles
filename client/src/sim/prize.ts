@@ -239,6 +239,15 @@ export function notePrizeHits(world: World, p: PrizeParams = PRIZE): void {
 }
 
 /** The gold a prize brings now: its value less the cuts for shelling it on the way (never below nothing). */
+/**
+ * M4c-9 (D101): the price on the head of a black-flag ship. A prize that was a pirate (its first nation is `pirates`) brings
+ * `bountyShare` of its value more when it is sold in a port of a nation (a haven or a port with no owner pays none).
+ */
+export function prizeBounty(prize: { valueGold: number; nation?: string }, portOwner: string | null | undefined, p: PrizeParams = PRIZE): number {
+  if (prize.nation !== 'pirates' || !portOwner || portOwner === 'pirates') return 0;
+  return Math.round(prize.valueGold * p.bountyShare);
+}
+
 export function prizeSaleGold(prize: { valueGold: number; shelled?: number }, p: PrizeParams = PRIZE): number {
   return Math.round(prize.valueGold * Math.max(0, 1 - (prize.shelled ?? 0) * p.ownHitPenalty));
 }
@@ -288,9 +297,10 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
       if (prize.auction < p.auctionSeconds) continue;
       const soldIn = prize.auctionPort ?? port;
       const captor = world.ships.find((s) => s.id === prize.captorId);
-      const gold = prizeSaleGold(prize, p);
+      const bounty = prizeBounty(prize, PORTS[soldIn]?.owner, p);
+      const gold = prizeSaleGold(prize, p) + bounty;
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
-      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn });
+      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}) });
       delete ship.prizeOf;
       if (!world.arena) renewSold(world, ship, soldIn); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {

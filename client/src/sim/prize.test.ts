@@ -4,7 +4,7 @@ import { newBot, thinkBot } from './bot';
 import { applyCommand } from './commands';
 import { canBoard } from './boarding';
 import { PRIZE, SHIP_CLASSES } from './data';
-import { applyPrizeChoice, auctionHeading, notePrizeHits, oldShipPlan, prizeChoiceFor, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
+import { applyPrizeChoice, auctionHeading, notePrizeHits, oldShipPlan, prizeChoiceFor, prizeBounty, prizeCrewFor, prizeSaleGold, prizeValue, stepPrizes } from './prize';
 import { PORTS } from './port';
 import type { ShipState, World } from './types';
 
@@ -272,5 +272,15 @@ describe('M4c-3: men are whole numbers (your test 7 Dec)', () => {
     expect(opts.find((o) => o.choice === 'prize')?.crewAfter).toBe(39 - prizeCrewFor(other.shipClass));
     const plan = oldShipPlan(me, other);
     expect(Number.isInteger(plan.menOver)).toBe(true);
+  });
+});
+
+describe('M4c-9 (D101): the bounty on a black-flag prize', () => {
+  it('a prize that was a pirate brings bountyShare of its value more in a port of a nation; none in a haven or an ownerless port, none for others', () => {
+    expect(prizeBounty({ valueGold: 1000, nation: 'pirates' }, 'spain')).toBe(500);
+    expect(prizeBounty({ valueGold: 1000, nation: 'pirates' }, 'pirates')).toBe(0);
+    expect(prizeBounty({ valueGold: 1000, nation: 'pirates' }, null)).toBe(0);
+    expect(prizeBounty({ valueGold: 1000, nation: 'england' }, 'spain')).toBe(0);
+    expect(prizeBounty({ valueGold: 1000 }, 'spain')).toBe(0);
   });
 });

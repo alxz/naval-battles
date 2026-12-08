@@ -202,7 +202,7 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
     return { title: 'MEN RESCUED!', line: `${e.men} SURVIVORS FROM A BOAT JOIN YOUR CREW`, good: true };
   }
   if (e.type === 'prizeSold' && e.byShipId === meId) {
-    return { title: 'PRIZE SOLD!', line: `+${e.gold} GOLD${PORTS[e.port] ? ` IN ${PORTS[e.port]!.name.toUpperCase()}` : ''}`, good: true };
+    return { title: 'PRIZE SOLD!', line: `+${e.gold} GOLD${e.bounty ? ` (BOUNTY ${e.bounty})` : ''}${PORTS[e.port] ? ` IN ${PORTS[e.port]!.name.toUpperCase()}` : ''}`, good: true };
   }
   if (e.type === 'repelled' && e.shipId === meId) {
     return { title: 'BOARDING REPELLED!', line: `YOU LOST ${e.lostAttackers} MEN, THEY LOST ${e.lostDefenders}. TRY AGAIN IN ${BOARDING.cooldownSeconds} S`, good: false };
