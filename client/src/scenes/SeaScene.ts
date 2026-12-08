@@ -939,7 +939,7 @@ export class SeaScene extends Phaser.Scene {
     const cosT = Math.abs(Math.cos(this.turn));
     const sinT = Math.abs(Math.sin(this.turn));
     const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW: halfW * cosT + halfH * sinT, halfH: halfW * sinT + halfH * cosT };
-    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []));
+    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,
@@ -1784,6 +1784,11 @@ export class SeaScene extends Phaser.Scene {
     this.hitFlash = [];
     this.chartState.sightings = [];
     this.setPaused(true);
+  }
+
+  /** M4c-7 (your iPhone test): the end banner, the choice after a victory and the prize window cover the minimap (it hides and does not take taps). */
+  private endCardsShown(): boolean {
+    return this.banner.isShown() || this.ended || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined;
   }
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */

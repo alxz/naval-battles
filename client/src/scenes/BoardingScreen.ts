@@ -108,6 +108,7 @@ interface Flash {
 
 const POOL = 110;
 const WAVE_SECONDS = 3.6; // the animation of one wave
+const END_SECONDS = 15; // M4c-7: the end card goes away by itself (CONTINUE sooner)
 const RESULT_SECONDS = 6; // M4f-2: the wave result card stays this long (a tap, Enter or Space closes it sooner)
 const AUTO_DELAY = 0.9; // AUTO presses ATTACK! this long after the plan shows
 const STRIKE_CONFIRM = 3; // M4e-4: seconds a first tap on STRIKE waits for the second
@@ -169,6 +170,9 @@ export class BoardingScreen {
   private autoClock = 0;
   private logLines: string[] = [];
   private logOpen = false;
+  private toastText = '';
+  private toastLeft = 0;
+  private endLeft = 0; // M4c-7: the end card closes itself after END_SECONDS
   private dragging: SliderKey | DefSliderKey | null = null;
   private waitingStep = false; // a plan or a parley was sent; the next step answers
   private parleyAsked: number | null = null;
@@ -360,6 +364,14 @@ export class BoardingScreen {
         this.dirty = true;
       }
     }
+    if (this.toastLeft > 0) {
+      this.toastLeft -= dt;
+      if (this.toastLeft <= 0) this.dirty = true;
+    }
+    if (this.phase === 'end' && !this.logOpen) {
+      this.endLeft -= dt;
+      if (this.endLeft <= 0) return void this.close();
+    }
     if (this.resultCard) {
       this.resultCard.left -= dt;
       if (this.resultCard.left <= 0 || this.phase !== 'plan') {
@@ -473,6 +485,7 @@ export class BoardingScreen {
 
   private finish(card: EndCard): void {
     this.phase = 'end';
+    this.endLeft = END_SECONDS;
     this.end = card;
     this.demand = null;
     this.logLines.push(card.title);
@@ -534,24 +547,26 @@ export class BoardingScreen {
 
   private tap(x: number, y: number): void {
     const l = this.lay;
-    if (this.resultCard && inside(l.scene, x, y)) {
+    if (this.resultCard && inside(this.cardRect(), x, y)) {
       this.resultCard = null; // M4f-2: a tap on the card or the scene closes it
       this.dirty = true;
       return;
     }
-    if (inside(l.modeButton, x, y)) {
+    const sideOn = !this.sideHidden(); // M4c-7: the side buttons lie under every card and the tactic list
+    if (sideOn && inside(l.modeButton, x, y)) {
       const next = nextLabelMode(labelMode());
       setLabelMode(next);
-      this.logLines.push(`BUTTONS: ${labelModeName(next)}`);
+      this.toastText = `BUTTONS: ${labelModeName(next)}`; // M4c-7: a small note in the log bar, not a log line
+      this.toastLeft = 2;
       this.dirty = true;
       return;
     }
-    if (inside(l.soundButton, x, y)) {
+    if (sideOn && inside(l.soundButton, x, y)) {
       this.host.onSound();
       this.dirty = true;
       return;
     }
-    if (inside(l.logButton, x, y) || (this.logOpen && inside(l.scene, x, y))) {
+    if ((sideOn && inside(l.logButton, x, y)) || (this.logOpen && inside(l.scene, x, y))) {
       // M4e-5b (your test 6 Dec): the log opens also after the fight, to read how it went.
       this.logOpen = !this.logOpen;
       this.dirty = true;
@@ -672,12 +687,12 @@ export class BoardingScreen {
   private controlAt(x: number, y: number): { key: TipKey; rect: Rect } | null {
     const l = this.lay;
     const att = this.mode === 'attack';
-    const list: [Rect, TipKey][] = [[l.soundButton, 'sound'], [l.modeButton, 'labels'], [l.logButton, 'log']];
-    if (this.phase !== 'end' && !this.demand) {
+    const list: [Rect, TipKey][] = this.sideHidden() ? [] : [[l.soundButton, 'sound'], [l.modeButton, 'labels'], [l.logButton, 'log']];
+    if (this.phase !== 'end' && !this.demand && !this.resultCard && !this.logOpen) {
       const sliders: TipKey[] = att ? ['ropes', 'boarders', 'snipers', 'holders'] : ['line1', 'line2', 'defSnipers', 'cutters'];
       const items: TipKey[] = att ? ['grape', 'grenades', 'armour', 'rum'] : ['nets', 'grenades', 'armour', 'rum'];
       l.sliders.forEach((r, i) => list.push([r, sliders[i]!]));
-      l.items.forEach((r, i) => list.push([r, items[i]!]));
+      if (!this.sideHidden()) l.items.forEach((r, i) => list.push([r, items[i]!]));
       const presets: TipKey[] = ['rush', 'balanced', 'careful'];
       l.presets.forEach((r, i) => list.push([r, presets[i]!]));
       list.push([l.style, 'style'], [l.auto, 'auto'], [l.ransom, att ? 'ransom' : 'offer'], [l.leave, att ? 'leave' : 'strike'], [l.action, att ? 'attack' : 'hold']);
@@ -687,6 +702,18 @@ export class BoardingScreen {
   }
 
   /** The tip box over everything: words wrapped to the box, above the control (below when there is no room). */
+  /** M4c-7: the card of a wave result covers the scene and the row of sliders under it. */
+  private cardRect(): Rect {
+    const l = this.lay;
+    const bottom = l.sliders[0] ? l.sliders[0].y + l.sliders[0].h : l.scene.y + l.scene.h;
+    return { x: l.scene.x, y: l.scene.y, w: l.scene.w, h: bottom - l.scene.y };
+  }
+
+  /** M4c-7: something lies over the scene: the side buttons (log, sound, labels, items) hide. */
+  private sideHidden(): boolean {
+    return this.logOpen || this.demand !== null || this.phase === 'end' || this.resultCard !== null || this.presetMenuOpen;
+  }
+
   private drawTip(u: Phaser.GameObjects.Graphics, big: boolean): void {
     if (!this.tip) return;
     const kind: TextKind = big ? 'main' : 'small';
@@ -941,7 +968,7 @@ export class BoardingScreen {
       g.fillStyle(0x3a6a9a, 0.5).fillRect(Math.round(sc.x + r() * (sc.w - 10)), Math.round(sc.y + 6 + r() * (sc.h - 14)), 6, 1);
     }
     this.drawShips();
-    if (this.phase !== 'end' && !this.logOpen && !this.demand) this.drawDebris(g);
+    if (this.phase !== 'end' && !this.logOpen && !this.demand && !this.resultCard) this.drawDebris(g);
     // M4e-5b: the ships are bigger than the scene: everything outside it is covered (the controls lie over the bows).
     u.fillStyle(0x07111d, 1);
     u.fillRect(0, 0, this.width, sc.y).fillRect(0, sc.y + sc.h, this.width, this.height - sc.y - sc.h);
@@ -951,11 +978,11 @@ export class BoardingScreen {
     this.drawControls(u, big);
     this.drawLog(u, big);
     if (this.demand && this.phase === 'plan') this.drawDemand(u, big);
-    if (this.resultCard && this.phase === 'plan' && !this.demand && !this.logOpen) this.drawResult(u, big);
+    if (this.resultCard && this.phase === 'plan' && !this.demand && !this.logOpen) this.drawResult(u);
     if (this.phase === 'end' && this.end && !this.logOpen) this.drawEnd(u, big);
     this.tipG.clear();
     this.drawTip(this.tipG, big);
-    const shipsShown = this.phase !== 'end' && !this.logOpen && !this.demand;
+    const shipsShown = this.phase !== 'end' && !this.logOpen && !this.demand && !this.resultCard;
     for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD]) if (!shipsShown) o.setVisible(false);
     for (let i = this.textIndex; i < this.texts.length; i++) this.texts[i]!.setVisible(false);
     for (let i = this.iconIndex; i < this.icons.length; i++) this.icons[i]!.setVisible(false);
@@ -992,7 +1019,7 @@ export class BoardingScreen {
     const top = Math.round(sc.y + sc.h * 0.16);
     const staff = Math.round(FLAG_H * fs * 2.6);
     const g = this.bg;
-    if (this.phase === 'end' || this.logOpen || this.demand) return; // the cards cover the scene: no staffs through them
+    if (this.phase === 'end' || this.logOpen || this.demand || this.resultCard) return; // the cards cover the scene: no staffs through them
     g.fillStyle(0x3a2814, 1).fillRect(ax - 2, top, 2, staff).fillRect(dx + fw, top, 2, staff);
     g.fillStyle(0xd8b040, 1).fillRect(ax - 3, top - 2, 4, 2).fillRect(dx + fw - 1, top - 2, 4, 2);
     if (this.scene.textures.exists(`flag-${this.nations.a}`)) this.flagA.setTexture(`flag-${this.nations.a}`).setOrigin(0, 0).setScale(fs).setPosition(ax, top).setVisible(true);
@@ -1148,7 +1175,7 @@ export class BoardingScreen {
     const scale = this.figScale();
     this.figures.forEach((img, i) => {
       const f = figs[i];
-      if (!f || this.phase === 'end' || this.logOpen || this.demand) return void img.setVisible(false);
+      if (!f || this.phase === 'end' || this.logOpen || this.demand || this.resultCard) return void img.setVisible(false);
       const key = f.fallen ? (f.officer ? 'bf-xo' : 'bf-x') : figureKey(f.side === 'a' ? this.nations.a : this.nations.d, f.side, f.officer, i);
       img.setTexture(key).setScale(scale).setPosition(f.x, f.y).setVisible(true).setData('home', { x: f.x, y: f.y, side: f.side, fallen: f.fallen });
     });
@@ -1168,7 +1195,7 @@ export class BoardingScreen {
   /** Every frame: ropes, the wave animation (shots, cut ropes, men crossing, the clash), smoke and flashes, AUTO's countdown. */
   private drawFx(dt: number): void {
     const g = this.fx.clear();
-    const hidden = !this.open_ || this.phase === 'end' || this.logOpen || this.demand !== null;
+    const hidden = !this.open_ || this.phase === 'end' || this.logOpen || this.demand !== null || this.resultCard !== null;
     this.stepParticles(dt);
     if (hidden) {
       for (const s of this.smoke) s.setVisible(false);
@@ -1390,7 +1417,7 @@ export class BoardingScreen {
     // M4c-5b: a phone: 16 px for the title, the names and the men; the title is just WAVE n/4 (the header is red when boarded).
     const titleText = big ? `${word} - WAVE ${wave}/${WAVE.maxWaves}` : `WAVE ${wave}/${WAVE.maxWaves}`;
     const title = this.text(titleKind, this.phase === 'end' ? word : titleText, h.x + h.w / 2, h.y + 3, blink ? '#ff6a4a' : '#ffe066', 0.5, h.w - 12);
-    const lineY = h.y + (big ? 33 : 19);
+    const lineY = h.y + (big ? 33 : 21);
     const small: TextKind = big ? 'main' : 'big';
     const short: Record<string, string> = { SLOOP: 'SLOOP', FLUYT: 'FLUYT', CARAVEL: 'CARAV', BRIGANTINE: 'BRIG', FRIGATE: 'FRIG' };
     const full = (c: string | undefined): string => c?.toUpperCase() ?? '';
@@ -1504,7 +1531,8 @@ export class BoardingScreen {
       ROPES: ['anchor'], BOARDERS: ['cutlass'], SNIPERS: ['sight'], HOLDERS: ['shield'], 'LINE 1': ['shield'], 'LINE 2': ['shield', 'shield'], CUTTERS: ['axe'],
     };
     const shortName: Record<string, string> = { ROPES: 'ROPES', BOARDERS: 'BOARD', SNIPERS: 'SNIPE', HOLDERS: 'HOLD', 'LINE 1': 'L1', 'LINE 2': 'L2', CUTTERS: 'CUT' };
-    rows.sliders.forEach((sl, i) => {
+    const cardOn = this.resultCard !== null && this.phase === 'plan' && !this.demand && !this.logOpen;
+    if (!cardOn) rows.sliders.forEach((sl, i) => {
       const r = l.sliders[i]!;
       this.plate(u, r, COLOURS.plate, sl.off ? COLOURS.dim : COLOURS.edge, 0.95);
       const tint = sl.off ? 0x7a8a9a : 0xffffff;
@@ -1532,13 +1560,15 @@ export class BoardingScreen {
       u.fillStyle(sl.off ? 0x7a8a9a : 0xffe066, 1).fillRect(kx - 3, ty - 4, 6, 13);
     });
     const st = l.style;
+    if (!cardOn) {
     this.plate(u, st, COLOURS.off, COLOURS.edge, 0.95);
     this.text('small', 'STYLE', st.x + st.w / 2, st.y + 2, '#cfe6f7', 0.5, st.w - 4);
     this.text(big ? 'main' : 'big', styleWord(rows.style), st.x + st.w / 2, st.y + (big ? 14 : 14), '#ffe066', 0.5, st.w - 4);
     this.text('small', this.info.lastEnemy ? `THEY: ${styleWord(this.info.lastEnemy)}` : 'THEY: ?', st.x + st.w / 2, st.y + st.h - (big ? 12 : 11), '#9ab8ff', 0.5, st.w - 4);
+    }
     const itemIcons: Record<string, IconKey> = { GRAPE: 'grape', GRENADES: 'bomb', ARMOUR: 'helmet', RUM: 'bottle', NETS: 'net' };
     const itemWords: Record<string, string[]> = { GRAPE: ['GRAPE'], GRENADES: ['GRENADES', 'BOMBS', 'BOMB'], ARMOUR: ['ARMOUR', 'ARMOR', 'MAIL'], RUM: ['RUM'], NETS: ['NETS', 'NET'] };
-    rows.items.forEach((it, i) => {
+    if (!this.sideHidden()) rows.items.forEach((it, i) => {
       const r = l.items[i]!;
       this.plate(u, r, it.on ? COLOURS.on : COLOURS.plate, it.on ? 0x9be08b : COLOURS.dim, 0.95);
       const ik = itemIcons[it.name];
@@ -1597,7 +1627,7 @@ export class BoardingScreen {
   private drawDemand(u: Phaser.GameObjects.Graphics, big: boolean): void {
     const d = this.demand!;
     const sc = this.lay.scene;
-    u.fillStyle(0x07111d, 0.82).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
+    u.fillStyle(0x07111d, 0.97).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
     this.text(big ? 'big' : 'main', 'THEY DEMAND A RANSOM', sc.x + sc.w / 2, sc.y + sc.h * 0.22, '#ffe066', 0.5, sc.w - 12);
     this.text(big ? 'main' : 'small', `${Math.round(d.share * 100)}% OF YOUR GOLD: ${d.gold} GOLD. THEY CAST OFF IF YOU PAY`, sc.x + sc.w / 2, sc.y + sc.h * 0.22 + (big ? 26 : 16), '#e8f2fa', 0.5, sc.w - 12);
     const bt = this.demandButtons();
@@ -1612,18 +1642,22 @@ export class BoardingScreen {
   }
 
   /** M4f-2: the result of the wave in the middle of the scene on a see-through plate (a tap closes it). */
-  private drawResult(u: Phaser.GameObjects.Graphics, big: boolean): void {
+  private drawResult(u: Phaser.GameObjects.Graphics): void {
     const c = this.resultCard!;
-    const sc = this.lay.scene;
-    const lineH = big ? 16 : 11;
-    const w = Math.min(sc.w - 16, big ? 340 : 220);
-    const h = (c.lines.length + 2) * lineH + 8;
-    const x = Math.round(sc.x + (sc.w - w) / 2);
-    const y = Math.round(sc.y + (sc.h - h) / 2);
-    u.fillStyle(0x07111d, 0.86).fillRect(x, y, w, h);
-    u.lineStyle(1, COLOURS.gold, 0.9).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    this.text(big ? 'main' : 'small', c.title, x + w / 2, y + 5, '#ffe066', 0.5, w - 8);
-    c.lines.forEach((s, i) => this.text(big ? 'main' : 'small', s, x + w / 2, y + 5 + (i + 1.5) * lineH, '#e8f2fa', 0.5, w - 8));
+    const r = this.cardRect();
+    u.fillStyle(0x07111d, 0.98).fillRect(r.x, r.y, r.w, r.h); // M4c-7: over the scene and the sliders, almost opaque
+    u.lineStyle(2, COLOURS.gold, 1).strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    const n = c.lines.length;
+    const lineKind: TextKind = 'big';
+    const lineH = 20;
+    const titleKind: TextKind = r.h >= 24 + 12 + n * lineH + 8 ? 'huge' : 'big';
+    const titleH = titleKind === 'huge' ? 24 : 16;
+    const total = titleH + 10 + n * lineH;
+    let y = Math.round(r.y + (r.h - total) / 2);
+    this.text(titleKind, c.title, r.x + r.w / 2, y, '#ffe066', 0.5, r.w - 16);
+    y += titleH + 10;
+    c.lines.forEach((s, i) => this.text(lineKind, [s], r.x + r.w / 2, y + i * lineH, '#e8f2fa', 0.5, r.w - 16));
+    this.text('small', 'TAP TO CLOSE', r.x + r.w / 2, r.y + r.h - 11, '#7a8a9a', 0.5);
   }
 
   private drawLog(u: Phaser.GameObjects.Graphics, big: boolean): void {
@@ -1631,16 +1665,19 @@ export class BoardingScreen {
     const kind: TextKind = big ? 'main' : 'small';
     if (this.logOpen) {
       const sc = l.scene;
-      u.fillStyle(0x07111d, 0.9).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
+      u.fillStyle(0x07111d, 0.98).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
       const lineH = big ? 12 : 10;
       const rows = Math.floor((sc.h - 8) / lineH) - 1;
       const lines = this.logLines.slice(-rows);
       lines.forEach((s, i) => this.text(kind, s, sc.x + 6, sc.y + 4 + i * lineH, '#e8f2fa', 0, sc.w - 12));
-    } else {
+    } else if (this.phase !== 'end' && !this.resultCard && !this.demand) {
+      // M4c-7: no log bar under the cards (the end card's title was shown twice); a note about the buttons is small.
       u.fillStyle(0x07111d, 0.75).fillRect(l.log.x, l.log.y, l.log.w, l.log.h);
-      const lk: TextKind = big ? kind : 'big';
-      this.text(lk, this.logLines[this.logLines.length - 1] ?? '', l.log.x + 4, l.log.y + Math.round((l.log.h - (big ? 8 : 16)) / 2), '#e8f2fa', 0, l.log.w - 8);
+      const note = this.toastLeft > 0 ? this.toastText : '';
+      const lk: TextKind = note ? 'main' : big ? kind : 'big';
+      this.text(lk, note || (this.logLines[this.logLines.length - 1] ?? ''), l.log.x + 4, l.log.y + Math.round((l.log.h - (lk === 'big' ? 16 : 8)) / 2), note ? '#ffe066' : '#e8f2fa', 0, l.log.w - 8);
     }
+    if (this.sideHidden()) return; // M4c-7: the three buttons lie under the cards
     // M4e-5b: sound on / off: a speaker, with waves when on and a red cross when off.
     const sb = l.soundButton;
     this.plate(u, sb, COLOURS.plate, COLOURS.edge, 0.95);
@@ -1673,9 +1710,9 @@ export class BoardingScreen {
   private drawEnd(u: Phaser.GameObjects.Graphics, big: boolean): void {
     const sc = this.lay.scene;
     const e = this.end!;
-    u.fillStyle(0x07111d, 0.85).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
+    u.fillStyle(0x07111d, 0.97).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
     this.text(big ? 'huge' : 'big', e.title, sc.x + sc.w / 2, sc.y + sc.h * 0.25, e.good ? '#7be07b' : '#ff8a7a', 0.5, sc.w - 12);
-    this.text(big ? 'main' : 'small', e.line, sc.x + sc.w / 2, sc.y + sc.h * 0.25 + (big ? 34 : 22), '#e8f2fa', 0.5, sc.w - 12);
+    this.text('big', [e.line], sc.x + sc.w / 2, sc.y + sc.h * 0.25 + (big ? 34 : 24), '#e8f2fa', 0.5, sc.w - 12);
     const b = this.endButton();
     u.fillStyle(COLOURS.gold, 1).fillRect(b.x, b.y, b.w, b.h);
     this.text('main', 'CONTINUE', b.x + b.w / 2, b.y + Math.round((b.h - 8) / 2), '#1b1b1b', 0.5, b.w - 8);

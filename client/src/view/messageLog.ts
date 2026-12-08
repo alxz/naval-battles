@@ -136,33 +136,62 @@ export function goalsAnchorPc(width: number, height: number): { x: number; y: nu
 
 export function goalsAnchor(width: number, height: number): { x: number; y: number; w: number } {
   const band = bottomBand(width, height);
-  const half = Math.floor((band.right - band.left) / 2);
-  return { x: band.left + half + 2, y: height - HUD_MARGIN - HEAD_H, w: half - 2 };
+  // M4c-7: MESSAGES moved to the icon at the left edge: GOALS keep the middle of the bottom band, centred.
+  const w = Math.min(LIST_W_PC + 40, band.right - band.left);
+  return { x: band.left + Math.floor((band.right - band.left - w) / 2), y: height - HUD_MARGIN - HEAD_H, w };
+}
+
+/**
+ * M4c-7 (your iPhone test 7 Dec): on a phone MESSAGES is the newspaper icon, like on a computer, at the left edge above the
+ * sail strip (as the binoculars stand at the right edge above the gun strip). Open, a strip with the count and the list above it.
+ */
+export function paperButton(width: number, height: number): Rect {
+  const b = touchButtonRects(width, height);
+  const h = hudLayout(width, height, true);
+  const topFree = Math.max(b.gear.y + b.gear.h + 2, h.target.y + h.target.h + 2); // under the target card and the top panel
+  const size = Math.max(18, Math.min(b.zoom.w, b.sailsMore.y - 3 - topFree)); // as big as the binoculars where there is room
+  return { x: b.sailsMore.x, y: b.sailsMore.y - 3 - size, w: size, h: size };
 }
 
 export function messagesLayout(width: number, height: number, touch: boolean, open: boolean): MessagesLayout {
   const m = HUD_MARGIN;
-  const rows = listRows(height);
+  let rows = listRows(height);
   let x: number;
   let w: number;
+  let chars0 = 0;
   if (touch) {
-    // M4d-4: the bottom band between the corner buttons is shared: MESSAGES on the left half, GOALS on the right half.
-    const band = bottomBand(width, height);
-    w = Math.max(60, Math.floor((band.right - band.left) / 2) - 2);
-    x = band.left;
+    const icon = paperButton(width, height);
+    x = icon.x;
+    const openW = Math.max(60, Math.min(LIST_W_PC, width - 2 * m - x));
+    w = open ? openW : icon.w;
+    chars0 = Math.floor((openW - 12) / CHAR_W);
   } else {
     // A computer (M4d-2, your screenshot 4 Dec): top left under the sound icons and the key hint line; the right side has the target card and the foes list.
     const right = width < 520 ? width - 184 : width - 8;
     x = m;
     w = Math.max(120, Math.min(LIST_W_PC, right - x));
   }
-  const listH = open ? rows * ROW_H + 6 : 0;
-  const headY = touch ? height - m - HEAD_H : PC_TOP;
-  const chars = Math.floor((w - 12) / CHAR_W);
+  const chars = touch ? chars0 : Math.floor((w - 12) / CHAR_W);
   if (!touch && !open) w = Math.min(w, PAPER_W_PC); // closed on a computer: just the icon and the count
-  const head: Rect = { x, y: headY, w, h: HEAD_H };
-  const list: Rect = { x, y: touch ? headY - listH : headY + HEAD_H, w, h: listH };
-  const plate: Rect = { x, y: touch ? list.y : head.y, w, h: HEAD_H + listH };
+  let head: Rect;
+  let list: Rect;
+  if (touch) {
+    const icon = paperButton(width, height);
+    // Closed: the square icon. Open: the strip takes the icon's bottom line; the list stands above it, below the top panel.
+    const top = touchButtonRects(width, height).gear;
+    const tgt = hudLayout(width, height, true).target;
+    head = open ? { x, y: icon.y + icon.h - HEAD_H, w, h: HEAD_H } : icon;
+    const room = Math.floor((head.y - Math.max(top.y + top.h + 3, tgt.y + tgt.h + 3) - 6) / ROW_H);
+    rows = Math.max(1, Math.min(rows, room));
+    const listH = open ? rows * ROW_H + 6 : 0;
+    list = { x, y: head.y - listH, w, h: listH };
+    const plate: Rect = open ? { x, y: list.y, w, h: HEAD_H + listH } : icon;
+    return { head, list, plate, chars, rows };
+  }
+  const listH = open ? rows * ROW_H + 6 : 0;
+  head = { x, y: PC_TOP, w, h: HEAD_H };
+  list = { x, y: PC_TOP + HEAD_H, w, h: listH };
+  const plate: Rect = { x, y: head.y, w, h: HEAD_H + listH };
   return { head, list, plate, chars, rows };
 }
 

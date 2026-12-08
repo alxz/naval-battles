@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, stripText, visibleSlice, windowLayout } from '../view/messageLog';
+import { clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, visibleSlice, windowLayout } from '../view/messageLog';
 import type { DisplayLine, MessageLog } from '../view/messageLog';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
@@ -173,24 +173,23 @@ export class Messages {
       g.lineBetween(l.plate.x + 1, sepY, l.plate.x + l.plate.w - 1, sepY);
     }
 
-    const newest = log.items[log.items.length - 1]!;
-    const count = `MESSAGES ${log.items.length}`;
-    if (touch) {
-      const room = l.chars - count.length - 3;
-      const headText = this.open || room < 8 ? count : `${count} | ${stripText(newest, room)}`;
-      this.head.setText(headText).setColor(this.open ? '#e8f2fa' : newest.good ? GOOD : BAD).setPosition(l.head.x + 5, l.head.y + 3).setVisible(true);
-      this.paper.setVisible(false);
-      this.unread.setVisible(false);
-      this.sign.setText(this.open ? '-' : '+').setPosition(l.head.x + l.head.w - 14, l.head.y + 3).setVisible(true);
-    } else {
-      // A computer (your note 7 Dec): closed, just a newspaper and the number of unread messages; open, the same icon with the count.
+    {
+      // M4c-7: the newspaper icon (a computer; a phone: the same, bigger, at the left edge) and the number of unread messages.
       const size = iconSize('paper');
-      this.paper.setPosition(l.head.x + 4, l.head.y + Math.round((HEAD_H - size.h) / 2)).setTint(unread > 0 ? 0xffffff : 0x9fb4c4).setVisible(true);
-      this.unread.setText(this.open ? `${log.items.length}` : unread > 0 ? `${unread}` : '').setColor(unread > 0 && !this.open ? '#ffe066' : '#e8f2fa').setPosition(l.head.x + 4 + size.w + 4, l.head.y + 3).setVisible(true);
+      const k = touch && !this.open && l.head.h >= size.h * 2 + 2 ? 2 : 1;
+      const iw = size.w * k;
+      const ih = size.h * k;
+      const ix = touch && !this.open ? l.head.x + Math.round((l.head.w - iw) / 2) : l.head.x + 4;
+      const iy = touch && !this.open ? l.head.y + Math.round((l.head.h - ih) / 2) : l.head.y + Math.round((HEAD_H - size.h) / 2);
+      this.paper.setPosition(ix, iy).setScale(k).setTint(unread > 0 ? 0xffffff : 0x9fb4c4).setVisible(true);
+      const countText = this.open ? `${log.items.length}` : unread > 0 ? `${unread}` : '';
+      this.unread.setText(countText).setColor(unread > 0 && !this.open ? '#ffe066' : '#e8f2fa');
+      if (touch && !this.open) this.unread.setPosition(l.head.x + l.head.w - this.unread.width - 1, l.head.y + l.head.h - 9).setVisible(true);
+      else this.unread.setPosition(l.head.x + 4 + iw + 4, l.head.y + 3).setVisible(true);
       this.head.setVisible(false);
       this.sign.setText(this.open ? '-' : '').setPosition(l.head.x + l.head.w - 14, l.head.y + 3).setVisible(this.open);
     }
-    this.headZone.setPosition(l.head.x, l.head.y).setSize(l.head.w, HEAD_H).setInteractive();
+    this.headZone.setPosition(l.head.x, l.head.y).setSize(l.head.w, l.head.h).setInteractive();
     // The [+] (open the big window) sits left of the - sign, only while the list is open.
     this.plus.setPosition(l.head.x + l.head.w - 44, l.head.y + 4).setVisible(this.open);
     if (this.open) this.plusZone.setPosition(l.head.x + l.head.w - 50, l.head.y).setSize(28, HEAD_H).setInteractive();

@@ -950,6 +950,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] M4c-5b (7 Dec, `M4c 5b`): after your iPhone test: 16 px text and 2 x pictograms on the phone boarding screen, pictograms by default, three buttons top left, items in a full-height column, the ship card full screen with its own top-panel button; `dev-log-m4c-5b.md`.
 - [x] M4c-5c (7 Dec, `M4c 5c`): the pause after a boarding also covers collisions and lasts 30 s (your log 09:43: -25 / -29 hull 13 s after a repulse); ship card in 16 px pages on a phone; short words on the phone sliders; narrower tips; `dev-log-m4c-5c.md`.
 - [x] M4c-6 (7 Dec, `M4c 6`): your friends come to your fight: every 5 s the enemy you see within 1500 m is announced to warship friends within 5000 m that have no enemy of their own in view (`sim/friends.ts`, `data/friends.json`); `dev-log-m4c-6.md`.
+- [x] M4c-7 (7 Dec, `M4c 7`): your iPhone test of M4c 6: boarding screen (log / sound / labels in a column at the left, hidden with the items under the cards and the tactic list; labels note small; wave result card over scene + sliders, 16 px, closes itself; end card without the duplicate bar, bigger line, closes after 15 s; header 3 px taller); MESSAGES a newspaper icon at the left edge above the sail strip, GOALS centred; the minimap hides under the end cards; `dev-log-m4c-7.md`.
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)

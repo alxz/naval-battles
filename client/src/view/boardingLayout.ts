@@ -53,7 +53,7 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   const big = height >= BIG_HEIGHT;
   const m = big ? 8 : 3; // margin
   const gap = big ? 6 : 3;
-  const headerH = big ? 44 : 28;
+  const headerH = big ? 44 : 31; // M4c-7: a phone's header 3 px taller: the 8 px line under the 16 px names touched the frame
   const buttonsH = 34; // M4c-5b: a phone's buttons are as tall as a computer's (2 x pictograms)
   const slidersH = 46; // M4c-5b: the same on a phone (16 px numbers, 2 x pictograms)
   const logH = big ? 14 : 17; // a phone: one line of 16 px text
@@ -71,10 +71,13 @@ export function boardingLayout(width: number, height: number): BoardingLayout {
   if (!big) {
     // M4c-5b (your iPhone test): the three small buttons lie at the top left of the scene, about 2 x higher and 1.5 x wider:
     // the log menu first, then the sound, then the labels. The last log line takes the scene's bottom; the items stand right.
-    const bh = 22;
-    logButton = { x: scene.x + 2, y: scene.y + 2, w: 46, h: bh };
-    soundButton = { x: logButton.x + 48, y: scene.y + 2, w: 46, h: bh };
-    modeButton = { x: soundButton.x + 48, y: scene.y + 2, w: 46, h: bh };
+    // M4c-7 (your iPhone test): the three buttons stand in a column at the LEFT edge of the scene, as big as the item
+    // buttons on the right (they hide under every card: the log, the result, the end, the tactic list).
+    const bw = 39;
+    const bh = Math.floor((scene.h - 4 - 3 * 2) / 4);
+    logButton = { x: scene.x + 2, y: scene.y + 2, w: bw, h: bh };
+    soundButton = { x: scene.x + 2, y: scene.y + 2 + (bh + 2), w: bw, h: bh };
+    modeButton = { x: scene.x + 2, y: scene.y + 2 + 2 * (bh + 2), w: bw, h: bh };
     log = { x: scene.x + 2, y: scene.y + scene.h - logH - 2, w: scene.w - 4 - 43 - 2, h: logH };
   }
   if (!big) return phoneLayout({ header, scene, log, logButton, modeButton, soundButton }, m, gap, w, slidersY, slidersH, buttonsY, buttonsH);

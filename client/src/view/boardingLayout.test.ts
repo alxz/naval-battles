@@ -48,14 +48,17 @@ describe('M4e-3 boarding layout', () => {
         expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
       }
       expect(l.sliders[0]!.h).toBeGreaterThanOrEqual(46);
-      // the three small buttons: at the top left of the scene, log first, then sound, then labels; about 2 x higher, 1.5 x wider
-      expect(l.logButton.x).toBeLessThan(l.soundButton.x);
-      expect(l.soundButton.x).toBeLessThan(l.modeButton.x);
-      for (const b of [l.logButton, l.soundButton, l.modeButton]) {
-        expect(b.y).toBeLessThan(l.scene.y + 6);
-        expect(b.h).toBeGreaterThanOrEqual(22);
-        expect(b.w).toBeGreaterThanOrEqual(45);
+      // M4c-7: the three buttons in a column at the left edge of the scene (log, sound, labels), as big as the items
+      const col = [l.logButton, l.soundButton, l.modeButton];
+      for (let i = 0; i < 3; i++) {
+        const b = col[i]!;
+        expect(b.x).toBe(l.scene.x + 2);
+        expect(b.w).toBe(l.items[0]!.w);
+        expect(b.h).toBe(l.items[0]!.h);
+        expect(b.y + b.h).toBeLessThanOrEqual(l.scene.y + l.scene.h);
+        if (i > 0) expect(b.y).toBeGreaterThan(col[i - 1]!.y + col[i - 1]!.h - 1);
       }
+      expect(col[2]!.y + col[2]!.h).toBeLessThanOrEqual(l.log.y); // above the log bar
     });
   }
   it('a big screen keeps its three preset buttons and no list', () => {
