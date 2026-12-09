@@ -32,7 +32,7 @@ import { TopPanel } from './TopPanel';
 import { AmmoMenu } from './AmmoMenu';
 import { Strips } from './Strips';
 import { gunNotches } from '../view/strips';
-import { LIST_W_PC, MessageLog, goalsAnchor, goalsAnchorPc } from '../view/messageLog';
+import { LIST_W_PC, MessageLog, goalsAnchor, goalsIconPc } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from '../view/soloSpeed';
@@ -106,6 +106,7 @@ import { TuningPanel, releaseFocus } from './TuningPanel';
 import { Wake } from './Wake';
 import { screenToWorld, turnAngle, worldToScreen, halfDiagonal } from '../view/worldTurn';
 import { setWorldTurns, worldTurns } from '../view/turnMode';
+import { otherSize, setUiSize, uiSize } from '../view/uiSize';
 import { ArenaHud } from './ArenaHud';
 import { ArenaResults } from './ArenaResults';
 import { PauseMenu } from './PauseMenu';
@@ -528,6 +529,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.setPaused(false),
       () => this.downloadLog(),
       () => this.endGame(),
+      () => this.toggleTextSize(),
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -1055,7 +1057,7 @@ export class SeaScene extends Phaser.Scene {
     const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
     const smallZ = smallButtonSize(this.scale.height);
     const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
-    this.roster.update(rows, this.touch !== null ? { x: goalsAnchor(this.scale.width, this.scale.height).x, y: goalsAnchor(this.scale.width, this.scale.height).y } : goalsAnchorPc(this.scale.width, this.scale.height), goalText, (id) => this.xmas.enabled && this.xmasShips.has(id));
+    this.roster.update(rows, this.touch !== null ? { x: goalsAnchor(this.scale.width, this.scale.height).x, y: goalsAnchor(this.scale.width, this.scale.height).y } : goalsIconPc(this.messages.isListOpen()), goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil);
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded);
@@ -1846,9 +1848,21 @@ export class SeaScene extends Phaser.Scene {
     this.shipConsole.show(shipCard(this.sim.world, me), this.touch !== null);
   }
 
+  /** M4g-4 (a phone): the pause window's fourth button switches the text between BIG and STANDARD (one pixel scale lower). */
+  private toggleTextSize(): void {
+    const next = otherSize(uiSize());
+    setUiSize(next);
+    this.screenFit.apply();
+    if (this.paused) this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.textSizeLabel());
+  }
+
+  private textSizeLabel(): string {
+    return uiSize() === 'big' ? 'TEXT: BIG' : 'TEXT: STD';
+  }
+
   private setPaused(on: boolean): void {
     this.paused = on;
-    if (on) this.pauseMenu.show(this.pauseLines(), this.touch !== null);
+    if (on) this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '');
     else this.pauseMenu.hide();
   }
 

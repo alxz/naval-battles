@@ -14,8 +14,8 @@ describe('M4e-5b boarding tips', () => {
       expect(t.length).toBeGreaterThan(20);
       expect(t).toBe(t.toUpperCase());
     }
-    expect(tipText('grenades')).toContain('+20%');
-    expect(tipText('armour')).toContain('25%');
+    expect(tipText('grenades')).toContain('+25%');
+    expect(tipText('armour')).toContain('30%');
     expect(tipText('labels')).toContain('I+A = ICONS AND WORDS');
   });
   it('wraps by whole words within the width (8 px a letter here)', () => {

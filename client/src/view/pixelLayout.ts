@@ -21,13 +21,15 @@ export interface PixelLayout {
 export function isPortraitTouch(cssWidth: number, cssHeight: number, touch: boolean): boolean {
   return touch && cssHeight > cssWidth;
 }
-export function pixelLayout(cssWidth: number, cssHeight: number, dpr: number, targetHeight: number, minWidth = 0): PixelLayout {
+export function pixelLayout(cssWidth: number, cssHeight: number, dpr: number, targetHeight: number, minWidth = 0, lowerBy = 0): PixelLayout {
   const deviceWidth = Math.round(cssWidth * dpr);
   const deviceHeight = Math.round(cssHeight * dpr);
   // A tall, narrow window (M3 step 4c): never fewer than `minWidth` logical pixels across,
   // or the HUD panels would not fit side by side.
   const byWidth = minWidth > 0 ? Math.floor(deviceWidth / minWidth) : Infinity;
-  const pixelScale = Math.max(1, Math.min(Math.round(deviceHeight / targetHeight), byWidth));
+  const base = Math.max(1, Math.min(Math.round(deviceHeight / targetHeight), byWidth));
+  // M4g-4: the phone's STANDARD text size is one whole scale lower, but never below x2 (and never above what the screen gave).
+  const pixelScale = lowerBy > 0 ? Math.max(Math.min(base, 2), base - lowerBy) : base;
   return {
     pixelScale,
     // Round up: the picture may be a few device pixels bigger than the window (cut off at the edges),

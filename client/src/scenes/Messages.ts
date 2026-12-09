@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, visibleSlice, windowLayout } from '../view/messageLog';
+import { FADE_SECONDS, clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, visibleSlice, windowLayout } from '../view/messageLog';
 import type { DisplayLine, MessageLog } from '../view/messageLog';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
@@ -31,6 +31,8 @@ export class Messages {
   private plate = { x: 0, y: 0, w: 0, h: 0 };
   private rowsShown = 3;
   private seenVersion = -1;
+  private activeAt = 0; // ms: the last touch of the open list (a computer folds it after FADE_SECONDS)
+  private readonly scene: Phaser.Scene;
 
   private readonly window: MessagesWindow;
   private readonly paper: Phaser.GameObjects.Image; // M4c-3: a computer: the newspaper icon of the closed block
@@ -40,6 +42,7 @@ export class Messages {
   private readonly plusZone: Phaser.GameObjects.Zone;
 
   constructor(scene: Phaser.Scene, onWindow: (open: boolean) => void) {
+    this.scene = scene;
     makeIconTextures(scene);
     this.window = new MessagesWindow(scene, () => onWindow(false));
     this.paper = scene.add.image(0, 0, 'bi-paper').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
@@ -59,6 +62,7 @@ export class Messages {
     this.headZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
       this.open = !this.open;
+      this.activeAt = scene.time.now;
       this.offset = 0;
       this.key = '';
     });
@@ -82,6 +86,11 @@ export class Messages {
       if (this.open && this.over(p.x, p.y)) this.scroll(-Math.sign(dy) * 2); // wheel down: newer lines
     });
     this.hide();
+  }
+
+  /** The strip's list is open (the GOALS icon of a computer moves right of it). */
+  isListOpen(): boolean {
+    return this.open;
   }
 
   /** The big window is open (Solo waits). */
@@ -123,6 +132,7 @@ export class Messages {
     const next = clampOffset(this.offset + steps, this.lines.length, this.rowsShown);
     if (next !== this.offset) {
       this.offset = next;
+      this.activeAt = this.scene.time.now;
       this.key = '';
     }
   }
@@ -143,6 +153,16 @@ export class Messages {
     if (log.version !== this.seenVersion) {
       this.seenVersion = log.version;
       this.offset = 0; // a new message: back to the newest
+      this.activeAt = this.scene.time.now;
+    }
+    if (this.open && !touch) {
+      const p = this.scene.input.activePointer;
+      if (this.over(p.x, p.y)) this.activeAt = this.scene.time.now;
+      else if (this.scene.time.now - this.activeAt > FADE_SECONDS * 1000) {
+        this.open = false;
+        this.offset = 0;
+        this.key = '';
+      }
     }
     const l = messagesLayout(width, height, touch, this.open);
     const linesKey = `${log.version}|${l.chars}`;

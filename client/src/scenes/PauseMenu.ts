@@ -19,7 +19,9 @@ export class PauseMenu {
   private width = 640;
   private height = 360;
 
-  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void) {
+  private extraOn = false; // M4g-4: a phone has a fourth button, the text size
+
+  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined) {
     // Above the HUD and the banner; the texts after the plate (see the note about Text after Graphics in RangeRings.ts).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(140);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(140);
@@ -29,6 +31,7 @@ export class PauseMenu {
       ['RESUME', onResume],
       ['SAVE LOG', onSave],
       ['END GAME', onEnd],
+      ['TEXT: BIG', onTextSize],
     ] as const) {
       const text = scene.add.text(0, 0, label, textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(142);
       const hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(142);
@@ -56,8 +59,10 @@ export class PauseMenu {
   }
 
   /** Open the window (or refresh its lines while it is open). */
-  show(lines: readonly string[], touch: boolean): void {
+  show(lines: readonly string[], touch: boolean, textLabel = ''): void {
     this.shown = true;
+    this.extraOn = touch && textLabel !== '';
+    if (this.extraOn) this.buttons[3]?.text.setText(textLabel);
     // Capitals: the canvas joins a lower-case "fl" into one letter (fluyt), which breaks the columns.
     this.body.setText(lines.join('\n').toUpperCase());
     this.buttons[0]?.text.setText(touch ? 'RESUME' : 'RESUME (ESC)');
@@ -86,7 +91,12 @@ export class PauseMenu {
     if (this.body.lineSpacing !== 4) this.body.setLineSpacing(4);
     if (Math.round(this.body.height) + chrome > h - 8) this.body.setLineSpacing(0);
     const tight = Math.round(this.body.height) + chrome > h - 8;
-    const bws = this.buttons.map((b) => Math.round(b.text.width) + 16);
+    const active = this.buttons.filter((_, i) => i < 3 || this.extraOn);
+    for (const b of this.buttons) if (!active.includes(b)) {
+      b.text.setVisible(false);
+      b.hit.disableInteractive();
+    }
+    const bws = active.map((b) => Math.round(b.text.width) + 16);
     const rowW = bws.reduce((a, b) => a + b, 0) + gap * (bws.length - 1);
     const panelW = Math.min(w - 8, Math.max(rowW, Math.round(this.body.width)) + 24);
     const panelH = Math.min(h - 8, (tight ? 30 : 40) + Math.round(this.body.height) + (tight ? 6 : 12) + bh + (tight ? 6 : 12));
@@ -108,9 +118,9 @@ export class PauseMenu {
     // The buttons in a row along the bottom of the window.
     let x = Math.round(w / 2 - rowW / 2);
     const y = py + panelH - bh - (tight ? 6 : 12);
-    this.buttons.forEach((b, i) => {
+    active.forEach((b, i) => {
       const bw = bws[i] ?? 80;
-      g.fillStyle(i === 0 ? 0xffe066 : i === 1 ? 0xcfe6f7 : 0xff9d8a, 1);
+      g.fillStyle(i === 0 ? 0xffe066 : i === 1 ? 0xcfe6f7 : i === 2 ? 0xff9d8a : 0xb8e0b0, 1);
       g.fillRoundedRect(x, y, bw, bh, 6);
       b.text.setPosition(x + bw / 2, y + bh / 2 + 1).setVisible(true);
       b.hit.setPosition(x + bw / 2, y + bh / 2).setSize(bw, bh);

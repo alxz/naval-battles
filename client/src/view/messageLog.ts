@@ -82,6 +82,8 @@ const MIN_ROWS = 3;
 export const PC_TOP = 34;
 /** A computer (M4c-3, your note 7 Dec): the messages list and the goals list are equally wide, as narrow as they can be. */
 export const LIST_W_PC = 160;
+/** M4g-4 (your note 9 Dec): on a computer the opened MESSAGES list and GOALS block fold by themselves after this many seconds (not while the pointer is on them). */
+export const FADE_SECONDS = 12;
 /** A computer: the closed MESSAGES block is a newspaper icon and the number of unread messages. */
 export const PAPER_W_PC = 50;
 
@@ -132,6 +134,11 @@ export function goalsAnchorPc(width: number, height: number): { x: number; y: nu
   const x = width - HUD_MARGIN - LIST_W_PC;
   // A narrow window keeps the minimap in the corner (the gun panel is near): the strip stands above it, the list opens upwards.
   return { x, y: l.narrow ? l.minimap.y - 4 - HEAD_H : height - HUD_MARGIN - HEAD_H, w: LIST_W_PC };
+}
+
+/** A computer (M4g-4): GOALS is a flag icon right of the MESSAGES block (the icon, or the open list), at the same height. */
+export function goalsIconPc(messagesOpen: boolean): { x: number; y: number; w: number } {
+  return { x: HUD_MARGIN + (messagesOpen ? LIST_W_PC : PAPER_W_PC) + 4, y: PC_TOP, w: LIST_W_PC };
 }
 
 export function goalsAnchor(width: number, height: number): { x: number; y: number; w: number } {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
 import { isPhoneScreen, pixelLayout } from '../view/pixelLayout';
+import { scaleLowerBy, uiSize } from '../view/uiSize';
 import type { PixelLayout } from '../view/pixelLayout';
 
 /**
@@ -58,6 +59,6 @@ export class ScreenFit {
   }
 
   private measure(): PixelLayout {
-    return pixelLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, this.targetHeight, this.isPhone ? 0 : viewJson.minLogicalWidth);
+    return pixelLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, this.targetHeight, this.isPhone ? 0 : viewJson.minLogicalWidth, this.isPhone ? scaleLowerBy(uiSize()) : 0);
   }
 }

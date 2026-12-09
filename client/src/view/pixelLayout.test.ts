@@ -56,3 +56,12 @@ describe('tall windows (M3 step 4c)', () => {
     expect(isPortraitTouch(961, 1280, false)).toBe(false);
   });
 });
+
+describe('pixelLayout lowerBy (M4g-4: phone text size STANDARD)', () => {
+  it('takes one whole scale off, never going below x2', () => {
+    expect(pixelLayout(844, 390, 3, 240).pixelScale).toBe(5);
+    expect(pixelLayout(844, 390, 3, 240, 0, 1).pixelScale).toBe(4);
+    expect(pixelLayout(844, 390, 2, 240, 0, 1).pixelScale).toBe(2);
+    expect(pixelLayout(568, 320, 1, 240, 0, 1).pixelScale).toBe(1);
+  });
+});
