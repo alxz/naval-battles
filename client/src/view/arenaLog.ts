@@ -30,7 +30,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'M4c 9 (M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'M4g 1 (M4g-1 8 Dec: the helmsman goes round the land he knows (your chart + his lookout), plans the route round islands, gives the helm back for an enemy warship / no way / aground 3 times; M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 
@@ -432,6 +432,9 @@ export class ArenaLog {
       } else if (e.type === 'lifeboat') {
         this.lifeboats++;
         this.add(now, `LIFEBOAT: ${e.men} men of ${who(world, e.shipId)} row away`);
+      } else if (e.type === 'helm') {
+        const what = e.what === 'land' ? `LAND AHEAD: ${e.island ?? 'land'} on the way, the helmsman goes round` : e.what === 'enemy' ? 'HELM TO YOU: an enemy warship is close, the autopilot is off' : e.what === 'aground' ? 'AGROUND AGAIN: the helmsman gives up, the autopilot is off' : 'NO WAY ROUND: the helmsman finds no way to the next point, the autopilot is off';
+        this.add(now, `HELM: ${who(world, e.shipId)}: ${what}`);
       } else if (e.type === 'rescued') {
         this.rescued += e.men;
         this.add(now, `RESCUED: ${who(world, e.byShipId)} takes ${e.men} men of ${who(world, e.shipId)} aboard`);

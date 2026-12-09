@@ -45,6 +45,49 @@ export const GRID_CLEARANCE_M = 16;
 export const STORM_ROUTE_MARGIN_M = 90;
 
 /**
+ * M4g (helmsman): the cells of one island's land on a grid (origin minX / minY, cols x rows): each row's middle line
+ * crossing the island's edges, plus the cells its edges pass through (thin things: a pier, a moored boat).
+ * Was the inner loop of buildWaterGrid; the helmsman uses it for one island at a time.
+ */
+export function rasterIsland(poly: readonly Point[], minX: number, minY: number, cellM: number, cols: number, rows: number, mark: (cell: number) => void): void {
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const p of poly) {
+    y0 = Math.min(y0, p.y);
+    y1 = Math.max(y1, p.y);
+  }
+  const r0 = Math.max(0, Math.floor((y0 - minY) / cellM));
+  const r1 = Math.min(rows - 1, Math.ceil((y1 - minY) / cellM));
+  for (let r = r0; r <= r1; r++) {
+    const y = minY + (r + 0.5) * cellM;
+    const xs: number[] = [];
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[j]!;
+      const b = poly[i]!;
+      if (a.y > y !== b.y > y) xs.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const c0 = Math.max(0, Math.ceil((xs[k]! - minX) / cellM - 0.5));
+      const c1 = Math.min(cols - 1, Math.floor((xs[k + 1]! - minX) / cellM - 0.5));
+      for (let c = c0; c <= c1; c++) mark(r * cols + c);
+    }
+  }
+  // Thin things (a pier, a moored boat) may miss every cell middle: close the cells their edges
+  // pass through (sampled every half cell; M3 step 6e, before only the corners).
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j]!;
+    const b = poly[i]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (cellM / 2)));
+    for (let k = 0; k <= steps; k++) {
+      const c = Math.floor((a.x + ((b.x - a.x) * k) / steps - minX) / cellM);
+      const r = Math.floor((a.y + ((b.y - a.y) * k) / steps - minY) / cellM);
+      if (c >= 0 && c < cols && r >= 0 && r < rows) mark(r * cols + c);
+    }
+  }
+}
+
+/**
  * The water grid of these islands: every cell whose middle is on land is closed, then every cell
  * within `clearanceM` of a closed one is closed too (a disc round each land cell).
  */
@@ -64,45 +107,8 @@ export function buildWaterGrid(islands: readonly Island[], cellM = GRID_CELL_M, 
   const cols = Math.max(1, Math.ceil((maxX - minX) / cellM));
   const rows = Math.max(1, Math.ceil((maxY - minY) / cellM));
   const land = new Uint8Array(cols * rows);
-  // Land: scan each island row by row (where the row's middle line crosses the island's edges).
-  for (const island of islands) {
-    const poly = island.points;
-    let y0 = Infinity;
-    let y1 = -Infinity;
-    for (const p of poly) {
-      y0 = Math.min(y0, p.y);
-      y1 = Math.max(y1, p.y);
-    }
-    const r0 = Math.max(0, Math.floor((y0 - minY) / cellM));
-    const r1 = Math.min(rows - 1, Math.ceil((y1 - minY) / cellM));
-    for (let r = r0; r <= r1; r++) {
-      const y = minY + (r + 0.5) * cellM;
-      const xs: number[] = [];
-      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const a = poly[j]!;
-        const b = poly[i]!;
-        if (a.y > y !== b.y > y) xs.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y));
-      }
-      xs.sort((p, q) => p - q);
-      for (let k = 0; k + 1 < xs.length; k += 2) {
-        const c0 = Math.max(0, Math.ceil((xs[k]! - minX) / cellM - 0.5));
-        const c1 = Math.min(cols - 1, Math.floor((xs[k + 1]! - minX) / cellM - 0.5));
-        for (let c = c0; c <= c1; c++) land[r * cols + c] = 1;
-      }
-    }
-    // Thin things (a pier, a moored boat) may miss every cell middle: close the cells their edges
-    // pass through (sampled every half cell; M3 step 6e, before only the corners).
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const a = poly[j]!;
-      const b = poly[i]!;
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (cellM / 2)));
-      for (let k = 0; k <= steps; k++) {
-        const c = Math.floor((a.x + ((b.x - a.x) * k) / steps - minX) / cellM);
-        const r = Math.floor((a.y + ((b.y - a.y) * k) / steps - minY) / cellM);
-        if (c >= 0 && c < cols && r >= 0 && r < rows) land[r * cols + c] = 1;
-      }
-    }
-  }
+  // Land: scan each island row by row (rasterIsland).
+  for (const island of islands) rasterIsland(island.points, minX, minY, cellM, cols, rows, (cell) => (land[cell] = 1));
   // M3b (D83): the storm band at the edge is a shore for the bots. M3b 3c (headless seed 777: a frigate lay in the
   // 50 m strip between the north coast of Cuba and the band): the band counts STORM_ROUTE_MARGIN_M wider for a
   // route, so a strip narrower than a ship is closed.
@@ -495,8 +501,12 @@ export function planRoute(islands: readonly Island[], from: Point, to: Point, sk
 }
 
 function planRouteOn(fine: WaterGrid, islands: readonly Island[], from: Point, to: Point, skipM: number): Point[] | null {
-  if (Math.hypot(to.x - from.x, to.y - from.y) > COARSE_FROM_M) {
-    const coarse = coarseFor(islands);
+  return planRouteGrids(fine, Math.hypot(to.x - from.x, to.y - from.y) > COARSE_FROM_M ? coarseFor(islands) : null, from, to, skipM);
+}
+
+/** M4g: the same plan on given grids (the helmsman's grids of the land he knows): `coarse` for long trips, may be null. */
+export function planRouteGrids(fine: WaterGrid, coarse: { grid: WaterGrid; piece: Int32Array; sea: number } | null, from: Point, to: Point, skipM: number): Point[] | null {
+  if (coarse && Math.hypot(to.x - from.x, to.y - from.y) > COARSE_FROM_M) {
     const onSea = (cell: number): boolean => coarse.piece[cell] === coarse.sea;
     const far = findRoute(coarse.grid, from, to, 80000, onSea);
     const startCell = nearestOpenCell(coarse.grid, from.x, from.y, 30, onSea);

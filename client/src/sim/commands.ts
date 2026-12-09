@@ -57,8 +57,11 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'setRoute': {
       const points = command.points.slice(-AUTOPILOT.maxPoints).map((pt) => ({ x: pt.x, y: pt.y }));
+      // M4g: the helmsman keeps what he knows (your chart, and what his lookout saw on the old route).
+      const old = world.routes?.find((r) => r.shipId === ship.id);
+      const known = [...new Set([...(old?.known ?? []), ...(command.known ?? [])])];
       world.routes = (world.routes ?? []).filter((r) => r.shipId !== ship.id);
-      if (points.length > 0) world.routes.push({ shipId: ship.id, points, tack: 0, tackSeconds: 0 });
+      if (points.length > 0) world.routes.push({ shipId: ship.id, points, tack: 0, tackSeconds: 0, known });
       break;
     }
     case 'clearRoute':

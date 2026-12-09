@@ -113,6 +113,8 @@ export class Minimap {
     coveredRightPx = 0,
     view?: { x: number; y: number; halfW: number; halfH: number },
     route: readonly { x: number; y: number }[] = [], // D73: your route
+    legs: readonly { x: number; y: number }[] = [], // M4g: the helmsman's way to the next point (turning points, the point last)
+    later: readonly (readonly { x: number; y: number }[])[] = [], // M4g: the turning points between the later points
   ): void {
     this.place(coveredRightPx);
     const g = this.g;
@@ -158,14 +160,20 @@ export class Minimap {
 
     // D73: your route, a dashed line through its points.
     let from = at(me);
-    for (const pt of route) {
+    route.forEach((pt, i) => {
+      for (const lp of i === 0 ? legs.slice(0, -1) : (later[i - 1] ?? [])) {
+        const l = at(lp); // M4g: the turning points of the way round the land (no mark)
+        g.lineStyle(1, 0xffe066, 0.8);
+        dashed(g, from.x, from.y, l.x, l.y, 3, 2);
+        from = l;
+      }
       const p2 = at(pt);
       g.lineStyle(1, 0xffe066, 0.8);
       dashed(g, from.x, from.y, p2.x, p2.y, 3, 2);
       g.fillStyle(0xffe066, 1);
       g.fillRect(Math.round(p2.x) - 1, Math.round(p2.y) - 1, 3, 3);
       from = p2;
-    }
+    });
 
     // You: a yellow dot and a short line where the bow points.
     const c = at(me);

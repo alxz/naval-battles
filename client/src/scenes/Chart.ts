@@ -269,7 +269,7 @@ export class Chart {
   }
 
   /** `route`: the points of your route still ahead (D73); `routeAllowed`: false in the arena (you have no ship there). */
-  update(state: ChartState, me: ShipState, wind: Wind, route: readonly { x: number; y: number }[] = [], routeAllowed = true): void {
+  update(state: ChartState, me: ShipState, wind: Wind, route: readonly { x: number; y: number }[] = [], routeAllowed = true, legs: readonly { x: number; y: number }[] = [], later: readonly (readonly { x: number; y: number }[])[] = []): void {
     if (!this.open) return;
     this.routeAllowed = routeAllowed;
     this.route = route;
@@ -427,6 +427,16 @@ export class Chart {
     route.forEach((pt, i) => {
       const c = at(pt);
       g.lineStyle(1, 0x8a2a20, 0.9);
+      {
+        // M4g: the helmsman's way to the next point, round the land he knows (its turning points; the point itself last),
+        // and between the later points.
+        for (const lp of i === 0 ? legs.slice(0, -1) : (later[i - 1] ?? [])) {
+          const l = at(lp);
+          const s0 = clipSegment(prev, l, clip);
+          if (s0) dashed(g, s0[0].x, s0[0].y, s0[1].x, s0[1].y);
+          prev = l;
+        }
+      }
       const seg = clipSegment(prev, c, clip);
       if (seg) dashed(g, seg[0].x, seg[0].y, seg[1].x, seg[1].y);
       prev = c;

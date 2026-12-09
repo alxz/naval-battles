@@ -2,5 +2,21 @@
   "maxPoints": 4,
   "arriveM": 50,
   "thinkEveryTicks": 3,
-  "sails": 1
+  "sails": 1,
+  "helm": {
+    "lookoutM": 900,
+    "lookEverySeconds": 1,
+    "lookaheadSeconds": 15,
+    "lookaheadMinM": 120,
+    "enemyM": 700,
+    "abortSails": 0.25,
+    "skipM": 20,
+    "legArriveM": 40,
+    "replanEverySeconds": 2,
+    "shoreRoomM": 50,
+    "lookaheadLengths": 2.5,
+    "flipHoldSeconds": 12,
+    "groundingsToGiveUp": 3,
+    "shoreRoomLengths": 1.0
+  }
 }

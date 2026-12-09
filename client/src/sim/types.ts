@@ -158,6 +158,7 @@ export type SimEvent =
   | { type: 'siegeEnded'; shipId: number; enemyId: number } // 3s: a hunter gave up waiting outside a port
   | { type: 'portBlocked'; shipId: number; port: string; seconds: number }
   | { type: 'routePlanned'; shipId: number; stops: { x: number; y: number }[]; kind: 'ports' | 'islands' } // M4b step 5b-1: a bot got its default route
+  | { type: 'helm'; shipId: number; what: 'land' | 'enemy' | 'noWay' | 'aground'; island?: string } // M4g (D106): new land on the way (he goes round), or he gives the helm back
   | { type: 'routePoint'; shipId: number; left: number } // D73: a route point reached; `left` points still ahead (0: the autopilot is off) // D74: a bot gives up a port it cannot get into
   | { type: 'ramDecision'; shipId: number; enemyId: number; go: boolean; distance: number; desperate?: boolean } // desperate (M3 step 7b): a runner that cannot get away turns to ram
   | { type: 'rammerLearned'; shipId: number; enemyId: number }
@@ -682,7 +683,7 @@ export type Command =
   // Test setup (lil-gui): let the computer steer this ship against `enemyId`, or stop (null).
   | { type: 'setBot'; shipId: number; enemyId: number | null; skilled?: boolean } // skilled: draw bot skills (M3 step 7c)
   // D73: the ship's route (up to maxPoints, the next point first), or none.
-  | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[] }
+  | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[]; known?: string[] } // M4g: `known` = the islands on your chart
   | { type: 'clearRoute'; shipId: number }
 
 /** D73: the player's route. The autopilot steers the ship to each point in turn (rudder only; the sails stay the player's). */
@@ -692,6 +693,35 @@ export interface AutoRoute {
   tack: -1 | 0 | 1; // beating to the next point (headwind): +1 / -1 the tack, 0 straight at it
   tackSeconds: number; // how long on this tack (the bots' hysteresis)
   handSails?: boolean; // you touched the sails: the helmsman leaves them alone for the rest of this route
+  // M4g (D106) the helmsman: what he knows and his plan to the next point.
+  known?: string[]; // names of the islands he knows (your chart when the route was set, then what his lookout saw)
+  legs?: { x: number; y: number }[]; // the way to the next point round the land he knows (turning points, the point last)
+  legsFor?: { x: number; y: number }; // the point the legs were planned for
+  later?: { x: number; y: number }[][]; // for the chart: the turning points between the later points (later[k]: from point k to point k + 1)
+  lookSeconds?: number; // time since the lookout's last look
+  replanSeconds?: number; // time since the last plan (no more than one plan per replanEverySeconds)
+  narrow?: boolean; // the plan needed the narrow room (no way with shoreRoomM): its checks use the narrow grid
+  groundings?: number; // times aground on this route
+  wasAground?: boolean; // aground at the last think
+  nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the helm is given back when one comes)
+}
+
+/** M4g (D106): the helmsman's numbers (data/autopilot.json "helm"). */
+export interface HelmParams {
+  lookoutM: number; // the lookout sees land this far (less in fog)
+  lookEverySeconds: number; // he looks round this often
+  lookaheadSeconds: number; // the helmsman looks this many seconds of sailing ahead along the heading ...
+  lookaheadMinM: number; // ... at least this far
+  lookaheadLengths: number; // ... and at least this many ship lengths (a big ship turns wide)
+  flipHoldSeconds: number; // after going about for a shore, no new turn for this long (a big ship needs it to come round)
+  groundingsToGiveUp: number; // aground this many times on one route: the helm is yours
+  enemyM: number; // an enemy warship this close gives the helm back to you
+  abortSails: number; // the sail level when he gives the helm back (unless you set the sails yourself)
+  skipM: number; // the first metres of a leg not checked (the ship may lie close to a shore)
+  legArriveM: number; // a turning point counts as reached this close
+  replanEverySeconds: number; // the plan is made again at most this often
+  shoreRoomM: number; // more room to the shore than the hull needs, for tacking (a narrow passage is planned without it) ...
+  shoreRoomLengths: number; // ... at least this many ship lengths (a big ship tacks wide)
 }
 
 /** D73: the autopilot's numbers (data/autopilot.json). */
@@ -700,6 +730,7 @@ export interface AutopilotParams {
   arriveM: number; // a point is reached this close
   sails: number; // the sail level the helmsman sets when the route starts (until you touch the sails)
   thinkEveryTicks: number; // the helmsman decides every this many steps
+  helm: HelmParams; // M4g (D106)
 }
 
 /** Collisions and repair (data/damage.json). */

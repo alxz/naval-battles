@@ -465,9 +465,9 @@ export class SeaScene extends Phaser.Scene {
       isTouch,
       () => this.chart.setOpen(false),
       // D73: a click on the chart in route mode adds a point (a fifth wipes the oldest); CLEAR wipes the route.
-      (sea) => this.sim.queueCommand({ type: 'setRoute', shipId: PLAYER_ID, points: withPoint(routeOf(this.sim.world, PLAYER_ID)?.points ?? [], sea) }),
+      (sea) => this.sim.queueCommand({ type: 'setRoute', shipId: PLAYER_ID, points: withPoint(routeOf(this.sim.world, PLAYER_ID)?.points ?? [], sea), known: [...this.chartState.known] }), // M4g: the helmsman gets your chart
       () => this.sim.queueCommand({ type: 'clearRoute', shipId: PLAYER_ID }),
-      (index, sea) => this.sim.queueCommand({ type: 'setRoute', shipId: PLAYER_ID, points: movePoint(routeOf(this.sim.world, PLAYER_ID)?.points ?? [], index, sea) }),
+      (index, sea) => this.sim.queueCommand({ type: 'setRoute', shipId: PLAYER_ID, points: movePoint(routeOf(this.sim.world, PLAYER_ID)?.points ?? [], index, sea), known: [...this.chartState.known] }),
     );
     this.helmNotes = new HelmNotes(this);
     this.minimap = new Minimap(this, isTouch, (sea) => {
@@ -907,7 +907,7 @@ export class SeaScene extends Phaser.Scene {
       },
     );
     forget(this.chartState, gone);
-    this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), !this.arena);
+    this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.later ?? []));
 
     // 5. Edge markers for ships within sighting range that are off the screen.
     const contacts: Contact[] = [];
@@ -940,7 +940,7 @@ export class SeaScene extends Phaser.Scene {
     const cosT = Math.abs(Math.cos(this.turn));
     const sinT = Math.abs(Math.sin(this.turn));
     const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW: halfW * cosT + halfH * sinT, halfH: halfW * sinT + halfH * cosT };
-    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []));
+    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.later ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,

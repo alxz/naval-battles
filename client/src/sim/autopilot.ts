@@ -1,11 +1,14 @@
 // D73: the player's route and the autopilot. The helmsman steers the ship through the route's points, one after
 // another, with the rudder; the sails he sets once (full), and leaves them to you as soon as you touch them. When a leg lies in the no-go zone, at any moment
-// (the wind shifts), it beats toward the point in tacks like a bot (steerWithTacks). No land avoidance: the ship
-// runs aground or into an island by the usual rules. It acts through commands (setRudder with auto: true), like a bot.
-import { BOTS, AUTOPILOT, SHIP_CLASSES } from './data';
+// (the wind shifts), it beats toward the point in tacks like a bot (steerWithTacks). It acts through commands (setRudder with auto: true), like a bot.
+// M4g (D106): he goes round the land he knows (sim/helm.ts), turns to the other tack before a shore, and gives the helm
+// back when an enemy warship comes or he finds no way.
+import { BOTS, AUTOPILOT, ISLANDS, SHIP_CLASSES } from './data';
+import { helmStep } from './helm';
+import { lineIsOpen } from './path';
 import { rudderFor, steerWithTacks } from './bot';
 import { STEP_SECONDS } from './step';
-import type { AutopilotParams, AutoRoute, BotParams, Command, World } from './types';
+import type { AutopilotParams, AutoRoute, BotParams, Command, Island, World } from './types';
 
 /** The route of this ship, if it has one. */
 export function routeOf(world: World, shipId: number): AutoRoute | undefined {
@@ -23,7 +26,7 @@ export function withPoint(points: readonly { x: number; y: number }[], pt: { x: 
 }
 
 /** The helmsman's rudder commands for every ship with a route, every thinkEveryTicks steps. */
-export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp: BotParams = BOTS): Command[] {
+export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp: BotParams = BOTS, islands: readonly Island[] = ISLANDS): Command[] {
   if (!world.routes || world.routes.length === 0) return [];
   if (world.tick % p.thinkEveryTicks !== 0) return [];
   const thinkSeconds = p.thinkEveryTicks * STEP_SECONDS;
@@ -47,8 +50,37 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     }
     if (!route.handSails && Math.abs(ship.sailLevel - p.sails) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: p.sails, auto: true }); // M4b 5b-2: the helmsman sets sail too, until you do
     route.tackSeconds += thinkSeconds;
-    const goal = Math.atan2(next.y - ship.y, next.x - ship.x);
-    const heading = steerWithTacks(goal, params, world.wind, route, bp);
+    // M4g: the helmsman's way round the land he knows; or he gives the helm back (an enemy, no way).
+    const h = helmStep(world, route, ship, next, islands, thinkSeconds, p.helm);
+    if ('abort' in h) {
+      commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });
+      if (!route.handSails && ship.sailLevel > p.helm.abortSails) commands.push({ type: 'setSails', shipId: ship.id, value: p.helm.abortSails, auto: true });
+      continue; // the route is dropped
+    }
+    if ('arrived' in h) {
+      route.points.shift(); // as close to your point as the water goes
+      delete route.legs;
+      world.events.push({ type: 'routePoint', shipId: ship.id, left: route.points.length });
+      keep.push(route);
+      continue;
+    }
+    const goal = Math.atan2(h.target.y - ship.y, h.target.x - ship.x);
+    let heading = steerWithTacks(goal, params, world.wind, route, bp);
+    // M4g: beating to windward, the tack must not run onto a shore he knows: look ahead along the heading, turn to the other tack.
+    if (route.tack !== 0 && route.tackSeconds >= p.helm.flipHoldSeconds) {
+      const reach = Math.max(p.helm.lookaheadMinM, params.length * p.helm.lookaheadLengths);
+      const look = Math.min(Math.max(reach, ship.speed * p.helm.lookaheadSeconds), Math.hypot(h.target.x - ship.x, h.target.y - ship.y) + reach);
+      const ahead = { x: ship.x + Math.cos(heading) * look, y: ship.y + Math.sin(heading) * look };
+      if (!lineIsOpen(h.grid, ship, ahead, p.helm.skipM)) {
+        const was = { tack: route.tack, tackSeconds: route.tackSeconds };
+        route.tack = route.tack === 1 ? -1 : 1;
+        route.tackSeconds = 0;
+        const other = steerWithTacks(goal, params, world.wind, route, bp);
+        const ahead2 = { x: ship.x + Math.cos(other) * look, y: ship.y + Math.sin(other) * look };
+        if (lineIsOpen(h.grid, ship, ahead2, p.helm.skipM)) heading = other; // go about
+        else Object.assign(route, was); // both tacks run onto land: keep this one (the plan's legs bring it clear)
+      }
+    }
     commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
     keep.push(route);
   }

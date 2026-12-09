@@ -201,6 +201,13 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   if (e.type === 'rescued' && e.byShipId === meId) {
     return { title: 'MEN RESCUED!', line: `${e.men} SURVIVORS FROM A BOAT JOIN YOUR CREW`, good: true };
   }
+  // M4g (D106): the helmsman's word.
+  if (e.type === 'helm' && e.shipId === meId) {
+    if (e.what === 'land') return { title: 'LAND AHEAD!', line: `THE HELMSMAN GOES ROUND ${(e.island ?? 'THE LAND').toUpperCase()}`, good: true };
+    if (e.what === 'enemy') return { title: 'HELM TO YOU!', line: 'AN ENEMY WARSHIP IS CLOSE: THE AUTOPILOT IS OFF', good: false };
+    if (e.what === 'aground') return { title: 'AGROUND AGAIN!', line: 'THE HELMSMAN GIVES UP: TAKE THE HELM', good: false };
+    return { title: 'NO WAY ROUND!', line: 'THE HELMSMAN FINDS NO WAY: TAKE THE HELM', good: false };
+  }
   if (e.type === 'prizeSold' && e.byShipId === meId) {
     return { title: 'PRIZE SOLD!', line: `+${e.gold} GOLD${e.bounty ? ` (BOUNTY ${e.bounty})` : ''}${PORTS[e.port] ? ` IN ${PORTS[e.port]!.name.toUpperCase()}` : ''}`, good: true };
   }
