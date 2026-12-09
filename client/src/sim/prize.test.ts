@@ -81,6 +81,20 @@ describe('M4-3 prizes', () => {
     stepPrizes(v, PRIZE.seconds + 1);
     expect(v.events.some((e) => e.type === 'prizeLost' && e.shipId === 2)).toBe(true);
   });
+  it('M4g-2: the voyage clock stops while the prize comes nearer to a port; it runs while it makes no way', () => {
+    const v = world2('sloop', 'fluyt');
+    applyPrizeChoice(v, v.ships[0]!, v.ships[1]!, 'prize');
+    const f = v.ships[1]!;
+    f.x = PORTS[0]!.x + 3000;
+    f.y = PORTS[0]!.y;
+    stepPrizes(v, 10); // the first look: the clock runs
+    expect(f.prizeOf!.seconds).toBe(10);
+    f.x -= 20;
+    stepPrizes(v, 10); // nearer: no time
+    expect(f.prizeOf!.seconds).toBe(10);
+    stepPrizes(v, 10); // no way made
+    expect(f.prizeOf!.seconds).toBe(20);
+  });
   it('nobody boards a ship of its own team: the captor never boards its own prize', () => {
     const w = world2('sloop', 'fluyt');
     applyPrizeChoice(w, w.ships[0]!, w.ships[1]!, 'prize');

@@ -20,7 +20,7 @@ import { crewCap, PRIZE, SHIP_CLASSES } from './data';
 import { wholeCrew } from './condition';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
-import { PORTS } from './port';
+import { nearestPort, PORTS } from './port';
 import { isPirate } from './nation';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
@@ -276,7 +276,13 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
     const prize = ship.prizeOf;
     if (!prize || ship.sunk) continue;
     const port = safePortIndex(ship.x, ship.y);
-    if (port < 0) prize.seconds += dt; // M4d-8 (A4): the clock of the voyage stops in port water: no prize is lost while it waits for the bidding
+    // M4d-8 (A4): the clock of the voyage stops in port water: no prize is lost while it waits for the bidding.
+    // M4g-2 (your log 8 Dec 19:49: a hurt fluyt made 1.8 m/s and was lost 600 m from Port Royal): the clock also stops while
+    // the prize comes nearer to a port than it has ever been (a slow prize on its way is not lost; a stuck one still is).
+    const near = nearestPort(ship.x, ship.y);
+    const progress = !!near && prize.bestPortM !== undefined && near.distance < prize.bestPortM;
+    if (near && (progress || prize.bestPortM === undefined)) prize.bestPortM = near.distance;
+    if (port < 0 && !progress) prize.seconds += dt;
     if (port >= 0 && prize.auction === undefined) prize.portSeconds = (prize.portSeconds ?? 0) + dt;
     const centre = port >= 0 ? PORTS[port] : undefined;
     const atCentre = !!centre && Math.hypot(ship.x - centre.x, ship.y - centre.y) <= p.auctionCentreM;

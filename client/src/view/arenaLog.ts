@@ -30,7 +30,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'M4g 1 (M4g-1 8 Dec: the helmsman goes round the land he knows (your chart + his lookout), plans the route round islands, gives the helm back for an enemy warship / no way / aground 3 times; M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'M4g 2 (M4g-2 8 Dec: no new boarding during the pause after one; your friends never turn pirate in Solo; nation warships take slow pirates and traders as prizes; prize clock stops while the prize nears a port; SAIL AGAIN goes to the title screen; M4g-1 8 Dec: the helmsman goes round the land he knows (your chart + his lookout), plans the route round islands, gives the helm back for an enemy warship / no way / aground 3 times; M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 
@@ -344,7 +344,7 @@ export class ArenaLog {
         if (land.distance < SPAWN_LAND_WARN_M) this.warn(now, `${who(world, e.shipId)} appeared only ${Math.round(land.distance)} m from land (${land.name})`);
       }
       else if (e.type === 'offender') {
-        const how = e.reason === 'fired' ? 'fired in its safe water' : e.reason === 'outlaw' ? 'came into its safe water under the black flag (a renegade)' : 'hit a ship in its safe water';
+        const how = e.reason === 'fired' ? 'fired in its safe water' : e.reason === 'outlaw' ? (PORTS[e.port]?.haven ? 'came into the pirate haven with no right to lie there (not a pirate, D86)' : 'came into its safe water under the black flag (a renegade)') : 'hit a ship in its safe water';
         this.add(now, `PORT LAW: ${who(world, e.shipId)} ${how}: an offender of ${portName(e.port)}, the shore guns open fire`);
       } else if (e.type === 'pardoned') this.add(now, `PORT LAW: ${who(world, e.shipId)} is pardoned by ${portName(e.port)}`);
       else if (e.type === 'escaped') {

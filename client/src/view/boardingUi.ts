@@ -201,6 +201,11 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   if (e.type === 'rescued' && e.byShipId === meId) {
     return { title: 'MEN RESCUED!', line: `${e.men} SURVIVORS FROM A BOAT JOIN YOUR CREW`, good: true };
   }
+  // M4g-2 (your test 8 Dec: shot at in Pirate Haven): say why the shore guns fire.
+  if (e.type === 'offender' && e.shipId === meId) {
+    if (PORTS[e.port]?.haven) return { title: 'PIRATES ONLY!', line: 'THE HAVEN LETS NO NATION IN: ITS GUNS FIRE. SAIL OUT', good: false };
+    return { title: 'WANTED!', line: `YOU BROKE THE PEACE OF ${(PORTS[e.port]?.name ?? 'THE PORT').toUpperCase()}: ITS GUNS FIRE`, good: false };
+  }
   // M4g (D106): the helmsman's word.
   if (e.type === 'helm' && e.shipId === meId) {
     if (e.what === 'land') return { title: 'LAND AHEAD!', line: `THE HELMSMAN GOES ROUND ${(e.island ?? 'THE LAND').toUpperCase()}`, good: true };

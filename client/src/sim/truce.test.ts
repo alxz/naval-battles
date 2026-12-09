@@ -84,3 +84,18 @@ describe('truce and hulls (M4c-5c)', () => {
     expect(hullLost(true)).toBe(0);
   });
 });
+
+describe('truce and boarding (M4g-2)', () => {
+  it('no new boarding of the same pair during the pause', async () => {
+    const { canBoard } = await import('./boarding');
+    const w = createWorld(1, 1);
+    const [a, b] = [w.ships[0]!, w.ships[1]!];
+    a.x = 0; a.y = 0; b.x = 30; b.y = 0; a.speed = 0; b.speed = 0; a.team = 0; b.team = 1;
+    a.headingRad = 0; b.headingRad = 0;
+    const before = canBoard(w, a, b);
+    startTruce(w, a.id, b.id, 30);
+    expect(canBoard(w, a, b)).toBe(false);
+    expect(canBoard(w, b, a)).toBe(false);
+    expect(before).toBe(true);
+  });
+});

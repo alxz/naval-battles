@@ -161,7 +161,7 @@ describe('M4-2 boarding: bots', () => {
     strike(w, w.ships[1]!, 1, 'hit', 1);
     expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['brigantine']!, w.ships[1]!)).toBe(true);
   });
-  it('a pirate boards a slow, weakly manned enemy; a nation warship does not', () => {
+  it('a pirate boards a slow, weakly manned enemy; a nation warship only a pirate or a trader (M4g-2)', () => {
     const w = pair('sloop', 'fluyt', 100);
     const fluyt = w.ships[1]!;
     fluyt.crew = 12;
@@ -169,7 +169,14 @@ describe('M4-2 boarding: bots', () => {
     w.ships[0]!.nation = 'pirates';
     expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(true);
     w.ships[0]!.nation = 'england';
-    expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(false);
+    expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(true); // a slow enemy trader: a prize
+    fluyt.shipClass = 'brigantine';
+    fluyt.nation = 'spain';
+    expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(false); // a slow enemy warship of a nation: no
+    fluyt.nation = 'pirates';
+    expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt)).toBe(true); // a slow pirate: the bounty
+    fluyt.shipClass = 'fluyt';
+    fluyt.nation = 'england';
     w.ships[0]!.nation = 'pirates';
     fluyt.speed = 8; // under sail and sound: no boarding (unless the pirate is bold, M4-9)
     expect(wantsToBoard(w, w.ships[0]!, SHIP_CLASSES['sloop']!, fluyt, { ...BOARDING, botBoldShare: 0 })).toBe(false);

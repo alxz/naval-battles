@@ -227,7 +227,7 @@ export interface ShipState {
   boardItems?: number; // M4e-2: boarding items aboard (grape, grenades, nets, armour, rum; one each per wave)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
-  prizeOf?: { captorId: number; seconds: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number; portSeconds?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
+  prizeOf?: { captorId: number; seconds: number; bestPortM?: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number; portSeconds?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
   abandoned?: boolean; // M4-4: the hull the player left when he took a prize as his new ship (it goes down empty)
 }
 

@@ -145,3 +145,27 @@ describe('stepRenegades', () => {
     expect(ship.falseFlag).toBeUndefined();
   });
 });
+
+describe('M4g-2: your friends stay loyal in Solo', () => {
+  it('a friend of your team never turns pirate; an enemy still may', () => {
+    const w = createArenaWorld(3, 4);
+    delete w.arena;
+    for (const s of w.ships) {
+      s.nation = 'england';
+      s.shipClass = 'sloop';
+    }
+    const me = w.ships[0]!;
+    w.playerId = me.id;
+    w.bots = w.bots.filter((b) => b.shipId !== me.id);
+    const [friend, foe] = [w.ships[1]!, w.ships[2]!];
+    me.team = 0;
+    friend.team = 0;
+    foe.team = 1;
+    friend.offender = { port: 0, forgiveLeft: 100 };
+    foe.offender = { port: 0, forgiveLeft: 100 };
+    w.tick = TICKS_MIN;
+    stepRenegades(w);
+    expect(friend.nation).toBe('england');
+    expect(foe.nation).toBe('pirates');
+  });
+});

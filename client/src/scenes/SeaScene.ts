@@ -510,7 +510,7 @@ export class SeaScene extends Phaser.Scene {
       sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan),
       soundOn: () => this.panel.values.sound,
     });
-    this.banner = new Banner(this, () => this.restart(), () => this.downloadLog()); // last: drawn on top of everything
+    this.banner = new Banner(this, () => this.sailAgain(), () => this.downloadLog()); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
     this.arenaResults = new ArenaResults(
       this,
@@ -1101,7 +1101,7 @@ export class SeaScene extends Phaser.Scene {
       this.banner.request('win', line, this.duelStats(), done !== '' ? 'GOAL DONE!' : undefined); // D77: the title tells the goal is done
     }
     this.banner.update(seconds, this.touch !== null);
-    if (this.banner.isShown() && Phaser.Input.Keyboard.JustDown(this.enterKey)) this.restart();
+    if (this.banner.isShown() && Phaser.Input.Keyboard.JustDown(this.enterKey)) this.sailAgain();
   }
 
   /** Which whole zoom step to show now. */
@@ -1627,6 +1627,20 @@ export class SeaScene extends Phaser.Scene {
    * A new seed each time, so every duel is different. (The time of day is only used here,
    * on the screen side, to pick the seed; inside the simulation everything follows from it.)
    */
+  /**
+   * M4g-2 (your wish 8 Dec): SAIL AGAIN after a battle (won, lost or ended) goes back to the title screen: you choose your
+   * side again and start a clean profile (a new chart, no old offences, nothing kept). The page is loaded anew (the session
+   * save is empty while the end banner is up, so the title screen comes first). The arena restarts as before.
+   */
+  private sailAgain(): void {
+    if (this.arena) return this.restart();
+    clearSession();
+    this.storeBattleLog();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('nosplash');
+    window.location.replace(url.toString());
+  }
+
   private restart(): void {
     if (this.arena) {
       this.startArena();

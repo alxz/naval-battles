@@ -1742,13 +1742,22 @@ function steerTo(ship: ShipState, headingRad: number, sails: number, p: BotParam
  */
 export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, enemy: ShipState, b: BoardingParams = BOARDING): boolean {
   if (world.arena?.peace || ship.offender || (ship.boardCooldown ?? 0) > 0) return false;
+  if (inTruce(world, ship.id, enemy.id)) return false; // M4g-2: no new boarding in the pause after one
   if (crewOf(ship) < params.sailCrew + 4) return false;
   if (protectedByPort(enemy) || protectedByPort(ship)) return false;
   const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
   if (enemy.struck) return d <= b.struckRangeM;
-  if (params.trader || !isPirate(ship) || enemy.crew === undefined) return false;
+  if (params.trader || enemy.crew === undefined) return false;
   const slow = sailShare(enemy) < b.botSlowSails || enemy.speed < b.botSlowMps;
   const outnumbers = crewOf(ship) >= b.botCrewRatio * crewOf(enemy);
+  const ep0 = SHIP_CLASSES[enemy.shipClass];
+  if (!isPirate(ship)) {
+    // M4g-2 (your question 8 Dec, D101): a warship of a nation also takes prizes: a pirate (the bounty) or an enemy trader,
+    // when it clearly outnumbers it and the enemy is slow or badly hurt. It does not gamble on a sound ship (no bold boarding).
+    const prey = isPirate(enemy) || !!ep0?.trader;
+    const hurt = !!ep0 && enemy.hull <= ep0.hullPoints * b.botTraderHullShare;
+    return prey && outnumbers && d <= b.botRangeM && (slow || hurt);
+  }
   // M4-6 (your arena log 3 Dec: a pirate shot a hurt trader to pieces instead of taking it): a pirate wants a trader as a prize,
   // so it goes alongside once the trader is close and hurt (or slow), even while it still runs.
   const ep = SHIP_CLASSES[enemy.shipClass];

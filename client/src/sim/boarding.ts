@@ -19,7 +19,7 @@ import { crewOf, wholeCrew } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
 import { protectedByPort } from './law';
 import { nextRandom } from './random';
-import { startTruce } from './truce';
+import { inTruce, startTruce } from './truce';
 import { checkSurrender } from './surrender';
 import { fitAttack, fitDefence, gainVeterancy, itemsUsed, resolveWave } from './boarding2';
 import { botAcceptsOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
@@ -72,6 +72,7 @@ export function boardingOf(world: World, shipId: number): Boarding | undefined {
 export function canBoard(world: World, a: ShipState, b: ShipState, p: BoardingParams = BOARDING): boolean {
   if (a.id === b.id || a.sunk || b.sunk || a.struck || a.aground || b.aground) return false;
   if (a.team === b.team) return false; // M4-3: never your own side (a prize sails under its captor's team)
+  if (inTruce(world, a.id, b.id)) return false; // M4g-2 (your log 8 Dec 19:18: repelled at 09:00, grappled again at 09:06): the pause after a boarding forbids a new one too
   if ((a.boardCooldown ?? 0) > 0 || crewOf(a) <= 0) return false;
   if (boardingOf(world, a.id) || boardingOf(world, b.id)) return false;
   if (protectedByPort(a) || protectedByPort(b)) return false;
