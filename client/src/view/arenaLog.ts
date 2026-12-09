@@ -7,6 +7,7 @@ import { loadableAmmo } from '../sim/ammo';
 import { crewOf, crewShare, sailShare } from '../sim/condition';
 import { damageSpeedFactor } from '../sim/step';
 import { ARENA, pilotScore } from '../sim/arena';
+import { escortNear } from '../sim/convoy';
 import { compassPoint, headingRadToBearingDeg, twaDeg } from '../sim/angles';
 import { BOTS, DAMAGE, GUNS, ISLANDS, SHIP_CLASSES, SHORE, WIND, WORLD } from '../sim/data';
 import { distanceToLand, touchesLand } from '../sim/land';
@@ -30,7 +31,7 @@ export function medianRatio(ratios: readonly number[]): string {
   return m.toFixed(1);
 }
 
-export const BUILD_LABEL = 'Sq 1 (Squadrons 1 9 Dec: convoys in the arena: every second trader sails with a warship escort of her side that keeps a station astern and answers threats near her, a trader with her escort at hand keeps her course; the CONVOY: log line); M4g 6 (M4g-6 9 Dec: two more Solo goals (D99): survive 6/8/10 minutes, sink the biggest enemy ship; goal kind is now seed mod 6); M4g 5 (M4g-5 9 Dec: boarding hang fixed (a bot ransom asked in the step of your plan left the screen waiting): the ways out (LEAVE / STRIKE, RANSOM / OFFER) work at any moment and a waiting step frees itself after 1.5 s, the open boarding log in 16 px, the turn-device card over the boarding screen, GOALS above MESSAGES as icons in a column on a phone and a computer, spyglass sees 15% more; M4g-4 9 Dec: boarding items retuned (nets, grenades, armour), a computer: MESSAGES list and GOALS fold by themselves after 12 s, GOALS is a flag icon beside MESSAGES, a phone: TEXT BIG / STD in the pause window; M4g-3 8 Dec: two more Solo goals (D99): earn 1500 / 2500 / 4000 gold, reach a named port (the haven for pirates and renegades, a port of your nation for the Navy), the goal kind from seed mod 4, the goal end in the battle log; M4g-2 8 Dec: no new boarding during the pause after one; your friends never turn pirate in Solo; nation warships take slow pirates and traders as prizes; prize clock stops while the prize nears a port; SAIL AGAIN goes to the title screen; M4g-1 8 Dec: the helmsman goes round the land he knows (your chart + his lookout), plans the route round islands, gives the helm back for an enemy warship / no way / aground 3 times; M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
+export const BUILD_LABEL = 'Sq 2 (Squadrons 2 9 Dec: caravans: a trader lies in port up to 3 min for an escort, more traders of a flag join her, the escorts come to the port, a lost leader is replaced, caravans merge and form again after a voyage, new traders are born in ports; the CONVOY: log lines); Sq 1 (Squadrons 1 9 Dec: convoys in the arena: every second trader sails with a warship escort of her side that keeps a station astern and answers threats near her, a trader with her escort at hand keeps her course; the CONVOY: log line); M4g 6 (M4g-6 9 Dec: two more Solo goals (D99): survive 6/8/10 minutes, sink the biggest enemy ship; goal kind is now seed mod 6); M4g 5 (M4g-5 9 Dec: boarding hang fixed (a bot ransom asked in the step of your plan left the screen waiting): the ways out (LEAVE / STRIKE, RANSOM / OFFER) work at any moment and a waiting step frees itself after 1.5 s, the open boarding log in 16 px, the turn-device card over the boarding screen, GOALS above MESSAGES as icons in a column on a phone and a computer, spyglass sees 15% more; M4g-4 9 Dec: boarding items retuned (nets, grenades, armour), a computer: MESSAGES list and GOALS fold by themselves after 12 s, GOALS is a flag icon beside MESSAGES, a phone: TEXT BIG / STD in the pause window; M4g-3 8 Dec: two more Solo goals (D99): earn 1500 / 2500 / 4000 gold, reach a named port (the haven for pirates and renegades, a port of your nation for the Navy), the goal kind from seed mod 4, the goal end in the battle log; M4g-2 8 Dec: no new boarding during the pause after one; your friends never turn pirate in Solo; nation warships take slow pirates and traders as prizes; prize clock stops while the prize nears a port; SAIL AGAIN goes to the title screen; M4g-1 8 Dec: the helmsman goes round the land he knows (your chart + his lookout), plans the route round islands, gives the helm back for an enemy warship / no way / aground 3 times; M4c-9 8 Dec: D101 first version: bounty on black-flag prizes sold in a port of a nation, captives refill a short crew; M4c-8 8 Dec: a prize that hoists your flag is no target for your friends; a new ship after a loss appears in the centre of the nearest port of your side (a renegade: open sea out of the guns); M4c-7 7 Dec: boarding screen and phone fixes from your iPhone test (buttons in columns under the cards, result card on top, MESSAGES newspaper icon, minimap under end cards); M4c-6 7 Dec: your friends come to your fight (sim/friends.ts); M4c-5c 7 Dec: the pause after a boarding also covers collisions and lasts 30 s; ship card in 16 px pages; short words on the phone sliders; narrower tips; older steps: see docs/dev-log-*.md)';
 /** M3b 3j: a grounding this soon after the ship's last one counts as a repeat of the same trap. */
 const REPEAT_AGROUND_SECONDS = 60;
 
@@ -201,6 +202,10 @@ export class ArenaLog {
   private sightAgain = 0; // M4b step 4: back in view after it was lost
   private sightLost = 0;
   private sightForgotten = 0;
+  private guardState = new Map<number, boolean>(); // Squadrons 2: trader id -> had an escort at hand in the last second
+  private guardSeconds = { guarded: 0, alone: 0 }; // trader-seconds with and without an escort at hand
+  private guardLost = { guarded: 0, alone: 0 }; // traders sunk or taken in either state
+  private convoyCount: Record<string, number> = {}; // Squadrons 2: counts of the caravan notes by kind
   private sightSamples = 0; // how many updates of the lists were counted
   private sightVisible = 0; // ... and how many ships were in view in all of them
   private escapePoints = 0;
@@ -275,7 +280,23 @@ export class ArenaLog {
         this.sightVisible += s.contacts.filter((c) => c.visible).length;
       }
     }
+    if (world.tick % 30 === 0) {
+      for (const sh of world.ships) {
+        if (!SHIP_CLASSES[sh.shipClass]?.trader || sh.sunk || sh.prizeOf || sh.struck) {
+          this.guardState.delete(sh.id);
+          continue;
+        }
+        const guarded = escortNear(world, sh.id);
+        this.guardState.set(sh.id, guarded);
+        this.guardSeconds[guarded ? 'guarded' : 'alone']++;
+      }
+    }
     for (const e of events) {
+      if ((e.type === 'sunk' || e.type === 'captured') && this.guardState.has(e.shipId)) {
+        const sh = world.ships.find((x) => x.id === e.shipId);
+        if (sh && SHIP_CLASSES[sh.shipClass]?.trader && (e.type === 'captured' || !sh.prizeOf)) this.guardLost[this.guardState.get(e.shipId) ? 'guarded' : 'alone']++;
+        this.guardState.delete(e.shipId);
+      }
       if (e.type === 'hit') {
         this.ammoHits[e.ammo] = (this.ammoHits[e.ammo] ?? 0) + 1;
         this.menLost += e.crewLost;
@@ -303,6 +324,22 @@ export class ArenaLog {
       if (e.type === 'forgotten') this.sightForgotten++;
       if (e.type === 'convoy') {
         this.add(now, `CONVOY: ${who(world, e.shipId)} escorts ${who(world, e.traderId)}`);
+        continue;
+      }
+      if (e.type === 'convoyNote') {
+        const c = this.convoyCount;
+        const key = e.what === 'depart' ? `depart ${e.text ?? ''}` : e.what === 'end' ? `end ${(e.text ?? '').split(' ')[0]}` : e.what;
+        c[key] = (c[key] ?? 0) + 1;
+        const o = e.otherId !== undefined ? who(world, e.otherId) : '';
+        const line =
+          e.what === 'wait' ? `${who(world, e.shipId)} lies in ${e.text} and waits for an escort`
+          : e.what === 'escort' ? `${who(world, e.shipId)} ${e.text} of ${o} (${e.n} m away)`
+          : e.what === 'join' ? `${who(world, e.shipId)} joins the ${e.text} of ${o} in port`
+          : e.what === 'merge' ? `${who(world, e.shipId)} (${e.text}, ${e.n} ship${e.n === 1 ? '' : 's'}) merges into the caravan of ${o}`
+          : e.what === 'depart' ? `the caravan of ${who(world, e.shipId)} sails (${e.n} trader${e.n === 1 ? '' : 's'}, ${e.m} escort${e.m === 1 ? '' : 's'}): ${e.text}`
+          : e.what === 'leader' ? `${who(world, e.shipId)} leads the caravan now (${o} is gone; ${e.n} follower${e.n === 1 ? '' : 's'}, ${e.m} escort${e.m === 1 ? '' : 's'})`
+          : `caravan of ${who(world, e.shipId)} ends: ${e.text}${o ? ` (${o})` : ''}`;
+        this.add(now, `CONVOY: ${line}`);
         continue;
       }
       if (e.type === 'targetChosen') {
@@ -672,6 +709,10 @@ export class ArenaLog {
     // 3r: visits and crowding per port.
     out.push(`   ports (visits into the safe water / ship-minutes within ${CROWD_M} m / most ships there at once): ${PORTS.map((p, k) => `${p.name} ${this.portVisits[k] ?? 0} / ${Math.round((this.portCrowdSeconds[k] ?? 0) / 60)} / ${this.portCrowdMax[k] ?? 0}`).join('; ')}`);
     out.push(`   port service since the start (traders, of them loaded / warships / offenders, of them sunk): ${PORTS.map((p, k) => { const c = this.portStats.counts[k]; return `${p.name} ${c?.traders ?? 0} (${c?.loaded ?? 0}) / ${c?.warships ?? 0} / ${c?.offenders ?? 0} (${c?.offendersSunk ?? 0})`; }).join('; ')}`);
+    out.push(`   caravans (Squadrons 2): ${Object.entries(this.convoyCount).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+    const gs = this.guardSeconds;
+    const rate = (n: number, sec: number): string => (sec > 0 ? ((n * 3600) / sec).toFixed(1) : '-');
+    out.push(`   traders lost (Squadrons 2): with an escort at hand ${this.guardLost.guarded} in ${(gs.guarded / 3600).toFixed(1)} ship-hours (${rate(this.guardLost.guarded, gs.guarded)} per hour), alone ${this.guardLost.alone} in ${(gs.alone / 3600).toFixed(1)} ship-hours (${rate(this.guardLost.alone, gs.alone)} per hour)`);
     out.push(`   sight (M4b): ships sighted ${this.sightFirst}x (a better level ${this.sightBetter}x, back in view ${this.sightAgain}x), lost from view ${this.sightLost}x, forgotten ${this.sightForgotten}x; a ship had on average ${(this.sightSamples > 0 ? this.sightVisible / this.sightSamples : 0).toFixed(1)} others in view`);
     return out;
   }

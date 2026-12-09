@@ -26,7 +26,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { CONVOY, escortNear as hasEscortNear, escorteeOf, stationPoint } from './convoy';
+import { CONVOY, escortNear as hasEscortNear, guideOf, onDuty, stationPoint } from './convoy';
 import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
@@ -784,6 +784,11 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     if (port) return sailToPort(world, bot, ship, params, islands, port, p);
     return [];
   }
+  // Squadrons 2: a trader lying in port for an escort holds still (a hit ends the wait: she runs like any trader).
+  if (bot.wait) {
+    if (bot.hitBy) delete bot.wait;
+    else return holdInPort(bot, ship);
+  }
   const thinkSeconds = p.thinkEveryTicks * STEP_SECONDS;
   bot.tackSeconds += thinkSeconds;
   if (bot.lastUnstick) {
@@ -864,6 +869,11 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
   if (enemy && !enemy.sunk && !(bot.ignore && bot.ignore.enemyId === enemy.id) && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
   if (bot.mode === 'board') bot.mode = 'chase';
+  // Squadrons 2: an escort keeps to its caravan (or sails to it) unless the enemy is close or threatens a trader of the caravan.
+  if (!ship.offender && !finishing && bot.escortOf !== undefined && !ship.prizeOf) {
+    const guide = guideOf(world, bot);
+    if (guide && !guide.follower && onDuty(world, ship, guide.leader, enemy && !enemy.sunk ? enemy : undefined)) return cruise(world, bot, ship, params, islands, p);
+  }
   // M4-1 (D92): its enemy has struck its colours and it will not board it: no more shooting at it.
   if (enemy && enemy.struck && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: SURRENDER.rehoistSeconds + 30 };
   // --- No enemy (gone or sunk; or peace in the arena): a hurt ship sails to a port, else it lies still. ---
@@ -1281,21 +1291,37 @@ function inPortWaters(ship: ShipState, islands: readonly Island[]): boolean {
   return inHarbour(ship.x, ship.y, portsCached(islands));
 }
 
+/** Squadrons 2: a trader waiting in port: sails down, rudder midships. */
+function holdInPort(bot: BotState, ship: ShipState): Command[] {
+  bot.mode = 'idle';
+  bot.side = null;
+  const commands: Command[] = [];
+  if (ship.sailLevel !== 0) commands.push({ type: 'setSails', shipId: ship.id, value: 0 });
+  if (ship.rudder !== 0) commands.push({ type: 'setRudder', shipId: ship.id, value: 0 });
+  return commands;
+}
+
 function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): Command[] {
   bot.mode = 'trade';
   bot.side = null;
   delete bot.quietSeconds;
-  // Squadrons: an escort keeps its station beside the trader it guards (while she is in reach) instead of a route of its own.
-  const escortee = escorteeOf(world, bot);
-  const escortNear = escortee && Math.hypot(escortee.x - ship.x, escortee.y - ship.y) <= CONVOY.seekM ? escortee : undefined;
-  const station = escortNear ? stationPoint(escortNear, ship.id) : undefined;
-  if (!station && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
+  // Squadrons: an escort keeps its station beside the caravan it guards, a follower beside her leader (while in reach); a far escort
+  // sails to its leader (she may lie in a port, waiting for it) instead of a route of its own.
+  const guide = guideOf(world, bot);
+  const guideDistance = guide ? Math.hypot(guide.leader.x - ship.x, guide.leader.y - ship.y) : Infinity;
+  const guideNear = guide && guideDistance <= CONVOY.seekM ? guide : undefined;
+  const seeking = guide && !guideNear && !guide.follower ? guide.leader : undefined; // an escort far from its caravan
+  const station = guideNear ? stationPoint(guideNear.leader, ship.id, CONVOY, guideNear.follower) : undefined;
+  if (!station && !seeking && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
   let routed = false;
   let goal = ship.headingRad;
-  const joined = !!(escortNear && station && Math.hypot(station.x - ship.x, station.y - ship.y) <= CONVOY.joinM);
-  if (station && escortNear) {
-    goal = joined ? escortNear.headingRad : headingVia(bot, ship, islands, station, p);
+  const joined = !!(guideNear && station && Math.hypot(station.x - ship.x, station.y - ship.y) <= CONVOY.joinM);
+  if (station && guideNear) {
+    goal = joined ? guideNear.leader.headingRad : headingVia(bot, ship, islands, station, p);
     if (!joined && bot.route) routed = true;
+  } else if (seeking) {
+    goal = headingVia(bot, ship, islands, seeking, p);
+    if (bot.route) routed = true;
   } else if (bot.tradeTo) {
     goal = headingVia(bot, ship, islands, bot.tradeTo, p);
     if (bot.route) routed = true;
@@ -1323,7 +1349,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   }
   // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
   let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
-  if (joined && escortNear && station) sails = sailsForSpeed(ship, params, world.wind, Math.max(escortNear.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
+  if (joined && guideNear && station) sails = sailsForSpeed(ship, params, world.wind, Math.max(guideNear.leader.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;

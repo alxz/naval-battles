@@ -1,5 +1,5 @@
 {
-  "bots": 20,
+  "bots": 30,
   "classes": [
     "sloop",
     "brigantine",
@@ -28,7 +28,17 @@
     "Black Tide",
     "Rusty Anchor",
     "Weeping Widow",
-    "Gilded Rat"
+    "Gilded Rat",
+    "Crimson Tern",
+    "Hollow Bell",
+    "Tarnished Crown",
+    "Sable Marlin",
+    "Wandering Pike",
+    "Ember Wake",
+    "Lazy Albatross",
+    "Copper Fang",
+    "Drowned Lantern",
+    "Iron Pelican"
   ],
   "respawnSeconds": 20,
   "retargetSeconds": 3,

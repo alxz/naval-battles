@@ -1,0 +1,22 @@
+# Squadrons 2: caravans (9 Dec 2026, `Sq 2`)
+The developer's rules of 9 Dec (see the message "Squadrons 2"), first version, in the arena. Solo comes next (Squadrons 3).
+- **Words:** a *caravan* = a leader (the first trader) + followers (more traders of her flag, her destination) + escorts (warships of her flag). `BotState.escortOf` = the leader an escort guards; `caravanOf` = the leader a follower sails with; `wait` = a trader lying in port for an escort (up to `waitS` 180 s); `waitCooldown` (240 s) stops a second wait at once; `escortAway` = seconds an escort is out of reach.
+- **One step a second** (`stepConvoys` in `sim/convoy.ts`, called from `stepArena` every 30th tick):
+  1. links are repaired: a gone leader (sunk, struck, taken, new life) is replaced by the follower with the lowest number (the others and the escorts follow her, one side `team` = her number); no trader left: the escorts are free (`dropLeader`);
+  2. the voyage ends (the leader is within `portM` 400 m of the port that is her stop): the caravan breaks up;
+  3. a trader in a port waits for an escort, but only when a free escort of her flag is in reach (`matchRangeM` 6000 m) or another trader of her flag waits there;
+  4. waiting traders of one flag within `groupM` form a group; the one that waited longest leads (and she chooses the way: followers copy her `tradeTo` and keep station beside her, `stationPoint(..., follower)`);
+  5. a leader without an escort gets the nearest free warship of her flag: a waiting one from `matchRangeM` (the escort sails to the port), a sailing one from `adoptM` 1200 m (in sight); at most `maxEscortShare` 0.5 of the warships escort at one time;
+  6. sailing caravans / lone traders of one flag, within `joinTraderM` 1500 m and with stops within `sameDestM` 600 m, merge (the bigger keeps the lead); not inside a port (else a caravan that just broke up there merged again every second: found in the first 90-min arena, 122 "arrived" lines);
+  7. a waiting caravan sails when an escort is within `meetM` 800 m or after `waitS`; the escort joins on the way;
+  8. an escort that has been farther than `seekM` from its caravan for `giveUpS` 600 s is free again.
+- **Free escort** (`canEscort`): of the same flag, not a pirate or renegade, not escorting, hull at least 60%, not in `engage / ram / finish / board / flee / repair / port / outlaw / breakOff`, no enemy within `busyEnemyM` 1500 m.
+- **Escort on duty** (`onDuty`, `thinkBot`): it keeps its station, or sails to its caravan, unless the enemy is within 1500 m or within `guardRangeM` of a trader of the caravan, or its hull is under 50%. Before, an escort chased every contact and lost its caravan.
+- **Cruise** (`cruise()`): `guideOf` gives the leader an escort or a follower keeps station on; an escort far from its caravan sails to the leader (she may lie in port); a trader in `wait` holds still (sails down, `holdInPort`; a hit ends the wait).
+- **A trader with an escort at hand** (within `stayM`) keeps her course under threat; a follower counts the escorts of her leader's caravan.
+- **New traders are born in ports** (`inPort` in `sim/arena.ts`): a random port her ship can use (not the haven), a free place within 300 m of the anchorage; and under a random flag of the four nations (a warship keeps its flag). A new trader waits there when an escort is in reach.
+- **Test numbers:** arena `bots` 20 -> 30 (the developer: up to 50% more bots while caravans are tested; 10 names added). Temporary: set `data/arena.json` `bots` back to 20 when the tests are done.
+- **Log:** `CONVOY:` lines for waiting, escort sent, joining, merging, leaving the port, the end of a caravan, a new leader; the summary has `caravans (Squadrons 2)` (counts) and `traders lost (Squadrons 2)` (lost with an escort at hand and alone, per ship-hour).
+- **Measure** (6 arenas x 60 min and 2 x 90 min, 30 bots; the new `traders lost` line): traders lost per ship-hour 0.5 with an escort at hand (4 in 7.8 h) against 1.7 alone (155 in 92 h). Only about 8% of the ship-time is guarded, so the sample is small. Both 90-min arenas: `warnings 0`.
+- **Known limits (first version):** an escort comes from far (3-6 km, 8-15 min), so most caravans leave "alone, the escort on its way" after 3 min and the escort catches them later (or loses them); the `waitS` is a number to tune. Followers copy the leader's stop only (no common speed beyond the station keeping). Pairs / packs of warships and loners by choice are still not done. No Solo.
+- Tests: `sim/convoy.test.ts` (21).

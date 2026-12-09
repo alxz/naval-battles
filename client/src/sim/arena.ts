@@ -13,8 +13,11 @@ import { BOTS, ISLANDS, SHIP_CLASSES, WORLD } from './data';
 import { inSafeFringe, protectedByPort } from './law';
 import { believedShip, contactOf } from './perception';
 import { nextRandom } from './random';
-import { gridSpot, openWaterSpot } from './spawn';
-import { assignConvoys, guardBonus, releaseEscortsOf } from './convoy';
+import { gridSpot, isOpenWater, openWaterSpot } from './spawn';
+import { assignConvoys, guardBonus, releaseEscortsOf, stepConvoys } from './convoy';
+import { NATIONS } from './nation';
+import { portsCached } from './port';
+import { portsFor } from './bot';
 import { START_BATTLE_SKILL } from './world';
 import { WIND } from './data';
 import { bearingDegToHeadingRad } from './angles';
@@ -119,6 +122,30 @@ function anywhere(world: World, islands: readonly Island[], shipClass: string, o
   // Random tries failed (a crowded sea, or an island map with little open water): look over the
   // whole sea in a grid. Never a fixed place: a fixed place can be on an island.
   return gridSpot(world, islands, params, others.filter((o) => !o.sunk), 400);
+}
+
+/**
+ * Squadrons 2: a trader's new life begins in a port (a random one her ship can use, never the pirate haven), so a caravan can form
+ * there. A free place within 300 m of the anchorage, 90 m from every other ship. Null: no port has room (then anywhere).
+ */
+function inPort(world: World, islands: readonly Island[], shipClass: string, others: readonly ShipState[]): { x: number; y: number } | null {
+  const params = SHIP_CLASSES[shipClass];
+  if (!params) return null;
+  const ports = portsFor(portsCached(islands), params).filter((port) => !port.haven);
+  if (ports.length === 0) return null;
+  const first = Math.floor(nextRandom(world) * ports.length) % ports.length;
+  for (let k = 0; k < ports.length; k++) {
+    const port = ports[(first + k) % ports.length]!;
+    for (let r = 0; r <= 300; r += 60) {
+      for (let a = 0; a < (r === 0 ? 1 : 12); a++) {
+        const x = port.x + Math.cos((a / 12) * Math.PI * 2) * r;
+        const y = port.y + Math.sin((a / 12) * Math.PI * 2) * r;
+        if (others.some((o) => !o.sunk && Math.hypot(o.x - x, o.y - y) < 90)) continue;
+        if (isOpenWater(x, y, params, islands, WORLD, 10, 20)) return { x, y };
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -356,6 +383,7 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     }
   }
   for (const pilot of arena.pilots) pilot.sinceSeconds += dt;
+  if (world.tick % 30 === 0) stepConvoys(world, islands); // Squadrons: caravans, once a second
   if (!arena.peace) stepEscapes(world, dt, p);
 
   // Sunk ships come back: a fresh ship of the same class at a random place.
@@ -363,7 +391,8 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
   for (const r of arena.respawns.filter((x) => x.seconds <= 0)) {
     const ship = world.ships.find((s) => s.id === r.shipId);
     if (!ship) continue;
-    const spot = anywhere(world, islands, ship.shipClass, world.ships);
+    const trader = !!SHIP_CLASSES[ship.shipClass]?.trader;
+    const spot = (trader ? inPort(world, islands, ship.shipClass, world.ships) : null) ?? anywhere(world, islands, ship.shipClass, world.ships);
     if (!spot) {
       r.seconds = 1; // no room now: try again in a second
       continue;
@@ -388,6 +417,10 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     delete ship.struck;
     refitShip(ship); // full sails and crew, the starting ammunition
     if (arena.seed !== undefined) rebirthFlag(ship, arena.seed); // M4b 5b-2 (D82): a new crew sails under the birth flag
+    if (trader) {
+      const flags = NATIONS.filter((n) => n !== 'pirates');
+      ship.nation = flags[Math.floor(nextRandom(world) * flags.length) % flags.length]!; // Squadrons 2: a new trader comes under any flag
+    }
     loadCargo(world, ship);
     releaseEscortsOf(world, ship.id); // Squadrons: a new life ends the convoy
     const i = world.bots.findIndex((b) => b.shipId === ship.id);

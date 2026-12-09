@@ -147,6 +147,7 @@ export type SimEvent =
   | { type: 'skills'; shipId: number } // M3 step 7c: a battle's bot got its skills (for the log)
   | { type: 'respawn'; shipId: number; x: number; y: number }
   | { type: 'convoy'; shipId: number; traderId: number } // Squadrons: this warship escorts that trader
+  | { type: 'convoyNote'; what: 'wait' | 'escort' | 'join' | 'merge' | 'depart' | 'end' | 'leader'; shipId: number; otherId?: number; n?: number; m?: number; text?: string } // Squadrons 2: the life of a caravan (log lines)
   | { type: 'escaped'; shipId: number; byShipId: number; how: 'port' | 'away'; points?: number } // M3 step 7a (arena): hurt, and got away alive; 7b: the points it earned
   | { type: 'botLeaves'; shipId: number; enemyId: number; reason: 'fear' | 'odds' | 'trader'; fear: number; odds: number } // M3 step 7b: a bot leaves a fight early
   | { type: 'jettison'; shipId: number; cargo: number; left: number; x: number; y: number } // M3 step 7b: cargo over the side (M4-3: a part of it, where)
@@ -467,7 +468,11 @@ export interface BotPersonality {
  */
 export interface BotState {
   shipId: number;
-  escortOf?: number; // Squadrons: the trader this warship guards (sim/convoy.ts)
+  escortOf?: number; // Squadrons: the leading trader of the caravan this warship guards (sim/convoy.ts)
+  caravanOf?: number; // Squadrons 2: the leading trader of the caravan this trader sails with (absent: a leader or a lone trader)
+  wait?: { seconds: number }; // Squadrons 2: a trader lying in port for an escort (up to waitS)
+  waitCooldown?: number; // Squadrons 2: seconds before this trader may wait again (after it left the port)
+  escortAway?: number; // Squadrons 2: seconds this escort has been out of reach of its caravan
   enemyId: number;
   mode: BotMode;
   tack: -1 | 0 | 1; // beating against the wind: +1 = heading clockwise of the wind, -1 = anticlockwise, 0 = not beating

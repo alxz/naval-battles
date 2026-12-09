@@ -8,5 +8,18 @@
   "guardBonusM": 600,
   "catchUpSails": 1,
   "speedMargin": 1.08,
-  "stayM": 450
+  "stayM": 450,
+  "waitS": 180,
+  "cooldownS": 240,
+  "meetM": 800,
+  "groupM": 700,
+  "portM": 400,
+  "matchRangeM": 6000,
+  "adoptM": 1200,
+  "joinTraderM": 1500,
+  "sameDestM": 600,
+  "maxEscortShare": 0.5,
+  "escortHullShare": 0.6,
+  "busyEnemyM": 1500,
+  "giveUpS": 600
 }

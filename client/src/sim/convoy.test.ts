@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
-import { CONVOY, assignConvoys, escortNear, escorteeOf, guardBonus, releaseEscort, releaseEscortsOf, stationPoint } from './convoy';
+import { CONVOY, assignConvoys, canEscort, escortNear, escorteeOf, guardBonus, releaseEscort, releaseEscortsOf, stationPoint, stepConvoys } from './convoy';
+import { portsCached } from './port';
+import type { BotState, ShipState, World } from './types';
 import { ISLANDS, SHIP_CLASSES } from './data';
 
 const traderIds = (w: ReturnType<typeof createArenaWorld>): number[] => w.ships.filter((s) => SHIP_CLASSES[s.shipClass]?.trader).map((s) => s.id);
@@ -40,6 +42,7 @@ describe('convoys (Squadrons 1)', () => {
     expect(escorteeOf(w, bot)).toBe(t);
     t.struck = { byShipId: 999, seconds: 0, aloneSeconds: 0 };
     expect(escorteeOf(w, bot)).toBeUndefined();
+    stepConvoys(w, ISLANDS); // Squadrons 2: the step repairs the links
     expect(bot.escortOf).toBeUndefined();
     expect(e.team).toBe(e.id);
   });
@@ -80,5 +83,257 @@ describe('convoys (Squadrons 1)', () => {
     expect(escortNear(w, t.id)).toBe(true);
     e.x = t.x + CONVOY.stayM + 300;
     expect(escortNear(w, t.id)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Squadrons 2: caravans. A small hand-made world: the arena's ships put where the test wants them.
+// ---------------------------------------------------------------------------------------------------------------------------------
+const PORT = portsCached(ISLANDS).filter((p) => !p.haven)[0]!;
+
+function field(): { w: World; traders: ShipState[]; warships: ShipState[]; bot: (s: ShipState) => BotState } {
+  const w = createArenaWorld(77, 14);
+  for (const b of w.bots) {
+    delete b.escortOf;
+    delete b.caravanOf;
+    delete b.wait;
+    delete b.waitCooldown;
+  }
+  for (const s of w.ships) {
+    s.team = s.id;
+    s.nation = 'england';
+  }
+  const traders = w.ships.filter((s) => SHIP_CLASSES[s.shipClass]?.trader);
+  const warships = w.ships.filter((s) => !SHIP_CLASSES[s.shipClass]?.trader);
+  // everybody far away in the corners; tests move the ones they need
+  w.ships.forEach((s, i) => {
+    s.x = 20000 + i * 7000; // far from everything (nobody is in reach of anybody)
+    s.y = 30000;
+    s.headingRad = 0;
+  });
+  for (const b of w.bots) b.enemyId = -1;
+  return { w, traders, warships, bot: (s) => w.bots.find((b) => b.shipId === s.id)! };
+}
+
+const put = (s: ShipState, x: number, y: number): void => {
+  s.x = x;
+  s.y = y;
+};
+
+describe('caravans (Squadrons 2)', () => {
+  it('a trader in port waits when a free warship of her flag is in reach; the escort is sent to her', () => {
+    const { w, traders, warships, bot } = field();
+    const t = traders[0]!;
+    const e = warships[0]!;
+    put(t, PORT.x, PORT.y);
+    put(e, PORT.x + 3000, PORT.y);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeDefined();
+    expect(bot(e).escortOf).toBe(t.id);
+    expect(e.team).toBe(t.team);
+  });
+
+  it('no wait without a free escort: other flag, too far, busy, or too hurt', () => {
+    const { w, traders, warships, bot } = field();
+    const t = traders[0]!;
+    const e = warships[0]!;
+    put(t, PORT.x, PORT.y);
+    put(e, PORT.x + 2000, PORT.y);
+    e.nation = 'spain';
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined();
+    e.nation = 'england';
+    put(e, PORT.x + CONVOY.matchRangeM + 500, PORT.y);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined();
+    put(e, PORT.x + 2000, PORT.y);
+    e.hull = 1;
+    expect(canEscort(w, e, bot(e))).toBe(false);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined();
+  });
+
+  it('the caravan sails when the escort is within meetM; the cooldown stops a second wait', () => {
+    const { w, traders, warships, bot } = field();
+    const t = traders[0]!;
+    const e = warships[0]!;
+    put(t, PORT.x, PORT.y);
+    put(e, PORT.x + 3000, PORT.y);
+    stepConvoys(w, ISLANDS);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeDefined();
+    put(e, PORT.x + CONVOY.meetM - 100, PORT.y);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined();
+    expect(bot(t).waitCooldown).toBeGreaterThan(0);
+    expect(bot(e).escortOf).toBe(t.id);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined(); // still in port waters, but cooling down
+  });
+
+  it('after waitS without an escort the trader sails alone', () => {
+    const { w, traders, warships, bot } = field();
+    const t = traders[0]!;
+    put(t, PORT.x, PORT.y);
+    put(warships[0]!, PORT.x + 5000, PORT.y);
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeDefined();
+    bot(t).wait!.seconds = CONVOY.waitS;
+    put(warships[0]!, PORT.x + 9000, PORT.y + 2000); // gone out of reach meanwhile
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined();
+  });
+
+  it('a second trader of the same flag that comes to the port joins the first (the first leads); another flag does not', () => {
+    const { w, traders, warships, bot } = field();
+    const [a, b, c] = traders as [ShipState, ShipState, ShipState];
+    put(a, PORT.x, PORT.y);
+    put(warships[0]!, PORT.x + 3000, PORT.y);
+    stepConvoys(w, ISLANDS);
+    bot(a).wait!.seconds = 30;
+    put(b, PORT.x + 100, PORT.y + 50);
+    put(c, PORT.x - 100, PORT.y + 50);
+    c.nation = 'spain';
+    stepConvoys(w, ISLANDS);
+    expect(bot(b).caravanOf).toBe(a.id);
+    expect(b.team).toBe(a.team);
+    expect(bot(c).caravanOf).toBeUndefined();
+    expect(bot(a).caravanOf).toBeUndefined();
+  });
+
+  it('the leader sunk: the next trader leads, the escorts follow her; no trader left: the escorts are free', () => {
+    const { w, traders, warships, bot } = field();
+    const [a, b, c] = traders as [ShipState, ShipState, ShipState];
+    const e = warships[0]!;
+    bot(b).caravanOf = a.id;
+    bot(c).caravanOf = a.id;
+    bot(e).escortOf = a.id;
+    for (const s of [a, b, c, e]) s.team = a.id;
+    a.sunk = true;
+    stepConvoys(w, ISLANDS);
+    const heir = Math.min(b.id, c.id);
+    expect(bot(e).escortOf).toBe(heir);
+    expect(bot(b).caravanOf === undefined).toBe(b.id === heir);
+    expect(bot(c).caravanOf === undefined).toBe(c.id === heir);
+    expect(b.team).toBe(heir);
+    expect(e.team).toBe(heir);
+    // now the rest go too
+    const other = heir === b.id ? c : b;
+    for (const s of [b, c]) s.sunk = true;
+    stepConvoys(w, ISLANDS);
+    expect(other.sunk).toBe(true);
+    expect(bot(e).escortOf).toBeUndefined();
+    expect(e.team).toBe(e.id);
+  });
+
+  it('releaseEscortsOf (a new life of the leader) hands the caravan on', () => {
+    const { w, traders, warships, bot } = field();
+    const [a, b] = traders as [ShipState, ShipState];
+    bot(b).caravanOf = a.id;
+    bot(warships[0]!).escortOf = a.id;
+    for (const s of [a, b, warships[0]!]) s.team = a.id;
+    releaseEscortsOf(w, a.id);
+    expect(bot(b).caravanOf).toBeUndefined();
+    expect(bot(warships[0]!).escortOf).toBe(b.id);
+    expect(warships[0]!.team).toBe(b.id);
+  });
+
+  it('the voyage ends in a port: the caravan breaks up, and forms again at once when the escort is free', () => {
+    const { w, traders, warships, bot } = field();
+    const [a, b] = traders as [ShipState, ShipState];
+    const e = warships[0]!;
+    bot(b).caravanOf = a.id;
+    bot(e).escortOf = a.id;
+    for (const s of [a, b, e]) s.team = a.id;
+    put(a, PORT.x + 100, PORT.y);
+    put(b, PORT.x + 200, PORT.y);
+    put(e, PORT.x + 150, PORT.y + 100);
+    bot(a).tradeTo = { x: PORT.x, y: PORT.y };
+    stepConvoys(w, ISLANDS);
+    const notes = w.events.filter((x) => x.type === 'convoyNote').map((x) => (x.type === 'convoyNote' ? x.what : ''));
+    expect(notes).toEqual(expect.arrayContaining(['end', 'wait', 'join', 'escort', 'depart'])); // ended, waited, regrouped, left again in the same second
+    expect(bot(a).waitCooldown).toBeGreaterThan(0);
+    expect(bot(b).caravanOf).toBe(a.id);
+    expect(bot(e).escortOf).toBe(a.id);
+  });
+
+  it('a lone trader that sails on the same way as another joins it; another way does not', () => {
+    const { w, traders, bot } = field();
+    const [a, b, c] = traders as [ShipState, ShipState, ShipState];
+    put(a, 0, 0);
+    put(b, 500, 0);
+    put(c, 800, 0);
+    bot(a).tradeTo = { x: 3000, y: 3000 };
+    bot(b).tradeTo = { x: 3100, y: 3050 };
+    bot(c).tradeTo = { x: -3000, y: -3000 };
+    stepConvoys(w, ISLANDS);
+    const joined = [a, b].filter((s) => bot(s).caravanOf !== undefined);
+    expect(joined).toHaveLength(1);
+    expect(joined[0]!.id).toBe(b.id); // the lower number keeps the lead
+    expect(bot(c).caravanOf).toBeUndefined();
+    expect(b.team).toBe(a.team);
+  });
+
+  it('a sailing trader without an escort is taken under guard by a free warship in sight, not by one far away', () => {
+    const { w, traders, warships, bot } = field();
+    const t = traders[0]!;
+    put(t, 0, 0);
+    put(warships[0]!, CONVOY.adoptM + 300, 0);
+    stepConvoys(w, ISLANDS);
+    expect(bot(warships[0]!).escortOf).toBeUndefined();
+    put(warships[0]!, CONVOY.adoptM - 200, 0);
+    stepConvoys(w, ISLANDS);
+    expect(bot(warships[0]!).escortOf).toBe(t.id);
+  });
+
+  it('at most maxEscortShare of the warships escort at one time', () => {
+    const { w, traders, warships } = field();
+    traders.forEach((t, i) => put(t, i * 3000 - 6000, 0));
+    warships.forEach((e, i) => put(e, i * 3000 - 6000, 300));
+    for (let k = 0; k < 3; k++) stepConvoys(w, ISLANDS);
+    const n = w.bots.filter((b) => b.escortOf !== undefined).length;
+    expect(n).toBeLessThanOrEqual(Math.ceil(CONVOY.maxEscortShare * warships.length));
+    expect(n).toBeGreaterThan(0);
+  });
+
+  it('an escort that has been out of reach of its caravan for giveUpS is free again', () => {
+    const { w, traders, warships, bot } = field();
+    put(traders[0]!, 0, 0);
+    put(warships[0]!, CONVOY.seekM + 3000, 0);
+    bot(warships[0]!).escortOf = traders[0]!.id;
+    warships[0]!.team = traders[0]!.team;
+    for (let k = 0; k <= CONVOY.giveUpS + 1; k++) stepConvoys(w, ISLANDS);
+    expect(bot(warships[0]!).escortOf).toBeUndefined();
+  });
+
+  it('a follower takes the stop of the leader; stationPoint of a follower is closer and wider than that of an escort', () => {
+    const { w, traders, bot } = field();
+    const [a, b] = traders as [ShipState, ShipState];
+    bot(b).caravanOf = a.id;
+    bot(a).tradeTo = { x: 1234, y: 567 };
+    stepConvoys(w, ISLANDS);
+    expect(bot(b).tradeTo).toEqual({ x: 1234, y: 567 });
+    const f = stationPoint(a, 4, CONVOY, true);
+    const g = stationPoint(a, 4, CONVOY, false);
+    expect(Math.hypot(f.x - a.x, f.y - a.y)).not.toBeCloseTo(Math.hypot(g.x - a.x, g.y - a.y), 0);
+  });
+});
+
+describe('caravans: no endless loop in port', () => {
+  it('two caravans that arrive in one port break up and do not merge again while in port', () => {
+    const { w, traders, bot } = field();
+    const [a, b] = traders as [ShipState, ShipState];
+    put(a, PORT.x + 100, PORT.y);
+    put(b, PORT.x + 150, PORT.y);
+    bot(a).tradeTo = { x: PORT.x, y: PORT.y };
+    bot(b).tradeTo = { x: PORT.x, y: PORT.y };
+    bot(b).caravanOf = a.id;
+    b.team = a.id;
+    a.team = a.id;
+    for (let k = 0; k < 5; k++) stepConvoys(w, ISLANDS);
+    const ends = w.events.filter((x) => x.type === 'convoyNote' && x.what === 'end').length;
+    const merges = w.events.filter((x) => x.type === 'convoyNote' && x.what === 'merge').length;
+    expect(ends).toBeLessThanOrEqual(1);
+    expect(merges).toBe(0);
   });
 });
