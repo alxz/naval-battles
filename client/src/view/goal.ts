@@ -5,6 +5,7 @@
 // events only). Pure: no Phaser (scenes/Roster.ts draws the line, scenes/SeaScene.ts shows the banner).
 // Later (after M3b): carry cargo or a passenger from port A to port B (a new kind, same state).
 import { isOffenderOf, safePortIndex } from '../sim/law';
+import { SHIP_CLASSES } from '../sim/data';
 import { PORTS } from '../sim/port';
 import type { Port } from '../sim/port';
 import type { PlayerSide } from '../sim/sides';
@@ -17,13 +18,16 @@ export type Goal =
   | { kind: 'sinkShips'; count: number }
   | { kind: 'captureShip' }
   | { kind: 'earnGold'; amount: number }
-  | { kind: 'reachPort'; port: number; name: string }; // `port`: index into the list of ports
+  | { kind: 'reachPort'; port: number; name: string } // `port`: index into the list of ports
+  | { kind: 'survive'; minutes: number } // M4g-6: stay afloat for N minutes of the battle
+  | { kind: 'sinkBiggest'; targetId: number }; // M4g-6: sink the heaviest enemy ship (picked at the start, by hull mass)
 export type GoalStatus = 'open' | 'done' | 'failed';
 
 export interface GoalState {
   goal: Goal;
   sunk: number; // ships you sank in this battle
   gold?: number; // M4g-3: gold you earned in this battle (goal "earn gold")
+  clockS?: number; // M4g-6: seconds of the battle so far (goal "survive")
   status: GoalStatus;
 }
 
@@ -31,10 +35,13 @@ export interface GoalState {
 export const GOAL_SHIPS = 3;
 /** The purses "earn gold" can ask for (a plunder is 50..1200, a sold prize 2000 and more). */
 export const GOAL_GOLD = [1500, 2500, 4000];
+/** M4g-6: the times "survive" can ask for, in minutes. */
+export const GOAL_SURVIVE_MINUTES = [6, 8, 10];
 
 /**
- * The goal of a battle, from the seed (`seed mod 4` picks the kind, the rest of the seed the details):
- * 0 the side's own (sink the named pirate, or take a prize for a Pirate), 1 sink N ships, 2 earn gold, 3 reach a port.
+ * The goal of a battle, from the seed (`seed mod 6` picks the kind, the rest of the seed the details):
+ * 0 the side's own (sink the named pirate, or take a prize for a Pirate), 1 sink N ships, 2 earn gold, 3 reach a port,
+ * 4 survive N minutes, 5 sink the biggest enemy ship (M4g-6).
  * A kind that cannot be had (no pirate among the enemies, no port to go to) becomes "sink N ships" (N = min(3, enemies)).
  * Returns null when there are no enemy bots.
  */
@@ -43,12 +50,18 @@ export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: 
   // Friends (same team) are no goal: the enemies are the bots of the other team (a renegade has only enemies).
   const bots = ships.filter((s) => s.id !== playerId && (side === 'renegade' || s.team !== me?.team));
   if (bots.length === 0) return null;
-  const kind = Math.abs(Math.floor(seed)) % 4;
-  const rest = Math.floor(Math.abs(Math.floor(seed)) / 4);
+  const kind = Math.abs(Math.floor(seed)) % 6;
+  const rest = Math.floor(Math.abs(Math.floor(seed)) / 6);
   const open = (goal: Goal): GoalState => ({ goal, sunk: 0, ...(goal.kind === 'earnGold' ? { gold: 0 } : {}), status: 'open' });
   if (kind === 0 && side === 'pirate') return open({ kind: 'captureShip' }); // a pirate lives off prizes
   const pirates = bots.filter((s) => s.nation === 'pirates');
   if (kind === 0 && side !== 'pirate' && pirates.length > 0) return open({ kind: 'sinkPirate', targetId: pirates[Math.abs(Math.floor(seed / 2)) % pirates.length]!.id });
+  if (kind === 4) return open({ kind: 'survive', minutes: GOAL_SURVIVE_MINUTES[rest % GOAL_SURVIVE_MINUTES.length]! });
+  if (kind === 5) {
+    const mass = (s: ShipState): number => SHIP_CLASSES[s.shipClass]?.mass ?? 0;
+    const biggest = bots.reduce((a, b) => (mass(b) > mass(a) ? b : a));
+    return open({ kind: 'sinkBiggest', targetId: biggest.id });
+  }
   if (kind === 2) return open({ kind: 'earnGold', amount: GOAL_GOLD[rest % GOAL_GOLD.length]! });
   if (kind === 3 && me) {
     // The pirates' haven for a Pirate or a Renegade, a port of your own nation for the Navy; not one you already lie in.
@@ -104,7 +117,7 @@ export function noteSunk(state: GoalState, shipId: number, byShipId: number, pla
   const mine = byShipId === playerId;
   if (mine) state.sunk++;
   const g = state.goal;
-  if (g.kind === 'sinkPirate' && shipId === g.targetId) {
+  if ((g.kind === 'sinkPirate' || g.kind === 'sinkBiggest') && shipId === g.targetId) {
     state.status = mine ? 'done' : 'failed'; // another ship's guns took your prize
     return state.status;
   }
@@ -120,6 +133,21 @@ export function noteSunk(state: GoalState, shipId: number, byShipId: number, pla
   return null;
 }
 
+/** M4g-6: the battle clock (seconds). Returns 'done' once when "survive" is met. */
+export function noteTime(state: GoalState, clockS: number): GoalStatus | null {
+  state.clockS = clockS;
+  if (state.status !== 'open' || state.goal.kind !== 'survive' || clockS < state.goal.minutes * 60) return null;
+  state.status = 'done';
+  return 'done';
+}
+
+/** M4g-6: YOUR ship went down. Returns 'failed' once for "survive". */
+export function noteLost(state: GoalState): GoalStatus | null {
+  if (state.status !== 'open' || state.goal.kind !== 'survive') return null;
+  state.status = 'failed';
+  return 'failed';
+}
+
 /** The one line for the screen. `nameOf(id)`: how the roster names that ship now ("SHIP 5" until met, then "SLOOP 5"). */
 export function goalLine(state: GoalState | null, nameOf: (id: number) => string): string {
   if (!state) return '';
@@ -127,6 +155,15 @@ export function goalLine(state: GoalState | null, nameOf: (id: number) => string
   if (g.kind === 'sinkPirate') {
     const name = `PIRATE ${nameOf(g.targetId)}`;
     return state.status === 'done' ? `GOAL DONE: ${name} SUNK` : state.status === 'failed' ? `GOAL LOST: ${name} SUNK BY ANOTHER` : `GOAL: SINK THE ${name}`;
+  }
+  if (g.kind === 'sinkBiggest') {
+    const name = `BIGGEST ${nameOf(g.targetId)}`;
+    return state.status === 'done' ? `GOAL DONE: ${name} SUNK` : state.status === 'failed' ? `GOAL LOST: ${name} SUNK BY ANOTHER` : `GOAL: SINK THE ${name}`;
+  }
+  if (g.kind === 'survive') {
+    const left = Math.max(0, Math.ceil(g.minutes * 60 - (state.clockS ?? 0)));
+    const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    return state.status === 'done' ? `GOAL DONE: SURVIVED ${g.minutes} MIN` : state.status === 'failed' ? `GOAL LOST: SUNK BEFORE ${g.minutes} MIN` : `GOAL: SURVIVE ${g.minutes} MIN, ${mmss} LEFT`;
   }
   if (g.kind === 'captureShip') return state.status === 'done' ? 'GOAL DONE: PRIZE TAKEN' : state.status === 'failed' ? 'GOAL LOST: NO SHIP LEFT TO TAKE' : 'GOAL: TAKE A SHIP AS A PRIZE';
   if (g.kind === 'earnGold') {

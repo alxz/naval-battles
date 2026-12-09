@@ -21,7 +21,7 @@ import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, s
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
-import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteSunk } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime } from '../view/goal';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation as SimNation } from '../sim/nation';
@@ -816,9 +816,11 @@ export class SeaScene extends Phaser.Scene {
         const wasFriend = this.side !== 'renegade' && this.ship(e.shipId)?.team === myTeam; // M4c-1: a friend that went down is no kill
         if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, PLAYER_ID, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
+      if (e.type === 'sunk' && e.shipId === PLAYER_ID && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
       if (e.type === 'hit' && e.byShipId === PLAYER_ID && e.zone === 'hull') this.myDuelHullHits++;
       if (this.goal && noteGold(this.goal, goldOfEvent(e, PLAYER_ID))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
     }
+    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, this.sim.world.tick / 30)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive N minutes"
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(PLAYER_ID), PORTS)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // "reach a port"
     if (this.goal && this.goal.status !== 'open' && !this.goalLogged) {
       this.goalLogged = true;
@@ -1951,7 +1953,7 @@ export class SeaScene extends Phaser.Scene {
     for (const line of headerLines(world, seed)) this.battleLog.add(0, line);
     this.battleLog.add(0, `battle with ${world.ships.length - 1} bots (seed ${seed}); you sail under the ${world.ships[0]?.nation === 'pirates' || !world.ships[0]?.nation ? 'black' : world.ships[0].nation} flag:`);
     if (this.sim.tuning.huntPlayer) this.battleLog.add(0, 'TEST: "bots hunt me" is ON (warships and pirates are told where you are)');
-    if (this.goal) this.battleLog.add(0, goalLine(this.goal, (id) => who(world, id)) + ` (seed mod 4 = ${Math.abs(seed) % 4})`);
+    if (this.goal) this.battleLog.add(0, goalLine(this.goal, (id) => who(world, id)) + ` (seed mod 6 = ${Math.abs(seed) % 6})`);
     for (const ship of world.ships) {
       this.battleLog.add(0, `   ${who(world, ship.id)}${ship.cargo !== undefined ? ` (hold ${Math.round(ship.cargo * 100)}% full)` : ''}${ship.falseFlag ? ` FALSE FLAG ${ship.falseFlag} beyond ${RENEGADE.hoistM} m` : ''}, at ${placeText(ship.x, ship.y)}`);
     }
