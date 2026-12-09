@@ -12,12 +12,12 @@ export class TurnDevice {
   private shown = false;
 
   constructor(scene: Phaser.Scene) {
-    this.g = scene.add.graphics().setScrollFactor(0).setDepth(200).setVisible(false);
+    this.g = scene.add.graphics().setScrollFactor(0).setDepth(1000).setVisible(false);
     this.text = scene.add
       .text(0, 0, 'TURN YOUR DEVICE\nSIDEWAYS', { ...textStyle('main', '#ffe066'), align: 'center' })
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
-      .setDepth(201)
+      .setDepth(1001)
       .setVisible(false);
   }
 

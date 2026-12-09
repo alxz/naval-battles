@@ -107,6 +107,7 @@ interface Flash {
 }
 
 const POOL = 110;
+const WAIT_FAILSAFE_SECONDS = 1.5; // M4g-5
 const WAVE_SECONDS = 3.6; // the animation of one wave
 const END_SECONDS = 15; // M4c-7: the end card goes away by itself (CONTINUE sooner)
 const RESULT_SECONDS = 6; // M4f-2: the wave result card stays this long (a tap, Enter or Space closes it sooner)
@@ -175,6 +176,7 @@ export class BoardingScreen {
   private endLeft = 0; // M4c-7: the end card closes itself after END_SECONDS
   private dragging: SliderKey | DefSliderKey | null = null;
   private waitingStep = false; // a plan or a parley was sent; the next step answers
+  private waitSince = 0; // M4g-5: seconds the screen has waited for that step (a failsafe frees the buttons)
   private parleyAsked: number | null = null;
   private anim = { t: 0, lostA: 0, lostD: 0, ropesCut: 0, crossed: 0, decks: false, seed: 1 };
   private end: EndCard | null = null;
@@ -347,11 +349,21 @@ export class BoardingScreen {
       if (this.strikeArmed === 0) this.dirty = true;
     }
     if (this.waitingStep) {
+      this.waitSince += dt;
+      if (this.waitSince > WAIT_FAILSAFE_SECONDS) {
+        // M4g-5 (your log 9 Dec): a step that brings no answer must not lock the screen: free the buttons, the player tries again.
+        this.waitingStep = false;
+        this.waitSince = 0;
+        this.parleyAsked = null;
+        this.dirty = true;
+      }
+    }
+    if (this.waitingStep) {
       // The step with our plan has run when a wave came, the parley closed, they asked a ransom, or the boarding ended.
       const ended = !b || (this.mode === 'attack' ? b.attackerId !== this.me?.id : b.defenderId !== this.me?.id);
       const fought = this.pendingReport !== null;
       const answered = this.parleyAsked !== null && (!b || !b.parley);
-      const asked = this.mode === 'defence' && !!b && b.parley?.from === 'attacker' && b.waiting === 'parley';
+      const asked = this.mode === 'defence' && !!b && b.parley?.from === 'attacker';
       if (ended || fought || answered || asked) {
         this.waitingStep = false;
         if (this.parleyAsked !== null && !this.pendingEnd && b && this.refused) this.logLines.push(`THEY REFUSE ${Math.round(this.parleyAsked * 100)}%!`);
@@ -363,6 +375,11 @@ export class BoardingScreen {
         if (b) this.readWorld(world);
         this.dirty = true;
       }
+    }
+    // M4g-5: a ransom asked of you is always shown, whatever the screen was doing when it came.
+    if (this.mode === 'defence' && this.phase === 'plan' && !this.waitingStep && !this.demand && b?.parley?.from === 'attacker') {
+      this.showDemand(b.parley.share);
+      this.dirty = true;
     }
     if (this.toastLeft > 0) {
       this.toastLeft -= dt;
@@ -439,6 +456,7 @@ export class BoardingScreen {
     if (!plan || this.phase !== 'plan' || this.waitingStep || this.demand) return;
     this.pendingReport = null;
     this.waitingStep = true;
+    this.waitSince = 0;
     this.host.onPlan(plan);
   }
 
@@ -472,6 +490,7 @@ export class BoardingScreen {
     this.logLines.push(a === 'accept' ? 'YOU PAY THE RANSOM' : 'YOU REFUSE TO PAY!');
     this.demand = null;
     this.waitingStep = true;
+    this.waitSince = 0;
     this.host.onAnswer(a);
     this.dirty = true;
   }
@@ -583,6 +602,11 @@ export class BoardingScreen {
       else if (inside(l.auto, x, y)) this.toggleAuto();
       return;
     }
+    // M4g-5: the ways out (LEAVE / STRIKE, RANSOM / OFFER) work in every plan state, also while a step is awaited.
+    if (this.phase === 'plan' && this.tapExit(x, y)) {
+      this.dirty = true;
+      return;
+    }
     if (this.phase !== 'plan' || this.waitingStep) return;
     if (this.presetMenuOpen) {
       const k = l.presetMenu.findIndex((r) => inside(r, x, y));
@@ -604,15 +628,40 @@ export class BoardingScreen {
     }
     if (inside(l.auto, x, y)) this.toggleAuto();
     if (inside(l.action, x, y)) this.attack();
-    const share = nextRansomShare(this.info.parleys);
-    if (inside(l.ransom, x, y) && share !== null && this.info.round >= 1) {
-      this.parleyAsked = share;
-      this.refused = false;
-      this.logLines.push(this.mode === 'attack' ? `YOU DEMAND ${Math.round(share * 100)}% OF THEIR GOLD` : `YOU OFFER ${Math.round(share * 100)}% OF YOUR GOLD`);
-      this.waitingStep = true;
-      this.host.onParley(share);
-    }
     this.dirty = true;
+  }
+
+  /** M4g-5: LEAVE / STRIKE and RANSOM / OFFER, always pressable. Returns true when the tap was on one of them. */
+  private tapExit(x: number, y: number): boolean {
+    const l = this.lay;
+    if (inside(l.leave, x, y)) {
+      if (this.mode === 'attack') {
+        this.waitingStep = true;
+        this.waitSince = 0;
+        this.host.onLeave();
+      } else if (this.strikeArmed > 0) {
+        // STRIKE asks once more: the first tap arms it for STRIKE_CONFIRM seconds ("SURE?"), the second strikes.
+        this.strikeArmed = 0;
+        this.logLines.push('YOU STRIKE YOUR COLOURS');
+        this.waitingStep = true;
+        this.waitSince = 0;
+        this.host.onYield();
+      } else this.strikeArmed = STRIKE_CONFIRM;
+      return true;
+    }
+    const share = nextRansomShare(this.info.parleys);
+    if (inside(l.ransom, x, y)) {
+      if (share !== null && this.info.round >= 1 && !this.demand) {
+        this.parleyAsked = share;
+        this.refused = false;
+        this.logLines.push(this.mode === 'attack' ? `YOU DEMAND ${Math.round(share * 100)}% OF THEIR GOLD` : `YOU OFFER ${Math.round(share * 100)}% OF YOUR GOLD`);
+        this.waitingStep = true;
+        this.waitSince = 0;
+        this.host.onParley(share);
+      }
+      return true;
+    }
+    return false;
   }
 
   /** A finger or the mouse goes down: sliders move at once; everything else waits for the release (a tap) or a long press (a tip). */
@@ -755,10 +804,6 @@ export class BoardingScreen {
         this.auto = false;
       }
     });
-    if (inside(l.leave, x, y)) {
-      this.waitingStep = true;
-      this.host.onLeave();
-    }
   }
 
   private tapDefence(x: number, y: number): void {
@@ -781,15 +826,6 @@ export class BoardingScreen {
         this.auto = false;
       }
     });
-    // STRIKE asks once more: the first tap arms it for STRIKE_CONFIRM seconds ("SURE?"), the second strikes.
-    if (inside(l.leave, x, y)) {
-      if (this.strikeArmed > 0) {
-        this.strikeArmed = 0;
-        this.logLines.push('YOU STRIKE YOUR COLOURS');
-        this.waitingStep = true;
-        this.host.onYield();
-      } else this.strikeArmed = STRIKE_CONFIRM;
-    }
   }
 
   private drag(x: number): void {
@@ -1666,10 +1702,12 @@ export class BoardingScreen {
     if (this.logOpen) {
       const sc = l.scene;
       u.fillStyle(0x07111d, 0.98).fillRect(sc.x + 1, sc.y + 1, sc.w - 2, sc.h - 2);
-      const lineH = big ? 12 : 10;
-      const rows = Math.floor((sc.h - 8) / lineH) - 1;
+      // M4g-5: the open log reads in the same letters as the one-line log and the cards: 16 px on a phone (BIG or STD alike).
+      const logKind: TextKind = big ? 'main' : 'big';
+      const lineH = big ? 12 : 20;
+      const rows = Math.floor((sc.h - 8) / lineH);
       const lines = this.logLines.slice(-rows);
-      lines.forEach((s, i) => this.text(kind, s, sc.x + 6, sc.y + 4 + i * lineH, '#e8f2fa', 0, sc.w - 12));
+      lines.forEach((s, i) => this.text(logKind, s, sc.x + 6, sc.y + 4 + i * lineH, '#e8f2fa', 0, sc.w - 12));
     } else if (this.phase !== 'end' && !this.resultCard && !this.demand) {
       // M4c-7: no log bar under the cards (the end card's title was shown twice); a note about the buttons is small.
       u.fillStyle(0x07111d, 0.75).fillRect(l.log.x, l.log.y, l.log.w, l.log.h);

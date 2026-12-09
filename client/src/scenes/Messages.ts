@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { FADE_SECONDS, clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, visibleSlice, windowLayout } from '../view/messageLog';
+import { FADE_SECONDS, PC_TOP, clampOffset, displayLines, HEAD_H, MAX_ROWS, messagesLayout, ROW_H, visibleSlice, windowLayout } from '../view/messageLog';
 import type { DisplayLine, MessageLog } from '../view/messageLog';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
@@ -88,9 +88,17 @@ export class Messages {
     this.hide();
   }
 
-  /** The strip's list is open (the GOALS icon of a computer moves right of it). */
+  /** The strip's list is open. */
   isListOpen(): boolean {
     return this.open;
+  }
+
+  /** M4g-5: a phone shows one list at a time: GOALS opened, MESSAGES folds. */
+  closeList(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.offset = 0;
+    this.key = '';
   }
 
   /** The big window is open (Solo waits). */
@@ -138,7 +146,7 @@ export class Messages {
   }
 
   /** `suppressed`: a message, window or banner of the boarding needs the place (a phone): the strip steps aside and the list closes. */
-  update(log: MessageLog, width: number, height: number, touch: boolean, suppressed = false): void {
+  update(log: MessageLog, width: number, height: number, touch: boolean, suppressed = false, pcTop = PC_TOP): void {
     this.window.update(log, width, height);
     if (suppressed && !this.window.isOpen()) {
       this.open = false;
@@ -164,7 +172,7 @@ export class Messages {
         this.key = '';
       }
     }
-    const l = messagesLayout(width, height, touch, this.open);
+    const l = messagesLayout(width, height, touch, this.open, pcTop);
     const linesKey = `${log.version}|${l.chars}`;
     if (linesKey !== this.linesKey) {
       this.linesKey = linesKey;
@@ -175,7 +183,7 @@ export class Messages {
     if (log.total < this.readTotal) this.readTotal = log.total; // a new battle started a new log
     if (this.open) this.readTotal = log.total; // an open list is read
     const unread = Math.max(0, log.total - this.readTotal);
-    const key = `${width}|${height}|${touch}|${this.open}|${log.version}|${this.offset}|${unread}`;
+    const key = `${width}|${height}|${touch}|${pcTop}|${this.open}|${log.version}|${this.offset}|${unread}`;
     if (key === this.key && this.shown) return;
     this.key = key;
     this.shown = true;

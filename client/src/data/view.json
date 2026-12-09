@@ -31,7 +31,7 @@
   ],
   "fireArcPreviewDeg": 25,
   "landingEllipseSigmas": 1,
-  "spyglassZoom": 0.5,
+  "spyglassZoom": 0.435,
   "spyglassSeconds": 12,
   "sailHoldDelaySeconds": 0.25,
   "sailHoldPerSecond": 0.5,

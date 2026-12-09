@@ -328,3 +328,26 @@ describe('M4e-4 the defender: offers, answers, striking', () => {
     expect(w.events.some((e) => e.type === 'captured' && e.shipId === 2 && e.byShipId === 1)).toBe(true);
   });
 });
+
+describe('M4g-5 a ransom asked in the step of the player plan', () => {
+  it('the screen is told to wait in that same step (one step per order must not leave the screen waiting)', () => {
+    let asked = 0;
+    for (let seed = 1; seed <= 200 && asked < 3; seed++) {
+      const w = pair('sloop', 'sloop', seed);
+      w.boardingManual = true;
+      applyCommand(w, { type: 'setPlayer', shipId: 2 });
+      startBoarding(w, w.ships[0]!, w.ships[1]!);
+      const b = w.boardings![0]!;
+      b.round = 1;
+      applyCommand(w, { type: 'boardPlan', shipId: 2, plan: LINES });
+      w.tick++;
+      stepBoarding(w, 1 / 30);
+      if (b.parley) {
+        asked++;
+        expect(b.parley.from).toBe('attacker');
+        expect(b.waiting).toBe('parley');
+      }
+    }
+    expect(asked).toBeGreaterThan(0);
+  });
+});

@@ -136,9 +136,16 @@ export function goalsAnchorPc(width: number, height: number): { x: number; y: nu
   return { x, y: l.narrow ? l.minimap.y - 4 - HEAD_H : height - HUD_MARGIN - HEAD_H, w: LIST_W_PC };
 }
 
-/** A computer (M4g-4): GOALS is a flag icon right of the MESSAGES block (the icon, or the open list), at the same height. */
-export function goalsIconPc(messagesOpen: boolean): { x: number; y: number; w: number } {
-  return { x: HUD_MARGIN + (messagesOpen ? LIST_W_PC : PAPER_W_PC) + 4, y: PC_TOP, w: LIST_W_PC };
+/** M4g-5 (your note 9 Dec): a computer: GOALS is the flag icon on top of the column, MESSAGES under it (under the opened goals block too). */
+export const GOALS_ICON_PC = { w: 24, h: 18 };
+export function goalsIconPc(): { x: number; y: number; w: number } {
+  return { x: HUD_MARGIN, y: PC_TOP, w: LIST_W_PC };
+}
+
+/** M4g-5: a phone: GOALS is a square icon right above the MESSAGES icon at the left edge. */
+export function goalsButton(width: number, height: number): Rect {
+  const p = paperButton(width, height);
+  return { x: p.x, y: p.y - 3 - p.h, w: p.w, h: p.h };
 }
 
 export function goalsAnchor(width: number, height: number): { x: number; y: number; w: number } {
@@ -155,12 +162,19 @@ export function goalsAnchor(width: number, height: number): { x: number; y: numb
 export function paperButton(width: number, height: number): Rect {
   const b = touchButtonRects(width, height);
   const h = hudLayout(width, height, true);
-  const topFree = Math.max(b.gear.y + b.gear.h + 2, h.target.y + h.target.h + 2); // under the target card and the top panel
-  const size = Math.max(18, Math.min(b.zoom.w, b.sailsMore.y - 3 - topFree)); // as big as the binoculars where there is room
+  const topFree = Math.max(b.gear.y + b.gear.h + 2, h.ship.y + h.ship.h + 2); // under my ship panel and the top buttons (the target card stands right of the column: M4g-5)
+  // M4g-5: two icons stand in the column (GOALS above MESSAGES): each takes half of the room at most.
+  const size = Math.max(16, Math.min(b.zoom.w, Math.floor((b.sailsMore.y - 3 - topFree - 3) / 2))); // as big as the binoculars where there is room
   return { x: b.sailsMore.x, y: b.sailsMore.y - 3 - size, w: size, h: size };
 }
 
-export function messagesLayout(width: number, height: number, touch: boolean, open: boolean): MessagesLayout {
+/** M4g-5: a phone's open GOALS / MESSAGES list stands right of the sail strip (the icons are above the strip, at the left edge). */
+export function sideListX(width: number, height: number): number {
+  const b = touchButtonRects(width, height);
+  return Math.max(paperButton(width, height).x + paperButton(width, height).w + 2, b.sailsMore.x + b.sailsMore.w + 3);
+}
+
+export function messagesLayout(width: number, height: number, touch: boolean, open: boolean, pcTop = PC_TOP): MessagesLayout {
   const m = HUD_MARGIN;
   let rows = listRows(height);
   let x: number;
@@ -168,7 +182,7 @@ export function messagesLayout(width: number, height: number, touch: boolean, op
   let chars0 = 0;
   if (touch) {
     const icon = paperButton(width, height);
-    x = icon.x;
+    x = open ? sideListX(width, height) : icon.x; // M4g-5: open, the strip stands right of the icon column
     const openW = Math.max(60, Math.min(LIST_W_PC, width - 2 * m - x));
     w = open ? openW : icon.w;
     chars0 = Math.floor((openW - 12) / CHAR_W);
@@ -184,20 +198,19 @@ export function messagesLayout(width: number, height: number, touch: boolean, op
   let list: Rect;
   if (touch) {
     const icon = paperButton(width, height);
-    // Closed: the square icon. Open: the strip takes the icon's bottom line; the list stands above it, below the top panel.
-    const top = touchButtonRects(width, height).gear;
-    const tgt = hudLayout(width, height, true).target;
-    head = open ? { x, y: icon.y + icon.h - HEAD_H, w, h: HEAD_H } : icon;
-    const room = Math.floor((head.y - Math.max(top.y + top.h + 3, tgt.y + tgt.h + 3) - 6) / ROW_H);
+    // M4g-5: closed, the square icon. Open, the strip and its list stand right of the icon column, from the icon's top edge down.
+    const b = touchButtonRects(width, height);
+    const room = Math.floor((Math.min(b.firePort.y, b.ammo.y) - 4 - (icon.y + HEAD_H) - 6) / ROW_H);
     rows = Math.max(1, Math.min(rows, room));
     const listH = open ? rows * ROW_H + 6 : 0;
-    list = { x, y: head.y - listH, w, h: listH };
-    const plate: Rect = open ? { x, y: list.y, w, h: HEAD_H + listH } : icon;
+    head = open ? { x: x, y: icon.y, w, h: HEAD_H } : icon;
+    list = { x, y: icon.y + HEAD_H, w, h: listH };
+    const plate: Rect = open ? { x, y: icon.y, w, h: HEAD_H + listH } : icon;
     return { head, list, plate, chars, rows };
   }
   const listH = open ? rows * ROW_H + 6 : 0;
-  head = { x, y: PC_TOP, w, h: HEAD_H };
-  list = { x, y: PC_TOP + HEAD_H, w, h: listH };
+  head = { x, y: pcTop, w, h: HEAD_H };
+  list = { x, y: pcTop + HEAD_H, w, h: listH };
   const plate: Rect = { x, y: head.y, w, h: HEAD_H + listH };
   return { head, list, plate, chars, rows };
 }

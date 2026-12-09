@@ -114,6 +114,9 @@ export function smallButtonSize(height: number): number {
 /** Computer: the sound icon (16 px) in the top left corner. */
 const SOUND_ICON = 16;
 
+/** M4g-5: a phone's target card stands this far right of the left edge: the GOALS / MESSAGES icons are in a column there. */
+export const TARGET_SHIFT_TOUCH = 32;
+
 export function hudLayout(width: number, height: number, touch: boolean, shipOpen = false): HudLayout {
   const m = HUD_MARGIN;
   const buttonSize = touch ? touchButtonSize(height) : 0;
@@ -145,7 +148,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   // Computer: the target card at the top right (M3 step 4c: in the middle it covered the key hints).
   // Touch: at the left edge, under my ship.
   const target: Rect = touch
-    ? { x: m, y: ship.y + ship.h + 4, w: TARGET_W_TOUCH, h: TARGET_H_TOUCH }
+    ? { x: m + TARGET_SHIFT_TOUCH, y: ship.y + ship.h + 4, w: TARGET_W_TOUCH, h: TARGET_H_TOUCH } // (M4g-5: right of the GOALS / MESSAGES icon column)
     : { x: width - m - TARGET_W, y: TARGET_TOP_COMPUTER, w: TARGET_W, h: TARGET_H };
   // Computer: the guns panel in the bottom middle; in a narrow window above my ship panel,
   // with room for the ammunition row between them.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlaps } from './hudLayout';
 import { hudLayout, touchButtonRects } from './hudLayout';
-import { goalsAnchorPc, windowLayout, clampOffset, clockText, displayLines, listRows, LOG_LIMIT, MessageLog, messagesLayout, stripText, visibleSlice } from './messageLog';
+import { goalsAnchorPc, goalsButton, paperButton, windowLayout, clampOffset, clockText, displayLines, listRows, LOG_LIMIT, MessageLog, messagesLayout, stripText, visibleSlice } from './messageLog';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'YOU LOST 5 MEN, THEY LOST 8'): LogMessage => ({ atSeconds: n, title: 'BOARDING WON!', line, good: true });
@@ -72,7 +72,8 @@ describe('messagesLayout', () => {
         expect(p.y + p.h).toBeLessThanOrEqual(sc.h);
         expect(l.chars).toBeGreaterThan(12);
         const h = hudLayout(sc.w, sc.h, sc.touch);
-        const fixed = [h.target, h.sound, h.chart, h.spyglass];
+        const fixed = [h.sound, h.chart, h.spyglass];
+        if (!(sc.touch && open)) fixed.push(h.target); // (M4g-5: a phone's open list may cover the target card while you read it)
         if (sc.touch) {
           const b = touchButtonRects(sc.w, sc.h);
           fixed.push(...Object.values(b));
@@ -119,6 +120,25 @@ describe('windowLayout', () => {
       expect(l.list.y + l.rows * 10).toBeLessThanOrEqual(l.panel.y + l.panel.h);
       expect(l.rows).toBeGreaterThanOrEqual(3);
       expect(l.chars).toBeGreaterThan(30);
+    });
+  }
+});
+
+describe('M4g-5 the icon column on a phone', () => {
+  for (const [w, h] of [[520, 240], [633, 292], [590, 410]] as const) {
+    it(`${w} x ${h}: GOALS stands right above MESSAGES, both clear of the buttons and the top panel`, () => {
+      const g = goalsButton(w, h);
+      const m = paperButton(w, h);
+      expect(g.x).toBe(m.x);
+      expect(g.y + g.h).toBeLessThan(m.y);
+      expect(g.y).toBeGreaterThanOrEqual(0);
+      const b = touchButtonRects(w, h);
+      for (const r of Object.values(b)) {
+        expect(overlaps(g, r)).toBe(false);
+        expect(overlaps(m, r)).toBe(false);
+      }
+      const t = hudLayout(w, h, true).target;
+      expect(overlaps(g, t)).toBe(false);
     });
   }
 });

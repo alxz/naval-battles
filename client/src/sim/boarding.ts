@@ -384,7 +384,8 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
       if (share > 0) {
         b.parley = { share, from: 'attacker' };
         b.parleys++;
-        continue;
+        // M4g-5 (your log 9 Dec): answered (or the screen told to wait) in the same step, because the boarding screen runs one step per order.
+        if (stepParley(world, b, att, def, p)) continue;
       }
     }
     fightWave(world, b, att, def, pa, p);

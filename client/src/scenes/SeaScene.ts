@@ -32,7 +32,7 @@ import { TopPanel } from './TopPanel';
 import { AmmoMenu } from './AmmoMenu';
 import { Strips } from './Strips';
 import { gunNotches } from '../view/strips';
-import { LIST_W_PC, MessageLog, goalsAnchor, goalsIconPc } from '../view/messageLog';
+import { LIST_W_PC, MessageLog, goalsButton, goalsIconPc, sideListX } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from '../view/soloSpeed';
@@ -264,6 +264,8 @@ export class SeaScene extends Phaser.Scene {
   private soloRun = 1; // the speed that runs now
   private arenaHud!: ArenaHud;
   private roster!: Roster;
+  private goalsWasOpen = false;
+  private messagesWasOpen = false;
   private ammoMenu: AmmoMenu | null = null; // M4d-3: the shot menu (long press on a fire button)
   private strips: Strips | null = null; // M4d-3: the sail and gun strips
   private notchCache = { key: '', notches: [] as { range: number; value: number }[] };
@@ -1057,10 +1059,23 @@ export class SeaScene extends Phaser.Scene {
     const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
     const smallZ = smallButtonSize(this.scale.height);
     const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
-    this.roster.update(rows, this.touch !== null ? { x: goalsAnchor(this.scale.width, this.scale.height).x, y: goalsAnchor(this.scale.width, this.scale.height).y } : goalsIconPc(this.messages.isListOpen()), goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil);
+    // M4g-5 (your note 9 Dec): GOALS and MESSAGES are two icons in a column, GOALS on top. A phone shows one open list at a time.
+    if (this.touch !== null) {
+      const gb = goalsButton(this.scale.width, this.scale.height);
+      const wasGoals = this.goalsWasOpen;
+      const wasMessages = this.messagesWasOpen;
+      if (this.roster.isExpanded() && !wasGoals) this.messages.closeList();
+      else if (this.messages.isListOpen() && !wasMessages) this.roster.collapse();
+      this.roster.update(rows, { x: gb.x, y: gb.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, { w: gb.w, h: gb.h, dockW: Math.max(80, Math.min(LIST_W_PC, this.scale.width - 2 * HUD_MARGIN - sideListX(this.scale.width, this.scale.height))), sideX: sideListX(this.scale.width, this.scale.height) });
+      this.goalsWasOpen = this.roster.isExpanded();
+      this.messagesWasOpen = this.messages.isListOpen();
+    } else {
+      const at = goalsIconPc();
+      this.roster.update(rows, { x: at.x, y: at.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil);
+    }
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
-    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded);
+    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded, this.touch === null ? this.roster.bottom() + 4 : undefined);
     // M4d-3: the sail and gun strips and the shot menu (a phone).
     const shipParams = SHIP_CLASSES[myShip.shipClass];
     if (this.strips && shipParams) {
