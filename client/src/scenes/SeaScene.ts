@@ -21,7 +21,7 @@ import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, s
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
-import { chooseGoal, goalBannerWord, goalLine, noteCaptured, noteSunk } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteSunk } from '../view/goal';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation as SimNation } from '../sim/nation';
@@ -274,6 +274,7 @@ export class SeaScene extends Phaser.Scene {
   private rosterMemory = newRosterMemory();
   private m4 = newM4Tally(); // M4-3 (your note 3 Dec): surrenders, boardings, prizes, cargo for the H screen
   private goal: GoalState | null = null; // D77: the goal of this battle
+  private goalLogged = false; // M4g-3: the goal's end is written to the battle log once
   private goalFlashUntil = -1; // seconds: the goal's result shows in the bosun's place until then
   private arenaLog = new ArenaLog();
   private arenaStartedAt = '';
@@ -812,6 +813,12 @@ export class SeaScene extends Phaser.Scene {
         if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, PLAYER_ID, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'hit' && e.byShipId === PLAYER_ID && e.zone === 'hull') this.myDuelHullHits++;
+      if (this.goal && noteGold(this.goal, goldOfEvent(e, PLAYER_ID))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
+    }
+    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(PLAYER_ID), PORTS)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // "reach a port"
+    if (this.goal && this.goal.status !== 'open' && !this.goalLogged) {
+      this.goalLogged = true;
+      this.battleLog.add(this.sim.world.tick * STEP_SECONDS, goalLine(this.goal, (id) => who(this.sim.world, id)));
     }
     // M4b step 5a: no smoke, flash, sound or balls of a ship you cannot see or hear (a shot reveals the shooter
     // within revealM, so this hides only far-off gunfire).
@@ -1661,6 +1668,7 @@ export class SeaScene extends Phaser.Scene {
     this.navyNation = navyNationFor(seed);
     if (botMode) applySide(this.sim.world.ships, PLAYER_ID, this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
     this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, PLAYER_ID, this.side) : null; // D77, D99
+    this.goalLogged = false;
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     // M3 step 7d: the classes of the bots (the panel's "bot classes": a mix, or one class for all).
     const classes = battleClasses(seed, this.sim.world.ships.length - 1, botMode ? v.botClasses : v.targetClass);
@@ -1775,6 +1783,7 @@ export class SeaScene extends Phaser.Scene {
     this.side = (snap.scene.side as PlayerSide | undefined) ?? 'renegade'; // M4c-1 (saves of M4f have none)
     this.navyNation = (snap.scene.navyNation as SimNation | undefined) ?? 'england';
     this.goal = snap.scene.goal as GoalState | null;
+    this.goalLogged = this.goal !== null && this.goal.status !== 'open';
     this.battleSeed = snap.scene.seed;
     this.battleStartedAt = snap.scene.battleStartedAt;
     this.battleLog = new ArenaLog();
@@ -1913,7 +1922,7 @@ export class SeaScene extends Phaser.Scene {
     for (const line of headerLines(world, seed)) this.battleLog.add(0, line);
     this.battleLog.add(0, `battle with ${world.ships.length - 1} bots (seed ${seed}); you sail under the ${world.ships[0]?.nation === 'pirates' || !world.ships[0]?.nation ? 'black' : world.ships[0].nation} flag:`);
     if (this.sim.tuning.huntPlayer) this.battleLog.add(0, 'TEST: "bots hunt me" is ON (warships and pirates are told where you are)');
-    if (this.goal) this.battleLog.add(0, goalLine(this.goal, (id) => who(world, id)) + ` (seed ${seed % 2 === 0 ? 'even' : 'odd'})`);
+    if (this.goal) this.battleLog.add(0, goalLine(this.goal, (id) => who(world, id)) + ` (seed mod 4 = ${Math.abs(seed) % 4})`);
     for (const ship of world.ships) {
       this.battleLog.add(0, `   ${who(world, ship.id)}${ship.cargo !== undefined ? ` (hold ${Math.round(ship.cargo * 100)}% full)` : ''}${ship.falseFlag ? ` FALSE FLAG ${ship.falseFlag} beyond ${RENEGADE.hoistM} m` : ''}, at ${placeText(ship.x, ship.y)}`);
     }
