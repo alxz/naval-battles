@@ -14,6 +14,7 @@ import { inSafeFringe, protectedByPort } from './law';
 import { believedShip, contactOf } from './perception';
 import { nextRandom } from './random';
 import { gridSpot, openWaterSpot } from './spawn';
+import { assignConvoys, guardBonus, releaseEscortsOf } from './convoy';
 import { START_BATTLE_SKILL } from './world';
 import { WIND } from './data';
 import { bearingDegToHeadingRad } from './angles';
@@ -189,6 +190,7 @@ export function createArenaWorld(seed: number, count: number = ARENA.bots, islan
     world.bots.push(bot);
   }
   hideSomePirates(world, seed); // M4b 5b-2 (D82): some pirates sail under a false flag
+  for (const c of assignConvoys(world, islands)) world.events.push({ type: 'convoy', shipId: c.escortId, traderId: c.traderId }); // Squadrons: escorts for some traders
   return world;
 }
 
@@ -249,14 +251,14 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
     let best: ShipState | undefined;
     let bestScore = Infinity;
     for (const o of candidates) {
-      const score = targetScore(ship, o, chasers(o) * crowdWeight(bot), p, o.id === shooterId); // M3 step 7c: loners keep apart, packs join in
+      const score = targetScore(ship, o, chasers(o) * crowdWeight(bot), p, o.id === shooterId) - guardBonus(world, bot, o); // M3 step 7c: loners keep apart, packs join in
       if (score < bestScore) {
         bestScore = score;
         best = o;
       }
     }
     const current = candidates.find((o) => o.id === bot.enemyId);
-    const keep = current && targetScore(ship, current, chasers(current) * crowdWeight(bot), p, current.id === shooterId) <= bestScore + p.switchMarginM;
+    const keep = current && targetScore(ship, current, chasers(current) * crowdWeight(bot), p, current.id === shooterId) - guardBonus(world, bot, current) <= bestScore + p.switchMarginM;
     if (keep || !best || best.id === bot.enemyId) continue;
     bot.enemyId = best.id;
     // A bot that is running, mending or in port only notes its new enemy: it finishes what it
@@ -387,6 +389,7 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     refitShip(ship); // full sails and crew, the starting ammunition
     if (arena.seed !== undefined) rebirthFlag(ship, arena.seed); // M4b 5b-2 (D82): a new crew sails under the birth flag
     loadCargo(world, ship);
+    releaseEscortsOf(world, ship.id); // Squadrons: a new life ends the convoy
     const i = world.bots.findIndex((b) => b.shipId === ship.id);
     const fresh = newBot(ship.id, -1, world);
     rollSkills(ship, fresh, world); // M3 step 7c: a new life, a new crew

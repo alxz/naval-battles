@@ -6,17 +6,17 @@ import { Simulation } from './simulation';
 import { STEP_SECONDS } from './step';
 
 describe('createArenaWorld', () => {
-  it('six bots of mixed classes, each on its own side, named and numbered, in open water and apart', () => {
+  it('six bots of mixed classes, each on its own side (but an escort with its trader), named and numbered, in open water and apart', () => {
     const w = createArenaWorld(42);
     expect(w.ships).toHaveLength(ARENA.bots);
-    expect(new Set(w.ships.map((s) => s.team)).size).toBe(ARENA.bots);
+    expect(new Set(w.ships.map((s) => s.team)).size).toBe(ARENA.bots - w.bots.filter((b) => b.escortOf !== undefined).length); // Squadrons: an escort shares its trader's side
     expect(new Set(w.ships.map((s) => s.shipClass)).size).toBeGreaterThanOrEqual(4);
     expect(w.bots).toHaveLength(ARENA.bots);
     expect(w.arena!.pilots.map((p) => p.number)).toEqual(Array.from({ length: ARENA.bots }, (_v, i) => i + 1));
     expect(new Set(w.arena!.pilots.map((p) => p.name)).size).toBe(ARENA.bots);
     for (const s of w.ships) {
       expect(touchesLand(s, SHIP_CLASSES[s.shipClass]!, ISLANDS)).toBe(false);
-      for (const o of w.ships) if (o !== s) expect(Math.hypot(o.x - s.x, o.y - s.y)).toBeGreaterThan(400);
+      for (const o of w.ships) if (o !== s && o.team !== s.team) expect(Math.hypot(o.x - s.x, o.y - s.y)).toBeGreaterThan(400); // (an escort starts beside its trader)
     }
   });
 });

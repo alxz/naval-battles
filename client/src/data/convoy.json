@@ -1,0 +1,12 @@
+{
+  "share": 0.5,
+  "stationM": 130,
+  "joinM": 220,
+  "seekM": 2500,
+  "startGapM": 160,
+  "guardRangeM": 700,
+  "guardBonusM": 600,
+  "catchUpSails": 1,
+  "speedMargin": 1.08,
+  "stayM": 450
+}

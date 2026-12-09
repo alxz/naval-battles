@@ -963,6 +963,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - **Done when:** a contested boarding on the iPhone is a short series of clear decisions, and the arena keeps its capture / repel balance.
 
 #### Squadrons (D54, new; about 2 weeks, after M4b)
+- [x] Squadrons 1 (9 Dec, `Sq 1`): first version, in the arena: **convoys**. Every second trader gets the nearest free warship (not a pirate) as an **escort**: it starts beside her, takes her side and flag, keeps a station astern and her pace on a cruise, counts an enemy near her as a better target, and she keeps her course under threat while it is at hand (`sim/convoy.ts`, `data/convoy.json`, `CONVOY:` log line). The pair breaks when she is sunk, struck, taken or reborn. Measure (80 arenas x 15 min): convoyed traders lost 37% (59 of 159), lone ones 65% (104 of 161). Pairs / packs of warships and loners wait; Solo has no convoys yet. `dev-log-squadrons-1.md`.
 - [ ] Bots in pairs and packs that sail and fight together; loners chosen at birth that keep their own course and targets; escorts that pick a trader and sail near her, guarding her route.
 - **Done when:** in the arena a convoy of a fluyt and an escort reaches its port more often than a lone fluyt.
 

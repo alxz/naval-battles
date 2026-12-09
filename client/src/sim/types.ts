@@ -146,6 +146,7 @@ export type SimEvent =
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
   | { type: 'skills'; shipId: number } // M3 step 7c: a battle's bot got its skills (for the log)
   | { type: 'respawn'; shipId: number; x: number; y: number }
+  | { type: 'convoy'; shipId: number; traderId: number } // Squadrons: this warship escorts that trader
   | { type: 'escaped'; shipId: number; byShipId: number; how: 'port' | 'away'; points?: number } // M3 step 7a (arena): hurt, and got away alive; 7b: the points it earned
   | { type: 'botLeaves'; shipId: number; enemyId: number; reason: 'fear' | 'odds' | 'trader'; fear: number; odds: number } // M3 step 7b: a bot leaves a fight early
   | { type: 'jettison'; shipId: number; cargo: number; left: number; x: number; y: number } // M3 step 7b: cargo over the side (M4-3: a part of it, where)
@@ -466,6 +467,7 @@ export interface BotPersonality {
  */
 export interface BotState {
   shipId: number;
+  escortOf?: number; // Squadrons: the trader this warship guards (sim/convoy.ts)
   enemyId: number;
   mode: BotMode;
   tack: -1 | 0 | 1; // beating against the wind: +1 = heading clockwise of the wind, -1 = anticlockwise, 0 = not beating

@@ -26,6 +26,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
+import { CONVOY, escortNear as hasEscortNear, escorteeOf, stationPoint } from './convoy';
 import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
@@ -1284,10 +1285,18 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   bot.mode = 'trade';
   bot.side = null;
   delete bot.quietSeconds;
-  if (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p)) pickRouteStop(world, bot, ship, params, islands, p);
+  // Squadrons: an escort keeps its station beside the trader it guards (while she is in reach) instead of a route of its own.
+  const escortee = escorteeOf(world, bot);
+  const escortNear = escortee && Math.hypot(escortee.x - ship.x, escortee.y - ship.y) <= CONVOY.seekM ? escortee : undefined;
+  const station = escortNear ? stationPoint(escortNear, ship.id) : undefined;
+  if (!station && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
   let routed = false;
   let goal = ship.headingRad;
-  if (bot.tradeTo) {
+  const joined = !!(escortNear && station && Math.hypot(station.x - ship.x, station.y - ship.y) <= CONVOY.joinM);
+  if (station && escortNear) {
+    goal = joined ? escortNear.headingRad : headingVia(bot, ship, islands, station, p);
+    if (!joined && bot.route) routed = true;
+  } else if (bot.tradeTo) {
     goal = headingVia(bot, ship, islands, bot.tradeTo, p);
     if (bot.route) routed = true;
   }
@@ -1314,6 +1323,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   }
   // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
   let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
+  if (joined && escortNear && station) sails = sailsForSpeed(ship, params, world.wind, Math.max(escortNear.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
@@ -1372,6 +1382,10 @@ function traderMode(world: World, bot: BotState, ship: ShipState, enemy: ShipSta
     return;
   }
   if (bot.mode === 'engage' || bot.mode === 'ram') return; // it has decided to fight
+  if (hasEscortNear(world, ship.id)) {
+    bot.mode = 'trade'; // Squadrons: with her escort at hand a trader keeps her course; the escort answers the threat
+    return;
+  }
   const o = odds(ship, enemy);
   if (courage >= p.traderFightCourage && o >= 1) {
     bot.mode = 'engage';
