@@ -368,7 +368,7 @@ export class SeaScene extends Phaser.Scene {
         (side) => this.firePlayer(side),
         (anchor) => this.ammoMenu?.open(anchor),
         () => this.onPauseKey(),
-        () => this.cycleSoloSpeed(),
+        () => this.cycleClock(),
         () => this.panel.openFromButton(), // M4e-5c: the gear in the top panel
         () => this.toggleConsole(), // M4c-5b: the ship card
       );
@@ -382,7 +382,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.toggleSpyglass(),
       () => this.panel.setAutoZoom(!this.panel.values.autoZoom),
       () => this.toggleConsole(),
-      () => this.nextSpeed(),
+      () => this.cycleClock(),
     );
     // Mouse wheel: roll to zoom in and out (this turns the automatic combat zoom off: you took over; rolling out at
     // the lowest zoom opens the spyglass for a few seconds);
@@ -657,8 +657,11 @@ export class SeaScene extends Phaser.Scene {
     const simStart = performance.now();
     const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
     this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, PLAYER_ID, viewJson.soloSlowRangeM) || soloSunk);
-    this.touch?.setSpeed(this.soloSpeed, this.soloRun < this.soloSpeed);
-    this.hud.setClock(!this.arena, this.soloSpeed, this.soloRun < this.soloSpeed); // a computer: the clock icon in the top row
+    // UI 2: the clock (rows of watches) shows the time speed in Solo and in the arena, on a phone and on a computer.
+    const shownSpeed = this.arena ? this.timeScale : this.soloSpeed;
+    const heldBack = !this.arena && this.soloRun < this.soloSpeed;
+    this.touch?.setSpeed(shownSpeed, heldBack);
+    this.hud.setClock(true, shownSpeed, heldBack);
     // M4e-3 / M4e-4: in Solo your side of a boarding (attack or defence) is planned on the boarding screen.
     this.sim.world.boardingManual = !this.arena;
     this.sim.world.boardingAutoDefence = false;
@@ -2179,6 +2182,12 @@ export class SeaScene extends Phaser.Scene {
       }
     }
     this.cameraCentre = null;
+  }
+
+  /** The clock icon: the arena's x1 / x2 / x4 / x8, or Solo's x1 / x2 / x4. */
+  private cycleClock(): void {
+    if (this.arena) this.nextSpeed();
+    else this.cycleSoloSpeed();
   }
 
   /** Solo: x1 -> x2 -> x4 -> x1 (T, or the speed button on a touch screen). */

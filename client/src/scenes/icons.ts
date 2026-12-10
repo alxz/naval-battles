@@ -39,60 +39,51 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   makeClockIcons(scene);
 }
 
-/** 3 x 5 pixel digits for the dial of the clock ("x" is 3 x 3 and sits on the lower rows). */
-const DIGITS: Record<string, readonly string[]> = {
-  x: ['...', '...', '#.#', '.#.', '#.#'],
-  '1': ['.#.', '##.', '.#.', '.#.', '###'],
-  '2': ['##.', '..#', '.#.', '#..', '###'],
-  '4': ['#.#', '#.#', '###', '..#', '..#'],
-};
-
 /**
- * Squadrons 3 (your idea 9 Dec): the time-speed clock, a wristwatch seen from above with two hands and, on the dial, the
- * multiplier "x2" or "x4" (no number at x1). `icon-clock-<speed>` is the plain look (steel case), `icon-clock-<speed>r` the
- * running one (gold case: time goes faster), `icon-clock-<speed>h` held back at x1 by a ship in view (orange case).
+ * Squadrons 3 / UI 2 (your idea 9-10 Dec): the time-speed clock. Not a number on the dial but ROWS of wristwatches seen from
+ * above: one watch at x1, two at x2, four at x4 (the arena's x8 also shows four, in a red case), so the speed reads at a glance
+ * even on a phone. `icon-clock-<speed>` is the plain look (steel case, x1), `...r` the running one (gold case: time goes faster),
+ * `...h` held back at x1 by a ship in view (orange case).
  */
-export const CLOCK_SPEEDS: readonly number[] = [1, 2, 4];
+export const CLOCK_SPEEDS: readonly number[] = [1, 2, 4, 8];
 export function clockKey(speed: number, state: '' | 'r' | 'h' = ''): string {
   return `icon-clock-${speed}${state}`;
 }
+/** How many watches a speed shows (at most four). */
+export function clockCount(speed: number): number {
+  return Math.min(4, Math.max(1, Math.round(speed)));
+}
+/** The width in texture pixels of the row of a speed (a watch is 16 px, one pixel apart). */
+export function clockWidth(speed: number): number {
+  const n = clockCount(speed);
+  return n * ICON_SIZE + (n - 1);
+}
 function makeClockIcons(scene: Phaser.Scene): void {
   for (const speed of CLOCK_SPEEDS) {
-    drawClock(scene, clockKey(speed), speed, 0x9aa3ab);
-    drawClock(scene, clockKey(speed, 'r'), speed, 0xffd23f);
-    drawClock(scene, clockKey(speed, 'h'), speed, 0xff9a3c);
+    drawClockRow(scene, clockKey(speed), speed, 0x9aa3ab);
+    drawClockRow(scene, clockKey(speed, 'r'), speed, speed >= 8 ? 0xe0533d : 0xffd23f);
+    drawClockRow(scene, clockKey(speed, 'h'), speed, 0xff9a3c);
   }
 }
-function drawClock(scene: Phaser.Scene, key: string, speed: number, caseColour: number): void {
+function drawClockRow(scene: Phaser.Scene, key: string, speed: number, caseColour: number): void {
   if (scene.textures.exists(key)) return;
   const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
-  const px = (x: number, y: number, c: number): void => {
-    g.fillStyle(c, 1).fillRect(x, y, 1, 1);
-  };
-  g.fillStyle(0x6b4423, 1).fillRect(5, 0, 6, 1); // the strap stubs above and below the case
-  g.fillRect(5, 15, 6, 1);
-  g.fillStyle(DARK, 1).fillRect(1, 1, 14, 14); // the case: outline (corners cut)
-  g.fillRect(0, 2, 16, 12);
-  g.fillStyle(caseColour, 1).fillRect(1, 2, 14, 12);
-  g.fillStyle(0xf4ead0, 1).fillRect(2, 3, 12, 10); // the dial
-  // the hands: a long one up, a short one to the right, from the pivot
-  const pivotY = speed > 1 ? 6 : 8;
-  for (let k = 0; k < (speed > 1 ? 2 : 4); k++) px(7, pivotY - 1 - k, DARK);
-  for (let k = 0; k < 3; k++) px(7 + k, pivotY, DARK);
-  px(7, pivotY, 0xc0392b);
-  // the multiplier on the lower rows of the dial
-  if (speed > 1) {
-    let x0 = 5;
-    for (const ch of `x${speed}`) {
-      const rows = DIGITS[ch] ?? [];
-      rows.forEach((row, ry) => {
-        for (let cx = 0; cx < row.length; cx++) if (row[cx] === '#') px(x0 + cx, 8 + ry, 0x1b3a5c);
-      });
-      x0 += 4;
-    }
-  }
-  g.generateTexture(key, ICON_SIZE, ICON_SIZE);
+  for (let i = 0; i < clockCount(speed); i++) drawWatch(g, i * (ICON_SIZE + 1), caseColour);
+  g.generateTexture(key, clockWidth(speed), ICON_SIZE);
   g.destroy();
+}
+/** One wristwatch (16 x 16) at `ox`: strap stubs, a case, a cream dial and two hands. */
+function drawWatch(g: Phaser.GameObjects.Graphics, ox: number, caseColour: number): void {
+  g.fillStyle(0x6b4423, 1).fillRect(ox + 5, 0, 6, 1); // the strap stubs above and below the case
+  g.fillRect(ox + 5, 15, 6, 1);
+  g.fillStyle(DARK, 1).fillRect(ox + 1, 1, 14, 14); // the case: outline (corners cut)
+  g.fillRect(ox, 2, 16, 12);
+  g.fillStyle(caseColour, 1).fillRect(ox + 1, 2, 14, 12);
+  g.fillStyle(0xf4ead0, 1).fillRect(ox + 2, 3, 12, 10); // the dial
+  g.fillStyle(DARK, 1); // the hands: a long one up, a short one to the right, from the pivot
+  g.fillRect(ox + 7, 4, 1, 4);
+  g.fillRect(ox + 7, 8, 3, 1);
+  g.fillStyle(0xc0392b, 1).fillRect(ox + 7, 8, 1, 1);
 }
 
 /** A magnifying glass; "A" in the lens when the automatic combat zoom is on, a red slash when it is off. */

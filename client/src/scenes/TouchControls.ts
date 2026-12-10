@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { touchButtonRects } from '../view/hudLayout';
 import type { ButtonName, Rect } from '../view/hudLayout';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
-import { clockKey, ICON_SIZE } from './icons';
+import { clockKey, clockWidth, ICON_SIZE } from './icons';
 import { paint, textStyle } from './text';
 
 interface Button {
@@ -95,7 +95,7 @@ export class TouchControls {
   setShipButtonsVisible(on: boolean): void {
     this.shipButtonsOn = on;
     for (const b of this.buttons) {
-      if (TOP_BUTTONS.includes(b.name) || b.name === 'zoom') continue; // the top buttons follow the panel (slideTop); the binoculars stay
+      if (TOP_BUTTONS.includes(b.name) || b.name === 'zoom' || b.name === 'speed') continue; // the top buttons follow the panel (slideTop); the binoculars and the clock stay (UI 2: the arena has the clock too)
       b.box.setVisible(on);
       b.label.setVisible(on);
       if (on) b.box.setInteractive();
@@ -117,6 +117,10 @@ export class TouchControls {
       const r = rects[b.name];
       const x = r.x + r.w / 2;
       const y = r.y + r.h / 2 + (TOP_BUTTONS.includes(b.name) ? this.topDy : 0);
+      if (b.name === 'speed') {
+        this.fitClock(b);
+        continue;
+      }
       b.box.setPosition(x, y).setSize(r.w, r.h);
       b.box.input?.hitArea.setTo(0, 0, r.w, r.h);
       b.label.setPosition(x, y);
@@ -204,6 +208,23 @@ export class TouchControls {
     const b = this.buttons.find((k) => k.name === 'speed');
     if (!b || !(b.label instanceof Phaser.GameObjects.Image)) return;
     b.label.setTexture(clockKey(x, x > 1 ? (held ? 'h' : 'r') : '')).setAlpha(x > 1 ? 0.95 : LABEL_ALPHA);
+    this.clockSpeed = x;
+    this.fitClock(b);
+  }
+
+  private clockSpeed = 1;
+
+  /** UI 2: the clock is a row of watches (one per x1, two at x2, four at x4) that grows to the left from the right edge. */
+  private fitClock(b: Button): void {
+    if (!(b.label instanceof Phaser.GameObjects.Image)) return;
+    const r = touchButtonRects(this.lastSize.w, this.lastSize.h).speed;
+    const k = Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE));
+    const pad = Math.max(0, Math.round((r.w - ICON_SIZE * k) / 2));
+    const w = clockWidth(this.clockSpeed) * k + 2 * pad;
+    const cy = r.y + r.h / 2;
+    b.label.setOrigin(1, 0.5).setScale(k).setPosition(r.x + r.w - pad, cy);
+    b.box.setPosition(r.x + r.w - w / 2, cy).setSize(w, r.h);
+    b.box.input?.hitArea.setTo(0, 0, w, r.h);
   }
 
   /** The spyglass button is lit (yellow frame) while you look through it. */

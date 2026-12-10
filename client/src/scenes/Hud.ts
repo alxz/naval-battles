@@ -10,7 +10,7 @@ import type { ShipState, Wind } from '../sim/types';
 import { HUD_MARGIN, TARGET_CARD_RANGE_TOUCH, barColour, hudLayout, panelCovers } from '../view/hudLayout';
 import type { HudLayout, Rect } from '../view/hudLayout';
 import { Compass } from './Compass';
-import { clockKey, ICON_SIZE } from './icons';
+import { clockKey, clockWidth, ICON_SIZE } from './icons';
 import { BAR_ICONS, barIconHeight, barIconPixels, barIconWidth } from '../view/barIcons';
 import type { BarIconName } from '../view/barIcons';
 import { ammoIconPixels, ammoIconSize } from '../view/ammoIcons';
@@ -128,7 +128,7 @@ export class Hud {
   private readonly autoZoomIcon: Phaser.GameObjects.Image;
   private readonly clockIcon: Phaser.GameObjects.Image;
   private readonly debugText: Phaser.GameObjects.Text;
-  private layoutNow = { debugX: 0, debugY: 0 };
+  private layoutNow: { debugX: number; debugY: number; clock?: Rect; chart?: Rect } = { debugX: 0, debugY: 0 };
   private debugBeside: { x: number; y: number } | null = null;
   private debugScroll = 0;
   private debugScrollable = false;
@@ -315,9 +315,22 @@ export class Hud {
     };
     place(this.spyglassIcon, l.spyglass);
     place(this.autoZoomIcon, l.autoZoom);
-    place(this.clockIcon, l.clock);
+    this.placeClock();
     this.placeTop();
-    this.hint.setPosition(l.clock.x + l.clock.w + 6, ch.y + 4);
+  }
+
+  private clockSpeed = 1;
+
+  /** UI 2: the clock is a row of watches growing to the right from its place in the top row; the key hints follow it. */
+  private placeClock(): void {
+    const l = this.layoutNow;
+    const r = l.clock;
+    if (!r || !l.chart) return;
+    const k = Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE));
+    const pad = Math.round((r.w - ICON_SIZE * k) / 2);
+    this.clockIcon.setOrigin(0, 0.5).setScale(k).setPosition(r.x + pad, r.y + r.h / 2);
+    this.clockIcon.input?.hitArea.setTo(0, 0, clockWidth(this.clockSpeed), ICON_SIZE);
+    this.hint.setPosition(r.x + pad + clockWidth(this.clockSpeed) * k + pad + 6, l.chart.y + 4);
   }
 
   update(d: HudData): void {
@@ -553,7 +566,13 @@ export class Hud {
   setClock(show: boolean, speed: number, held: boolean): void {
     if (this.touch) return;
     this.clockIcon.setVisible(show);
-    if (show) this.clockIcon.setTexture(clockKey(speed, speed > 1 ? (held ? 'h' : 'r') : ''));
+    if (show) {
+      this.clockIcon.setTexture(clockKey(speed, speed > 1 ? (held ? 'h' : 'r') : ''));
+      if (this.clockSpeed !== speed) {
+        this.clockSpeed = speed;
+        this.placeClock();
+      }
+    }
     if (show) this.clockIcon.setInteractive();
     else this.clockIcon.disableInteractive();
   }
