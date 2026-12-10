@@ -20,3 +20,9 @@ The developer's rules of 9 Dec (see the message "Squadrons 2"), first version, i
 - **Measure** (6 arenas x 60 min and 2 x 90 min, 30 bots; the new `traders lost` line): traders lost per ship-hour 0.5 with an escort at hand (4 in 7.8 h) against 1.7 alone (155 in 92 h). Only about 8% of the ship-time is guarded, so the sample is small. Both 90-min arenas: `warnings 0`.
 - **Known limits (first version):** an escort comes from far (3-6 km, 8-15 min), so most caravans leave "alone, the escort on its way" after 3 min and the escort catches them later (or loses them); the `waitS` is a number to tune. Followers copy the leader's stop only (no common speed beyond the station keeping). Pairs / packs of warships and loners by choice are still not done. No Solo.
 - Tests: `sim/convoy.test.ts` (21).
+
+## Sq 2b (9 Dec, from your arena log 1827)
+
+- Finding: in the arena every ship was for itself (`team: id`), only a caravan shared a team, so ships of one flag shot at each other. Not a bug of the log, a hole in the rules.
+- Fix: `sameFlag()` in `sim/nation.ts`; the arena's target choice skips a ship of the same nation (as the bot believes it: the flag it has seen) and drops a current enemy that turns out to be of its flag. The black flag is no friendship (pirates still fight pirates). A hidden pirate under a false flag is a friend only while it is not recognised; the real ship flag is used for a ship in view, so hidden pirates are still hunted as before.
+- Other findings of the log: warnings 0; 11 of about 38 caravans end with "escort lost its caravan" (the escort is out of 2500 m for 600 s); only about 3% of trader time is spent with the escort at hand, so the loss rate with an escort (14.3 / ship-hour) is a tiny sample. Idea: wait by escort ETA (parked).

@@ -16,3 +16,15 @@ describe('withOnePirate (24 Nov: at least one pirate in a battle)', () => {
     expect(withOnePirate([], [])).toEqual([]);
   });
 });
+
+describe('sameFlag (Squadrons 2: ships of one flag are not enemies)', () => {
+  it('same nation is a friend, a black flag or another nation is not', async () => {
+    const { sameFlag } = await import('./nation');
+    expect(sameFlag({ nation: 'spain' }, { nation: 'spain' })).toBe(true);
+    expect(sameFlag({ nation: 'spain' }, { nation: 'france' })).toBe(false);
+    expect(sameFlag({ nation: 'pirates' }, { nation: 'pirates' })).toBe(false);
+    expect(sameFlag({ nation: 'spain' }, { nation: 'pirates' })).toBe(false);
+    expect(sameFlag({ nation: 'spain' }, undefined)).toBe(false);
+    expect(sameFlag({}, {})).toBe(false);
+  });
+});

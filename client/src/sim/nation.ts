@@ -75,3 +75,12 @@ export function havenAccess(ship: { id: number; nation?: string }, trader: boole
   h = (h ^ (h >>> 13)) >>> 0;
   return h / 4294967296 < share;
 }
+
+/**
+ * Squadrons 2 (your arena log 9 Dec: ships of one flag shot at each other): two ships of the same nation are not enemies.
+ * `other` is what the first one believes (the flag it has seen: a pirate under a false flag shows it from afar and the black one
+ * close in, so it is a target as soon as the black flag is up). The black flag is no friendship: pirates fight on.
+ */
+export function sameFlag(ship: { nation?: string }, other: { nation?: string } | undefined): boolean {
+  return !!other && !!ship.nation && ship.nation !== 'pirates' && other.nation === ship.nation;
+}

@@ -27,7 +27,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (9 Dec 2026, version `Sq 2`, 1099 tests)
+## Status (9 Dec 2026, version `Sq 2b`, 1099 tests)
 - **Title (D104, 5 Dec):** **Cane, Salt & Gunpowder**, by **AZap** (lexdev101@gmail.com), in `client/src/data/about.json`.
 - **Now:** M4e "The face of the game" is done (M4e-1 .. M4e-5c); **M3c and M4 are closed** (4 h arenas 6 Dec), so release R2 "Skirmish" is reached. **Next, in the developer's order:** (responsive windows done in M4f-3; M4c-1 sides done) → M4g-1 helmsman done (D106) → rest of M4c: more goals (D99), enemies fight your friends (D101 first version and friends-help done) → Squadrons → M5+.
 - **Done:** M0-M3, M2b, M4b, M3b; M3c built (8 ports, haven, lighthouses, villages); M4 built (M4-1 … M4-12: surrender D92, boarding D93, after capture D94, lifeboats D84, auction D100).
