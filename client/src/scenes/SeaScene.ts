@@ -756,7 +756,7 @@ export class SeaScene extends Phaser.Scene {
     const nationOf = (i: number): Nation => (flagSeen(this.sim.world, watcherId, ships[i]!, seeAll) as Nation | undefined) ?? nationFor(this.arenaSeed, ships[i]!.id);
     // M4b step 5a: the flag from the flag level, the bars by the same rule as the bots' lists (knownShips: rough hull
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
-    const renegadeFlag = (nation: Nation, id: number): FlagKey => (nation === 'pirates' && renegades.has(id) ? 'renegade' : nation); // UI 4: a true renegade carries the inverted black flag
+    const renegadeFlag = (nation: Nation, id: number): FlagKey => (nation === 'pirates' && renegades.has(id) && !this.sim.world.ships.find((sh) => sh.id === id)?.prizeOf ? 'renegade' : nation); // UI 4: a true renegade carries the inverted black flag
     const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown || this.saleHidden[i] ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : renegadeFlag(nationOf(i), ships[i]!.id)) : null); // M4-1: a struck ship shows the white flag
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
@@ -1905,7 +1905,7 @@ export class SeaScene extends Phaser.Scene {
     const world = this.sim.world;
     const time = clock(world.tick * STEP_SECONDS);
     if (this.arena && world.arena) {
-      const rows = arenaResults(world.arena.pilots, (id) => this.ship(id)?.shipClass ?? 'sloop');
+      const rows = arenaResults(world.arena.pilots, (id) => this.ship(id)?.shipClass ?? 'sloop', world.convoyStats);
       const sunk = new Set(world.ships.filter((sh) => sh.sunk).map((sh) => sh.id));
       return arenaLines(time, rows, sunk);
     }
@@ -2102,7 +2102,7 @@ export class SeaScene extends Phaser.Scene {
       this.leaveArena();
       return;
     }
-    const rows = arenaResults(world.arena.pilots, (id) => this.ship(id)?.shipClass ?? 'sloop');
+    const rows = arenaResults(world.arena.pilots, (id) => this.ship(id)?.shipClass ?? 'sloop', world.convoyStats);
     const line = `${clock(world.tick * STEP_SECONDS)} game time   ${world.arena.totalWins} wins${world.arena.peace ? '   PEACE' : ''}`;
     this.arenaResults.show(rows, line, this.panel.values.shipArt);
   }

@@ -107,7 +107,7 @@ export function ballDamage(world: World, target: ShipState, shooter: ShipState |
  */
 export function outlawRenegades(world: World, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): void {
   for (const ship of world.ships) {
-    if (ship.sunk) continue;
+    if (ship.sunk || ship.prizeOf) continue; // UI 5: a prize on its way to the auction is goods for sale, not an offender (it was shot to pieces before it was sold)
     const port = safePortIndex(ship.x, ship.y, ports, d);
     if (port < 0 || isOffenderOf(ship, port)) continue;
     if (ports[port]?.haven) {

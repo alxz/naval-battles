@@ -4,6 +4,7 @@ import { noteGunfire, rumourOfPlayer, stepPerception } from './perception';
 import { stepBoarding } from './boarding';
 import { notePrizeHits, stepPrizes } from './prize';
 import { stepReborn } from './truce';
+import { noteFights } from './convoyReward';
 import { stepLifeboats } from './lifeboat';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
@@ -199,6 +200,7 @@ export function stepWorld(
   stepLaw(world, dt); // port law: offenders that stayed away long enough are pardoned
   stepShore(world, dt); // the shore guns fire at offenders
   stepGunsAndBalls(world, dt, undefined, islands);
+  noteFights(world); // UI 5: an escort that fights for its caravan
   stepReborn(world); // UI 4: counts deeds, ends the immunity of a re-born prize
   notePrizeHits(world); // M4-7: shelling your own prize cuts its price
   if (world.fog) stepFog(world.fog, world.wind, dt); // M4b step 5a: fog banks drift down the wind

@@ -138,6 +138,7 @@ export type SimEvent =
   | { type: 'prizeAsk'; shipId: number; byShipId: number } // M4-4: the player took a ship: the plunder window opens
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'salvage'; shipId: number; byShipId: number; gold: number; men: number } // M4-7: a beaten ship sunk on purpose still pays a little
+  | { type: 'convoyReward'; shipId: number; role: 'trader' | 'escort'; gold: number; fought: boolean; port: string; traders: number } // UI 5: a ship brought a caravan home
   | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number }
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
   | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
@@ -323,6 +324,8 @@ export interface WorldBounds {
 }
 
 export interface World {
+  convoyStats?: Record<number, ConvoyStat>; // UI 5: per ship: caravans joined, brought home, fought for, reward gold
+  convoyDue?: ConvoyDue[]; // UI 5: voyages that have just ended in port, open for 60 s for the members to arrive
   caravanSeq?: number; // Squadrons 3: how many caravans have been numbered so far
   tick: number; // how many simulation steps have run
   rngState: number; // the seeded random generator (sim/random.ts)
@@ -398,6 +401,26 @@ export interface ShoreParams {
 }
 
 /** One bot of the arena and its score. */
+/** UI 5: what a ship did in caravans. */
+export interface ConvoyStat {
+  joined: number; // caravans it sailed in (a new caravan number counts)
+  done: number; // voyages it brought home (arrived within a minute of the leader)
+  defended: number; // of those, voyages in which it also fought for the caravan (an escort that hit or sank an enemy)
+  gold: number; // reward gold
+  lastNo?: number; // the caravan number it was last counted in
+  fought?: boolean; // this voyage: an escort has fired at an enemy
+}
+
+/** UI 5: a voyage that ended at a port: members that arrive before `untilTick` are paid. */
+export interface ConvoyDue {
+  port: string;
+  x: number;
+  y: number;
+  untilTick: number;
+  traders: number; // traders that finished the voyage
+  members: { id: number; role: 'trader' | 'escort'; paid?: boolean }[];
+}
+
 export interface Pilot {
   shipId: number;
   number: number; // shown as "#3"

@@ -118,6 +118,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
     // Your old ship, under your flag, sails to the nearest port with its prize crew and is sold there (stepPrizes).
     prize.crew = Math.max(plan.prizeCrew, left);
     prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: prizeValue(oldBody.shipClass, p), team: mine.team, nation: mine.nation };
+    delete prize.offender;
     bot.enemyId = -1;
     bot.mode = 'port';
     delete bot.ignore;
@@ -168,6 +169,7 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
     prize.crew = prizeCrew; // the beaten crew are prisoners below deck
     const old = prize.prizeOf; // a retaken prize remembers what it was at first
     prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: prizeValue(prize.shipClass, p), team: old?.team ?? prize.team, nation: old ? old.nation : prize.nation };
+    delete prize.offender; // UI 5: a prize for the auction is no offender
     prize.team = captor.team;
     prize.nation = captor.nation;
     delete prize.falseFlag;

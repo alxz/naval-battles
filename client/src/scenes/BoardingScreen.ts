@@ -148,7 +148,9 @@ export class BoardingScreen {
   private puffs: Puff[] = [];
   private flashes: Flash[] = [];
   /** UI 4 (your wish 10 Dec): the fallen go over the rail into the sea, float a moment and melt away. */
-  private bodies: { x: number; y: number; waterY: number; vy: number; age: number; mine: boolean }[] = [];
+  // UI 5: the fallen go over the side as the crew's own pictures, turned on their backs (a quarter, then a half turn), then into the sea.
+  private bodies: { x: number; y: number; vx: number; vy: number; rot: number; spin: number; waterY: number; age: number; key: string; wet: boolean }[] = [];
+  private bodyImgs: Phaser.GameObjects.Image[] = [];
   private fired = new Set<string>(); // which shots of this wave were already fired (each fires once)
   private wind = { x: 1, y: 0 }; // where the smoke drifts (screen, px per second)
   private readonly fx: Phaser.GameObjects.Graphics;
@@ -217,6 +219,7 @@ export class BoardingScreen {
     this.flagA = img(DEPTH + 1.2).setOrigin(0, 1);
     this.flagD = img(DEPTH + 1.2).setOrigin(1, 1);
     for (let i = 0; i < POOL; i++) this.figures.push(img(DEPTH + 2).setOrigin(0.5, 1));
+    for (let i = 0; i < 28; i++) this.bodyImgs.push(img(DEPTH + 2.2).setOrigin(0.5, 0.5));
     for (let i = 0; i < PUFFS; i++) this.smoke.push(scene.add.image(0, 0, 'bf-smoke').setScrollFactor(0).setDepth(DEPTH + 3).setVisible(false));
     this.fx = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH + 2.5);
     this.ui = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH + 4);
@@ -868,7 +871,7 @@ export class BoardingScreen {
     this.fx.clear();
     this.ui.clear();
     this.tipG.clear();
-    for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD, ...this.figures, ...this.smoke]) o.setVisible(false);
+    for (const o of [this.shipA, this.sailsA, this.shipD, this.sailsD, this.flagA, this.flagD, ...this.figures, ...this.smoke, ...this.bodyImgs]) o.setVisible(false);
     for (const t of this.texts) t.setVisible(false);
     for (const i of this.icons) i.setVisible(false);
     this.zone.disableInteractive();
@@ -1354,23 +1357,20 @@ export class BoardingScreen {
         const p = this.deckPoint(defSide, -0.7 + 1.4 * r(), 0.4 + 0.6 * r());
         if (Math.floor((t * 10 + i * 3) % 4) === 0) g.fillStyle(i % 3 ? 0xffffff : 0xffc040, 1).fillRect(p.x - scale, p.y - 4 * scale, 2 * scale, 2 * scale);
       }
-      const kk = Math.min(1, (t - 2.0) / 1.0);
-      const nfall = Math.min(4, Math.round(Math.max(this.anim.lostA, this.anim.lostD) / per));
-      for (let i = 0; i < nfall * 2; i++) {
-        const mine = i % 2 === 0;
-        this.once(`body${i}`, t >= 2.0 + i * 0.14 && (mine ? this.anim.lostA : this.anim.lostD) > 0, () => {
-          const side: 'a' | 'd' = mine ? 'a' : 'd';
-          const rail = this.deckPoint(side, -0.6 + 1.2 * r(), mine ? -1 : -1);
-          const water = rail.y + 9 * scale;
-          this.bodies.push({ x: rail.x, y: rail.y - 3 * scale, waterY: water, vy: -30, age: 0, mine });
-        });
-      }
-      const k = kk;
-      const fa = Math.round(Math.min(14, this.anim.lostA / per) * k);
-      const fd = Math.round(Math.min(14, this.anim.lostD / per) * k);
-      for (let i = 0; i < fa + fd; i++) {
-        const p = this.deckPoint(defSide, -0.7 + 1.4 * r(), 0.5 + 0.5 * r());
-        g.fillStyle(i < fa ? 0x7a2a20 : 0x24406f, 1).fillRect(p.x - 3 * scale, p.y - scale, 6 * scale, 2 * scale);
+      // One falling figure for every `per` men lost (the same count the crowd is drawn with), at most 10 a side, at least 1.
+      for (const side of ['a', 'd'] as const) {
+        const lost = side === 'a' ? this.anim.lostA : this.anim.lostD;
+        if (lost <= 0) continue;
+        const n = Math.min(10, Math.max(1, Math.round(lost / per)));
+        for (let i = 0; i < n; i++) {
+          this.once(`body${side}${i}`, t >= 1.9 + (i / n) * 1.3, () => {
+            const p = this.deckPoint(side, -0.7 + 1.4 * r(), 0.2 + 0.6 * r());
+            const sc2 = Math.max(2, this.figScale());
+            const dir = side === 'a' ? -1 : 1;
+            const key = figureKey(side === 'a' ? this.nations.a : this.nations.d, side, false, i + (side === 'a' ? 0 : 50));
+            this.bodies.push({ x: p.x, y: p.y - 4 * sc2, vx: dir * (8 + 10 * r()) * sc2, vy: -12 * sc2, rot: 0, spin: dir * (3 + 2 * r()), waterY: p.y + (10 + 6 * r()) * sc2, age: 0, key, wet: false });
+          });
+        }
       }
     }
   }
@@ -1410,34 +1410,40 @@ export class BoardingScreen {
     this.puffs = this.puffs.filter((p) => p.age < p.life);
     for (const b of this.bodies) {
       b.age += dt;
-      if (b.y < b.waterY) {
-        b.vy += 90 * dt; // falling
-        b.y = Math.min(b.waterY, b.y + b.vy * dt);
-        if (b.y >= b.waterY) b.age = 0; // from here the age counts the time in the water
+      if (!b.wet) {
+        b.vy += 140 * dt; // falling
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot = Math.sign(b.spin) * Math.min(Math.PI, b.age * Math.abs(b.spin));
+        if (b.y >= b.waterY) {
+          b.wet = true;
+          b.y = b.waterY;
+          b.age = 0; // from here the age counts the time in the water
+        }
       }
     }
-    this.bodies = this.bodies.filter((b) => b.y < b.waterY || b.age < 2.4);
+    this.bodies = this.bodies.filter((b) => !b.wet || b.age < 2.6);
     for (const f of this.flashes) f.age += dt;
     this.flashes = this.flashes.filter((f) => f.age < f.life);
   }
 
   private drawParticles(g: Phaser.GameObjects.Graphics, scale: number): void {
     const sc = this.lay.scene;
-    for (const b of this.bodies) {
+    const sc2 = Math.max(2, this.figScale());
+    this.bodyImgs.forEach((img, i) => {
+      const b = this.bodies[i];
+      if (!b || this.phase === 'end' || this.logOpen) return void img.setVisible(false);
       const x = Math.round(b.x);
       const y = Math.round(b.y);
-      if (x < sc.x || x > sc.x + sc.w || y < sc.y || y > sc.y + sc.h) continue;
-      if (b.y < b.waterY) {
-        g.fillStyle(b.mine ? 0x24406f : 0x7a2a20, 1).fillRect(x - scale, y, 2 * scale, 3 * scale); // the body
-        g.fillStyle(0xe0b890, 1).fillRect(x - scale, y - 2 * scale, 2 * scale, 2 * scale); // the head
+      if (x < sc.x || x > sc.x + sc.w || y < sc.y || y > sc.y + sc.h) return void img.setVisible(false);
+      if (!b.wet) {
+        img.setTexture(b.key).setScale(sc2).setPosition(x, y).setRotation(b.rot).clearTint().setAlpha(1).setVisible(true);
       } else {
-        const k = Math.min(1, b.age / 2.4);
-        const a = 1 - k;
-        g.fillStyle(0xbcd8ee, 0.5 * a).fillRect(x - 3 * scale, y + scale, 6 * scale, scale); // the ripple
-        if (k < 0.5) g.fillStyle(b.mine ? 0x24406f : 0x7a2a20, a * 1.6).fillRect(x - scale, y, 3 * scale, scale); // the body just under the water
-        g.fillStyle(0xe0b890, a).fillRect(x - scale, y - scale, 2 * scale, 2 * scale); // the head, then it melts
+        const k = Math.min(1, b.age / 2.6); // in the water: lying on its back, going dark and thin, then gone
+        img.setTexture(b.key).setScale(sc2, sc2 * (1 - 0.5 * k)).setPosition(x, y).setRotation(Math.PI / 2 * (b.spin < 0 ? -1 : 1) * (1 + k * 0.2)).setTint(0x7aa0c0).setAlpha(Math.max(0, 0.9 * (1 - k))).setVisible(true);
+        g.fillStyle(0xbcd8ee, 0.5 * (1 - k)).fillRect(x - 5 * sc2, y + 3 * sc2, 10 * sc2, sc2); // the ripple
       }
-    }
+    });
     this.smoke.forEach((img, i) => {
       const p = this.puffs[i];
       if (!p) return void img.setVisible(false);

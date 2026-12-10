@@ -15,6 +15,7 @@
  *   - the voyage ends in a port: the caravan breaks up and, if a free escort is near, forms again for the next voyage.
  * The numbers are in data/convoy.json. Pure rules, no Phaser; the only random numbers are in the world's generator (none here).
  */
+import { noteJoins, openVoyage, stepVoyagePay } from './convoyReward';
 import convoyJson from '../data/convoy.json';
 import { SHIP_CLASSES } from './data';
 import { portsCached } from './port';
@@ -47,6 +48,11 @@ export interface ConvoyParams {
   regroupM: number; // Squadrons 3c: a leader whose escort or follower is farther than this eases her sails so it can catch up
   slowSails: number; // ... down to this sail level
   awaitM: number; // ... but only for members within this distance (a member farther away is lost)
+  rewardTraderGold: number; // UI 5: a trader that arrives with her caravan gets this
+  rewardEscortGold: number; // ... an escort this
+  rewardPerTraderGold: number; // ... and this for every trader that arrived
+  rewardFoughtMult: number; // ... times this when it also fought for the caravan
+  arriveWindowS: number; // a member is paid when it arrives within this many seconds of the leader (before or after)
   giveUpS: number; // an escort that has been out of reach of its caravan this long is free again
 }
 
@@ -361,6 +367,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     if (members.length === 0 && guards.length === 0) continue;
     const port = nearPort(islands, t, p);
     if (!port || !tb.tradeTo || dist(port, tb.tradeTo) > 60) continue;
+    openVoyage(world, port, t, members.map((m) => shipOf(world, m.shipId)).filter(alive), guards.map((g) => shipOf(world, g.shipId)).filter(alive), p); // UI 5: the members that arrive within a minute are paid
     for (const g of guards) releaseEscort(world, g);
     for (const f of members) releaseFollower(world, f);
     escorting -= guards.length;
@@ -505,6 +512,8 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
   }
 
   numberCaravans(world);
+  noteJoins(world); // UI 5
+  stepVoyagePay(world, p); // UI 5
 }
 
 

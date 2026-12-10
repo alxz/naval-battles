@@ -131,6 +131,8 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   winner.crew += joined;
   beaten.crew -= joined;
   delete beaten.struck;
+  const beatenBot = world.bots.find((bt) => bt.shipId === beaten.id);
+  if (beatenBot) delete beatenBot.renegade; // UI 5: a renegade that is taken stops being one (ordinary sails, the winner's flag)
   const retaken = beaten.prizeOf !== undefined;
   if (rounds > 0) gainVeterancy(winner); // M4e-5c: a fought boarding won (a struck ship taken without a fight teaches nothing)
   world.events.push({ type: 'captured', shipId: beaten.id, byShipId: winner.id, retaken, rounds, lostAttackers: Math.round(lostAttackers), lostDefenders: Math.round(lostDefenders), gold, cargoT: Math.round(tons), joined });

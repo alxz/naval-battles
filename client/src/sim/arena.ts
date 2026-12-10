@@ -4,7 +4,7 @@
 // Pure rules, no Phaser: the screen (SeaScene, view/arenaLog.ts) only shows and logs it.
 
 import { crewShare, refitShip, rollCargo, sailShare } from './condition';
-import { nationFor, sameFlag } from './nation';
+import { isPirate, nationFor, sameFlag } from './nation';
 import { hideSomePirates, rebirthFlag } from './renegade';
 import arenaJson from '../data/arena.json';
 import { newBot } from './bot';
@@ -267,13 +267,18 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
       (bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'idle') &&
       Math.hypot(old.x - ship.x, old.y - ship.y) <= BOTS.engageRange
     ) continue;
+    // UI 5 (your arena log 1432: pirates shot pirates): ordinary pirates are brothers; only a renegade (black sails, inverted flag) hunts anyone and is hunted by anyone.
+    const renegades = new Set(world.bots.filter((b) => b.renegade).map((b) => b.shipId));
+    const brothers = (o: ShipState): boolean => isPirate(ship) && isPirate(o) && !renegades.has(ship.id) && !renegades.has(o.id);
+    const enemyNow = bot.enemyId >= 0 ? world.ships.find((o) => o.id === bot.enemyId) : undefined;
+    if (enemyNow && brothers(enemyNow)) bot.enemyId = -1;
     if (bot.enemyId >= 0 && sameFlag(ship, believedShip(world, ship.id, bot.enemyId, ship.shipClass))) bot.enemyId = -1; // Squadrons 2 (your arena log 9 Dec): ships of one flag are not enemies
     const candidates: ShipState[] = [];
     for (const o of world.ships) {
       if (o.id === ship.id || o.sunk || o.id === ignored) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
-      if (known && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && !sameFlag(ship, known) && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
+      if (known && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && !sameFlag(ship, known) && !brothers(o) && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
     }
     const chasers = (o: ShipState): number => world.bots.filter((b) => b !== bot && b.enemyId === o.id).length;
     let best: ShipState | undefined;

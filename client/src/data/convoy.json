@@ -24,5 +24,10 @@
   "giveUpS": 600,
   "regroupM": 600,
   "slowSails": 0.3,
-  "awaitM": 7000
+  "awaitM": 7000,
+  "rewardTraderGold": 120,
+  "rewardEscortGold": 150,
+  "rewardPerTraderGold": 60,
+  "rewardFoughtMult": 2,
+  "arriveWindowS": 60
 }

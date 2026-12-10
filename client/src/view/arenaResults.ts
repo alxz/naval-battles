@@ -1,7 +1,7 @@
 // The arena's results (M3 step 4c): who did best, for the end screen. Pure: no Phaser.
 
 import { pilotScore } from '../sim/arena';
-import type { Pilot } from '../sim/types';
+import type { ConvoyStat, Pilot } from '../sim/types';
 
 export interface ResultRow {
   place: number; // 1, 2, 3, ...
@@ -17,6 +17,8 @@ export interface ResultRow {
   captures: number; // M4-4b: ships taken by boarding (also in wins)
   gold: number; // M4-4b: plunder and sold prizes
   prizesSold: number; // M4-4b: prizes that reached a port (half a point each)
+  convoys: number; // UI 5: caravans it sailed in
+  convoysDone: number; // UI 5: of them brought home (arrived within a minute of the leader)
   hitsPerBall: number; // its share of balls that hit an enemy hull (0 if it never fired)
 }
 
@@ -31,7 +33,7 @@ export function roman(n: number): string {
  * The table, best first: the best score (wins + half the escapes, M3 step 7a); then fewer losses; then better shooting; then the lower number
  * (so the order never depends on the order of the list). Equal scores share no place: it is a ranking.
  */
-export function arenaResults(pilots: readonly Pilot[], classOf: (shipId: number) => string): ResultRow[] {
+export function arenaResults(pilots: readonly Pilot[], classOf: (shipId: number) => string, convoyStats: Record<number, ConvoyStat> = {}): ResultRow[] {
   const rate = (p: Pilot): number => (p.balls > 0 ? p.hullHits / p.balls : 0);
   return [...pilots]
     .sort((a, b) => pilotScore(b) - pilotScore(a) || a.losses - b.losses || rate(b) - rate(a) || a.number - b.number)
@@ -49,6 +51,8 @@ export function arenaResults(pilots: readonly Pilot[], classOf: (shipId: number)
       captures: p.captures ?? 0,
       gold: p.gold ?? 0,
       prizesSold: p.prizesSold ?? 0,
+      convoys: convoyStats[p.shipId]?.joined ?? 0,
+      convoysDone: convoyStats[p.shipId]?.done ?? 0,
       hitsPerBall: rate(p),
     }));
 }
@@ -77,9 +81,10 @@ export const RESULT_COLUMNS: readonly { key: string; head: string; right: boolea
   { key: 'captures', head: 'C', right: true },
   { key: 'prizes', head: 'P', right: true },
   { key: 'gold', head: 'GOLD', right: true },
+  { key: 'convoys', head: 'CV', right: true },
   { key: 'hits', head: 'HIT', right: true },
 ];
-export const RESULT_LEGEND = 'W won  E escaped  L lost  C taken  P prizes sold  HIT balls on hull';
+export const RESULT_LEGEND = 'W won  E escaped  L lost  C taken  P prizes sold  CV caravans brought home / sailed  HIT balls on hull';
 
 /** One cell of a row. */
 export function resultCell(r: ResultRow, key: string): string {
@@ -102,6 +107,8 @@ export function resultCell(r: ResultRow, key: string): string {
       return String(r.prizesSold);
     case 'gold':
       return String(Math.round(r.gold));
+    case 'convoys':
+      return r.convoys > 0 ? `${r.convoysDone}/${r.convoys}` : '-';
     case 'hits':
       return `${Math.round(r.hitsPerBall * 100)}%`;
     default:
