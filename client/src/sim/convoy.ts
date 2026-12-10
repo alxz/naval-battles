@@ -239,6 +239,12 @@ export function assignConvoys(world: World, islands: readonly Island[], p: Convo
   return made;
 }
 
+/** UI 3: is this trader part of a caravan: a follower, or a leader with followers or escorts? */
+export function inCaravan(world: World, bot: BotState, shipId: number): boolean {
+  if (bot.caravanOf !== undefined) return true;
+  return world.bots.some((b) => b.caravanOf === shipId || b.escortOf === shipId);
+}
+
 /** A trader whose caravan has an escort close (within `nearM`) does not break away from the group: the escort answers the threat. */
 export function escortNear(world: World, traderId: number, nearM: number = CONVOY.stayM): boolean {
   const t = shipOf(world, traderId);
@@ -326,6 +332,12 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     const s = shipOf(world, b.shipId);
     if (b.escortOf !== undefined && (!s || s.sunk || s.prizeOf)) delete b.escortOf;
     if (b.caravanOf !== undefined && (!s || s.sunk || s.prizeOf)) delete b.caravanOf;
+    // UI 3 (your arena log 10 Dec: a pirate and a Frenchman in one caravan): an escort that turns pirate (hidden under a false flag or
+    // a renegade) leaves the caravan at once; it hunts instead of guarding.
+    if (s && b.escortOf !== undefined && !s.sunk && (s.nation === 'pirates' || b.renegade)) {
+      releaseEscort(world, b);
+      note('end', s.id, { text: 'the escort turned pirate and left the caravan' });
+    }
     if (s?.struck) {
       if (b.escortOf !== undefined) releaseEscort(world, b);
       if (b.caravanOf !== undefined) releaseFollower(world, b);

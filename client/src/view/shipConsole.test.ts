@@ -18,14 +18,14 @@ describe('ship card (M4f-2, M4c-3)', () => {
     expect(cells(w).find((c) => c.label === 'MEN')?.value).toMatch(/^\d+\/\d+$/);
   });
 
-  it('counts whole men: a crew of 38.6 is 39, and the veterans and the reserve are whole too', () => {
+  it('counts whole men: a crew of 38.6 is 38 (rounded down, UI 3), and the veterans and the reserve are whole too', () => {
     const w = createWorld(3, 1);
     const me = w.ships[0]!;
     me.crew = 38.6;
     me.veterancy = 0.35;
     const c = cells(w, me);
-    expect(c.find((x) => x.label === 'MEN')?.value.startsWith('39/')).toBe(true);
-    expect(c.find((x) => x.label === 'VETERANS')?.value).toBe('14');
+    expect(c.find((x) => x.label === 'MEN')?.value.startsWith('38/')).toBe(true);
+    expect(c.find((x) => x.label === 'VETERANS')?.value).toBe('13');
     for (const x of c) expect(/\./.test(x.value), `${x.label} ${x.value}`).toBe(false);
   });
 

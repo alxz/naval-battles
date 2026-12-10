@@ -264,7 +264,7 @@ export class BoardingScreen {
     this.officerLostD = false;
     this.lostA = 0;
     this.lostD = 0;
-    this.logLines = [mode === 'attack' ? `GRAPPLED! ${crewOf(me)} MEN V ${foe.shipClass.toUpperCase()}` : `BOARDED BY A ${foe.shipClass.toUpperCase()}!`];
+    this.logLines = [mode === 'attack' ? `GRAPPLED! ${Math.floor(crewOf(me))} MEN V ${foe.shipClass.toUpperCase()}` : `BOARDED BY A ${foe.shipClass.toUpperCase()}!`];
     this.logOpen = false;
     this.pressAt = null;
     this.hoverAt = null;
@@ -413,7 +413,7 @@ export class BoardingScreen {
     } else if (this.phase === 'plan' && this.auto && !this.waitingStep) {
       this.autoClock += dt;
       if (this.autoClock >= AUTO_DELAY) {
-        if (this.demand) this.answer(autoAnswer(this.info.myMen, this.info.foeMen, this.info.myMorale, this.demand.share));
+        if (this.demand) this.answer(this.demand.gold < 1 ? 'refuse' : autoAnswer(this.info.myMen, this.info.foeMen, this.info.myMorale, this.demand.share));
         else this.attack();
       }
     }
@@ -479,7 +479,7 @@ export class BoardingScreen {
 
   /** They demand a ransom (you defend): a card with PAY / REFUSE over the scene. */
   private showDemand(share: number): void {
-    const gold = ransomGold(this.me?.gold ?? 0, share);
+    const gold = ransomGold(Math.floor(this.me?.gold ?? 0), share);
     this.demand = { share, gold };
     this.autoClock = 0;
     this.logLines.push(`THEY DEMAND ${Math.round(share * 100)}%: ${gold} GOLD`);
@@ -597,7 +597,7 @@ export class BoardingScreen {
     }
     if (this.demand) {
       const d = this.demandButtons();
-      if (inside(d.pay, x, y)) this.answer('accept');
+      if (inside(d.pay, x, y)) this.answer(this.demand && this.demand.gold >= 1 ? 'accept' : 'refuse'); // UI 3: no gold, no deal
       else if (inside(d.refuse, x, y)) this.answer('refuse');
       else if (inside(l.auto, x, y)) this.toggleAuto();
       return;
@@ -651,7 +651,7 @@ export class BoardingScreen {
     }
     const share = nextRansomShare(this.info.parleys);
     if (inside(l.ransom, x, y)) {
-      if (share !== null && this.info.round >= 1 && !this.demand) {
+      if (share !== null && this.info.round >= 1 && !this.demand && (this.mode === 'attack' || (this.me?.gold ?? 0) >= 1)) {
         this.parleyAsked = share;
         this.refused = false;
         this.logLines.push(this.mode === 'attack' ? `YOU DEMAND ${Math.round(share * 100)}% OF THEIR GOLD` : `YOU OFFER ${Math.round(share * 100)}% OF YOUR GOLD`);
@@ -1633,7 +1633,7 @@ export class BoardingScreen {
     this.plate(u, l.auto, this.auto ? COLOURS.on : COLOURS.plate, this.auto ? 0x9be08b : COLOURS.edge, 0.95);
     this.labelled(l.auto, 'auto', ['AUTO', ''], this.auto ? '#ffffff' : '#cfe6f7', false, big);
     const share = nextRansomShare(this.info.parleys);
-    const canParley = share !== null && this.info.round >= 1;
+    const canParley = share !== null && this.info.round >= 1 && (this.mode === 'attack' || (this.me?.gold ?? 0) >= 1); // UI 3: no gold, nothing to offer
     this.plate(u, l.ransom, COLOURS.plate, canParley ? COLOURS.edge : COLOURS.dim, 0.95);
     const verb = this.mode === 'attack' ? 'RANSOM' : 'OFFER';
     const pct = share !== null ? `${Math.round(share * 100)}%` : '';
@@ -1667,8 +1667,9 @@ export class BoardingScreen {
     this.text(big ? 'big' : 'main', 'THEY DEMAND A RANSOM', sc.x + sc.w / 2, sc.y + sc.h * 0.22, '#ffe066', 0.5, sc.w - 12);
     this.text(big ? 'main' : 'small', `${Math.round(d.share * 100)}% OF YOUR GOLD: ${d.gold} GOLD. THEY CAST OFF IF YOU PAY`, sc.x + sc.w / 2, sc.y + sc.h * 0.22 + (big ? 26 : 16), '#e8f2fa', 0.5, sc.w - 12);
     const bt = this.demandButtons();
-    u.fillStyle(COLOURS.gold, 1).fillRect(bt.pay.x, bt.pay.y, bt.pay.w, bt.pay.h);
-    this.labelled(bt.pay, 'coin', ['PAY', ''], '#1b1b1b', false, false, 'main');
+    const canPay = d.gold >= 1;
+    u.fillStyle(canPay ? COLOURS.gold : 0x3a4654, 1).fillRect(bt.pay.x, bt.pay.y, bt.pay.w, bt.pay.h);
+    this.labelled(bt.pay, 'coin', canPay ? ['PAY', ''] : ['NO GOLD', ''], canPay ? '#1b1b1b' : '#8a99a8', !canPay, false, 'main');
     u.fillStyle(0x6a1c1c, 1).fillRect(bt.refuse.x, bt.refuse.y, bt.refuse.w, bt.refuse.h);
     u.lineStyle(1, 0xffffff, 1).strokeRect(bt.refuse.x + 0.5, bt.refuse.y + 0.5, bt.refuse.w - 1, bt.refuse.h - 1);
     this.labelled(bt.refuse, 'cross', ['REFUSE', 'NO', ''], '#ffffff', false, false, 'main');

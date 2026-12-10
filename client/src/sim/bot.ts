@@ -26,7 +26,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { CONVOY, escortNear as hasEscortNear, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
+import { CONVOY, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
 import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
@@ -1409,6 +1409,15 @@ function traderMode(world: World, bot: BotState, ship: ShipState, enemy: ShipSta
     bot.mode = 'flee';
     bot.side = null;
     return;
+  }
+  // UI 3 (your arena log 10 Dec): a trader in a caravan never turns to fight; keeping the course is her job. Her guns still answer
+  // (defence) and she dodges; the escorts go after the attacker (onDuty / guardBonus).
+  if (inCaravan(world, bot, ship.id)) {
+    if (bot.mode === 'engage') bot.mode = 'trade';
+    if (bot.mode !== 'ram') {
+      bot.mode = 'trade';
+      return;
+    }
   }
   if (bot.mode === 'engage' || bot.mode === 'ram') return; // it has decided to fight
   if (hasEscortNear(world, ship.id)) {

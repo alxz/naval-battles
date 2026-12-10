@@ -40,7 +40,7 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
   const sails = Math.round(ship.sails ?? p?.sailPoints ?? 0);
   const stock = boardStock(ship);
   const send = committedMax(crew);
-  const veterans = Math.min(crew, Math.round((ship.veterancy ?? 0) * crew));
+  const veterans = Math.min(crew, Math.floor((ship.veterancy ?? 0) * crew + 1e-9));
   const items = Math.floor(stock.items);
   const kind = (icon: IconKey, label: string): CardCell => cell(icon, label, items > 0 ? '1/WAVE' : '0', items <= 0);
   const hold = Math.round((ship.cargo ?? 0) * 100);

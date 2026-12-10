@@ -4,7 +4,7 @@ import { BOARDING, LIFEBOAT, PRIZE, SHIP_CLASSES, WAVE } from '../sim/data';
 import { boatGap, menTaken } from '../sim/lifeboat';
 import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
-import { crewOf } from '../sim/condition';
+import { crewOf, wholeCrew } from '../sim/condition';
 import { PORTS } from '../sim/port';
 import { oldShipPlan, prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
@@ -95,8 +95,8 @@ export function boardingBar(world: World, meId: number): BoardingBar | null {
   const me = world.ships.find((s) => s.id === meId);
   const other = world.ships.find((s) => s.id === (attacking ? b.defenderId : b.attackerId));
   if (!me || !other) return null;
-  const mine = Math.round(crewOf(me));
-  const theirs = Math.round(crewOf(other));
+  const mine = wholeCrew(me);
+  const theirs = wholeCrew(other);
   // Audit 5 Dec: boarding v2 fights in waves (at most WAVE.maxWaves), not the old six rounds.
   const wave = Math.min(b.round + 1, WAVE.maxWaves);
   return { mine, theirs, round: b.round, maxRounds: WAVE.maxWaves, attacking, text: `${attacking ? 'BOARDING' : 'BOARDED!'} ${mine} vs ${theirs}  WAVE ${wave}/${WAVE.maxWaves}` };

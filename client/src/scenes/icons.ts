@@ -40,10 +40,9 @@ export function makeHudIcons(scene: Phaser.Scene): void {
 }
 
 /**
- * Squadrons 3 / UI 2 (your idea 9-10 Dec): the time-speed clock. Not a number on the dial but ROWS of wristwatches seen from
- * above: one watch at x1, two at x2, four at x4 (the arena's x8 also shows four, in a red case), so the speed reads at a glance
+ * Squadrons 3 / UI 2 (your idea 9-10 Dec): the time-speed clock. Not a number on the dial but ROWS of pocket watches on chains (UI 3): one watch at x1, two at x2, four at x4 (the arena's x8 also shows four, in a red case), so the speed reads at a glance
  * even on a phone. `icon-clock-<speed>` is the plain look (steel case, x1), `...r` the running one (gold case: time goes faster),
- * `...h` held back at x1 by a ship in view (orange case).
+ * `...h` held back at x1 by a ship in view: the first watch runs, the others are struck through in red.
  */
 export const CLOCK_SPEEDS: readonly number[] = [1, 2, 4, 8];
 export function clockKey(speed: number, state: '' | 'r' | 'h' = ''): string {
@@ -62,28 +61,43 @@ function makeClockIcons(scene: Phaser.Scene): void {
   for (const speed of CLOCK_SPEEDS) {
     drawClockRow(scene, clockKey(speed), speed, 0x9aa3ab);
     drawClockRow(scene, clockKey(speed, 'r'), speed, speed >= 8 ? 0xe0533d : 0xffd23f);
-    drawClockRow(scene, clockKey(speed, 'h'), speed, 0xff9a3c);
+    drawClockRow(scene, clockKey(speed, 'h'), speed, 0x9aa3ab, true);
   }
 }
-function drawClockRow(scene: Phaser.Scene, key: string, speed: number, caseColour: number): void {
+function drawClockRow(scene: Phaser.Scene, key: string, speed: number, caseColour: number, held = false): void {
   if (scene.textures.exists(key)) return;
   const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
-  for (let i = 0; i < clockCount(speed); i++) drawWatch(g, i * (ICON_SIZE + 1), caseColour);
+  // UI 3: held back at x1 by a ship in view: only the first watch runs, the others are struck through.
+  for (let i = 0; i < clockCount(speed); i++) drawWatch(g, i * (ICON_SIZE + 1), held && i === 0 ? 0x9aa3ab : caseColour, held && i > 0);
   g.generateTexture(key, clockWidth(speed), ICON_SIZE);
   g.destroy();
 }
-/** One wristwatch (16 x 16) at `ox`: strap stubs, a case, a cream dial and two hands. */
-function drawWatch(g: Phaser.GameObjects.Graphics, ox: number, caseColour: number): void {
-  g.fillStyle(0x6b4423, 1).fillRect(ox + 5, 0, 6, 1); // the strap stubs above and below the case
-  g.fillRect(ox + 5, 15, 6, 1);
-  g.fillStyle(DARK, 1).fillRect(ox + 1, 1, 14, 14); // the case: outline (corners cut)
-  g.fillRect(ox, 2, 16, 12);
-  g.fillStyle(caseColour, 1).fillRect(ox + 1, 2, 14, 12);
-  g.fillStyle(0xf4ead0, 1).fillRect(ox + 2, 3, 12, 10); // the dial
+/**
+ * One old pocket watch (16 x 16) at `ox`: the ring (bow) and a bit of chain at the top, a round case, a cream dial and two hands.
+ * `struck`: greyed and crossed out with a red slash.
+ */
+function drawWatch(g: Phaser.GameObjects.Graphics, ox: number, caseColour: number, struck = false): void {
+  const gold = 0xe0b84a;
+  g.fillStyle(DARK, 1).fillRect(ox + 6, 0, 4, 3); // the bow (ring)
+  g.fillStyle(gold, 1).fillRect(ox + 7, 0, 2, 1);
+  g.fillRect(ox + 6, 1, 1, 1);
+  g.fillRect(ox + 9, 1, 1, 1);
+  g.fillStyle(gold, 1).fillRect(ox + 10, 1, 1, 1); // the chain: a few links to the right
+  g.fillRect(ox + 12, 1, 1, 1);
+  g.fillRect(ox + 14, 1, 1, 1);
+  g.fillStyle(DARK, 1).fillCircle(ox + 8, 9.5, 6.5); // the case: outline
+  g.fillStyle(struck ? 0x5a636c : caseColour, 1).fillCircle(ox + 8, 9.5, 5.5);
+  g.fillStyle(struck ? 0xa49f90 : 0xf4ead0, 1).fillCircle(ox + 8, 9.5, 4.5); // the dial
   g.fillStyle(DARK, 1); // the hands: a long one up, a short one to the right, from the pivot
-  g.fillRect(ox + 7, 4, 1, 4);
-  g.fillRect(ox + 7, 8, 3, 1);
-  g.fillStyle(0xc0392b, 1).fillRect(ox + 7, 8, 1, 1);
+  g.fillRect(ox + 8, 6, 1, 4);
+  g.fillRect(ox + 8, 9, 3, 1);
+  g.fillStyle(0xc0392b, 1).fillRect(ox + 8, 9, 1, 1);
+  if (struck) {
+    for (let t = 0; t < 14; t++) {
+      g.fillStyle(DARK, 1).fillRect(ox + 1 + t, 14 - t, 3, 3); // the slash: dark edge, red core
+    }
+    for (let t = 0; t < 14; t++) g.fillStyle(0xff3b30, 1).fillRect(ox + 2 + t, 15 - t, 1, 1);
+  }
 }
 
 /** A magnifying glass; "A" in the lens when the automatic combat zoom is on, a red slash when it is off. */

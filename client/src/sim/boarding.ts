@@ -201,9 +201,16 @@ function partShips(world: World, b: Boarding, att: ShipState, def: ShipState, co
   def.boardCooldown = Math.max(def.boardCooldown ?? 0, cooldown / 2);
 }
 
+/** UI 3: a ransom can be paid only when it comes to at least 1 gold of what the payer really has; with an empty purse there is nothing to talk about, they fight. */
+export function canPayRansom(world: World, def: ShipState, share: number): boolean {
+  const gold = Math.floor(goldOf(world, def));
+  return gold >= 1 && Math.round(gold * share) >= 1;
+}
+
 /** The defender pays `share` of its gold and the ships part. */
 export function payRansom(world: World, b: Boarding, att: ShipState, def: ShipState, share: number): void {
-  const gold = Math.round(goldOf(world, def) * share);
+  // UI 3: never more than the payer has, never below nothing (a ransom of 0 gold is no deal at all).
+  const gold = Math.max(0, Math.min(Math.floor(goldOf(world, def)), Math.round(goldOf(world, def) * share)));
   def.gold = goldOf(world, def) - gold;
   att.gold = goldOf(world, att) + gold;
   world.events.push({ type: 'ransom', shipId: att.id, targetId: def.id, gold, waves: b.round });
@@ -300,7 +307,7 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
       return true;
     }
     const share = b.parley.share;
-    const answer = botAcceptsOffer(crewOf(att), crewOf(def), b.moraleA, share, goldOf(world, def));
+    const answer = canPayRansom(world, def, share) ? botAcceptsOffer(crewOf(att), crewOf(def), b.moraleA, share, goldOf(world, def)) : 'refuse';
     delete b.parley;
     delete b.waiting;
     if (answer === 'accept') {
@@ -314,7 +321,7 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
     b.waiting = 'parley';
     return true;
   }
-  const answer = botAnswersRansom(crewOf(def), crewOf(att), b.moraleD, b.parley.share);
+  const answer = canPayRansom(world, def, b.parley.share) ? botAnswersRansom(crewOf(def), crewOf(att), b.moraleD, b.parley.share) : 'refuse';
   const share = b.parley.share;
   delete b.parley;
   delete b.waiting;
@@ -378,7 +385,7 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
       continue;
     }
     // A bot attacker may ask for a ransom at the start of a later wave (once per wave).
-    if (!b.parley && !manualA && b.round >= WAVE.parleyMinWave - 1 && b.parleyAskedWave !== b.round) {
+    if (!b.parley && !manualA && b.round >= WAVE.parleyMinWave - 1 && b.parleyAskedWave !== b.round && canPayRansom(world, def, 0.25)) {
       b.parleyAskedWave = b.round;
       const share = botParleyShare(world, b.round + 1, b.parleys, b.moraleD, crewOf(att) / Math.max(1, crewOf(def)));
       if (share > 0) {

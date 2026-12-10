@@ -1,6 +1,6 @@
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
-import { boardingOf, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
+import { boardingOf, canPayRansom, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
 import { WAVE } from './data';
 import { applyPrizeChoice } from './prize';
 import { refitShip, rollCargo } from './condition';
@@ -129,6 +129,8 @@ export function applyCommand(world: World, command: Command): void {
       // M4e-4: the defender may offer one too (the attacker answers); both count toward the same maxParleys.
       const b = boardingOf(world, ship.id);
       if (!b || b.parley || b.parleys >= WAVE.maxParleys) break;
+      const payer = world.ships.find((x) => x.id === b.defenderId);
+      if (!payer || !canPayRansom(world, payer, clamp(command.share, 0, 1))) break; // UI 3: an empty purse: no ransom to ask or offer
       if (b.attackerId === ship.id) b.parley = { share: clamp(command.share, 0, 1), from: 'attacker' };
       else if (b.defenderId === ship.id) b.parley = { share: clamp(command.share, 0, 1), from: 'defender' };
       else break;
@@ -152,7 +154,7 @@ export function applyCommand(world: World, command: Command): void {
       const { share, from } = b.parley;
       delete b.parley;
       delete b.waiting;
-      if (command.answer === 'accept') payRansom(world, b, att, def, share);
+      if (command.answer === 'accept' && canPayRansom(world, def, share)) payRansom(world, b, att, def, share); // UI 3: not with an empty purse
       else world.events.push({ type: 'parleyRefused', shipId: ship.id, targetId: from === 'attacker' ? att.id : def.id, share, from });
       break;
     }
