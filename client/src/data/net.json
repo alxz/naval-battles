@@ -2,5 +2,7 @@
   "prizeWindowSeconds": 20,
   "boardPlanSeconds": 10,
   "parleyAnswerSeconds": 15,
-  "respawnSeconds": 30
+  "respawnSeconds": 30,
+  "snapshotEverySteps": 3,
+  "maxHumans": 4
 }

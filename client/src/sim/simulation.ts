@@ -19,11 +19,24 @@ export interface Pose {
 }
 
 /**
+ * What the screen needs from a simulation (MP-3): the local `Simulation`, or the LAN client's `RemoteSimulation`, which gets the
+ * world from the host. `update` returns how far we are past the last step, in steps (0..1 for a local world).
+ */
+export interface SimulationLike {
+  readonly world: World;
+  readonly tuning: Tuning;
+  queueCommand(command: Command): void;
+  update(deltaSeconds: number): number;
+  takeEvents(): SimEvent[];
+  pose(shipIndex: number, alpha: number): Pose;
+}
+
+/**
  * Runs the world at a fixed 30 steps per second, however fast the screen refreshes.
  * The screen calls `update(seconds)` every frame and gets back `alpha` (0..1):
  * how far we are between the previous step and the next one.
  */
-export class Simulation {
+export class Simulation implements SimulationLike {
   readonly world: World;
   /** Live tuning (lil-gui). Change the fields; the next step uses them. */
   readonly tuning: Tuning = { speedScale: 1, windDrift: true };

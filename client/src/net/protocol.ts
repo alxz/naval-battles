@@ -1,0 +1,88 @@
+/**
+ * MP-3 (D107): the messages between the LAN host and a browser, and the host's rule about which commands a client may send.
+ * Pure TypeScript: no Phaser, no sockets. Messages are JSON text. The transport (WebSocket now, others later) only carries strings.
+ */
+import type { Command, SimEvent, World } from '../sim/types';
+
+/** Client -> host. */
+export type ClientMessage =
+  | { t: 'hello'; name: string } // first message: who I am
+  | { t: 'cmd'; c: Command } // an order for my own ship
+  | { t: 'ping'; n: number }; // the client measures the round trip; the answer is a pong with the same n
+
+/** Host -> client. */
+export type HostMessage =
+  | { t: 'welcome'; shipId: number; name: string; snapEverySteps: number; seed: number; side: string; navyNation: string; players: string[] }
+  | { t: 'snap'; tick: number; world: World; events: SimEvent[] } // the whole world (JSON) and the events since the last snapshot
+  | { t: 'pong'; n: number }
+  | { t: 'reject'; reason: string }; // a join or a command was refused (the host logs it too)
+
+/** The commands a client may send, and only for his own ship. The rest (wind, LAN switch, placing ships, captains, bots) is the host's. */
+const CLIENT_COMMANDS: ReadonlySet<string> = new Set([
+  'setRudder',
+  'setSails',
+  'setElevation',
+  'setAmmo',
+  'fire',
+  'jettison',
+  'setRoute',
+  'clearRoute',
+  'prizeDecision',
+  'board',
+  'boardPlan',
+  'boardParley',
+  'boardAnswer',
+  'boardLeave',
+  'boardYield',
+]);
+
+/** The longest message the host reads (bytes of text): a route of 5 points and a chart list are far smaller. */
+export const MAX_MESSAGE_BYTES = 16384;
+
+/** The longest captain name. */
+export const MAX_NAME_LENGTH = 16;
+
+/** Why a command is refused, or null when it is fine. `shipId` is the ship of the connection that sent it. */
+export function commandProblem(command: unknown, shipId: number): string | null {
+  if (typeof command !== 'object' || command === null) return 'not an object';
+  const c = command as { type?: unknown; shipId?: unknown };
+  if (typeof c.type !== 'string') return 'no type';
+  if (!CLIENT_COMMANDS.has(c.type)) return `a client may not send ${c.type}`;
+  if (c.shipId !== shipId) return `${c.type} for ship ${String(c.shipId)}, not yours (${shipId})`;
+  return null;
+}
+
+/** A captain name that is safe to show and log: letters, digits, space, - and _, at most MAX_NAME_LENGTH, never empty. */
+export function cleanName(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw : '';
+  const kept = text.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, MAX_NAME_LENGTH);
+  return kept.length > 0 ? kept.toUpperCase() : 'CAPTAIN';
+}
+
+/** Read one text message from a client: the message, or the reason it is refused. */
+export function parseClientMessage(text: string): { ok: true; message: ClientMessage } | { ok: false; reason: string } {
+  if (text.length > MAX_MESSAGE_BYTES) return { ok: false, reason: 'message too long' };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'not JSON' };
+  }
+  if (typeof raw !== 'object' || raw === null) return { ok: false, reason: 'not an object' };
+  const m = raw as { t?: unknown; name?: unknown; c?: unknown; n?: unknown };
+  if (m.t === 'hello') return { ok: true, message: { t: 'hello', name: cleanName(m.name) } };
+  if (m.t === 'cmd') return { ok: true, message: { t: 'cmd', c: m.c as Command } }; // the command itself is checked by commandProblem
+  if (m.t === 'ping' && typeof m.n === 'number') return { ok: true, message: { t: 'ping', n: m.n } };
+  return { ok: false, reason: 'unknown message' };
+}
+
+/** Read one text message from the host (the browser side). Null when it is not one of ours. */
+export function parseHostMessage(text: string): HostMessage | null {
+  try {
+    const raw = JSON.parse(text) as { t?: unknown };
+    if (raw.t === 'welcome' || raw.t === 'snap' || raw.t === 'pong' || raw.t === 'reject') return raw as HostMessage;
+  } catch {
+    return null;
+  }
+  return null;
+}

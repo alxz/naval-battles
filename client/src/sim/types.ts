@@ -339,7 +339,9 @@ export interface NetParams {
   prizeWindowSeconds: number; // the plunder window: then the bot rule decides (prizeChoiceFor)
   boardPlanSeconds: number; // a wave plan: then this wave is AUTO
   parleyAnswerSeconds: number; // an answer to a ransom offer or demand: then REFUSE
-  respawnSeconds: number; // a sunk captain gets a new sloop after this (the screen asks for it)
+  respawnSeconds: number; // a sunk captain gets a new sloop after this (the screen asks for it; MP-3: the host does it)
+  snapshotEverySteps: number; // MP-3: the host sends the world to the clients every this many steps (3 = 10 times a second)
+  maxHumans: number; // MP-3: most living captains in one host game
 }
 
 export interface World {
