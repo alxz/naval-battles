@@ -1,5 +1,7 @@
 # Idea (parked, D37): the simple multiplayer test and the order of work
 
+**10 Dec: out of the parking lot as D107 (milestone MP in the plan). Developer: all humans on one side, Solo's world first. MP-1 (captains list) done: `dev-log-mp-1.md`.**
+
 Written 10 Dec 2026 from the developer's questions. It adds to `world-ideas-lan-multiplayer-en.md` (the architecture, the host choices and the network optimisation are there). The multiplayer build starts in a NEW chat; this file is the briefing.
 
 ## The developer's order (10 Dec)

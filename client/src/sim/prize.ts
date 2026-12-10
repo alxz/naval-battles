@@ -1,4 +1,5 @@
 import { normalizeAngle } from './angles';
+import { closePrizeWindows, tidyPrizeWindows } from './captains';
 /**
  * M4-3 (D94, docs/m4-plan 2.3): what happens to a ship after a capture.
  *
@@ -158,7 +159,7 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
   if (captor.sunk || prize.sunk) return false;
   if (choice === 'take') {
     if (!takeShip(world, captor, prize, p)) return false;
-    delete world.prizeWindow;
+    closePrizeWindows(world, prize.id);
     return true;
   }
   let prizeCrew = 0;
@@ -188,7 +189,7 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
     if (mine) mine.ignore = { enemyId: prize.id, seconds: p.releaseIgnoreSeconds };
   }
   world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice, prizeCrew });
-  if (world.prizeWindow?.prizeId === prize.id) delete world.prizeWindow;
+  closePrizeWindows(world, prize.id);
   if (choice === 'sink') {
     salvage(world, captor, prize, p);
     damageHull(world, prize, prize.hull + 1, captor.id, undefined, true);
@@ -269,13 +270,7 @@ export function auctionHeading(baseRad: number, t: number, p: PrizeParams = PRIZ
 
 /** Every step: prize voyages. */
 export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): void {
-  const asked = world.prizeWindow;
-  if (asked) {
-    // M4-4: the window closes by itself when the prize or the captor is gone (a stray ball sank it).
-    const a = world.ships.find((s) => s.id === asked.captorId);
-    const b = world.ships.find((s) => s.id === asked.prizeId);
-    if (!a || !b || a.sunk || b.sunk) delete world.prizeWindow;
-  }
+  tidyPrizeWindows(world); // M4-4: a window closes by itself when the prize or the captor is gone (a stray ball sank it)
   for (const ship of world.ships) {
     const prize = ship.prizeOf;
     if (!prize || ship.sunk) continue;

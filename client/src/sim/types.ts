@@ -323,6 +323,16 @@ export interface WorldBounds {
   spawnMaxM?: number;
 }
 
+/** MP-1 (D107): a ship steered by a living person. */
+export interface Captain {
+  shipId: number;
+  name: string;
+  /** His side of a boarding (attack or defence) waits for his own plan (the boarding screen); false = AUTO. */
+  manualBoarding: boolean;
+  /** M4-4: he took a ship and has not decided yet: the prize waits struck (take / prize / sink / release). */
+  prizeWindow?: { prizeId: number };
+}
+
 export interface World {
   convoyStats?: Record<number, ConvoyStat>; // UI 5: per ship: caravans joined, brought home, fought for, reward gold
   convoyDue?: ConvoyDue[]; // UI 5: voyages that have just ended in port, open for 60 s for the members to arrive
@@ -337,12 +347,11 @@ export interface World {
   events: SimEvent[]; // cleared at the start of every step
   bots: BotState[]; // ships steered by the computer (sim/bot.ts)
   boardings?: Boarding[]; // M4-2 (D93): ships locked together in a boarding
-  boardingManual?: boolean; // M4e-2: the player's side of a boarding waits for his plan (false / absent: AUTO)
-  boardingAutoDefence?: boolean; // M4e-3: with boardingManual, the player's defence stays AUTO (his own defence screen comes in M4e-4)
-  /** M4-4: the player's ship (set by `setPlayer`). Its captures open a plunder window instead of the bot rule. Absent = no player (arena, bot tests). */
-  playerId?: number;
-  /** M4-4: the player took a ship and has not decided yet: the prize waits struck (the screen pauses and asks: take / prize / sink / release). */
-  prizeWindow?: { captorId: number; prizeId: number };
+  /**
+   * MP-1 (D107): the living captains (Solo: one; the LAN game: one per person). Each has his own boarding mode and his
+   * own plunder window (sim/captains.ts). Absent = no person (arena, bot tests).
+   */
+  captains?: Captain[];
   /** M4-5 (D84): boats with the survivors of sunk ships; a ship that touches one takes the men aboard. */
   lifeboats?: Lifeboat[];
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
@@ -703,7 +712,8 @@ export type Command =
   | { type: 'setWind'; fromRad: number; strength: number }
   | { type: 'setElevation'; shipId: number; valueDeg: number }
   | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
-  | { type: 'setPlayer'; shipId: number } // M4-4: this ship is the player's (its captures ask for a decision)
+  | { type: 'addCaptain'; shipId: number; name: string; manualBoarding: boolean } // MP-1: a living person steers this ship (his captures ask for a decision)
+  | { type: 'removeCaptain'; shipId: number } // MP-1: the person left; the ship is nobody's
   | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
   | { type: 'boardPlan'; shipId: number; plan: AttackPlan | DefencePlan } // M4e-2 (D102): the plan of the next wave (the attacker's or the defender's by the ship)
   | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)

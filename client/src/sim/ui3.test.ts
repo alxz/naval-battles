@@ -7,6 +7,7 @@ import { wholeCrew } from './condition';
 import { inCaravan, stepConvoys } from './convoy';
 import { SHIP_CLASSES } from './data';
 import type { ShipState, World } from './types';
+import { addCaptain } from './captains';
 
 function ship(id: number, shipClass: string, y = 3500): ShipState {
   return { id, shipClass, x: 0, y, headingRad: 0, speed: 0, rudder: 0, sailLevel: 0, aground: false, elevationDeg: 5, reloadPort: 0, reloadStarboard: 0, hull: SHIP_CLASSES[shipClass]!.hullPoints, sunk: false, battleSkill: 4, team: id, repairing: false };
@@ -29,8 +30,7 @@ describe('UI 3 ransom needs gold', () => {
   });
   it('a defender with 0 gold: the demand is not made, an accept does nothing, gold never goes below 0', () => {
     const w = world();
-    w.playerId = 2;
-    w.boardingManual = true;
+    addCaptain(w, 2, 'YOU', true);
     w.bots = w.bots.filter((b) => b.shipId !== 2);
     w.ships[1]!.gold = 0;
     startBoarding(w, w.ships[0]!, w.ships[1]!);

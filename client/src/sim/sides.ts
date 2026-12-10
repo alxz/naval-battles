@@ -37,14 +37,16 @@ export function isFriendOf(side: PlayerSide, navyNation: Nation, ship: { nation?
 }
 
 /**
- * Put the ships on their sides. `ships[0]` is you (id `playerId`). Friends get team 0, enemies team 1; your flag is set.
+ * Put the ships on their sides. `humans` are the living captains' ships (Solo: you, id 1; MP-1: all of them, one side
+ * for the first LAN version). Friends get team 0, enemies team 1; the captains' flag is set.
  * A battle must have an enemy: when a Pirate battle would have only pirate bots, the last bot turns honest (it gets a
  * nation by `falseFlagFor`). Returns the number of enemies.
  */
-export function applySide(ships: ShipState[], playerId: number, side: PlayerSide, navyNation: Nation, seed: number): number {
-  const me = ships.find((s) => s.id === playerId);
-  const bots = ships.filter((s) => s.id !== playerId);
-  if (me) {
+export function applySide(ships: ShipState[], humans: number | readonly number[], side: PlayerSide, navyNation: Nation, seed: number): number {
+  const ids = new Set(typeof humans === 'number' ? [humans] : humans);
+  const bots = ships.filter((s) => !ids.has(s.id));
+  for (const me of ships) {
+    if (!ids.has(me.id)) continue;
     me.nation = playerNationFor(side, navyNation);
     me.team = 0;
   }

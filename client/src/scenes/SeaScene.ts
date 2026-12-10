@@ -120,8 +120,10 @@ import { isPortraitTouch } from '../view/pixelLayout';
 import { arenaResults } from '../view/arenaResults';
 import { ARENA, createArenaWorld } from '../sim/arena';
 import { ArenaLog, clock, headerLines, placeText, who } from '../view/arenaLog';
+import { prizeWindowOf } from '../sim/captains';
 
-const PLAYER_ID = 1;
+/** MP-1 (D107): the ship of the captain at this screen in Solo (the LAN client gets its own from the host in MP-3). */
+const SOLO_SHIP_ID = 1;
 const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
@@ -167,6 +169,8 @@ const SHAKE_COLLISION = { ms: 260, intensity: 0.009 };
 const PHONE_HEIGHT_MAX = 300;
 
 export class SeaScene extends Phaser.Scene {
+  /** MP-1 (D107): the ship this screen steers and shows as "you" (was the module constant PLAYER_ID). */
+  private myId = SOLO_SHIP_ID;
   private sim!: Simulation;
   private screenFit!: ScreenFit;
   private panel!: TuningPanel;
@@ -437,18 +441,18 @@ export class SeaScene extends Phaser.Scene {
     this.roster = new Roster(this, isTouch, isTouch ? null : LIST_W_PC);
     this.messages = new Messages(this, () => undefined);
     if (isTouch) {
-      this.ammoMenu = new AmmoMenu(this, (type) => this.sim.queueCommand({ type: 'setAmmo', shipId: PLAYER_ID, ammo: type }));
+      this.ammoMenu = new AmmoMenu(this, (type) => this.sim.queueCommand({ type: 'setAmmo', shipId: this.myId, ammo: type }));
       this.strips = new Strips(
         this,
         (value) => {
-          const me = this.ship(PLAYER_ID);
-          if (me && !me.sunk) this.sim.queueCommand({ type: 'setSails', shipId: PLAYER_ID, value });
+          const me = this.ship(this.myId);
+          if (me && !me.sunk) this.sim.queueCommand({ type: 'setSails', shipId: this.myId, value });
         },
         (share) => {
-          const me = this.ship(PLAYER_ID);
+          const me = this.ship(this.myId);
           if (!me || me.sunk) return;
           this.elevationDeg = share * GUNS.maxElevationDeg;
-          this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: this.elevationDeg });
+          this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: this.elevationDeg });
         },
       );
     }
@@ -477,9 +481,9 @@ export class SeaScene extends Phaser.Scene {
       isTouch,
       () => this.chart.setOpen(false),
       // D73: a click on the chart in route mode adds a point (a fifth wipes the oldest); CLEAR wipes the route.
-      (sea) => this.sim.queueCommand({ type: 'setRoute', shipId: PLAYER_ID, points: withPoint(routeOf(this.sim.world, PLAYER_ID)?.points ?? [], sea), known: [...this.chartState.known] }), // M4g: the helmsman gets your chart
-      () => this.sim.queueCommand({ type: 'clearRoute', shipId: PLAYER_ID }),
-      (index, sea) => this.sim.queueCommand({ type: 'setRoute', shipId: PLAYER_ID, points: movePoint(routeOf(this.sim.world, PLAYER_ID)?.points ?? [], index, sea), known: [...this.chartState.known] }),
+      (sea) => this.sim.queueCommand({ type: 'setRoute', shipId: this.myId, points: withPoint(routeOf(this.sim.world, this.myId)?.points ?? [], sea), known: [...this.chartState.known] }), // M4g: the helmsman gets your chart
+      () => this.sim.queueCommand({ type: 'clearRoute', shipId: this.myId }),
+      (index, sea) => this.sim.queueCommand({ type: 'setRoute', shipId: this.myId, points: movePoint(routeOf(this.sim.world, this.myId)?.points ?? [], index, sea), known: [...this.chartState.known] }),
     );
     this.helmNotes = new HelmNotes(this);
     this.minimap = new Minimap(this, isTouch, (sea) => {
@@ -498,23 +502,23 @@ export class SeaScene extends Phaser.Scene {
     // M4e-3 (D102): your grapple opens the boarding screen; each wave is one step of the sea with your plan.
     this.boardScreen = new BoardingScreen(this, {
       onPlan: (plan) => {
-        this.sim.queueCommand({ type: 'boardPlan', shipId: PLAYER_ID, plan });
+        this.sim.queueCommand({ type: 'boardPlan', shipId: this.myId, plan });
         this.decisionPending = true;
       },
       onParley: (share) => {
-        this.sim.queueCommand({ type: 'boardParley', shipId: PLAYER_ID, share });
+        this.sim.queueCommand({ type: 'boardParley', shipId: this.myId, share });
         this.decisionPending = true;
       },
       onLeave: () => {
-        this.sim.queueCommand({ type: 'boardLeave', shipId: PLAYER_ID });
+        this.sim.queueCommand({ type: 'boardLeave', shipId: this.myId });
         this.decisionPending = true;
       },
       onAnswer: (answer) => {
-        this.sim.queueCommand({ type: 'boardAnswer', shipId: PLAYER_ID, answer });
+        this.sim.queueCommand({ type: 'boardAnswer', shipId: this.myId, answer });
         this.decisionPending = true;
       },
       onYield: () => {
-        this.sim.queueCommand({ type: 'boardYield', shipId: PLAYER_ID });
+        this.sim.queueCommand({ type: 'boardYield', shipId: this.myId });
         this.decisionPending = true;
       },
       onClosed: () => undefined,
@@ -656,18 +660,15 @@ export class SeaScene extends Phaser.Scene {
 
     // 1. Let the simulation catch up with real time (the arena can run faster).
     const simStart = performance.now();
-    const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
-    this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, PLAYER_ID, viewJson.soloSlowRangeM) || soloSunk);
+    const soloSunk = !!this.ship(this.myId)?.sunk;
+    this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk);
     // UI 2: the clock (rows of watches) shows the time speed in Solo and in the arena, on a phone and on a computer.
     const shownSpeed = this.arena ? this.timeScale : this.soloSpeed;
     const heldBack = !this.arena && this.soloRun < this.soloSpeed;
     this.touch?.setSpeed(shownSpeed, heldBack);
     this.hud.setClock(true, shownSpeed, heldBack);
-    // M4e-3 / M4e-4: in Solo your side of a boarding (attack or defence) is planned on the boarding screen.
-    this.sim.world.boardingManual = !this.arena;
-    this.sim.world.boardingAutoDefence = false;
     if (!this.arena) this.openBoardingScreen();
-    const asking = !this.arena && (this.sim.world.prizeWindow !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
+    const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.shipConsole.isShown() || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
@@ -705,7 +706,7 @@ export class SeaScene extends Phaser.Scene {
     // M4b step 3: the screen shows only what the viewer's ship knows. The arena observer sees everything, or
     // (step 4, B / EYES) only what the watched bot sees, with the same rules as a battle.
     const seeAll = observerSeesAll(this.arena, v.botEyes);
-    const known = knownShips(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? PLAYER_ID, seeAll);
+    const known = knownShips(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? this.myId, seeAll);
     const renegades = new Set(this.sim.world.bots.filter((b) => b.renegade).map((b) => b.shipId));
     this.sim.world.ships.forEach((ship, i) => {
       const pose = poses[i];
@@ -742,7 +743,7 @@ export class SeaScene extends Phaser.Scene {
     // (The arena draws its own names, with the same WANTED rule, in ArenaHud.)
     const wanted = (i: number): ShipLabel => {
       const sh = ships[i];
-      const name = !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, battleName(sh, PLAYER_ID), '#ffffff') : null;
+      const name = !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, battleName(sh, this.myId), '#ffffff') : null;
       // M4-6 (your note 3 Dec): the speed of every ship in view beside its name; off by default (Y).
       if (!v.shipSpeeds || this.arena || !sh || sh.sunk || i === this.focusIndex || !known[i]?.shown || (known[i]?.detail ?? 0) === 0) return name;
       const speed = `${sh.speed.toFixed(1)} m/s`;
@@ -752,7 +753,7 @@ export class SeaScene extends Phaser.Scene {
     // since M4b step 5a by the sight lists): the flag from level 3 (400 m), the rough hull bar to hullGlimpseM
     // (450 m), sails and crew at level 4 (200 m); fog shrinks them; farther than that you cannot tell.
     // M4b 5b-2 (D82): the flag the watcher believes (its contact: a false flag beyond 300 m, black once seen black); SEE ALL: the real one.
-    const watcherId = this.sim.world.ships[this.focusIndex]?.id ?? PLAYER_ID;
+    const watcherId = this.sim.world.ships[this.focusIndex]?.id ?? this.myId;
     const nationOf = (i: number): Nation => (flagSeen(this.sim.world, watcherId, ships[i]!, seeAll) as Nation | undefined) ?? nationFor(this.arenaSeed, ships[i]!.id);
     // M4b step 5a: the flag from the flag level, the bars by the same rule as the bots' lists (knownShips: rough hull
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
@@ -792,49 +793,49 @@ export class SeaScene extends Phaser.Scene {
     if (!v.fog && this.sim.world.fog) delete this.sim.world.fog;
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);
     this.fog.update(this.sim.world.fog, this.sim.world.wind, s, v.fog);
-    if (this.pendingToast && !this.choiceNote && this.sim.world.prizeWindow === undefined) {
+    if (this.pendingToast && !this.choiceNote && prizeWindowOf(this.sim.world, this.myId) === undefined) {
       this.boardToast = { toast: this.pendingToast, until: this.time.now + 10000 };
       this.pendingToast = null;
     }
     const events = this.sim.takeEvents();
-    tallyM4(this.m4, events, this.sim.world.ships[this.focusIndex]?.id ?? PLAYER_ID);
+    tallyM4(this.m4, events, this.sim.world.ships[this.focusIndex]?.id ?? this.myId);
     if (this.arena) this.recordArena(events, seconds);
     else if (this.started) this.recordBattle(events);
     for (const e of events) {
       if (this.arena) break; // the battle counters are for your own ship only
-      if (e.type === 'gunFired' && e.shipId === PLAYER_ID) this.ballsFired++;
-      if (e.type === 'hit' && e.byShipId === PLAYER_ID && e.zone === 'hull') this.hullHits++;
-      if (e.type === 'gunFired' && e.shipId !== PLAYER_ID) this.enemyBalls++;
-      if (e.type === 'hit' && e.byShipId !== PLAYER_ID && e.shipId === PLAYER_ID && e.zone === 'hull') this.enemyHullHits++;
-      if (e.type === 'sunk' && e.shipId === PLAYER_ID) this.sunkBy = e.byShipId;
-      this.boardScreen.onEvent(e, PLAYER_ID);
-      const toast = boardingToast(e, PLAYER_ID);
+      if (e.type === 'gunFired' && e.shipId === this.myId) this.ballsFired++;
+      if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.hullHits++;
+      if (e.type === 'gunFired' && e.shipId !== this.myId) this.enemyBalls++;
+      if (e.type === 'hit' && e.byShipId !== this.myId && e.shipId === this.myId && e.zone === 'hull') this.enemyHullHits++;
+      if (e.type === 'sunk' && e.shipId === this.myId) this.sunkBy = e.byShipId;
+      this.boardScreen.onEvent(e, this.myId);
+      const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
       else if (toast) this.boardToast = { toast, until: this.time.now + 10000 };
       if (e.type === 'captured') {
-        if (e.byShipId === PLAYER_ID) this.lastPlunder = { gold: e.gold, cargoT: e.cargoT, joined: e.joined };
-        if (e.shipId === PLAYER_ID) this.capturedBy = e.byShipId;
+        if (e.byShipId === this.myId) this.lastPlunder = { gold: e.gold, cargoT: e.cargoT, joined: e.joined };
+        if (e.shipId === this.myId) this.capturedBy = e.byShipId;
       }
       // M4-4: a ship you take (as a prize or as your new ship) counts for the goal like a ship you sank; a sunk one is counted by its `sunk` event.
-      if (e.type === 'prizeChoice' && e.byShipId === PLAYER_ID && (e.choice === 'prize' || e.choice === 'take') && this.goal) {
-        const afloat = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && sh.id !== e.shipId && !sh.sunk && sh.team !== (this.ship(PLAYER_ID)?.team ?? 0)).length;
+      if (e.type === 'prizeChoice' && e.byShipId === this.myId && (e.choice === 'prize' || e.choice === 'take') && this.goal) {
+        const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && sh.id !== e.shipId && !sh.sunk && sh.team !== (this.ship(this.myId)?.team ?? 0)).length;
         // M4c-1: a ship of your own side that you took (not likely) is no goal; "take a prize" is done by any enemy prize.
-        const wasFriend = this.sim.world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === (this.ship(PLAYER_ID)?.team ?? 0);
-        if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, PLAYER_ID, PLAYER_ID, afloat))) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
+        const wasFriend = this.sim.world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === (this.ship(this.myId)?.team ?? 0);
+        if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, this.myId, this.myId, afloat))) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
-      if (e.type === 'sunk' && e.shipId !== PLAYER_ID && e.byShipId !== -2 && this.goal) {
-        const myTeam = this.ship(PLAYER_ID)?.team ?? 0;
-        const afloat = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && !sh.sunk && (this.side === 'renegade' || sh.team !== myTeam)).length;
+      if (e.type === 'sunk' && e.shipId !== this.myId && e.byShipId !== -2 && this.goal) {
+        const myTeam = this.ship(this.myId)?.team ?? 0;
+        const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.side === 'renegade' || sh.team !== myTeam)).length;
         const wasFriend = this.side !== 'renegade' && this.ship(e.shipId)?.team === myTeam; // M4c-1: a friend that went down is no kill
-        if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, PLAYER_ID, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
+        if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
-      if (e.type === 'sunk' && e.shipId === PLAYER_ID && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
-      if (e.type === 'hit' && e.byShipId === PLAYER_ID && e.zone === 'hull') this.myDuelHullHits++;
-      if (this.goal && noteGold(this.goal, goldOfEvent(e, PLAYER_ID))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
+      if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
+      if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
+      if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
     }
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, this.sim.world.tick / 30)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive N minutes"
-    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(PLAYER_ID), PORTS)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // "reach a port"
+    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(this.myId), PORTS)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // "reach a port"
     if (this.goal && this.goal.status !== 'open' && !this.goalLogged) {
       this.goalLogged = true;
       this.battleLog.add(this.sim.world.tick * STEP_SECONDS, goalLine(this.goal, (id) => who(this.sim.world, id)));
@@ -862,7 +863,7 @@ export class SeaScene extends Phaser.Scene {
     // M4d-7: the fire buttons come back while a visible enemy is within 700 m (and for 4 s after).
     this.restoreElevationWhenFired();
     this.touch?.setAmmoText(ammoLabel(myShip, true));
-    const nearFoe = this.sim.world.ships.some((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
+    const nearFoe = this.sim.world.ships.some((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.contactUntil = Math.max(this.contactUntil, this.time.now + 4000);
     this.touch?.setFireShown(this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil); // B7: a tablet has the room: always
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
@@ -933,7 +934,7 @@ export class SeaScene extends Phaser.Scene {
       },
     );
     forget(this.chartState, gone);
-    this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.later ?? []));
+    this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
 
     // 5. Edge markers for ships within sighting range that are off the screen.
     const contacts: Contact[] = [];
@@ -966,7 +967,7 @@ export class SeaScene extends Phaser.Scene {
     const cosT = Math.abs(Math.cos(this.turn));
     const sinT = Math.abs(Math.sin(this.turn));
     const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW: halfW * cosT + halfH * sinT, halfH: halfW * sinT + halfH * cosT };
-    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, PLAYER_ID)?.later ?? []));
+    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,
@@ -1063,8 +1064,8 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     // M4b 5d (D75): the list of the other ships (a battle only, not the arena).
-    updateRosterMemory(this.rosterMemory, this.sim.world.ships, known, PLAYER_ID);
-    const rows = this.started ? rosterRows(this.sim.world.ships, known, this.rosterMemory, PLAYER_ID) : [];
+    updateRosterMemory(this.rosterMemory, this.sim.world.ships, known, this.myId);
+    const rows = this.started ? rosterRows(this.sim.world.ships, known, this.rosterMemory, this.myId) : [];
     const shipBox = this.hud.shipRect();
     const nameOf = (id: number): string => {
       const sh = this.sim.world.ships.find((x) => x.id === id);
@@ -1091,7 +1092,7 @@ export class SeaScene extends Phaser.Scene {
       this.roster.update(rows, { x: at.x, y: at.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, undefined, (id) => caravanMarkOf(this.sim.world, id));
     }
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
-    const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
+    const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded, this.touch === null ? this.roster.bottom() + 4 : undefined);
     // M4d-3: the sail and gun strips and the shot menu (a phone).
     const shipParams = SHIP_CLASSES[myShip.shipClass];
@@ -1102,7 +1103,7 @@ export class SeaScene extends Phaser.Scene {
     }
     this.ammoMenu?.update(myShip, this.scale.width, this.scale.height);
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
-    const route = routeOf(this.sim.world, PLAYER_ID);
+    const route = routeOf(this.sim.world, this.myId);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
     const bosun = myShip.sunk ? '' : bosunNote(this.bosun, myShip.hull / full, myShip.repairing, this.sim.world.tick / 30, viewJson.bosunBelowHull, viewJson.bosunSeconds);
     this.helmNotes.update(
@@ -1114,7 +1115,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, PLAYER_ID), this.choiceNote ? null : plunderWindow(world, this.lastPlunder), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -1128,7 +1129,7 @@ export class SeaScene extends Phaser.Scene {
       }),
     );
     const mineTeam = myShip.team;
-    const foes = this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID && sh.team !== mineTeam && !sh.abandoned); // M4-4: your prizes are no foes
+    const foes = this.sim.world.ships.filter((sh) => sh.id !== this.myId && sh.team !== mineTeam && !sh.abandoned); // M4-4: your prizes are no foes
     const takenLine = this.capturedBy > 0 ? `Taken by the ${this.ship(this.capturedBy)?.shipClass ?? 'ship'}'s boarders` : '';
     if (this.boardScreen.isOpen()) {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
@@ -1234,10 +1235,10 @@ export class SeaScene extends Phaser.Scene {
   private openBoardingScreen(): void {
     if (this.boardScreen.isOpen()) return;
     const world = this.sim.world;
-    const b = boardingOf(world, PLAYER_ID);
+    const b = boardingOf(world, this.myId);
     if (!b) return;
-    const attacking = b.attackerId === PLAYER_ID;
-    const me = this.ship(PLAYER_ID);
+    const attacking = b.attackerId === this.myId;
+    const me = this.ship(this.myId);
     const foe = this.ship(attacking ? b.defenderId : b.attackerId);
     if (!me || !foe) return;
     const trader = (s: ShipState): boolean => (SHIP_CLASSES[s.shipClass]?.trader ?? false) === true;
@@ -1264,7 +1265,7 @@ export class SeaScene extends Phaser.Scene {
       if ([this.keys.SPACE, this.keys.G, this.enterKey].some((k) => k && Phaser.Input.Keyboard.JustDown(k))) this.choiceNote = null;
       return;
     }
-    const asking = plunderWindow(this.sim.world, this.lastPlunder);
+    const asking = plunderWindow(this.sim.world, this.lastPlunder, this.myId);
     if (asking) {
       this.choiceKeys.forEach((k, i) => {
         if (!Phaser.Input.Keyboard.JustDown(k)) return;
@@ -1275,7 +1276,7 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     // A sunk ship takes no orders until "Sail again" (M3 step 4b); the view keys below still work.
-    if (!this.ship(PLAYER_ID)?.sunk) this.readShipInput(seconds);
+    if (!this.ship(this.myId)?.sunk) this.readShipInput(seconds);
     else {
       // Read (and forget) the presses, so a key pressed while sunk does not act after "Sail again".
       const KD = Phaser.Input.Keyboard;
@@ -1308,7 +1309,7 @@ export class SeaScene extends Phaser.Scene {
     const rudder = left === right ? 0 : right ? 1 : 0 - 1;
     if (rudder !== this.lastRudder) {
       this.lastRudder = rudder;
-      this.sim.queueCommand({ type: 'setRudder', shipId: PLAYER_ID, value: rudder });
+      this.sim.queueCommand({ type: 'setRudder', shipId: this.myId, value: rudder });
     }
 
     const more = Phaser.Input.Keyboard.JustDown(this.keys.W) || Phaser.Input.Keyboard.JustDown(this.cursors.up);
@@ -1319,13 +1320,13 @@ export class SeaScene extends Phaser.Scene {
     const moreDown = this.keys.W.isDown || this.cursors.up.isDown || (this.touch?.sailsMoreHeld ?? false);
     const lessDown = this.keys.S.isDown || this.cursors.down.isDown || (this.touch?.sailsLessHeld ?? false);
     const pedalDir = moreDown === lessDown ? 0 : moreDown ? 1 : -1;
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     if (me && !me.sunk) {
       const level = this.sailHeldLevel ?? me.sailLevel;
       const r = sailPedal(this.sailHeld, pedalDir, level, seconds, viewJson.sailHoldDelaySeconds, viewJson.sailHoldPerSecond);
       this.sailHeld = r.held;
       this.sailHeldLevel = r.level; // ramping: our own level (the ship answers a step later); else read it from the ship
-      if (r.level !== null) this.sim.queueCommand({ type: 'setSails', shipId: PLAYER_ID, value: r.level });
+      if (r.level !== null) this.sim.queueCommand({ type: 'setSails', shipId: this.myId, value: r.level });
     }
 
     // Guns: Q fires the port (left) broadside, E the starboard (right) one;
@@ -1333,7 +1334,7 @@ export class SeaScene extends Phaser.Scene {
     // Ammunition (M3 step 4): 1 round shot, 2 chain shot, 3 grape shot.
     AMMO.order.forEach((type, i) => {
       const key = this.ammoKeys[i];
-      if (key && Phaser.Input.Keyboard.JustDown(key)) this.sim.queueCommand({ type: 'setAmmo', shipId: PLAYER_ID, ammo: type });
+      if (key && Phaser.Input.Keyboard.JustDown(key)) this.sim.queueCommand({ type: 'setAmmo', shipId: this.myId, ammo: type });
     });
     if (Phaser.Input.Keyboard.JustDown(this.keys.Q)) this.firePlayer('port');
     if (Phaser.Input.Keyboard.JustDown(this.keys.E)) this.firePlayer('starboard');
@@ -1349,7 +1350,7 @@ export class SeaScene extends Phaser.Scene {
       const next = Math.max(0, Math.min(GUNS.maxElevationDeg, this.elevationDeg + raise * ELEVATION_DEG_PER_SECOND * seconds));
       if (next !== this.elevationDeg) {
         this.elevationDeg = next;
-        this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: next });
+        this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: next });
       }
     }
   }
@@ -1385,15 +1386,15 @@ export class SeaScene extends Phaser.Scene {
 
   /** One step more or less sail. Used by the keys and by the touch buttons. */
   private changeSails(direction: 1 | -1): void {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     if (!me || me.sunk) return;
     const sails = me.sailLevel;
-    this.sim.queueCommand({ type: 'setSails', shipId: PLAYER_ID, value: sails + direction * SAIL_STEP });
+    this.sim.queueCommand({ type: 'setSails', shipId: this.myId, value: sails + direction * SAIL_STEP });
   }
 
   /** Put the target on your starboard beam, `distance` metres away, parallel to you. */
   private placeTarget(distance: number): void {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     if (!me) return;
     const side = me.headingRad + Math.PI / 2; // starboard (clockwise from the bow)
     const x = me.x + Math.cos(side) * distance;
@@ -1412,18 +1413,18 @@ export class SeaScene extends Phaser.Scene {
   /** Fire a broadside. A loaded battery also leaves a ghost cross where it was aimed. */
   /** M4-4: the player's choice in the plunder window. The sea waits meanwhile, so one step is let through to carry the command out. */
   private decide(choice: PrizeChoice): void {
-    const me = this.ship(PLAYER_ID);
-    const prize = this.ship(this.sim.world.prizeWindow?.prizeId ?? -1);
+    const me = this.ship(this.myId);
+    const prize = this.ship(prizeWindowOf(this.sim.world, this.myId)?.prizeId ?? -1);
     if (me && prize) this.choiceNote = makeChoiceNote(me, prize, choice);
-    this.sim.queueCommand({ type: 'prizeDecision', shipId: PLAYER_ID, prizeId: this.sim.world.prizeWindow?.prizeId ?? -1, choice });
+    this.sim.queueCommand({ type: 'prizeDecision', shipId: this.myId, prizeId: prizeWindowOf(this.sim.world, this.myId)?.prizeId ?? -1, choice });
     this.decisionPending = true;
   }
 
   /** M4-4: G or the BOARD button: grapple the nearest enemy when the rules allow (the hint says what is missing). */
   private boardPlayer(): void {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     const hint = boardHint(this.sim.world, me, this.touch !== null);
-    if (hint?.reason === 'ok') this.sim.queueCommand({ type: 'board', shipId: PLAYER_ID, targetId: hint.targetId });
+    if (hint?.reason === 'ok') this.sim.queueCommand({ type: 'board', shipId: this.myId, targetId: hint.targetId });
   }
 
   /** Touch: the ammunition button loads the next kind (round, chain, grape). */
@@ -1436,7 +1437,7 @@ export class SeaScene extends Phaser.Scene {
         sale.reappeared = true;
         if (ship && !ship.sunk) {
           this.auction.burst(ship.x, ship.y);
-          const me = this.ship(PLAYER_ID);
+          const me = this.ship(this.myId);
           if (me) this.sounds.play('bell', ship.x, ship.y, { x: me.x, y: me.y }, this.cameras.main.width / 2 / (this.panel.values.pixelsPerMetre * this.shownZoom), 0.8, 0);
         }
       }
@@ -1448,12 +1449,12 @@ export class SeaScene extends Phaser.Scene {
   /** M4d-6: the double tap at screen (x, y): the enemy ship under it, the gun side that points at it, the elevation that reaches it, fire.
    * Audit 5 Dec: no enemy under it on a touch screen = the open sea (show the fire buttons, then fire toward the tap). */
   private fireAt(x: number, y: number): void {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
     if (!me || !params || me.sunk || !this.started) return;
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
     const foes = this.sim.world.ships
-      .filter((sh) => sh.id !== PLAYER_ID && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
+      .filter((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
       .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
     const id = shipUnder(x, y, foes);
     const target = id === null ? undefined : this.ship(id);
@@ -1488,7 +1489,7 @@ export class SeaScene extends Phaser.Scene {
     // M4d-8 (A2, your rule 5 Dec): the double tap borrows the guns: once the salvo has left, they go back to the angle you set by hand.
     const manual = this.restoreElevation?.manualDeg ?? this.elevationDeg;
     this.elevationDeg = deg;
-    this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: deg });
+    this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: deg });
     this.firePlayer(side);
     this.restoreElevation = { manualDeg: manual, aimDeg: deg, tick: this.sim.world.tick };
   }
@@ -1498,19 +1499,19 @@ export class SeaScene extends Phaser.Scene {
     const r = this.restoreElevation;
     if (!r) return;
     const world = this.sim.world;
-    if (world.tick <= r.tick + 1 || (world.pendingShots ?? []).some((s) => s.shipId === PLAYER_ID)) return;
+    if (world.tick <= r.tick + 1 || (world.pendingShots ?? []).some((s) => s.shipId === this.myId)) return;
     this.restoreElevation = null;
     if (this.elevationDeg !== r.aimDeg) return; // you moved the guns yourself meanwhile: keep that
     this.elevationDeg = r.manualDeg;
-    this.sim.queueCommand({ type: 'setElevation', shipId: PLAYER_ID, valueDeg: r.manualDeg });
+    this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: r.manualDeg });
   }
 
   private firePlayer(side: Side): void {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
     // M3 step 7f: no training: the bow chaser fires dead ahead, you aim by turning the ship.
     const trainDeg = 0;
-    this.sim.queueCommand({ type: 'fire', shipId: PLAYER_ID, side });
+    this.sim.queueCommand({ type: 'fire', shipId: this.myId, side });
     if (!me || !params || me.sunk || reloadLeft(me, side) > 0 || gunsOn(params, side) <= 0) return;
     const p = turnAbout(me, predictLanding(me, params, side, STEP_SECONDS), trainDeg);
     this.markers2.addGhost(p.x, p.y, predictLanding(me, params, side, STEP_SECONDS).seconds + 0.8);
@@ -1525,7 +1526,7 @@ export class SeaScene extends Phaser.Scene {
     this.sounds.enabled = v.sound;
     this.sounds.volume = v.volume;
     const me = this.sim.world.ships[this.focusIndex];
-    const myId = this.arena ? -1 : PLAYER_ID; // the arena does not shake the view
+    const myId = this.arena ? -1 : this.myId; // the arena does not shake the view
     const ear = this.cameraCentre ?? (me ? { x: me.x, y: me.y } : { x: 0, y: 0 });
     const cam = this.cameras.main;
     const shake = (how: { ms: number; intensity: number }): void => {
@@ -1625,7 +1626,7 @@ export class SeaScene extends Phaser.Scene {
     return this.sim.world.bots.map((bot) => {
       const ship = this.ship(bot.shipId);
       const pilot = pilots.find((p) => p.shipId === bot.shipId);
-      const name = pilot ? `#${pilot.number} ${pilot.name}` : `${(ship && flagSeen(this.sim.world, PLAYER_ID, ship, false)) ?? 'bot'} ${bot.shipId}`; // D82: the flag you believe, not the real one
+      const name = pilot ? `#${pilot.number} ${pilot.name}` : `${(ship && flagSeen(this.sim.world, this.myId, ship, false)) ?? 'bot'} ${bot.shipId}`; // D82: the flag you believe, not the real one
       const mark = caravanMarkOf(this.sim.world, bot.shipId); // Squadrons 3: [C3] = caravan 3, [C?] = waits in port for an escort
       const head = `${name}${mark ? ` ${markTag(mark)}` : ''}, ${ship?.shipClass ?? '?'}`;
       if (ship?.sunk) return `${head}: sunk`;
@@ -1653,7 +1654,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** Put the target `distance` metres to windward of you, heading for you. */
   private placeTargetUpwind(distance: number): void {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     if (!me) return;
     const from = this.sim.world.wind.fromRad;
     const x = me.x + Math.cos(from) * distance;
@@ -1690,7 +1691,7 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     const v = this.panel.values;
-    const last = this.started ? this.ship(PLAYER_ID) : undefined;
+    const last = this.started ? this.ship(this.myId) : undefined;
     const botMode = v.targetBehaviour === 'bot';
     const seed = (Date.now() & 0x7fffffff) || 1;
     this.pendingToast = null;
@@ -1702,8 +1703,8 @@ export class SeaScene extends Phaser.Scene {
     this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createWorld(seed, botMode ? enemiesFor(seed, v.enemyCount) : 1));
     this.navyNation = navyNationFor(seed);
-    if (botMode) applySide(this.sim.world.ships, PLAYER_ID, this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
-    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, PLAYER_ID, this.side) : null; // D77, D99
+    if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
+    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side) : null; // D77, D99
     this.goalLogged = false;
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     // M3 step 7d: the classes of the bots (the panel's "bot classes": a mix, or one class for all).
@@ -1719,7 +1720,7 @@ export class SeaScene extends Phaser.Scene {
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, false, viewJson.soloSpeedScale);
     this.sim.tuning.windDrift = v.windDrift;
     this.sim.queueCommand({ type: 'setWind', fromRad: bearingDegToHeadingRad(v.windFromBearingDeg), strength: v.windStrength });
-    this.sim.queueCommand({ type: 'setPlayer', shipId: PLAYER_ID }); // M4-4: your captures open the plunder window
+    this.sim.queueCommand({ type: 'addCaptain', shipId: this.myId, name: 'YOU', manualBoarding: true }); // M4-4 / MP-1: your captures open your plunder window; M4e-3 / M4e-4: your side of a boarding is planned on the boarding screen
     this.lastPlunder = null;
     this.choiceNote = null;
     this.capturedBy = 0;
@@ -1737,10 +1738,10 @@ export class SeaScene extends Phaser.Scene {
         const heading = seaHeading(spot.x, spot.y, blocked);
         const free = blocked(spot.x, spot.y) ? openWaterSpot(world, ISLANDS, spot, 0, 400, sloop, []) : spot;
         const at = free ?? spot;
-        this.sim.queueCommand({ type: 'placeShip', shipId: PLAYER_ID, x: at.x, y: at.y, headingRad: heading, shipClass: 'sloop' });
+        this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: at.x, y: at.y, headingRad: heading, shipClass: 'sloop' });
         here = at;
       } else if (last && !touchesLand({ ...me, x: last.x, y: last.y, headingRad: last.headingRad }, sloop, ISLANDS)) {
-        this.sim.queueCommand({ type: 'placeShip', shipId: PLAYER_ID, x: last.x, y: last.y, headingRad: last.headingRad, shipClass: 'sloop' });
+        this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: last.x, y: last.y, headingRad: last.headingRad, shipClass: 'sloop' });
       }
       if (botMode) {
         const placed: ShipState[] = [{ ...me, x: here.x, y: here.y }];
@@ -1757,7 +1758,7 @@ export class SeaScene extends Phaser.Scene {
     this.started = true;
     this.rebuildShipImages();
     this.wake.clear();
-    this.elevationDeg = this.ship(PLAYER_ID)?.elevationDeg ?? 5;
+    this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
     this.lastRudder = 0;
     this.ballsFired = 0;
     this.hullHits = 0;
@@ -1814,6 +1815,7 @@ export class SeaScene extends Phaser.Scene {
   private restoreSession(snap: SessionSnapshot): void {
     const v = this.panel.values;
     this.sim = new Simulation(snap.world);
+    this.sim.queueCommand({ type: 'addCaptain', shipId: this.myId, name: 'YOU', manualBoarding: true }); // MP-1: make sure you are a captain (old saves are migrated on load)
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, false, viewJson.soloSpeedScale);
     this.sim.tuning.windDrift = v.windDrift;
     this.side = (snap.scene.side as PlayerSide | undefined) ?? 'renegade'; // M4c-1 (saves of M4f have none)
@@ -1847,7 +1849,7 @@ export class SeaScene extends Phaser.Scene {
     this.banner.hide();
     this.rebuildShipImages();
     this.wake.clear();
-    this.elevationDeg = this.ship(PLAYER_ID)?.elevationDeg ?? 5;
+    this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
     this.lastRudder = 0;
     this.targetCircle = null;
     this.cameraCentre = null;
@@ -1858,7 +1860,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** M4c-7 (your iPhone test): the end banner, the choice after a victory and the prize window cover the minimap (it hides and does not take taps). */
   private endCardsShown(): boolean {
-    return this.banner.isShown() || this.ended || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined;
+    return this.banner.isShown() || this.ended || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined;
   }
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
@@ -1877,7 +1879,7 @@ export class SeaScene extends Phaser.Scene {
       this.shipConsole.hide();
       return;
     }
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen()) return;
     this.shipConsole.show(shipCard(this.sim.world, me), this.touch !== null);
   }
@@ -1915,17 +1917,17 @@ export class SeaScene extends Phaser.Scene {
   }
 
   private battleRows(): { me: BattleShipRow | null; foes: BattleShipRow[] } {
-    const mine = this.ship(PLAYER_ID);
+    const mine = this.ship(this.myId);
     const row = (sh: ShipState): BattleShipRow => ({
-      name: battleName(sh, PLAYER_ID),
+      name: battleName(sh, this.myId),
       shipClass: sh.shipClass,
       hullShare: sh.hull / (SHIP_CLASSES[sh.shipClass]?.hullPoints ?? 1),
       sailShare: sailShare(sh),
       crewShare: crewShare(sh),
       sunk: sh.sunk,
-      gone: mine !== undefined && sh.id !== PLAYER_ID && !sh.sunk && this.traderGone(sh, mine),
+      gone: mine !== undefined && sh.id !== this.myId && !sh.sunk && this.traderGone(sh, mine),
     });
-    return { me: mine ? row(mine) : null, foes: this.sim.world.ships.filter((sh) => sh.id !== PLAYER_ID).map(row) };
+    return { me: mine ? row(mine) : null, foes: this.sim.world.ships.filter((sh) => sh.id !== this.myId).map(row) };
   }
 
   /** END GAME (M3 step 7c): the arena's results, or the battle's end banner with the winner. */
@@ -1954,7 +1956,7 @@ export class SeaScene extends Phaser.Scene {
   private hidePirates(on: boolean): void {
     const world = this.sim.world;
     for (const ship of world.ships) {
-      if (ship.id === PLAYER_ID || ship.nation !== 'pirates' || ship.sunk) continue;
+      if (ship.id === this.myId || ship.nation !== 'pirates' || ship.sunk) continue;
       if (on) ship.falseFlag = falseFlagFor(7, ship.id);
       else delete ship.falseFlag;
     }
@@ -2002,7 +2004,7 @@ export class SeaScene extends Phaser.Scene {
     for (const image of this.shipImages) image.destroy();
     for (const image of this.sailImages) image.destroy();
     this.shipImages = this.sim.world.ships.map((ship) => {
-      const owner = ship.id === PLAYER_ID ? 'player' : 'enemy';
+      const owner = ship.id === this.myId ? 'player' : 'enemy';
       return this.add.image(0, 0, `box-${ship.shipClass}-${owner}`).setDepth(2);
     });
     // D78: a second picture per ship, just above the hull, with the cloth only. Hidden until it has a sheet.
@@ -2022,9 +2024,9 @@ export class SeaScene extends Phaser.Scene {
     const params = target ? SHIP_CLASSES[target.shipClass] : undefined;
     if (!target || !params) return;
     // In "bot" mode the computer sails every enemy ship; in the other modes none.
-    const myTeam = this.ship(PLAYER_ID)?.team ?? 0;
+    const myTeam = this.ship(this.myId)?.team ?? 0;
     for (const sh of this.sim.world.ships) {
-      if (sh.id === PLAYER_ID) continue;
+      if (sh.id === this.myId) continue;
       const bot = this.sim.world.bots.find((b) => b.shipId === sh.id);
       // M4c-1: a friend of your side fights the nearest enemy (not you); it picks a new one when its enemy has gone down.
       if (v.targetBehaviour === 'bot' && sh.team === myTeam && !sh.prizeOf && !sh.sunk) {
@@ -2036,7 +2038,7 @@ export class SeaScene extends Phaser.Scene {
         continue;
       }
       if ((v.targetBehaviour === 'bot') !== !!bot) {
-        this.sim.queueCommand({ type: 'setBot', shipId: sh.id, enemyId: v.targetBehaviour === 'bot' ? PLAYER_ID : null, skilled: true });
+        this.sim.queueCommand({ type: 'setBot', shipId: sh.id, enemyId: v.targetBehaviour === 'bot' ? this.myId : null, skilled: true });
       }
     }
     if (v.targetBehaviour === 'bot' || target.sunk) return;
@@ -2059,7 +2061,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   private targetDistance(): number {
-    const me = this.ship(PLAYER_ID);
+    const me = this.ship(this.myId);
     const target = this.ship(TARGET_ID);
     if (!me || !target) return 0;
     return Math.hypot(target.x - me.x, target.y - me.y);

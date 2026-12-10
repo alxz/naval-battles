@@ -4,11 +4,12 @@ import { callFriends, canCome, fightOf } from './friends';
 import { stepPerception } from './perception';
 import { newBot } from './bot';
 import type { World } from './types';
+import { addCaptain } from './captains';
 
 /** You (id 1, team 0) at the origin, an enemy (id 2, team 1) 600 m east, a friend warship (id 3, team 0) 3000 m west. */
 function scene(): World {
   const w = createWorld(11, 1);
-  w.playerId = 1;
+  addCaptain(w, 1, 'YOU', false);
   const [me, foe] = w.ships as [any, any];
   me.x = 0; me.y = 0; me.team = 0;
   foe.x = 600; foe.y = 0; foe.team = 1;

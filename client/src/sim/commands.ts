@@ -3,6 +3,7 @@ import { normalizeAngle } from './angles';
 import { boardingOf, canPayRansom, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
 import { WAVE } from './data';
 import { applyPrizeChoice } from './prize';
+import { addCaptain, isHuman, prizeWindowOf, removeCaptain } from './captains';
 import { refitShip, rollCargo } from './condition';
 import { nextRandom } from './random';
 import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD, BOTS } from './data';
@@ -24,9 +25,13 @@ export function applyCommand(world: World, command: Command): void {
     return;
   }
 
-  // M4-4: which ship is the player's (a capture by it opens the plunder window).
-  if (command.type === 'setPlayer') {
-    world.playerId = command.shipId;
+  // MP-1 (D107): a living captain joins (his captures open his own plunder window) or leaves.
+  if (command.type === 'addCaptain') {
+    addCaptain(world, command.shipId, command.name, command.manualBoarding);
+    return;
+  }
+  if (command.type === 'removeCaptain') {
+    removeCaptain(world, command.shipId);
     return;
   }
 
@@ -105,9 +110,8 @@ export function applyCommand(world: World, command: Command): void {
     case 'prizeDecision': {
       // M4-3: the captor decides about a ship it has taken (sim/prize.ts). Used by the player's window from M4-4.
       const prize = world.ships.find((s) => s.id === command.prizeId);
-      // The player's choice counts only while his window is open for that prize.
-      const asked = world.prizeWindow;
-      if (prize && (world.playerId !== ship.id || (asked?.captorId === ship.id && asked.prizeId === prize.id))) applyPrizeChoice(world, ship, prize, command.choice);
+      // A captain's choice counts only while his own window is open for that prize (MP-1: each captain has his own).
+      if (prize && (!isHuman(world, ship.id) || prizeWindowOf(world, ship.id)?.prizeId === prize.id)) applyPrizeChoice(world, ship, prize, command.choice);
       break;
     }
     case 'board': {

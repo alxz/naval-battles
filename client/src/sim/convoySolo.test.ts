@@ -13,7 +13,7 @@ describe('Solo with caravans (Squadrons 3)', () => {
     applySide(world.ships, 1, 'navy', navy, seed);
     const classes = battleClasses(seed, world.ships.length - 1, 'mix');
     const sim = new Simulation(world);
-    sim.queueCommand({ type: 'setPlayer', shipId: 1 });
+    sim.queueCommand({ type: 'addCaptain', shipId: 1, name: 'YOU', manualBoarding: false });
     const sloop = SHIP_CLASSES['sloop']!;
     const placed = [world.ships[0]!];
     world.ships.slice(1).forEach((bot, k) => {

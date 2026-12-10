@@ -7,6 +7,7 @@ import { hullGap } from '../sim/collide';
 import { crewOf, wholeCrew } from '../sim/condition';
 import { PORTS } from '../sim/port';
 import { oldShipPlan, prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
+import { prizeWindowOf } from '../sim/captains';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
 
 /** M4e-3: BOARD warns "FEW MEN!" below this x the repel line (boarding.repelShare of the full crew). */
@@ -16,7 +17,7 @@ export const BOAT_HINT_M = 80;
 
 /** M4e-3 (your test 5 Dec: "I could not pick up the boat"): what to do to take the nearest boat's men aboard. Never 'ok' (no button). */
 export function boatHint(world: World, me: ShipState | undefined): BoardHint | null {
-  if (!me || me.sunk || me.struck || boardingOf(world, me.id) || world.prizeWindow) return null;
+  if (!me || me.sunk || me.struck || boardingOf(world, me.id) || prizeWindowOf(world, me.id)) return null;
   let best: { gap: number; men: number; left: number; room: number } | undefined;
   for (const boat of world.lifeboats ?? []) {
     if (boat.fromId === me.id) continue;
@@ -47,7 +48,7 @@ export interface BoardHint {
 
 /** The nearest enemy within hint range (the struck ones first), and whether the grapple would hold now. */
 export function boardHint(world: World, me: ShipState | undefined, touch: boolean): BoardHint | null {
-  if (!me || me.sunk || me.struck || boardingOf(world, me.id) || world.prizeWindow) return null;
+  if (!me || me.sunk || me.struck || boardingOf(world, me.id) || prizeWindowOf(world, me.id)) return null;
   const pm = SHIP_CLASSES[me.shipClass];
   if (!pm) return null;
   let best: { ship: ShipState; gap: number } | undefined;
@@ -119,10 +120,10 @@ export interface PlunderWindow {
 }
 
 /** The plunder window (null when no decision is waiting). `plunder`: what the capture brought (from the `captured` event). */
-export function plunderWindow(world: World, plunder: { gold: number; cargoT: number; joined: number } | null): PlunderWindow | null {
-  const w = world.prizeWindow;
+export function plunderWindow(world: World, plunder: { gold: number; cargoT: number; joined: number } | null, captainId: number): PlunderWindow | null {
+  const w = prizeWindowOf(world, captainId); // MP-1: this captain's own window
   if (!w) return null;
-  const me = world.ships.find((s) => s.id === w.captorId);
+  const me = world.ships.find((s) => s.id === captainId);
   const prize = world.ships.find((s) => s.id === w.prizeId);
   if (!me || !prize) return null;
   const options = prizeOptions(me, prize);

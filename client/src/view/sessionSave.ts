@@ -2,6 +2,7 @@
 // thrown out of memory; when you come back it loads again and the battle was gone. Now the Solo battle is kept in the
 // browser's session storage (it lives as long as the tab; it is gone when the tab is closed) every few seconds and when the
 // page is hidden, and the page picks it up again at its start. Pure helpers: the storage is passed in, so the tests need no browser.
+import { migrateLegacyPlayer } from '../sim/captains';
 import type { World } from '../sim/types';
 
 export const SESSION_KEY = 'naval.session';
@@ -78,7 +79,10 @@ export function loadSession(store: StorageLike | null = browserStorage(), now: n
     const text = store.getItem(SESSION_KEY);
     if (text === null) return null;
     const parsed: unknown = JSON.parse(text);
-    if (validSnapshot(parsed, now)) return parsed;
+    if (validSnapshot(parsed, now)) {
+      migrateLegacyPlayer(parsed.world); // MP-1: a battle saved before MP-1 has one player; now it is a list of one captain
+      return parsed;
+    }
     store.removeItem(SESSION_KEY);
   } catch {
     try {

@@ -5,6 +5,7 @@ import { hashUnit, hideSomePirates, idleFor, mostRams, rammersIn, rebirthFlag, s
 import { nationFor } from './nation';
 import { createArenaWorld } from './arena';
 import type { SimEvent } from './types';
+import { addCaptain } from './captains';
 
 type Collision = Extract<SimEvent, { type: 'collision' }>;
 const hit = (shipA: number, shipB: number, damageA: number, damageB: number): Collision => ({ type: 'collision', shipA, shipB, damageA, damageB, x: 0, y: 0 });
@@ -155,7 +156,7 @@ describe('M4g-2: your friends stay loyal in Solo', () => {
       s.shipClass = 'sloop';
     }
     const me = w.ships[0]!;
-    w.playerId = me.id;
+    addCaptain(w, me.id, 'YOU', false);
     w.bots = w.bots.filter((b) => b.shipId !== me.id);
     const [friend, foe] = [w.ships[1]!, w.ships[2]!];
     me.team = 0;

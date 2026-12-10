@@ -5,6 +5,7 @@
 // Your answers of 24 Nov (world-ideas §15). Pure rules; the numbers are in data/renegade.json.
 
 import renegadeJson from '../data/renegade.json';
+import { humanIds } from './captains';
 import { SHIP_CLASSES } from './data';
 import { nextRandom } from './random';
 import { falseFlagFor, isPirate, nationFor } from './nation';
@@ -95,12 +96,12 @@ export function stepRenegades(world: World, p: RenegadeParams = RENEGADE): void 
   if (world.tick % Math.max(1, Math.round(p.checkEverySeconds / STEP_SECONDS)) !== 0 || world.tick === 0) return;
 
   const ramKing = mostRams(world.bots, p.ramsMin);
+  const loyal = world.arena ? new Set<number>() : humanTeams(world); // MP-1: the friends of any living captain stay loyal
   for (const bot of world.bots) {
     const ship = world.ships.find((s) => s.id === bot.shipId);
     if (!ship || ship.sunk || bot.renegade || SHIP_CLASSES[ship.shipClass]?.trader) continue;
     // M4g-2 (your log 8 Dec 19:18: SLOOP 4, a Dutch friend, turned pirate at 15:00 and you sank it): in Solo your friends stay loyal.
-    const me = !world.arena && world.playerId !== undefined ? world.ships.find((s) => s.id === world.playerId) : undefined;
-    if (me && ship.team === me.team) continue;
+    if (loyal.has(ship.team)) continue;
     const reason = ship.offender ? 'law' : bot.shipId === ramKing ? 'rams' : undefined;
     if (reason) {
       const was = ship.falseFlag ?? ship.nation ?? '?';
@@ -115,4 +116,14 @@ export function stepRenegades(world: World, p: RenegadeParams = RENEGADE): void 
       world.events.push({ type: 'pirateTurn', shipId: ship.id, reason: 'idle', renegade: false, was, falseFlag: ship.falseFlag });
     }
   }
+}
+
+/** MP-1: the teams of the living captains' ships. */
+function humanTeams(world: World): Set<number> {
+  const teams = new Set<number>();
+  for (const id of humanIds(world)) {
+    const ship = world.ships.find((s) => s.id === id);
+    if (ship) teams.add(ship.team);
+  }
+  return teams;
 }

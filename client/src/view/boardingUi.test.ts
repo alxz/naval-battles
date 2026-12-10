@@ -15,7 +15,7 @@ function shipOf(id: number, shipClass: string, x: number, y: number): ShipState 
 function worldAt(gapY: number): World {
   const w: World = { tick: 0, rngState: 3, wind: { fromRad: 0, strength: 0.8, baseFromRad: 0 }, ships: [shipOf(1, 'sloop', 0, 3500), shipOf(2, 'fluyt', 0, 3500 + gapY)], balls: [], pendingShots: [], nextBallId: 1, events: [], bots: [] };
   w.bots.push(newBot(2, 1, w));
-  applyCommand(w, { type: 'setPlayer', shipId: 1 });
+  applyCommand(w, { type: 'addCaptain', shipId: 1, name: 'YOU', manualBoarding: false });
   return w;
 }
 
@@ -51,18 +51,18 @@ describe('M4-4 boarding screen logic', () => {
     const w = worldAt(25);
     w.ships[1]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
     capture(w, w.ships[0]!, w.ships[1]!, 0, 0, 0);
-    const win = plunderWindow(w, { gold: 120, cargoT: 8, joined: 2 });
+    const win = plunderWindow(w, { gold: 120, cargoT: 8, joined: 2 }, 1);
     expect(win?.title).toBe('FLUYT TAKEN!');
     expect(win?.info).toContain('+120 GOLD');
     expect(win?.choices.map((c) => c.choice)).toEqual(['take', 'prize', 'sink', 'release']);
     expect(choiceForKey(win!, '3')).toBe('sink');
     w.ships[0]!.crew = 3;
-    const poor = plunderWindow(w, null)!;
+    const poor = plunderWindow(w, null, 1)!;
     expect(choiceForKey(poor, '2')).toBeNull();
     expect(choiceForKey(poor, '9')).toBeNull();
   });
   it('no window without a waiting decision', () => {
-    expect(plunderWindow(worldAt(25), null)).toBeNull();
+    expect(plunderWindow(worldAt(25), null, 1)).toBeNull();
   });
 });
 

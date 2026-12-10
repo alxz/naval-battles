@@ -14,6 +14,7 @@
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
 import { BOARDING, crewCap, SHIP_CLASSES, WAVE } from './data';
+import { captainOf } from './captains';
 import { hullGap } from './collide';
 import { crewOf, wholeCrew } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
@@ -136,10 +137,12 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
   const retaken = beaten.prizeOf !== undefined;
   if (rounds > 0) gainVeterancy(winner); // M4e-5c: a fought boarding won (a struck ship taken without a fight teaches nothing)
   world.events.push({ type: 'captured', shipId: beaten.id, byShipId: winner.id, retaken, rounds, lostAttackers: Math.round(lostAttackers), lostDefenders: Math.round(lostDefenders), gold, cargoT: Math.round(tons), joined });
-  if (world.playerId !== undefined && winner.id === world.playerId) {
-    // M4-4: the player decides (window: take / prize / sink / release). Until then the prize lies still under a white flag.
+  const captain = captainOf(world, winner.id);
+  if (captain) {
+    // M4-4: the captain decides (window: take / prize / sink / release). Until then the prize lies still under a white flag.
+    // MP-1: each living captain has his own window.
     beaten.struck = { byShipId: winner.id, seconds: 0, aloneSeconds: 0 };
-    world.prizeWindow = { captorId: winner.id, prizeId: beaten.id };
+    captain.prizeWindow = { prizeId: beaten.id };
     world.events.push({ type: 'prizeAsk', shipId: beaten.id, byShipId: winner.id });
     return;
   }
@@ -160,10 +163,9 @@ function endBoarding(world: World, b: Boarding): void {
   if (world.boardings.length === 0) delete world.boardings;
 }
 
-/** Is this ship's side of a boarding waiting for the player's own plan? */
-function isManual(world: World, shipId: number, side: 'attack' | 'defence'): boolean {
-  if (side === 'defence' && world.boardingAutoDefence) return false;
-  return !!world.boardingManual && world.playerId === shipId;
+/** Is this ship's side of a boarding (attack or defence) waiting for its captain's own plan? MP-1: per captain. */
+function isManual(world: World, shipId: number, _side: 'attack' | 'defence'): boolean {
+  return captainOf(world, shipId)?.manualBoarding === true;
 }
 
 /** M4e-4: the defender strikes in the boarding (your capitulation): the attacker takes the ship as after a won wave. */

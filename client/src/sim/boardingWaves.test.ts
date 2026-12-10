@@ -8,6 +8,7 @@ import { crewOf } from './condition';
 import { SHIP_CLASSES, WAVE } from './data';
 import { PORTS } from './port';
 import type { AttackPlan, DefencePlan, ShipState, World } from './types';
+import { addCaptain } from './captains';
 
 const Y = 3500;
 
@@ -126,8 +127,7 @@ describe('M4e-2 waves in the world', () => {
   });
   it('the player side waits for his plan when the boarding is manual; then the wave comes at once', () => {
     const w = pair('sloop', 'brigantine');
-    w.playerId = 1;
-    w.boardingManual = true;
+    addCaptain(w, 1, 'YOU', true);
     w.bots = w.bots.filter((b) => b.shipId !== 1);
     startBoarding(w, w.ships[0]!, w.ships[1]!);
     run(w, 30);
@@ -139,7 +139,7 @@ describe('M4e-2 waves in the world', () => {
   });
   it('without the manual flag the player is AUTO: the wave comes by itself', () => {
     const w = pair('sloop', 'brigantine');
-    w.playerId = 1;
+    addCaptain(w, 1, 'YOU', false);
     startBoarding(w, w.ships[0]!, w.ships[1]!);
     run(w, WAVE.waveSeconds + 1);
     expect(w.events.filter((e) => e.type === 'boardWave')).toHaveLength(1);
@@ -164,8 +164,7 @@ describe('M4e-2 waves in the world', () => {
   });
   it('a manual defender answers the ransom himself: refuse keeps the fight; accept pays', () => {
     const w = pair('sloop', 'fluyt');
-    w.playerId = 2;
-    w.boardingManual = true;
+    addCaptain(w, 2, 'YOU', true);
     w.bots = w.bots.filter((b) => b.shipId !== 2);
     startBoarding(w, w.ships[0]!, w.ships[1]!);
     applyCommand(w, { type: 'boardParley', shipId: 1, share: 0.5 });
@@ -179,8 +178,7 @@ describe('M4e-2 waves in the world', () => {
   });
   it('only maxParleys offers; the side that did not make the offer answers it (M4e-4: the defender may offer too)', () => {
     const w = pair('sloop', 'fluyt');
-    w.playerId = 2;
-    w.boardingManual = true;
+    addCaptain(w, 2, 'YOU', true);
     startBoarding(w, w.ships[0]!, w.ships[1]!);
     applyCommand(w, { type: 'boardParley', shipId: 9, share: 0.5 }); // not in this boarding
     expect(w.boardings?.[0]?.parley).toBeUndefined();
@@ -225,11 +223,9 @@ describe('M4e-2 waves in the world', () => {
 });
 
 describe('M4e-3 the attacker screen rules', () => {
-  it('boardingAutoDefence: the player as defender stays AUTO (the wave comes by itself) while his attack waits for a plan', () => {
+  it('a captain without manual boarding defends AUTO (the wave comes by itself)', () => {
     const w = pair('brigantine', 'sloop');
-    w.playerId = 2;
-    w.boardingManual = true;
-    w.boardingAutoDefence = true;
+    addCaptain(w, 2, 'YOU', false);
     w.bots = w.bots.filter((b) => b.shipId !== 2);
     startBoarding(w, w.ships[0]!, w.ships[1]!);
     run(w, WAVE.waveSeconds + 1);
@@ -238,8 +234,7 @@ describe('M4e-3 the attacker screen rules', () => {
   it('LEAVE: only the attacker; the ropes come back, a cooldown, a withdrew event', () => {
     const w = pair('sloop', 'brigantine');
     const sloop = w.ships[0]!;
-    w.playerId = 1;
-    w.boardingManual = true;
+    addCaptain(w, 1, 'YOU', true);
     startBoarding(w, sloop, w.ships[1]!);
     applyCommand(w, { type: 'boardLeave', shipId: 2 });
     expect(w.boardings?.length).toBe(1);
@@ -255,8 +250,7 @@ describe('M4e-3 audit: events of the player commands', () => {
   it('the events a player command makes (grapple, leave) come out of the simulation', async () => {
     const { Simulation } = await import('./simulation');
     const w = pair('sloop', 'brigantine');
-    w.playerId = 1;
-    w.boardingManual = true;
+    addCaptain(w, 1, 'YOU', true);
     w.bots = w.bots.filter((b) => b.shipId !== 1);
     const sim = new Simulation(w);
     sim.queueCommand({ type: 'board', shipId: 1, targetId: 2 });
@@ -271,8 +265,7 @@ describe('M4e-3 audit: events of the player commands', () => {
 describe('M4e-4 the defender: offers, answers, striking', () => {
   function defending(): { w: ReturnType<typeof pair>; att: ShipState; me: ShipState } {
     const w = pair('brigantine', 'sloop');
-    w.playerId = 2;
-    w.boardingManual = true;
+    addCaptain(w, 2, 'YOU', true);
     w.bots = w.bots.filter((b) => b.shipId !== 2);
     const att = w.ships[0]!;
     const me = w.ships[1]!;
@@ -334,8 +327,7 @@ describe('M4g-5 a ransom asked in the step of the player plan', () => {
     let asked = 0;
     for (let seed = 1; seed <= 200 && asked < 3; seed++) {
       const w = pair('sloop', 'sloop', seed);
-      w.boardingManual = true;
-      applyCommand(w, { type: 'setPlayer', shipId: 2 });
+      applyCommand(w, { type: 'addCaptain', shipId: 2, name: 'YOU', manualBoarding: true });
       startBoarding(w, w.ships[0]!, w.ships[1]!);
       const b = w.boardings![0]!;
       b.round = 1;

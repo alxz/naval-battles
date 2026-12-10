@@ -7,6 +7,7 @@ import { SHIP_CLASSES } from './data';
 import { prizeOptions, prizeValue, stepPrizes } from './prize';
 import { Simulation } from './simulation';
 import type { ShipState, World } from './types';
+import { prizeWindowOf } from './captains';
 
 const Y = 3500;
 
@@ -23,7 +24,7 @@ function playerWorld(target = 'fluyt'): World {
   w.ships[0]!.nation = 'pirates';
   w.ships[1]!.nation = 'spain';
   w.bots.push(newBot(2, 1, w));
-  applyCommand(w, { type: 'setPlayer', shipId: 1 });
+  applyCommand(w, { type: 'addCaptain', shipId: 1, name: 'YOU', manualBoarding: false });
   return w;
 }
 
@@ -33,7 +34,7 @@ describe('M4-4 the player captures', () => {
     w.ships[1]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
     expect(canBoard(w, w.ships[0]!, w.ships[1]!)).toBe(true);
     applyCommand(w, { type: 'board', shipId: 1, targetId: 2 });
-    expect(w.prizeWindow).toEqual({ captorId: 1, prizeId: 2 });
+    expect(prizeWindowOf(w, 1)).toEqual({ prizeId: 2 });
     expect(w.events.some((e) => e.type === 'prizeAsk')).toBe(true);
     expect(w.events.some((e) => e.type === 'prizeChoice')).toBe(false);
     expect(w.ships[1]!.struck).toBeDefined();
@@ -45,7 +46,7 @@ describe('M4-4 the player captures', () => {
     w.ships[1]!.team = 0;
     w.ships[0]!.struck = { byShipId: 2, seconds: 0, aloneSeconds: 0 };
     applyCommand(w, { type: 'board', shipId: 2, targetId: 1 });
-    expect(w.prizeWindow).toBeUndefined();
+    expect(prizeWindowOf(w, 1)).toBeUndefined();
   });
   it('the choices: take / prize / sink / release; the prize needs men to spare', () => {
     const w = playerWorld();
@@ -62,7 +63,7 @@ describe('M4-4 the player captures', () => {
     applyCommand(w, { type: 'prizeDecision', shipId: 1, prizeId: 2, choice: 'sink' });
     expect(w.ships[1]!.sunk).toBe(true);
     expect(w.events.some((e) => e.type === 'sunk' && e.shipId === 2 && e.byShipId === 1)).toBe(true);
-    expect(w.prizeWindow).toBeUndefined();
+    expect(prizeWindowOf(w, 1)).toBeUndefined();
   });
   it('prize: a prize crew goes over, the prize sails to port under your flag', () => {
     const w = playerWorld();
@@ -73,7 +74,7 @@ describe('M4-4 the player captures', () => {
     expect(w.ships[1]!.team).toBe(0);
     expect(w.bots.find((b) => b.shipId === 2)?.mode).toBe('port');
     expect(w.ships[0]!.crew ?? 0).toBeLessThan(before);
-    expect(w.prizeWindow).toBeUndefined();
+    expect(prizeWindowOf(w, 1)).toBeUndefined();
   });
   it('release: the ship sails on, nothing gained', () => {
     const w = playerWorld();
@@ -114,7 +115,7 @@ describe('M4-4 the player captures', () => {
     expect(old.abandoned).toBe(true);
     expect(old.crew).toBe(0);
     expect(w.bots.some((b) => b.shipId === 2)).toBe(false);
-    expect(w.prizeWindow).toBeUndefined();
+    expect(prizeWindowOf(w, 1)).toBeUndefined();
     expect(w.events.some((e) => e.type === 'prizeChoice' && e.choice === 'take')).toBe(true);
   });
   it('the window closes by itself when the prize goes down', () => {
@@ -122,14 +123,14 @@ describe('M4-4 the player captures', () => {
     capture(w, w.ships[0]!, w.ships[1]!, 0, 0, 0);
     w.ships[1]!.sunk = true;
     stepPrizes(w, 1 / 30);
-    expect(w.prizeWindow).toBeUndefined();
+    expect(prizeWindowOf(w, 1)).toBeUndefined();
   });
   it('a fight the player wins by boarding also ends in the window', () => {
     const w = playerWorld('sloop');
     w.ships[1]!.crew = 2;
     applyCommand(w, { type: 'board', shipId: 1, targetId: 2 });
-    for (let i = 0; i < 30 * 14 && !w.prizeWindow && w.boardings; i++) stepBoarding(w, 1 / 30);
-    if (w.ships[1]!.crew === 0 || w.events.some((e) => e.type === 'captured')) expect(w.prizeWindow?.prizeId).toBe(2);
+    for (let i = 0; i < 30 * 14 && !prizeWindowOf(w, 1) && w.boardings; i++) stepBoarding(w, 1 / 30);
+    if (w.ships[1]!.crew === 0 || w.events.some((e) => e.type === 'captured')) expect(prizeWindowOf(w, 1)?.prizeId).toBe(2);
   });
   it('through the simulation: board a struck ship, take it, sail on for a minute without trouble', () => {
     const w = playerWorld('caravel');
@@ -137,11 +138,11 @@ describe('M4-4 the player captures', () => {
     const sim = new Simulation(w);
     sim.queueCommand({ type: 'board', shipId: 1, targetId: 2 });
     sim.update(0.1);
-    expect(sim.world.prizeWindow?.prizeId).toBe(2);
+    expect(prizeWindowOf(sim.world, 1)?.prizeId).toBe(2);
     sim.takeEvents();
     sim.queueCommand({ type: 'prizeDecision', shipId: 1, prizeId: 2, choice: 'take' });
     sim.update(1 / 30);
-    expect(sim.world.prizeWindow).toBeUndefined();
+    expect(prizeWindowOf(sim.world, 1)).toBeUndefined();
     sim.world.ships[0]!.headingRad = Math.PI; // downwind (the wind blows from the east)
     sim.queueCommand({ type: 'setSails', shipId: 1, value: 1 });
     for (let i = 0; i < 60; i++) sim.update(1);
