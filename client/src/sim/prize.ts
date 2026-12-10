@@ -18,6 +18,7 @@ import { normalizeAngle } from './angles';
  */
 import { crewCap, PRIZE, SHIP_CLASSES } from './data';
 import { wholeCrew } from './condition';
+import { startReborn } from './truce';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { nearestPort, PORTS } from './port';
@@ -197,7 +198,7 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
  * M4-4b: a sold prize starts a new life under its new owner: the flag of the port's nation, a refitted hull, a full crew, an empty
  * hold, a trader's life again (your test 3 Dec: the sold ship sailed on with your black flag and 31% crew).
  */
-export function renewSold(world: World, ship: ShipState, port: number): void {
+export function renewSold(world: World, ship: ShipState, port: number, captorId = -1): void {
   const params = SHIP_CLASSES[ship.shipClass];
   const owner = PORTS[port]?.owner;
   ship.team = 1;
@@ -209,6 +210,7 @@ export function renewSold(world: World, ship: ShipState, port: number): void {
   }
   ship.reloadPort = 0;
   ship.reloadStarboard = 0;
+  if (captorId >= 0) startReborn(world, ship.id, captorId, port); // UI 4: she and her old captor leave each other alone for a while
   const bot = world.bots.find((b) => b.shipId === ship.id);
   if (bot) {
     bot.mode = 'trade';
@@ -308,7 +310,7 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
       world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}) });
       delete ship.prizeOf;
-      if (!world.arena) renewSold(world, ship, soldIn); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
+      if (!world.arena) renewSold(world, ship, soldIn, prize.captorId); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {
       world.events.push({ type: 'prizeLost', shipId: ship.id, byShipId: prize.captorId, reason: 'time' });
       delete ship.prizeOf;

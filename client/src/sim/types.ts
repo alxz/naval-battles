@@ -351,6 +351,8 @@ export interface World {
   /** M3 step 6 (D44): pairs of ships that just collided: no new damage between them before `untilTick`. Absent = none. */
   contacts?: { a: number; b: number; untilTick: number; avoidUntilTick?: number }[];
   /** M4f-2: pairs that just ended a boarding without a capture: no hits between them before `untilTick` (sim/truce.ts). */
+  reborn?: { shipId: number; captorId: number; port: number; untilTick: number; deeds: number }[]; // UI 4: re-born (sold) ships and the captor they must not meet
+  deeds?: Record<number, number>; // UI 4: how many ships each ship has captured or sunk
   truces?: { a: number; b: number; untilTick: number }[];
   /** M4b (D41): what every ship has seen of the others (sim/perception.ts). Made at the first update if absent. */
   sight?: ShipSight[];
@@ -1050,6 +1052,8 @@ export interface WaveParams {
   parleyChance: number; // a bot attacker asks for a ransom at the start of a later wave with this chance ...
   parleyMinWave: number;
   ransomCooldownSeconds: number;
+  rebornSeconds: number; // UI 4: a sold prize and its old captor may not hit or board each other for this long (or until she is far from the port, or the captor did another deed)
+  rebornPortFactor: number; // ... or until she is this many safe-zone radii from the port she was sold at
   truceSeconds: number; // M4f-2: after a boarding that ends without a capture the two ships may not hit each other this long
   stock: Record<string, { ropes: number; items: number }>;
 }

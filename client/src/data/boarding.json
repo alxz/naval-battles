@@ -147,6 +147,8 @@
     "parleyMinWave": 2,
     "ransomCooldownSeconds": 180,
     "truceSeconds": 30,
+    "rebornSeconds": 300,
+    "rebornPortFactor": 2,
     "stock": {
       "sloop": {
         "ropes": 12,

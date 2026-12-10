@@ -54,5 +54,6 @@
   },
   "cameraLeadHulls": 1.0,
   "chaserMarkerArcDeg": 50,
-  "chaserMarkerRangeM": 650
+  "chaserMarkerRangeM": 650,
+  "sideMarkerRangeM": 800
 }

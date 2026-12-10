@@ -220,6 +220,7 @@ export class SeaScene extends Phaser.Scene {
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
   private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
+  private aimShowUntil = 0; // UI 4: until when the side aim crosses show after a double tap on the sea (scene clock, ms)
   private contactUntil = 0; // M4d-7: until when the fire buttons show (scene clock, ms)
   private knownIds = new Map<number, boolean>(); // M4d-6: which ships the player's ship sees (this frame)
   private backspaceKey?: Phaser.Input.Keyboard.Key;
@@ -755,7 +756,8 @@ export class SeaScene extends Phaser.Scene {
     const nationOf = (i: number): Nation => (flagSeen(this.sim.world, watcherId, ships[i]!, seeAll) as Nation | undefined) ?? nationFor(this.arenaSeed, ships[i]!.id);
     // M4b step 5a: the flag from the flag level, the bars by the same rule as the bots' lists (knownShips: rough hull
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
-    const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown || this.saleHidden[i] ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : nationOf(i)) : null); // M4-1: a struck ship shows the white flag
+    const renegadeFlag = (nation: Nation, id: number): FlagKey => (nation === 'pirates' && renegades.has(id) ? 'renegade' : nation); // UI 4: a true renegade carries the inverted black flag
+    const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown || this.saleHidden[i] ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : renegadeFlag(nationOf(i), ships[i]!.id)) : null); // M4-1: a struck ship shows the white flag
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
     this.xmas.enabled = v.christmas && isChristmasNow();
@@ -875,7 +877,7 @@ export class SeaScene extends Phaser.Scene {
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
       const shown = (['bow', 'stern'] as const).filter((side) => foeInChaserArc(myShip, hostile, side, viewJson.chaserMarkerArcDeg, viewJson.chaserMarkerRangeM));
-      this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds, 0, shown);
+      this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds, 0, shown, this.time.now < this.aimShowUntil || hostile.some((sh) => !sh.sunk && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= viewJson.sideMarkerRangeM));
     }
 
     // 4. The camera (M3 step 8, replaces the camera circle of D43): your ship (or the watched bot) stays in the
@@ -1239,8 +1241,8 @@ export class SeaScene extends Phaser.Scene {
     const foe = this.ship(attacking ? b.defenderId : b.attackerId);
     if (!me || !foe) return;
     const trader = (s: ShipState): boolean => (SHIP_CLASSES[s.shipClass]?.trader ?? false) === true;
-    const tint = (s: ShipState): number => sailTint(this.arenaSeed, s.id, trader(s), false);
-    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: me.nation ?? 'pirates', d: shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
+    const tint = (s: ShipState): number => sailTint(this.arenaSeed, s.id, trader(s), this.sim.world.bots.some((b) => b.renegade && b.shipId === s.id));
+    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: me.nation ?? 'pirates', d: this.sim.world.bots.some((b) => b.renegade && b.shipId === foe.id) && (foe.nation === 'pirates') ? 'renegade' : shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
   }
 
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */
@@ -1466,6 +1468,7 @@ export class SeaScene extends Phaser.Scene {
       aimY = target.y;
       aimM = Math.min(distance * AIM_OVERSHOOT, reach(GUNS.maxElevationDeg)); // a little far: more accurate (your tip 4 Dec)
     } else {
+      this.aimShowUntil = this.time.now + SEA_TAP_SHOW_SECONDS * 1000; // UI 4: the side crosses show for a while
       // Audit 5 Dec (your rule): on a touch screen a double tap on the open sea first shows the fire buttons for 10 s;
       // while they show, the next one fires the side toward the tap, aimed at that distance (at most the longest shot).
       if (!this.touch) return;

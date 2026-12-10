@@ -9,7 +9,7 @@
   "catchUpSails": 1,
   "speedMargin": 1.08,
   "stayM": 450,
-  "waitS": 180,
+  "waitS": 360,
   "cooldownS": 240,
   "meetM": 800,
   "groupM": 700,

@@ -30,7 +30,7 @@ export class LandingMarkers {
     this.ghosts.push({ x, y, age: 0, life: seconds });
   }
 
-  update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern']): void {
+  update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern'], broadsidesShown = true): void {
     const g = this.g;
     g.clear();
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -58,6 +58,7 @@ export class LandingMarkers {
       g.lineStyle(2, ready ? 0xffe066 : 0x9aa5ad, ready ? 0.9 : 0.5);
       g.strokePoints([new Phaser.Math.Vector2(x, y - r), new Phaser.Math.Vector2(x + r, y), new Phaser.Math.Vector2(x, y + r), new Phaser.Math.Vector2(x - r, y)], true);
     }
+    if (!broadsidesShown) return; // UI 4: the side crosses show only near a foe or after a double tap on the sea
     for (const side of ['port', 'starboard'] as Side[]) {
       const p = predictLanding(ship, params, side, STEP_SECONDS);
       const ready = reloadLeft(ship, side) <= 0;

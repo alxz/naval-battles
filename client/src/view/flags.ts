@@ -26,7 +26,7 @@ export const FLAG_COLOURS: Readonly<Record<string, number>> = {
  * At this size every flag is one bold shape that reads at a glance.
  */
 /** M4-1: a flag picture: a nation's, or the plain white flag of a ship that has struck its colours. */
-export type FlagKey = Nation | 'struck';
+export type FlagKey = Nation | 'struck' | 'renegade';
 
 export const FLAGS: Readonly<Record<FlagKey, readonly string[]>> = {
   // M4-1 (D92): struck: a plain white flag with a grey fold (France's white flag carries a gold lily).
@@ -41,8 +41,10 @@ export const FLAGS: Readonly<Record<FlagKey, readonly string[]>> = {
   // The Netherlands: the Prince's flag, orange, white and blue.
   netherlands: ['OOOOOOOOOOOO', 'OOOOOOOOOOOO', 'OOOOOOOOOOOO', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW', 'BBBBBBBBBBBB', 'BBBBBBBBBBBB', 'BBBBBBBBBBBB'],
   // Pirates: black, a white skull over crossed bones.
+  // UI 4 (your test 10 Dec): the renegade's flag, a pirate flag turned inside out: black frame, white field, a black skull over crossed bones. A pirate under the ordinary black flag is no renegade.
+  renegade: ['KKKKKKKKKKKK', 'KWWWKKKKWWWK', 'KWWKWKKWKWWK', 'KWWKKKKKKWWK', 'KWWWKWWKWWWK', 'KWKKWWWWKKWK', 'KWWWKKKKWWWK', 'KKKKKKKKKKKK'],
   pirates: ['KKKKKKKKKKKK', 'KKKKWWWWKKKK', 'KKKWKWWKWKKK', 'KKKWWWWWWKKK', 'KKKKWKKWKKKK', 'KKWWKKKKWWKK', 'KKKKWWWWKKKK', 'KKWWKKKKWWKK'],
 };
 
 /** Every flag picture (the textures made once in ShipBars). */
-export const FLAG_KEYS: readonly FlagKey[] = [...NATIONS_LIST, 'struck'];
+export const FLAG_KEYS: readonly FlagKey[] = [...NATIONS_LIST, 'struck', 'renegade'];

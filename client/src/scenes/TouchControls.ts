@@ -43,7 +43,7 @@ export class TouchControls {
   private topDy = -999; // M4d-2: the top buttons slide with the panel (view/topPanel.ts); hidden at first
   private topVisible = false;
   private shipButtonsOn = true;
-  private ammoButton: Button | null = null;
+  private readonly ammoButton: Button | null = null; // UI 4: no button any more (setAmmoText does nothing)
   private fireShown = false; // M4d-7: the fire buttons are only on the screen in contact with an enemy
   private hasStern = false;
   private fireKey = '';
@@ -70,9 +70,7 @@ export class TouchControls {
     fire('fireStern', 'S', 'stern'); // M4-6: the stern chasers, left of B
     fire('fireStarboard', 'R', 'starboard');
     // (The sails and the gun elevation are strips now: scenes/Strips.ts.)
-    // M4d-8 (A1, your yes 5 Dec): a button of its own for the kind of shot, always on the screen (the fire buttons come only in a fight).
-    // It shows the loaded kind ("CHN 5"); a tap opens the shot menu next to it.
-    this.ammoButton = this.add(scene, 'ammo', '', undefined, () => onShotMenu(touchButtonRects(this.lastSize.w, this.lastSize.h).ammo), true);
+    // UI 4: the separate shot-kind button is gone: a long press on a fire button opens the shot menu (the kind shows in the guns panel).
     // M4e-5c (your wish 6 Dec): the spyglass ("zoom" in the layout) is binoculars at the right edge above the gun strip,
     // always on the screen, with no frame (a tap: look far for a while).
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', undefined, onZoom, true);
