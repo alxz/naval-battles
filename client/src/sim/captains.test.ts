@@ -66,17 +66,17 @@ describe('MP-1 the list of captains', () => {
     w.ships[3]!.struck = { byShipId: 2, seconds: 0, aloneSeconds: 0 };
     applyCommand(w, { type: 'board', shipId: 1, targetId: 3 });
     applyCommand(w, { type: 'board', shipId: 2, targetId: 4 });
-    expect(prizeWindowOf(w, 1)).toEqual({ prizeId: 3 });
-    expect(prizeWindowOf(w, 2)).toEqual({ prizeId: 4 });
+    expect(prizeWindowOf(w, 1)?.prizeId).toBe(3);
+    expect(prizeWindowOf(w, 2)?.prizeId).toBe(4);
     // captain 1 tries to sink captain 2's prize: nothing happens
     applyCommand(w, { type: 'prizeDecision', shipId: 1, prizeId: 4, choice: 'sink' });
     expect(w.ships[3]!.sunk).toBe(false);
-    expect(prizeWindowOf(w, 2)).toEqual({ prizeId: 4 });
+    expect(prizeWindowOf(w, 2)?.prizeId).toBe(4);
     // each decides about his own: the other window stays open until its captain answers
     applyCommand(w, { type: 'prizeDecision', shipId: 1, prizeId: 3, choice: 'sink' });
     expect(w.ships[2]!.sunk).toBe(true);
     expect(prizeWindowOf(w, 1)).toBeUndefined();
-    expect(prizeWindowOf(w, 2)).toEqual({ prizeId: 4 });
+    expect(prizeWindowOf(w, 2)?.prizeId).toBe(4);
     applyCommand(w, { type: 'prizeDecision', shipId: 2, prizeId: 4, choice: 'prize' });
     expect(w.ships[3]!.prizeOf?.captorId).toBe(2);
     expect(prizeWindowOf(w, 2)).toBeUndefined();

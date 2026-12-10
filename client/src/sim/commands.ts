@@ -30,6 +30,11 @@ export function applyCommand(world: World, command: Command): void {
     addCaptain(world, command.shipId, command.name, command.manualBoarding);
     return;
   }
+  if (command.type === 'setNet') {
+    if (command.on) world.net = true;
+    else delete world.net;
+    return;
+  }
   if (command.type === 'removeCaptain') {
     removeCaptain(world, command.shipId);
     return;

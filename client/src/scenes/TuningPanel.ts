@@ -34,6 +34,7 @@ export interface TuningValues {
   shipSpeeds: boolean; // M4-6: the speed of every ship in view beside its name (Y on a computer; off by default)
   christmas: boolean; // 3l: the Christmas skin (snow, baubles, garland, wreaths); it only shows from 1 Dec to 7 Jan
   huntPlayer: boolean; // TEST (M4b 5b-2): warships and pirates are told where you are every 20 s
+  lanRules: boolean; // TEST (MP-2): LAN rules in Solo: the sea never stops, windows close by timers, x1 only, a new sloop 30 s after a loss
   hidePirates: boolean; // TEST (M4b 5b-2b3): every bot pirate sails under a false flag (shown beyond 300 m)
   enemyCount: number; // how many bots fight you (1-10; 0 = random 6-8); used when a battle starts
   botClasses: string; // M3 step 7d: the classes of the next battle's bots: 'mix' or one class for all
@@ -68,6 +69,8 @@ export interface TuningCallbacks {
   /** TEST: bots are told where you are (M4b step 5b-2). */
   onHuntPlayer: (on: boolean) => void;
   onHidePirates: (on: boolean) => void;
+  /** TEST (MP-2): LAN rules on / off. */
+  onLanRules: (on: boolean) => void;
   /** The circle radius changed: start a new circle from where the target is now. */
   onTargetCircle: () => void;
   /** The target behaviour changed (moored / circle / bot). */
@@ -172,6 +175,7 @@ export class TuningPanel {
     // Solo test aids (M4b step 5b-2): off by default, the battle log marks it.
     const solo = this.gui.addFolder('Solo (test)');
     solo.add(v, 'huntPlayer').name('bots hunt me').onChange((on: boolean) => callbacks.onHuntPlayer(on));
+    solo.add(v, 'lanRules').name('LAN rules (MP test)').onChange((on: boolean) => callbacks.onLanRules(on));
     solo.add(v, 'hidePirates').name('pirates hide (false flag)').onChange((on: boolean) => callbacks.onHidePirates(on));
     solo.close();
 

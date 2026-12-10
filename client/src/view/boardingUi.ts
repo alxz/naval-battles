@@ -6,8 +6,8 @@ import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
 import { hullGap } from '../sim/collide';
 import { crewOf, wholeCrew } from '../sim/condition';
 import { PORTS } from '../sim/port';
-import { oldShipPlan, prizeCrewFor, prizeOptions, prizeValue } from '../sim/prize';
-import { prizeWindowOf } from '../sim/captains';
+import { oldShipPlan, prizeCrewFor, prizeOptions, prizeSecondsLeft, prizeValue } from '../sim/prize';
+import { captainOf, prizeWindowOf } from '../sim/captains';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
 
 /** M4e-3: BOARD warns "FEW MEN!" below this x the repel line (boarding.repelShare of the full crew). */
@@ -143,7 +143,8 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
   });
   const bits = plunder ? [`+${plunder.gold} GOLD`, plunder.cargoT > 0 ? `${plunder.cargoT} T CARGO` : '', plunder.joined > 0 ? `${plunder.joined} MEN JOIN` : ''].filter((x) => x !== '') : [];
   const loser = prize.prizeOf?.nation ?? prize.nation ?? 'pirates';
-  return { winner: me.nation ?? 'pirates', loser, title: `${name} TAKEN!`, info: `${bits.join(', ')}${bits.length ? '  ' : ''}GOLD ABOARD ${me.gold ?? 0}`, choices };
+  const left = prizeSecondsLeft(world, captainOf(world, captainId)); // MP-2: LAN rules: the window closes by itself
+  return { winner: me.nation ?? 'pirates', loser, title: left === undefined ? `${name} TAKEN!` : `${name} TAKEN! AUTO IN ${left} S`, info: `${bits.join(', ')}${bits.length ? '  ' : ''}GOLD ABOARD ${me.gold ?? 0}`, choices };
 }
 
 /** A key '1'..'4' pressed in the window: the choice it stands for (null when that one is not possible). */

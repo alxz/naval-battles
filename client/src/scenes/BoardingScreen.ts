@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import artJson from '../data/shipArt.json';
 import { boardStock, boardingOf } from '../sim/boarding';
 import { crewOf } from '../sim/condition';
-import { WAVE } from '../sim/data';
+import { NET, WAVE } from '../sim/data';
 import type { AttackPlan, Boarding, DefencePlan, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
 import { boardingLayout, inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { BoardingLayout, Rect } from '../view/boardingLayout';
@@ -174,6 +174,7 @@ export class BoardingScreen {
   private auto = false;
   private autoClock = 0;
   private logLines: string[] = [];
+  private netLeft = -1; // MP-2 (LAN rules): whole seconds until the host decides for us (-1: not waiting / Solo)
   private logOpen = false;
   private toastText = '';
   private toastLeft = 0;
@@ -381,6 +382,29 @@ export class BoardingScreen {
         if (b) this.readWorld(world);
         this.dirty = true;
       }
+    }
+    // MP-2 (LAN rules): the sea does not wait for this screen. A wave (AUTO, our plan was late), the end of the boarding or a
+    // demand refused by the timer can come while we still plan.
+    if (world.net && this.phase === 'plan' && !this.waitingStep) {
+      const ended = !b || (this.mode === 'attack' ? b.attackerId !== this.me?.id : b.defenderId !== this.me?.id);
+      if (this.demand && (!b || !b.parley)) {
+        this.demand = null;
+        this.logLines.push('TIME UP: REFUSED');
+        this.dirty = true;
+      }
+      if (this.pendingReport !== null && b && !ended) {
+        this.logLines.push('TIME UP: AUTO WAVE');
+        this.startWave(b);
+        this.dirty = true;
+      } else if (ended || this.pendingEnd) {
+        this.finish(this.pendingEnd ?? { title: 'THE FIGHT IS OVER', line: '', good: false });
+        this.dirty = true;
+      }
+    }
+    const left = world.net && b?.waiting ? Math.max(0, Math.ceil((b.waiting === 'parley' ? NET.parleyAnswerSeconds : NET.boardPlanSeconds) - (b.waitSeconds ?? 0))) : -1;
+    if (left !== this.netLeft) {
+      this.netLeft = left;
+      this.dirty = true;
     }
     // M4g-5: a ransom asked of you is always shown, whatever the screen was doing when it came.
     if (this.mode === 'defence' && this.phase === 'plan' && !this.waitingStep && !this.demand && b?.parley?.from === 'attacker') {
@@ -1500,7 +1524,8 @@ export class BoardingScreen {
     const word = this.mode === 'attack' ? 'BOARDING' : 'BOARDED!';
     // M4c-5b: a phone: 16 px for the title, the names and the men; the title is just WAVE n/4 (the header is red when boarded).
     const titleText = big ? `${word} - WAVE ${wave}/${WAVE.maxWaves}` : `WAVE ${wave}/${WAVE.maxWaves}`;
-    const title = this.text(titleKind, this.phase === 'end' ? word : titleText, h.x + h.w / 2, h.y + 3, blink ? '#ff6a4a' : '#ffe066', 0.5, h.w - 12);
+    const timed = this.netLeft >= 0 && this.phase === 'plan' ? `${titleText}  ${this.netLeft} S` : titleText; // MP-2: the LAN timer
+    const title = this.text(titleKind, this.phase === 'end' ? word : timed, h.x + h.w / 2, h.y + 3, blink ? '#ff6a4a' : '#ffe066', 0.5, h.w - 12);
     const lineY = h.y + (big ? 33 : 21);
     const small: TextKind = big ? 'main' : 'big';
     const short: Record<string, string> = { SLOOP: 'SLOOP', FLUYT: 'FLUYT', CARAVEL: 'CARAV', BRIGANTINE: 'BRIG', FRIGATE: 'FRIG' };

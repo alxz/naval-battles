@@ -131,6 +131,7 @@ export type SimEvent =
   | { type: 'ransom'; shipId: number; targetId: number; gold: number; waves: number }
   | { type: 'yielded'; shipId: number; byShipId: number; waves: number } // M4e-4: the defender struck in a boarding (then 'captured')
   | { type: 'parleyRefused'; shipId: number; targetId: number; share: number; from: 'attacker' | 'defender' } // M4e-4: a ransom offer or demand was refused
+  | { type: 'netTimeout'; shipId: number; otherId: number; what: 'plan' | 'answer' | 'prize' } // MP-2: a captain did not answer in time; the default was taken
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
   | { type: 'oldShipSent'; shipId: number; byShipId: number; shipClass: string; men: number; gold: number } // M4e-5b: your old ship sails to port as your prize (sold there for `gold`)
@@ -329,8 +330,16 @@ export interface Captain {
   name: string;
   /** His side of a boarding (attack or defence) waits for his own plan (the boarding screen); false = AUTO. */
   manualBoarding: boolean;
-  /** M4-4: he took a ship and has not decided yet: the prize waits struck (take / prize / sink / release). */
-  prizeWindow?: { prizeId: number };
+  /** M4-4: he took a ship and has not decided yet: the prize waits struck (take / prize / sink / release). MP-2: `openedTick` for the LAN timer. */
+  prizeWindow?: { prizeId: number; openedTick?: number };
+}
+
+/** MP-2 (D107): the timers of a LAN game (data/net.json): the world never waits longer than this for one person. */
+export interface NetParams {
+  prizeWindowSeconds: number; // the plunder window: then the bot rule decides (prizeChoiceFor)
+  boardPlanSeconds: number; // a wave plan: then this wave is AUTO
+  parleyAnswerSeconds: number; // an answer to a ransom offer or demand: then REFUSE
+  respawnSeconds: number; // a sunk captain gets a new sloop after this (the screen asks for it)
 }
 
 export interface World {
@@ -352,6 +361,8 @@ export interface World {
    * own plunder window (sim/captains.ts). Absent = no person (arena, bot tests).
    */
   captains?: Captain[];
+  /** MP-2 (D107): LAN rules: the world never stops for one person; windows close by timers (data/net.json). Absent = Solo. */
+  net?: boolean;
   /** M4-5 (D84): boats with the survivors of sunk ships; a ship that touches one takes the men aboard. */
   lifeboats?: Lifeboat[];
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
@@ -714,6 +725,7 @@ export type Command =
   | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
   | { type: 'addCaptain'; shipId: number; name: string; manualBoarding: boolean } // MP-1: a living person steers this ship (his captures ask for a decision)
   | { type: 'removeCaptain'; shipId: number } // MP-1: the person left; the ship is nobody's
+  | { type: 'setNet'; on: boolean } // MP-2: LAN rules on / off (the host sets them; Solo can test them)
   | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
   | { type: 'boardPlan'; shipId: number; plan: AttackPlan | DefencePlan } // M4e-2 (D102): the plan of the next wave (the attacker's or the defender's by the ship)
   | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)
@@ -897,6 +909,7 @@ export interface Boarding {
   styleA?: WaveStyle; // the styles of the last wave (a bot counters them)
   styleD?: WaveStyle;
   waiting?: 'attacker' | 'defender' | 'parley'; // the screen waits for this side (a manual player)
+  waitSeconds?: number; // MP-2: how long the boarding has waited for a person (LAN timers)
   parley?: Parley;
   parleys: number;
   parleyAskedWave?: number; // the wave a bot already thought about a ransom in

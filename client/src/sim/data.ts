@@ -1,6 +1,7 @@
 import ammoJson from '../data/ammo.json';
 import boardingJson from '../data/boarding.json';
 import friendsJson from '../data/friends.json';
+import netJson from '../data/net.json';
 import botsJson from '../data/bots.json';
 import damageJson from '../data/damage.json';
 import gunsJson from '../data/guns.json';
@@ -15,7 +16,7 @@ import upwindJson from '../data/upwind.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
+import type { NetParams, AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -146,3 +147,5 @@ export interface FriendParams {
   minHullShare: number; // a friend with less hull than this stays out
 }
 export const FRIENDS: FriendParams = friendsJson;
+/** MP-2 (D107): the timers of a LAN game. */
+export const NET: NetParams = netJson;

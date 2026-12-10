@@ -34,7 +34,7 @@ describe('M4-4 the player captures', () => {
     w.ships[1]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
     expect(canBoard(w, w.ships[0]!, w.ships[1]!)).toBe(true);
     applyCommand(w, { type: 'board', shipId: 1, targetId: 2 });
-    expect(prizeWindowOf(w, 1)).toEqual({ prizeId: 2 });
+    expect(prizeWindowOf(w, 1)?.prizeId).toBe(2);
     expect(w.events.some((e) => e.type === 'prizeAsk')).toBe(true);
     expect(w.events.some((e) => e.type === 'prizeChoice')).toBe(false);
     expect(w.ships[1]!.struck).toBeDefined();

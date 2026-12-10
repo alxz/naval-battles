@@ -13,7 +13,7 @@
  *
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
-import { BOARDING, crewCap, SHIP_CLASSES, WAVE } from './data';
+import { BOARDING, crewCap, NET, SHIP_CLASSES, WAVE } from './data';
 import { captainOf } from './captains';
 import { hullGap } from './collide';
 import { crewOf, wholeCrew } from './condition';
@@ -142,7 +142,7 @@ export function capture(world: World, winner: ShipState, beaten: ShipState, roun
     // M4-4: the captain decides (window: take / prize / sink / release). Until then the prize lies still under a white flag.
     // MP-1: each living captain has his own window.
     beaten.struck = { byShipId: winner.id, seconds: 0, aloneSeconds: 0 };
-    captain.prizeWindow = { prizeId: beaten.id };
+    captain.prizeWindow = { prizeId: beaten.id, openedTick: world.tick };
     world.events.push({ type: 'prizeAsk', shipId: beaten.id, byShipId: winner.id });
     return;
   }
@@ -306,7 +306,7 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
   if (!b.parley) return false;
   if (b.parley.from === 'defender') {
     // M4e-4: the defender offered; the attacker answers (a player attacker by boardAnswer, a bot by its rule).
-    if (isManual(world, att.id, 'attack')) {
+    if (isManual(world, att.id, 'attack') && !answerLate(world, b, att.id, def.id)) {
       b.waiting = 'parley';
       return true;
     }
@@ -322,6 +322,14 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
     return false;
   }
   if (isManual(world, def.id, 'defence')) {
+    if (answerLate(world, b, def.id, att.id)) {
+      // MP-2: a LAN captain did not answer the demand in time: refused
+      const share = b.parley.share;
+      delete b.parley;
+      delete b.waiting;
+      world.events.push({ type: 'parleyRefused', shipId: def.id, targetId: att.id, share, from: 'attacker' });
+      return false;
+    }
     b.waiting = 'parley';
     return true;
   }
@@ -378,10 +386,20 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
     def.x = att.x + b.offsetX;
     def.y = att.y + b.offsetY;
     b.seconds += dt;
+    // MP-2: the time a person has been keeping the boarding waiting (LAN timers); any answer or wave ends the wait.
+    if (b.waiting) b.waitSeconds = (b.waitSeconds ?? 0) + dt;
+    else delete b.waitSeconds;
     if (stepParley(world, b, att, def, p)) continue;
     b.clock += dt;
-    const manualA = isManual(world, att.id, 'attack');
-    const manualD = isManual(world, def.id, 'defence');
+    // MP-2: in a LAN game a side whose plan is late fights this wave AUTO.
+    const late = planLate(world, b);
+    const manualA = isManual(world, att.id, 'attack') && !(late && !b.attPlan);
+    const manualD = isManual(world, def.id, 'defence') && !(late && !b.defPlan);
+    if (late && b.waiting && b.waiting !== 'parley') {
+      const who = b.waiting === 'attacker' ? att : def;
+      world.events.push({ type: 'netTimeout', shipId: who.id, otherId: who === att ? def.id : att.id, what: 'plan' });
+      delete b.waiting;
+    }
     const due = (manualA || manualD || b.clock >= WAVE.waveSeconds) && (!manualA || !!b.attPlan) && (!manualD || !!b.defPlan);
     if (!due) {
       if (manualA && !b.attPlan) b.waiting = 'attacker';
@@ -401,4 +419,16 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
     }
     fightWave(world, b, att, def, pa, p);
   }
+}
+
+/** MP-2: in a LAN game, has the waiting plan run out of time (data/net.json `boardPlanSeconds`)? */
+export function planLate(world: World, b: Boarding): boolean {
+  return !!world.net && b.waiting !== undefined && b.waiting !== 'parley' && (b.waitSeconds ?? 0) >= NET.boardPlanSeconds;
+}
+
+/** MP-2: in a LAN game, has the answer to a ransom run out of time? Then it counts as REFUSE (the event says so). */
+function answerLate(world: World, b: Boarding, captainId: number, otherId: number): boolean {
+  if (!world.net || b.waiting !== 'parley' || (b.waitSeconds ?? 0) < NET.parleyAnswerSeconds) return false;
+  world.events.push({ type: 'netTimeout', shipId: captainId, otherId, what: 'answer' });
+  return true;
 }

@@ -61,6 +61,15 @@ describe('M4-4 boarding screen logic', () => {
     expect(choiceForKey(poor, '2')).toBeNull();
     expect(choiceForKey(poor, '9')).toBeNull();
   });
+  it('MP-2: with the LAN rules the window title counts down to AUTO', () => {
+    const w = worldAt(25);
+    w.net = true;
+    w.ships[1]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
+    capture(w, w.ships[0]!, w.ships[1]!, 0, 0, 0);
+    expect(plunderWindow(w, null, 1)?.title).toBe('FLUYT TAKEN! AUTO IN 20 S');
+    w.tick += 30 * 5;
+    expect(plunderWindow(w, null, 1)?.title).toBe('FLUYT TAKEN! AUTO IN 15 S');
+  });
   it('no window without a waiting decision', () => {
     expect(plunderWindow(worldAt(25), null, 1)).toBeNull();
   });

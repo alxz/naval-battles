@@ -46,7 +46,7 @@ import Phaser from 'phaser';
 import viewJson from '../data/view.json';
 import { sailPedal } from '../view/sailPedal';
 import { bearingDegToHeadingRad, headingRadToBearingDeg } from '../sim/angles';
-import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES, WORLD } from '../sim/data';
+import { AMMO, DAMAGE, ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
 import { touchesLand } from '../sim/land';
 import { openWaterSpot } from '../sim/spawn';
 import { respawnSpot, seaHeading } from '../view/respawn';
@@ -171,6 +171,10 @@ const PHONE_HEIGHT_MAX = 300;
 export class SeaScene extends Phaser.Scene {
   /** MP-1 (D107): the ship this screen steers and shows as "you" (was the module constant PLAYER_ID). */
   private myId = SOLO_SHIP_ID;
+  /** MP-2: Solo with the LAN rules (URL ?net or the Tuning switch): the sea never stops, windows close by timers. */
+  private netTest = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('net');
+  /** MP-2: the world tick when your sunk ship gets a new sloop (LAN rules), or -1. */
+  private respawnTick = -1;
   private sim!: Simulation;
   private screenFit!: ScreenFit;
   private panel!: TuningPanel;
@@ -576,6 +580,7 @@ export class SeaScene extends Phaser.Scene {
         shipSpeeds: false,
         christmas: true,
         huntPlayer: false,
+        lanRules: this.netTest,
         hidePirates: false,
         enemyCount: 0,
         botClasses: 'mix',
@@ -599,6 +604,7 @@ export class SeaScene extends Phaser.Scene {
           this.battleLog?.add(this.sim.world.tick / 30, on ? 'TEST: "bots hunt me" is ON: warships and pirates are told where you are every 20 s' : 'TEST: "bots hunt me" is off');
         },
         onHidePirates: (on) => this.hidePirates(on),
+        onLanRules: (on) => this.setLanRules(on),
         onTargetCircle: () => (this.targetCircle = null),
         onTargetBehaviour: () => (this.targetCircle = null),
         onRestart: () => this.restart(),
@@ -661,9 +667,9 @@ export class SeaScene extends Phaser.Scene {
     // 1. Let the simulation catch up with real time (the arena can run faster).
     const simStart = performance.now();
     const soloSunk = !!this.ship(this.myId)?.sunk;
-    this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk);
+    this.soloRun = this.arena || this.lanOn() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk);
     // UI 2: the clock (rows of watches) shows the time speed in Solo and in the arena, on a phone and on a computer.
-    const shownSpeed = this.arena ? this.timeScale : this.soloSpeed;
+    const shownSpeed = this.arena ? this.timeScale : this.lanOn() ? 1 : this.soloSpeed;
     const heldBack = !this.arena && this.soloRun < this.soloSpeed;
     this.touch?.setSpeed(shownSpeed, heldBack);
     this.hud.setClock(true, shownSpeed, heldBack);
@@ -671,7 +677,10 @@ export class SeaScene extends Phaser.Scene {
     const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
-    const alpha = this.sim.update(oneStep ? STEP_SECONDS : this.paused || this.shipConsole.isShown() || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
+    const lan = this.lanOn();
+    if (lan) this.decisionPending = false;
+    const alpha = this.sim.update(lan ? seconds : oneStep ? STEP_SECONDS : this.paused || this.shipConsole.isShown() || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
     if (this.arena) {
       this.pickFocus();
@@ -1133,6 +1142,8 @@ export class SeaScene extends Phaser.Scene {
     const takenLine = this.capturedBy > 0 ? `Taken by the ${this.ship(this.capturedBy)?.shipClass ?? 'ship'}'s boarders` : '';
     if (this.boardScreen.isOpen()) {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
+    } else if (this.lanOn()) {
+      this.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
     } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? 'Sunk by the shore guns' : `Sunk by the pirate ${this.ship(this.sunkBy)?.shipClass ?? 'ship'}`, this.duelStats());
     else if (v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.
@@ -1411,6 +1422,46 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** Fire a broadside. A loaded battery also leaves a ghost cross where it was aimed. */
+  /** MP-2: are the LAN rules on (the world says so)? */
+  private lanOn(): boolean {
+    return !this.arena && !!this.sim.world.net;
+  }
+
+  /** MP-2 (Tuning switch): LAN rules on / off for this battle, and for the next ones. */
+  private setLanRules(on: boolean): void {
+    this.netTest = on;
+    if (this.arena) return;
+    this.sim.queueCommand({ type: 'setNet', on });
+    if (on && this.paused) this.setPaused(false);
+    this.battleLog?.add(this.sim.world.tick / 30, on ? 'TEST: LAN rules ON (the sea never stops, windows close by timers, x1 only, a new sloop after a loss)' : 'TEST: LAN rules off');
+  }
+
+  /** MP-2 (LAN rules): your ship is lost: a new sloop in a port of your side after NET.respawnSeconds, in the same sea. */
+  private lanRespawn(me: ShipState): void {
+    const world = this.sim.world;
+    if (!me.sunk) {
+      this.respawnTick = -1;
+      return;
+    }
+    if (this.respawnTick < 0) {
+      this.respawnTick = world.tick + Math.round(NET.respawnSeconds / STEP_SECONDS);
+      this.messageLog.add({ atSeconds: world.tick / 30, title: 'YOUR SHIP IS LOST', line: `A new sloop waits in port: ${NET.respawnSeconds} s`, good: false });
+      this.battleLog.add(world.tick * STEP_SECONDS, `LAN: your ship is lost; a new sloop in ${NET.respawnSeconds} s`);
+      return;
+    }
+    if (world.tick < this.respawnTick) return;
+    this.respawnTick = -1;
+    const spot = respawnSpot(this.side, this.navyNation, me, PORTS);
+    const sloop = SHIP_CLASSES['sloop'];
+    const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
+    this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
+    this.sunkBy = 0;
+    this.capturedBy = 0;
+    this.messageLog.add({ atSeconds: world.tick / 30, title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
+    this.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
+    this.rebuildShipImages();
+  }
+
   /** M4-4: the player's choice in the plunder window. The sea waits meanwhile, so one step is let through to carry the command out. */
   private decide(choice: PrizeChoice): void {
     const me = this.ship(this.myId);
@@ -1720,6 +1771,8 @@ export class SeaScene extends Phaser.Scene {
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, false, viewJson.soloSpeedScale);
     this.sim.tuning.windDrift = v.windDrift;
     this.sim.queueCommand({ type: 'setWind', fromRad: bearingDegToHeadingRad(v.windFromBearingDeg), strength: v.windStrength });
+    if (this.netTest) this.sim.queueCommand({ type: 'setNet', on: true }); // MP-2: Solo with the LAN rules (test)
+    this.respawnTick = -1;
     this.sim.queueCommand({ type: 'addCaptain', shipId: this.myId, name: 'YOU', manualBoarding: true }); // M4-4 / MP-1: your captures open your plunder window; M4e-3 / M4e-4: your side of a boarding is planned on the boarding screen
     this.lastPlunder = null;
     this.choiceNote = null;
@@ -1913,7 +1966,8 @@ export class SeaScene extends Phaser.Scene {
     }
     const { me, foes } = this.battleRows();
     if (!me) return [`time ${time}`];
-    return battleLines(time, me, foes, `hits: you ${this.myDuelHullHits}  enemy ${this.enemyHullHits}`);
+    const lines = battleLines(time, me, foes, `hits: you ${this.myDuelHullHits}  enemy ${this.enemyHullHits}`);
+    return this.lanOn() ? ['LAN RULES: THE SEA DOES NOT WAIT', ...lines] : lines; // MP-2
   }
 
   private battleRows(): { me: BattleShipRow | null; foes: BattleShipRow[] } {
@@ -2198,6 +2252,10 @@ export class SeaScene extends Phaser.Scene {
   /** Solo: x1 -> x2 -> x4 -> x1 (T, or the speed button on a touch screen). */
   private cycleSoloSpeed(): void {
     if (this.arena) return;
+    if (this.lanOn()) {
+      this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: 'LAN RULES', line: 'Time runs at x1 for everybody', good: true });
+      return;
+    }
     this.soloSpeed = nextSoloSpeed(this.soloSpeed);
     this.touch?.setSpeed(this.soloSpeed);
   }

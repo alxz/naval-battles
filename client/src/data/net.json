@@ -1,0 +1,6 @@
+{
+  "prizeWindowSeconds": 20,
+  "boardPlanSeconds": 10,
+  "parleyAnswerSeconds": 15,
+  "respawnSeconds": 30
+}
