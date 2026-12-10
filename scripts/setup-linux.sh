@@ -40,12 +40,13 @@ uv run --with numpy --with pillow tools/make_islands.py
 # 6. Check that everything works.
 (cd client && npm test && npm run build)
 
-# 7. Open the game ports in the firewall, if ufw is on (5173 = dev server, 4173 = built game, 4180 = arena logs).
+# 7. Open the game ports in the firewall, if ufw is on (5173 = dev server, 4173 = built game, 4180 = arena logs, 4200 = LAN multiplayer host).
 if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
   sudo ufw allow 5173/tcp
   sudo ufw allow 4173/tcp
   sudo ufw allow 4180/tcp # the headless arena's log page (M3 step 6)
+  sudo ufw allow 4200/tcp # the LAN multiplayer host (MP-3)
 fi
 
 echo
-echo "== Done. Start the game with:  bash scripts/run-linux.sh dev   (or: preview, test)"
+echo "== Done. Start the game with:  bash scripts/run-linux.sh dev   (or: preview, test, host, arena)"

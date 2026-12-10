@@ -4,6 +4,9 @@
 #   bash scripts/run-linux.sh preview   build, then serve the built game -> http://<server>:4173
 #   bash scripts/run-linux.sh test      unit tests and the build only
 #   bash scripts/run-linux.sh update    git pull, packages, islands, tests
+#   bash scripts/run-linux.sh host      LAN multiplayer host: build, then serve the game and the sea -> http://<server>:4200/?join&name=YOURNAME
+#                                      (options: bash scripts/run-linux.sh host --port 4200 --bots 0 --side pirate --seed 5150)
+#                                      Host log: http://<server>:4200/log  and  client/host-logs/
 #   bash scripts/run-linux.sh arena     headless bot arena, run after run; logs -> http://<server>:4180
 #                                      (more options: bash scripts/run-linux.sh arena --minutes 120 --runs 4)
 # Open the address from any computer, iPad or iPhone in the same network.
@@ -33,12 +36,18 @@ case "$mode" in
     uv run --with numpy --with pillow tools/make_islands.py
     (cd client && npm test)
     ;;
+  host)
+    (cd client && npm run build)
+    echo "== Players open http://${address:-<server>}:4200/?join&name=YOURNAME (a different name for each; Ctrl+C stops; open the port once: sudo ufw allow 4200/tcp)"
+    echo "== Host log: http://${address:-<server>}:4200/log  (also client/host-logs/)"
+    cd client && npm run host -- "${@:2}"
+    ;;
   arena)
     echo "== Arena logs at http://${address:-<server>}:4180 (Ctrl+C stops; open the port once: sudo ufw allow 4180/tcp)"
     cd client && npm run headless-arena -- "${@:2}"
     ;;
   *)
-    echo "Use: bash scripts/run-linux.sh dev | preview | test | update | arena" >&2
+    echo "Use: bash scripts/run-linux.sh dev | preview | test | update | host | arena" >&2
     exit 1
     ;;
 esac
