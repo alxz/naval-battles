@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { touchButtonRects } from '../view/hudLayout';
 import type { ButtonName, Rect } from '../view/hudLayout';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
-import { ICON_SIZE } from './icons';
+import { clockKey, ICON_SIZE } from './icons';
 import { paint, textStyle } from './text';
 
 interface Button {
@@ -28,7 +28,7 @@ const CANNON: Partial<Record<ButtonName, string>> = { firePort: 'icon-cannon-lef
 /** Alpha of the words and icons on the touch buttons. */
 const LABEL_ALPHA = 0.55;
 /** The small buttons in the top panel. */
-const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'speed', 'ship'];
+const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'ship'];
 
 export class TouchControls {
   /** True while the finger is on the button. */
@@ -83,7 +83,10 @@ export class TouchControls {
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
     this.add(scene, 'pause', 'II', undefined, onPause, true);
     // M4b step 5b-2: the time speed in Solo (T on a computer); hidden in the arena, which has its own.
-    this.add(scene, 'speed', 'x1', undefined, onSpeed, true);
+    // Squadrons 3 (your idea 9 Dec): a wristwatch icon with the multiplier on the dial, at the right edge above the binoculars.
+    const clock = this.add(scene, 'speed', clockKey(1), undefined, onSpeed, true);
+    clock.noFrame = true;
+    clock.box.setStrokeStyle().setFillStyle(0xffffff, 0);
     // M4c-5b (your iPhone test): the ship card (what is aboard) has a button of its own in the top panel.
     this.add(scene, 'ship', 'icon-ship', undefined, onShip, true);
   }
@@ -134,7 +137,7 @@ export class TouchControls {
     for (const b of this.buttons) {
       if (!TOP_BUTTONS.includes(b.name)) continue;
       const r = rects[b.name];
-      const on = visible && ((b.name !== 'speed' && b.name !== 'ship') || this.shipButtonsOn);
+      const on = visible && (b.name !== 'ship' || this.shipButtonsOn);
       b.box.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(on);
       b.label.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(on);
       if (on) b.box.setInteractive();
@@ -196,14 +199,11 @@ export class TouchControls {
     }
   }
 
-  /** The speed button shows the chosen time speed ("x2"); lit while it runs above x1. */
+  /** The clock shows the chosen time speed on its dial ("x2"); gold while it runs above x1, orange when held at x1 by a ship in view. */
   setSpeed(x: number, held = false): void {
     const b = this.buttons.find((k) => k.name === 'speed');
-    if (!b || !(b.label instanceof Phaser.GameObjects.Text)) return;
-    const text = `x${x}`;
-    if (b.label.text !== text) b.label.setText(text);
-    // yellow frame: running faster; orange: chosen, but held at x1 because a ship is in view
-    b.box.setStrokeStyle(1, x > 1 ? (held ? 0xff9a3c : 0xffe066) : 0xffffff, x > 1 ? 1 : 0.6);
+    if (!b || !(b.label instanceof Phaser.GameObjects.Image)) return;
+    b.label.setTexture(clockKey(x, x > 1 ? (held ? 'h' : 'r') : '')).setAlpha(x > 1 ? 0.95 : LABEL_ALPHA);
   }
 
   /** The spyglass button is lit (yellow frame) while you look through it. */

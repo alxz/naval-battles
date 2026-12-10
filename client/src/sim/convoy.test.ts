@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
-import { CONVOY, assignConvoys, caravanMarkOf, numberCaravans, canEscort, escortNear, escorteeOf, guardBonus, releaseEscort, releaseEscortsOf, stationPoint, stepConvoys } from './convoy';
+import { CONVOY, assignConvoys, caravanMarkOf, numberCaravans, stragglerM, canEscort, escortNear, escorteeOf, guardBonus, releaseEscort, releaseEscortsOf, stationPoint, stepConvoys } from './convoy';
 import { portsCached } from './port';
 import type { BotState, ShipState, World } from './types';
 import { ISLANDS, SHIP_CLASSES } from './data';
@@ -418,5 +418,31 @@ describe('caravan numbers (Squadrons 3)', () => {
     delete bot(traders[0]!).wait;
     traders[0]!.sunk = true;
     expect(caravanMarkOf(w, traders[0]!.id)).toBeNull();
+  });
+});
+
+describe('caravan cohesion (Squadrons 3c)', () => {
+  it('stragglerM: the farthest escort or follower within awaitM; one far beyond it, or in port, is not waited for', () => {
+    const { w, traders, warships, bot } = field();
+    const l = traders[0]!;
+    put(l, 0, 0);
+    bot(warships[0]!).escortOf = l.id;
+    bot(traders[1]!).caravanOf = l.id;
+    put(warships[0]!, 900, 0);
+    put(traders[1]!, 0, 300);
+    expect(stragglerM(w, l.id)).toBe(900);
+    put(warships[0]!, CONVOY.awaitM + 500, 0);
+    expect(stragglerM(w, l.id)).toBe(300);
+    expect(stragglerM(w, traders[3]!.id)).toBe(0);
+  });
+
+  it('a follower that stays beyond awaitM for giveUpS falls out of the caravan', () => {
+    const { w, traders, bot } = field();
+    const l = traders[0]!;
+    put(l, 0, 0);
+    bot(traders[1]!).caravanOf = l.id;
+    put(traders[1]!, CONVOY.awaitM + 1000, 0);
+    for (let i = 0; i < CONVOY.giveUpS + 2; i++) stepConvoys(w, ISLANDS);
+    expect(bot(traders[1]!).caravanOf).toBeUndefined();
   });
 });

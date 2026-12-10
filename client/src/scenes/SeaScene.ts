@@ -37,7 +37,7 @@ import { gunNotches } from '../view/strips';
 import { LIST_W_PC, MessageLog, goalsButton, goalsIconPc, sideListX } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
-import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from '../view/soloSpeed';
+import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from '../view/soloSpeed';
 import { routeOf, routeTacking, withPoint } from '../sim/autopilot';
 import { nationFor } from '../view/flags';
 import { PerfMeter } from '../view/perfMeter';
@@ -382,6 +382,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.toggleSpyglass(),
       () => this.panel.setAutoZoom(!this.panel.values.autoZoom),
       () => this.toggleConsole(),
+      () => this.nextSpeed(),
     );
     // Mouse wheel: roll to zoom in and out (this turns the automatic combat zoom off: you took over; rolling out at
     // the lowest zoom opens the spyglass for a few seconds);
@@ -657,6 +658,7 @@ export class SeaScene extends Phaser.Scene {
     const soloSunk = !!this.ship(PLAYER_ID)?.sunk;
     this.soloRun = this.arena ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, PLAYER_ID, viewJson.soloSlowRangeM) || soloSunk);
     this.touch?.setSpeed(this.soloSpeed, this.soloRun < this.soloSpeed);
+    this.hud.setClock(!this.arena, this.soloSpeed, this.soloRun < this.soloSpeed); // a computer: the clock icon in the top row
     // M4e-3 / M4e-4: in Solo your side of a boarding (attack or defence) is planned on the boarding screen.
     this.sim.world.boardingManual = !this.arena;
     this.sim.world.boardingAutoDefence = false;
@@ -1103,7 +1105,7 @@ export class SeaScene extends Phaser.Scene {
       this.sim.world.tick / 30 < this.goalFlashUntil ? goalText : this.touch !== null ? bosun.replace(', OR ', '\nOR ') : bosun, // the goal's result for 8 s, else the bosun; a phone: two short lines between the buttons
       this.touch !== null ? { x: sideX, y: sideY + 12 } : { x: shipBox.x, y: shipBox.y - 12 },
       this.touch !== null ? { x: this.scale.width / 2, y: this.scale.height - 40 } : undefined, // a phone: bottom middle, clear of the buttons
-      this.touch !== null ? '' : soloSpeedNote(this.soloSpeed, this.soloRun < this.soloSpeed), // a phone: the button shows it (orange = held at x1)
+      '', // Squadrons 3: no words for the time speed any more: the clock icon shows it (gold: running, orange: held at x1)
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;

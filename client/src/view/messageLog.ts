@@ -127,15 +127,6 @@ export function bottomBand(width: number, height: number): { left: number; right
   return { left: b.firePort.x + b.firePort.w + 4, right: b.fireStern.x - 4 };
 }
 
-/** Touch: where the goals line sits: the right half of the bottom band; `y` is the top of its header line. */
-/** A computer (M4c-3, your note 7 Dec): the goals block hangs from the bottom right corner, directly under the minimap. */
-export function goalsAnchorPc(width: number, height: number): { x: number; y: number; w: number } {
-  const l = hudLayout(width, height, false);
-  const x = width - HUD_MARGIN - LIST_W_PC;
-  // A narrow window keeps the minimap in the corner (the gun panel is near): the strip stands above it, the list opens upwards.
-  return { x, y: l.narrow ? l.minimap.y - 4 - HEAD_H : height - HUD_MARGIN - HEAD_H, w: LIST_W_PC };
-}
-
 /** M4g-5 (your note 9 Dec): a computer: GOALS is the flag icon on top of the column, MESSAGES under it (under the opened goals block too). */
 export const GOALS_ICON_PC = { w: 24, h: 18 };
 export function goalsIconPc(): { x: number; y: number; w: number } {

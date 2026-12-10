@@ -9,6 +9,8 @@
 //              the reload, so there is no guns panel; the gun angle and range sit left of the gun buttons.
 //              Debug text under the target card.
 
+import { WORLD } from '../sim/data';
+
 export interface Rect {
   x: number;
   y: number;
@@ -29,6 +31,8 @@ export interface HudLayout {
   chart: Rect;
   /** The minimap: bottom right on a computer; on touch screens top right, left of the right column of buttons. */
   minimap: Rect;
+  /** Squadrons 3: the time-speed clock: in the top row of icons on a computer; on touch screens at the right edge above the binoculars. */
+  clock: Rect;
   /** Size of a touch button (0 on a computer). */
   buttonSize: number;
   /** The spyglass icon (computer; on touch screens the spyglass is a TouchControls button: same rect). */
@@ -60,15 +64,20 @@ const SHIP_W_MINI = 84;
 const SHIP_H_MINI = 28;
 /** Touch: the margin of the minimap from the right and top edges (it sits close to the corner). */
 const MAP_EDGE = 4;
+/** Squadrons 3 (UI): the minimap's old-map scroll frame stands this far outside the map: the sides, and the rolls above and below. */
+export function mapFrame(height: number): { x: number; y: number } {
+  return isCompact(height) ? { x: 2, y: 2 } : { x: 4, y: 6 }; // a compact phone has no room to spare
+}
+/** Touch: the map's top left stays this far from the top edge (the upper roll of the frame is above it). */
 const TARGET_W = 168; // "merchantman  110 m" in the 8 px pixel font
 const TARGET_W_TOUCH = 112; // touch: the same in the narrow 8 px font (Silkscreen)
 const TARGET_H_TOUCH = 22;
 const TARGET_H = 30;
 const GUNS_H = 46;
 const MINIMAP_W = 108; // computer: 6 x 4 km at 18 px per km
-const MINIMAP_H = 72;
-/** Computer (M4c-3): the height of the goals strip under the minimap, with a gap (view/messageLog.ts goalsAnchorPc: HEAD_H 14 + 4). */
-const GOALS_STRIP_PC = 18;
+/** The sea's width : height, so the map box has no empty bands and its frame stands where the layout puts it. */
+const SEA_RATIO = (WORLD.maxX - WORLD.minX) / (WORLD.maxY - WORLD.minY);
+// (GOALS_STRIP_PC went: the goals are an icon at the top left since M4g-5.)
 /** Touch: the minimap is this many buttons wide (M3 step 4b: it was one, too small on a phone). */
 const MINIMAP_TOUCH_SCALE = 2.4;
 /** Touch: the target card shows only when the enemy is this close (metres); farther away the edge arrows tell the distance. */
@@ -102,8 +111,9 @@ export function isCompact(height: number): boolean {
 
 /** The zoom button (touch) sits to the right of my ship panel; its left edge. */
 export function zoomButtonX(width: number, height: number): number {
-  // Six small buttons in the middle of the top edge: gear, sound, auto zoom, pause (M3 step 7c), time speed (5b-2), the ship card (M4c-5b).
-  return Math.round(width / 2 - smallButtonSize(height) * 3 - HUD_MARGIN * 2.5) + 4; // (+4: clear of a tablet's ship panel)
+  // Five small buttons in the middle of the top edge: gear, sound, auto zoom, pause (M3 step 7c), the ship card (M4c-5b).
+  // (The time speed is a clock icon at the right edge above the binoculars since Squadrons 3.)
+  return Math.round(width / 2 - smallButtonSize(height) * 2.5 - HUD_MARGIN * 2) + 4; // (+4: clear of a tablet's ship panel)
 }
 
 /** The small buttons at the top on touch screens (zoom, sound) are this big. */
@@ -140,11 +150,12 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   const autoZoom: Rect = touch ? { x: sound.x + sound.w + m, y: m, w: z, h: z } : { x: spyglass.x + spyglass.w + 6, y: chart.y, w: chart.w, h: chart.h };
   // Touch (M3 step 4b): a big minimap at the top right, left of the right column of buttons;
   // as wide as MINIMAP_TOUCH_SCALE buttons, but never onto the small buttons in the top middle.
-  const mapRight = width - MAP_EDGE;
+  const frame = mapFrame(height);
+  const mapRight = width - MAP_EDGE - frame.x;
   const mapW = Math.max(buttonSize, Math.min(Math.round(buttonSize * MINIMAP_TOUCH_SCALE), mapRight - (b.ship.x + b.ship.w + m)));
   const minimap: Rect = touch
-    ? { x: mapRight - mapW, y: MAP_EDGE, w: mapW, h: Math.round((mapW * 2) / 3) }
-    : { x: width - m - MINIMAP_W, y: height - m - (narrow ? 0 : GOALS_STRIP_PC) - MINIMAP_H, w: MINIMAP_W, h: MINIMAP_H }; // the goals strip hangs under it (M4c-3); in a narrow window it stands above it
+    ? { x: mapRight - mapW, y: MAP_EDGE + frame.y, w: mapW, h: Math.round(mapW / SEA_RATIO) }
+    : { x: width - m - frame.x - MINIMAP_W, y: height - m - frame.y - Math.round(MINIMAP_W / SEA_RATIO), w: MINIMAP_W, h: Math.round(MINIMAP_W / SEA_RATIO) }; // Squadrons 3: the lower roll of the frame stands on the dashboard's line (the bottom edge less the margin)
   // Computer: the target card at the top right (M3 step 4c: in the middle it covered the key hints).
   // Touch: at the left edge, under my ship.
   const target: Rect = touch
@@ -168,6 +179,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     sound,
     chart,
     minimap,
+    clock: touch ? b.speed : { x: autoZoom.x + autoZoom.w + 6, y: chart.y, w: chart.w, h: chart.h },
     spyglass,
     autoZoom,
     buttonSize,
@@ -242,10 +254,13 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
   const starX = width - e - r - m - s;
   // M4e-5c (your test 6 Dec): the spyglass (binoculars) stands at the right edge above the gun strip, always at hand; under
   // the minimap at least. Where that leaves too little room (a phone), the gun strip starts lower.
-  const mapBottom = MAP_EDGE + Math.round((Math.round(s * MINIMAP_TOUCH_SCALE) * 2) / 3);
+  const mapBottom = MAP_EDGE + mapFrame(height).y * 2 + Math.round(Math.round(s * MINIMAP_TOUCH_SCALE) / SEA_RATIO);
   let gunsUpY = stripBottom - m - s;
   const spyS = isCompact(height) ? Math.round(z * 0.85) : z; // a phone: a little smaller, so the gun strip stays tall
-  const spyY = Math.max(mapBottom + 2, gunsUpY - m - spyS);
+  // Squadrons 3: the time-speed clock stands right above the binoculars (it was a button of the top row). A compact phone has no room
+  // for a second icon in the column: there the clock stands left of the binoculars.
+  const stacked = !isCompact(height);
+  const spyY = Math.max(stacked ? mapBottom + 2 + spyS + 3 : mapBottom + 2, gunsUpY - m - spyS);
   gunsUpY = Math.max(gunsUpY, spyY + spyS + 2);
   const top = zoomButtonX(width, height);
   return {
@@ -263,7 +278,7 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
     zoom: at(width - e - spyS, spyY, spyS),
     gear: at(top, HUD_MARGIN, z), // M4e-5c: the tuning gear is a button of the top panel (it was a page element at the edge)
     pause: at(top + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
-    speed: at(top + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4b 5b-2: time x1 / x2 / x4 in Solo
-    ship: at(top + 5 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4c-5b (your iPhone test): opens the ship card
+    speed: stacked ? at(width - e - spyS, spyY - 3 - spyS, spyS) : at(width - e - 2 * spyS - 3, spyY, spyS), // M4b 5b-2: time x1 / x2 / x4 in Solo; Squadrons 3: a clock above the binoculars
+    ship: at(top + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4c-5b (your iPhone test): opens the ship card
   };
 }

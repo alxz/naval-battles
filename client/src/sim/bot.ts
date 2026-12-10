@@ -26,7 +26,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { CONVOY, escortNear as hasEscortNear, guideOf, onDuty, stationPoint } from './convoy';
+import { CONVOY, escortNear as hasEscortNear, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
 import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
@@ -1310,7 +1310,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   const guide = guideOf(world, bot);
   const guideDistance = guide ? Math.hypot(guide.leader.x - ship.x, guide.leader.y - ship.y) : Infinity;
   const guideNear = guide && guideDistance <= CONVOY.seekM ? guide : undefined;
-  const seeking = guide && !guideNear && !guide.follower ? guide.leader : undefined; // an escort far from its caravan
+  const seeking = guide && !guideNear && (!guide.follower || guideDistance <= CONVOY.awaitM) ? guide.leader : undefined; // an escort (or a follower of the caravan) far from the leader sails to her
   const station = guideNear ? stationPoint(guideNear.leader, ship.id, CONVOY, guideNear.follower) : undefined;
   if (!station && !seeking && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
   let routed = false;
@@ -1350,6 +1350,9 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
   let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
   if (joined && guideNear && station) sails = sailsForSpeed(ship, params, world.wind, Math.max(guideNear.leader.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
+  // Squadrons 3c (your question 9 Dec): the leader of a caravan waits for her stragglers: with an escort or a follower farther than
+  // regroupM behind (and still in reach), she eases her sails so that it can catch up.
+  if (!guide && !bot.wait && stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, CONVOY.slowSails);
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;

@@ -5,7 +5,8 @@ import type { ShipState } from '../sim/types';
 import { chartFit, fromChart, isKnown, toChart, viewFrame } from '../view/chart';
 import { dashed } from './Chart';
 import type { ChartState } from '../view/chart';
-import { hudLayout, panelCovers } from '../view/hudLayout';
+import { hudLayout, mapFrame, panelCovers } from '../view/hudLayout';
+import { drawMapScroll } from './mapScroll';
 import type { Rect } from '../view/hudLayout';
 
 const COVERED_ALPHA = 0.25;
@@ -23,6 +24,7 @@ export class Minimap {
   /** The sea, the islands you know and the ports: drawn again only when they change (M3 step 6e). */
   private readonly base: Phaser.GameObjects.Graphics;
   private baseKey = '';
+  private readonly scroll: Phaser.GameObjects.Graphics; // Squadrons 3: the old-map scroll frame (drawn outside the map)
   private readonly zone: Phaser.GameObjects.Zone;
   private readonly touch: boolean;
   private home: Rect = { x: 0, y: 0, w: 132, h: 88 };
@@ -41,6 +43,7 @@ export class Minimap {
     this.touch = touch;
     // Depth 126 like the chart button: it stays on top of the open chart and closes it again.
     this.base = scene.add.graphics().setScrollFactor(0).setDepth(touch ? 126 : 105);
+    this.scroll = scene.add.graphics().setScrollFactor(0).setDepth(touch ? 125 : 104);
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(touch ? 126 : 105);
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(127).setInteractive();
     this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -81,7 +84,10 @@ export class Minimap {
     }
   }
 
+  private screenH = 400;
+
   layout(width: number, height: number): void {
+    this.screenH = height;
     const hud = hudLayout(width, height, this.touch);
     this.home = hud.minimap;
     this.guns = hud.guns;
@@ -122,6 +128,7 @@ export class Minimap {
     if (visible) this.zone.setInteractive();
     else this.zone.disableInteractive();
     this.base.setVisible(visible);
+    this.scroll.setVisible(visible);
     if (!visible) {
       this.frameBox = null;
       return;
@@ -131,6 +138,7 @@ export class Minimap {
     this.alpha += (goal - this.alpha) * Math.min(1, seconds * 6);
     g.setAlpha(this.alpha);
     this.base.setAlpha(this.alpha);
+    this.scroll.setAlpha(this.alpha); // the frame is see-through too while a ship sails under it
 
     const fit = chartFit(WORLD, { x: b.x, y: b.y, w: b.w, h: b.h });
     const at = (p: { x: number; y: number }): { x: number; y: number } => toChart(fit, WORLD, p);
@@ -141,6 +149,8 @@ export class Minimap {
     if (key !== this.baseKey) {
       this.baseKey = key;
       this.drawBase(at, known);
+      this.scroll.clear();
+      if (this.frameBox) drawMapScroll(this.scroll, this.frameBox, mapFrame(this.screenH));
     }
 
     // Other ships where you saw them last.

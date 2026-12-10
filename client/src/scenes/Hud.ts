@@ -10,7 +10,7 @@ import type { ShipState, Wind } from '../sim/types';
 import { HUD_MARGIN, TARGET_CARD_RANGE_TOUCH, barColour, hudLayout, panelCovers } from '../view/hudLayout';
 import type { HudLayout, Rect } from '../view/hudLayout';
 import { Compass } from './Compass';
-import { ICON_SIZE } from './icons';
+import { clockKey, ICON_SIZE } from './icons';
 import { BAR_ICONS, barIconHeight, barIconPixels, barIconWidth } from '../view/barIcons';
 import type { BarIconName } from '../view/barIcons';
 import { ammoIconPixels, ammoIconSize } from '../view/ammoIcons';
@@ -126,6 +126,7 @@ export class Hud {
   private readonly chartIcon: Phaser.GameObjects.Image;
   private readonly spyglassIcon: Phaser.GameObjects.Image;
   private readonly autoZoomIcon: Phaser.GameObjects.Image;
+  private readonly clockIcon: Phaser.GameObjects.Image;
   private readonly debugText: Phaser.GameObjects.Text;
   private layoutNow = { debugX: 0, debugY: 0 };
   private debugBeside: { x: number; y: number } | null = null;
@@ -155,6 +156,7 @@ export class Hud {
     onToggleSpyglass: () => void,
     onToggleAutoZoom: () => void,
     onShipConsole: () => void,
+    onSpeed: () => void = () => undefined,
   ) {
     this.touch = touch;
     // Order matters (see the note about Text after Graphics in RangeRings.ts): the plates
@@ -206,6 +208,9 @@ export class Hud {
     this.spyglassIcon.on('pointerdown', () => onToggleSpyglass());
     this.autoZoomIcon = scene.add.image(0, 0, 'icon-autozoom-on').setScrollFactor(0).setDepth(104).setInteractive();
     this.autoZoomIcon.on('pointerdown', () => onToggleAutoZoom());
+    // Squadrons 3 (your idea 9 Dec): the time-speed clock, the next icon of the top row (a computer; a phone has it above the binoculars).
+    this.clockIcon = scene.add.image(0, 0, clockKey(1)).setScrollFactor(0).setDepth(104).setInteractive().setVisible(false);
+    this.clockIcon.on('pointerdown', () => onSpeed());
     // M4f-2: the ship panel opens the ship console: a click on a computer; on a phone a long press (a short tap still opens /
     // closes the full panel: the compass in its usual size).
     this.shipZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(104).setInteractive();
@@ -310,8 +315,9 @@ export class Hud {
     };
     place(this.spyglassIcon, l.spyglass);
     place(this.autoZoomIcon, l.autoZoom);
+    place(this.clockIcon, l.clock);
     this.placeTop();
-    this.hint.setPosition(l.autoZoom.x + l.autoZoom.w + 6, ch.y + 4);
+    this.hint.setPosition(l.clock.x + l.clock.w + 6, ch.y + 4);
   }
 
   update(d: HudData): void {
@@ -541,6 +547,15 @@ export class Hud {
   /** How many lines a page of the help text moves. */
   debugPage(): number {
     return Math.max(3, Math.floor((this.lastSize.h - 130) / this.debugLineH) - 2);
+  }
+
+  /** Squadrons 3: the clock of the top row (a computer, Solo): the chosen time speed; gold while it runs faster, orange when held at x1. */
+  setClock(show: boolean, speed: number, held: boolean): void {
+    if (this.touch) return;
+    this.clockIcon.setVisible(show);
+    if (show) this.clockIcon.setTexture(clockKey(speed, speed > 1 ? (held ? 'h' : 'r') : ''));
+    if (show) this.clockIcon.setInteractive();
+    else this.clockIcon.disableInteractive();
   }
 
   /** My ship panel as it is now (a phone: mini or open), so the arena buttons can go under it. */

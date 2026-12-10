@@ -21,5 +21,8 @@
   "maxEscortShare": 0.5,
   "escortHullShare": 0.6,
   "busyEnemyM": 1500,
-  "giveUpS": 600
+  "giveUpS": 600,
+  "regroupM": 600,
+  "slowSails": 0.3,
+  "awaitM": 7000
 }

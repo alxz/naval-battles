@@ -44,6 +44,9 @@ export interface ConvoyParams {
   maxEscortShare: number; // at most this share of the warships of the world escort at one time
   escortHullShare: number; // a warship with less hull is not sent to escort
   busyEnemyM: number; // a warship with an enemy this close is busy (no escort)
+  regroupM: number; // Squadrons 3c: a leader whose escort or follower is farther than this eases her sails so it can catch up
+  slowSails: number; // ... down to this sail level
+  awaitM: number; // ... but only for members within this distance (a member farther away is lost)
   giveUpS: number; // an escort that has been out of reach of its caravan this long is free again
 }
 
@@ -133,6 +136,24 @@ function setTeam(world: World, leaderId: number): void {
  * The leader is gone (sunk, struck, taken or a new life): a follower takes over (the lowest number) with the other followers and
  * all escorts; with no follower left the escorts are free. Returns the new leader's id, or -1.
  */
+/**
+ * Squadrons 3c (your question 9 Dec: guards far from the traders): the distance of the farthest member of this leader's caravan that
+ * she waits for (an escort or a follower, not one that lies in a port, and within `awaitM`); 0 when there is none.
+ */
+export function stragglerM(world: World, leaderId: number, p: ConvoyParams = CONVOY): number {
+  const l = shipOf(world, leaderId);
+  if (!l) return 0;
+  let far = 0;
+  for (const b of world.bots) {
+    if (b.escortOf !== leaderId && b.caravanOf !== leaderId) continue;
+    const m = shipOf(world, b.shipId);
+    if (!m || !alive(m)) continue;
+    const d = dist(m, l);
+    if (d <= p.awaitM && d > far) far = d;
+  }
+  return far;
+}
+
 export function dropLeader(world: World, leaderId: number): number {
   const followers = world.bots.filter((b) => b.caravanOf === leaderId && alive(shipOf(world, b.shipId)));
   const escorts = world.bots.filter((b) => b.escortOf === leaderId);
@@ -438,6 +459,22 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
       if (lb?.tradeTo) b.tradeTo = { ...lb.tradeTo };
       if (lb && !lb.wait && b.wait) delete b.wait; // the group sailed
       if (lb?.wait && !b.wait) b.wait = { seconds: lb.wait.seconds }; // ... and lies in port with the leader
+    }
+    if (b.caravanOf !== undefined) {
+      const f = shipOf(world, b.shipId);
+      const l = shipOf(world, b.caravanOf);
+      const lb = botOf(world, b.caravanOf);
+      if (f && l) {
+        if (lb?.wait || dist(f, l) <= p.awaitM) delete b.escortAway;
+        else {
+          b.escortAway = (b.escortAway ?? 0) + 1;
+          if (b.escortAway > p.giveUpS) {
+            releaseFollower(world, b);
+            delete b.escortAway;
+            note('end', f.id, { otherId: l.id, text: 'trader fell out of the caravan' });
+          }
+        }
+      }
     }
     if (b.escortOf !== undefined) {
       const e = shipOf(world, b.shipId);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AMMO_ROW_H, EDGE_GAP, barColour, hudLayout, overlaps, panelCovers, touchButtonRects } from './hudLayout';
+import { AMMO_ROW_H, EDGE_GAP, barColour, hudLayout, isCompact, mapFrame, overlaps, panelCovers, touchButtonRects } from './hudLayout';
 import type { Rect } from './hudLayout';
 
 // Logical screen sizes we use: computer, iPad, iPhone (landscape).
@@ -125,5 +125,36 @@ describe('barColour', () => {
     expect(barColour(0.8)).toBe(0x5cc85a);
     expect(barColour(0.4)).toBe(0xf2c94c);
     expect(barColour(0.1)).toBe(0xe0533d);
+  });
+});
+
+describe('Squadrons 3 (UI): the minimap frame and the clock', () => {
+  it('computer: the lower roll of the map frame stands on the bottom line of my ship panel; the clock follows the top row of icons', () => {
+    for (const [w, h] of [[683, 384], [900, 500], [1280, 720]] as const) {
+      const l = hudLayout(w, h, false);
+      const f = mapFrame(h);
+      expect(l.minimap.y + l.minimap.h + f.y).toBe(l.ship.y + l.ship.h);
+      expect(l.minimap.x + l.minimap.w + f.x).toBe(w - 8);
+      expect(l.clock.x).toBe(l.autoZoom.x + l.autoZoom.w + 6);
+      expect(l.clock.y).toBe(l.autoZoom.y);
+      for (const r of [l.sound, l.chart, l.spyglass, l.autoZoom]) expect(overlaps(l.clock, r)).toBe(false);
+    }
+  });
+  it('touch: the clock stands right above the binoculars at the right edge (a compact phone: left of them); the map keeps its frame on the screen', () => {
+    for (const name of ['ipad', 'iphone', 'iphoneWide'] as const) {
+      const sc = screens[name];
+      const b = touchButtonRects(sc.w, sc.h);
+      const l = hudLayout(sc.w, sc.h, true);
+      const f = mapFrame(sc.h);
+      expect(l.clock).toEqual(b.speed);
+      if (!isCompact(sc.h)) {
+        expect(b.speed.x).toBe(b.zoom.x);
+        expect(b.speed.y + b.speed.h).toBeLessThan(b.zoom.y);
+      } else expect(b.speed.x + b.speed.w).toBeLessThan(b.zoom.x);
+      expect(overlaps(b.speed, b.zoom)).toBe(false);
+      expect(overlaps(b.speed, l.minimap)).toBe(false);
+      expect(l.minimap.y - f.y).toBeGreaterThanOrEqual(0);
+      expect(l.minimap.x + l.minimap.w + f.x).toBeLessThanOrEqual(sc.w);
+    }
   });
 });
