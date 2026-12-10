@@ -337,3 +337,32 @@ describe('caravans: no endless loop in port', () => {
     expect(merges).toBe(0);
   });
 });
+
+describe('caravans in Solo (Squadrons 3)', () => {
+  it('no arena: a free warship of the enemy side takes a trader under guard and nobody changes his team', () => {
+    const { w, traders, warships, bot } = field();
+    delete w.arena;
+    for (const s of w.ships) s.team = 1; // the enemy side
+    const t = traders[0]!;
+    const e = warships[0]!;
+    put(t, 0, 0);
+    put(e, CONVOY.adoptM - 200, 0);
+    stepConvoys(w, ISLANDS);
+    expect(bot(e).escortOf).toBe(t.id);
+    expect(e.team).toBe(1);
+    expect(t.team).toBe(1);
+    releaseEscort(w, bot(e));
+    expect(e.team).toBe(1); // in the arena a released escort gets its own number
+  });
+
+  it('no arena: your friends (team 0) are neither escorts nor convoyed traders', () => {
+    const { w, traders, warships, bot } = field();
+    delete w.arena;
+    for (const s of w.ships) s.team = 0;
+    put(traders[0]!, 0, 0);
+    put(warships[0]!, 300, 0);
+    stepConvoys(w, ISLANDS);
+    expect(bot(warships[0]!).escortOf).toBeUndefined();
+    expect(canEscort(w, warships[0]!, bot(warships[0]!))).toBe(false);
+  });
+});

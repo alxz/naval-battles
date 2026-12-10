@@ -1,4 +1,5 @@
 import { stepArena } from './arena';
+import { stepConvoys } from './convoy';
 import { thinkBots } from './bot';
 import { thinkAutopilot } from './autopilot';
 import { applyCommand } from './commands';
@@ -61,6 +62,7 @@ export class Simulation {
       stepWorld(this.world, STEP_SECONDS, this.tuning);
       this.world.events.unshift(...botEvents);
       stepArena(this.world, STEP_SECONDS); // the auto-bot arena only (it reads this step's events)
+      if (!this.world.arena && this.world.tick % 30 === 0) stepConvoys(this.world, ISLANDS); // Squadrons 3: caravans in Solo (the arena does it in stepArena)
       this.events.push(...this.world.events);
       this.accumulator -= STEP_SECONDS;
       steps += 1;

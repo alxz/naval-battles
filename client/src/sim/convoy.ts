@@ -54,6 +54,17 @@ const alive = (s: ShipState | undefined): s is ShipState => !!s && !s.sunk && !s
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 const shipOf = (world: World, id: number): ShipState | undefined => world.ships.find((s) => s.id === id);
+/**
+ * Squadrons 3: in the arena a caravan is one team (the leader's number). In Solo the team already says who is your friend
+ * (0) and who is the enemy (1), and a caravan has one flag, so one side: the team is never changed there.
+ */
+function setSide(world: World, ship: ShipState, team: number): void {
+  if (world.arena) ship.team = team;
+}
+
+/** Solo: your friends (team 0) keep to their own work (sim/friends.ts); only the other side sails in caravans. */
+const inCaravans = (world: World, s: ShipState): boolean => !!world.arena || s.team !== 0;
+
 const botOf = (world: World, id: number): BotState | undefined => world.bots.find((b) => b.shipId === id);
 
 /** The leader of the caravan this warship guards (undefined when it guards nobody, or she is gone / struck / taken / of another side). */
@@ -95,7 +106,7 @@ export function releaseEscort(world: World, bot: BotState): void {
   if (bot.escortOf === undefined) return;
   delete bot.escortOf;
   const mine = shipOf(world, bot.shipId);
-  if (mine && !mine.prizeOf) mine.team = mine.id;
+  if (mine && !mine.prizeOf) setSide(world, mine, mine.id);
 }
 
 /** A trader leaves the caravan she sailed in (her own side again). */
@@ -103,18 +114,18 @@ function releaseFollower(world: World, bot: BotState): void {
   if (bot.caravanOf === undefined) return;
   delete bot.caravanOf;
   const mine = shipOf(world, bot.shipId);
-  if (mine && !mine.prizeOf) mine.team = mine.id;
+  if (mine && !mine.prizeOf) setSide(world, mine, mine.id);
 }
 
 /** All ships of the caravan of this leader take one side (the leader's number). */
 function setTeam(world: World, leaderId: number): void {
   const l = shipOf(world, leaderId);
   if (!l || l.prizeOf) return;
-  l.team = l.id;
+  setSide(world, l, l.id);
   for (const b of world.bots) {
     if (b.escortOf !== leaderId && b.caravanOf !== leaderId) continue;
     const s = shipOf(world, b.shipId);
-    if (s && !s.prizeOf) s.team = l.id;
+    if (s && !s.prizeOf) setSide(world, s, l.id);
   }
 }
 
@@ -138,7 +149,7 @@ export function dropLeader(world: World, leaderId: number): number {
   for (const b of escorts) b.escortOf = next;
   setTeam(world, next);
   const old = shipOf(world, leaderId);
-  if (old && !old.prizeOf) old.team = old.id;
+  if (old && !old.prizeOf) setSide(world, old, old.id);
   world.events.push({ type: 'convoyNote', what: 'leader', shipId: next, otherId: leaderId, n: followers.length, m: escorts.length });
   return next;
 }
@@ -234,7 +245,7 @@ export function onDuty(world: World, ship: ShipState, leader: ShipState, enemy: 
 /** Is this warship free to escort now: its own side, sound, no enemy close, in no fight, not already escorting. */
 export function canEscort(world: World, ship: ShipState, bot: BotState, p: ConvoyParams = CONVOY): boolean {
   const params = SHIP_CLASSES[ship.shipClass];
-  if (!params || params.trader || !alive(ship) || ship.offender || ship.aground || ship.repairing) return false;
+  if (!params || params.trader || !alive(ship) || ship.offender || ship.aground || ship.repairing || !inCaravans(world, ship)) return false;
   if (ship.nation === 'pirates' || bot.renegade || bot.escortOf !== undefined) return false;
   if (ship.hull < params.hullPoints * p.escortHullShare) return false;
   if (['engage', 'ram', 'finish', 'board', 'flee', 'repair', 'port', 'outlaw', 'breakOff'].includes(bot.mode)) return false;
@@ -300,7 +311,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     }
   }
 
-  const traders = world.ships.filter((s) => isTrader(s) && alive(s) && s.nation !== 'pirates');
+  const traders = world.ships.filter((s) => isTrader(s) && alive(s) && s.nation !== 'pirates' && inCaravans(world, s));
   const warships = world.ships.filter((s) => !isTrader(s) && alive(s));
   const isLeader = (s: ShipState): boolean => botOf(world, s.id)?.caravanOf === undefined;
   const followersOf = (id: number): BotState[] => world.bots.filter((b) => b.caravanOf === id && alive(shipOf(world, b.shipId)));

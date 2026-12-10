@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { headingRadToBearingDeg, twaDeg } from './angles';
-import { TARGET_START_DISTANCE, createWorld, enemiesFor } from './world';
+import { TARGET_START_DISTANCE, TEST_MORE_BOTS, createWorld, enemiesFor } from './world';
 import { ENEMIES } from './data';
 
 describe('createWorld', () => {
@@ -31,9 +31,10 @@ describe('createWorld', () => {
 
 describe('enemiesFor (M3 step 6c)', () => {
   it('the panel number when set; else 6 to 8 from the seed, every count possible', () => {
-    expect(enemiesFor(123, 2)).toBe(2);
+    expect(enemiesFor(123, 2)).toBe(Math.round(2 * TEST_MORE_BOTS));
     const counts = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9].map((seed) => enemiesFor(seed, 0)));
-    expect([...counts].sort()).toEqual([ENEMIES.min, ENEMIES.min + 1, ENEMIES.max]);
+    const want = [ENEMIES.min, ENEMIES.min + 1, ENEMIES.max].map((n) => Math.round(n * TEST_MORE_BOTS));
+    expect([...counts].sort((a, b) => a - b)).toEqual(want);
   });
   it('a world with eight enemies has nine ships (M4-7: Solo has more ships near you)', () => {
     const world = createWorld(77, 8);

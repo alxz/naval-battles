@@ -26,3 +26,10 @@ The developer's rules of 9 Dec (see the message "Squadrons 2"), first version, i
 - Finding: in the arena every ship was for itself (`team: id`), only a caravan shared a team, so ships of one flag shot at each other. Not a bug of the log, a hole in the rules.
 - Fix: `sameFlag()` in `sim/nation.ts`; the arena's target choice skips a ship of the same nation (as the bot believes it: the flag it has seen) and drops a current enemy that turns out to be of its flag. The black flag is no friendship (pirates still fight pirates). A hidden pirate under a false flag is a friend only while it is not recognised; the real ship flag is used for a ship in view, so hidden pirates are still hunted as before.
 - Other findings of the log: warnings 0; 11 of about 38 caravans end with "escort lost its caravan" (the escort is out of 2500 m for 600 s); only about 3% of trader time is spent with the escort at hand, so the loss rate with an escort (14.3 / ship-hour) is a tiny sample. Idea: wait by escort ETA (parked).
+
+## Squadrons 3 (9 Dec, `Sq 3`): caravans in Solo
+
+- `Simulation` calls `stepConvoys` once a second in Solo (the arena does it in `stepArena`).
+- In Solo the team is the side (0 = your friends, 1 = enemies) and a caravan has one flag, so `setSide()` in `convoy.ts` never changes a team outside the arena. Your friends (team 0) are neither escorts nor convoyed traders (they keep to `friends.ts`); only the enemy side sails in caravans. No start escorts in Solo (they would change the flag): a free warship takes a sailing trader in sight under guard (adoptM), caravans merge on the way, a trader that reaches a port waits there.
+- TEMPORARY: `TEST_MORE_BOTS = 1.5` in `sim/world.ts`: Solo has 50% more bots (the panel number and the random 6-8 both). Set it back to 1.
+- Test: `convoySolo.test.ts` (12 bots, 15 minutes, teams stay 0 / 1). Caravans are rare at a Solo start because the bots hunt you.

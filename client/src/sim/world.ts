@@ -43,9 +43,13 @@ const SPAWN_MAX_M = WORLD.spawnMaxM ?? 800;
  * How many bots for a new battle (M3 step 6c): the number chosen in the panel, or with 0 ("random")
  * a number from ENEMIES.min to ENEMIES.max that follows from the seed.
  */
+/** Squadrons 3: a temporary test multiplier of the bot count in Solo (1 = as before). */
+export const TEST_MORE_BOTS = 1.5;
+
 export function enemiesFor(seed: number, chosen: number): number {
-  if (chosen > 0) return chosen;
-  return ENEMIES.min + (Math.abs(Math.floor(seed)) % (ENEMIES.max - ENEMIES.min + 1));
+  // Squadrons 3: TEMPORARY, 50% more bots to test caravans in Solo (set TEST_MORE_BOTS back to 1 later).
+  const n = chosen > 0 ? chosen : ENEMIES.min + (Math.abs(Math.floor(seed)) % (ENEMIES.max - ENEMIES.min + 1));
+  return Math.round(n * TEST_MORE_BOTS);
 }
 
 /** M3 step 7d: how often each class turns up in a battle against bots ("mix"), from data/world.json. */
