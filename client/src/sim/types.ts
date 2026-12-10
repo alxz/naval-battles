@@ -323,6 +323,7 @@ export interface WorldBounds {
 }
 
 export interface World {
+  caravanSeq?: number; // Squadrons 3: how many caravans have been numbered so far
   tick: number; // how many simulation steps have run
   rngState: number; // the seeded random generator (sim/random.ts)
   wind: Wind;
@@ -472,6 +473,7 @@ export interface BotState {
   caravanOf?: number; // Squadrons 2: the leading trader of the caravan this trader sails with (absent: a leader or a lone trader)
   wait?: { seconds: number }; // Squadrons 2: a trader lying in port for an escort (up to waitS)
   waitCooldown?: number; // Squadrons 2: seconds before this trader may wait again (after it left the port)
+  caravanNo?: number; // Squadrons 3: the serial number of the caravan this ship belongs to (view only: the badge and the colour)
   escortAway?: number; // Squadrons 2: seconds this escort has been out of reach of its caravan
   enemyId: number;
   mode: BotMode;

@@ -22,6 +22,8 @@ import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime } from '../view/goal';
+import { caravanMarkOf } from '../sim/convoy';
+import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation as SimNation } from '../sim/nation';
@@ -354,6 +356,8 @@ export class SeaScene extends Phaser.Scene {
     this.backspaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
     this.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.escKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    keyboard.on('keydown-PAGEUP', () => this.hud.scrollDebug(-this.hud.debugPage())); // Squadrons 3: the help list (H) scrolls by pages
+    keyboard.on('keydown-PAGEDOWN', () => this.hud.scrollDebug(this.hud.debugPage()));
     makeHudIcons(this);
 
     // On phones and tablets there is no keyboard, so show buttons.
@@ -384,6 +388,8 @@ export class SeaScene extends Phaser.Scene {
     // press the wheel to look through the spyglass.
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
       if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
+      const dbg = this.hud.debugBounds(); // Squadrons 3: the wheel over the help list (H) scrolls it
+      if (dbg && p.x >= dbg.x && p.x <= dbg.x + dbg.w && p.y >= dbg.y && p.y <= dbg.y + dbg.h && this.hud.scrollDebug(Math.sign(dy) * 3)) return;
       if (this.chart.isOpen()) return; // M4d-3: the wheel zooms the chart while it is open
       // Rolling out at the lowest zoom opens the spyglass look-out for a few seconds (view/wheelZoom.ts).
       const action = wheelAction(dy, this.spyglassLeft > 0, this.panel.values.zoom <= (viewJson.manualZoomSteps[0] ?? 1) + 1e-6);
@@ -764,7 +770,7 @@ export class SeaScene extends Phaser.Scene {
         const q = worldToScreen(p, centre, s, this.turn, cam.width, cam.height);
         return { x: q.x / s, y: q.y / s, headingRad: p.headingRad + this.turn };
       });
-      this.shipBars.update(ships, onScreen, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip);
+      this.shipBars.update(ships, onScreen, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip, (i) => (ships[i] ? caravanMarkOf(this.sim.world, ships[i]!.id) : null));
     };
     this.islands.update(s, cam, turned);
     this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom, this.turn);
@@ -994,6 +1000,7 @@ export class SeaScene extends Phaser.Scene {
         : null,
       turnRad: this.turn,
       debug: v.debugText,
+      debugMarks: v.debugText ? this.sim.world.bots.flatMap((bot, k, all) => { const m = caravanMarkOf(this.sim.world, bot.shipId); return m ? [{ fromEnd: 2 + (all.length - k), colour: markColour(m) }] : []; }) : [], // the bot lines are followed by '' and the perf line
       debugLines: v.debugText
         ? (this.arena ? ['SPACE next ship  T speed  L log', 'B bot view  + / - zoom  ESC pause', 'H hide this', ''] : []).concat(debugLines({
             ship: myShip,
@@ -1038,6 +1045,7 @@ export class SeaScene extends Phaser.Scene {
       this.arenaHud.update(this.sim.world, poses, s, myShip.id, this.freeView === null, this.timeScale, clock(this.sim.world.tick * STEP_SECONDS), {
         known,
         decorated: (id) => this.xmas.enabled && this.xmasShips.has(id),
+        mark: (id) => caravanMarkOf(this.sim.world, id),
         botEyes: v.botEyes,
         speeds: v.shipSpeeds,
         ships: shipsOnScreen,
@@ -1068,12 +1076,12 @@ export class SeaScene extends Phaser.Scene {
       const wasMessages = this.messagesWasOpen;
       if (this.roster.isExpanded() && !wasGoals) this.messages.closeList();
       else if (this.messages.isListOpen() && !wasMessages) this.roster.collapse();
-      this.roster.update(rows, { x: gb.x, y: gb.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, { w: gb.w, h: gb.h, dockW: Math.max(80, Math.min(LIST_W_PC, this.scale.width - 2 * HUD_MARGIN - sideListX(this.scale.width, this.scale.height))), sideX: sideListX(this.scale.width, this.scale.height) });
+      this.roster.update(rows, { x: gb.x, y: gb.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, { w: gb.w, h: gb.h, dockW: Math.max(80, Math.min(LIST_W_PC, this.scale.width - 2 * HUD_MARGIN - sideListX(this.scale.width, this.scale.height))), sideX: sideListX(this.scale.width, this.scale.height) }, (id) => caravanMarkOf(this.sim.world, id));
       this.goalsWasOpen = this.roster.isExpanded();
       this.messagesWasOpen = this.messages.isListOpen();
     } else {
       const at = goalsIconPc();
-      this.roster.update(rows, { x: at.x, y: at.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil);
+      this.roster.update(rows, { x: at.x, y: at.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, undefined, (id) => caravanMarkOf(this.sim.world, id));
     }
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || this.sim.world.prizeWindow !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
@@ -1610,7 +1618,8 @@ export class SeaScene extends Phaser.Scene {
       const ship = this.ship(bot.shipId);
       const pilot = pilots.find((p) => p.shipId === bot.shipId);
       const name = pilot ? `#${pilot.number} ${pilot.name}` : `${(ship && flagSeen(this.sim.world, PLAYER_ID, ship, false)) ?? 'bot'} ${bot.shipId}`; // D82: the flag you believe, not the real one
-      const head = `${name}, ${ship?.shipClass ?? '?'}`;
+      const mark = caravanMarkOf(this.sim.world, bot.shipId); // Squadrons 3: [C3] = caravan 3, [C?] = waits in port for an escort
+      const head = `${name}${mark ? ` ${markTag(mark)}` : ''}, ${ship?.shipClass ?? '?'}`;
       if (ship?.sunk) return `${head}: sunk`;
       const skills = skillsText(ship, bot); // M3 step 7c
       const m4 = ship ? shipM4Tag(this.sim.world, ship) : ''; // M4-3: struck, boarding, prize, crew, gold, hold

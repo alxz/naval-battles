@@ -63,6 +63,7 @@ export interface HudData {
   target: TargetInfo | null;
   debug: boolean; // show the debug text
   debugLines: string[];
+  debugMarks?: { fromEnd: number; colour: number }[]; // Squadrons 3: a coloured stripe beside a line (counted from the last line), the bots of one caravan share a colour
   soundOn: boolean;
   autoZoomOn: boolean; // the automatic combat zoom (its button shows on / off)
   spyglassOn: boolean; // looking through the spyglass (its icon is lit)
@@ -128,6 +129,10 @@ export class Hud {
   private readonly debugText: Phaser.GameObjects.Text;
   private layoutNow = { debugX: 0, debugY: 0 };
   private debugBeside: { x: number; y: number } | null = null;
+  private debugScroll = 0;
+  private debugScrollable = false;
+  private debugLineH = 10;
+  private debugBox: { x: number; y: number; w: number; h: number } | null = null;
   private readonly hint: Phaser.GameObjects.Text;
   private readonly versionText: Phaser.GameObjects.Text;
   private readonly ammoCounts: Phaser.GameObjects.Text[] = [];
@@ -473,15 +478,69 @@ export class Hud {
     }
 
     // --- Debug text (H) ---
-    this.debugText.setVisible(d.debug).setText(d.debug ? d.debugLines.join('\n') : '');
-    // In the arena the bot table fills the top left: the help goes to its right (M3 step 7f).
-    if (d.debug) this.debugText.setPosition(this.debugBeside ? this.debugBeside.x : this.layoutNow.debugX, this.debugBeside ? this.debugBeside.y : this.layoutNow.debugY);
+    // Squadrons 3 (your note 9 Dec): the list (all bots of an arena) is taller than the screen: it shows as many lines as fit
+    // and scrolls with the mouse wheel (or PageUp / PageDown); a line at the bottom says which lines are shown.
+    const dx = this.debugBeside ? this.debugBeside.x : this.layoutNow.debugX;
+    const dy = this.debugBeside ? this.debugBeside.y : this.layoutNow.debugY;
+    let lines = d.debugLines;
+    let first = 0; // index of the first shown line
+    this.debugScrollable = false;
+    if (d.debug) {
+      const room = Math.max(6, Math.floor((this.lastSize.h - dy - 92) / this.debugLineH)); // (the dashboard and the guns panel stand along the bottom edge)
+      if (lines.length > room) {
+        const inner = room - 1;
+        const maxScroll = lines.length - inner;
+        this.debugScroll = Math.min(maxScroll, Math.max(0, this.debugScroll));
+        first = this.debugScroll;
+        const part = lines.slice(first, first + inner);
+        part.push(`-- lines ${first + 1}-${first + inner} of ${lines.length}: wheel / PgUp / PgDn --`);
+        lines = part;
+        this.debugScrollable = true;
+      } else this.debugScroll = 0;
+    }
+    this.debugText.setVisible(d.debug).setText(d.debug ? lines.join('\n') : '');
+    if (d.debug) {
+      // A line longer than the screen is cut (the bot lines carry a lot): by the measured width of the widest line.
+      const availW = this.lastSize.w - dx - 14;
+      const w = this.debugText.width;
+      if (w > availW && availW > 40) {
+        const longest = lines.reduce((m, l) => Math.max(m, l.length), 1);
+        const cut = Math.max(20, Math.floor((longest * availW) / w) - 1);
+        this.debugText.setText(lines.map((l) => (l.length > cut ? `${l.slice(0, cut - 1)}~` : l)).join('\n'));
+      }
+      this.debugText.setPosition(dx, dy);
+    }
     this.hint.setVisible(!d.debug && !this.touch && !l.narrow).setText('M map (click: route)   V spyglass   H help');
+    this.debugBox = null;
     if (d.debug) {
       const b = this.debugText.getBounds();
+      if (lines.length > 0 && b.height > 0) this.debugLineH = b.height / lines.length;
       this.gfx.debug.fillStyle(0x000000, DEBUG_PLATE_ALPHA); // M3 step 7c: lighter, the sea shows through
       this.gfx.debug.fillRoundedRect(b.x - 4, b.y - 3, b.width + 8, b.height + 6, 6);
+      this.debugBox = { x: b.x - 4, y: b.y - 3, w: b.width + 8, h: b.height + 6 };
+      for (const m of d.debugMarks ?? []) {
+        const idx = d.debugLines.length - m.fromEnd - first; // the line's place among the shown ones
+        if (idx < 0 || idx >= lines.length - (this.debugScrollable ? 1 : 0)) continue;
+        this.gfx.debug.fillStyle(m.colour, 1).fillRect(b.x - 4, Math.round(b.y + idx * this.debugLineH), 3, Math.round(this.debugLineH));
+      }
     }
+  }
+
+  /** Squadrons 3: the help text's plate (screen px), or null when it is not shown: the wheel over it scrolls the list. */
+  debugBounds(): { x: number; y: number; w: number; h: number } | null {
+    return this.debugBox;
+  }
+
+  /** Squadrons 3: scroll the help text by `lines` (negative: up). Returns false when the text does not scroll. */
+  scrollDebug(lines: number): boolean {
+    if (!this.debugScrollable) return false;
+    this.debugScroll = Math.max(0, this.debugScroll + lines);
+    return true;
+  }
+
+  /** How many lines a page of the help text moves. */
+  debugPage(): number {
+    return Math.max(3, Math.floor((this.lastSize.h - 130) / this.debugLineH) - 2);
   }
 
   /** My ship panel as it is now (a phone: mini or open), so the arena buttons can go under it. */

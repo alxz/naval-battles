@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
-import { CONVOY, assignConvoys, canEscort, escortNear, escorteeOf, guardBonus, releaseEscort, releaseEscortsOf, stationPoint, stepConvoys } from './convoy';
+import { CONVOY, assignConvoys, caravanMarkOf, numberCaravans, canEscort, escortNear, escorteeOf, guardBonus, releaseEscort, releaseEscortsOf, stationPoint, stepConvoys } from './convoy';
 import { portsCached } from './port';
 import type { BotState, ShipState, World } from './types';
 import { ISLANDS, SHIP_CLASSES } from './data';
@@ -364,5 +364,59 @@ describe('caravans in Solo (Squadrons 3)', () => {
     stepConvoys(w, ISLANDS);
     expect(bot(warships[0]!).escortOf).toBeUndefined();
     expect(canEscort(w, warships[0]!, bot(warships[0]!))).toBe(false);
+  });
+});
+
+describe('caravan numbers (Squadrons 3)', () => {
+  it('a new caravan gets the next number on all its ships; a merge keeps the older number; a lone ship has none', () => {
+    const { w, traders, warships, bot } = field();
+    bot(traders[1]!).caravanOf = traders[0]!.id;
+    bot(warships[0]!).escortOf = traders[0]!.id;
+    bot(warships[1]!).escortOf = traders[2]!.id;
+    numberCaravans(w);
+    const no = (s: ShipState): number | undefined => bot(s).caravanNo;
+    expect(no(traders[0]!)).toBe(1);
+    expect(no(traders[1]!)).toBe(1);
+    expect(no(warships[0]!)).toBe(1);
+    expect(no(traders[2]!)).toBe(2);
+    expect(no(warships[1]!)).toBe(2);
+    expect(no(traders[3]!)).toBeUndefined();
+    // the caravan of trader 2 joins the first one: the older number stays
+    bot(traders[2]!).caravanOf = traders[0]!.id;
+    bot(warships[1]!).escortOf = traders[0]!.id;
+    numberCaravans(w);
+    expect(no(traders[2]!)).toBe(1);
+    expect(no(warships[1]!)).toBe(1);
+    // the leader is gone: a follower leads, the number stays
+    delete bot(traders[1]!).caravanOf;
+    for (const b of w.bots) if (b.caravanOf === traders[0]!.id) b.caravanOf = traders[1]!.id;
+    for (const b of w.bots) if (b.escortOf === traders[0]!.id) b.escortOf = traders[1]!.id;
+    numberCaravans(w);
+    expect(no(traders[1]!)).toBe(1);
+    // all links cut: the numbers go
+    for (const b of w.bots) {
+      delete b.caravanOf;
+      delete b.escortOf;
+    }
+    numberCaravans(w);
+    expect(w.bots.every((b) => b.caravanNo === undefined)).toBe(true);
+    // the next new caravan does not reuse a number
+    bot(warships[0]!).escortOf = traders[0]!.id;
+    numberCaravans(w);
+    expect(no(traders[0]!)).toBe(3);
+  });
+
+  it('caravanMarkOf: the number, "?" while waiting in port, nothing for a lone or a sunk ship', () => {
+    const { w, traders, warships, bot } = field();
+    bot(warships[0]!).escortOf = traders[0]!.id;
+    numberCaravans(w);
+    expect(caravanMarkOf(w, traders[0]!.id)).toEqual({ no: 1 });
+    bot(traders[0]!).wait = { seconds: 5 };
+    expect(caravanMarkOf(w, traders[0]!.id)).toEqual({ wait: true });
+    expect(caravanMarkOf(w, traders[3]!.id)).toBeNull();
+    bot(traders[0]!).wait = undefined;
+    delete bot(traders[0]!).wait;
+    traders[0]!.sunk = true;
+    expect(caravanMarkOf(w, traders[0]!.id)).toBeNull();
   });
 });

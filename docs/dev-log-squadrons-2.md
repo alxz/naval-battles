@@ -33,3 +33,10 @@ The developer's rules of 9 Dec (see the message "Squadrons 2"), first version, i
 - In Solo the team is the side (0 = your friends, 1 = enemies) and a caravan has one flag, so `setSide()` in `convoy.ts` never changes a team outside the arena. Your friends (team 0) are neither escorts nor convoyed traders (they keep to `friends.ts`); only the enemy side sails in caravans. No start escorts in Solo (they would change the flag): a free warship takes a sailing trader in sight under guard (adoptM), caravans merge on the way, a trader that reaches a port waits there.
 - TEMPORARY: `TEST_MORE_BOTS = 1.5` in `sim/world.ts`: Solo has 50% more bots (the panel number and the random 6-8 both). Set it back to 1.
 - Test: `convoySolo.test.ts` (12 bots, 15 minutes, teams stay 0 / 1). Caravans are rare at a Solo start because the bots hunt you.
+
+### Sq 3 addition: the caravan badge and the lists (your note 9 Dec)
+
+- sim: `numberCaravans()` (end of `stepConvoys`): every ship of a caravan (leader, followers, escorts) carries `bot.caravanNo`, the serial number of the caravan (`world.caravanSeq`); a merge keeps the older number, a lost leader keeps it, a ship out of any caravan loses it. For the eye only: no rule reads it. `caravanMarkOf()` gives `{no}`, `{wait}` (a trader in port waiting for an escort: "?") or null. Tests in `convoy.test.ts`.
+- ShipBars: a circle with the number (or "?") right of the bars (after the hat), for a ship whose flag is seen; none for a ship outside a caravan; it follows the caravan's state each second. `view/caravanMark.ts`: eight colours, the number picks one.
+- Lists: the tag `[C3]` / `[C?]` and the caravan's colour in the name over the ship, the arena table (a stripe at the row's edge), the foes list of Solo (the row's colour) and the help list (H: a stripe).
+- The help list (H): shows as many lines as fit above the dashboard and scrolls: mouse wheel over it, PageUp / PageDown; the last line says which lines are shown; long lines are cut with "~".

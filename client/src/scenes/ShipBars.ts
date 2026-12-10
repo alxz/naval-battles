@@ -12,6 +12,8 @@ import { FLAG_COLOURS, FLAG_KEYS, FLAGS, NATIONS } from '../view/flags';
 import type { FlagKey } from '../view/flags';
 import { BAR_ICONS } from '../view/barIcons';
 import { LABEL_SLOTS } from '../view/labelSlots';
+import type { CaravanMark } from '../sim/convoy';
+import { markColour, markLabel } from '../view/caravanMark';
 
 /** A label over a ship (M3 step 6c: "WANTED: ..." over an offender), or null for none. */
 export type ShipLabel = { text: string; colour: string } | null;
@@ -28,6 +30,7 @@ export class ShipBars {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly labels: Phaser.GameObjects.Text[] = [];
   private readonly flags: Phaser.GameObjects.Image[] = [];
+  private readonly badges: Phaser.GameObjects.Text[] = []; // Squadrons 3: the caravan number inside the badge circle
   private readonly hats: Phaser.GameObjects.Image[] = []; // 3m: the Santa hat that marks a decorated ship
 
   constructor(scene: Phaser.Scene) {
@@ -54,6 +57,7 @@ export class ShipBars {
     for (let i = 0; i < MAX_LABELS; i++) this.flags.push(scene.add.image(0, 0, `flag-${NATIONS[0]}`).setOrigin(0, 0).setScrollFactor(0).setDepth(2.5).setVisible(false));
     makeHatTexture(scene);
     for (let i = 0; i < MAX_LABELS; i++) this.hats.push(scene.add.image(0, 0, HAT_KEY).setOrigin(0, 0).setScrollFactor(0).setDepth(2.5).setVisible(false));
+    for (let i = 0; i < MAX_LABELS; i++) this.badges.push(scene.add.text(0, 0, '', textStyle('small', '#10161c')).setScrollFactor(0).setDepth(2.6).setVisible(false));
     for (let i = 0; i < MAX_LABELS; i++) this.labels.push(scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(3).setVisible(false));
   }
 
@@ -69,6 +73,7 @@ export class ShipBars {
     detail: (i: number) => 0 | 1 | 2 = () => 1,
     dot: (i: number) => boolean = () => false,
     hat: (i: number) => boolean = () => false,
+    caravan: (i: number) => CaravanMark | null = () => null,
   ): void {
     const g = this.g;
     g.clear();
@@ -93,6 +98,7 @@ export class ShipBars {
     });
     for (const f of this.flags) f.setVisible(false);
     for (const h of this.hats) h.setVisible(false);
+    for (const b of this.badges) b.setVisible(false);
     if (!visible) return;
     ships.forEach((ship, i) => {
       const pose = poses[i];
@@ -118,6 +124,22 @@ export class ShipBars {
       }
       // 3m: a decorated ship wears a Santa hat to the right of its bars (shown whether or not its flag is known).
       if (hat(i)) this.hats[i]?.setPosition(bar.x + bar.width + 3, bar.y - 1).setVisible(true);
+      // Squadrons 3 (your idea 9 Dec): the caravan badge right of the bars: a circle with the caravan's number, "?" while a trader
+      // waits in port for an escort; no badge for a ship outside any caravan. It needs the flag to be seen (the same sight rule).
+      const mark = flag(i) ? caravan(i) : null;
+      if (mark) {
+        const label = markLabel(mark);
+        const r = label.length > 1 ? 7 : 6;
+        const cx = bar.x + bar.width + 5 + r + (hat(i) ? 14 : 0);
+        const cy = bar.y + 3;
+        g.fillStyle(0x10161c, 0.9).fillCircle(cx, cy, r + 1);
+        g.fillStyle(markColour(mark), 1).fillCircle(cx, cy, r);
+        const t = this.badges[i];
+        if (t) {
+          paint(t.setVisible(true), label);
+          t.setPosition(Math.round(cx - t.width / 2), Math.round(cy - t.height / 2));
+        }
+      }
       // The ship's flag to the left of the bars.
       const nation = flag(i);
       if (!nation) return;

@@ -454,4 +454,53 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
       }
     }
   }
+
+  numberCaravans(world);
+}
+
+
+/**
+ * Squadrons 3 (your idea 9 Dec): every ship of a caravan (traders, escorts, the leader) carries the caravan's serial number, so the
+ * screen can show a badge. A new group gets the next number; a group that already holds numbers keeps the smallest one that no
+ * other group took in this pass (a merge keeps the older number, a leader lost keeps the number); ships out of any caravan lose it.
+ * The numbers are for the eye only: no rule reads them.
+ */
+export function numberCaravans(world: World): void {
+  const members = new Map<number, number[]>(); // leader id -> ship ids (leader first)
+  for (const b of world.bots) {
+    const leader = b.caravanOf ?? b.escortOf;
+    if (leader === undefined) continue;
+    if (!members.has(leader)) members.set(leader, [leader]);
+    members.get(leader)!.push(b.shipId);
+  }
+  const taken = new Set<number>();
+  const groups = [...members.entries()].sort((a, b) => a[0] - b[0]);
+  const assigned = new Map<number, number>();
+  for (const [, ids] of groups) {
+    const have = ids.map((id) => botOf(world, id)?.caravanNo).filter((n): n is number => n !== undefined && !taken.has(n));
+    let no = have.length > 0 ? Math.min(...have) : undefined;
+    if (no === undefined) {
+      world.caravanSeq = (world.caravanSeq ?? 0) + 1;
+      no = world.caravanSeq;
+    }
+    taken.add(no);
+    for (const id of ids) assigned.set(id, no);
+  }
+  for (const b of world.bots) {
+    const no = assigned.get(b.shipId);
+    if (no === undefined) delete b.caravanNo;
+    else b.caravanNo = no;
+  }
+}
+
+/** What the badge of a ship shows: its caravan's number, a "?" while it waits in port for an escort, or nothing. */
+export type CaravanMark = { no: number } | { wait: true };
+
+export function caravanMarkOf(world: World, shipId: number): CaravanMark | null {
+  const b = botOf(world, shipId);
+  if (!b) return null;
+  const s = shipOf(world, shipId);
+  if (!s || s.sunk) return null;
+  if (b.wait) return { wait: true };
+  return b.caravanNo !== undefined ? { no: b.caravanNo } : null;
 }

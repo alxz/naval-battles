@@ -6,8 +6,10 @@ import { paint, textStyle } from './text';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
 import { FADE_SECONDS } from '../view/messageLog';
+import type { CaravanMark } from '../sim/convoy';
+import { markCss, markTag } from '../view/caravanMark';
 
-const MAX_ROWS = 10;
+const MAX_ROWS = 16; // Squadrons 3: Solo has up to 50% more bots for the tests
 const LINE_H = 10;
 const COLOURS = { seen: '#ffffff', sunk: '#8a8a8a', unknown: '#c9d4dc' } as const;
 
@@ -70,7 +72,7 @@ export class Roster {
    * `at`: top left corner of the block. M4d-3 (your idea 4 Dec): the block is folded into one line, the goal in short
    * (`GOAL: SINK 3 SHIPS 0/3 [+]`); a tap opens it: under the goal come your gold, then the foes (`FOES 3/8` and their names).
    */
-  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, flash = false, icon: { w: number; h: number; dockW: number; sideX?: number } = { w: 24, h: 18, dockW: this.dockW ?? 160 }): void {
+  update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, flash = false, icon: { w: number; h: number; dockW: number; sideX?: number } = { w: 24, h: 18, dockW: this.dockW ?? 160 }, mark: (id: number) => CaravanMark | null = () => null): void {
     this.plate.clear();
     this.strike.clear();
     if (rows.length === 0) return this.hide();
@@ -97,8 +99,9 @@ export class Roster {
       // (your gold is on the ship card, key I: M4c-3)
       lines.push({ text: this.summary, label: rosterSummary(rows), colour: '#ffffff', indent: 0 });
       shown.forEach((row, i) => {
-        const label = `${row.name}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`;
-        lines.push({ text: this.rows[i]!, label, colour: COLOURS[row.state], indent: 4 });
+        const m = row.state === 'seen' ? mark(row.id) : null; // Squadrons 3: the caravan tag and colour of a ship in sight
+        const label = `${row.name}${m ? ` ${markTag(m)}` : ''}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`;
+        lines.push({ text: this.rows[i]!, label, colour: m ? markCss(m) : COLOURS[row.state], indent: 4 });
       });
     }
     for (const t of [this.summary, ...this.goalRows, ...this.rows]) t.setVisible(false);

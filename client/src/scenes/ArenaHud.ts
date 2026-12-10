@@ -11,6 +11,8 @@ import { shipBar } from '../view/shipBar';
 import { panelCovers, overlaps } from '../view/hudLayout';
 import { fitRows } from '../view/arenaResults';
 import type { Rect } from '../view/hudLayout';
+import type { CaravanMark } from '../sim/convoy';
+import { markColour, markTag } from '../view/caravanMark';
 
 /** The table's plate: darker on a computer, lighter on touch screens (M3 step 4c). */
 const PLATE_ALPHA = 0.45;
@@ -28,6 +30,7 @@ export interface ArenaScreen {
   known: readonly { shown: boolean }[]; // M4b step 4: names only over ships the screen shows (bot's eyes)
   decorated?: (shipId: number) => boolean; // 3m: a Christmas-decorated ship gets a star in the table
   speeds?: boolean; // M4-6: the speed of every ship beside its name (Y)
+  mark?: (shipId: number) => CaravanMark | null; // Squadrons 3: the caravan badge of a ship (a tag in its name, a stripe in the table)
   botEyes: boolean; // the EYES button: BOT = what the watched bot sees, ALL = everything
 }
 
@@ -149,7 +152,7 @@ export class ArenaHud {
       const params = SHIP_CLASSES[ship.shipClass];
       // An offender of a port's peace: "WANTED: ..." in red until it is pardoned (M3 step 6c).
       const tag = screen.botEyes ? '' : botTag(world.bots.find((b) => b.shipId === ship.id), arena.pilots); // what it is doing (D75), only for SEE ALL
-      const look = shipLabel(ship, `#${pilot.number} ${pilot.name} ${pilot.wins}${screen.speeds ? ` ${ship.speed.toFixed(1)} m/s` : ''}${tag ? ` ${tag}` : ''}`, ship.id === focusId ? '#ffe066' : '#ffffff');
+      const look = shipLabel(ship, `#${pilot.number} ${pilot.name} ${pilot.wins}${screen.speeds ? ` ${ship.speed.toFixed(1)} m/s` : ''}${tag ? ` ${tag}` : ''}${screen.mark?.(ship.id) ? ` ${markTag(screen.mark(ship.id)!)}` : ''}`, ship.id === focusId ? '#ffe066' : '#ffffff');
       paint(label.setVisible(true), look.text, look.colour);
       // Above the ship's bars (whole pixels: a text centred on a half pixel shimmers).
       const top = params ? shipBar(params, pose.x, pose.y, pose.headingRad, 1, s).y - 3 : Math.round(pose.y * s) - 30;
@@ -171,9 +174,10 @@ export class ArenaHud {
       `${' '.repeat(24)}  W   E   L   C  GOLD`, // wins, escapes (M3 step 7a), losses, captures (M4-3), gold aboard
       ...rows.map((p) => {
         const ship = world.ships.find((sh) => sh.id === p.shipId);
+        const caravan = screen.mark?.(p.shipId) ?? null;
         const mark = p.shipId === focusId ? '>' : ' ';
         const star = screen.decorated?.(p.shipId) ? '*' : ' ';
-        return `${mark}${star}#${p.number} ${p.name.padEnd(12)} ${(ship?.shipClass ?? '').slice(0, 5).padEnd(5)} ${String(p.wins).padStart(3)} ${String(p.escapes ?? 0).padStart(3)} ${String(p.losses).padStart(3)} ${String(p.captures ?? 0).padStart(3)} ${String(ship?.gold ?? '-').padStart(5)}${ship?.sunk ? ' sunk' : ship?.struck ? ' struck' : ship?.prizeOf ? ' prize' : ''}`;
+        return `${mark}${star}#${p.number} ${p.name.padEnd(12)} ${(ship?.shipClass ?? '').slice(0, 5).padEnd(5)} ${String(p.wins).padStart(3)} ${String(p.escapes ?? 0).padStart(3)} ${String(p.losses).padStart(3)} ${String(p.captures ?? 0).padStart(3)} ${String(ship?.gold ?? '-').padStart(5)}${ship?.sunk ? ' sunk' : ship?.struck ? ' struck' : ship?.prizeOf ? ' prize' : ''}${caravan ? ` ${markTag(caravan)}` : ''}`;
       }),
     ];
     this.board.setText(lines.join('\n'));
@@ -200,12 +204,22 @@ export class ArenaHud {
       b = this.board.getBounds();
     }
     const plateRect = { x, y, w: b.width + 8, h: b.height + 6 };
+    // Squadrons 3: a stripe in the caravan's colour at the left edge of each row of a ship that sails in a caravan.
+    const stripes: { row: number; colour: number }[] = [];
+    if (this.open) {
+      const first = lines.length - rows.length;
+      rows.forEach((p, k) => {
+        const m = screen.mark?.(p.shipId);
+        if (m) stripes.push({ row: first + k, colour: markColour(m) });
+      });
+    }
     // See-through while a ship sails under the table (M3 step 4c), like the HUD panels.
     const goal = panelCovers(plateRect, screen.ships) ? COVERED_ALPHA : 1;
     this.fade += (goal - this.fade) * Math.min(1, screen.seconds * FADE_PER_SECOND);
     this.plate.clear();
     this.plate.fillStyle(0x000000, this.touch ? PLATE_ALPHA_TOUCH : PLATE_ALPHA);
     this.plate.fillRect(plateRect.x, plateRect.y, plateRect.w, plateRect.h);
+    for (const st of stripes) this.plate.fillStyle(st.colour, 1).fillRect(plateRect.x, Math.round(plateRect.y + 3 + st.row * this.lineHeight), 3, Math.round(this.lineHeight));
     this.plate.setAlpha(this.fade);
     this.board.setAlpha(Math.max(0.35, this.fade));
 
