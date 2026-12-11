@@ -1,0 +1,14 @@
+{
+  "laneLengthShare": 0.35,
+  "laneExtraM": 4,
+  "minAlongM": 8,
+  "rollSeconds": 3,
+  "humanFactor": 0.5,
+  "careSigmaGood": 0.4,
+  "careSigmaBad": 1.6,
+  "careWeightSkill": 0.6,
+  "recklessCap": 0.9,
+  "defaultCourage": 0.7,
+  "blockedNudgeSeconds": 6,
+  "nudgeRad": 0.35
+}

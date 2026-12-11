@@ -107,6 +107,7 @@ export type SimEvent =
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
+  | { type: 'holdFire'; shipId: number; friendId: number; through: boolean } // MP-11: a friend stands on the line of fire: held back, or fired through all the same
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
   | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
@@ -507,6 +508,22 @@ export interface SkillParams {
   fleeEdgeWeight: number;
 }
 
+/** MP-11: how bots treat a friend on their line of fire (data/friendFire.json, sim/fireLine.ts). */
+export interface FriendFireParams {
+  laneLengthShare: number; // a friend is on the line when its centre is within this share of its length (+ laneExtraM) of the line
+  laneExtraM: number;
+  minAlongM: number; // ... and between this distance from the muzzle and the aim point
+  rollSeconds: number; // a new "fire anyway" roll every this many seconds
+  humanFactor: number; // the chance is multiplied by this when the friend is a human captain
+  careSigmaGood: number; // aim error (deg) of a skilled gunner: full care from the gunnery ...
+  careSigmaBad: number; // ... and of a poor one: none
+  careWeightSkill: number; // care = this x gunnery care + (1 - this) x a stable personal hash
+  recklessCap: number; // the chance never goes above this
+  defaultCourage: number;
+  blockedNudgeSeconds: number; // a bot held back this long turns a little away from the friend ...
+  nudgeRad: number; // ... by this much
+}
+
 export interface BotPersonality {
   preferredRange: number; // metres it likes for a broadside fight
   patienceSeconds: number; // how long it chases without gaining before it gives up
@@ -554,6 +571,7 @@ export interface BotState {
   // --- M3 step 6c ---
   route?: { goalX: number; goalY: number; points: { x: number; y: number }[]; ageSeconds: number; wide?: boolean }; // its way round the land (sim/path.ts)
   quietSeconds?: number; // seconds in a fight without firing a broadside (then it closes in)
+  blockedSeconds?: number; // MP-11: how long a friend has stood on its line of fire (it holds the fire meanwhile)
   rammer?: boolean; // it has rammed an enemy on purpose and hit: now it likes the tactic (chain, grape, ram)
   // --- M3 step 7b: crew spirit and running ---
   fear?: number; // grows with hits, men lost and near misses (more under a black flag), fades slowly

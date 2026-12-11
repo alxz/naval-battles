@@ -1,5 +1,15 @@
 # Idea: credit for a sinking by contribution (11 Dec 2026, parked, D37)
 
+## Developer's decisions (11 Dec, after reading this proposal)
+1. At a sinking, find who contributed most by the damage done to the ship: **hull + crew + sails** all count. The last ball gives a small bonus. What is shared is **winning points** (score).
+2. **No gold for a sinking**, except when the sinking fulfils a **contract** (the planned contracts, bounty hunters and privateers system).
+3. The **battle statistics of every ship** count the points earned in the battle, beside the gold earned in the game. Every ship sunk and every ship captured in boarding adds points.
+4. **Bots share the winning points too**; their names appear in the final table.
+5. In multiplayer every player also gets a **goal** (earn points, sink enemies, find and capture a pirate or trader ship without sinking her, ...). The Solo goal mechanism (`view/goal.ts`) is moved to the multiplayer game. When one player reaches his goal, **every player online** is told: a message in the middle of the screen with the winner's name and the result, written to the game log, which goes away after 10 s or by a click on X.
+
+Build order proposed: MP-12 = points by contribution (ledger of hull + crew + sails damage per ship, sharing, last-ball bonus, statistics and the final table with bots); MP-13 = goals in multiplayer with the announcement. The gold rule (2) needs no code now: the gold of a sinking stays 0 until contracts exist.
+
+
 Developer's questions (11 Dec): when several players fight one bot, who is the winner and who is paid? Can the game see who contributed and reward each by his part?
 
 ## What the code does now

@@ -3,6 +3,7 @@ import boardingJson from '../data/boarding.json';
 import friendsJson from '../data/friends.json';
 import netJson from '../data/net.json';
 import botsJson from '../data/bots.json';
+import friendFireJson from '../data/friendFire.json';
 import damageJson from '../data/damage.json';
 import gunsJson from '../data/guns.json';
 import autopilotJson from '../data/autopilot.json';
@@ -16,7 +17,7 @@ import upwindJson from '../data/upwind.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { NetParams, AmmoParams, AmmoType, AutopilotParams, BotParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
+import type { NetParams, AmmoParams, AmmoType, AutopilotParams, BotParams, FriendFireParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -132,6 +133,9 @@ export const GUNS: GunParams = gunsJson;
 
 /** How bots behave (plan 4.9). */
 export const BOTS: BotParams = botsJson;
+
+/** MP-11: bots and a friend on their line of fire. */
+export const FRIEND_FIRE: FriendFireParams = friendFireJson;
 
 /** Collisions between ships and repair at sea. */
 export const DAMAGE: DamageParams = damageJson;

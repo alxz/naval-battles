@@ -11,6 +11,7 @@
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
 import { inPlunderWindow } from './captains';
+import { friendOnLine, firesThrough } from './fireLine';
 import { inTruce } from './truce';
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
@@ -28,7 +29,7 @@ import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWa
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
 import { CONVOY, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
-import { BOTS, DAMAGE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
+import { BOTS, DAMAGE, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
 import { touchesLand } from './land';
@@ -1266,7 +1267,30 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     const onElevation = Math.abs(next - goalDeg) <= p.aimToleranceDeg;
     // M3 step 7b: no shot into a hill or a cliff (the balls would stick in the land).
     const clear = ready && inArc && onElevation ? shotClear(ship, target, next, islands) : true;
+    // MP-11: look before firing. A friend (same team, a human too) on the flight path takes the ball: hold the fire, unless this
+    // bot is bold and careless enough to fire all the same (a fresh roll every few seconds). Meanwhile it keeps its course, and after a
+    // while turns a little away from the friend, so that the line opens (or it boards or rams by its own rule).
+    const friend = ready && inArc && onElevation && clear ? friendOnLine(world, ship, enemy.id, target, FRIEND_FIRE) : null;
+    if (friend) {
+      const through = firesThrough(world, bot, ship, friend, FRIEND_FIRE);
+      if (through) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through });
+      if (!through) {
+        const before = bot.blockedSeconds ?? 0;
+        bot.blockedSeconds = before + thinkSeconds;
+        if (Math.floor(bot.blockedSeconds) !== Math.floor(before)) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through }); // (one a second, not one a think)
+        if (bot.blockedSeconds >= FRIEND_FIRE.blockedNudgeSeconds) {
+          const away = Math.sign(Math.sin(normalizeAngle(Math.atan2(friend.y - ship.y, friend.x - ship.x) - ship.headingRad))) || 1;
+          const set = commands.filter((c) => c.type === 'setRudder');
+          const last = set.length > 0 ? (set[set.length - 1] as { value: number }).value : ship.rudder;
+          commands.push({ type: 'setRudder', shipId: id, value: clamp(last - away * FRIEND_FIRE.nudgeRad, -1, 1) });
+        }
+        return commands;
+      }
+    } else if (ready && inArc && onElevation && clear) {
+      delete bot.blockedSeconds;
+    }
     if (ready && inArc && onElevation && clear) {
+      delete bot.blockedSeconds;
       commands.push({ type: 'fire', shipId: id, side });
       bot.quietSeconds = 0;
       bot.aimErrorDeg = nextGaussian(world) * bot.personality.aimErrorSigmaDeg; // a new misjudgement for the next broadside
