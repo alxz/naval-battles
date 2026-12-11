@@ -73,6 +73,28 @@ interface Connection {
   name: string;
 }
 
+/** Bot memory that only the host's decisions use; the screen and the log never read it (checked in D108). */
+const HOST_ONLY_BOT_FIELDS = ['progress', 'plan', 'planIndex', 'route', 'tradeTo', 'tackSeconds', 'weighLeft', 'weighDistance', 'wasAground', 'chaseStartDistance', 'chaseSeconds', 'sinceTick', 'waitingBerth', 'aimErrorDeg', 'ramMemory', 'breakOffLeft', 'quietSeconds'];
+
+/** Numbers go out with 3 decimals (a millimetre, a twentieth of a degree): the long tails cost a third of the text. */
+export function roundNumbers(_key: string, value: unknown): unknown {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
+}
+
+/** A copy of the world for the wire: the same shape, less in it. The host's own world is not touched. */
+export function slimWorld(world: World, withFog: boolean): World {
+  const humans = new Set(humanIds(world));
+  const slim: World = { ...world };
+  slim.bots = world.bots.map((bot) => {
+    const copy: Record<string, unknown> = { ...bot };
+    for (const key of HOST_ONLY_BOT_FIELDS) delete copy[key];
+    return copy as unknown as World['bots'][number];
+  });
+  if (world.sight) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
+  if (!withFog) delete slim.fog;
+  return slim;
+}
+
 /** What `join` answers. */
 export type JoinResult = { ok: true; shipId: number; name: string; reclaimed: boolean } | { ok: false; reason: string };
 
@@ -87,6 +109,7 @@ export class HostCore {
   private readonly respawnAt = new Map<number, number>();
   private events: SimEvent[] = [];
   /** Counters for the host log. */
+  private snapshotsMade = 0;
   readonly stats = { commands: 0, rejected: 0, snapshots: 0, snapshotBytes: 0, steps: 0 };
 
   private readonly log: (line: string) => void;
@@ -103,6 +126,16 @@ export class HostCore {
 
   get world(): World {
     return this.sim.world;
+  }
+
+  /** MP-4: is this connection on a ship now? */
+  hasConnection(connId: number): boolean {
+    return this.connections.has(connId);
+  }
+
+  /** MP-4: the name of the person on this connection. */
+  connectionName(connId: number): string | undefined {
+    return this.connections.get(connId)?.name;
   }
 
   /** Names of the people on board now. */
@@ -179,20 +212,26 @@ export class HostCore {
     return this.running && this.world.tick % NET.snapshotEverySteps === 0;
   }
 
-  /** The snapshot as text (the same for everybody), with the events since the last one. */
+  /**
+   * The snapshot as text (the same for everybody), with the events since the last one. It is a slim copy of the world (D108):
+   * what only the host needs is left out (the bots' route and progress memory, the sight lists of ships that nobody steers),
+   * the fog banks (static puffs, slow drift) go only every `fogEverySnapshots`-th time, and numbers are rounded to 3 decimals.
+   */
   snapshot(): string {
-    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: this.world, events: this.events };
+    const full = this.snapshotsMade % NET.fogEverySnapshots === 0;
+    this.snapshotsMade += 1;
+    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: slimWorld(this.world, full), events: this.events };
     this.events = [];
-    const text = JSON.stringify(message);
+    const text = JSON.stringify(message, roundNumbers);
     this.stats.snapshots += 1;
     this.stats.snapshotBytes += text.length;
     return text;
   }
 
-  /** The world as text for a person who has just joined: no events (he has not seen the old ones). */
+  /** The world as text for a person who has just joined: no events (he has not seen the old ones), fog included. */
   fullSnapshot(): string {
-    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: this.world, events: [] };
-    return JSON.stringify(message);
+    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: slimWorld(this.world, true), events: [] };
+    return JSON.stringify(message, roundNumbers);
   }
 
   welcome(shipId: number, name: string): HostMessage {

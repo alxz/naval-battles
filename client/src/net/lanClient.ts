@@ -6,11 +6,20 @@ import { createWorld } from '../sim/world';
 import { parseHostMessage } from './protocol';
 import { RemoteSimulation } from './remoteSimulation';
 
-export type LanStatus = 'connecting' | 'joined' | 'rejected' | 'closed';
+export type LanStatus = 'idle' | 'connecting' | 'lobby' | 'joined' | 'rejected' | 'closed';
+
+/** MP-4: what the host says about the lobby. */
+export interface LobbyInfo {
+  players: string[];
+  leader: string;
+  max: number;
+}
 
 export class LanClient {
   readonly sim: RemoteSimulation;
-  status: LanStatus = 'connecting';
+  status: LanStatus = 'idle';
+  /** MP-4: the people waiting in the lobby (null before the host has said). */
+  lobby: LobbyInfo | null = null;
   shipId = -1;
   name = '';
   reason = '';
@@ -21,7 +30,7 @@ export class LanClient {
   rttMs = 0;
   worstRttMs = 0;
   bytesIn = 0;
-  private readonly socket: WebSocket;
+  private socket: WebSocket | null = null;
   private pings = new Map<number, number>();
   private pingN = 0;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -29,22 +38,43 @@ export class LanClient {
   /** Called on a status change (joined, rejected, closed) and on a "players" change. */
   onChange: () => void = () => undefined;
 
-  constructor(url: string, wantedName: string) {
-    this.socket = new WebSocket(url);
-    this.sim = new RemoteSimulation(createWorld(), (text) => {
-      if (this.socket.readyState === WebSocket.OPEN) this.socket.send(text);
-    });
-    this.socket.onopen = (): void => {
-      this.socket.send(JSON.stringify({ t: 'hello', name: wantedName }));
+  constructor() {
+    this.sim = new RemoteSimulation(createWorld(), (text) => this.sendText(text));
+  }
+
+  private sendText(text: string): void {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) this.socket.send(text);
+  }
+
+  /** MP-4: ask the host to start the game (only the leader's request counts). */
+  start(): void {
+    this.sendText(JSON.stringify({ t: 'start' }));
+  }
+
+  /** Connect to the host and say who I am. The host answers with the lobby (a game not begun) or the welcome (a game running). */
+  connect(url: string, wantedName: string): void {
+    this.status = 'connecting';
+    this.reason = '';
+    const socket = new WebSocket(url);
+    this.socket = socket;
+    socket.onopen = (): void => {
+      socket.send(JSON.stringify({ t: 'hello', name: wantedName }));
       this.pingTimer = setInterval(() => this.ping(), 2000);
     };
-    this.socket.onmessage = (e: MessageEvent): void => {
+    socket.onmessage = (e: MessageEvent): void => {
       if (typeof e.data !== 'string') return;
       this.bytesIn += e.data.length;
       const m = parseHostMessage(e.data);
       if (!m) return;
       if (m.t === 'snap') this.sim.receive(m);
-      else if (m.t === 'welcome') {
+      else if (m.t === 'lobby') {
+        this.name = m.you;
+        this.side = m.side;
+        this.seed = m.seed;
+        this.lobby = { players: m.players, leader: m.leader, max: m.max };
+        this.status = 'lobby'; // also after a joined game: a NEW SEA sent everybody back (the screen reloads)
+        this.onChange();
+      } else if (m.t === 'welcome') {
         this.shipId = m.shipId;
         this.name = m.name;
         this.side = m.side;
@@ -74,22 +104,23 @@ export class LanClient {
     const closed = (): void => {
       if (this.pingTimer) clearInterval(this.pingTimer);
       if (this.status !== 'rejected') this.status = 'closed';
+      this.lobby = null;
       this.onChange();
     };
-    this.socket.onclose = closed;
-    this.socket.onerror = closed;
+    socket.onclose = closed;
+    socket.onerror = closed;
   }
 
   private ping(): void {
-    if (this.socket.readyState !== WebSocket.OPEN) return;
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
     this.pingN += 1;
     this.pings.set(this.pingN, performance.now());
     if (this.pings.size > 20) this.pings.clear();
-    this.socket.send(JSON.stringify({ t: 'ping', n: this.pingN }));
+    this.sendText(JSON.stringify({ t: 'ping', n: this.pingN }));
   }
 
   close(): void {
     if (this.pingTimer) clearInterval(this.pingTimer);
-    this.socket.close();
+    this.socket?.close();
   }
 }

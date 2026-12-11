@@ -3,6 +3,7 @@ import { captainOf, humanIds } from '../sim/captains';
 import { NET } from '../sim/data';
 import { STEP_SECONDS } from '../sim/step';
 import { createWorld } from '../sim/world';
+import type { World } from '../sim/types';
 import { HostCore } from './lanBattle';
 import { cleanName, commandProblem, parseClientMessage, parseHostMessage } from './protocol';
 import type { HostMessage } from './protocol';
@@ -165,29 +166,14 @@ describe('RemoteSimulation: the browser follows the host', () => {
     expect(remote.takeEvents()).toEqual([]);
   });
 
-  it('draws a ship on the line between its two last snapshots and drops old snapshots', () => {
-    const { core, remote, shipId } = pair();
-    core.world.ships.find((s) => s.id === shipId)!.speed = 0;
-    core.command(1, { type: 'setSails', shipId, value: 1 });
+  it('drops old snapshots and keeps the host world as the newest', () => {
+    const { core, remote } = pair();
     run(core, 1);
-    feed(core, remote);
-    run(core, 0.5);
-    const idx = core.world.ships.findIndex((s) => s.id === shipId);
-    const old = { ...remote.world.ships[idx]! };
     const text = core.snapshot();
     feed2(remote, text);
-    const now = remote.world.ships[idx]!;
-    expect(Math.hypot(now.x - old.x, now.y - old.y)).toBeGreaterThan(1);
-    const start = remote.pose(idx, 0);
-    expect(start.x).toBeCloseTo(old.x, 6);
-    remote.update(0.05);
-    const mid = remote.pose(idx, 0);
-    expect(Math.hypot(mid.x - old.x, mid.y - old.y)).toBeGreaterThan(0);
-    expect(Math.hypot(mid.x - old.x, mid.y - old.y)).toBeLessThan(Math.hypot(now.x - old.x, now.y - old.y));
-    remote.update(5);
-    expect(remote.pose(idx, 0).x).toBeCloseTo(now.x, 6);
     feed2(remote, text); // the same snapshot again
     expect(remote.stale).toBe(1);
+    expect(remote.snapshots).toBe(1);
   });
 
   it('turns the shortest way between two headings', () => {
@@ -200,9 +186,95 @@ describe('RemoteSimulation: the browser follows the host', () => {
     run(core, 0.5);
     feed(core, remote);
     const idx = remote.world.ships.findIndex((s) => s.id === shipId);
-    remote.update(0.05);
-    const h = remote.pose(idx, 0).headingRad;
-    expect(Math.abs(Math.cos(h) + 1)).toBeLessThan(0.05); // near 180 degrees, not near 0
+    for (let i = 0; i < 200; i++) {
+      remote.update(1 / 60);
+      const h = remote.pose(idx, 0).headingRad;
+      expect(Math.abs(Math.cos(h) + 1)).toBeLessThan(0.05); // always near 180 degrees, never swinging through 0
+    }
+  });
+
+  /** A ship sails 10 m/s straight on; its snapshots arrive with a delay that wanders. The picture must move evenly. */
+  function jitterRun(jitterSeconds: number, seconds: number): number[] {
+    const { core, remote, shipId } = pair();
+    const ship = core.world.ships.find((s) => s.id === shipId)!;
+    const idx = core.world.ships.findIndex((s) => s.id === shipId);
+    const arrivals: { at: number; text: string }[] = [];
+    let seed = 12345;
+    const rnd = (): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const dt = 1 / 60;
+    const xs: number[] = [];
+    let hostTime = 0;
+    let nextStep = 0;
+    for (let time = 0; time < seconds; time += dt) {
+      while (nextStep <= time) { // the host's steps
+        ship.x += 10 * STEP_SECONDS; // moved by hand: a ship that sails exactly straight
+        core.step();
+
+        if (core.snapshotDue()) arrivals.push({ at: nextStep + 0.01 + rnd() * jitterSeconds, text: core.snapshot() });
+        nextStep += STEP_SECONDS;
+        hostTime += STEP_SECONDS;
+      }
+      for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i]!.at <= time) { feed2(remote, arrivals[i]!.text); arrivals.splice(i, 1); }
+      remote.update(dt);
+      xs.push(remote.pose(idx, 0).x);
+    }
+    void hostTime;
+    return xs.slice(Math.round(2 / dt)).map((x, i, all) => (i === 0 ? 0 : x - all[i - 1]!)).slice(1);
+  }
+
+  it('draws a ship at an even pace although the snapshots arrive unevenly (D108)', () => {
+    const steady = jitterRun(0.0, 12);
+    console.log('PACE', [steady, jitterRun(0.06, 12)].map((r) => { const s = [...r].sort((a, b) => a - b); return [s[0], s[Math.floor(s.length * 0.01)], s[Math.floor(s.length / 2)], s[s.length - 1]].map((v) => v!.toFixed(3)).join('/'); }).join('  '));
+    const jittery = jitterRun(0.06, 12);
+    for (const run2 of [steady, jittery]) {
+      const sorted = [...run2].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)]!;
+      expect(median).toBeGreaterThan(0);
+      expect(sorted[sorted.length - 1]!).toBeLessThan(median * 1.6); // no jump
+      expect(sorted[Math.floor(sorted.length * 0.01)]!).toBeGreaterThan(median * 0.4); // no standing still
+    }
+  });
+
+  it('sets the clock again after a long break and carries the fog between snapshots', () => {
+    const { core, remote } = pair();
+    run(core, 1);
+    feed(core, remote);
+    expect(remote.world.fog).toBeDefined(); // the first snapshot has the fog
+    const fogX = remote.world.fog!.banks[0]!.x;
+    run(core, 0.1);
+    while (!core.snapshotDue()) core.step();
+    feed(core, remote);
+    expect(remote.world.fog).toBeDefined(); // carried over, drifted
+    expect(remote.world.fog!.banks.length).toBeGreaterThan(0);
+    expect(remote.world.fog!.banks[0]!.x).not.toBe(fogX);
+    remote.update(5); // a sleeping tab
+    run(core, 0.2);
+    while (!core.snapshotDue()) core.step();
+    feed(core, remote);
+    expect(remote.resets).toBe(1);
+  });
+
+  it('sends a slim world: no bot route memory, sight lists only of the people, fog now and then', () => {
+    const { core } = pair();
+    run(core, 20);
+    const text = core.snapshot();
+    const world = (JSON.parse(text) as { world: World }).world;
+    expect(world.bots.length).toBeGreaterThan(0);
+    for (const b of world.bots) {
+      expect('route' in b).toBe(false);
+      expect('plan' in b).toBe(false);
+      expect('progress' in b).toBe(false);
+      expect(typeof b.shipId).toBe('number');
+      expect(typeof b.mode).toBe('string');
+    }
+    const humans = (core.world.captains ?? []).map((c) => c.shipId);
+    expect((world.sight ?? []).every((s) => humans.includes(s.shipId))).toBe(true);
+    expect(world.fog).toBeDefined(); // the first snapshot of a host carries the fog
+    run(core, 0.5);
+    while (!core.snapshotDue()) core.step();
+    expect((JSON.parse(core.snapshot()) as { world: World }).world.fog).toBeUndefined(); // then it waits
+    expect(core.world.bots.some((b) => b.route !== undefined || b.plan !== undefined)).toBe(true); // the host keeps its own memory
+    expect(text).not.toMatch(/\d\.\d{4,}/); // numbers rounded to 3 decimals
   });
 
   it('snapshots are plain JSON and small enough (numbers for the dev log)', () => {

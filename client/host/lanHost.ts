@@ -5,9 +5,11 @@
 // changes the world; the browsers send orders for their own ship and draw the snapshots they get.
 //
 //   npm run host                                              port 4200, a random seed, the pirate side
-//   npm run host -- --port 4200 --seed 5150 --side navy --bots 10 --dir host-logs
+//   npm run host -- --port 4200 --seed 5150 --side navy --bots 10 --dir host-logs  [--deflate]
 //
-// Open  http://<this computer's address>:4200/?join&name=ANNA  in the browsers (the addresses are printed at the start).
+// Open  http://<this computer's address>:4200/?join  in the browsers (the addresses are printed at the start): a lobby asks the
+// name, lists who is there and the first one presses START. A game already running takes new people at once.
+// A new sea (a new seed, everybody back to the lobby):  curl -X POST http://<address>:4200/new   or the NEW SEA button of the lobby.
 // The log of this host is at  http://<address>:4200/log  and a short status at  /status.
 
 import { createServer } from 'node:http';
@@ -17,6 +19,8 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
 import { HostCore } from '../src/net/lanBattle';
+import { Lobby } from '../src/net/lobby';
+import { NET } from '../src/sim/data';
 import { MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
 import type { HostMessage } from '../src/net/protocol';
 import { SIDES } from '../src/sim/sides';
@@ -31,6 +35,7 @@ interface Options {
   bots: number;
   dist: string;
   dir: string;
+  deflate: boolean;
 }
 
 function options(argv: readonly string[]): Options {
@@ -46,6 +51,7 @@ function options(argv: readonly string[]): Options {
     bots: Number(get('bots', '0')),
     dist: resolve(get('dist', 'dist')),
     dir: resolve(get('dir', 'host-logs')),
+    deflate: argv.includes('--deflate'), // D108: compress the snapshots on the wire (about 5 times smaller, a little more delay jitter); off on a LAN
   };
 }
 
@@ -69,11 +75,14 @@ function log(line: string): void {
   console.log(text);
 }
 
-const core = new HostCore({ seed: opt.seed, side: opt.side, bots: opt.bots }, (line) => log(line));
+let seed = opt.seed;
+let core = new HostCore({ seed, side: opt.side, bots: opt.bots }, (line) => log(line));
+const lobby = new Lobby(); // MP-4: people who wait for START
+let begun = false; // the game has started: new people join it at once
 lines.push('Cane, Salt & Gunpowder: LAN host log (MP-3)');
 lines.push(`started ${startedAt.toString()}`);
 lines.push(`build: ${BUILD_LABEL.slice(0, 120)}`);
-lines.push(`seed ${opt.seed}, side ${opt.side}, ${core.world.ships.length - 1} bots, port ${opt.port}`);
+lines.push(`seed ${seed}, side ${opt.side}, ${core.world.ships.length - 1} bots, port ${opt.port}`);
 lines.push('');
 
 // --- http: the built game, the log, the status --------------------------------------------------------------------------------
@@ -89,7 +98,13 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/status') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify({ tick: core.world.tick, players: core.players(), ships: core.world.ships.length, stats: core.stats }));
+    res.end(JSON.stringify({ phase: begun ? 'running' : 'lobby', lobby: lobby.names(), seed, tick: core.world.tick, players: core.players(), ships: core.world.ships.length, stats: core.stats, wireKB: Math.round(wireBytes() / 1024) }));
+    return;
+  }
+  if (url.pathname === '/new' && req.method === 'POST') {
+    newSea();
+    res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.end(`a new sea, seed ${seed}\n`);
     return;
   }
   const rel = normalize(decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)).replace(/^([/\\])+/, '');
@@ -105,7 +120,15 @@ const server = createServer((req, res) => {
 
 // --- WebSocket ------------------------------------------------------------------------------------------------------------------
 
-const wss = new WebSocketServer({ server, maxPayload: MAX_MESSAGE_BYTES });
+// D108: permessage-deflate shrinks a snapshot about 5 times (14 KB -> 3 KB) for 0.2 ms of CPU, but in the measurement (12 s, 13 ships, localhost)
+// the gaps between snapshots got a little more uneven (sd 29 against 20 ms) and the first one came late. A LAN has bandwidth to spare, so it is
+// OFF; `--deflate` turns it on for a slow link (the internet later). Light settings: level 1, a new window for every message (no memory kept per
+// client), small messages as they are. The browsers ask for it by themselves when the host offers it.
+const wss = new WebSocketServer({
+  server,
+  maxPayload: MAX_MESSAGE_BYTES,
+  perMessageDeflate: opt.deflate ? { zlibDeflateOptions: { level: 1 }, serverNoContextTakeover: true, clientNoContextTakeover: true, threshold: 512, concurrencyLimit: 4 } : false,
+});
 let nextConn = 1;
 const sockets = new Map<number, WebSocket>();
 const SLOW_BYTES = 2_000_000; // a client that has this much waiting is skipped for a snapshot (a slow phone must not slow the host)
@@ -115,10 +138,54 @@ function sendTo(ws: WebSocket, message: HostMessage): void {
   ws.send(JSON.stringify(message));
 }
 
+const waiting = new Map<number, WebSocket>(); // connections in the lobby (not yet on a ship)
+
+/** A person goes aboard: his ship, the welcome and the whole world at once. */
+function joinGame(id: number, ws: WebSocket, name: string): void {
+  const r = core.join(id, name);
+  if (!r.ok) {
+    sendTo(ws, { t: 'reject', reason: r.reason });
+    log(`JOIN REFUSED: #${id} ${name}: ${r.reason}`);
+    ws.close();
+    return;
+  }
+  sockets.set(id, ws);
+  sendTo(ws, core.welcome(r.shipId, r.name));
+  ws.send(core.fullSnapshot()); // the whole world now, so the screen does not wait for the next snapshot
+}
+
+/** Tell everybody in the lobby who is there. */
+function tellLobby(): void {
+  const leader = lobby.leader()?.name ?? '';
+  for (const [id, ws] of waiting) sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: opt.side });
+}
+
+/** A new sea: a new seed and world, everybody goes back to the lobby (the browsers load the page again). */
+function newSea(): void {
+  const people: { id: number; ws: WebSocket; name: string }[] = [];
+  for (const [id, ws] of sockets) people.push({ id, ws, name: core.connectionName(id) ?? `CAPTAIN${id}` });
+  for (const p of people) core.leave(p.id);
+  sockets.clear();
+  seed = (Date.now() % 1000000) + 1;
+  core = new HostCore({ seed, side: opt.side, bots: opt.bots }, (line) => log(line));
+  begun = false;
+  log(`NEW SEA: seed ${seed}; back to the lobby: ${people.map((p) => p.name).join(', ') || 'nobody'}`);
+  for (const p of people) {
+    if (lobby.add(p.id, p.name).ok) waiting.set(p.id, p.ws);
+  }
+  tellLobby();
+}
+
+/** Bytes written to the sockets of the clients (after compression). */
+function wireBytes(): number {
+  let sum = 0;
+  for (const ws of wss.clients) sum += (ws as unknown as { _socket?: { bytesWritten?: number } })._socket?.bytesWritten ?? 0;
+  return sum;
+}
+
 wss.on('connection', (ws, req) => {
   const id = nextConn++;
   const from = req.socket.remoteAddress ?? '?';
-  let joined = false;
   log(`CONNECT: #${id} from ${from}`);
   ws.on('message', (data) => {
     const parsed = parseClientMessage(String(data));
@@ -129,17 +196,34 @@ wss.on('connection', (ws, req) => {
     }
     const m = parsed.message;
     if (m.t === 'hello') {
-      const r = core.join(id, m.name);
-      if (!r.ok) {
-        sendTo(ws, { t: 'reject', reason: r.reason });
-        log(`JOIN REFUSED: #${id} ${m.name}: ${r.reason}`);
-        ws.close();
+      if (core.hasConnection(id) || lobby.has(id)) return; // one hello per connection
+      if (begun) joinGame(id, ws, m.name);
+      else {
+        const r = lobby.add(id, m.name);
+        if (!r.ok) {
+          sendTo(ws, { t: 'reject', reason: r.reason });
+          log(`LOBBY REFUSED: #${id} ${m.name}: ${r.reason}`);
+          ws.close();
+          return;
+        }
+        waiting.set(id, ws);
+        log(`LOBBY: ${m.name} comes; waiting: ${lobby.names().join(', ')}`);
+        tellLobby();
+      }
+    } else if (m.t === 'start') {
+      if (begun || !lobby.has(id)) return;
+      if (!lobby.canStart(id)) {
+        sendTo(ws, { t: 'reject', reason: `only ${lobby.leader()?.name ?? 'the leader'} may start` });
         return;
       }
-      joined = true;
-      sockets.set(id, ws);
-      sendTo(ws, core.welcome(r.shipId, r.name));
-      ws.send(core.fullSnapshot()); // the whole world now, so the screen does not wait for the next snapshot
+      begun = true;
+      const people = lobby.takeAll();
+      log(`START: ${people.map((p) => p.name).join(', ')}`);
+      for (const p of people) {
+        const w = waiting.get(p.id);
+        waiting.delete(p.id);
+        if (w) joinGame(p.id, w, p.name);
+      }
     } else if (m.t === 'ping') {
       sendTo(ws, { t: 'pong', n: m.n });
     } else if (m.t === 'cmd') {
@@ -149,7 +233,12 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('close', () => {
     sockets.delete(id);
-    if (joined) core.leave(id);
+    if (lobby.remove(id)) {
+      waiting.delete(id);
+      log(`LOBBY: #${id} left; waiting: ${lobby.names().join(', ') || 'nobody'}`);
+      tellLobby();
+    }
+    if (core.hasConnection(id)) core.leave(id);
     log(`DISCONNECT: #${id}`);
   });
   ws.on('error', () => ws.close());
@@ -189,7 +278,7 @@ setInterval(() => {
   if (now >= nextReport) {
     nextReport = now + 60000;
     const s = core.stats;
-    log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}`);
+    log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
     lagWorstMs = 0;
     maxCatchUp = 0;
     writeFileSync(logFile, lines.join('\n') + '\n');
@@ -199,7 +288,7 @@ setInterval(() => {
 server.listen(opt.port, '0.0.0.0', () => {
   console.log(`LAN host on port ${opt.port}; the game files come from ${opt.dist}${existsSync(join(opt.dist, 'index.html')) ? '' : '  (NOT FOUND: run npm run build first)'}`);
   for (const list of Object.values(networkInterfaces())) {
-    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) console.log(`  open  http://${a.address}:${opt.port}/?join&name=YOURNAME`);
+    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) console.log(`  open  http://${a.address}:${opt.port}/?join`);
   }
   console.log(`  log   http://localhost:${opt.port}/log   (also written to ${logFile} every minute and on exit)`);
 });

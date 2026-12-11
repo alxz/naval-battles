@@ -4,5 +4,8 @@
   "parleyAnswerSeconds": 15,
   "respawnSeconds": 30,
   "snapshotEverySteps": 3,
-  "maxHumans": 4
+  "maxHumans": 4,
+  "fogEverySnapshots": 50,
+  "interpolationExtraSteps": 1,
+  "interpolationMaxExtraSteps": 9
 }

@@ -34,16 +34,18 @@ export function updateRosterMemory(memory: RosterMemory, ships: readonly ShipSta
 }
 
 /** How the list names a ship now: "SHIP 5" until the player has met it, then "SLOOP 5". */
-export function rosterName(ship: Pick<ShipState, 'id' | 'shipClass'>, memory: RosterMemory): string {
+export function rosterName(ship: Pick<ShipState, 'id' | 'shipClass'>, memory: RosterMemory, people?: ReadonlyMap<number, string>): string {
+  const person = people?.get(ship.id); // MP 3b: a human captain is known by his name
+  if (person) return person;
   return memory.met.has(ship.id) ? `${ship.shipClass.toUpperCase()} ${ship.id}` : `SHIP ${ship.id}`;
 }
 
-export function rosterRows(ships: readonly ShipState[], known: readonly Known[], memory: RosterMemory, viewerId: number): RosterRow[] {
+export function rosterRows(ships: readonly ShipState[], known: readonly Known[], memory: RosterMemory, viewerId: number, people?: ReadonlyMap<number, string>): RosterRow[] {
   const rows: RosterRow[] = [];
   ships.forEach((ship, i) => {
     if (ship.id === viewerId) return;
     const k = known[i];
-    const name = rosterName(ship, memory);
+    const name = rosterName(ship, memory, people);
     const state: RosterState = ship.sunk ? (memory.sunk.has(ship.id) ? 'sunk' : 'unknown') : k && (k.shown || k.dot) ? 'seen' : 'unknown';
     rows.push({ id: ship.id, name, state });
   });
