@@ -1,6 +1,6 @@
 /**
  * MP-3 (D107), smoothing rebuilt in D108: the browser's side of a LAN game. It looks like a `Simulation` to the screen (same
- * methods) but it computes nothing: the world comes from the host in snapshots (about 10 a second), the orders go to the host as text.
+ * methods) but it computes nothing: the world comes from the host in snapshots (15 or 30 a second, MP 8: mostly small patches, see net/delta.ts), the orders go to the host as text.
  *
  * Why the picture used to jerk: the first version drew a ship from "where the last snapshot found it" to "where the new one has it"
  * over the average gap. A snapshot that came early made the ship jump to the old target; one that came late made it stand still.
@@ -10,7 +10,7 @@
  * - The render tick follows the host's clock: `clock * 30 + offset - delay`. `offset` is the best (earliest) arrival seen in the last
  *   `OFFSET_WINDOW` snapshots, smoothed; it moves slowly, so the picture does not shake with every packet.
  * - `delay` is one snapshot gap plus a safety margin that grows with the unevenness of the arrivals (a bad Wi-Fi gets a longer buffer).
- * - Short of snapshots the ship holds still at the newest one (no guessing ahead); a big break (a hidden tab) re-sets the clock.
+ * - Short of snapshots (MP 8) the ships go on along their last way for a few steps (dead reckoning), then stand still; a big break (a hidden tab) re-sets the clock.
  *
  * Pure TypeScript: the text goes through `send`, which the socket glue (net/lanClient.ts) or a test provides.
  */
@@ -20,18 +20,27 @@ import type { Pose, SimulationLike } from '../sim/simulation';
 import { STEP_SECONDS } from '../sim/step';
 import { NET } from '../sim/data';
 import type { Command, SimEvent, Tuning, World } from '../sim/types';
+import { applyPatch } from './delta';
 import { commandProblem } from './protocol';
 import type { HostMessage } from './protocol';
 
 /** Snapshots remembered for interpolation. */
 const FRAMES = 12;
-/** How many recent arrivals decide the clock offset and the unevenness. */
-const OFFSET_WINDOW = 30;
-/** Share of the way the clock offset goes toward the best recent arrival at each snapshot. */
+/** The recent arrivals that decide the clock offset and the unevenness cover this many seconds (30 snapshots at 15 a second). */
+const OFFSET_WINDOW_SECONDS = 2;
+/** Share of the way the clock offset goes toward the best recent arrival at each snapshot (at 15 a second; less when they come faster). */
 const OFFSET_FOLLOW = 0.1;
 /** A snapshot gap longer than this (seconds of real time) means the tab slept: the clock starts again. */
 const BREAK_SECONDS = 1.5;
 const TICKS_PER_SECOND = 1 / STEP_SECONDS;
+/**
+ * MP 8: how fast the picture delay may change, in steps of delay per second of real time. A delay that jumps by a step moves
+ * every ship back or forward by a step in one frame; changed slowly (3% of the clock speed up, 1% down) nobody sees it.
+ */
+const DELAY_GROW_PER_SECOND = 1;
+const DELAY_SHRINK_PER_SECOND = 0.3;
+/** A ship that moved farther than this between two snapshots was put somewhere (a new sloop): it is not drawn sliding there. */
+const TELEPORT_METRES = 60;
 
 interface Frame {
   tick: number;
@@ -42,6 +51,10 @@ export class RemoteSimulation implements SimulationLike {
   /** Local only (the screen writes to it); the host's own tuning rules the game. */
   readonly tuning: Tuning = { speedScale: 1, windDrift: true };
   private current: World;
+  /** MP-8: the world as the host sent it, never shown to the screen (patches are laid on this one; the screen gets a copy). */
+  private base: World | null = null;
+  /** Steps between two snapshots (the welcome tells it; data/net.json until then). */
+  private gapSteps = NET.snapshotEverySteps;
   private readonly send: (text: string) => void;
   private readonly frames: Frame[] = [];
   private clock = 0; // seconds of this browser, advanced by update()
@@ -49,6 +62,7 @@ export class RemoteSimulation implements SimulationLike {
   private readonly samples: number[] = []; // host tick minus clock in ticks, one per snapshot
   private offset = 0; // smoothed best of the samples
   private jitterSteps = 0; // how late a typical snapshot is against the best one, in steps
+  private delayNow = -1; // the picture delay in use, in steps: it follows `wantedDelay()` slowly (-1: not set yet)
   private events: SimEvent[] = [];
   private received = 0;
   private lastTick = -1;
@@ -60,6 +74,16 @@ export class RemoteSimulation implements SimulationLike {
   stale = 0;
   /** Times the clock was set again after a long break (a sleeping tab, a lost Wi-Fi). */
   resets = 0;
+  /** MP-8: frames drawn since the start of the log minute, and how many of them went past the newest snapshot (the ships were guessed ahead) or stood still. */
+  drawn = 0;
+  guessedFrames = 0;
+  frozenFrames = 0;
+  /** MP-8: patches that did not fit (a snapshot was missed): a whole world was asked for. */
+  resyncs = 0;
+  /** MP-8: called when a whole world is needed (the glue sends `resync`). */
+  onResync: () => void = () => undefined;
+  private waitingKey = false;
+  private over = 0; // steps the render tick is past the newest snapshot (0 when it is inside)
 
   /** `placeholder` is only the world shown until the first snapshot arrives. */
   constructor(placeholder: World, send: (text: string) => void) {
@@ -85,8 +109,18 @@ export class RemoteSimulation implements SimulationLike {
     return this.delaySteps() * STEP_SECONDS;
   }
 
+  /** The delay the network asks for: one gap, a margin, and twice the unevenness of the arrivals. */
+  private wantedDelay(): number {
+    return this.gapSteps + NET.interpolationExtraSteps + Math.min(NET.interpolationMaxExtraSteps, 2 * this.jitterSteps);
+  }
+
   private delaySteps(): number {
-    return NET.snapshotEverySteps + NET.interpolationExtraSteps + Math.min(NET.interpolationMaxExtraSteps, 2 * this.jitterSteps);
+    return this.delayNow < 0 ? this.wantedDelay() : this.delayNow;
+  }
+
+  /** The host's snapshot gap, from the welcome. */
+  setGap(steps: number): void {
+    if (Number.isFinite(steps) && steps >= 1) this.gapSteps = Math.round(steps);
   }
 
   /** A new connection (a retry, a new sea): forget the snapshots of the old one, or every new snapshot looks "old" (its tick is lower). */
@@ -95,12 +129,16 @@ export class RemoteSimulation implements SimulationLike {
     this.samples.length = 0;
     this.offset = 0;
     this.jitterSteps = 0;
+    this.delayNow = -1;
     this.lastTick = -1;
     this.received = 0;
     this.events = [];
     this.older = null;
     this.newer = null;
     this.mix = 0;
+    this.base = null;
+    this.waitingKey = false;
+    this.over = 0;
   }
 
   /** A message from the host. Only snapshots matter here; the glue handles the others. */
@@ -111,9 +149,37 @@ export class RemoteSimulation implements SimulationLike {
       return;
     }
     const tickGap = this.lastTick < 0 ? 0 : message.tick - this.lastTick;
-    const world = message.world;
-    // The fog banks come only now and then (D108): between them the banks drift here, by the same rule as on the host.
-    if (!world.fog && this.current.fog) {
+    // MP-8: a whole world (key snapshot) or a patch on the world of the snapshot before. The base is ours alone; the screen gets a copy.
+    let freshFog: World['fog'];
+    if (message.world) {
+      freshFog = message.world.fog;
+      this.base = message.world;
+      delete this.base.fog; // the fog is kept apart (below): the patches never mention it
+      this.waitingKey = false;
+    } else {
+      if (!this.base || message.from !== this.lastTick || message.delta === undefined) {
+        // A patch that does not follow what we have (a snapshot was missed, or the first one was lost): ask for a whole world, skip until it comes.
+        if (!this.waitingKey) {
+          this.waitingKey = true;
+          this.resyncs += 1;
+          this.onResync();
+        }
+        return;
+      }
+      try {
+        this.base = applyPatch(this.base, message.delta) as World;
+      } catch {
+        this.base = null;
+        this.waitingKey = true;
+        this.resyncs += 1;
+        this.onResync();
+        return;
+      }
+    }
+    const world = JSON.parse(JSON.stringify(this.base)) as World; // a copy for the screen (JSON: works on every iPad / iPhone, structuredClone needs iOS 15.4)
+    // The fog banks come only with a key snapshot (D108): between them the banks drift here, by the same rule as on the host.
+    if (freshFog) world.fog = freshFog;
+    else if (this.current.fog) {
       world.fog = this.current.fog;
       for (let i = 0; i < tickGap; i++) stepFog(world.fog, world.wind, STEP_SECONDS);
     }
@@ -122,15 +188,18 @@ export class RemoteSimulation implements SimulationLike {
       this.samples.length = 0;
       this.frames.length = 0;
       this.jitterSteps = 0;
+      this.delayNow = -1;
       this.resets += 1;
     }
     const sample = message.tick - this.clock * TICKS_PER_SECOND;
     this.samples.push(sample);
-    if (this.samples.length > OFFSET_WINDOW) this.samples.shift();
+    const window = Math.max(8, Math.round((OFFSET_WINDOW_SECONDS * TICKS_PER_SECOND) / this.gapSteps));
+    while (this.samples.length > window) this.samples.shift();
+    const rate = Math.min(1, this.gapSteps / 2); // the same speed of following in seconds, whatever the snapshot rate
     const best = Math.max(...this.samples);
-    this.offset = this.received === 0 || gone ? best : this.offset + (best - this.offset) * OFFSET_FOLLOW;
+    this.offset = this.received === 0 || gone ? best : this.offset + (best - this.offset) * OFFSET_FOLLOW * rate;
     const mean = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
-    this.jitterSteps = lerp(this.jitterSteps, best - mean, 0.1);
+    this.jitterSteps = lerp(this.jitterSteps, best - mean, 0.1 * rate);
 
     const poses = new Map<number, Pose>();
     for (const s of world.ships) poses.set(s.id, { x: s.x, y: s.y, headingRad: s.headingRad });
@@ -158,7 +227,18 @@ export class RemoteSimulation implements SimulationLike {
   /** Real time passes. Returns the time since the last snapshot in steps (the screen draws shots that far ahead). */
   update(deltaSeconds: number): number {
     this.clock += deltaSeconds;
+    if (this.received > 0) {
+      const wanted = this.wantedDelay();
+      if (this.delayNow < 0) this.delayNow = wanted;
+      else if (wanted > this.delayNow) this.delayNow = Math.min(wanted, this.delayNow + DELAY_GROW_PER_SECOND * deltaSeconds);
+      else this.delayNow = Math.max(wanted, this.delayNow - DELAY_SHRINK_PER_SECOND * deltaSeconds);
+    }
     this.locate();
+    if (this.received > 0) {
+      this.drawn += 1;
+      if (this.over > 0) this.guessedFrames += 1;
+      if (this.over > NET.extrapolateMaxSteps) this.frozenFrames += 1;
+    }
     return Math.min(this.clock - this.lastArrival, 0.4) / STEP_SECONDS;
   }
 
@@ -172,10 +252,21 @@ export class RemoteSimulation implements SimulationLike {
     }
     const renderTick = this.clock * TICKS_PER_SECOND + this.offset - this.delaySteps();
     const last = this.frames[n - 1]!;
+    this.over = 0;
     if (n === 1 || renderTick >= last.tick) {
-      this.older = last;
-      this.newer = last;
-      this.mix = 0;
+      // MP-8: the picture has caught up with the newest snapshot (a late packet). Instead of standing still, the ships go on along
+      // the way they were going for a few steps (dead reckoning); the next snapshot corrects the guess. A longer wait stands still.
+      this.over = n === 1 ? 0 : renderTick - last.tick;
+      if (this.over > 0) {
+        const before = this.frames[n - 2]!;
+        this.older = before;
+        this.newer = last;
+        this.mix = 1 + Math.min(this.over, NET.extrapolateMaxSteps) / (last.tick - before.tick);
+      } else {
+        this.older = last;
+        this.newer = last;
+        this.mix = 0;
+      }
       return;
     }
     if (renderTick <= this.frames[0]!.tick) {
@@ -210,6 +301,7 @@ export class RemoteSimulation implements SimulationLike {
     const b = this.newer?.poses.get(now.id);
     if (!b) return { x: now.x, y: now.y, headingRad: now.headingRad };
     if (!a) return b;
+    if (Math.hypot(b.x - a.x, b.y - a.y) > TELEPORT_METRES) return b; // put somewhere (a new sloop): not drawn sliding there
     return { x: lerp(a.x, b.x, this.mix), y: lerp(a.y, b.y, this.mix), headingRad: lerpAngle(a.headingRad, b.headingRad, this.mix) };
   }
 }

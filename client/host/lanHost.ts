@@ -5,7 +5,7 @@
 // changes the world; the browsers send orders for their own ship and draw the snapshots they get.
 //
 //   npm run host                                              port 4200, a random seed, the Spanish navy (the lobby leader may change the side)
-//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --speed 1.5 --dir host-logs  [--deflate]
+//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --speed 1.5 --snap 2 --dir host-logs  [--deflate]
 //
 // Open  http://<this computer's address>:4200/?join  in the browsers (the addresses are printed at the start): a lobby asks the
 // name, lists who is there and the first one presses START. A game already running takes new people at once.
@@ -18,7 +18,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
-import { HostCore } from '../src/net/lanBattle';
+import { HostCore, warmUpHost } from '../src/net/lanBattle';
 import { Lobby } from '../src/net/lobby';
 import { isSideChoice, sideOfChoice } from '../src/net/sideChoice';
 import type { SideChoice } from '../src/net/sideChoice';
@@ -36,6 +36,7 @@ interface Options {
   side: PlayerSide;
   nation: SideChoice | null;
   speed: number | null;
+  snap: number | null; // MP-8: steps between two snapshots (1 = 30 a second, 2 = 15)
   bots: number;
   dist: string;
   dir: string;
@@ -54,6 +55,7 @@ function options(argv: readonly string[]): Options {
     side: (SIDES as readonly string[]).includes(side) ? (side as PlayerSide) : 'navy',
     nation: isSideChoice(get('nation', '')) ? (get('nation', '') as SideChoice) : null,
     speed: Number.isFinite(Number(get('speed', ''))) && Number(get('speed', '')) > 0 ? Number(get('speed', '')) : null,
+    snap: Number.isFinite(Number(get('snap', ''))) && Number(get('snap', '')) >= 1 ? Math.round(Number(get('snap', ''))) : null,
     bots: Number(get('bots', '0')),
     dist: resolve(get('dist', 'dist')),
     dir: resolve(get('dir', 'host-logs')),
@@ -91,12 +93,14 @@ function makeCore(): HostCore {
   return new HostCore({ seed, side, bots: opt.bots, nation, speedScale: opt.speed ?? undefined }, (line) => log(line));
 }
 let core = makeCore();
+const warmMs = warmUpHost(); // MP-8 (F3): node compiles the hot code now, not in the first seconds of the game
 const lobby = new Lobby(); // MP-4: people who wait for START
 let begun = false; // the game has started: new people join it at once
 lines.push('Cane, Salt & Gunpowder: LAN host log (MP-3)');
 lines.push(`started ${startedAt.toString()}`);
 lines.push(`build: ${BUILD_LABEL.slice(0, 120)}`);
-lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${opt.speed ?? NET.speedScale}, port ${opt.port}`);
+lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${opt.speed ?? NET.speedScale}, a snapshot every ${opt.snap ?? NET.snapshotEverySteps} steps, port ${opt.port}`);
+lines.push(`warm-up: ${warmMs} ms`);
 lines.push('');
 
 // --- http: the built game, the log, the status --------------------------------------------------------------------------------
@@ -286,6 +290,11 @@ wss.on('connection', (ws, req) => {
       choice = m.choice;
       log(`SIDE: ${choice} (chosen by ${lobby.nameOf(id)})`);
       tellLobby();
+    } else if (m.t === 'resync') {
+      if (core.hasConnection(id)) {
+        core.requestKey(); // MP-8: the next snapshot is a whole world for everybody
+        log(`RESYNC: #${id} ${core.connectionName(id) ?? ''} missed a patch; a whole world goes next`);
+      }
     } else if (m.t === 'ping') {
       sendTo(ws, { t: 'pong', n: m.n });
     } else if (m.t === 'cmd') {
@@ -356,7 +365,7 @@ setInterval(() => {
   if (now >= nextReport) {
     nextReport = now + 60000;
     const s = core.stats;
-    log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
+    log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots, ${s.keySnapshots} whole (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
     lagWorstMs = 0;
     maxCatchUp = 0;
     writeFileSync(logFile, lines.join('\n') + '\n');

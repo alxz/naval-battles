@@ -208,6 +208,7 @@ export class TitleScene extends Phaser.Scene {
     this.subtitle.setText(ABOUT.subtitle.toUpperCase()).setPosition(c, l.subtitleY);
     this.plateText.setText(l.plateLines.join('\n')).setLineSpacing(2).setPosition(l.plate.x + 8, l.plate.y + 6);
     this.tapText.setPosition(c, l.tapY + 4);
+    if (this.lanBackdrop) this.game.events.emit('lan-title-bottom', Math.min(0.5, (l.subtitleY + 18) / this.height)); // the lobby panel stands below the name
     this.footer.setPosition(c, l.footerY);
     this.version.setPosition(this.width - 6, l.footerY);
     const how = howLayout(this.width, this.height);
@@ -241,8 +242,9 @@ export class TitleScene extends Phaser.Scene {
       paint(t, k === 'KEYS' || k === 'TOUCH' ? k : t.text, gold ? GOLD : '#ffffff');
     };
     const front = this.state === 'tap' || this.state === 'menu';
-    for (const t of this.titleTexts) t.setVisible(front && t.text !== '');
-    this.subtitle.setVisible(front);
+    const named = front || this.state === 'lan'; // MP-8: the LAN lobby shows the name of the game too, as on the Solo splash
+    for (const t of this.titleTexts) t.setVisible(named && t.text !== '');
+    this.subtitle.setVisible(named);
     this.plateText.setVisible(front);
     this.footer.setVisible(front || this.state === 'lan');
     this.version.setVisible(front || this.state === 'lan');

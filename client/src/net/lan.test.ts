@@ -237,16 +237,21 @@ describe('RemoteSimulation: the browser follows the host', () => {
     const xs: number[] = [];
     let hostTime = 0;
     let nextStep = 0;
+    let lastAt = 0;
     for (let time = 0; time < seconds; time += dt) {
       while (nextStep <= time) { // the host's steps
         ship.x += 10 * STEP_SECONDS; // moved by hand: a ship that sails exactly straight
         core.step();
 
-        if (core.snapshotDue()) arrivals.push({ at: nextStep + 0.01 + rnd() * jitterSeconds, text: core.snapshot() });
+        if (core.snapshotDue()) {
+          // A TCP line keeps the order (MP-8: the patches rely on it): a late snapshot holds back the ones after it.
+          lastAt = Math.max(lastAt, nextStep + 0.01 + rnd() * jitterSeconds);
+          arrivals.push({ at: lastAt, text: core.snapshot() });
+        }
         nextStep += STEP_SECONDS;
         hostTime += STEP_SECONDS;
       }
-      for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i]!.at <= time) { feed2(remote, arrivals[i]!.text); arrivals.splice(i, 1); }
+      while (arrivals.length > 0 && arrivals[0]!.at <= time) feed2(remote, arrivals.shift()!.text); // in the order they were sent
       remote.update(dt);
       xs.push(remote.pose(idx, 0).x);
     }
@@ -304,7 +309,9 @@ describe('RemoteSimulation: the browser follows the host', () => {
     expect(world.fog).toBeDefined(); // the first snapshot of a host carries the fog
     run(core, 0.5);
     while (!core.snapshotDue()) core.step();
-    expect((JSON.parse(core.snapshot()) as { world: World }).world.fog).toBeUndefined(); // then it waits
+    const next = JSON.parse(core.snapshot()) as { world?: World; delta?: unknown };
+    expect(next.world).toBeUndefined(); // then it waits: the next one is a patch (MP-8), which never mentions the fog
+    expect(JSON.stringify(next.delta)).not.toContain('"fog"');
     expect(core.world.bots.some((b) => b.route !== undefined || b.plan !== undefined)).toBe(true); // the host keeps its own memory
     expect(text).not.toMatch(/\d\.\d{4,}/); // numbers rounded to 3 decimals
   });

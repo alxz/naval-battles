@@ -12,13 +12,14 @@ export type ClientMessage =
   | { t: 'start' } // MP-4: the leader of the lobby starts the game
   | { t: 'side'; choice: SideChoice } // MP-6: the leader chooses the side of all humans (pirates or a navy)
   | { t: 'cmd'; c: Command } // an order for my own ship
+  | { t: 'resync' } // MP-8: a patch did not fit the world I have: send a whole world again
   | { t: 'ping'; n: number }; // the client measures the round trip; the answer is a pong with the same n
 
 /** Host -> client. */
 export type HostMessage =
   | { t: 'lobby'; players: string[]; leader: string; you: string; max: number; seed: number; side: string; choice: string } // MP-4: who waits in the lobby (the first one leads)
   | { t: 'welcome'; shipId: number; name: string; snapEverySteps: number; seed: number; side: string; navyNation: string; players: string[] }
-  | { t: 'snap'; tick: number; world: World; events: SimEvent[] } // the whole world (JSON) and the events since the last snapshot
+  | { t: 'snap'; tick: number; from?: number; world?: World; delta?: unknown; events: SimEvent[] } // MP-8: the whole world (a key snapshot) OR a patch on the world of snapshot `from`; and the events since the last snapshot
   | { t: 'pong'; n: number }
   | { t: 'reject'; reason: string }; // a join or a command was refused (the host logs it too)
 
@@ -77,6 +78,7 @@ export function parseClientMessage(text: string): { ok: true; message: ClientMes
   const m = raw as { t?: unknown; name?: unknown; c?: unknown; n?: unknown; choice?: unknown };
   if (m.t === 'hello') return { ok: true, message: { t: 'hello', name: cleanName(m.name) } };
   if (m.t === 'start') return { ok: true, message: { t: 'start' } };
+  if (m.t === 'resync') return { ok: true, message: { t: 'resync' } };
   if (m.t === 'side') return isSideChoice(m.choice) ? { ok: true, message: { t: 'side', choice: m.choice } } : { ok: false, reason: 'unknown side' };
   if (m.t === 'cmd') return { ok: true, message: { t: 'cmd', c: m.c as Command } }; // the command itself is checked by commandProblem
   if (m.t === 'ping' && typeof m.n === 'number') return { ok: true, message: { t: 'ping', n: m.n } };

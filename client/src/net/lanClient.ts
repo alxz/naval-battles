@@ -66,6 +66,7 @@ export class LanClient {
     this.socket = null;
     oldSocket?.close();
     this.sim.reset();
+    this.sim.onResync = (): void => this.sendText(JSON.stringify({ t: 'resync' })); // MP-8: a patch did not fit: ask for a whole world
     this.pings.clear();
     this.lobby = null;
     this.status = 'connecting';
@@ -92,6 +93,7 @@ export class LanClient {
         this.status = 'lobby'; // also after a joined game: a NEW SEA sent everybody back (the screen reloads)
         this.onChange();
       } else if (m.t === 'welcome') {
+        this.sim.setGap(m.snapEverySteps);
         this.shipId = m.shipId;
         this.name = m.name;
         this.side = m.side;

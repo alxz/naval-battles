@@ -340,7 +340,8 @@ export interface NetParams {
   boardPlanSeconds: number; // a wave plan: then this wave is AUTO
   parleyAnswerSeconds: number; // an answer to a ransom offer or demand: then REFUSE
   respawnSeconds: number; // a sunk captain gets a new sloop after this (the screen asks for it; MP-3: the host does it)
-  fogEverySnapshots: number; // D108: the fog banks (static puffs) go in every this many snapshots; between them the client drifts them itself
+  extrapolateMaxSteps: number; // MP-8: a late snapshot: the ships go on along their last way for at most this many steps, then stand still
+  keyEverySeconds: number; // MP-8: a whole world (with the fog banks, which the client drifts itself in between) goes at least this often; the snapshots between are patches
   interpolationExtraSteps: number; // D108: the client draws this many steps (plus one snapshot gap) behind the newest snapshot
   interpolationMaxExtraSteps: number; // D108: and adds up to this much more when snapshots arrive unevenly
   snapshotEverySteps: number; // MP-3: the host sends the world to the clients every this many steps (2 = 15 times a second, 3 = 10)

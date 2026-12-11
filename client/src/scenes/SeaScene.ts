@@ -363,8 +363,14 @@ export class SeaScene extends Phaser.Scene {
         },
         asked,
       );
-      this.scene.launch('Title', { lan: true }); // MP-7: the splash's sunset sea behind the lobby panel (stopped when the game begins)
-      this.events.once('shutdown', () => this.scene.stop('Title'));
+      // MP-7/MP-8: the splash behind the lobby panel, with the name of the game (stopped when the game begins); the panel stands below the name
+      const belowName = (fraction: number): void => this.lanPanel?.setTopFraction(fraction);
+      this.game.events.on('lan-title-bottom', belowName);
+      this.scene.launch('Title', { lan: true });
+      this.events.once('shutdown', () => {
+        this.game.events.off('lan-title-bottom', belowName);
+        this.scene.stop('Title');
+      });
       let again = false;
       try {
         again = window.sessionStorage.getItem('naval.lanAuto') === '1';
@@ -1639,7 +1645,10 @@ export class SeaScene extends Phaser.Scene {
       if (seconds > 0.05) this.lanSlowFrames += 1; // a frame slower than 20 fps
       if (this.lanLogClock >= 30) {
         const r = this.sim as RemoteSimulation;
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `LAN: ping ${c.rttMs} ms (worst of the last minute ${c.worstRttMs}), ${r.snapshots} snapshots, ${Math.round(c.bytesIn / 1024)} KB received (${Math.round(c.bytesIn / Math.max(1, r.snapshots))} bytes a snapshot), ${r.stale} stale, ${r.dropped} orders not sent; picture ${Math.round(r.delaySeconds * 1000)} ms behind, clock reset ${r.resets} times; frames ${Math.round(this.lanFrames / this.lanLogClock)} a second, worst ${Math.round(this.lanWorstFrame * 1000)} ms, ${this.lanSlowFrames} slower than 50 ms`);
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `LAN: ping ${c.rttMs} ms (worst of the last minute ${c.worstRttMs}), ${r.snapshots} snapshots, ${Math.round(c.bytesIn / 1024)} KB received (${Math.round(c.bytesIn / Math.max(1, r.snapshots))} bytes a snapshot), ${r.stale} stale, ${r.dropped} orders not sent; picture ${Math.round(r.delaySeconds * 1000)} ms behind, clock reset ${r.resets} times; frames ${Math.round(this.lanFrames / this.lanLogClock)} a second, worst ${Math.round(this.lanWorstFrame * 1000)} ms, ${this.lanSlowFrames} slower than 50 ms; late snapshots: ${r.guessedFrames} of ${r.drawn} frames drawn ahead of the newest snapshot, ${r.frozenFrames} of them standing still, ${r.resyncs} whole worlds asked for in all`);
+        r.drawn = 0;
+        r.guessedFrames = 0;
+        r.frozenFrames = 0;
         this.lanLogClock = 0;
         this.lanFrames = 0;
         this.lanWorstFrame = 0;

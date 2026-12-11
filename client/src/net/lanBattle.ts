@@ -9,6 +9,7 @@
 import { applyCommand } from '../sim/commands';
 import { ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
 import { makeFog } from '../sim/fog';
+import { makePatch } from './delta';
 import { touchesLand } from '../sim/land';
 import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
 import { PORTS } from '../sim/port';
@@ -29,6 +30,7 @@ export interface LanOptions {
   side: PlayerSide; // the side of every human (one team in the first version)
   bots: number; // how many bots (0 = from the seed, as in Solo)
   speedScale?: number; // MP-7: the ships' speed factor (data/net.json speedScale when missing)
+  snapEverySteps?: number; // MP-8: steps between two snapshots (data/net.json snapshotEverySteps when missing; 1 = 30 a second)
   nation?: Nation; // MP-6: the navy's nation when side is 'navy' (the lobby leader chooses it); by the seed when missing
 }
 
@@ -110,7 +112,12 @@ export class HostCore {
   private events: SimEvent[] = [];
   /** Counters for the host log. */
   private snapshotsMade = 0;
-  readonly stats = { commands: 0, rejected: 0, snapshots: 0, snapshotBytes: 0, steps: 0 };
+  private lastBase: Record<string, unknown> | null = null; // MP-8: the world of the last snapshot, as sent (rounded, no fog)
+  private lastTick = -1;
+  private keyNext = true;
+  /** MP-8: steps between two snapshots (data/net.json, host option --snap). */
+  readonly snapEvery: number;
+  readonly stats = { commands: 0, rejected: 0, snapshots: 0, keySnapshots: 0, snapshotBytes: 0, steps: 0 };
 
   private readonly log: (line: string) => void;
 
@@ -119,6 +126,7 @@ export class HostCore {
     const made = createLanWorld(opts);
     this.sim = new Simulation(made.world);
     this.sim.tuning.speedScale = opts.speedScale ?? NET.speedScale;
+    this.snapEvery = Math.max(1, Math.round(opts.snapEverySteps ?? NET.snapshotEverySteps));
     this.seed = opts.seed;
     this.side = opts.side;
     this.navyNation = made.navyNation;
@@ -174,6 +182,7 @@ export class HostCore {
     this.claimed.set(name, shipId);
     this.connections.set(connId, { shipId, name });
     addCaptain(world, shipId, name, true);
+    this.keyNext = true; // the next snapshot is a whole world: the newcomer starts a chain of patches with everybody else
     this.log(`JOIN: ${name} on ship ${shipId}${reclaimed ? ' (back on his own ship)' : ''}; ${this.connections.size} on board`);
     return { ok: true, shipId, name, reclaimed };
   }
@@ -215,33 +224,59 @@ export class HostCore {
 
   /** Is it time to send the world? */
   snapshotDue(): boolean {
-    return this.running && this.world.tick % NET.snapshotEverySteps === 0;
+    return this.running && this.world.tick % this.snapEvery === 0;
   }
 
   /**
    * The snapshot as text (the same for everybody), with the events since the last one. It is a slim copy of the world (D108):
    * what only the host needs is left out (the bots' route and progress memory, the sight lists of ships that nobody steers),
-   * the fog banks (static puffs, slow drift) go only every `fogEverySnapshots`-th time, and numbers are rounded to 3 decimals.
+   * and numbers are rounded to 3 decimals.
+   *
+   * MP-8: most snapshots are PATCHES: only what changed since the snapshot before (`net/delta.ts`), about a fifth of the text. A whole
+   * world (a "key snapshot", with the fog banks) goes first, then every `keyEverySeconds` seconds, and whenever somebody asks for it
+   * (a new captain, a browser that missed a patch): then everybody gets the same whole world and the chain of patches begins again.
    */
   snapshot(): string {
-    const full = this.snapshotsMade % NET.fogEverySnapshots === 0;
+    const key = this.keyNext || this.lastBase === null || this.snapshotsMade % Math.max(1, Math.round((NET.keyEverySeconds / STEP_SECONDS) / this.snapEvery)) === 0;
     this.snapshotsMade += 1;
-    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: slimWorld(this.world, full), events: this.events };
+    this.keyNext = false;
+    const events = this.events;
     this.events = [];
-    const text = JSON.stringify(message, roundNumbers);
+    const slim = slimWorld(this.world, key);
+    slim.events = []; // the screen plays the events of the message, not the list inside the world
+    const rounded = JSON.parse(JSON.stringify(slim, roundNumbers)) as Record<string, unknown>;
+    const base = { ...rounded }; // what the next patch is made against: the world without the fog (the browser moves the fog itself)
+    delete base.fog;
+    const tick = this.world.tick;
+    let text: string;
+    if (key) {
+      text = JSON.stringify({ t: 'snap', tick, world: rounded, events }, roundNumbers);
+      this.stats.keySnapshots += 1;
+    } else {
+      text = JSON.stringify({ t: 'snap', tick, from: this.lastTick, delta: makePatch(this.lastBase, base) ?? {}, events }, roundNumbers);
+    }
+    this.lastBase = base;
+    this.lastTick = tick;
     this.stats.snapshots += 1;
     this.stats.snapshotBytes += text.length;
     return text;
   }
 
+  /** The next snapshot will be a whole world (a captain came, or a browser lost the thread). */
+  requestKey(): void {
+    this.keyNext = true;
+  }
+
   /** The world as text for a person who has just joined: no events (he has not seen the old ones), fog included. */
   fullSnapshot(): string {
-    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: slimWorld(this.world, true), events: [] };
+    const slim = slimWorld(this.world, true);
+    slim.events = [];
+    const message: HostMessage = { t: 'snap', tick: this.world.tick, world: slim, events: [] };
     return JSON.stringify(message, roundNumbers);
   }
 
   welcome(shipId: number, name: string): HostMessage {
-    return { t: 'welcome', shipId, name, snapEverySteps: NET.snapshotEverySteps, seed: this.seed, side: this.side, navyNation: this.navyNation, players: this.players() };
+    return { t: 'welcome', shipId, name, snapEverySteps: this.snapEvery, seed: this.seed, side: this.side, navyNation: this.navyNation, players: this.players() };
   }
 
   /** A new sloop of the side for a person who is not on ship 1: in a port of his side, in open water. */
@@ -308,4 +343,24 @@ export class HostCore {
   private nameOf(shipId: number): string {
     return this.world.captains?.find((c) => c.shipId === shipId)?.name ?? `ship ${shipId}`;
   }
+}
+
+/**
+ * MP-8 (fix list F3): the first seconds of a new host were slow (the first snapshot after START came 0.4-2.8 s late): node compiles the
+ * step, the bots' thinking and the snapshot code the first time they run. Here a throw-away world sails for a few seconds (steps, whole
+ * and patch snapshots, a join snapshot) before the host listens, so the real game starts with warm code. Nothing of it is kept.
+ * Returns how many milliseconds it took.
+ */
+export function warmUpHost(seconds = 12): number {
+  const t0 = Date.now();
+  const core = new HostCore({ seed: 1, side: 'navy', bots: 0 });
+  core.join(1, 'WARMUP');
+  core.fullSnapshot();
+  for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i++) {
+    core.step();
+    if (core.snapshotDue()) core.snapshot();
+  }
+  core.requestKey();
+  core.snapshot();
+  return Date.now() - t0;
 }
