@@ -31,6 +31,20 @@ export class Lobby {
     return this.members.length !== before;
   }
 
+  /** The connection of a person with this name, if he waits here. */
+  idOf(name: string): number | undefined {
+    return this.members.find((m) => m.name === name)?.id;
+  }
+
+  /** The same person comes again on a new connection (a reloaded page, a phone that woke up): he keeps his place in the queue. Returns the old connection. */
+  takeOver(name: string, newId: number): number | undefined {
+    const m = this.members.find((x) => x.name === name);
+    if (!m || m.id === newId) return undefined;
+    const old = m.id;
+    m.id = newId;
+    return old;
+  }
+
   has(id: number): boolean {
     return this.members.some((m) => m.id === id);
   }

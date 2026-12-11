@@ -138,6 +138,12 @@ export class HostCore {
     return this.connections.get(connId)?.name;
   }
 
+  /** MP-5: the connection of the person with this name, if he is on board (a page that comes again takes his place). */
+  idByName(name: string): number | undefined {
+    for (const [id, c] of this.connections) if (c.name === name) return id;
+    return undefined;
+  }
+
   /** Names of the people on board now. */
   players(): string[] {
     return [...this.connections.values()].map((c) => c.name);

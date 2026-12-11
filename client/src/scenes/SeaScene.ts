@@ -1526,6 +1526,30 @@ export class SeaScene extends Phaser.Scene {
     this.lanNote.setText(text).setPosition(Math.round(cam.width / 2), Math.round(cam.height / 2));
   }
 
+  /** MP-5: the line to the host dropped in a running game: every 3 s ask the host's /status; when it answers, load the page again (it connects by itself with the same name and gets its ship back). */
+  private lanReconnectClock = 0;
+  private lanReconnectBusy = false;
+  private lanReconnect(seconds: number): void {
+    this.lanReconnectClock += seconds;
+    if (this.lanReconnectClock < 3 || this.lanReconnectBusy) return;
+    this.lanReconnectClock = 0;
+    this.lanReconnectBusy = true;
+    fetch(`${window.location.protocol}//${this.lanHost}/status`, { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) return;
+        try {
+          window.sessionStorage.setItem('naval.lanAuto', '1');
+        } catch {
+          // without it the name box is shown again
+        }
+        window.location.reload();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.lanReconnectBusy = false;
+      });
+  }
+
   /** MP-3: the host has welcomed us and sent the world: start the battle on this screen as "you" = our ship. */
   private joinLan(c: LanClient): void {
     this.lanReady = true;
@@ -1594,8 +1618,10 @@ export class SeaScene extends Phaser.Scene {
         window.location.reload();
         return;
       }
-      if (c.status === 'closed') this.showLanNote('CONNECTION TO THE HOST LOST');
-      else if (this.lanNote) {
+      if (c.status === 'closed') {
+        this.showLanNote('CONNECTION TO THE HOST LOST\nTRYING AGAIN...');
+        this.lanReconnect(seconds);
+      } else if (this.lanNote) {
         this.lanNote.destroy();
         this.lanNote = null;
       }

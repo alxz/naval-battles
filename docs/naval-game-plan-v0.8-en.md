@@ -980,7 +980,8 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] MP-2 (10 Dec, `MP 2`): LAN rules (`world.net`, `data/net.json`): the sea never stops for one person; plunder window 20 s then the bot rule, wave plan 10 s then AUTO, ransom answer 15 s then REFUSE (countdowns on the screens, `TIME UP (LAN)` log lines), time x1 only, a new sloop in port 30 s after a loss; Solo test switch: URL `?net` or Tuning > Solo > LAN rules; `dev-log-mp-2.md`.
 - [x] MP-3 (10 Dec, `MP 3`): the LAN host (`npm run host`: Node, `ws`, the same `sim/`; `src/net/`: protocol, `HostCore`, `RemoteSimulation`), snapshots 10 a second, client mode in `SeaScene` (`?join`); `docs/dev-log-mp-3.md`.
 - [x] MP-4 (10 Dec, `MP 4`): the lobby (`?join` opens a panel with the name box and the list of captains; the first one presses START; a running game takes new people at once; NEW SEA), names of people over ships / in the foes list / in H (MP 3b), smooth picture and a 3 times smaller snapshot (D108); `docs/dev-log-mp-4.md`.
-- [ ] MP-5 test round with host and client logs.
+- [x] MP-5 review (10 Dec, `MP 5`): the same name takes the place of a dead connection, a host heartbeat, the client reconnects by itself, a retry no longer drops new snapshots, the host survives a bad address and writes a crash line; `docs/dev-log-mp-5.md`.
+- [ ] MP-5b test round with host and client logs (the developer's test with several devices).
 - **Done when:** 2-3 people play one Solo sea from different devices for 20 minutes and both logs read cleanly.
 
 #### M5 — World and ports (5 weeks; 6 with both sides)

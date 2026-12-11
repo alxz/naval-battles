@@ -53,6 +53,14 @@ export class LanClient {
 
   /** Connect to the host and say who I am. The host answers with the lobby (a game not begun) or the welcome (a game running). */
   connect(url: string, wantedName: string): void {
+    // A second connect (TRY AGAIN): drop the old socket for good (its late events must not touch the new state) and the old snapshots.
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    const oldSocket = this.socket;
+    this.socket = null;
+    oldSocket?.close();
+    this.sim.reset();
+    this.pings.clear();
+    this.lobby = null;
     this.status = 'connecting';
     this.reason = '';
     const socket = new WebSocket(url);
@@ -62,6 +70,7 @@ export class LanClient {
       this.pingTimer = setInterval(() => this.ping(), 2000);
     };
     socket.onmessage = (e: MessageEvent): void => {
+      if (this.socket !== socket) return;
       if (typeof e.data !== 'string') return;
       this.bytesIn += e.data.length;
       const m = parseHostMessage(e.data);
@@ -72,6 +81,7 @@ export class LanClient {
         this.side = m.side;
         this.seed = m.seed;
         this.lobby = { players: m.players, leader: m.leader, max: m.max };
+        this.reason = '';
         this.status = 'lobby'; // also after a joined game: a NEW SEA sent everybody back (the screen reloads)
         this.onChange();
       } else if (m.t === 'welcome') {
@@ -102,6 +112,7 @@ export class LanClient {
       }
     };
     const closed = (): void => {
+      if (this.socket !== socket) return;
       if (this.pingTimer) clearInterval(this.pingTimer);
       if (this.status !== 'rejected') this.status = 'closed';
       this.lobby = null;

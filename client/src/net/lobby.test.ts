@@ -25,6 +25,20 @@ describe('Lobby (MP-4)', () => {
     expect(lobby.canStart(2)).toBe(true);
   });
 
+  it('lets a person come again on a new connection and keep his place (a reloaded page)', () => {
+    const lobby = new Lobby();
+    lobby.add(1, 'ANNA');
+    lobby.add(2, 'BOB');
+    expect(lobby.idOf('ANNA')).toBe(1);
+    expect(lobby.takeOver('ANNA', 9)).toBe(1);
+    expect(lobby.leader()?.id).toBe(9); // still the first
+    expect(lobby.canStart(9)).toBe(true);
+    expect(lobby.canStart(1)).toBe(false);
+    expect(lobby.remove(1)).toBe(false); // the old connection closes late: nothing happens
+    expect(lobby.names()).toEqual(['ANNA', 'BOB']);
+    expect(lobby.takeOver('NOBODY', 5)).toBeUndefined();
+  });
+
   it('refuses a used name, a second entry of one connection and a full lobby', () => {
     const lobby = new Lobby();
     lobby.add(1, 'ANNA');

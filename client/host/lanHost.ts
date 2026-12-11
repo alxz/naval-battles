@@ -97,17 +97,25 @@ const server = createServer((req, res) => {
     return;
   }
   if (url.pathname === '/status') {
-    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); // CORS: a page served by the dev server (?join=address:port) may ask too
     res.end(JSON.stringify({ phase: begun ? 'running' : 'lobby', lobby: lobby.names(), seed, tick: core.world.tick, players: core.players(), ships: core.world.ships.length, stats: core.stats, wireKB: Math.round(wireBytes() / 1024) }));
     return;
   }
   if (url.pathname === '/new' && req.method === 'POST') {
     newSea();
-    res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
     res.end(`a new sea, seed ${seed}\n`);
     return;
   }
-  const rel = normalize(decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)).replace(/^([/\\])+/, '');
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  } catch {
+    res.writeHead(400, { 'content-type': 'text/plain' }); // a broken %-escape must not stop the host
+    res.end('bad address');
+    return;
+  }
+  const rel = normalize(decoded).replace(/^([/\\])+/, '');
   const file = resolve(opt.dist, rel);
   if (!file.startsWith(opt.dist + sep) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404, { 'content-type': 'text/plain' });
@@ -154,6 +162,15 @@ function joinGame(id: number, ws: WebSocket, name: string): void {
   ws.send(core.fullSnapshot()); // the whole world now, so the screen does not wait for the next snapshot
 }
 
+/** Drop a person's connection from the game (his ship goes on as a friendly bot) and close its socket. */
+function dropConnection(id: number, why: string): void {
+  const old = sockets.get(id);
+  sockets.delete(id);
+  core.leave(id);
+  log(`DROPPED: #${id}: ${why}`);
+  old?.close();
+}
+
 /** Tell everybody in the lobby who is there. */
 function tellLobby(): void {
   const leader = lobby.leader()?.name ?? '';
@@ -188,6 +205,13 @@ wss.on('connection', (ws, req) => {
   const from = req.socket.remoteAddress ?? '?';
   log(`CONNECT: #${id} from ${from}`);
   ws.on('message', (data) => {
+    try {
+      onMessage(data);
+    } catch (e) {
+      log(`ERROR in a message of #${id}: ${e instanceof Error ? e.message : String(e)}`); // one bad message must not stop the host
+    }
+  });
+  const onMessage = (data: unknown): void => {
     const parsed = parseClientMessage(String(data));
     if (!parsed.ok) {
       log(`BAD MESSAGE: #${id}: ${parsed.reason}`);
@@ -197,6 +221,21 @@ wss.on('connection', (ws, req) => {
     const m = parsed.message;
     if (m.t === 'hello') {
       if (core.hasConnection(id) || lobby.has(id)) return; // one hello per connection
+      // MP-5: the same name on a new connection is the same person (a reloaded page, a phone that woke up): the old connection, which
+      // may be a dead one the host has not noticed yet, is dropped and the newcomer takes its place (and its ship, in a running game).
+      const oldBoard = core.idByName(m.name);
+      if (oldBoard !== undefined) dropConnection(oldBoard, `${m.name} came again`);
+      const oldLobby = lobby.idOf(m.name);
+      if (oldLobby !== undefined && !begun) {
+        lobby.takeOver(m.name, id);
+        const oldSocket = waiting.get(oldLobby);
+        waiting.delete(oldLobby);
+        waiting.set(id, ws);
+        oldSocket?.close();
+        log(`LOBBY: ${m.name} came again (#${oldLobby} -> #${id})`);
+        tellLobby();
+        return;
+      }
       if (begun) joinGame(id, ws, m.name);
       else {
         const r = lobby.add(id, m.name);
@@ -230,7 +269,7 @@ wss.on('connection', (ws, req) => {
       const why = core.command(id, m.c);
       if (why) sendTo(ws, { t: 'reject', reason: why });
     }
-  });
+  };
   ws.on('close', () => {
     sockets.delete(id);
     if (lobby.remove(id)) {
@@ -242,7 +281,23 @@ wss.on('connection', (ws, req) => {
     log(`DISCONNECT: #${id}`);
   });
   ws.on('error', () => ws.close());
+  alive.add(ws);
+  ws.on('pong', () => alive.add(ws));
 });
+
+// MP-5: a heartbeat. A phone that went to sleep or a Wi-Fi that dropped leaves a socket the host would keep for minutes, with a ship that
+// nobody steers. Every 10 s each socket gets a ping (the browser answers by itself); one that did not answer since the last round is cut.
+const alive = new WeakSet<WebSocket>();
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!alive.has(ws)) {
+      ws.terminate();
+      continue;
+    }
+    alive.delete(ws);
+    ws.ping();
+  }
+}, 10000);
 
 // --- the clock ---------------------------------------------------------------------------------------------------------------
 
@@ -298,5 +353,11 @@ function finish(): void {
   writeFileSync(logFile, lines.join('\n') + '\n');
   process.exit(0);
 }
+// MP-5: an error nobody expected: write it to the log file before the host stops (a log that ends in silence says nothing).
+process.on('uncaughtException', (e) => {
+  log(`HOST CRASHED: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+  writeFileSync(logFile, lines.join('\n') + '\n');
+  process.exit(1);
+});
 process.on('SIGINT', finish);
 process.on('SIGTERM', finish);

@@ -96,6 +96,19 @@ describe('HostCore: people join, play and leave', () => {
     expect(lines.filter((l) => l.startsWith('REJECTED')).length).toBe(2);
   });
 
+  it('finds the connection of a name, so that a page that comes again can take the place of a dead one', () => {
+    const core = new HostCore(OPTS);
+    core.join(1, 'ANNA');
+    core.join(2, 'BOB');
+    expect(core.idByName('BOB')).toBe(2);
+    expect(core.idByName('CARL')).toBeUndefined();
+    core.leave(2);
+    expect(core.idByName('BOB')).toBeUndefined();
+    const again = core.join(7, 'BOB');
+    expect(again).toMatchObject({ ok: true, reclaimed: true });
+    expect(core.idByName('BOB')).toBe(7);
+  });
+
   it('keeps the ship of a person who left as a friendly bot and gives it back when he returns', () => {
     const core = new HostCore(OPTS);
     const a = core.join(1, 'ANNA');
@@ -174,6 +187,25 @@ describe('RemoteSimulation: the browser follows the host', () => {
     feed2(remote, text); // the same snapshot again
     expect(remote.stale).toBe(1);
     expect(remote.snapshots).toBe(1);
+  });
+
+  it('takes snapshots of a new host after reset (a retry, a new sea: the ticks start again at 0)', () => {
+    const { core, remote } = pair();
+    run(core, 5);
+    feed(core, remote);
+    expect(remote.snapshots).toBe(1);
+    const fresh = new HostCore(OPTS); // another host run: its tick is lower than the one remembered
+    fresh.join(1, 'ANNA');
+    run(fresh, 1);
+    const text = fresh.snapshot();
+    feed2(remote, text);
+    expect(remote.stale).toBe(1); // without reset the new world is thrown away as "old"
+    remote.reset();
+    expect(remote.hasWorld).toBe(false);
+    feed2(remote, text);
+    expect(remote.hasWorld).toBe(true);
+    expect(remote.stale).toBe(1);
+    expect(remote.world.tick).toBe(fresh.world.tick);
   });
 
   it('turns the shortest way between two headings', () => {

@@ -89,6 +89,20 @@ export class RemoteSimulation implements SimulationLike {
     return NET.snapshotEverySteps + NET.interpolationExtraSteps + Math.min(NET.interpolationMaxExtraSteps, 2 * this.jitterSteps);
   }
 
+  /** A new connection (a retry, a new sea): forget the snapshots of the old one, or every new snapshot looks "old" (its tick is lower). */
+  reset(): void {
+    this.frames.length = 0;
+    this.samples.length = 0;
+    this.offset = 0;
+    this.jitterSteps = 0;
+    this.lastTick = -1;
+    this.received = 0;
+    this.events = [];
+    this.older = null;
+    this.newer = null;
+    this.mix = 0;
+  }
+
   /** A message from the host. Only snapshots matter here; the glue handles the others. */
   receive(message: HostMessage): void {
     if (message.t !== 'snap') return;
