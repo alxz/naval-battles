@@ -25,6 +25,7 @@ export type HostMessage =
 
 /** The commands a client may send, and only for his own ship. The rest (wind, LAN switch, placing ships, captains, bots) is the host's. */
 const CLIENT_COMMANDS: ReadonlySet<string> = new Set([
+  'villageLand', 'villageAssault', 'villageWithdraw', 'villageCrew', 'villageLeave', // VIL-1
   'setRudder',
   'setSails',
   'setElevation',

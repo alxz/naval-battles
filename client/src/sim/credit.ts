@@ -4,6 +4,7 @@
 // Pure rules: no random draw. The ledger is plain JSON in `world.credit`.
 
 import { SHIP_CLASSES } from './data';
+import { allied } from './fireLine';
 import type { CreditParams, ShipState, World } from './types';
 import creditJson from '../data/credit.json';
 
@@ -36,7 +37,7 @@ export function sinkShares(ledger: Readonly<Record<number, number>>, killerId: n
 function enemies(world: World, aId: number, bId: number): boolean {
   const a = world.ships.find((s) => s.id === aId);
   const b = world.ships.find((s) => s.id === bId);
-  return !!a && !!b && a.team !== b.team;
+  return !!a && !!b && !allied(world, a, b);
 }
 
 /** One step, after stepWorld: fills the ledger from hits, and on a sinking pushes a `credit` event and adds the points. */

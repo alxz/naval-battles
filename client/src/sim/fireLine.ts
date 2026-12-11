@@ -5,6 +5,7 @@
  */
 import { SHIP_CLASSES } from './data';
 import { isHuman } from './captains';
+import { sameFlag } from './nation';
 import type { BotState, FriendFireParams, ShipState, World } from './types';
 import type { Point } from './path';
 
@@ -23,7 +24,7 @@ export function friendOnLine(world: World, shooter: ShipState, targetId: number,
   let best: ShipState | null = null;
   let bestAlong = Infinity;
   for (const f of world.ships) {
-    if (f.id === shooter.id || f.id === targetId || f.sunk || f.team !== shooter.team) continue;
+    if (f.id === shooter.id || f.id === targetId || f.sunk || !allied(world, f, shooter)) continue;
     const rx = f.x - shooter.x;
     const ry = f.y - shooter.y;
     const along = rx * ux + ry * uy;
@@ -63,4 +64,15 @@ export function firesThrough(world: World, bot: BotState, ship: ShipState, frien
   const window = Math.floor((world.tick * (1 / 30)) / p.rollSeconds);
   const risk = recklessness(bot, ship, p) * (isHuman(world, friend.id) ? p.humanFactor : 1);
   return hash01(ship.id, friend.id, window) < risk;
+}
+
+/**
+ * MP-12b: are two ships on one side? In Solo and LAN all enemy bots share team 1 but fight each other by flag (an English and a
+ * Dutch sloop are no friends; your log 11 Dec showed such hits as "friendly fire"). So: the same team AND (your side, team 0, or
+ * one caravan in the arena), or the same flag (`sameFlag`: a nation, never the black flag).
+ */
+export function allied(world: World, a: { id: number; team: number; nation?: string }, b: { id: number; team: number; nation?: string }): boolean {
+  if (a.id === b.id) return true;
+  if (a.team === b.team && (a.team === 0 || !!world.arena)) return true;
+  return sameFlag(a, b);
 }

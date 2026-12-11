@@ -1,0 +1,314 @@
+// VIL-1 (developer's idea of 11 Dec, first simple version): the villages of the map can be taken by a landing party.
+// A ship lies near a village's pier, lands its boats, and within decideSeconds its captain chooses:
+//   a village not his: storm it (one wave: men and boarding items against the garrison, the defenders x1.15) or call the men
+//   back and pay a small fee for the landing and provisions;
+//   his own village: take the treasury, fresh chain and grape, men ashore or aboard.
+// A taken village flies its captor's flag, gathers gold in its treasury and (a captain's) grows a man every few minutes.
+// Pure rules: no Phaser; random draws only from the world's seeded RNG. Bots leave the villages alone in this first version.
+
+import mapPicture from '../data/mapPicture.json';
+import villagesJson from '../data/villages.json';
+import { refillAmmo } from './ammo';
+import { boardingOf, boardStock, goldOf } from './boarding';
+import { humanIds } from './captains';
+import { crewOf, wholeCrew } from './condition';
+import { SHIP_CLASSES, crewCap } from './data';
+import { PORTS, type Port } from './port';
+import { nextRandom } from './random';
+import { hashUnit } from './renegade';
+import type { Landing, ShipState, Village, VillageParams, World } from './types';
+
+export const VILLAGES: VillageParams = villagesJson as VillageParams;
+
+interface Site {
+  name: string;
+  x: number;
+  y: number;
+  pierX: number;
+  pierY: number;
+  rootX?: number; // the pier's shore end (for the picture)
+  rootY?: number;
+}
+
+/** The villages drawn on the map (data/mapPicture.json `towns` with `village`): the flag and the sea end of the pier. */
+export const VILLAGE_SITES: readonly Site[] = (mapPicture.towns as { port: string; village?: boolean; flag: { x: number; y: number }; pier?: number[] }[])
+  .filter((t) => t.village && t.pier && t.pier.length >= 4)
+  .map((t) => {
+    const p = t.pier!;
+    const [ax, ay, bx, by] = [p[0]!, p[1]!, p[2]!, p[3]!];
+    const far = Math.hypot(bx - t.flag.x, by - t.flag.y) >= Math.hypot(ax - t.flag.x, ay - t.flag.y);
+    return { name: t.port.replace(/ village$/, ''), x: t.flag.x, y: t.flag.y, pierX: far ? bx : ax, pierY: far ? by : ay, rootX: far ? ax : bx, rootY: far ? ay : by };
+  });
+
+/** The most men a village holds: the biggest crew of a class (a frigate's). */
+export function villageRoom(): number {
+  return Math.max(...Object.values(SHIP_CLASSES).map((c) => c.crew));
+}
+
+const between = (r: number, [lo, hi]: [number, number]): number => Math.round(lo + (hi - lo) * r);
+
+/** The villages at the start of a battle, by seed: locals, pirates (no flag) or a garrison of the nearest port's nation (flag up). */
+export function makeVillages(seed: number, sites: readonly Site[] = VILLAGE_SITES, ports: readonly Port[] = PORTS, p: VillageParams = VILLAGES): Village[] {
+  const room = villageRoom();
+  return sites.map((s, i) => {
+    const id = i + 1;
+    const kind = hashUnit(seed, id, 401);
+    const men = hashUnit(seed, id, 402);
+    const base = { id, name: s.name, x: s.x, y: s.y, pierX: s.pierX, pierY: s.pierY, room, treasury: 0 };
+    if (kind < p.shareLocals) return { ...base, owner: 'locals', flagUp: false, men: between(men, p.locals) };
+    if (kind < p.shareLocals + p.sharePirates) return { ...base, owner: 'pirates', flagUp: false, men: between(men, p.pirates) };
+    const nation = nearestNation(s.x, s.y, ports);
+    return { ...base, owner: nation, flagUp: true, men: between(men, p.navy) };
+  });
+}
+
+function nearestNation(x: number, y: number, ports: readonly Port[]): string {
+  let best = 'spain';
+  let bestD = Infinity;
+  for (const port of ports) {
+    if (!port.owner || port.owner === 'pirates') continue;
+    const d = Math.hypot(port.x - x, port.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = port.owner;
+    }
+  }
+  return best;
+}
+
+/** Whose side a ship holds villages for: one renegade for himself alone, everybody else his flag ('pirates' or a nation). */
+export function sideKey(world: World, ship: ShipState): string {
+  const human = humanIds(world).includes(ship.id);
+  const renegade = human ? world.captainSide === 'renegade' : !!world.bots.find((b) => b.shipId === ship.id)?.renegade;
+  return renegade ? `renegade:${ship.id}` : ship.nation ?? `ship:${ship.id}`;
+}
+
+/** What a ship of this side sees of the village's owner: its flag, or 'none' (locals and hidden pirates look the same). Its own side knows its own. */
+export function shownOwner(v: Village, key: string): string {
+  if (v.owner === key) return v.owner;
+  return v.flagUp ? v.owner : 'none';
+}
+
+/** The men that must stay aboard: a share of the full crew, never fewer than the sailing crew. */
+export function minAboard(ship: ShipState, p: VillageParams = VILLAGES): number {
+  const c = SHIP_CLASSES[ship.shipClass];
+  if (!c) return 0;
+  return Math.max(c.sailCrew, Math.ceil(c.crew * p.minAboardShare));
+}
+
+/** The most men this ship can send ashore now. */
+export function menToLand(ship: ShipState, p: VillageParams = VILLAGES): number {
+  return Math.max(0, wholeCrew(ship) - minAboard(ship, p));
+}
+
+/** The chance that a landing party of `men` with `items` boarding items takes a village held by `defenders` of this worth. */
+export function stormChance(men: number, items: number, defenders: number, worth: number, p: VillageParams = VILLAGES): number {
+  const a = men * (1 + p.itemBonus * items);
+  const d = defenders * worth * p.defenderBonus;
+  if (a <= 0) return 0;
+  return a / (a + d);
+}
+
+/** What the defenders are worth: by who holds the village. */
+export function defenderWorth(v: Village, captainKeys: ReadonlySet<string>, p: VillageParams = VILLAGES): number {
+  if (v.owner === 'locals') return p.strength.locals;
+  if (captainKeys.has(v.owner) || v.owner.startsWith('renegade:')) return p.strength.held;
+  if (v.owner === 'pirates') return p.strength.pirates;
+  return p.strength.navy;
+}
+
+/** The village whose landing place is near this ship, or undefined. */
+export function villageNear(world: World, ship: ShipState, p: VillageParams = VILLAGES): Village | undefined {
+  let best: Village | undefined;
+  let bestD = p.landRadiusM;
+  for (const v of world.villages ?? []) {
+    const d = Math.hypot(v.pierX - ship.x, v.pierY - ship.y);
+    if (d <= bestD) {
+      best = v;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+export function landingOf(world: World, shipId: number): Landing | undefined {
+  return world.landings?.find((l) => l.shipId === shipId);
+}
+
+function learn(world: World, key: string, v: Village, men?: number): void {
+  const intel = ((world.villageIntel ??= {})[key] ??= {});
+  intel[v.id] = { shown: shownOwner(v, key), ...(men !== undefined ? { men } : {}), tick: world.tick };
+}
+
+function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' | 'moved' | 'lost'): void {
+  world.landings = (world.landings ?? []).filter((x) => x !== l);
+  world.events.push({ type: 'villageLeft', shipId: l.shipId, villageId: l.villageId, reason });
+}
+
+/** Why this ship may not land now, or null. */
+export function landProblem(world: World, ship: ShipState, v: Village | undefined, p: VillageParams = VILLAGES): string | null {
+  if (!v) return 'no village pier near';
+  if (ship.sunk || ship.struck || ship.prizeOf) return 'the ship cannot';
+  if (boardingOf(world, ship.id)) return 'in a boarding';
+  if (landingOf(world, ship.id)) return 'the boats are already ashore';
+  if (Math.hypot(v.pierX - ship.x, v.pierY - ship.y) > p.landRadiusM) return 'too far from the pier';
+  if (Math.abs(ship.speed) > p.maxLandSpeedMps) return 'too fast: slow down';
+  if (menToLand(ship, p) <= 0) return 'too few men aboard';
+  return null;
+}
+
+/** The command `villageLand`: the boats go ashore; at your own village the treasury and fresh ammunition come aboard. */
+export function landAt(world: World, ship: ShipState, villageId: number, p: VillageParams = VILLAGES): boolean {
+  const v = world.villages?.find((x) => x.id === villageId);
+  if (landProblem(world, ship, v, p) !== null || !v) return false;
+  const key = sideKey(world, ship);
+  const own = v.owner === key;
+  const shown = shownOwner(v, key);
+  const err = p.estimateError * (2 * nextRandom(world) - 1);
+  const estimate = own ? v.men : Math.max(0, Math.round(v.men * (1 + err)));
+  let gold = 0;
+  let ammo = false;
+  if (own) {
+    gold = Math.floor(v.treasury);
+    v.treasury -= gold;
+    ship.gold = goldOf(world, ship) + gold;
+    ammo = refillAmmo(ship);
+  }
+  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, untilTick: world.tick + Math.round(p.decideSeconds * 30), estimate, shown });
+  learn(world, key, v, estimate);
+  const relation = own ? 'own' : shown === 'none' ? 'unknown' : 'foe';
+  world.events.push({ type: 'villageLanded', shipId: ship.id, villageId: v.id, relation, shown, estimate, gold, ammo });
+  return true;
+}
+
+/** The command `villageAssault`: one wave against the garrison. Won: the village is yours, the survivors its garrison. */
+export function stormVillage(world: World, ship: ShipState, menAsked: number, itemsAsked: number, p: VillageParams = VILLAGES): boolean {
+  const l = landingOf(world, ship.id);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!l || !v) return false;
+  const key = sideKey(world, ship);
+  if (v.owner === key) return false;
+  const men = Math.max(0, Math.min(Math.floor(menAsked), menToLand(ship, p)));
+  if (men <= 0) return false;
+  const stock = boardStock(ship);
+  const items = Math.max(0, Math.min(Math.floor(itemsAsked), p.maxItems, stock.items));
+  ship.boardItems = stock.items - items;
+  const keys = new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
+  const worth = defenderWorth(v, keys, p);
+  const chance = stormChance(men, items, v.men, worth, p);
+  const won = nextRandom(world) < chance;
+  const share = (x: number): number => Math.round(x);
+  const lostAttackers = Math.min(men, share(men * (1 - chance) * p.lossShare * (won ? 1 : 1.5)));
+  const lostDefenders = won ? v.men : Math.min(v.men, share(v.men * chance * p.lossShare));
+  const ownerBefore = v.owner;
+  ship.crew = Math.max(0, crewOf(ship) - men);
+  let gold = 0;
+  if (won) {
+    gold = Math.floor(v.treasury);
+    v.treasury -= gold;
+    ship.gold = goldOf(world, ship) + gold;
+    v.owner = key;
+    v.flagUp = true;
+    v.men = Math.min(v.room, men - lostAttackers);
+    v.growSeconds = 0;
+    const c = (world.credit ??= { damage: {}, points: {}, sinks: {} });
+    c.points[ship.id] = (c.points[ship.id] ?? 0) + p.capturePoints;
+  } else {
+    v.men -= lostDefenders;
+    ship.crew = crewOf(ship) + (men - lostAttackers); // the survivors row back
+  }
+  // The fight shows who holds it (pirates too): the side learns the truth.
+  learn(world, key, v, v.men);
+  world.events.push({ type: 'villageStormed', shipId: ship.id, villageId: v.id, men, items, chance, won, lostAttackers, lostDefenders, ownerBefore, gold });
+  if (won) {
+    l.shown = v.owner;
+    l.estimate = v.men;
+    l.untilTick = world.tick + Math.round(p.decideSeconds * 30); // now it is yours: time to set the garrison
+  } else endLanding(world, l, 'done');
+  return true;
+}
+
+/** The command `villageWithdraw`: the boats come back; a village not yours is paid its fee (as much gold as there is). */
+export function withdrawFrom(world: World, ship: ShipState, p: VillageParams = VILLAGES, reason: 'done' | 'timeout' = 'done'): boolean {
+  const l = landingOf(world, ship.id);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!l || !v) return false;
+  let fee = 0;
+  if (v.owner !== sideKey(world, ship)) {
+    fee = Math.min(p.withdrawFee, goldOf(world, ship));
+    ship.gold = goldOf(world, ship) - fee;
+    if (v.owner !== 'locals') v.treasury = Math.min(p.treasuryCap, v.treasury + fee);
+  }
+  world.events.push({ type: 'villageWithdraw', shipId: ship.id, villageId: v.id, fee });
+  endLanding(world, l, reason);
+  return true;
+}
+
+/** The command `villageCrew`: at your own village, men ashore (+) or aboard (-), within the room ashore and aboard. */
+export function moveCrew(world: World, ship: ShipState, ashore: number, p: VillageParams = VILLAGES): boolean {
+  const l = landingOf(world, ship.id);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!l || !v || v.owner !== sideKey(world, ship)) return false;
+  let n = Math.trunc(ashore);
+  if (n > 0) n = Math.min(n, menToLand(ship, p), v.room - v.men);
+  else n = -Math.min(-n, v.men, Math.max(0, crewCap(ship.shipClass) - wholeCrew(ship)));
+  if (n === 0) return false;
+  v.men += n;
+  ship.crew = crewOf(ship) - n;
+  learn(world, sideKey(world, ship), v, v.men);
+  world.events.push({ type: 'villageCrew', shipId: ship.id, villageId: v.id, ashore: n, garrison: v.men });
+  return true;
+}
+
+/** The command `villageLeave`: done at your own village (or simply the boats come back). */
+export function leaveVillage(world: World, ship: ShipState): boolean {
+  const l = landingOf(world, ship.id);
+  if (!l) return false;
+  const v = world.villages?.find((x) => x.id === l.villageId);
+  if (v && v.owner !== sideKey(world, ship)) return withdrawFrom(world, ship);
+  endLanding(world, l, 'done');
+  return true;
+}
+
+/**
+ * One step: landings end when the ship moves off, is lost or the time is up (a village not yours: withdraw and pay);
+ * once a second the treasuries fill, captains' garrisons grow, and the captains' sides see the raised flags they pass.
+ */
+export function stepVillages(world: World, p: VillageParams = VILLAGES): void {
+  if (!world.villages) return;
+  for (const l of [...(world.landings ?? [])]) {
+    const ship = world.ships.find((s) => s.id === l.shipId);
+    const v = world.villages.find((x) => x.id === l.villageId);
+    if (!ship || !v || ship.sunk || ship.struck || ship.prizeOf || boardingOf(world, ship.id)) endLanding(world, l, 'lost');
+    else if (Math.hypot(v.pierX - ship.x, v.pierY - ship.y) > p.landRadiusM + 30) endLanding(world, l, 'moved');
+    else if (world.tick >= l.untilTick) {
+      if (v.owner === sideKey(world, ship)) endLanding(world, l, 'timeout');
+      else withdrawFrom(world, ship, p, 'timeout');
+    }
+  }
+  if (world.tick % 30 !== 0) return;
+  const captains = humanIds(world)
+    .map((id) => world.ships.find((s) => s.id === id))
+    .filter((s): s is ShipState => !!s && !s.sunk);
+  const keys = new Set(captains.map((s) => sideKey(world, s)));
+  for (const v of world.villages) {
+    if (v.owner !== 'locals' && v.men > 0) v.treasury = Math.min(p.treasuryCap, v.treasury + p.incomePerMinute / 60);
+    if (keys.has(v.owner) && v.men > 0 && v.men < v.room) {
+      v.growSeconds = (v.growSeconds ?? 0) + 1; // once a second
+      if (v.growSeconds >= p.growSeconds) {
+        v.growSeconds = 0;
+        v.men += 1;
+      }
+    }
+  }
+  for (const s of captains) {
+    const key = sideKey(world, s);
+    for (const v of world.villages) {
+      if (!v.flagUp && v.owner !== key) continue;
+      if (Math.hypot(v.x - s.x, v.y - s.y) > p.sightM) continue;
+      const known = world.villageIntel?.[key]?.[v.id];
+      if (known && known.shown === shownOwner(v, key)) continue;
+      learn(world, key, v);
+    }
+  }
+}

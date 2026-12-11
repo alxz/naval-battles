@@ -1,3 +1,4 @@
+import { makeVillages } from './villages';
 import { bearingDegToHeadingRad } from './angles';
 import { ENEMIES, ISLANDS, SHIP_CLASSES, WIND, WORLD } from './data';
 import { hideSomePirates } from './renegade';
@@ -129,5 +130,6 @@ export function createWorld(seed: number = DEFAULT_SEED, enemies = 1): World {
   const bots = world.ships.slice(1);
   withOnePirate(bots.map((b) => b.nation as Nation), bots.map(() => false)).forEach((n, i) => (bots[i]!.nation = n));
   hideSomePirates(world, seed); // M4b 5b-2 (D82): about half of the bot pirates sail under a false flag
+  world.villages = makeVillages(seed); // VIL-1: locals, pirates or a nation's garrison in every village of the map
   return world;
 }

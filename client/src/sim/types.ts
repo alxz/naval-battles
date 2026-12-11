@@ -107,6 +107,11 @@ export type SimEvent =
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
+  | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
+  | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
+  | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
+  | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
+  | { type: 'villageLeft'; shipId: number; villageId: number; reason: 'done' | 'timeout' | 'moved' | 'lost' }
   | { type: 'credit'; shipId: number; topId: number; shares: { id: number; share: number }[] } // MP-12: who gets the winning points of this sinking (the biggest share first)
   | { type: 'holdFire'; shipId: number; friendId: number; through: boolean } // MP-11: a friend stands on the line of fire: held back, or fired through all the same
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
@@ -392,6 +397,12 @@ export interface World {
   fog?: FogState;
   /** M4b step 5a: ships that fired lately: heard and seen by their smoke within revealM until `untilTick`. */
   gunfire?: { shipId: number; untilTick: number }[];
+  /** VIL-1: the villages (absent in the arena), the landings going on, and what each side knows of the villages (by side key). */
+  villages?: Village[];
+  landings?: Landing[];
+  villageIntel?: Record<string, Record<number, VillageIntel>>;
+  /** VIL-1: the side the captains sail for (Solo and LAN; absent in the arena): a renegade captain holds villages for himself alone. */
+  captainSide?: 'pirate' | 'navy' | 'renegade';
   /** MP-12: who hurt which ship (damage ledger, enemies only), the winning points of every ship and the sinkings credited (sim/credit.ts). */
   credit?: { damage: Record<number, Record<number, number>>; points: Record<number, number>; sinks: Record<number, number> };
 }
@@ -526,6 +537,63 @@ export interface FriendFireParams {
   defaultCourage: number;
   blockedNudgeSeconds: number; // a bot held back this long turns a little away from the friend ...
   nudgeRad: number; // ... by this much
+}
+
+/** VIL-1: the villages of the map (data/villages.json, sim/villages.ts). */
+export interface VillageParams {
+  landRadiusM: number; // a ship may land its men within this of the pier's sea end
+  maxLandSpeedMps: number; // ... going no faster than this
+  decideSeconds: number; // after the boats are in: the time to choose (assault / withdraw / men ashore); then it decides itself
+  sightM: number; // a passing ship of a captain's side sees a raised flag from this far (the side's chart learns it)
+  shareLocals: number; // at the start: this share of the villages has only locals (a few men, no flag) ...
+  sharePirates: number; // ... this share pirates (no flag until a battle); the rest a garrison of the nearest port's nation
+  locals: [number, number]; // men at the start (from, to)
+  pirates: [number, number];
+  navy: [number, number];
+  strength: { locals: number; pirates: number; navy: number; held: number }; // a defender's worth by who holds the village ('held': a captain's men)
+  defenderBonus: number; // defenders fight this much better (your rule: +15%)
+  itemBonus: number; // each boarding item taken ashore (grenades, ...) makes the landing party this much stronger
+  maxItems: number;
+  lossShare: number; // the loser's men lost = its men x the other side's share of strength x this (the winner's in the same way)
+  estimateError: number; // the defenders are shown within +- this share (like the boarding screen's guess)
+  minAboardShare: number; // at least this share of the full crew (and never fewer than the sailing crew) stays aboard
+  incomePerMinute: number; // the treasury of a held village (not locals) grows by this ...
+  treasuryCap: number; // ... up to this; the captain who lands at his own village takes it, a captor takes it as plunder
+  growSeconds: number; // a captain's garrison grows by one man every this many seconds (up to the village's room)
+  withdrawFee: number; // gold paid to a village that is not yours for landing and provisions, when you call your men back
+  capturePoints: number; // winning points for taking a village (MP-12 credit)
+}
+
+/** VIL-1: one village. `owner`: 'locals', a nation, 'pirates' or 'renegade:<ship id>'. */
+export interface Village {
+  id: number;
+  name: string;
+  x: number; // the flag (the middle of the village)
+  y: number;
+  pierX: number; // the sea end of the pier: the landing place
+  pierY: number;
+  owner: string;
+  flagUp: boolean; // a flag flies (a nation's garrison at once; locals never; pirates and any captor after a battle)
+  men: number;
+  room: number; // the most men it holds (the biggest crew of a class)
+  treasury: number; // gold gathered for its holder
+  growSeconds?: number; // time since the last man joined a captain's garrison
+}
+
+/** VIL-1: a ship's men in the boats at a village, waiting for the captain's choice. */
+export interface Landing {
+  shipId: number;
+  villageId: number;
+  untilTick: number; // then it decides itself (withdraw, or just leave at your own village)
+  estimate: number; // the defenders as the landing party guesses them (exact at your own village)
+  shown: string; // the owner as seen: the flag, or 'none' (locals and hidden pirates look the same)
+}
+
+/** VIL-1: what one side (a nation, the pirates, one renegade) last learned about a village: shown owner, men if landed, when. */
+export interface VillageIntel {
+  shown: string;
+  men?: number;
+  tick: number;
 }
 
 /** MP-12: how the winning points of a sinking are shared (data/credit.json). */
@@ -780,6 +848,12 @@ export type Command =
   // D73: the ship's route (up to maxPoints, the next point first), or none.
   | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[]; known?: string[] } // M4g: `known` = the islands on your chart
   | { type: 'clearRoute'; shipId: number }
+  // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
+  | { type: 'villageLand'; shipId: number; villageId: number }
+  | { type: 'villageAssault'; shipId: number; men: number; items: number } // storm it with these men and boarding items (one wave)
+  | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
+  | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
+  | { type: 'villageLeave'; shipId: number } // your village: done, the boats come back
 
 /** D73: the player's route. The autopilot steers the ship to each point in turn (rudder only; the sails stay the player's). */
 export interface AutoRoute {

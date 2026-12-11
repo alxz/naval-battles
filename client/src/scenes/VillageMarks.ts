@@ -1,0 +1,78 @@
+import Phaser from 'phaser';
+import { VILLAGES } from '../sim/villages';
+import type { ChartVillage } from '../view/villageUi';
+
+const RING = 0xffd27a;
+
+/** No villages (the arena): the rings hide too. */
+export const NO_VILLAGES: readonly ChartVillage[] = [];
+
+/**
+ * VIL-2: what you see of a village at sea: a dotted sand-gold ring round its pier's landing place (land your boats inside it,
+ * going slowly), the pier as planks, and the flag your side last saw over the village (none: never seen, or no flag).
+ * A picture only; the rules are in sim/villages.ts.
+ */
+export class VillageMarks {
+  private readonly marks: { ring: Phaser.GameObjects.Graphics; flag: Phaser.GameObjects.Image }[] = [];
+  private drawnScale = Number.NaN;
+
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
+
+  update(pxPerMetre: number, seconds: number, villages: readonly ChartVillage[], piers: readonly { x: number; y: number; rootX: number; rootY: number }[]): void {
+    const s = pxPerMetre;
+    while (this.marks.length < piers.length) {
+      this.marks.push({ ring: this.scene.add.graphics().setDepth(0.9), flag: this.scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 1).setDepth(3.9).setVisible(false) });
+      this.drawnScale = Number.NaN;
+    }
+    if (s !== this.drawnScale) {
+      this.drawnScale = s;
+      this.marks.forEach((m, i) => this.draw(m.ring, s, piers[i]));
+    }
+    const turn = seconds * 0.03;
+    // Every pier has its ring (you see the pier when you sail there); a flag only over villages your side knows (ids from 1).
+    this.marks.forEach((m, i) => {
+      const p = piers[i];
+      if (p) m.ring.setPosition(p.x * s, p.y * s).setRotation(turn).setVisible(villages !== NO_VILLAGES);
+      m.flag.setVisible(false);
+    });
+    villages.forEach((v) => {
+      const m = this.marks[v.id - 1];
+      if (!m) return;
+      const key = v.shown && v.shown !== 'none' ? `flag-${v.shown}` : null;
+      if (key && this.scene.textures.exists(key)) {
+        if (m.flag.texture.key !== key) m.flag.setTexture(key);
+        m.flag.setPosition(Math.round(v.x * s), Math.round(v.y * s) - 10).setVisible(true);
+      } else m.flag.setVisible(false);
+    });
+  }
+
+  private draw(g: Phaser.GameObjects.Graphics, s: number, p: { x: number; y: number; rootX: number; rootY: number } | undefined): void {
+    g.clear();
+    if (!p) return;
+    const r = VILLAGES.landRadiusM * s;
+    const dashes = 48;
+    g.lineStyle(1, RING, 0.55);
+    for (let i = 0; i < dashes; i++) {
+      const a = (i / dashes) * Math.PI * 2;
+      const b = a + (Math.PI * 2) / dashes / 2;
+      g.lineBetween(Math.cos(a) * r, Math.sin(a) * r, Math.cos(b) * r, Math.sin(b) * r);
+    }
+    // The pier as planks, from its root on the shore to the landing end (relative to the ring's centre, the landing end).
+    const dx = (p.rootX - p.x) * s;
+    const dy = (p.rootY - p.y) * s;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const ux = dx / len;
+    const uy = dy / len;
+    const w = Math.max(2, 4 * s);
+    g.lineStyle(w, 0x7a5532, 1).lineBetween(0, 0, dx, dy);
+    g.lineStyle(1, 0x4f361e, 1);
+    for (let k = 0; k <= len; k += Math.max(2, 3 * s)) g.lineBetween(ux * k - uy * w * 0.5, uy * k + ux * w * 0.5, ux * k + uy * w * 0.5, uy * k - ux * w * 0.5);
+    // A mooring post at the end.
+    g.fillStyle(0x3b2a18, 1).fillRect(-1, -1, 3, 3);
+  }
+}

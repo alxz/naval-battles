@@ -10,6 +10,7 @@ import type { LabelBox } from '../view/chart';
 import { ownerFlag } from '../view/portTown';
 import type { ChartFit } from '../view/chart';
 import type { ChartState } from '../view/chart';
+import type { ChartVillage } from '../view/villageUi';
 import { textStyle } from './text';
 
 const PAPER = 0xe6d5a8;
@@ -43,6 +44,9 @@ export class Chart {
   private readonly portFlags: (Phaser.GameObjects.Image | null)[];
   private readonly marks: Phaser.GameObjects.Text[] = [];
   private readonly shipFlags: Phaser.GameObjects.Image[] = []; // M4c-2: the flag of a ship in sight, beside its mark
+  private readonly villageFlags: Phaser.GameObjects.Image[] = []; // VIL-2: the flag your side last saw over a village
+  private readonly villageMarks: Phaser.GameObjects.Text[] = []; // VIL-2: ? (never seen) or the garrison you know
+  private villages: readonly ChartVillage[] = [];
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
   private open = false;
@@ -263,9 +267,14 @@ export class Chart {
     }
     this.g.clear();
     for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
-    for (const f of [...this.portFlags, ...this.shipFlags]) f?.setVisible(false);
+    for (const f of [...this.portFlags, ...this.shipFlags, ...this.villageFlags, ...this.villageMarks]) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
+  }
+
+  /** VIL-2: the villages as your side knows them (set before update). */
+  setVillages(v: readonly ChartVillage[]): void {
+    this.villages = v;
   }
 
   /** `route`: the points of your route still ahead (D73); `routeAllowed`: false in the arena (you have no ship there). */
@@ -389,6 +398,34 @@ export class Chart {
       g.strokeCircle(Math.round(c.x), Math.round(c.y), 4);
       g.fillStyle(0xc0392b, 1);
       g.fillRect(Math.round(c.x) - 2, Math.round(c.y) - 2, 4, 4);
+    });
+
+    // VIL-2: the villages, as your side last saw them: a hut, the flag (none: no flag), ? if never seen, your garrison in green.
+    this.villages.forEach((v, i) => {
+      const c = at(v);
+      const shown = insideRect(c, clip, 6);
+      while (this.villageFlags.length <= i) this.villageFlags.push(this.scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 1).setScrollFactor(0).setDepth(122).setVisible(false));
+      while (this.villageMarks.length <= i) this.villageMarks.push(this.scene.add.text(0, 0, '', textStyle('small', '#3d2c17')).setOrigin(0, 0.5).setScrollFactor(0).setDepth(122).setVisible(false));
+      const flag = this.villageFlags[i]!;
+      const mark = this.villageMarks[i]!;
+      if (!shown) {
+        flag.setVisible(false);
+        mark.setVisible(false);
+        return;
+      }
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      g.fillStyle(v.own ? 0x2e9e3e : 0x8a6238, 1);
+      g.fillRect(x - 2, y - 1, 5, 4);
+      g.fillTriangle(x - 3, y - 1, x + 0.5, y - 4, x + 4, y - 1);
+      const key = v.shown && v.shown !== 'none' ? `flag-${v.shown}` : null;
+      if (key && this.scene.textures.exists(key)) {
+        if (flag.texture.key !== key) flag.setTexture(key);
+        flag.setPosition(x + 3, y - 3).setVisible(true);
+      } else flag.setVisible(false);
+      const words = v.shown === null ? '?' : v.own && v.men !== undefined ? String(v.men) : '';
+      if (mark.text !== words) mark.setText(words).setColor(v.own ? '#1f6e2a' : '#3d2c17');
+      mark.setPosition(x + (key ? 16 : 5), y).setVisible(words !== '');
     });
 
     // The other ships, where you saw them last.

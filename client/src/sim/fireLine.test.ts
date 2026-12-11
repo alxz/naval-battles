@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { newBot, thinkBots } from './bot';
 import { applyCommand } from './commands';
 import { FRIEND_FIRE, SHIP_CLASSES } from './data';
-import { firesThrough, friendOnLine, hash01, recklessness } from './fireLine';
+import { allied, firesThrough, friendOnLine, hash01, recklessness } from './fireLine';
 import { STEP_SECONDS, stepWorld } from './step';
 import type { ShipState, SimEvent, World } from './types';
 
@@ -13,7 +13,7 @@ const P = FRIEND_FIRE;
 function ship(id: number, x: number, y: number, team: number, heading = 0): ShipState {
   return {
     id, shipClass: 'sloop', x, y, headingRad: heading, speed: 0, rudder: 0, sailLevel: 0, aground: false, elevationDeg: 5,
-    reloadPort: 0, reloadStarboard: 0, hull: sloop.hullPoints, sunk: false, battleSkill: 4, team, repairing: false,
+    reloadPort: 0, reloadStarboard: 0, hull: sloop.hullPoints, sunk: false, battleSkill: 4, team, repairing: false, nation: team === 1 ? 'england' : 'spain', // MP-12b: enemy bots are friends only under one flag
   };
 }
 
@@ -134,5 +134,16 @@ describe('a bot with a friend on its line', () => {
     expect(throughs(reckless)).toBeGreaterThan(throughs(careful));
     expect(friendHits(careful)).toBeLessThanOrEqual(friendHits(reckless));
     expect(friendHits(careful)).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('MP-12b: allied', () => {
+  it('your side (team 0) is one side; enemy bots (team 1) are friends only under one flag; pirates never by flag', () => {
+    const w = world([]);
+    const a = { id: 1, team: 0, nation: 'spain' };
+    expect(allied(w, a, { id: 2, team: 0, nation: 'pirates' })).toBe(true);
+    expect(allied(w, { id: 3, team: 1, nation: 'england' }, { id: 4, team: 1, nation: 'netherlands' })).toBe(false);
+    expect(allied(w, { id: 3, team: 1, nation: 'england' }, { id: 4, team: 1, nation: 'england' })).toBe(true);
+    expect(allied(w, { id: 3, team: 1, nation: 'pirates' }, { id: 4, team: 1, nation: 'pirates' })).toBe(false);
   });
 });

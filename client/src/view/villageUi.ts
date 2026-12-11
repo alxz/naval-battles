@@ -1,0 +1,163 @@
+// VIL-2: what the screen says about the villages: the LAND hint near a pier, the village screen's numbers, the chart marks,
+// the messages. Pure: no Phaser (scenes/VillageScreen.ts, scenes/VillageMarks.ts and scenes/Chart.ts draw them). Reads the world only.
+
+import { boardStock } from '../sim/boarding';
+import { wholeCrew } from '../sim/condition';
+import { crewCap } from '../sim/data';
+import type { ShipState, SimEvent, World } from '../sim/types';
+import { VILLAGES, defenderWorth, landProblem, landingOf, menToLand, sideKey, stormChance, villageNear } from '../sim/villages';
+import type { BoardHint } from './boardingUi';
+
+/** A hint target id that means "a village" (board hints carry ship ids, which are >= 0). */
+export const VILLAGE_HINT = -1000;
+
+/** Near a village pier with nothing else to do: LAND AT ... (or what to do first). */
+export function villageHint(world: World, me: ShipState | undefined, touch: boolean): BoardHint | null {
+  if (!me || me.sunk || landingOf(world, me.id)) return null;
+  const v = villageNear(world, me);
+  if (!v) return null;
+  const problem = landProblem(world, me, v);
+  const speed = Math.abs(me.speed);
+  const name = v.name.toUpperCase();
+  if (problem === null) return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'ok', label: `${touch ? 'LAND' : 'G: LAND'} AT ${name}` };
+  if (speed > VILLAGES.maxLandSpeedMps) return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'fast', label: `SLOW DOWN TO LAND AT ${name}` };
+  return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'blocked', label: `${name}: ${problem.toUpperCase()}` };
+}
+
+/** The village id of a village hint, or undefined. */
+export function hintVillageId(h: BoardHint | null): number | undefined {
+  return h && h.targetId <= VILLAGE_HINT - 1 ? VILLAGE_HINT - h.targetId : undefined;
+}
+
+/** Owner words for the screen: 'none' = no flag (locals or hidden pirates). */
+export function ownerWords(shown: string, own: boolean): string {
+  if (own) return 'YOURS';
+  if (shown === 'none') return 'NO FLAG';
+  if (shown.startsWith('renegade:')) return 'RENEGADE';
+  return shown.toUpperCase();
+}
+
+/** Everything the village screen shows. */
+export interface VillageView {
+  villageId: number;
+  name: string;
+  own: boolean;
+  shown: string; // the flag seen ('none' = no flag), or your side's key when it is yours
+  flag: string | null; // a flag texture name (nation / pirates), or null
+  estimate: number;
+  low: number; // the guess as a range (+- estimateError)
+  high: number;
+  canLand: number; // men you may send (the rest stay aboard)
+  aboard: number;
+  room: number; // your village: its room
+  garrison: number; // your village: men ashore now (exact)
+  takeRoom: number; // your village: men your ship can still take aboard
+  items: number; // boarding items aboard
+  maxItems: number;
+  fee: number; // the fee to call the men back (0 at your village)
+  treasury: number; // your village: gold gathered now
+  secondsLeft: number;
+}
+
+export function villageView(world: World, myId: number): VillageView | null {
+  const me = world.ships.find((s) => s.id === myId);
+  const l = me && landingOf(world, myId);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!me || !l || !v) return null;
+  const key = sideKey(world, me);
+  const own = v.owner === key;
+  const shown = own ? key : l.shown;
+  const flagName = own ? (key.startsWith('renegade:') ? 'pirates' : key) : shown === 'none' ? null : shown.startsWith('renegade:') ? 'pirates' : shown;
+  const e = VILLAGES.estimateError;
+  return {
+    villageId: v.id,
+    name: v.name.toUpperCase(),
+    own,
+    shown,
+    flag: flagName,
+    estimate: l.estimate,
+    low: own ? v.men : Math.max(0, Math.floor(l.estimate / (1 + e))),
+    high: own ? v.men : Math.ceil(l.estimate / (1 - e)),
+    canLand: menToLand(me),
+    aboard: wholeCrew(me),
+    room: v.room,
+    garrison: own ? v.men : 0,
+    takeRoom: Math.max(0, crewCap(me.shipClass) - wholeCrew(me)),
+    items: boardStock(me).items,
+    maxItems: VILLAGES.maxItems,
+    fee: own ? 0 : Math.min(VILLAGES.withdrawFee, me.gold ?? VILLAGES.withdrawFee),
+    treasury: Math.floor(v.treasury),
+    secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
+  };
+}
+
+/**
+ * The odds the screen shows for a storm: from the GUESS of the defenders (not the true number) and what they look like
+ * (no flag: as locals, so a hidden pirate village fools you), so it is only as good as your look at them.
+ */
+export function guessedChance(view: VillageView, men: number, items: number): number {
+  const worth = view.shown === 'none' ? VILLAGES.strength.locals : view.shown === 'pirates' ? VILLAGES.strength.pirates : VILLAGES.strength.navy;
+  return stormChance(men, items, view.estimate, worth);
+}
+
+/** For tests and the log: the true chance (uses the real garrison and its real worth). */
+export function trueChance(world: World, myId: number, men: number, items: number): number {
+  const me = world.ships.find((s) => s.id === myId);
+  const l = me && landingOf(world, myId);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!me || !v) return 0;
+  return stormChance(men, items, v.men, defenderWorth(v, new Set([sideKey(world, me)])));
+}
+
+/** One village on the chart, as your side last saw it. `shown` null: never seen (a grey ?). */
+export interface ChartVillage {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  shown: string | null; // a flag name, 'none' (seen, no flag) or null (never seen)
+  own: boolean;
+  men?: number;
+}
+
+export function chartVillages(world: World, me: ShipState | undefined): ChartVillage[] {
+  if (!world.villages) return [];
+  const key = me ? sideKey(world, me) : '';
+  const intel = world.villageIntel?.[key] ?? {};
+  // Your wish of 11 Dec: only villages your side knows: held by your side (known from the start) or seen / visited since.
+  const out: ChartVillage[] = [];
+  for (const v of world.villages) {
+    const k = intel[v.id];
+    const ours = v.owner === key;
+    if (!k && !ours) continue;
+    const seen = k ? k.shown : v.owner;
+    const own = seen === key;
+    const shown = seen.startsWith('renegade:') ? 'pirates' : seen;
+    const men = k?.men ?? (ours ? v.men : undefined);
+    out.push({ id: v.id, name: v.name, x: v.x, y: v.y, shown, own, ...(men !== undefined ? { men } : {}) });
+  }
+  return out;
+}
+
+/** A message for your own village events (title, line, good), or null. */
+export function villageToast(world: World, e: SimEvent, myId: number): { title: string; line: string; good: boolean } | null {
+  const name = (id: number): string => world.villages?.find((v) => v.id === id)?.name ?? 'the village';
+  if (e.type === 'villageStormed' && e.shipId === myId) {
+    return e.won
+      ? { title: `${name(e.villageId).toUpperCase()} TAKEN`, line: `Lost ${e.lostAttackers} of ${e.men} men; ${e.men - e.lostAttackers} hold it${e.gold > 0 ? `; plunder ${e.gold} gold` : ''}`, good: true }
+      : { title: `REPELLED AT ${name(e.villageId).toUpperCase()}`, line: `Lost ${e.lostAttackers} of ${e.men} men; ${e.men - e.lostAttackers} rowed back`, good: false };
+  }
+  if (e.type === 'villageLanded' && e.shipId === myId && e.relation === 'own' && (e.gold > 0 || e.ammo)) {
+    return { title: `${name(e.villageId).toUpperCase()}: YOUR VILLAGE`, line: [e.gold > 0 ? `treasury ${e.gold} gold aboard` : '', e.ammo ? 'chain and grape refilled' : ''].filter((x) => x).join(', '), good: true };
+  }
+  if (e.type === 'villageWithdraw' && e.shipId === myId && e.fee > 0) return { title: 'BOATS BACK', line: `Paid ${e.fee} gold for the landing and provisions at ${name(e.villageId)}`, good: true };
+  if (e.type === 'villageStormed' && e.shipId !== myId && world.villages && e.won) {
+    const me = world.ships.find((s) => s.id === myId);
+    if (me && e.ownerBefore === sideKey(world, me)) return { title: `${name(e.villageId).toUpperCase()} LOST`, line: 'Your village was stormed', good: false };
+  }
+  if (e.type === 'villageStormed' && e.shipId !== myId && !e.won) {
+    const me = world.ships.find((s) => s.id === myId);
+    if (me && e.ownerBefore === sideKey(world, me)) return { title: `${name(e.villageId).toUpperCase()} HELD`, line: `Your garrison threw back ${e.men} men`, good: true };
+  }
+  return null;
+}

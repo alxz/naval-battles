@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import howto from '../data/howto.json';
 import { ABOUT } from '../view/about';
 import { codeMatches, dayKey } from '../view/arenaCode';
-import { devUnlocked, unlockDev } from '../view/devUnlock';
+import { devUnlocked, takeHandOff, unlockDev } from '../view/devUnlock';
 import sidesJson from '../data/sides.json';
 import { howLayout, inside, sideLayout, titleLayout, wrapText } from '../view/titleLayout';
 import type { PlayerSide } from '../sim/sides';
@@ -105,6 +105,14 @@ export class TitleScene extends Phaser.Scene {
     this.touch = this.sys.game.device.input.touch;
     this.howTouch = this.touch;
     this.state = this.lanBackdrop ? 'lan' : this.touch ? 'tap' : 'menu';
+    // MP-12b: a LAN page opened this tab for the arena (?arena) or Solo: its unlock comes along (one use, 30 s).
+    const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    try {
+      if (query) takeHandOff(window.localStorage, dayKey(new Date()), Date.now());
+    } catch {
+      // no storage: asks for the code as usual
+    }
+    const wantArena = !this.lanBackdrop && !!query?.has('arena');
     this.makeTextures();
     this.bg = this.add.graphics().setDepth(0);
     this.waves = this.add.tileSprite(0, 0, 64, 8, 'titleWave').setOrigin(0, 0).setDepth(2);
@@ -138,6 +146,7 @@ export class TitleScene extends Phaser.Scene {
     });
     this.fit = new ScreenFit(this, (l) => this.layoutAll(l.width, l.height));
     this.fit.apply();
+    if (wantArena) this.openArena(); // MP-12b: straight to the arena (the code box if this tab is not unlocked)
   }
 
   // ---------------------------------------------------------------- pictures

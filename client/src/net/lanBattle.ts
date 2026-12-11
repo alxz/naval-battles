@@ -45,6 +45,7 @@ export function createLanWorld(opts: LanOptions): { world: World; navyNation: Na
   const world = createWorld(seed, enemiesFor(seed, opts.bots));
   const navyNation = opts.nation ?? navyNationFor(seed);
   applySide(world.ships, [1], opts.side, navyNation, seed);
+  world.captainSide = opts.side; // VIL-1: who holds villages for whom
   world.fog = makeFog(seed);
   world.net = true;
   const classes = battleClasses(seed, world.ships.length - 1, 'mix');

@@ -113,6 +113,8 @@ describe('stepArena', () => {
     const p = { ...ARENA, winsToPeace: 1 };
     chooseTargets(w, p);
     w.ships[2]!.sunk = true;
+    w.ships[2]!.nation = 'england'; // MP-12b: one flag is no enemy (no win)
+    w.ships[3]!.nation = 'france';
     w.events = [{ type: 'sunk', shipId: 3, byShipId: 4, x: 0, y: 0 }];
     stepCredit(w);
     stepArena(w, STEP_SECONDS, ISLANDS, p);

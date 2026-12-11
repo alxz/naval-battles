@@ -24,7 +24,7 @@ function start(): void {
     },
     // The splash screen comes first; the dev build can skip it with ?nosplash (for the headless checks). M4f-2: a battle kept
     // in the session (the page was loaded again after the phone slept) skips it too and goes on.
-    scene: (import.meta.env.DEV && new URLSearchParams(window.location.search).has('nosplash')) || hasSession() || new URLSearchParams(window.location.search).has('join') ? [SeaScene, TitleScene] : [TitleScene, SeaScene], // MP-3: ?join goes straight into the host's battle
+    scene: (import.meta.env.DEV && new URLSearchParams(window.location.search).has('nosplash')) || (hasSession() && !new URLSearchParams(window.location.search).has('arena')) || new URLSearchParams(window.location.search).has('join') ? [SeaScene, TitleScene] : [TitleScene, SeaScene], // MP-3: ?join goes straight into the host's battle
   });
 
   // Development only: lets automated browser tests reach the game (window.naval). Not in the release build.

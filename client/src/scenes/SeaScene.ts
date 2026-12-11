@@ -53,6 +53,15 @@ import { respawnSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
+import { VillageScreen } from './VillageScreen';
+import { NO_VILLAGES, VillageMarks } from './VillageMarks';
+import { chartVillages, hintVillageId, villageHint, villageToast, villageView } from '../view/villageUi';
+import { VILLAGE_SITES } from '../sim/villages';
+
+/** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
+const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
+import { handOffUnlock, soloAddress } from '../view/devUnlock';
+import { dayKey } from '../view/arenaCode';
 import { LanTools } from './LanTools';
 import { isSideChoice, nextChoice, SIDE_CHOICES } from '../net/sideChoice';
 import { LobbyPanel } from './LobbyPanel';
@@ -255,6 +264,8 @@ export class SeaScene extends Phaser.Scene {
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
   private boardScreen!: BoardingScreen; // M4e-3: the full boarding screen when you grapple (Solo)
+  private villageScreen!: VillageScreen; // VIL-2: your boats at a village: storm, withdraw, garrison
+  private villageMarks!: VillageMarks; // VIL-2: the landing rings, piers and seen flags of the villages
   private pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
   private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
   private decisionPending = false; // a window choice waits for one simulation step
@@ -401,6 +412,7 @@ export class SeaScene extends Phaser.Scene {
     this.islands = new Islands(this);
     this.spyglass = new Spyglass(this);
     this.portMarks = new PortMarks(this);
+    this.villageMarks = new VillageMarks(this);
     this.shipBars = new ShipBars(this);
     this.portTowns = new PortTowns(this); // after ShipBars: it uses the flag pictures made there
     this.lighthouses = new Lighthouses(this);
@@ -498,7 +510,7 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.pinch.end());
     // M4d-6 (your idea 4 Dec): a double tap / double click on an enemy ship fires the side that points at it, at the right elevation.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen()) return;
+      if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
       if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
       if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
@@ -591,6 +603,25 @@ export class SeaScene extends Phaser.Scene {
       sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan),
       soundOn: () => this.panel.values.sound,
     });
+    // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
+    this.villageScreen = new VillageScreen(this, {
+      onStorm: (men, items) => {
+        this.sim.queueCommand({ type: 'villageAssault', shipId: this.myId, men, items });
+        this.decisionPending = true;
+      },
+      onWithdraw: () => {
+        this.sim.queueCommand({ type: 'villageWithdraw', shipId: this.myId });
+        this.decisionPending = true;
+      },
+      onCrew: (ashore) => {
+        this.sim.queueCommand({ type: 'villageCrew', shipId: this.myId, ashore });
+        this.decisionPending = true;
+      },
+      onDone: () => {
+        this.sim.queueCommand({ type: 'villageLeave', shipId: this.myId });
+        this.decisionPending = true;
+      },
+    });
     this.banner = new Banner(this, () => this.sailAgain(), () => this.downloadLog()); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
     this.arenaResults = new ArenaResults(
@@ -668,8 +699,8 @@ export class SeaScene extends Phaser.Scene {
         onLanRules: (on) => this.setLanRules(on),
         onTargetCircle: () => (this.targetCircle = null),
         onTargetBehaviour: () => (this.targetCircle = null),
-        onRestart: () => this.restart(),
-        onArena: () => this.enterArena(),
+        onRestart: () => (this.lanClient ? this.openSoloTab(false) : this.restart()), // MP-12b: a LAN page keeps its game; Solo opens in a new tab
+        onArena: () => (this.lanClient ? this.openSoloTab(true) : this.enterArena()), // MP-12b: the arena too (it ran under the LAN game, F12)
         onLeaveArena: () => this.leaveArena(),
         onArenaSpeed: (x) => (this.timeScale = x),
         onDownloadLog: () => this.downloadLog(),
@@ -717,7 +748,10 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     // M3 step 7c: ESC closes the chart, else pauses (and resumes).
-    if (Phaser.Input.Keyboard.JustDown(this.escKey)) this.onPauseKey();
+    if (Phaser.Input.Keyboard.JustDown(this.escKey)) {
+      if (this.villageScreen.isOpen()) this.villageScreen.key('esc'); // VIL-2: Esc = WITHDRAW / DONE
+      else this.onPauseKey();
+    }
     if (this.paused) {
       // Paused: no orders and no simulation; the picture stays as it is.
     } else if (this.arena) this.readArenaInput(seconds);
@@ -739,7 +773,7 @@ export class SeaScene extends Phaser.Scene {
     this.touch?.setSpeed(shownSpeed, heldBack);
     this.hud.setClock(true, shownSpeed, heldBack);
     if (!this.arena) this.openBoardingScreen();
-    const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen());
+    const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen() || this.villageScreen.isOpen());
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
@@ -867,6 +901,7 @@ export class SeaScene extends Phaser.Scene {
     }
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
+    this.villageMarks.update(s, this.time.now / 1000, this.arena || !this.sim.world.villages ? NO_VILLAGES : chartVillages(this.sim.world, this.ship(this.myId)), VILLAGE_PIERS);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.
     if (!v.fog && this.sim.world.fog) delete this.sim.world.fog;
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);
@@ -887,6 +922,9 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'hit' && e.byShipId !== this.myId && e.shipId === this.myId && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === this.myId) this.sunkBy = e.byShipId;
       this.boardScreen.onEvent(e, this.myId);
+      this.villageScreen.onEvent(e, this.myId);
+      const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
+      if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
@@ -949,7 +987,8 @@ export class SeaScene extends Phaser.Scene {
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
     this.boardScreen.update(this.sim.world, seconds);
-    this.panel.setShown(!this.boardScreen.isOpen());
+    if (!this.arena) this.villageScreen.update(this.boardScreen.isOpen() ? null : villageView(this.sim.world, this.myId), seconds, this.lanOn());
+    this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -1012,6 +1051,7 @@ export class SeaScene extends Phaser.Scene {
       },
     );
     forget(this.chartState, gone);
+    this.chart.setVillages(this.arena ? [] : chartVillages(this.sim.world, myShip)); // VIL-2
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
 
     // 5. Edge markers for ships within sighting range that are off the screen.
@@ -1195,7 +1235,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -1303,6 +1343,7 @@ export class SeaScene extends Phaser.Scene {
     this.banner.layout(layout.width, layout.height);
     this.boardingUi.layout(layout.width, layout.height);
     this.boardScreen.layout(layout.width, layout.height);
+    this.villageScreen.layout(layout.width, layout.height);
     this.arenaResults.layout(layout.width, layout.height);
     this.pauseMenu.layout(layout.width, layout.height);
     this.shipConsole.layout(layout.width, layout.height);
@@ -1331,6 +1372,16 @@ export class SeaScene extends Phaser.Scene {
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */
   private readInput(seconds: number): void {
     // M4e-3: the boarding screen takes Enter / Space (ATTACK!), 1-3 (presets), 4 (AUTO); the ship takes no order meanwhile.
+    if (this.villageScreen.isOpen()) {
+      // VIL-2: the village screen takes Enter / Esc and the arrows; the ship takes no order meanwhile.
+      const KD = Phaser.Input.Keyboard;
+      const shift = this.keys.SHIFT.isDown;
+      if (this.enterKey && KD.JustDown(this.enterKey)) this.villageScreen.key('enter');
+      if (KD.JustDown(this.cursors.left)) this.villageScreen.key(shift ? 'left10' : 'left');
+      if (KD.JustDown(this.cursors.right)) this.villageScreen.key(shift ? 'right10' : 'right');
+      [this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.keys.SPACE, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
+      return;
+    }
     if (this.boardScreen.isOpen()) {
       const KD = Phaser.Input.Keyboard;
       if ((this.enterKey && KD.JustDown(this.enterKey)) || KD.JustDown(this.keys.SPACE)) this.boardScreen.key('attack');
@@ -1738,6 +1789,14 @@ export class SeaScene extends Phaser.Scene {
     const me = this.ship(this.myId);
     const hint = boardHint(this.sim.world, me, this.touch !== null);
     if (hint?.reason === 'ok') this.sim.queueCommand({ type: 'board', shipId: this.myId, targetId: hint.targetId });
+    else if (!hint) {
+      // VIL-2: no ship to board: land the boats at the village whose pier is near
+      const village = hintVillageId(villageHint(this.sim.world, me, this.touch !== null));
+      if (village !== undefined && villageHint(this.sim.world, me, this.touch !== null)?.reason === 'ok') {
+        this.sim.queueCommand({ type: 'villageLand', shipId: this.myId, villageId: village });
+        this.decisionPending = true;
+      }
+    }
   }
 
   /** Touch: the ammunition button loads the next kind (round, chain, grape). */
@@ -2018,6 +2077,7 @@ export class SeaScene extends Phaser.Scene {
     this.sim = new Simulation(createWorld(seed, botMode ? enemiesFor(seed, v.enemyCount) : 1));
     this.navyNation = navyNationFor(seed);
     if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
+    this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
     this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side) : null; // D77, D99
     this.goalLogged = false;
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
@@ -2385,6 +2445,17 @@ export class SeaScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- the auto-bot arena (M3 step 2)
+
+  /** MP-12b (F12): from a LAN page the arena or a Solo battle opens in a new tab; this page stays in the host's game. */
+  private openSoloTab(arena: boolean): void {
+    try {
+      handOffUnlock(window.localStorage, dayKey(new Date()), Date.now());
+    } catch {
+      // no storage: the new tab asks for the code
+    }
+    const tab = window.open(soloAddress(window.location.href, arena), '_blank');
+    this.battleLog?.add(this.sim.world.tick / 30, `LAN: ${arena ? 'the arena' : 'a Solo battle'} ${tab ? 'opened in a new tab' : 'could not open a new tab (the browser blocked it)'}; this page stays in the LAN game`);
+  }
 
   /** Into the arena: a fresh sea with ARENA.bots bots; you watch. */
   private enterArena(): void {

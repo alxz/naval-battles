@@ -1,0 +1,23 @@
+{
+  "landRadiusM": 150,
+  "maxLandSpeedMps": 1.5,
+  "decideSeconds": 25,
+  "sightM": 400,
+  "shareLocals": 0.5,
+  "sharePirates": 0.25,
+  "locals": [3, 8],
+  "pirates": [15, 30],
+  "navy": [20, 40],
+  "strength": { "locals": 0.5, "pirates": 1.0, "navy": 1.2, "held": 1.0 },
+  "defenderBonus": 1.15,
+  "itemBonus": 0.1,
+  "maxItems": 3,
+  "lossShare": 0.6,
+  "estimateError": 0.25,
+  "minAboardShare": 0.25,
+  "incomePerMinute": 20,
+  "treasuryCap": 600,
+  "growSeconds": 180,
+  "withdrawFee": 20,
+  "capturePoints": 1
+}
