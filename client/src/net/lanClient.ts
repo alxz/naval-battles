@@ -32,6 +32,11 @@ export class LanClient {
   rttMs = 0;
   worstRttMs = 0;
   bytesIn = 0;
+  /** MP-9: the host's web address (the same place as the WebSocket), for the log post. */
+  httpBase = '';
+  /** MP-9: when the log was last sent (ms, performance.now) and how the last send ended. */
+  lastLogSentAt = -1e9;
+  logSendNote = '';
   private socket: WebSocket | null = null;
   private pings = new Map<number, number>();
   private pingN = 0;
@@ -71,6 +76,7 @@ export class LanClient {
     this.lobby = null;
     this.status = 'connecting';
     this.reason = '';
+    this.httpBase = url.replace(/^ws/, 'http');
     const socket = new WebSocket(url);
     this.socket = socket;
     socket.onopen = (): void => {
@@ -129,6 +135,23 @@ export class LanClient {
     };
     socket.onclose = closed;
     socket.onerror = closed;
+  }
+
+  /**
+   * MP-9: post the battle log of this browser to the host (`POST /clientlog?name=`): the host keeps the newest text per captain and shows
+   * all of them on /logs. Plain HTTP beside the WebSocket (the socket's limit of 16 KB stays). Never throws.
+   */
+  async sendLog(text: string): Promise<boolean> {
+    if (this.httpBase === '' || this.name === '') return false;
+    this.lastLogSentAt = performance.now();
+    try {
+      const r = await fetch(`${this.httpBase}/clientlog?name=${encodeURIComponent(this.name)}`, { method: 'POST', body: text, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      this.logSendNote = r.ok ? 'LOG SENT' : `LOG REFUSED (${r.status})`;
+      return r.ok;
+    } catch {
+      this.logSendNote = 'LOG NOT SENT (no line)';
+      return false;
+    }
   }
 
   private ping(): void {

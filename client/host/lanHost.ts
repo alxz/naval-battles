@@ -14,6 +14,7 @@
 
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { collectLogs, type ClientLogs } from './clientLogs';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
@@ -107,11 +108,41 @@ lines.push('');
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
 
+const CLIENT_LOG_MAX = 4 * 1024 * 1024;
+// MP-9: the newest log text of every captain's browser; each post is also written to <dir>/<stamp>/client-NAME.txt.
+const sessionStamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
+const clientLogs: ClientLogs = collectLogs(join(opt.dir, `session-${sessionStamp}`));
+
+function serveLogs(path: string): { type: string; body: string } | null {
+  return clientLogs.page(path, lines.join('\n') + '\n', Date.now());
+}
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/log') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
     res.end(lines.join('\n') + '\n');
+    return;
+  }
+  if (url.pathname === '/clientlog' && req.method === 'POST') {
+    const name = url.searchParams.get('name') ?? '';
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size <= CLIENT_LOG_MAX) chunks.push(c);
+    });
+    req.on('end', () => {
+      const ok = size <= CLIENT_LOG_MAX && clientLogs.put(name, Buffer.concat(chunks).toString('utf8'), Date.now());
+      res.writeHead(ok ? 200 : 413, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+      res.end(ok ? 'ok' : 'refused');
+    });
+    return;
+  }
+  if (url.pathname === '/logs' || url.pathname.startsWith('/logs/')) {
+    const page = serveLogs(url.pathname);
+    res.writeHead(page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+    res.end(page?.body ?? 'not found');
     return;
   }
   if (url.pathname === '/status') {

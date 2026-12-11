@@ -983,6 +983,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] MP-4 (10 Dec, `MP 4`): the lobby (`?join` opens a panel with the name box and the list of captains; the first one presses START; a running game takes new people at once; NEW SEA), names of people over ships / in the foes list / in H (MP 3b), smooth picture and a 3 times smaller snapshot (D108); `docs/dev-log-mp-4.md`.
 - [x] MP-5 review (10 Dec, `MP 5`): the same name takes the place of a dead connection, a host heartbeat, the client reconnects by itself, a retry no longer drops new snapshots, the host survives a bad address and writes a crash line; `docs/dev-log-mp-5.md`.
 - [x] MP-6 (10 Dec, `MP 6`): the lobby leader chooses the crew's side (Spanish / French / English navy or pirates, default Spanish), 15 snapshots a second; `docs/dev-log-mp-6.md`.
+- [x] MP-9 (11 Dec, `MP 9`): the logs of all browsers on one page of the host (`/logs`, `/logs/all`), clients post their log every minute / when hidden / by a button, a small LAN menu (LOGS, SEND MY LOG NOW, NEW SEA = F5); `docs/dev-log-mp-9.md`.
 - [x] MP-8 (10 Dec, `MP 8`): LAN snapshots as patches (1.5 KB instead of 11 KB), 30 a second, dead reckoning for a late packet, a slow picture delay, host warm-up (F3), the full splash with the name in the lobby; `docs/dev-log-mp-8.md`.
 - [x] MP-7 (10 Dec, `MP 7`): ship speed in a LAN game x1.5 (`net.json speedScale`, host `--speed`), the lobby on the splash sunset sea; `docs/dev-log-mp-7.md`.
 - [ ] MP-5b test round with host and client logs (the developer's test with several devices).

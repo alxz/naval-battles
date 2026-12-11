@@ -53,6 +53,7 @@ import { respawnSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
+import { LanTools } from './LanTools';
 import { isSideChoice, nextChoice, SIDE_CHOICES } from '../net/sideChoice';
 import { LobbyPanel } from './LobbyPanel';
 import { lobbyView } from '../view/lobbyView';
@@ -185,6 +186,8 @@ export class SeaScene extends Phaser.Scene {
   private sim!: SimulationLike;
   /** MP-3: the LAN game (URL ?join): the world comes from the host. null = Solo or the arena. */
   private lanClient: LanClient | null = null;
+  private lanTools: LanTools | null = null; // MP-9: the corner menu (LOGS, SEND LOG, NEW SEA) of a joined LAN client
+  private lanLogSendClock = 0; // MP-9: seconds since the log went to the host
   private lanPanel: LobbyPanel | null = null; // MP-4: the lobby (name box, players, START) until the game begins
   private lanHost = ''; // address:port of the host
   private lanReady = false; // the host has welcomed us and sent a world
@@ -1567,6 +1570,23 @@ export class SeaScene extends Phaser.Scene {
   /** MP-3: the host has welcomed us and sent the world: start the battle on this screen as "you" = our ship. */
   private joinLan(c: LanClient): void {
     this.lanReady = true;
+    this.lanTools?.destroy();
+    this.lanTools = new LanTools({
+      onLogs: () => window.open(`${c.httpBase}/logs`, '_blank'),
+      onSendLog: () => void this.sendLanLog(),
+      onNewSea: () => void fetch(`${c.httpBase}/new`, { method: 'POST' }).catch(() => undefined),
+    });
+    const onHide = (): void => {
+      if (document.visibilityState === 'hidden') void this.sendLanLog(true); // a phone going to sleep: push the log while the page lives
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onHide);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onHide);
+      this.lanTools?.destroy();
+      this.lanTools = null;
+    });
     this.lanNote?.destroy();
     this.lanNote = null;
     this.myId = c.shipId;
@@ -1640,6 +1660,11 @@ export class SeaScene extends Phaser.Scene {
         this.lanNote = null;
       }
       this.lanLogClock += seconds;
+      this.lanLogSendClock = this.lanLogSendClock + seconds;
+      if (this.lanLogSendClock >= 60 && c.status === 'joined') {
+        this.lanLogSendClock = 0;
+        void this.sendLanLog(true);
+      }
       this.lanFrames += 1;
       if (seconds > this.lanWorstFrame) this.lanWorstFrame = seconds;
       if (seconds > 0.05) this.lanSlowFrames += 1; // a frame slower than 20 fps
@@ -1655,6 +1680,15 @@ export class SeaScene extends Phaser.Scene {
         this.lanSlowFrames = 0;
       }
     }
+  }
+
+  /** MP-9: post this browser's battle log to the host (every 60 s, when the page is hidden, and by the button). */
+  private async sendLanLog(quiet = false): Promise<void> {
+    const c = this.lanClient;
+    if (!c || c.status !== 'joined') return;
+    const text = this.battleLog.text(this.sim.world, this.battleStartedAt);
+    await c.sendLog(text);
+    if (!quiet) this.lanTools?.setNote(c.logSendNote);
   }
 
   /** MP-2 (LAN rules): your ship is lost: a new sloop in a port of your side after NET.respawnSeconds, in the same sea. */
