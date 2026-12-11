@@ -5,7 +5,7 @@
 // changes the world; the browsers send orders for their own ship and draw the snapshots they get.
 //
 //   npm run host                                              port 4200, a random seed, the Spanish navy (the lobby leader may change the side)
-//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --dir host-logs  [--deflate]
+//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --speed 1.5 --dir host-logs  [--deflate]
 //
 // Open  http://<this computer's address>:4200/?join  in the browsers (the addresses are printed at the start): a lobby asks the
 // name, lists who is there and the first one presses START. A game already running takes new people at once.
@@ -35,6 +35,7 @@ interface Options {
   seed: number;
   side: PlayerSide;
   nation: SideChoice | null;
+  speed: number | null;
   bots: number;
   dist: string;
   dir: string;
@@ -52,6 +53,7 @@ function options(argv: readonly string[]): Options {
     seed: Number(get('seed', String((Date.now() % 1000000) + 1))),
     side: (SIDES as readonly string[]).includes(side) ? (side as PlayerSide) : 'navy',
     nation: isSideChoice(get('nation', '')) ? (get('nation', '') as SideChoice) : null,
+    speed: Number.isFinite(Number(get('speed', ''))) && Number(get('speed', '')) > 0 ? Number(get('speed', '')) : null,
     bots: Number(get('bots', '0')),
     dist: resolve(get('dist', 'dist')),
     dir: resolve(get('dir', 'host-logs')),
@@ -86,7 +88,7 @@ let builtChoice: SideChoice = choice;
 function makeCore(): HostCore {
   const { side, nation } = sideOfChoice(choice);
   builtChoice = choice;
-  return new HostCore({ seed, side, bots: opt.bots, nation }, (line) => log(line));
+  return new HostCore({ seed, side, bots: opt.bots, nation, speedScale: opt.speed ?? undefined }, (line) => log(line));
 }
 let core = makeCore();
 const lobby = new Lobby(); // MP-4: people who wait for START
@@ -94,7 +96,7 @@ let begun = false; // the game has started: new people join it at once
 lines.push('Cane, Salt & Gunpowder: LAN host log (MP-3)');
 lines.push(`started ${startedAt.toString()}`);
 lines.push(`build: ${BUILD_LABEL.slice(0, 120)}`);
-lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, port ${opt.port}`);
+lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${opt.speed ?? NET.speedScale}, port ${opt.port}`);
 lines.push('');
 
 // --- http: the built game, the log, the status --------------------------------------------------------------------------------

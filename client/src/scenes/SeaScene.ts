@@ -363,6 +363,8 @@ export class SeaScene extends Phaser.Scene {
         },
         asked,
       );
+      this.scene.launch('Title', { lan: true }); // MP-7: the splash's sunset sea behind the lobby panel (stopped when the game begins)
+      this.events.once('shutdown', () => this.scene.stop('Title'));
       let again = false;
       try {
         again = window.sessionStorage.getItem('naval.lanAuto') === '1';
@@ -1518,6 +1520,7 @@ export class SeaScene extends Phaser.Scene {
     if (c.status === 'joined' && c.sim.hasWorld) {
       this.lanPanel?.destroy();
       this.lanPanel = null;
+      this.scene.stop('Title');
       this.joinLan(c);
       return;
     }

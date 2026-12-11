@@ -28,13 +28,12 @@ export interface LanOptions {
   seed: number;
   side: PlayerSide; // the side of every human (one team in the first version)
   bots: number; // how many bots (0 = from the seed, as in Solo)
+  speedScale?: number; // MP-7: the ships' speed factor (data/net.json speedScale when missing)
   nation?: Nation; // MP-6: the navy's nation when side is 'navy' (the lobby leader chooses it); by the seed when missing
 }
 
 const BOT_SPAWN_MIN = WORLD.spawnMinM ?? 400;
 const BOT_SPAWN_MAX = WORLD.spawnMaxM ?? 800;
-/** The speed factor Solo uses (data/view.json soloSpeedScale); the host plays with the same boats. */
-const HOST_SPEED_SCALE = 1.15;
 /** Duties that are not needed every step (the bots' orders) run this often. */
 const DUTY_EVERY_STEPS = 10;
 
@@ -119,7 +118,7 @@ export class HostCore {
     this.log = log;
     const made = createLanWorld(opts);
     this.sim = new Simulation(made.world);
-    this.sim.tuning.speedScale = HOST_SPEED_SCALE;
+    this.sim.tuning.speedScale = opts.speedScale ?? NET.speedScale;
     this.seed = opts.seed;
     this.side = opts.side;
     this.navyNation = made.navyNation;

@@ -345,6 +345,7 @@ export interface NetParams {
   interpolationMaxExtraSteps: number; // D108: and adds up to this much more when snapshots arrive unevenly
   snapshotEverySteps: number; // MP-3: the host sends the world to the clients every this many steps (2 = 15 times a second, 3 = 10)
   maxHumans: number; // MP-3: most living captains in one host game
+  speedScale: number; // MP-7: every ship's speed in a LAN game (Solo plays x1.15 and may run time x2; the LAN is always x1). Host option --speed overrides
 }
 
 export interface World {

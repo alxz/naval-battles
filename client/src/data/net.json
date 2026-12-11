@@ -5,6 +5,7 @@
   "respawnSeconds": 30,
   "snapshotEverySteps": 2,
   "maxHumans": 4,
+  "speedScale": 1.5,
   "fogEverySnapshots": 75,
   "interpolationExtraSteps": 1,
   "interpolationMaxExtraSteps": 9

@@ -36,6 +36,9 @@ export class LobbyPanel {
     this.handlers = handlers;
     const root = document.createElement('div');
     root.style.cssText = `position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;box-sizing:border-box;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:16px;background:#10161c;border:3px solid #ffd24a;color:#ffffff;font:10px/1.8 ${FONT};text-align:center;touch-action:auto;user-select:text;-webkit-user-select:text;`;
+    const game = document.createElement('div'); // MP-7: the name of the game over the lobby's heading
+    game.textContent = 'CANE, SALT & GUNPOWDER';
+    game.style.cssText = 'font-size:10px;color:#cfe6f7;margin-bottom:6px;letter-spacing:1px';
     this.heading = document.createElement('div');
     this.heading.style.cssText = 'font-size:14px;color:#ffd24a;margin-bottom:10px';
     this.lines = document.createElement('div');
@@ -66,7 +69,7 @@ export class LobbyPanel {
     this.newSea.style.cssText = `display:block;margin:14px auto 0;padding:8px 10px;font:8px ${FONT};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer`;
     this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
     this.newSea.addEventListener('click', () => this.askNewSea());
-    root.append(this.heading, this.lines, this.roster, this.side, this.input, this.action, this.newSea);
+    root.append(game, this.heading, this.lines, this.roster, this.side, this.input, this.action, this.newSea);
     document.body.appendChild(root);
     this.root = root;
   }

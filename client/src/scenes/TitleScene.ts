@@ -21,7 +21,7 @@ import { paint, textStyle } from './text';
  * ARENA asks for the code of the day (view/arenaCode.ts) in every build; the right code also opens the gear until the page is reloaded.
  * The look is made by code (no pictures): a few bands, a sun, two ships drawn once into textures.
  */
-type State = 'tap' | 'menu' | 'how' | 'code' | 'side';
+type State = 'tap' | 'menu' | 'how' | 'code' | 'side' | 'lan';
 
 const SKY = [0x1b2a5c, 0x34346e, 0x6a4a88, 0xb85a80, 0xe8826c, 0xf6b06a, 0xffd48a];
 const SEA = [0x7a3a5c, 0x3a3f72, 0x24457a, 0x1b3a6b, 0x132f58, 0x0e2547];
@@ -87,14 +87,24 @@ export class TitleScene extends Phaser.Scene {
   private height = 400;
   private flap = 0;
 
+  private lanBackdrop = false; // MP-7: the LAN lobby's backdrop: the sunset sea and the ships, no title lines, no buttons, no input
+
   constructor() {
     super('Title');
   }
 
+  init(data?: { lan?: boolean }): void {
+    this.lanBackdrop = data?.lan === true;
+  }
+
   create(): void {
+    this.gulls = [];
+    this.titleTexts = [];
+    this.sideTexts = [];
+    this.labels.clear();
     this.touch = this.sys.game.device.input.touch;
     this.howTouch = this.touch;
-    this.state = this.touch ? 'tap' : 'menu';
+    this.state = this.lanBackdrop ? 'lan' : this.touch ? 'tap' : 'menu';
     this.makeTextures();
     this.bg = this.add.graphics().setDepth(0);
     this.waves = this.add.tileSprite(0, 0, 64, 8, 'titleWave').setOrigin(0, 0).setDepth(2);
@@ -234,8 +244,8 @@ export class TitleScene extends Phaser.Scene {
     for (const t of this.titleTexts) t.setVisible(front && t.text !== '');
     this.subtitle.setVisible(front);
     this.plateText.setVisible(front);
-    this.footer.setVisible(front);
-    this.version.setVisible(front);
+    this.footer.setVisible(front || this.state === 'lan');
+    this.version.setVisible(front || this.state === 'lan');
     this.tapText.setVisible(this.state === 'tap');
     this.howText.setVisible(this.state === 'how');
     this.codeHead.setVisible(this.state === 'code');
@@ -277,6 +287,7 @@ export class TitleScene extends Phaser.Scene {
   // ---------------------------------------------------------------- input
 
   private tap(x: number, y: number): void {
+    if (this.state === 'lan') return; // the LAN lobby's HTML panel takes the taps
     if (this.turn.isShown()) return; // upright: nothing to press until the phone lies sideways
     const l = this.lay;
     if (this.state === 'tap') {
@@ -308,7 +319,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private key(e: KeyboardEvent): void {
-    if (this.state === 'code') return; // the code field takes the keys
+    if (this.state === 'code' || this.state === 'lan') return; // the code field (or the LAN lobby's name box) takes the keys
     const k = e.key.toLowerCase();
     if (this.state === 'tap') {
       if (k === 'enter' || k === ' ') this.setState('menu');
