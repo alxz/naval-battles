@@ -3,6 +3,7 @@
 // After winsToPeace wins it turns to peace: nobody attacks, hurt bots sail to a port.
 // Pure rules, no Phaser: the screen (SeaScene, view/arenaLog.ts) only shows and logs it.
 
+import { CREDIT } from './credit';
 import { crewShare, refitShip, rollCargo, sailShare } from './condition';
 import { isPirate, nationFor, sameFlag } from './nation';
 import { hideSomePirates, rebirthFlag } from './renegade';
@@ -27,9 +28,10 @@ export type ArenaParams = typeof arenaJson;
 export const ARENA: ArenaParams = arenaJson;
 
 /** M3 step 7a: the arena score: a win counts 1, getting away alive (hurt) counts half (your rule). */
-export function pilotScore(p: Pick<Pilot, 'wins' | 'escapes' | 'escapePoints' | 'prizesSold'>): number {
+export function pilotScore(p: Pick<Pilot, 'wins' | 'points' | 'escapes' | 'escapePoints' | 'prizesSold'>): number {
   // M4-4b: a prize that reached a port is worth half a point more (plan M4 2.3).
-  return p.wins + (p.escapePoints ?? 0.5 * (p.escapes ?? 0)) + 0.5 * (p.prizesSold ?? 0);
+  // MP-12: `points` = sinkings shared by contribution (absent: whole wins).
+  return (p.points ?? p.wins) + (p.escapePoints ?? 0.5 * (p.escapes ?? 0)) + 0.5 * (p.prizesSold ?? 0);
 }
 
 /**
@@ -315,6 +317,7 @@ function pilotOf(world: World, shipId: number): Pilot | undefined {
 function creditWin(world: World, arena: ArenaState, winnerId: number, p: ArenaParams): void {
   const winner = pilotOf(world, winnerId);
   if (!winner || arena.peace) return;
+  winner.points = (winner.points ?? winner.wins) + CREDIT.capturePoints;
   winner.wins++;
   arena.totalWins++;
   if (arena.totalWins >= p.winsToPeace) {
@@ -375,13 +378,21 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
       const scuttled = wasTaken && world.events.some((x) => x.type === 'prizeChoice' && x.shipId === e.shipId && x.choice === 'sink');
       const loser = wasTaken ? undefined : pilotOf(world, e.shipId);
       if (loser) loser.losses++;
-      const winner = scuttled ? undefined : pilotOf(world, e.byShipId);
-      if (winner && e.byShipId !== e.shipId && !arena.peace) {
-        winner.wins++;
-        arena.totalWins++;
-        if (arena.totalWins >= p.winsToPeace) {
-          arena.peace = true;
-          world.events.push({ type: 'peace', totalWins: arena.totalWins });
+      // MP-12: the win goes to the biggest contributor (not always the last ball); everybody who hurt it gets a share of the point.
+      const credit = scuttled ? undefined : world.events.find((x) => x.type === 'credit' && x.shipId === e.shipId);
+      if (credit && credit.type === 'credit' && !arena.peace) {
+        for (const sh of credit.shares) {
+          const pl = pilotOf(world, sh.id);
+          if (pl) pl.points = (pl.points ?? pl.wins) + sh.share * CREDIT.sinkPoints;
+        }
+        const winner = pilotOf(world, credit.topId);
+        if (winner) {
+          winner.wins++;
+          arena.totalWins++;
+          if (arena.totalWins >= p.winsToPeace) {
+            arena.peace = true;
+            world.events.push({ type: 'peace', totalWins: arena.totalWins });
+          }
         }
       }
       arena.respawns.push({ shipId: e.shipId, seconds: p.respawnSeconds });

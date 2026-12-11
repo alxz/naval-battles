@@ -7,6 +7,8 @@
 4. **Bots share the winning points too**; their names appear in the final table.
 5. In multiplayer every player also gets a **goal** (earn points, sink enemies, find and capture a pirate or trader ship without sinking her, ...). The Solo goal mechanism (`view/goal.ts`) is moved to the multiplayer game. When one player reaches his goal, **every player online** is told: a message in the middle of the screen with the winner's name and the result, written to the game log, which goes away after 10 s or by a click on X.
 
+**Built in MP 12 (points 1-4 except the table with all captains); MP-13 = point 5 and the table.**
+
 Build order proposed: MP-12 = points by contribution (ledger of hull + crew + sails damage per ship, sharing, last-ball bonus, statistics and the final table with bots); MP-13 = goals in multiplayer with the announcement. The gold rule (2) needs no code now: the gold of a sinking stays 0 until contracts exist.
 
 

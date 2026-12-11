@@ -1,4 +1,5 @@
 import { stepArena } from './arena';
+import { stepCredit } from './credit';
 import { stepConvoys } from './convoy';
 import { thinkBots } from './bot';
 import { thinkAutopilot } from './autopilot';
@@ -74,6 +75,7 @@ export class Simulation implements SimulationLike {
       const botEvents = [...playerEvents, ...this.world.events]; // a bot works free, decides on a finishing attack, waits for a berth (log only)
       stepWorld(this.world, STEP_SECONDS, this.tuning);
       this.world.events.unshift(...botEvents);
+      stepCredit(this.world); // MP-12: the damage ledger and the shares of a sinking
       stepArena(this.world, STEP_SECONDS); // the auto-bot arena only (it reads this step's events)
       if (!this.world.arena && this.world.tick % 30 === 0) stepConvoys(this.world, ISLANDS); // Squadrons 3: caravans in Solo (the arena does it in stepArena)
       this.events.push(...this.world.events);

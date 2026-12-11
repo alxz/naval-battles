@@ -107,6 +107,7 @@ export type SimEvent =
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
+  | { type: 'credit'; shipId: number; topId: number; shares: { id: number; share: number }[] } // MP-12: who gets the winning points of this sinking (the biggest share first)
   | { type: 'holdFire'; shipId: number; friendId: number; through: boolean } // MP-11: a friend stands on the line of fire: held back, or fired through all the same
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
@@ -391,6 +392,8 @@ export interface World {
   fog?: FogState;
   /** M4b step 5a: ships that fired lately: heard and seen by their smoke within revealM until `untilTick`. */
   gunfire?: { shipId: number; untilTick: number }[];
+  /** MP-12: who hurt which ship (damage ledger, enemies only), the winning points of every ship and the sinkings credited (sim/credit.ts). */
+  credit?: { damage: Record<number, Record<number, number>>; points: Record<number, number>; sinks: Record<number, number> };
 }
 
 /** One fog bank: a band of puffs lying along the wind (sim/fog.ts). Puff places are relative to the bank's middle. */
@@ -463,6 +466,7 @@ export interface Pilot {
   captures?: number; // M4-3: ships it took by boarding (also counted in wins)
   gold?: number; // M4-4b: plunder from its boardings and the sale of its prizes
   prizesSold?: number; // M4-4b: its prizes that reached a port (half a point each)
+  points?: number; // MP-12: winning points by contribution (sinkings shared by damage, a capture 1); absent = wins
 }
 
 export interface ArenaState {
@@ -522,6 +526,16 @@ export interface FriendFireParams {
   defaultCourage: number;
   blockedNudgeSeconds: number; // a bot held back this long turns a little away from the friend ...
   nudgeRad: number; // ... by this much
+}
+
+/** MP-12: how the winning points of a sinking are shared (data/credit.json). */
+export interface CreditParams {
+  hullWeight: number;
+  sailWeight: number;
+  crewWeight: number;
+  lastBallShare: number; // the last ball's shooter gets this share of the point on top
+  sinkPoints: number;
+  capturePoints: number; // points of one capture by boarding (to the boarder)
 }
 
 export interface BotPersonality {

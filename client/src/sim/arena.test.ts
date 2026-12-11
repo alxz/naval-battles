@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stepCredit } from './credit';
 import { ARENA, arenaLineup, chooseTargets, noteHits, createArenaWorld, stepArena, targetScore } from './arena';
 import { AMMO, ISLANDS, reefs, SHIP_CLASSES, WORLD } from './data';
 import { touchesLand } from './land';
@@ -90,6 +91,7 @@ describe('stepArena', () => {
     w.ships[1]!.sunk = true;
     w.ships[1]!.hull = 0;
     w.events = [{ type: 'sunk', shipId: 2, byShipId: 1, x: 0, y: 0 }];
+    stepCredit(w); // MP-12: the shares of the sinking (the simulation does this between stepWorld and stepArena)
     stepArena(w, STEP_SECONDS);
     expect(p1.wins).toBe(1);
     expect(w.arena!.pilots[1]!.losses).toBe(1);
@@ -112,6 +114,7 @@ describe('stepArena', () => {
     chooseTargets(w, p);
     w.ships[2]!.sunk = true;
     w.events = [{ type: 'sunk', shipId: 3, byShipId: 4, x: 0, y: 0 }];
+    stepCredit(w);
     stepArena(w, STEP_SECONDS, ISLANDS, p);
     expect(w.arena!.peace).toBe(true);
     expect(w.events.some((e) => e.type === 'peace')).toBe(true);
