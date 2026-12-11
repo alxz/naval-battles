@@ -14,7 +14,7 @@
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
 import { BOARDING, crewCap, NET, SHIP_CLASSES, WAVE } from './data';
-import { captainOf } from './captains';
+import { captainOf, inPlunderWindow } from './captains';
 import { hullGap } from './collide';
 import { crewOf, wholeCrew } from './condition';
 import { applyPrizeChoice, prizeChoiceFor } from './prize';
@@ -72,6 +72,7 @@ export function boardingOf(world: World, shipId: number): Boarding | undefined {
 /** May `a` board `b` now? */
 export function canBoard(world: World, a: ShipState, b: ShipState, p: BoardingParams = BOARDING): boolean {
   if (a.id === b.id || a.sunk || b.sunk || a.struck || a.aground || b.aground) return false;
+  if (inPlunderWindow(world, a.id) || inPlunderWindow(world, b.id)) return false; // MP-10: a prize waiting for her captor's choice is nobody else's
   if (a.team === b.team) return false; // M4-3: never your own side (a prize sails under its captor's team)
   if (inTruce(world, a.id, b.id)) return false; // M4g-2 (your log 8 Dec 19:18: repelled at 09:00, grappled again at 09:06): the pause after a boarding forbids a new one too
   if ((a.boardCooldown ?? 0) > 0 || crewOf(a) <= 0) return false;

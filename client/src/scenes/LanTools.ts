@@ -3,6 +3,7 @@
  * this browser's battle log to the host at once, NEW SEA (tap twice) sends everybody back to the lobby with a new seed (fix list F5).
  * It starts folded to one small button so that it does not stand over the game.
  */
+const MENU_SECONDS = 10;
 const FONT = '"Press Start 2P", monospace';
 
 export interface LanToolsHandlers {
@@ -18,6 +19,7 @@ export class LanTools {
   private readonly note: HTMLDivElement;
   private readonly newSea: HTMLButtonElement;
   private sureTimer: ReturnType<typeof setTimeout> | undefined;
+  private hideTimer: ReturnType<typeof setTimeout> | undefined;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly handlers: LanToolsHandlers;
@@ -44,11 +46,15 @@ export class LanTools {
     root.append(this.toggle, this.menu, this.note); // column-reverse: the button is at the bottom, the menu opens upward
     document.body.appendChild(root);
     this.root = root;
-    this.toggle.addEventListener('click', () => {
-      this.menu.style.display = this.menu.style.display === 'none' ? 'flex' : 'none';
+    this.toggle.addEventListener('click', () => (this.menu.style.display === 'none' ? this.open() : this.close()));
+    logs.addEventListener('click', () => {
+      this.open(); // a press keeps the menu open for another 10 s
+      handlers.onLogs();
     });
-    logs.addEventListener('click', () => handlers.onLogs());
-    send.addEventListener('click', () => handlers.onSendLog());
+    send.addEventListener('click', () => {
+      this.open();
+      handlers.onSendLog();
+    });
     this.newSea.addEventListener('click', () => this.askNewSea());
   }
 
@@ -59,7 +65,21 @@ export class LanTools {
     this.noteTimer = setTimeout(() => (this.note.textContent = ''), 4000);
   }
 
+  /** MP-10: the menu shows for 10 s after the last press and folds by itself. */
+  private open(): void {
+    this.menu.style.display = 'flex';
+    if (this.hideTimer !== undefined) clearTimeout(this.hideTimer);
+    this.hideTimer = setTimeout(() => this.close(), MENU_SECONDS * 1000);
+  }
+
+  private close(): void {
+    if (this.hideTimer !== undefined) clearTimeout(this.hideTimer);
+    this.hideTimer = undefined;
+    this.menu.style.display = 'none';
+  }
+
   private askNewSea(): void {
+    this.open();
     if (this.sureTimer !== undefined) {
       clearTimeout(this.sureTimer);
       this.sureTimer = undefined;
@@ -76,6 +96,7 @@ export class LanTools {
 
   destroy(): void {
     if (this.sureTimer !== undefined) clearTimeout(this.sureTimer);
+    if (this.hideTimer !== undefined) clearTimeout(this.hideTimer);
     if (this.noteTimer !== undefined) clearTimeout(this.noteTimer);
     this.root.remove();
   }

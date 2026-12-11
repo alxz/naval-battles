@@ -47,6 +47,15 @@ export function prizeWindowOf(world: World, shipId: number): { prizeId: number }
   return captainOf(world, shipId)?.prizeWindow;
 }
 
+/**
+ * MP-10: is this ship a prize that a captain has not yet decided about (his plunder window is open)? Nobody else may board her meanwhile:
+ * in a LAN game the sea does not stop, and in the log of 11 Dec a friendly bot took a struck brigantine 5 s after a human captain had won
+ * her, and the sale money went to the bot.
+ */
+export function inPlunderWindow(world: World, shipId: number): boolean {
+  return (world.captains ?? []).some((c) => c.prizeWindow?.prizeId === shipId);
+}
+
 /** Close every window that asks about this prize. */
 export function closePrizeWindows(world: World, prizeId: number): void {
   for (const c of world.captains ?? []) if (c.prizeWindow?.prizeId === prizeId) delete c.prizeWindow;

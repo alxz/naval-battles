@@ -5,7 +5,7 @@
 // changes the world; the browsers send orders for their own ship and draw the snapshots they get.
 //
 //   npm run host                                              port 4200, a random seed, the Spanish navy (the lobby leader may change the side)
-//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --speed 1.5 --snap 2 --dir host-logs  [--deflate]
+//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --speed 1.5 --snap 2 --dir host-logs [--keep-days 5] [--deflate]
 //
 // Open  http://<this computer's address>:4200/?join  in the browsers (the addresses are printed at the start): a lobby asks the
 // name, lists who is there and the first one presses START. A game already running takes new people at once.
@@ -14,7 +14,7 @@
 
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { collectLogs, type ClientLogs } from './clientLogs';
+import { collectLogs, pruneLogs, type ClientLogs, type LogPage } from './clientLogs';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
@@ -42,6 +42,8 @@ interface Options {
   dist: string;
   dir: string;
   deflate: boolean;
+  /** MP-10: logs older than this many days are removed from `dir` (the newest 3 always stay). */
+  keepDays: number;
 }
 
 function options(argv: readonly string[]): Options {
@@ -60,6 +62,7 @@ function options(argv: readonly string[]): Options {
     bots: Number(get('bots', '0')),
     dist: resolve(get('dist', 'dist')),
     dir: resolve(get('dir', 'host-logs')),
+    keepDays: Number.isFinite(Number(get('keep-days', ''))) && Number(get('keep-days', '')) > 0 ? Number(get('keep-days', '')) : 5,
     deflate: argv.includes('--deflate'), // D108: compress the snapshots on the wire (about 5 times smaller, a little more delay jitter); off on a LAN
   };
 }
@@ -111,10 +114,16 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const CLIENT_LOG_MAX = 4 * 1024 * 1024;
 // MP-9: the newest log text of every captain's browser; each post is also written to <dir>/<stamp>/client-NAME.txt.
 const sessionStamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
-const clientLogs: ClientLogs = collectLogs(join(opt.dir, `session-${sessionStamp}`));
+const clientLogs: ClientLogs = collectLogs(join(opt.dir, `session-${sessionStamp}`), startedAt.toLocaleString());
 
-function serveLogs(path: string): { type: string; body: string } | null {
-  return clientLogs.page(path, lines.join('\n') + '\n', Date.now());
+function serveLogs(path: string, download: boolean): LogPage | null {
+  return clientLogs.page(path, lines.join('\n') + '\n', Date.now(), download);
+}
+
+// MP-10: the log folder does not grow for ever: old sessions are removed at the start and every hour.
+function tidyLogs(): void {
+  const gone = pruneLogs(opt.dir, Date.now(), opt.keepDays);
+  if (gone.length > 0) log(`old logs removed (older than ${opt.keepDays} days): ${gone.join(', ')}`);
 }
 
 const server = createServer((req, res) => {
@@ -140,8 +149,9 @@ const server = createServer((req, res) => {
     return;
   }
   if (url.pathname === '/logs' || url.pathname.startsWith('/logs/')) {
-    const page = serveLogs(url.pathname);
-    res.writeHead(page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+    const page = serveLogs(url.pathname, url.searchParams.get('dl') === '1');
+    const disposition = page?.filename ? { 'content-disposition': `${page.attachment ? 'attachment' : 'inline'}; filename="${page.filename}"` } : {};
+    res.writeHead(page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*', ...disposition });
     res.end(page?.body ?? 'not found');
     return;
   }
@@ -402,6 +412,9 @@ setInterval(() => {
     writeFileSync(logFile, lines.join('\n') + '\n');
   }
 }, 10);
+
+tidyLogs();
+setInterval(tidyLogs, 3600000);
 
 server.listen(opt.port, '0.0.0.0', () => {
   console.log(`LAN host on port ${opt.port}; the game files come from ${opt.dist}${existsSync(join(opt.dist, 'index.html')) ? '' : '  (NOT FOUND: run npm run build first)'}`);

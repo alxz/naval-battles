@@ -10,6 +10,7 @@
 // only through commands, like the player. Its shots get the same random errors as the player's.
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
+import { inPlunderWindow } from './captains';
 import { inTruce } from './truce';
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
@@ -1795,6 +1796,7 @@ function steerTo(ship: ShipState, headingRad: number, sails: number, p: BotParam
 export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, enemy: ShipState, b: BoardingParams = BOARDING): boolean {
   if (world.arena?.peace || ship.offender || (ship.boardCooldown ?? 0) > 0) return false;
   if (inTruce(world, ship.id, enemy.id)) return false; // M4g-2: no new boarding in the pause after one
+  if (inPlunderWindow(world, enemy.id)) return false; // MP-10: a prize waiting for her captor's choice
   if (crewOf(ship) < params.sailCrew + 4) return false;
   if (protectedByPort(enemy) || protectedByPort(ship)) return false;
   const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
