@@ -4,8 +4,8 @@
 // src/sim rules as the game and the headless arena) and talks to the browsers over WebSocket on the same port. Only the host
 // changes the world; the browsers send orders for their own ship and draw the snapshots they get.
 //
-//   npm run host                                              port 4200, a random seed, the pirate side
-//   npm run host -- --port 4200 --seed 5150 --side navy --bots 10 --dir host-logs  [--deflate]
+//   npm run host                                              port 4200, a random seed, the Spanish navy (the lobby leader may change the side)
+//   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --dir host-logs  [--deflate]
 //
 // Open  http://<this computer's address>:4200/?join  in the browsers (the addresses are printed at the start): a lobby asks the
 // name, lists who is there and the first one presses START. A game already running takes new people at once.
@@ -20,6 +20,8 @@ import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
 import { HostCore } from '../src/net/lanBattle';
 import { Lobby } from '../src/net/lobby';
+import { isSideChoice, sideOfChoice } from '../src/net/sideChoice';
+import type { SideChoice } from '../src/net/sideChoice';
 import { NET } from '../src/sim/data';
 import { MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
 import type { HostMessage } from '../src/net/protocol';
@@ -32,6 +34,7 @@ interface Options {
   port: number;
   seed: number;
   side: PlayerSide;
+  nation: SideChoice | null;
   bots: number;
   dist: string;
   dir: string;
@@ -43,11 +46,12 @@ function options(argv: readonly string[]): Options {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1]! : fallback;
   };
-  const side = get('side', 'pirate');
+  const side = get('side', 'navy'); // MP-6: the start side; the lobby leader may change it
   return {
     port: Number(get('port', '4200')),
     seed: Number(get('seed', String((Date.now() % 1000000) + 1))),
-    side: (SIDES as readonly string[]).includes(side) ? (side as PlayerSide) : 'pirate',
+    side: (SIDES as readonly string[]).includes(side) ? (side as PlayerSide) : 'navy',
+    nation: isSideChoice(get('nation', '')) ? (get('nation', '') as SideChoice) : null,
     bots: Number(get('bots', '0')),
     dist: resolve(get('dist', 'dist')),
     dir: resolve(get('dir', 'host-logs')),
@@ -76,13 +80,21 @@ function log(line: string): void {
 }
 
 let seed = opt.seed;
-let core = new HostCore({ seed, side: opt.side, bots: opt.bots }, (line) => log(line));
+// MP-6: the side of the humans: the lobby leader chooses (Spanish navy first: four ports over the whole map); `--side pirate` or `--nation france` set the start.
+let choice: SideChoice = opt.nation ?? (opt.side === 'pirate' ? 'pirate' : 'spain');
+let builtChoice: SideChoice = choice;
+function makeCore(): HostCore {
+  const { side, nation } = sideOfChoice(choice);
+  builtChoice = choice;
+  return new HostCore({ seed, side, bots: opt.bots, nation }, (line) => log(line));
+}
+let core = makeCore();
 const lobby = new Lobby(); // MP-4: people who wait for START
 let begun = false; // the game has started: new people join it at once
 lines.push('Cane, Salt & Gunpowder: LAN host log (MP-3)');
 lines.push(`started ${startedAt.toString()}`);
 lines.push(`build: ${BUILD_LABEL.slice(0, 120)}`);
-lines.push(`seed ${seed}, side ${opt.side}, ${core.world.ships.length - 1} bots, port ${opt.port}`);
+lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, port ${opt.port}`);
 lines.push('');
 
 // --- http: the built game, the log, the status --------------------------------------------------------------------------------
@@ -174,7 +186,7 @@ function dropConnection(id: number, why: string): void {
 /** Tell everybody in the lobby who is there. */
 function tellLobby(): void {
   const leader = lobby.leader()?.name ?? '';
-  for (const [id, ws] of waiting) sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: opt.side });
+  for (const [id, ws] of waiting) sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: sideOfChoice(choice).side, choice });
 }
 
 /** A new sea: a new seed and world, everybody goes back to the lobby (the browsers load the page again). */
@@ -184,7 +196,7 @@ function newSea(): void {
   for (const p of people) core.leave(p.id);
   sockets.clear();
   seed = (Date.now() % 1000000) + 1;
-  core = new HostCore({ seed, side: opt.side, bots: opt.bots }, (line) => log(line));
+  core = makeCore();
   begun = false;
   log(`NEW SEA: seed ${seed}; back to the lobby: ${people.map((p) => p.name).join(', ') || 'nobody'}`);
   for (const p of people) {
@@ -255,14 +267,23 @@ wss.on('connection', (ws, req) => {
         sendTo(ws, { t: 'reject', reason: `only ${lobby.leader()?.name ?? 'the leader'} may start` });
         return;
       }
+      if (builtChoice !== choice) core = makeCore(); // the leader changed the side after the world was made: make it again (nobody is on board yet)
       begun = true;
       const people = lobby.takeAll();
-      log(`START: ${people.map((p) => p.name).join(', ')}`);
+      log(`START: ${people.map((p) => p.name).join(', ')}; side ${choice}, seed ${seed}`);
       for (const p of people) {
         const w = waiting.get(p.id);
         waiting.delete(p.id);
         if (w) joinGame(p.id, w, p.name);
       }
+    } else if (m.t === 'side') {
+      if (begun || !lobby.canStart(id)) {
+        sendTo(ws, { t: 'reject', reason: begun ? 'the game has begun' : `only ${lobby.leader()?.name ?? 'the leader'} may choose the side` });
+        return;
+      }
+      choice = m.choice;
+      log(`SIDE: ${choice} (chosen by ${lobby.nameOf(id)})`);
+      tellLobby();
     } else if (m.t === 'ping') {
       sendTo(ws, { t: 'pong', n: m.n });
     } else if (m.t === 'cmd') {

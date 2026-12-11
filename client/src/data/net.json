@@ -3,9 +3,9 @@
   "boardPlanSeconds": 10,
   "parleyAnswerSeconds": 15,
   "respawnSeconds": 30,
-  "snapshotEverySteps": 3,
+  "snapshotEverySteps": 2,
   "maxHumans": 4,
-  "fogEverySnapshots": 50,
+  "fogEverySnapshots": 75,
   "interpolationExtraSteps": 1,
   "interpolationMaxExtraSteps": 9
 }

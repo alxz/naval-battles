@@ -8,6 +8,8 @@ import type { LobbyView } from '../view/lobbyView';
 export interface LobbyHandlers {
   /** The action button: `name` is what is in the name box. */
   onAction: (action: 'join' | 'start' | 'retry', name: string) => void;
+  /** MP-6: the leader pressed the side button (the host decides which side comes next). */
+  onSide: () => void;
   /** NEW SEA (asked twice by the panel). */
   onNewSea: () => void;
 }
@@ -22,6 +24,7 @@ export class LobbyPanel {
   private readonly input: HTMLInputElement;
   private readonly action: HTMLButtonElement;
   private readonly newSea: HTMLButtonElement;
+  private readonly side: HTMLButtonElement;
   private shown: LobbyView | null = null;
   private signature = '';
   private newSeaTimer: ReturnType<typeof setTimeout> | undefined;
@@ -54,11 +57,16 @@ export class LobbyPanel {
     this.action = document.createElement('button');
     this.action.style.cssText = `display:block;box-sizing:border-box;width:100%;min-height:52px;margin:8px 0;font:14px ${FONT};background:#ffd24a;color:#10161c;border:0;border-radius:0;cursor:pointer`;
     this.action.addEventListener('click', () => this.press());
+    this.side = document.createElement('button');
+    this.side.style.cssText = `display:block;box-sizing:border-box;width:100%;min-height:40px;margin:8px 0;font:10px ${FONT};background:#1d5b8f;color:#fff;border:2px solid #ffffff;border-radius:0;cursor:pointer`;
+    this.side.addEventListener('click', () => {
+      if (this.shown?.sideButton?.canChange) this.handlers.onSide();
+    });
     this.newSea = document.createElement('button');
     this.newSea.style.cssText = `display:block;margin:14px auto 0;padding:8px 10px;font:8px ${FONT};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer`;
     this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
     this.newSea.addEventListener('click', () => this.askNewSea());
-    root.append(this.heading, this.lines, this.roster, this.input, this.action, this.newSea);
+    root.append(this.heading, this.lines, this.roster, this.side, this.input, this.action, this.newSea);
     document.body.appendChild(root);
     this.root = root;
   }
@@ -100,6 +108,12 @@ export class LobbyPanel {
     this.roster.style.display = view.roster.length > 0 ? 'block' : 'none';
     this.input.style.display = view.askName ? 'block' : 'none';
     this.action.style.display = view.action ? 'block' : 'none';
+    this.side.style.display = view.sideButton ? 'block' : 'none';
+    if (view.sideButton) {
+      this.side.textContent = view.sideButton.label;
+      this.side.style.opacity = view.sideButton.canChange ? '1' : '0.7';
+      this.side.style.cursor = view.sideButton.canChange ? 'pointer' : 'default';
+    }
     this.action.textContent = view.actionLabel;
     if (view.askName && document.activeElement !== this.input && this.input.value === '') this.input.focus();
   }

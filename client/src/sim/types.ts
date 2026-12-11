@@ -343,7 +343,7 @@ export interface NetParams {
   fogEverySnapshots: number; // D108: the fog banks (static puffs) go in every this many snapshots; between them the client drifts them itself
   interpolationExtraSteps: number; // D108: the client draws this many steps (plus one snapshot gap) behind the newest snapshot
   interpolationMaxExtraSteps: number; // D108: and adds up to this much more when snapshots arrive unevenly
-  snapshotEverySteps: number; // MP-3: the host sends the world to the clients every this many steps (3 = 10 times a second)
+  snapshotEverySteps: number; // MP-3: the host sends the world to the clients every this many steps (2 = 15 times a second, 3 = 10)
   maxHumans: number; // MP-3: most living captains in one host game
 }
 

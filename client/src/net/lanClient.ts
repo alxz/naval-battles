@@ -13,6 +13,8 @@ export interface LobbyInfo {
   players: string[];
   leader: string;
   max: number;
+  /** MP-6: the side the leader has chosen (a SideChoice word). */
+  choice: string;
 }
 
 export class LanClient {
@@ -51,6 +53,11 @@ export class LanClient {
     this.sendText(JSON.stringify({ t: 'start' }));
   }
 
+  /** MP-6: the leader asks for another side (the host refuses it from anybody else). */
+  chooseSide(choice: string): void {
+    this.sendText(JSON.stringify({ t: 'side', choice }));
+  }
+
   /** Connect to the host and say who I am. The host answers with the lobby (a game not begun) or the welcome (a game running). */
   connect(url: string, wantedName: string): void {
     // A second connect (TRY AGAIN): drop the old socket for good (its late events must not touch the new state) and the old snapshots.
@@ -80,7 +87,7 @@ export class LanClient {
         this.name = m.you;
         this.side = m.side;
         this.seed = m.seed;
-        this.lobby = { players: m.players, leader: m.leader, max: m.max };
+        this.lobby = { players: m.players, leader: m.leader, max: m.max, choice: m.choice };
         this.reason = '';
         this.status = 'lobby'; // also after a joined game: a NEW SEA sent everybody back (the screen reloads)
         this.onChange();

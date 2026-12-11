@@ -26,6 +26,14 @@ describe('lobbyView (MP-4)', () => {
     expect(other.roster[1]).toBe('  BOB  (YOU)');
   });
 
+  it('shows the side: the leader may change it, the others only see it', () => {
+    const lead = lobbyView({ ...base, choice: 'spain' });
+    expect(lead.sideButton).toEqual({ label: 'SIDE: SPANISH NAVY (TAP TO CHANGE)', canChange: true });
+    const other = lobbyView({ ...base, name: 'BOB', choice: 'pirate' });
+    expect(other.sideButton).toEqual({ label: 'SIDE: PIRATES', canChange: false });
+    expect(lobbyView({ ...base }).sideButton).toBeNull();
+  });
+
   it('shows a refusal of the start in the lobby', () => {
     expect(lobbyView({ ...base, name: 'BOB', reason: 'only ANNA may start' }).lines.join(' ')).toContain('ONLY ANNA MAY START');
   });

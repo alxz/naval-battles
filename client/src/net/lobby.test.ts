@@ -66,4 +66,10 @@ describe('Lobby (MP-4)', () => {
     const text = JSON.stringify({ t: 'lobby', players: ['ANNA'], leader: 'ANNA', you: 'ANNA', max: 4, seed: 1, side: 'pirate' });
     expect(parseHostMessage(text)?.t).toBe('lobby');
   });
+
+  it('reads the side message and refuses a word that is not a side', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'side', choice: 'france' }))).toEqual({ ok: true, message: { t: 'side', choice: 'france' } });
+    expect(parseClientMessage(JSON.stringify({ t: 'side', choice: 'netherlands' })).ok).toBe(false);
+    expect(parseClientMessage(JSON.stringify({ t: 'side' })).ok).toBe(false);
+  });
 });

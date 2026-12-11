@@ -1,5 +1,7 @@
 // MP-4 (D107): what the lobby panel says, from the state of the connection. Pure: no DOM, no Phaser (scenes/LobbyPanel.ts draws it).
 
+import { choiceLabel } from '../net/sideChoice';
+
 export type LobbyStatus = 'idle' | 'connecting' | 'lobby' | 'joined' | 'rejected' | 'closed';
 
 export interface LobbyViewInput {
@@ -13,6 +15,8 @@ export interface LobbyViewInput {
   reason: string;
   /** "192.168.0.208:4200" */
   host: string;
+  /** MP-6: the side the leader has chosen (spain, france, england, pirate), or '' before the host has said. */
+  choice?: string;
 }
 
 export type LobbyAction = 'join' | 'start' | 'retry' | null;
@@ -27,10 +31,12 @@ export interface LobbyView {
   askName: boolean;
   action: LobbyAction;
   actionLabel: string;
+  /** MP-6: the side button: its text, and whether the leader may press it (null: no button). */
+  sideButton: { label: string; canChange: boolean } | null;
 }
 
 export function lobbyView(i: LobbyViewInput): LobbyView {
-  const none: LobbyView = { heading: 'LAN GAME', lines: [], roster: [], askName: false, action: null, actionLabel: '' };
+  const none: LobbyView = { heading: 'LAN GAME', lines: [], roster: [], askName: false, action: null, actionLabel: '', sideButton: null };
   if (i.status === 'idle') return { ...none, lines: [`HOST ${i.host}`, 'YOUR CAPTAIN NAME:'], askName: true, action: 'join', actionLabel: 'JOIN' };
   if (i.status === 'connecting') return { ...none, lines: [`CONNECTING TO ${i.host}...`] };
   if (i.status === 'rejected') return { ...none, heading: 'THE HOST SAYS NO', lines: [i.reason.toUpperCase(), 'TRY ANOTHER NAME:'], askName: true, action: 'retry', actionLabel: 'TRY AGAIN' };
@@ -44,5 +50,6 @@ export function lobbyView(i: LobbyViewInput): LobbyView {
   else if (i.players.length < 2) lines.push('YOU CAN START NOW, OR WAIT FOR MORE');
   else lines.push('PRESS START WHEN ALL ARE HERE');
   if (i.reason !== '') lines.push(i.reason.toUpperCase());
-  return { heading: 'LAN LOBBY', lines, roster, askName: false, action: iLead ? 'start' : null, actionLabel: 'START' };
+  const sideButton = i.choice ? { label: `SIDE: ${choiceLabel(i.choice)}${iLead ? ' (TAP TO CHANGE)' : ''}`, canChange: iLead } : null;
+  return { heading: 'LAN LOBBY', lines, roster, askName: false, action: iLead ? 'start' : null, actionLabel: 'START', sideButton };
 }

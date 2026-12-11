@@ -53,6 +53,7 @@ import { respawnSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
+import { isSideChoice, nextChoice, SIDE_CHOICES } from '../net/sideChoice';
 import { LobbyPanel } from './LobbyPanel';
 import { lobbyView } from '../view/lobbyView';
 import type { RemoteSimulation } from '../net/remoteSimulation';
@@ -354,6 +355,10 @@ export class SeaScene extends Phaser.Scene {
       this.lanPanel = new LobbyPanel(
         {
           onAction: (action, name) => (action === 'start' ? this.lanClient?.start() : this.lanConnect(name)),
+          onSide: () => {
+            const now = this.lanClient?.lobby?.choice;
+            this.lanClient?.chooseSide(nextChoice(isSideChoice(now) ? now : SIDE_CHOICES[0]!));
+          },
           onNewSea: () => void fetch(`${window.location.protocol}//${this.lanHost}/new`, { method: 'POST' }).catch(() => undefined),
         },
         asked,
@@ -1516,7 +1521,7 @@ export class SeaScene extends Phaser.Scene {
       this.joinLan(c);
       return;
     }
-    this.lanPanel?.render(lobbyView({ status: c.status, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost }));
+    this.lanPanel?.render(lobbyView({ status: c.status, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost, choice: c.lobby?.choice ?? '' }));
     void seconds;
   }
 

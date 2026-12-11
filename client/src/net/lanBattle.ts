@@ -28,6 +28,7 @@ export interface LanOptions {
   seed: number;
   side: PlayerSide; // the side of every human (one team in the first version)
   bots: number; // how many bots (0 = from the seed, as in Solo)
+  nation?: Nation; // MP-6: the navy's nation when side is 'navy' (the lobby leader chooses it); by the seed when missing
 }
 
 const BOT_SPAWN_MIN = WORLD.spawnMinM ?? 400;
@@ -41,7 +42,7 @@ const DUTY_EVERY_STEPS = 10;
 export function createLanWorld(opts: LanOptions): { world: World; navyNation: Nation } {
   const { seed } = opts;
   const world = createWorld(seed, enemiesFor(seed, opts.bots));
-  const navyNation = navyNationFor(seed);
+  const navyNation = opts.nation ?? navyNationFor(seed);
   applySide(world.ships, [1], opts.side, navyNation, seed);
   world.fog = makeFog(seed);
   world.net = true;
