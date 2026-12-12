@@ -133,6 +133,29 @@ describe('VIL-1: landing', () => {
     expect(stormVillage(w, me, 0, 0, 'hold')).toBe(true);
     expect(w.events.filter((e) => e.type === 'villageWave').length).toBe(2);
   });
+  it('VIL-4b: veterans go ashore in the crew share, some fall, the ship loses that much veterancy; a village taken adds some', () => {
+    const w = atVillage('england', 60);
+    const me = w.ships[0]!;
+    me.veterancy = 0.5;
+    landAt(w, me, 1);
+    stormVillage(w, me, menToLand(me), 0, 'rush');
+    const wave = w.events.find((e) => e.type === 'villageWave');
+    expect(wave && wave.type === 'villageWave' && wave.vetsLost).toBeGreaterThan(0);
+    const l = w.landings?.[0];
+    if (l?.storm) expect(l.storm.vets).toBeGreaterThan(0);
+    expect(me.veterancy!).toBeLessThan(0.5 + 0.0001 + (w.events.some((e) => e.type === 'villageStormed' && e.won) ? 0.1 : 0));
+  });
+  it('VIL-4b: your own village window lasts ownWindowSeconds and any APPLY restarts the clock', () => {
+    const w = atVillage('spain', 20);
+    const me = w.ships[0]!;
+    me.crew = 30;
+    landAt(w, me, 1);
+    const l = w.landings![0]!;
+    expect(l.untilTick - w.tick).toBe(Math.round(VILLAGES.ownWindowSeconds * 30));
+    w.tick += 900;
+    expect(moveCrew(w, me, 3)).toBe(true);
+    expect(l.untilTick - w.tick).toBe(Math.round(VILLAGES.ownWindowSeconds * 30));
+  });
   it('VIL-4: withdrawing mid-storm rows the survivors back (the fee still paid); a storm cannot begin with zero men', () => {
     const w = atVillage('england', 60);
     const me = w.ships[0]!;

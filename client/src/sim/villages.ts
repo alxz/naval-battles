@@ -16,6 +16,7 @@ import { SHIP_CLASSES, WAVE, crewCap } from './data';
 import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';
+import { gainVeterancy } from './boarding2';
 import { counterOf, defenderStyle, resolveStormWave, stormEnd } from './villageWaves';
 import type { Landing, ShipState, Storm, Village, VillageParams, WaveStyle, World } from './types';
 
@@ -181,7 +182,7 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
     ship.gold = goldOf(world, ship) + gold;
     ammo = refillAmmo(ship);
   }
-  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, untilTick: world.tick + Math.round(p.decideSeconds * 30), estimate, shown });
+  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, untilTick: world.tick + Math.round((own ? p.ownWindowSeconds : p.decideSeconds) * 30), estimate, shown });
   learn(world, key, v, estimate);
   const relation = own ? 'own' : shown === 'none' ? 'unknown' : 'foe';
   world.events.push({ type: 'villageLanded', shipId: ship.id, villageId: v.id, relation, shown, estimate, gold, ammo });
@@ -201,13 +202,15 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
   if (v.owner === key) return false;
   const more = Math.max(0, Math.min(Math.floor(menAsked), menToLand(ship, p)));
   if (!l.storm && more <= 0) return false;
-  const storm: Storm = l.storm ?? { wave: 0, men: 0, sent: 0, items: 0, lostA: 0, lostD: 0, defStart: v.men, estimate: v.men, aMorale: WAVE.moraleStart, dMorale: WAVE.moraleStart };
+  const storm: Storm = l.storm ?? { wave: 0, men: 0, sent: 0, items: 0, lostA: 0, lostD: 0, vets: 0, vetsLost: 0, defStart: v.men, estimate: v.men, aMorale: WAVE.moraleStart, dMorale: WAVE.moraleStart };
   if (storm.men + more <= 0) return false;
   l.storm = storm;
   const stock = boardStock(ship);
   const items = Math.max(0, Math.min(Math.floor(itemsAsked), p.maxItems - storm.items, stock.items));
   ship.boardItems = stock.items - items;
   ship.crew = Math.max(0, crewOf(ship) - more);
+  const crewBefore = crewOf(ship) + more + storm.men; // everybody, aboard and ashore
+  storm.vets += Math.min(more, Math.round(more * Math.max(0, Math.min(1, ship.veterancy ?? 0)))); // the veterans go in the same share as the men
   storm.men += more;
   storm.sent += more;
   storm.items += items;
@@ -216,12 +219,15 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
   const roll = (): number => nextRandom(world);
   const dStyle = defenderStyle(v, storm.lastA, counterOf(v, keys, p), roll, p);
   const res = resolveStormWave(
-    { men: storm.men, items: storm.items, style, skill: ship.battleSkill ?? 0, veteran: ship.veterancy ?? 0, aMorale: storm.aMorale, defenders: v.men, worth, dStyle, dMorale: storm.dMorale },
+    { men: storm.men, items: storm.items, style, skill: ship.battleSkill ?? 0, vets: storm.vets, aMorale: storm.aMorale, defenders: v.men, worth, dStyle, dMorale: storm.dMorale },
     roll,
     p,
   );
   storm.wave += 1;
   storm.men = res.menLeft;
+  storm.vets = res.vetsLeft;
+  storm.vetsLost += res.vetsLost;
+  if (res.vetsLost > 0 && ship.veterancy) ship.veterancy = Math.max(0, Math.round((ship.veterancy - res.vetsLost / Math.max(1, crewBefore)) * 100) / 100); // the dead veterans thin the crew's experience
   v.men = res.defendersLeft;
   storm.lostA += res.lostA;
   storm.lostD += res.lostD;
@@ -230,7 +236,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
   storm.lastA = style;
   storm.lastD = dStyle;
   const end = stormEnd(res.menLeft, res.defendersLeft, storm.sent, storm.defStart, storm.wave);
-  world.events.push({ type: 'villageWave', shipId: ship.id, villageId: v.id, wave: storm.wave, aStyle: style, dStyle, men: res.menLeft + res.lostA, lostA: res.lostA, lostD: res.lostD, attackersLeft: res.menLeft, defendersLeft: res.defendersLeft, end });
+  world.events.push({ type: 'villageWave', shipId: ship.id, villageId: v.id, wave: storm.wave, aStyle: style, dStyle, men: res.menLeft + res.lostA, lostA: res.lostA, lostD: res.lostD, attackersLeft: res.menLeft, defendersLeft: res.defendersLeft, vetsLost: res.vetsLost, vetsLeft: res.vetsLeft, end });
   if (end === 'next') {
     const err = p.estimateError * (2 * nextRandom(world) - 1);
     storm.estimate = Math.max(0, Math.round(v.men * (1 + err)));
@@ -252,6 +258,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
     v.growSeconds = 0;
     const c = (world.credit ??= { damage: {}, points: {}, sinks: {} });
     c.points[ship.id] = (c.points[ship.id] ?? 0) + p.capturePoints;
+    gainVeterancy(ship); // a village taken is a fight won: the veterans' lore grows
   } else {
     ship.crew = crewOf(ship) + storm.men; // the survivors row back
   }
@@ -263,7 +270,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
   if (won) {
     l.shown = v.owner;
     l.estimate = v.men;
-    l.untilTick = world.tick + Math.round(p.decideSeconds * 30); // now it is yours: time to set the garrison
+    l.untilTick = world.tick + Math.round(p.ownWindowSeconds * 30); // now it is yours: time to set the garrison (and to look)
   } else endLanding(world, l, 'done');
   return true;
 }
@@ -297,6 +304,7 @@ export function moveCrew(world: World, ship: ShipState, ashore: number, p: Villa
   ship.crew = crewOf(ship) - n;
   learn(world, sideKey(world, ship), v, v.men);
   world.events.push({ type: 'villageCrew', shipId: ship.id, villageId: v.id, ashore: n, garrison: v.men });
+  l.untilTick = world.tick + Math.round(p.ownWindowSeconds * 30); // any action restarts the clock
   return true;
 }
 

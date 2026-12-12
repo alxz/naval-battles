@@ -43,3 +43,6 @@ over locals only after a capture, over pirates only after a battle.
 - Different villages (size, income, goods), provisions as real stores (water, rum, food) after M5.
 - Renegade flag picture (inverted) on the village screen.
 - MP-13 goals: "take village X", "hold 2 villages for 10 min".
+
+## Next: VIL-5 (developer, 12 Dec)
+- Storm picture: bigger, seen more from above (like the villages on the islands in the game); 2-4 attackers' boats in the water (by party size), half-turned 2.5D; defenders (and small barricades, small cannons) by the village; attackers land at the water's edge; shots, flashes, smoke at the start as in a boarding; at the end the winner's flag over the village. Animation runs in parallel with the decision clock.

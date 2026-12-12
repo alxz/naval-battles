@@ -72,6 +72,7 @@ export class VillageScreen {
   private result: { title: string; line: string; good: boolean; left: number } | null = null;
   private lastVillage = -1;
   private style: WaveStyle = 'rush'; // VIL-4: your style for the next wave
+  private note: { text: string; left: number } | null = null; // VIL-4b: what APPLY did, for a few seconds
   private waveText = ''; // the last wave's result line
   private waveGood = true;
 
@@ -120,6 +121,7 @@ export class VillageScreen {
     this.view = view;
     this.result = null;
     this.captured = null;
+    this.note = null;
     this.waveText = '';
     this.style = 'rush';
     if (this.lastVillage !== view.villageId) this.lastVillage = view.villageId;
@@ -142,6 +144,11 @@ export class VillageScreen {
     if (!('shipId' in e) || e.shipId !== myId) return;
     if (e.type === 'villageLanded') this.goldAboard = e.relation === 'own' ? e.gold : 0; // before the screen opens: kept for it
     if (!this.shown) return;
+    if (e.type === 'villageCrew') {
+      this.ashore = e.garrison; // the slider is back at NO CHANGE
+      this.note = { text: `${e.ashore > 0 ? e.ashore + ' MEN TO THE VILLAGE' : -e.ashore + ' MEN BACK TO THE SHIP'}: GARRISON ${e.garrison}`, left: 5 };
+      return;
+    }
     if (e.type === 'villageWave') {
       this.waveText = waveLine(e);
       this.waveGood = e.lostD >= e.lostA;
@@ -162,6 +169,7 @@ export class VillageScreen {
   /** Every frame: the newest numbers (null = the landing is over: close after a lost storm's card). */
   update(view: VillageView | null, seconds: number, lan: boolean): void {
     if (this.result) this.result.left -= seconds;
+    if (this.note && (this.note.left -= seconds) <= 0) this.note = null;
     if (!view) {
       if (this.shown && (!this.result || this.result.left <= 0)) this.close();
       else if (this.shown) this.draw(lan);
@@ -305,12 +313,12 @@ export class VillageScreen {
         y = this.row(1, cx, y, 'vil-ship', `ABOARD ${v.aboard}  (ROOM FOR ${v.takeRoom} MORE)`);
         y = this.row(2, cx, y, 'vil-coin', this.goldAboard > 0 ? `+${this.goldAboard} GOLD CAME ABOARD` : v.treasury > 0 ? `TREASURY ${v.treasury} GOLD` : 'TREASURY EMPTY NOW', this.goldAboard > 0 ? GOLD : PALE);
         y = this.row(3, cx, y, 'vil-coin', 'IT EARNS 20 GOLD A MINUTE, UP TO 600', '#c9bfa3');
-        y = this.row(4, cx, y, 'vil-man', 'ONE NEW MAN EVERY 3 MINUTES', '#c9bfa3');
+        y = this.row(4, cx, y, 'vil-man', this.note ? this.note.text : 'ONE NEW MAN EVERY 3 MINUTES', this.note ? '#9be89a' : '#c9bfa3');
       } else {
         const st = v.storm;
         y = this.row(0, cx, y, 'vil-man-red', `DEFENDERS ABOUT ${v.estimate} (${v.low}-${v.high})`);
         y = this.row(1, cx, y, null, st ? `WAVE ${st.wave} OF ${v.maxWaves} DONE` : v.shown === 'none' ? 'No flag: locals ... or pirates' : `Garrison of ${ownerWords(v.shown, false)}`);
-        y = this.row(2, cx, y, 'vil-man', st ? `ASHORE ${st.men} OF ${st.sent} SENT, ABOARD ${v.aboard}` : `ABOARD ${v.aboard}, CAN LAND ${v.canLand}`);
+        y = this.row(2, cx, y, 'vil-man', st ? `ASHORE ${st.men} OF ${st.sent}, VETERANS ${st.vets}` : `ABOARD ${v.aboard}, VETERANS ~${v.vets}`);
         if (st && this.waveText) y = this.row(3, cx, y, null, this.waveText, this.waveGood ? '#9be89a' : '#ff8a7a');
         else y = this.row(3, cx, y, 'vil-ship', `ITEMS ABOARD ${v.items}`);
       }

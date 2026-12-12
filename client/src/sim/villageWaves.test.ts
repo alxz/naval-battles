@@ -4,7 +4,7 @@ import { VILLAGES, stormChance } from './villages';
 import { defenderStyle, habitStyle, resolveStormWave, stormEnd } from './villageWaves';
 import type { Village } from './types';
 
-const base = { men: 40, items: 0, style: 'hold' as const, skill: 0, veteran: 0, aMorale: WAVE.moraleStart, defenders: 10, worth: 1, dStyle: 'hold' as const, dMorale: WAVE.moraleStart };
+const base = { men: 40, items: 0, style: 'hold' as const, skill: 0, vets: 0, aMorale: WAVE.moraleStart, defenders: 10, worth: 1, dStyle: 'hold' as const, dMorale: WAVE.moraleStart };
 const mid = (): number => 0.5;
 
 describe('VIL-4: a wave of the storm', () => {
@@ -44,6 +44,22 @@ describe('VIL-4: a wave of the storm', () => {
   });
   it('a big even-force storm is near the old single-roll chance: the winner of equal forces is the lucky style', () => {
     expect(stormChance(30, 0, 10, 1, VILLAGES)).toBeGreaterThan(0.5); // the force estimate the screen shows
+  });
+});
+
+describe('VIL-4b: veterans in the landing party', () => {
+  it('veterans add power and fall in step with the men', () => {
+    const plain = resolveStormWave({ ...base, men: 20, defenders: 20 }, mid, VILLAGES);
+    const vet = resolveStormWave({ ...base, men: 20, defenders: 20, vets: 10 }, mid, VILLAGES);
+    expect(vet.lostD).toBeGreaterThan(plain.lostD);
+    expect(vet.vetsLeft + vet.vetsLost).toBe(10);
+    expect(vet.vetsLost).toBeGreaterThan(0);
+    expect(vet.vetsLeft).toBeLessThanOrEqual(vet.menLeft);
+  });
+  it('no veterans, no veteran losses', () => {
+    const r = resolveStormWave({ ...base, men: 20, defenders: 20 }, mid, VILLAGES);
+    expect(r.vetsLost).toBe(0);
+    expect(r.vetsLeft).toBe(0);
   });
 });
 

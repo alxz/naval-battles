@@ -17,7 +17,7 @@ export interface StormWaveInput {
   items: number; // boarding items committed
   style: WaveStyle;
   skill: number; // the landing party's battle skill
-  veteran: number;
+  vets: number; // veterans among the men ashore: each counts as 1 + vetBonus men and falls like the others
   aMorale: number;
   defenders: number; // the garrison now
   worth: number; // what the defenders are worth (by who holds the village)
@@ -29,6 +29,8 @@ export interface StormWaveResult {
   lostA: number;
   lostD: number;
   menLeft: number; // attackers alive after the wave (whole)
+  vetsLeft: number;
+  vetsLost: number;
   defendersLeft: number; // garrison alive after the wave (whole)
   aMorale: number;
   dMorale: number;
@@ -44,9 +46,11 @@ export function resolveStormWave(w: StormWaveInput, roll: () => number, v: Villa
   const itemsA = 1 + v.itemBonus * w.items;
   const dK = w.worth * v.defenderBonus;
   let mA = w.men;
+  const vets = Math.min(w.vets, w.men);
   let mD = w.defenders;
   for (let i = 0; i < p.exchanges && mA > 0.0001 && mD > 0.0001; i++) {
-    const powA = linePower(mA, w.skill, w.aMorale, itemsA, sA, p, b, w.veteran) * rollA;
+    const vA = mA > 0 ? vets * (mA / Math.max(w.men, 1e-9)) : 0; // veterans are hit in step with the men
+    const powA = linePower(mA + vA * v.vetBonus, w.skill, w.aMorale, itemsA, sA, p, b, 0) * rollA;
     const powD = linePower(mD, v.defenderSkill, w.dMorale, 1, sD, p, b, 0) * rollD * dK;
     const dA = Math.min(mA, b.lossPerPower * powD);
     const dD = Math.min(mD, b.lossPerPower * powA);
@@ -57,12 +61,15 @@ export function resolveStormWave(w: StormWaveInput, roll: () => number, v: Villa
   const defendersLeft = Math.round(mD);
   const lostA = w.men - menLeft;
   const lostD = w.defenders - defendersLeft;
+  const vetsLeft = w.men > 0 ? Math.min(menLeft, Math.round((vets * menLeft) / w.men)) : 0;
   const shareA = w.men > 0 ? lostA / w.men : 0;
   const shareD = w.defenders > 0 ? lostD / w.defenders : 0;
   return {
     lostA,
     lostD,
     menLeft,
+    vetsLeft,
+    vetsLost: Math.round(vets) - vetsLeft,
     defendersLeft,
     aMorale: clamp(w.aMorale + p.moraleGain * (shareD - shareA), 0, 1),
     dMorale: clamp(w.dMorale + p.moraleGain * (shareA - shareD), 0, 1),

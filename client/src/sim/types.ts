@@ -109,7 +109,7 @@ export type SimEvent =
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
   | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
-  | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; end: 'next' | 'won' | 'lost' }
+  | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; vetsLost: number; vetsLeft: number; end: 'next' | 'won' | 'lost' }
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
@@ -577,6 +577,8 @@ export interface VillageParams {
   // --- VIL-4: the storm in waves, the boarding's rock-paper-scissors ---
   defenderSkill: number; // the garrison's battle skill (the boarding formula)
   habitShare: number; // a garrison fights in its village's habit style this share of the time
+  vetBonus: number; // VIL-4b: a veteran in the landing party counts as 1 + vetBonus men; veterans fall like the others
+  ownWindowSeconds: number; // VIL-4b: how long your own / just taken village window stays open (any action restarts it)
   counterShare: { locals: number; pirates: number; navy: number; held: number }; // ... else it answers your last style with the style that beats it this share of the rest
 }
 
@@ -615,6 +617,8 @@ export interface Storm {
   items: number; // boarding items committed so far (they count in every wave)
   lostA: number; // attackers lost so far
   lostD: number; // defenders lost so far
+  vets: number; // veterans among the men ashore (VIL-4b)
+  vetsLost: number;
   defStart: number; // the garrison when the storm began
   estimate: number; // the defenders left as the landing party guesses them
   aMorale: number;

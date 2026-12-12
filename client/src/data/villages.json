@@ -45,6 +45,8 @@
   "botKeepOn": 0.9,
   "defenderSkill": 0.3,
   "habitShare": 0.45,
+  "vetBonus": 0.5,
+  "ownWindowSeconds": 60,
   "counterShare": {
     "locals": 0.15,
     "pirates": 0.35,

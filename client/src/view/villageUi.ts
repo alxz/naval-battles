@@ -64,7 +64,8 @@ export interface VillageView {
   fee: number; // the fee to call the men back (0 at your village)
   treasury: number; // your village: gold gathered now
   secondsLeft: number;
-  storm: { wave: number; men: number; sent: number; items: number; lostA: number; lostD: number; lastA?: WaveStyle; lastD?: WaveStyle } | null; // VIL-4: the storm so far (null: not begun)
+  vets: number; // veterans aboard (the crew's veterancy share of the men)
+  storm: { wave: number; men: number; sent: number; vets: number; vetsLost: number; items: number; lostA: number; lostD: number; lastA?: WaveStyle; lastD?: WaveStyle } | null; // VIL-4: the storm so far (null: not begun)
   maxWaves: number;
 }
 
@@ -97,7 +98,8 @@ export function villageView(world: World, myId: number): VillageView | null {
     fee: own ? 0 : Math.min(VILLAGES.withdrawFee, me.gold ?? VILLAGES.withdrawFee),
     treasury: Math.floor(v.treasury),
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
-    storm: l.storm ? { wave: l.storm.wave, men: l.storm.men, sent: l.storm.sent, items: l.storm.items, lostA: l.storm.lostA, lostD: l.storm.lostD, lastA: l.storm.lastA, lastD: l.storm.lastD } : null,
+    vets: Math.round(wholeCrew(me) * Math.max(0, Math.min(1, me.veterancy ?? 0))),
+    storm: l.storm ? { wave: l.storm.wave, men: l.storm.men, sent: l.storm.sent, vets: l.storm.vets, vetsLost: l.storm.vetsLost, items: l.storm.items, lostA: l.storm.lostA, lostD: l.storm.lostD, lastA: l.storm.lastA, lastD: l.storm.lastD } : null,
     maxWaves: WAVE.maxWaves,
   };
 }
@@ -192,9 +194,9 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
 }
 
 /** VIL-4: one line about a wave for the screen: "RUSH v HOLD: LOST 4, KILLED 3 (STYLE WON)" (yours first). */
-export function waveLine(e: { aStyle: WaveStyle; dStyle: WaveStyle; lostA: number; lostD: number }): string {
+export function waveLine(e: { aStyle: WaveStyle; dStyle: WaveStyle; lostA: number; lostD: number; vetsLost?: number }): string {
   const verdict = styleBeats(e.aStyle, e.dStyle) ? ' +' : styleBeats(e.dStyle, e.aStyle) ? ' -' : '';
-  return `${e.aStyle.toUpperCase()} v ${e.dStyle.toUpperCase()}${verdict}: LOST ${e.lostA}, KILLED ${e.lostD}`;
+  return `${e.aStyle.toUpperCase()} v ${e.dStyle.toUpperCase()}${verdict}: LOST ${e.lostA}${e.vetsLost ? ` (${e.vetsLost} VET)` : ''}, KILLED ${e.lostD}`;
 }
 
 /** Who won the styles in a wave, in words (the rock-paper-scissors: rush > volley > hold > rush). */
