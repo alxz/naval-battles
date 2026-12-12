@@ -5,6 +5,7 @@ import type { Rect } from '../view/boardingLayout';
 import { guessedChance, ownerWords, waveLine } from '../view/villageUi';
 import type { VillageView } from '../view/villageUi';
 import { paint, textStyle } from './text';
+import { BATTLE_H, BATTLE_W, STAFF, VillageBattle } from './VillageBattle';
 import type { TextKind } from './text';
 
 /**
@@ -38,14 +39,17 @@ const GOLD = '#ffe066';
 const PALE = '#e8f2fa';
 const RESULT_SECONDS = 4; // a lost storm's card (a won one stays as a banner)
 const ROW = 13; // height of an icon row
-const PIC_W = 120;
-const PIC_H = 72;
+const PIC_W = BATTLE_W;
+const PIC_H = BATTLE_H;
 
 export class VillageScreen {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly top: Phaser.GameObjects.Graphics; // the result card, over the texts of the panel
   private readonly pic: Phaser.GameObjects.Image;
   private readonly flag: Phaser.GameObjects.Image;
+  private readonly battle: VillageBattle; // VIL-5: boats, men, barricades, guns, smoke over the picture
+  private defLeft: number | null = null; // the defenders left after the last wave (the picture's figures)
+  private lastSeconds = 0;
   private readonly title: Phaser.GameObjects.Text;
   private readonly lines: Phaser.GameObjects.Text[] = [];
   private readonly sliderTexts: Phaser.GameObjects.Text[] = [];
@@ -87,6 +91,7 @@ export class VillageScreen {
     makeVillagePictures(scene);
     makeVillageIcons(scene);
     this.pic = scene.add.image(0, 0, 'village-pic-none').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 0.1).setVisible(false);
+    this.battle = new VillageBattle(scene, DEPTH);
     this.flag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 1).setScrollFactor(0).setDepth(DEPTH + 0.2).setVisible(false);
     const text = (kind: TextKind, colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(DEPTH + 0.3).setVisible(false);
     this.title = text('main', GOLD);
@@ -128,9 +133,12 @@ export class VillageScreen {
     this.men = Math.min(view.canLand, Math.max(1, Math.ceil(view.high * 1.6)));
     this.items = Math.min(view.items, view.maxItems);
     this.ashore = view.garrison;
+    this.defLeft = null;
+    this.battle.reset(view.own, this.men, view.estimate);
   }
 
   close(): void {
+    this.battle.setVisible(false);
     this.shown = false;
     this.view = null;
     this.dragging = null;
@@ -150,11 +158,14 @@ export class VillageScreen {
       return;
     }
     if (e.type === 'villageWave') {
+      this.defLeft = e.defendersLeft;
+      this.battle.wave(e, e.wave === 1);
       this.waveText = waveLine(e);
       this.waveGood = e.lostD >= e.lostA;
       return;
     }
     if (e.type === 'villageStormed') {
+      this.battle.ended(e.won);
       if (e.won) {
         this.captured = { lost: e.lostAttackers, men: e.men, gold: e.gold };
         this.goldAboard = e.gold;
@@ -168,6 +179,7 @@ export class VillageScreen {
 
   /** Every frame: the newest numbers (null = the landing is over: close after a lost storm's card). */
   update(view: VillageView | null, seconds: number, lan: boolean): void {
+    this.lastSeconds = seconds;
     if (this.result) this.result.left -= seconds;
     if (this.note && (this.note.left -= seconds) <= 0) this.note = null;
     if (!view) {
@@ -248,6 +260,7 @@ export class VillageScreen {
   private hideAll(): void {
     this.g.clear().setVisible(false);
     this.top.clear().setVisible(false);
+    this.battle.setVisible(false);
     for (const o of [this.pic, this.flag, this.title, this.resultTitle, this.resultLine, this.bannerTitle, this.bannerLine, this.bannerFlag, ...this.icons, ...this.lines, ...this.sliderTexts, ...this.buttonTexts]) o.setVisible(false);
   }
 
@@ -275,13 +288,18 @@ export class VillageScreen {
     // Header.
     const clock = lan ? `   ${v.secondsLeft} S` : '';
     paint(this.title, `${v.name}  -  ${ownerWords(v.shown, v.own)}${clock}`).setPosition(p.x + 8, p.y + 6).setVisible(true);
-    // The picture: 2.5D village, its flag on the staff when one flies.
+    // The picture: the village seen from above, alive (VIL-5): boats, men, barricades, guns, smoke; the flag on the staff.
     const scale = p.w >= 380 && p.h >= 200 ? 1.5 : 1;
     const picKey = v.own || v.shown !== 'none' ? 'village-pic-fort' : 'village-pic-none';
     this.pic.setTexture(picKey).setScale(scale).setPosition(p.x + 8, p.y + 20).setVisible(true);
     g.lineStyle(1, EDGE, 0.8).strokeRect(p.x + 7, p.y + 19, PIC_W * scale + 2, PIC_H * scale + 2);
+    this.battle.place(p.x + 8, p.y + 20, scale);
+    this.battle.setVisible(true);
+    const partyMen = v.storm ? v.storm.men : v.own ? 0 : this.men;
+    this.battle.sync(this.lastSeconds, partyMen, v.own ? v.garrison : (this.defLeft ?? v.estimate), v.own);
     const tex = v.flag ? `flag-${v.flag}` : null;
-    if (tex && this.scene.textures.exists(tex)) this.flag.setTexture(tex).setScale(1).setPosition(Math.round(p.x + 8 + 87 * scale), Math.round(p.y + 20 + 10 * scale) + 8).setVisible(true);
+    const lift = this.battle.flagLift;
+    if (tex && this.scene.textures.exists(tex)) this.flag.setTexture(tex).setScale(1).setPosition(Math.round(p.x + 8 + STAFF.x * scale), Math.round(p.y + 20 + (STAFF.topY + 8 + (1 - lift) * (STAFF.bottomY - STAFF.topY - 8)) * scale)).setVisible(true);
     else this.flag.setVisible(false);
     // Under the picture (your village): what the village does for you from now on.
     const cx = Math.round(p.x + 16 + PIC_W * scale);
@@ -290,6 +308,7 @@ export class VillageScreen {
     this.icons.forEach((im) => im.setVisible(false));
     this.lines.forEach((t) => t.setVisible(false));
     this.sliderTexts.forEach((t) => t.setVisible(false));
+    this.buttonTexts.forEach((t) => t.setVisible(false)); // (the style buttons of a storm must not stay on your own village's window)
     this.bannerTitle.setVisible(false);
     this.bannerLine.setVisible(false);
     this.bannerFlag.setVisible(false);
@@ -420,63 +439,73 @@ export function makeVillageIcons(scene: Phaser.Scene): void {
 }
 
 /**
- * The two village pictures, 2.5D pixel art drawn by code once (120 x 72): a sandy shore, palms, huts with thatch roofs seen
- * from the front and the side; 'fort' adds a little log blockhouse with a flag staff (the flag is a separate image on it).
+ * The two village pictures (VIL-5: 132 x 90, seen more from above), pixel art drawn by code once: grass, a sandy shore, palms, huts with thatch roofs; 'fort' adds a little log blockhouse with a flag staff (the flag is a separate image on it).
  */
 export function makeVillagePictures(scene: Phaser.Scene): void {
+  const V = (x: number, y: number): Phaser.Math.Vector2 => new Phaser.Math.Vector2(x, y);
   for (const kind of ['none', 'fort'] as const) {
     const key = `village-pic-${kind}`;
     if (scene.textures.exists(key)) continue;
     const g = scene.add.graphics();
-    // Sky and sea.
-    const sky = [0x8fc8ea, 0x9fd2ee, 0xb3dcf2, 0xc8e6f5];
-    sky.forEach((c, i) => g.fillStyle(c, 1).fillRect(0, i * 7, PIC_W, 7));
-    g.fillStyle(0x7eaa5a, 1).fillRect(0, 26, PIC_W, 4); // far hills
-    g.fillStyle(0x5f8f46, 1).fillTriangle(0, 30, 30, 18, 60, 30).fillTriangle(50, 30, 85, 20, 120, 30);
-    g.fillStyle(0x6aa24c, 1).fillRect(0, 30, PIC_W, 14); // grass
-    g.fillStyle(0xe8d49a, 1).fillRect(0, 44, PIC_W, 10); // sand
-    g.fillStyle(0xd8c084, 1).fillRect(0, 52, PIC_W, 2);
-    g.fillStyle(0x2f7fb5, 1).fillRect(0, 54, PIC_W, 18); // sea
+    // Sky, far hills, grass (seen more from above, so the land takes most of the picture), sand, shallows, sea.
+    [0x8fc8ea, 0xa9d8f0].forEach((c, i) => g.fillStyle(c, 1).fillRect(0, i * 5, PIC_W, 5));
+    g.fillStyle(0x7eaa5a, 1).fillRect(0, 8, PIC_W, 4);
+    g.fillStyle(0x5f8f46, 1).fillTriangle(0, 12, 26, 4, 56, 12).fillTriangle(46, 12, 82, 5, 124, 12);
+    g.fillStyle(0x6aa24c, 1).fillRect(0, 12, PIC_W, 38);
+    g.fillStyle(0x5f9644, 1);
+    for (let i = 0; i < 26; i++) g.fillRect((i * 29 + 7) % PIC_W, 14 + ((i * 13) % 34), 3, 1); // grass tufts
+    g.fillStyle(0xe8d49a, 1).fillRect(0, 50, PIC_W, 12); // sand
+    g.fillStyle(0xd8c084, 1).fillRect(0, 58, PIC_W, 4); // wet sand
+    g.fillStyle(0x66b4d6, 1).fillRect(0, 62, PIC_W, 5); // shallows
+    g.fillStyle(0x2f7fb5, 1).fillRect(0, 67, PIC_W, 23); // sea
     g.fillStyle(0x4a98c9, 1);
-    for (let i = 0; i < 9; i++) g.fillRect((i * 17 + 5) % PIC_W, 58 + (i % 3) * 4, 6, 1);
-    // The pier.
-    g.fillStyle(0x7a5532, 1).fillRect(52, 50, 6, 20);
+    for (let i = 0; i < 14; i++) g.fillRect((i * 19 + 5) % PIC_W, 70 + (i % 4) * 5, 6, 1);
+    g.fillStyle(0xf2fbff, 0.7);
+    for (let x = 0; x < PIC_W; x += 9) g.fillRect(x + ((x / 9) % 2) * 4, 62, 4, 1); // surf line
+    // A path from the village to the shore.
+    g.fillStyle(0xc9b078, 1).fillRect(60, 30, 6, 22);
+    // The pier (left): planks into the sea.
+    g.fillStyle(0x7a5532, 1).fillRect(6, 56, 6, 26);
     g.fillStyle(0x5a3c22, 1);
-    for (let y = 52; y < 70; y += 3) g.fillRect(52, y, 6, 1);
-    // Huts: a front wall, a darker side wall (2.5D), a thatch roof.
+    for (let y = 58; y < 82; y += 3) g.fillRect(6, y, 6, 1);
+    // Huts seen from above: a lit roof top (a parallelogram), a front wall, a dark side.
     const hut = (x: number, y: number, w: number, h: number): void => {
-      g.fillStyle(0xc89a62, 1).fillRect(x, y, w, h); // front
-      g.fillStyle(0x9a7246, 1).fillPoints([new Phaser.Math.Vector2(x + w, y), new Phaser.Math.Vector2(x + w + 4, y - 3), new Phaser.Math.Vector2(x + w + 4, y + h - 3), new Phaser.Math.Vector2(x + w, y + h)], true); // side
-      g.fillStyle(0xb8963c, 1).fillTriangle(x - 2, y, x + w / 2, y - 7, x + w + 2, y); // roof front
-      g.fillStyle(0x8f7230, 1).fillPoints([new Phaser.Math.Vector2(x + w / 2, y - 7), new Phaser.Math.Vector2(x + w / 2 + 4, y - 10), new Phaser.Math.Vector2(x + w + 6, y - 3), new Phaser.Math.Vector2(x + w + 2, y)], true); // roof side
-      g.fillStyle(0x3b2a18, 1).fillRect(x + Math.floor(w / 2) - 1, y + h - 5, 3, 5); // door
+      g.fillStyle(0xc89a62, 1).fillRect(x, y + 4, w, h); // front wall
+      g.fillStyle(0x3b2a18, 1).fillRect(x + Math.floor(w / 2) - 1, y + 4 + h - 4, 3, 4); // door
+      g.fillStyle(0x8f7230, 1);
+      g.fillPoints([V(x - 2, y + 4), V(x + 2, y - 1), V(x + w + 4, y - 1), V(x + w + 2, y + 4)], true); // roof back slope (lit)
+      g.fillStyle(0xb8963c, 1).fillRect(x - 2, y + 4, w + 4, 3); // roof front edge
+      g.fillStyle(0xcfae52, 1).fillRect(x + 2, y, w, 1); // thatch highlight
     };
-    hut(14, 38, 12, 8);
-    hut(32, 34, 10, 7);
-    hut(66, 38, 12, 8);
-    hut(96, 35, 10, 7);
-    // Palms.
+    hut(12, 18, 12, 8);
+    hut(30, 26, 10, 7);
+    hut(42, 16, 12, 8);
+    hut(70, 28, 12, 8);
+    hut(108, 20, 12, 8);
+    hut(112, 33, 10, 7);
     const palm = (x: number, y: number): void => {
       g.fillStyle(0x7a5a32, 1);
-      for (let i = 0; i < 12; i++) g.fillRect(x + Math.round(i / 5), y - i, 2, 1);
+      for (let i = 0; i < 9; i++) g.fillRect(x + Math.round(i / 5), y - i, 2, 1);
       g.fillStyle(0x2f7a3a, 1);
-      g.fillTriangle(x + 2, y - 12, x - 8, y - 9, x - 2, y - 13);
-      g.fillTriangle(x + 2, y - 12, x + 12, y - 9, x + 6, y - 14);
-      g.fillTriangle(x + 2, y - 12, x - 4, y - 17, x + 4, y - 15);
-      g.fillTriangle(x + 2, y - 12, x + 9, y - 17, x + 2, y - 15);
+      g.fillTriangle(x + 2, y - 9, x - 7, y - 7, x - 1, y - 11);
+      g.fillTriangle(x + 2, y - 9, x + 11, y - 7, x + 5, y - 12);
+      g.fillTriangle(x + 2, y - 9, x - 3, y - 14, x + 4, y - 12);
+      g.fillTriangle(x + 2, y - 9, x + 8, y - 14, x + 1, y - 12);
     };
-    palm(8, 47);
-    palm(48, 46);
-    palm(88, 47);
-    palm(114, 46);
+    palm(6, 30);
+    palm(56, 36);
+    palm(100, 40);
+    palm(126, 30);
     if (kind === 'fort') {
-      // A log blockhouse on the rise and the flag staff (x 86, top at y 22).
-      g.fillStyle(0x6b4a2a, 1).fillRect(76, 26, 18, 10);
-      g.fillStyle(0x4f361e, 1).fillPoints([new Phaser.Math.Vector2(94, 26), new Phaser.Math.Vector2(98, 23), new Phaser.Math.Vector2(98, 33), new Phaser.Math.Vector2(94, 36)], true);
+      // A log blockhouse with a lit roof top and the flag staff (x 99, from y 31 up to y 11).
+      g.fillStyle(0x6b4a2a, 1).fillRect(82, 22, 18, 9);
       g.fillStyle(0x8a6238, 1);
-      for (let x = 76; x < 94; x += 3) g.fillRect(x, 26, 1, 10);
-      g.fillStyle(0x3b2a18, 1).fillRect(80, 29, 2, 2).fillRect(88, 29, 2, 2);
-      g.fillStyle(0xdddddd, 1).fillRect(86, 10, 1, 16);
+      for (let x = 82; x < 100; x += 3) g.fillRect(x, 22, 1, 9);
+      g.fillStyle(0x4f361e, 1).fillRect(82, 29, 18, 2);
+      g.fillStyle(0x93673c, 1);
+      g.fillPoints([V(80, 22), V(85, 17), V(102, 17), V(100, 22)], true); // roof top
+      g.fillStyle(0x3b2a18, 1).fillRect(86, 25, 2, 2).fillRect(93, 25, 2, 2).fillRect(89, 27, 4, 4);
+      g.fillStyle(0xdddddd, 1).fillRect(STAFF.x, STAFF.topY, 1, STAFF.bottomY - STAFF.topY);
     }
     g.generateTexture(key, PIC_W, PIC_H);
     g.destroy();
