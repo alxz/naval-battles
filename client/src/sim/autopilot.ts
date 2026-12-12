@@ -2,7 +2,7 @@
 // another, with the rudder; the sails he sets once (full), and leaves them to you as soon as you touch them. When a leg lies in the no-go zone, at any moment
 // (the wind shifts), it beats toward the point in tacks like a bot (steerWithTacks). It acts through commands (setRudder with auto: true), like a bot.
 // M4g (D106): he goes round the land he knows (sim/helm.ts), turns to the other tack before a shore, and gives the helm
-// back when an enemy warship comes or he finds no way.
+// back when he finds no way or runs aground (F13: an enemy warship in sight only slows him).
 import { BOTS, AUTOPILOT, ISLANDS, SHIP_CLASSES } from './data';
 import { helmStep } from './helm';
 import { lineIsOpen } from './path';
@@ -48,7 +48,6 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true }); // the last point: it holds its course
       continue;
     }
-    if (!route.handSails && Math.abs(ship.sailLevel - p.sails) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: p.sails, auto: true }); // M4b 5b-2: the helmsman sets sail too, until you do
     route.tackSeconds += thinkSeconds;
     // M4g: the helmsman's way round the land he knows; or he gives the helm back (an enemy, no way).
     const h = helmStep(world, route, ship, next, islands, thinkSeconds, p.helm);
@@ -57,6 +56,9 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       if (!route.handSails && ship.sailLevel > p.helm.abortSails) commands.push({ type: 'setSails', shipId: ship.id, value: p.helm.abortSails, auto: true });
       continue; // the route is dropped
     }
+    // M4b 5b-2: the helmsman sets sail too, until you do. F13: with an enemy warship in sight he keeps the route but sails slower.
+    const wantSails = route.nearEnemy ? p.sails * p.helm.enemySailsFactor : p.sails;
+    if (!route.handSails && Math.abs(ship.sailLevel - wantSails) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: wantSails, auto: true });
     if ('arrived' in h) {
       route.points.shift(); // as close to your point as the water goes
       delete route.legs;

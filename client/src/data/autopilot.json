@@ -9,6 +9,7 @@
     "lookaheadSeconds": 15,
     "lookaheadMinM": 120,
     "enemyM": 700,
+    "enemySailsFactor": 0.75,
     "abortSails": 0.25,
     "skipM": 20,
     "legArriveM": 40,

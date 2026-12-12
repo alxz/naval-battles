@@ -140,12 +140,26 @@ describe('enemies (M4g)', () => {
     s.ships[1]!.struck = { seconds: 0 } as never;
     expect(enemyNear(s, s.ships[0]!)).toBe(false);
   });
-  it('the helm comes back when an enemy comes close; one that was near when the route was set does not count', () => {
+  it('an enemy coming close does not switch the autopilot off: one note, the route stays, the sails go to enemySailsFactor (F13)', () => {
+    const w = withEnemy(2000);
+    const r = route(w, [{ x: -1500, y: 0 }]);
+    w.routes = [r];
+    w.ships[0]!.sailLevel = 1;
+    expect(thinkAutopilot(w, AUTOPILOT, BOTS, []).some((c) => c.type === 'setSails')).toBe(false);
+    w.ships[1]!.x = 500;
+    w.events = [];
+    const cmds = thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    expect(w.events.filter((e) => e.type === 'helm' && e.what === 'enemy')).toHaveLength(1);
+    expect(w.routes).toHaveLength(1);
+    const sails = cmds.find((c) => c.type === 'setSails');
+    expect(sails && sails.type === 'setSails' ? sails.value : -1).toBeCloseTo(AUTOPILOT.sails * AUTOPILOT.helm.enemySailsFactor, 5);
+  });
+  it('the helm comes back for no way / aground only; an enemy gives a target as before', () => {
     const w = withEnemy(2000);
     const r = route(w, [{ x: -1500, y: 0 }]);
     expect('target' in helmStep(w, r, w.ships[0]!, r.points[0]!, [], 0.1)).toBe(true);
     w.ships[1]!.x = 500;
-    expect(helmStep(w, r, w.ships[0]!, r.points[0]!, [], 0.1)).toEqual({ abort: 'enemy' });
+    expect('target' in helmStep(w, r, w.ships[0]!, r.points[0]!, [], 0.1)).toBe(true);
     const w2 = withEnemy(500);
     const r2 = route(w2, [{ x: -1500, y: 0 }]);
     expect('target' in helmStep(w2, r2, w2.ships[0]!, r2.points[0]!, [], 0.1)).toBe(true);

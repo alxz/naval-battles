@@ -919,7 +919,7 @@ export interface AutoRoute {
   narrow?: boolean; // the plan needed the narrow room (no way with shoreRoomM): its checks use the narrow grid
   groundings?: number; // times aground on this route
   wasAground?: boolean; // aground at the last think
-  nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the helm is given back when one comes)
+  nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the ship then sails slower, F13)
 }
 
 /** M4g (D106): the helmsman's numbers (data/autopilot.json "helm"). */
@@ -931,7 +931,8 @@ export interface HelmParams {
   lookaheadLengths: number; // ... and at least this many ship lengths (a big ship turns wide)
   flipHoldSeconds: number; // after going about for a shore, no new turn for this long (a big ship needs it to come round)
   groundingsToGiveUp: number; // aground this many times on one route: the helm is yours
-  enemyM: number; // an enemy warship this close gives the helm back to you
+  enemyM: number; // an enemy warship this close slows the ship (the autopilot stays on, F13)
+  enemySailsFactor: number; // F13: with an enemy in sight the helmsman sets this share of his sail level (0.75 = 25% slower)
   abortSails: number; // the sail level when he gives the helm back (unless you set the sails yourself)
   skipM: number; // the first metres of a leg not checked (the ship may lie close to a shore)
   legArriveM: number; // a turning point counts as reached this close

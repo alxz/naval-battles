@@ -226,21 +226,19 @@ function legsOpen(g: WaterGrid, ship: Point, legs: readonly Point[], skipM: numb
   return true;
 }
 
-export type HelmStep = { target: Point; grid: WaterGrid } | { abort: 'enemy' | 'noWay' | 'aground' } | { arrived: true };
+export type HelmStep = { target: Point; grid: WaterGrid } | { abort: 'noWay' | 'aground' } | { arrived: true };
 
 /**
  * One think of the helmsman for `route` (its next point is `next`): look round, plan when needed, and say where to steer
  * now (the next turning point), or give the helm back. Changes the route's plan and pushes `helm` events.
  */
 export function helmStep(world: World, route: AutoRoute, ship: ShipState, next: Point, islands: readonly Island[], dt: number, p: HelmParams = AUTOPILOT.helm): HelmStep {
-  // An enemy warship comes close: the helm is yours (one that was already near when the route was set does not count).
+  // An enemy warship comes close: the autopilot stays on, the ship only sails slower (enemySailsFactor, see thinkAutopilot);
+  // one note when it first comes into view (one already near when the route was set gives none).
   const near = enemyNear(world, ship, p);
   const wasNear = route.nearEnemy;
   route.nearEnemy = near;
-  if (near && wasNear === false) {
-    world.events.push({ type: 'helm', shipId: ship.id, what: 'enemy' });
-    return { abort: 'enemy' };
-  }
+  if (near && wasNear === false) world.events.push({ type: 'helm', shipId: ship.id, what: 'enemy' });
   // Aground again and again (a shore he could not see in time, a channel too tight for this hull): the helm is yours.
   if (ship.aground && route.wasAground === false) route.groundings = (route.groundings ?? 0) + 1; // (aground when the route was set: not counted)
   route.wasAground = ship.aground;
