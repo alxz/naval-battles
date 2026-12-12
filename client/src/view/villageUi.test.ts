@@ -3,7 +3,7 @@ import { addCaptain } from '../sim/captains';
 import { landAt, stormVillage, VILLAGES } from '../sim/villages';
 import { createWorld } from '../sim/world';
 import type { World } from '../sim/types';
-import { chartVillages, guessedChance, hintVillageId, villageHint, villageToast, villageView } from './villageUi';
+import { chartVillages, guessedChance, hintVillageId, villageHint, villageToast, villageView, styleVerdict, waveLine } from './villageUi';
 
 function atVillage(owner: string, men: number, flagUp: boolean): World {
   const w = createWorld(9, 1);
@@ -85,5 +85,14 @@ describe('VIL-2: village screen numbers', () => {
     expect(c.own).toBe(true);
     expect(c.men).toBe(v.garrison);
     expect(chartVillages(w, me).some((x) => x.id === 2 && w.villages![1]!.owner !== 'spain')).toBe(false); // never seen and not ours: not on the chart
+  });
+});
+
+describe('VIL-4: wave lines', () => {
+  it('shows the styles (yours first), the losses and who won the styles', () => {
+    expect(waveLine({ aStyle: 'rush', dStyle: 'volley', lostA: 4, lostD: 9 })).toBe('RUSH v VOLLEY +: LOST 4, KILLED 9');
+    expect(waveLine({ aStyle: 'rush', dStyle: 'hold', lostA: 7, lostD: 2 })).toBe('RUSH v HOLD -: LOST 7, KILLED 2');
+    expect(waveLine({ aStyle: 'hold', dStyle: 'hold', lostA: 1, lostD: 1 })).toBe('HOLD v HOLD: LOST 1, KILLED 1');
+    expect(styleVerdict('rush', 'volley')).toBe('YOUR STYLE WON');
   });
 });

@@ -184,7 +184,7 @@ export function applyCommand(world: World, command: Command): void {
       landAt(world, ship, command.villageId);
       break;
     case 'villageAssault':
-      stormVillage(world, ship, command.men, command.items);
+      stormVillage(world, ship, command.men, command.items, command.style);
       break;
     case 'villageWithdraw':
       withdrawFrom(world, ship);

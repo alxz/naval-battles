@@ -3,8 +3,9 @@
 
 import { boardStock } from '../sim/boarding';
 import { wholeCrew } from '../sim/condition';
-import { crewCap } from '../sim/data';
-import type { ShipState, SimEvent, World } from '../sim/types';
+import { styleBeats } from '../sim/boarding2';
+import { WAVE, crewCap } from '../sim/data';
+import type { ShipState, SimEvent, WaveStyle, World } from '../sim/types';
 import { VILLAGES, defenderWorth, landProblem, landingOf, menToLand, sideKey, stormChance, villageNear } from '../sim/villages';
 import type { BoardHint } from './boardingUi';
 
@@ -63,6 +64,8 @@ export interface VillageView {
   fee: number; // the fee to call the men back (0 at your village)
   treasury: number; // your village: gold gathered now
   secondsLeft: number;
+  storm: { wave: number; men: number; sent: number; items: number; lostA: number; lostD: number; lastA?: WaveStyle; lastD?: WaveStyle } | null; // VIL-4: the storm so far (null: not begun)
+  maxWaves: number;
 }
 
 export function villageView(world: World, myId: number): VillageView | null {
@@ -94,6 +97,8 @@ export function villageView(world: World, myId: number): VillageView | null {
     fee: own ? 0 : Math.min(VILLAGES.withdrawFee, me.gold ?? VILLAGES.withdrawFee),
     treasury: Math.floor(v.treasury),
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
+    storm: l.storm ? { wave: l.storm.wave, men: l.storm.men, sent: l.storm.sent, items: l.storm.items, lostA: l.storm.lostA, lostD: l.storm.lostD, lastA: l.storm.lastA, lastD: l.storm.lastD } : null,
+    maxWaves: WAVE.maxWaves,
   };
 }
 
@@ -102,6 +107,11 @@ export function villageView(world: World, myId: number): VillageView | null {
  * (no flag: as locals, so a hidden pirate village fools you), so it is only as good as your look at them.
  */
 export function guessedChance(view: VillageView, men: number, items: number): number {
+  // Waves (VIL-4): the men already ashore fight on, so they count with the ones you add; the items too (at most maxItems in all).
+  if (view.storm) {
+    men += view.storm.men;
+    items = Math.min(view.maxItems, items + view.storm.items);
+  }
   const worth = view.shown === 'none' ? VILLAGES.strength.locals : view.shown === 'pirates' ? VILLAGES.strength.pirates : VILLAGES.strength.navy;
   return stormChance(men, items, view.estimate, worth);
 }
@@ -148,6 +158,11 @@ export function chartVillages(world: World, me: ShipState | undefined): ChartVil
 /** A message for your own village events (title, line, good), or null. */
 export function villageToast(world: World, e: SimEvent, myId: number): { title: string; line: string; good: boolean } | null {
   const name = (id: number): string => world.villages?.find((v) => v.id === id)?.name ?? 'the village';
+  if (e.type === 'villageWave' && e.shipId !== myId) {
+    const me = world.ships.find((s) => s.id === myId);
+    const v = world.villages?.find((x) => x.id === e.villageId);
+    if (me && v && v.owner === sideKey(world, me) && e.end === 'next') return { title: `${name(e.villageId).toUpperCase()} FIGHTING`, line: `Wave ${e.wave}: ${e.defendersLeft} defenders left`, good: false };
+  }
   if (e.type === 'villageStormed' && e.shipId === myId) {
     return e.won
       ? { title: `${name(e.villageId).toUpperCase()} TAKEN`, line: `Lost ${e.lostAttackers} of ${e.men} men; ${e.men - e.lostAttackers} hold it${e.gold > 0 ? `; plunder ${e.gold} gold` : ''}`, good: true }
@@ -174,4 +189,15 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
     if (me && e.ownerBefore === sideKey(world, me)) return { title: `${name(e.villageId).toUpperCase()} HELD`, line: `Your garrison threw back ${e.men} men`, good: true };
   }
   return null;
+}
+
+/** VIL-4: one line about a wave for the screen: "RUSH v HOLD: LOST 4, KILLED 3 (STYLE WON)" (yours first). */
+export function waveLine(e: { aStyle: WaveStyle; dStyle: WaveStyle; lostA: number; lostD: number }): string {
+  const verdict = styleBeats(e.aStyle, e.dStyle) ? ' +' : styleBeats(e.dStyle, e.aStyle) ? ' -' : '';
+  return `${e.aStyle.toUpperCase()} v ${e.dStyle.toUpperCase()}${verdict}: LOST ${e.lostA}, KILLED ${e.lostD}`;
+}
+
+/** Who won the styles in a wave, in words (the rock-paper-scissors: rush > volley > hold > rush). */
+export function styleVerdict(a: WaveStyle, d: WaveStyle): string {
+  return a === d ? 'SAME STYLE' : styleBeats(a, d) ? 'YOUR STYLE WON' : 'THEIR STYLE WON';
 }

@@ -70,12 +70,34 @@ describe('VIL-3: bots raid villages', () => {
     const sent = (decide[0] as { men: number }).men;
     expect(sent).toBeLessThan(menToLand(bot)); // only as many as the wish takes: 4 locals need a handful of men
     expect(sent).toBeGreaterThan(0);
-    expect(b.villageId).toBeUndefined();
+    expect(b.stormed).toBe(true); // VIL-4: the raid goes on until the landing ends
     for (const c of decide) applyCommand(w, c);
     expect(w.villages![0]!.owner).toBe('spain'); // 45+ men against 4 locals: the odds are very good
     expect(w.villages![0]!.flagUp).toBe(true);
+    expect(raidStep(w, b, bot)).toEqual([{ type: 'villageLeave', shipId: 2 }]); // taken: it leaves, the raid is over
+    expect(b.villageId).toBeUndefined();
+    expect(b.stormed).toBeUndefined();
   });
 
+  it('VIL-4: after a wave that did not end the storm the bot goes on in the style that beats the last one, or withdraws when too weak', () => {
+    const w = raidWorld('france', 50);
+    const bot = w.ships[1]!;
+    const b = w.bots[0]!;
+    for (const c of raidStep(w, b, bot)!) applyCommand(w, c);
+    w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
+    const first = raidStep(w, b, bot)!;
+    expect(first[0]!.type).toBe('villageAssault');
+    for (const c of first) applyCommand(w, c);
+    const l = landingOf(w, 2);
+    if (!l?.storm) return; // this seed ended the storm in one wave (covered above)
+    w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
+    const next = raidStep(w, b, bot)!;
+    if (l.storm.men >= l.estimate * VILLAGES.botKeepOn) {
+      expect(next[0]!.type).toBe('villageAssault');
+      expect(next[0]).toMatchObject({ style: { rush: 'hold', volley: 'rush', hold: 'volley' }[l.storm.lastD!] });
+    } else expect(next[0]!.type).toBe('villageWithdraw');
+    expect(b.villageId === undefined).toBe(next[0]!.type === 'villageWithdraw');
+  });
   it('with poor odds by its own guess the bot calls the boats back instead', () => {
     const w = raidWorld('spain', 5);
     w.villages![0]!.owner = 'france';

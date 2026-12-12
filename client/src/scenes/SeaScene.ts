@@ -606,8 +606,8 @@ export class SeaScene extends Phaser.Scene {
     });
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
     this.villageScreen = new VillageScreen(this, {
-      onStorm: (men, items) => {
-        this.sim.queueCommand({ type: 'villageAssault', shipId: this.myId, men, items });
+      onStorm: (men, items, style) => {
+        this.sim.queueCommand({ type: 'villageAssault', shipId: this.myId, men, items, style });
         this.decisionPending = true;
       },
       onWithdraw: () => {
@@ -1380,6 +1380,9 @@ export class SeaScene extends Phaser.Scene {
       if (this.enterKey && KD.JustDown(this.enterKey)) this.villageScreen.key('enter');
       if (KD.JustDown(this.cursors.left)) this.villageScreen.key(shift ? 'left10' : 'left');
       if (KD.JustDown(this.cursors.right)) this.villageScreen.key(shift ? 'right10' : 'right');
+      if (KD.JustDown(this.keys.R)) this.villageScreen.key('rush'); // VIL-4: the style of the next wave
+      if (KD.JustDown(this.keys.V)) this.villageScreen.key('volley');
+      if (KD.JustDown(this.keys.H)) this.villageScreen.key('hold');
       [this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.keys.SPACE, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
       return;
     }

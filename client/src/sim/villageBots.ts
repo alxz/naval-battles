@@ -10,7 +10,8 @@ import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
-import type { BotState, Command, ShipState, Village, World } from './types';
+import type { BotState, Command, ShipState, Village, WaveStyle, World } from './types';
+import { counterStyle } from './boarding2';
 import { nextRandom } from './random';
 import { VILLAGES, landProblem, landingOf, menToLand, minAboard, sideKey, stormChance } from './villages';
 
@@ -55,11 +56,24 @@ function sails(ship: ShipState, value: number): Command[] {
  * What a raiding bot does at its village, or null when it has none / is still far (cruise then sails to the stop).
  * Near the pier: lies still, lands, waits botDecideSeconds, storms or withdraws; when the village is its own: leaves.
  */
+const FIRST_STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
+/** A bot's first style: seeded by the world tick and the village, so two bots at the same hut may differ. */
+function firstStyle(world: World, v: Village): WaveStyle {
+  return FIRST_STYLES[(world.tick + v.id * 7 + 0) % 3] ?? 'rush';
+}
+
 export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLAGES): Command[] | null {
   if (bot.villageId === undefined) return null;
   const v = world.villages?.find((x) => x.id === bot.villageId);
   const key = sideKey(world, ship);
   const landing = landingOf(world, ship.id);
+  if (bot.stormed && !landing) {
+    // The storm is over (won, lost or called off): this raid is finished.
+    delete bot.villageId;
+    delete bot.raidTick;
+    delete bot.stormed;
+    return null;
+  }
   if (!v || (!landing && (!raidable(world, ship, v) || world.tick - (bot.raidTick ?? world.tick) > RAID_GIVE_UP_TICKS)) || ship.offender || boardingOf(world, ship.id)) {
     delete bot.villageId;
     delete bot.raidTick;
@@ -70,6 +84,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     if (v.owner === key) {
       delete bot.villageId; // taken: the village is its own now
       delete bot.raidTick;
+      delete bot.stormed;
       return [{ type: 'villageLeave', shipId: ship.id }];
     }
     const waited = world.tick - (landing.untilTick - Math.round(p.decideSeconds * 30));
@@ -77,8 +92,19 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     const most = menToLand(ship);
     const items = Math.min(boardStock(ship).items, p.maxItems);
     const worth = landing.shown === 'none' ? p.strength.locals : landing.shown === 'pirates' ? p.strength.pirates : p.strength.navy;
-    delete bot.villageId; // whatever it decides, this raid ends
-    delete bot.raidTick;
+    const st = landing.storm;
+    if (st) {
+      // A storm is on (VIL-4): go on while the men ashore outnumber the guess of the garrison, in the style that beats its last one.
+      if (st.men >= landing.estimate * p.botKeepOn) {
+        const style = st.lastD ? counterStyle(st.lastD) : 'rush';
+        const add = st.men + most < landing.estimate * p.botStormWish ? most : 0;
+        return [{ type: 'villageAssault', shipId: ship.id, men: add, items: Math.max(0, Math.min(items, p.maxItems - st.items)), style }];
+      }
+      delete bot.villageId;
+      delete bot.raidTick;
+      delete bot.stormed;
+      return [{ type: 'villageWithdraw', shipId: ship.id }];
+    }
     if (most > 0 && stormChance(most, items, landing.estimate, worth, p) >= p.botStormMin) {
       let men = most; // as few men as reach the wish (a sloop must not strip herself for a hut)
       for (let n = 1; n < most; n++)
@@ -86,8 +112,11 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
           men = n;
           break;
         }
-      return [{ type: 'villageAssault', shipId: ship.id, men, items }];
+      bot.stormed = true;
+      return [{ type: 'villageAssault', shipId: ship.id, men, items, style: firstStyle(world, v) }];
     }
+    delete bot.villageId; // whatever it decides, this raid ends
+    delete bot.raidTick;
     return [{ type: 'villageWithdraw', shipId: ship.id }];
   }
   if (d > SLOW_M) return null;

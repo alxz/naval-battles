@@ -113,6 +113,42 @@ describe('VIL-1: landing', () => {
     expect(w.landings!.length).toBe(0);
     expect(w.villages![0]!.owner).toBe('england');
   });
+  it('VIL-4: a big garrison is fought in waves: the landing stays, men ashore carry over, the clock restarts, styles are on the events', () => {
+    const w = atVillage('england', 60);
+    const me = w.ships[0]!;
+    landAt(w, me, 1);
+    const crew0 = me.crew ?? SHIP_CLASSES['sloop']!.crew;
+    const send = menToLand(me);
+    expect(stormVillage(w, me, send, 0, 'rush')).toBe(true);
+    const l = w.landings![0]!;
+    expect(l.storm).toBeDefined();
+    expect(l.storm!.wave).toBe(1);
+    expect(l.storm!.men + l.storm!.lostA).toBe(send);
+    expect((me.crew ?? 0)).toBeCloseTo(crew0 - send, 6);
+    const wave = w.events.find((e) => e.type === 'villageWave');
+    expect(wave && wave.type === 'villageWave' && wave.end).toBe('next');
+    expect(w.events.some((e) => e.type === 'villageStormed')).toBe(false);
+    expect(l.untilTick).toBeGreaterThan(w.tick);
+    // Second wave without more men: the same party fights on.
+    expect(stormVillage(w, me, 0, 0, 'hold')).toBe(true);
+    expect(w.events.filter((e) => e.type === 'villageWave').length).toBe(2);
+  });
+  it('VIL-4: withdrawing mid-storm rows the survivors back (the fee still paid); a storm cannot begin with zero men', () => {
+    const w = atVillage('england', 60);
+    const me = w.ships[0]!;
+    me.gold = 100;
+    landAt(w, me, 1);
+    expect(stormVillage(w, me, 0, 0)).toBe(false); // nobody sent
+    const crew0 = me.crew ?? SHIP_CLASSES['sloop']!.crew;
+    stormVillage(w, me, menToLand(me), 0, 'rush');
+    const left = w.landings![0]!.storm!.men;
+    withdrawFrom(w, me);
+    const dead = w.events.reduce((n, e) => n + (e.type === 'villageWave' ? e.lostA : 0), 0);
+    expect(me.crew).toBeCloseTo(crew0 - dead, 6); // the survivors are aboard again
+    expect(left).toBeGreaterThan(0);
+    expect(w.landings!.length).toBe(0);
+    expect(me.gold).toBe(100 - VILLAGES.withdrawFee);
+  });
   it('withdraw from a village not yours costs the fee; at your own village it is free and gives the treasury', () => {
     const w = atVillage('england', 30);
     const me = w.ships[0]!;

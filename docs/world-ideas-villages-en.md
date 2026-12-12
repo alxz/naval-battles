@@ -34,8 +34,8 @@ over locals only after a capture, over pirates only after a battle.
 - Bots raid villages (30% of a warship's route picks, nearest village of somebody else within 5000 m): land, wait 10 s, storm at 60% or better by their own guess, else withdraw.
 - The alarm: boats ashore at a village with an owner call the owner's warships within 3500 m (target = the landing ship); a message to the owner's side.
 
-## Next: VIL-4
-- The storm by the boarding's rock-paper-scissors (developer, 11 Dec 18:11): the same wave plans and engine, defenders +15%.
+## Built (VIL 4, 12 Dec)
+- The storm in up to 4 waves by the boarding's rock-paper-scissors (rush > volley > hold > rush), defenders +15%; the garrison has a habit style and sometimes counters yours; bots go on or withdraw by their guess. See `docs/dev-log-vil-4.md`.
 
 ## Parked (D37)
 - More of a land battle (several waves, defenders' walls).

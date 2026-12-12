@@ -41,5 +41,14 @@
   "botStormMin": 0.6,
   "alarmRangeM": 3500,
   "alarmEverySeconds": 5,
-  "botStormWish": 0.8
+  "botStormWish": 0.8,
+  "botKeepOn": 0.9,
+  "defenderSkill": 0.3,
+  "habitShare": 0.45,
+  "counterShare": {
+    "locals": 0.15,
+    "pirates": 0.35,
+    "navy": 0.5,
+    "held": 0.4
+  }
 }

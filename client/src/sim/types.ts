@@ -109,6 +109,7 @@ export type SimEvent =
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
   | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
+  | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; end: 'next' | 'won' | 'lost' }
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
@@ -569,9 +570,14 @@ export interface VillageParams {
   botExtraMen: number; // a bot raids only with this many men more than must stay aboard
   botDecideSeconds: number; // the boats lie ashore this long before the bot decides (storm or withdraw)
   botStormMin: number; // the bot storms when the odds by its own guess (all the men it can spare) are at least this
+  botKeepOn: number; // a bot goes on with the storm while its men ashore are at least this share of its guess of the garrison
   botStormWish: number; // ... and sends only as many men as it takes to reach this chance (the rest stay aboard)
   alarmRangeM: number; // a landing on a village calls the owner's warships within this far
   alarmEverySeconds: number; // ... the call is renewed this often
+  // --- VIL-4: the storm in waves, the boarding's rock-paper-scissors ---
+  defenderSkill: number; // the garrison's battle skill (the boarding formula)
+  habitShare: number; // a garrison fights in its village's habit style this share of the time
+  counterShare: { locals: number; pirates: number; navy: number; held: number }; // ... else it answers your last style with the style that beats it this share of the rest
 }
 
 /** VIL-1: one village. `owner`: 'locals', a nation, 'pirates' or 'renegade:<ship id>'. */
@@ -598,6 +604,23 @@ export interface Landing {
   estimate: number; // the defenders as the landing party guesses them (exact at your own village)
   shown: string; // the owner as seen: the flag, or 'none' (locals and hidden pirates look the same)
   alarmed?: boolean; // VIL-3: the owner's ships were called (the 'villageAlarm' event came out)
+  storm?: Storm; // VIL-4: the storm is on: waves done, men ashore, what the defenders did
+}
+
+/** VIL-4: a storm in progress. Waves like the boarding's; between waves the captain may add men, change style, or withdraw. */
+export interface Storm {
+  wave: number; // waves fought
+  men: number; // attackers alive ashore
+  sent: number; // all men put ashore so far
+  items: number; // boarding items committed so far (they count in every wave)
+  lostA: number; // attackers lost so far
+  lostD: number; // defenders lost so far
+  defStart: number; // the garrison when the storm began
+  estimate: number; // the defenders left as the landing party guesses them
+  aMorale: number;
+  dMorale: number;
+  lastA?: WaveStyle; // the styles of the last wave
+  lastD?: WaveStyle;
 }
 
 /** VIL-1: what one side (a nation, the pirates, one renegade) last learned about a village: shown owner, men if landed, when. */
@@ -684,6 +707,7 @@ export interface BotState {
   renegade?: boolean; // hunts anyone, across the map; hides no more (black flag, wider patrol)
   jettisonWait?: number; // M4-3: seconds until this trader may throw cargo again
   villageId?: number; // VIL-3: the village it sails to raid (its stop is the pier)
+  stormed?: boolean; // VIL-4: its storm has begun (the raid ends when the landing does)
   raidTick?: number; // VIL-3: the tick the raid was chosen (a raid that takes 10 minutes is given up)
 }
 
@@ -863,7 +887,7 @@ export type Command =
   | { type: 'clearRoute'; shipId: number }
   // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
   | { type: 'villageLand'; shipId: number; villageId: number }
-  | { type: 'villageAssault'; shipId: number; men: number; items: number } // storm it with these men and boarding items (one wave)
+  | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
   | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
   | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
   | { type: 'villageLeave'; shipId: number } // your village: done, the boats come back

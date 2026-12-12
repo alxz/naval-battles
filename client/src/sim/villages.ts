@@ -12,11 +12,12 @@ import { refillAmmo } from './ammo';
 import { boardingOf, boardStock, goldOf } from './boarding';
 import { humanIds } from './captains';
 import { crewOf, wholeCrew } from './condition';
-import { SHIP_CLASSES, crewCap } from './data';
+import { SHIP_CLASSES, WAVE, crewCap } from './data';
 import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';
-import type { Landing, ShipState, Village, VillageParams, World } from './types';
+import { counterOf, defenderStyle, resolveStormWave, stormEnd } from './villageWaves';
+import type { Landing, ShipState, Storm, Village, VillageParams, WaveStyle, World } from './types';
 
 export const VILLAGES: VillageParams = villagesJson as VillageParams;
 
@@ -141,6 +142,11 @@ function learn(world: World, key: string, v: Village, men?: number): void {
 }
 
 function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' | 'moved' | 'lost'): void {
+  if (l.storm && l.storm.men > 0 && reason !== 'lost') {
+    // A storm cut short (withdraw, time up, the ship moved off): the men ashore row back.
+    const ship = world.ships.find((x) => x.id === l.shipId);
+    if (ship) ship.crew = crewOf(ship) + l.storm.men;
+  }
   world.landings = (world.landings ?? []).filter((x) => x !== l);
   world.events.push({ type: 'villageLeft', shipId: l.shipId, villageId: l.villageId, reason });
 }
@@ -182,27 +188,59 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
   return true;
 }
 
-/** The command `villageAssault`: one wave against the garrison. Won: the village is yours, the survivors its garrison. */
-export function stormVillage(world: World, ship: ShipState, menAsked: number, itemsAsked: number, p: VillageParams = VILLAGES): boolean {
+/**
+ * The command `villageAssault`: one WAVE of the storm (VIL-4). The first wave puts `menAsked` men ashore; a later wave may add more
+ * men and items from the ship. Both sides pick a style (rush > volley > hold > rush, the boarding's rule); the wave is resolved
+ * at once (`sim/villageWaves.ts`). The village falls, the storm fails, or the captain is asked again (another wave, or withdraw).
+ */
+export function stormVillage(world: World, ship: ShipState, menAsked: number, itemsAsked: number, style: WaveStyle = 'rush', p: VillageParams = VILLAGES): boolean {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   if (!l || !v) return false;
   const key = sideKey(world, ship);
   if (v.owner === key) return false;
-  const men = Math.max(0, Math.min(Math.floor(menAsked), menToLand(ship, p)));
-  if (men <= 0) return false;
+  const more = Math.max(0, Math.min(Math.floor(menAsked), menToLand(ship, p)));
+  if (!l.storm && more <= 0) return false;
+  const storm: Storm = l.storm ?? { wave: 0, men: 0, sent: 0, items: 0, lostA: 0, lostD: 0, defStart: v.men, estimate: v.men, aMorale: WAVE.moraleStart, dMorale: WAVE.moraleStart };
+  if (storm.men + more <= 0) return false;
+  l.storm = storm;
   const stock = boardStock(ship);
-  const items = Math.max(0, Math.min(Math.floor(itemsAsked), p.maxItems, stock.items));
+  const items = Math.max(0, Math.min(Math.floor(itemsAsked), p.maxItems - storm.items, stock.items));
   ship.boardItems = stock.items - items;
+  ship.crew = Math.max(0, crewOf(ship) - more);
+  storm.men += more;
+  storm.sent += more;
+  storm.items += items;
   const keys = new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
   const worth = defenderWorth(v, keys, p);
-  const chance = stormChance(men, items, v.men, worth, p);
-  const won = nextRandom(world) < chance;
-  const share = (x: number): number => Math.round(x);
-  const lostAttackers = Math.min(men, share(men * (1 - chance) * p.lossShare * (won ? 1 : 1.5)));
-  const lostDefenders = won ? v.men : Math.min(v.men, share(v.men * chance * p.lossShare));
+  const roll = (): number => nextRandom(world);
+  const dStyle = defenderStyle(v, storm.lastA, counterOf(v, keys, p), roll, p);
+  const res = resolveStormWave(
+    { men: storm.men, items: storm.items, style, skill: ship.battleSkill ?? 0, veteran: ship.veterancy ?? 0, aMorale: storm.aMorale, defenders: v.men, worth, dStyle, dMorale: storm.dMorale },
+    roll,
+    p,
+  );
+  storm.wave += 1;
+  storm.men = res.menLeft;
+  v.men = res.defendersLeft;
+  storm.lostA += res.lostA;
+  storm.lostD += res.lostD;
+  storm.aMorale = res.aMorale;
+  storm.dMorale = res.dMorale;
+  storm.lastA = style;
+  storm.lastD = dStyle;
+  const end = stormEnd(res.menLeft, res.defendersLeft, storm.sent, storm.defStart, storm.wave);
+  world.events.push({ type: 'villageWave', shipId: ship.id, villageId: v.id, wave: storm.wave, aStyle: style, dStyle, men: res.menLeft + res.lostA, lostA: res.lostA, lostD: res.lostD, attackersLeft: res.menLeft, defendersLeft: res.defendersLeft, end });
+  if (end === 'next') {
+    const err = p.estimateError * (2 * nextRandom(world) - 1);
+    storm.estimate = Math.max(0, Math.round(v.men * (1 + err)));
+    l.estimate = storm.estimate;
+    l.untilTick = world.tick + Math.round(p.decideSeconds * 30); // the next decision: the clock starts again
+    learn(world, key, v, storm.estimate);
+    return true;
+  }
+  const won = end === 'won';
   const ownerBefore = v.owner;
-  ship.crew = Math.max(0, crewOf(ship) - men);
   let gold = 0;
   if (won) {
     gold = Math.floor(v.treasury);
@@ -210,17 +248,18 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
     ship.gold = goldOf(world, ship) + gold;
     v.owner = key;
     v.flagUp = true;
-    v.men = Math.min(v.room, men - lostAttackers);
+    v.men = Math.min(v.room, storm.men);
     v.growSeconds = 0;
     const c = (world.credit ??= { damage: {}, points: {}, sinks: {} });
     c.points[ship.id] = (c.points[ship.id] ?? 0) + p.capturePoints;
   } else {
-    v.men -= lostDefenders;
-    ship.crew = crewOf(ship) + (men - lostAttackers); // the survivors row back
+    ship.crew = crewOf(ship) + storm.men; // the survivors row back
   }
   // The fight shows who holds it (pirates too): the side learns the truth.
   learn(world, key, v, v.men);
-  world.events.push({ type: 'villageStormed', shipId: ship.id, villageId: v.id, men, items, chance, won, lostAttackers, lostDefenders, ownerBefore, gold });
+  const chance = stormChance(storm.sent, storm.items, storm.defStart, worth, p);
+  world.events.push({ type: 'villageStormed', shipId: ship.id, villageId: v.id, men: storm.sent, items: storm.items, chance, won, lostAttackers: storm.lostA, lostDefenders: storm.lostD, ownerBefore, gold });
+  delete l.storm;
   if (won) {
     l.shown = v.owner;
     l.estimate = v.men;

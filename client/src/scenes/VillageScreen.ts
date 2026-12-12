@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import type { SimEvent } from '../sim/types';
+import type { SimEvent, WaveStyle } from '../sim/types';
 import { inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
-import { guessedChance, ownerWords } from '../view/villageUi';
+import { guessedChance, ownerWords, waveLine } from '../view/villageUi';
 import type { VillageView } from '../view/villageUi';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
@@ -18,10 +18,12 @@ import type { TextKind } from './text';
  *            GARRISON (men sent back to the ship, or more men ashore, after APPLY); right after a storm that took the village
  *            a green banner "TAKEN!" stays on top of it (VIL-3, your note of 11 Dec: the old window said "land" under the win)
  *   buttons  STORM! and WITHDRAW (pay n) / APPLY and DONE
+ * VIL-4: a storm is fought in waves (up to 4): before each you choose a style, RUSH > VOLLEY > HOLD > RUSH (keys R / V / H), and may add men
+ * and items; the garrison chooses too. The last wave's line stays under the rows. Withdraw takes the men ashore back.
  * Keys: Enter = STORM! / DONE, Esc = WITHDRAW / DONE, left / right = men -+1 (Shift: 10).
  */
 export interface VillageScreenHost {
-  onStorm(men: number, items: number): void;
+  onStorm(men: number, items: number, style: WaveStyle): void;
   onWithdraw(): void;
   onCrew(ashore: number): void; // + men ashore, - men aboard
   onDone(): void;
@@ -64,10 +66,14 @@ export class VillageScreen {
   private width = 640;
   private height = 400;
   private sliders: { key: Slider; r: Rect }[] = [];
-  private buttons: { key: 'storm' | 'withdraw' | 'set' | 'done'; r: Rect }[] = [];
+  private buttons: { key: 'storm' | 'withdraw' | 'set' | 'done' | WaveStyle; r: Rect }[] = [];
+  private styleButtons: { key: WaveStyle; r: Rect }[] = [];
   private dragging: Slider | null = null;
   private result: { title: string; line: string; good: boolean; left: number } | null = null;
   private lastVillage = -1;
+  private style: WaveStyle = 'rush'; // VIL-4: your style for the next wave
+  private waveText = ''; // the last wave's result line
+  private waveGood = true;
 
   private readonly scene: Phaser.Scene;
   private readonly host: VillageScreenHost;
@@ -89,7 +95,7 @@ export class VillageScreen {
     this.bannerLine = text('small', '#d8ffd8').setDepth(DEPTH + 0.5);
     this.bannerFlag = scene.add.image(0, 0, 'flag-pirates').setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH + 0.5).setVisible(false);
     for (let i = 0; i < 3; i++) this.sliderTexts.push(text('small', PALE));
-    for (let i = 0; i < 2; i++) this.buttonTexts.push(text('main', '#1b1b1b').setOrigin(0.5, 0));
+    for (let i = 0; i < 5; i++) this.buttonTexts.push(text('main', '#1b1b1b').setOrigin(0.5, 0));
     this.resultTitle = text('main', GOLD).setOrigin(0.5, 0).setDepth(DEPTH + 0.5);
     this.resultLine = text('small', PALE).setOrigin(0.5, 0).setDepth(DEPTH + 0.5);
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.press(p.x, p.y));
@@ -114,6 +120,8 @@ export class VillageScreen {
     this.view = view;
     this.result = null;
     this.captured = null;
+    this.waveText = '';
+    this.style = 'rush';
     if (this.lastVillage !== view.villageId) this.lastVillage = view.villageId;
     this.men = Math.min(view.canLand, Math.max(1, Math.ceil(view.high * 1.6)));
     this.items = Math.min(view.items, view.maxItems);
@@ -134,6 +142,11 @@ export class VillageScreen {
     if (!('shipId' in e) || e.shipId !== myId) return;
     if (e.type === 'villageLanded') this.goldAboard = e.relation === 'own' ? e.gold : 0; // before the screen opens: kept for it
     if (!this.shown) return;
+    if (e.type === 'villageWave') {
+      this.waveText = waveLine(e);
+      this.waveGood = e.lostD >= e.lostA;
+      return;
+    }
     if (e.type === 'villageStormed') {
       if (e.won) {
         this.captured = { lost: e.lostAttackers, men: e.men, gold: e.gold };
@@ -166,11 +179,15 @@ export class VillageScreen {
   }
 
   /** Keys from the scene. */
-  key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10'): void {
+  key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold'): void {
     const v = this.view;
     if (!this.shown || !v) return;
     if (this.result && this.result.left > 0) {
       this.result.left = 0;
+      return;
+    }
+    if (k === 'rush' || k === 'volley' || k === 'hold') {
+      if (!v.own) this.style = k;
       return;
     }
     const step = k === 'left10' || k === 'right10' ? 10 : 1;
@@ -181,10 +198,11 @@ export class VillageScreen {
     else this.men = Math.max(0, Math.min(this.men + sign * step, v.canLand));
   }
 
-  private act(b: 'storm' | 'withdraw' | 'set' | 'done'): void {
+  private act(b: 'storm' | 'withdraw' | 'set' | 'done' | WaveStyle): void {
     const v = this.view;
     if (!v) return;
-    if (b === 'storm' && this.men > 0) this.host.onStorm(this.men, this.items);
+    if (b === 'storm' && (this.men > 0 || v.storm)) this.host.onStorm(this.men, this.items, this.style);
+    else if (b === 'rush' || b === 'volley' || b === 'hold') this.style = b;
     else if (b === 'withdraw') this.host.onWithdraw();
     else if (b === 'set' && this.ashore !== v.garrison) this.host.onCrew(this.ashore - v.garrison);
     else if (b === 'done') {
@@ -207,6 +225,7 @@ export class VillageScreen {
       }
     }
     for (const b of this.buttons) if (inside(b.r, x, y)) this.act(b.key);
+    for (const b of this.styleButtons) if (inside(b.r, x, y)) this.style = b.key;
   }
 
   private drag(key: Slider, x: number): void {
@@ -268,6 +287,7 @@ export class VillageScreen {
     this.bannerFlag.setVisible(false);
     this.sliders = [];
     this.buttons = [];
+    this.styleButtons = [];
     let y = p.y + 22;
     if (!lostCard) {
       if (v.own) {
@@ -287,10 +307,12 @@ export class VillageScreen {
         y = this.row(3, cx, y, 'vil-coin', 'IT EARNS 20 GOLD A MINUTE, UP TO 600', '#c9bfa3');
         y = this.row(4, cx, y, 'vil-man', 'ONE NEW MAN EVERY 3 MINUTES', '#c9bfa3');
       } else {
+        const st = v.storm;
         y = this.row(0, cx, y, 'vil-man-red', `DEFENDERS ABOUT ${v.estimate} (${v.low}-${v.high})`);
-        y = this.row(1, cx, y, null, v.shown === 'none' ? 'No flag: locals ... or pirates' : `Garrison of ${ownerWords(v.shown, false)}`);
-        y = this.row(2, cx, y, 'vil-man', `ABOARD ${v.aboard}, CAN LAND ${v.canLand}`);
-        y = this.row(3, cx, y, 'vil-coin', `ITEMS ABOARD ${v.items}`);
+        y = this.row(1, cx, y, null, st ? `WAVE ${st.wave} OF ${v.maxWaves} DONE` : v.shown === 'none' ? 'No flag: locals ... or pirates' : `Garrison of ${ownerWords(v.shown, false)}`);
+        y = this.row(2, cx, y, 'vil-man', st ? `ASHORE ${st.men} OF ${st.sent} SENT, ABOARD ${v.aboard}` : `ABOARD ${v.aboard}, CAN LAND ${v.canLand}`);
+        if (st && this.waveText) y = this.row(3, cx, y, null, this.waveText, this.waveGood ? '#9be89a' : '#ff8a7a');
+        else y = this.row(3, cx, y, 'vil-ship', `ITEMS ABOARD ${v.items}`);
       }
       // Sliders.
       const sl = (key: Slider, label: string, value: number, max: number, row: number, base: number): void => {
@@ -313,19 +335,30 @@ export class VillageScreen {
         const right = paint(this.sliderTexts[2]!, 'TO THE VILLAGE >', '#c9bfa3').setVisible(true);
         right.setPosition(cx + Math.max(60, cw) - right.width, ends);
       } else {
-        sl('men', `MEN ${this.men} / ${v.canLand}`, this.men, v.canLand, 0, p.y + 92);
-        sl('items', `ITEMS ${this.items} / ${Math.min(v.items, v.maxItems)}`, this.items, Math.min(v.items, v.maxItems), 1, p.y + 92);
+        const itemMax = Math.min(v.items, v.maxItems - (v.storm?.items ?? 0));
+        this.items = Math.min(this.items, itemMax);
+        sl('men', `${v.storm ? 'ADD MEN' : 'MEN'} ${this.men} / ${v.canLand}`, this.men, v.canLand, 0, p.y + 86);
+        sl('items', `${v.storm ? 'ADD ITEMS' : 'ITEMS'} ${this.items} / ${itemMax}`, this.items, itemMax, 1, p.y + 86);
         const odds = Math.round(guessedChance(v, this.men, this.items) * 100);
-        paint(this.sliderTexts[2]!, `ODDS BY YOUR GUESS ~${odds}%`, odds >= 60 ? '#9be89a' : odds >= 40 ? GOLD : '#ff8a7a').setPosition(cx, p.y + 92 + 2 * 22 - 4).setVisible(true);
+        paint(this.sliderTexts[2]!, `FORCE BY YOUR GUESS ~${odds}%`, odds >= 60 ? '#9be89a' : odds >= 40 ? GOLD : '#ff8a7a').setPosition(cx, p.y + 86 + 2 * 22 - 4).setVisible(true);
+        // The style of the next wave: RUSH > VOLLEY > HOLD > RUSH.
+        const sw = Math.floor((cw - 8) / 3);
+        const sy = p.y + 86 + 2 * 22 + 12;
+        (['rush', 'volley', 'hold'] as const).forEach((k, i) => {
+          const r = { x: cx + i * (sw + 4), y: sy, w: sw, h: 14 };
+          this.styleButtons.push({ key: k, r });
+          g.fillStyle(this.style === k ? 0xe0b860 : 0x5a4630, 1).fillRoundedRect(r.x, r.y, r.w, r.h, 3);
+          paint(this.buttonTexts[2 + i]!, k.toUpperCase(), this.style === k ? '#1b1b1b' : PALE).setPosition(Math.round(r.x + r.w / 2), r.y + 3).setVisible(true);
+        });
       }
       // Buttons.
       const bw = Math.floor((p.w - 24) / 2);
       const by = p.y + p.h - 26;
       const names: ['storm' | 'set', 'withdraw' | 'done'] = v.own ? ['set', 'done'] : ['storm', 'withdraw'];
-      const labels = v.own ? ['APPLY', this.captured ? 'DONE: SAIL ON' : 'DONE'] : ['STORM!', v.fee > 0 ? `WITHDRAW (PAY ${v.fee})` : 'WITHDRAW'];
+      const labels = v.own ? ['APPLY', this.captured ? 'DONE: SAIL ON' : 'DONE'] : [v.storm ? 'NEXT WAVE!' : 'STORM!', v.fee > 0 ? `WITHDRAW (PAY ${v.fee})` : 'WITHDRAW'];
       this.buttons = names.map((key, i) => ({ key, r: { x: p.x + 8 + i * (bw + 8), y: by, w: bw, h: 18 } }));
       this.buttons.forEach((b, i) => {
-        const live = b.key !== 'storm' || this.men > 0;
+        const live = b.key !== 'storm' || this.men > 0 || !!v.storm;
         g.fillStyle(i === 0 ? (live ? 0xe0b860 : 0x7a6a50) : 0xcfc4a8, 1).fillRoundedRect(b.r.x, b.r.y, b.r.w, b.r.h, 3);
         paint(this.buttonTexts[i]!, labels[i] ?? '').setPosition(Math.round(b.r.x + b.r.w / 2), b.r.y + 5).setVisible(true);
       });
