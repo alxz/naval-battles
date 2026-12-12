@@ -19,6 +19,12 @@ export function villageHint(world: World, me: ShipState | undefined, touch: bool
   const problem = landProblem(world, me, v);
   const speed = Math.abs(me.speed);
   const name = v.name.toUpperCase();
+  if (problem === null && v.owner === sideKey(world, me)) {
+    // Your own village (11 Dec, your test): what you can get there, not "land".
+    const gold = Math.floor(v.treasury);
+    const gets = [gold > 0 ? `${gold} GOLD` : '', 'AMMO', v.men > 0 ? `${v.men} MEN` : ''].filter((x) => x).join(', ');
+    return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'ok', label: `${touch ? 'VISIT' : 'G: VISIT'} ${name}: ${gets}` };
+  }
   if (problem === null) return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'ok', label: `${touch ? 'LAND' : 'G: LAND'} AT ${name}` };
   if (speed > VILLAGES.maxLandSpeedMps) return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'fast', label: `SLOW DOWN TO LAND AT ${name}` };
   return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'blocked', label: `${name}: ${problem.toUpperCase()}` };
@@ -151,6 +157,14 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
     return { title: `${name(e.villageId).toUpperCase()}: YOUR VILLAGE`, line: [e.gold > 0 ? `treasury ${e.gold} gold aboard` : '', e.ammo ? 'chain and grape refilled' : ''].filter((x) => x).join(', '), good: true };
   }
   if (e.type === 'villageWithdraw' && e.shipId === myId && e.fee > 0) return { title: 'BOATS BACK', line: `Paid ${e.fee} gold for the landing and provisions at ${name(e.villageId)}`, good: true };
+  if (e.type === 'villageAlarm') {
+    // VIL-3: boats ashore at a village of your side
+    const me = world.ships.find((s) => s.id === myId);
+    const v = world.villages?.find((x) => x.id === e.villageId);
+    const lander = world.ships.find((s) => s.id === e.byShipId);
+    if (me && v && lander && lander.id !== myId && v.owner === sideKey(world, me) && sideKey(world, lander) !== v.owner)
+      return { title: `${v.name.toUpperCase()} UNDER ATTACK`, line: 'Boats of a raider are ashore at your village', good: false };
+  }
   if (e.type === 'villageStormed' && e.shipId !== myId && world.villages && e.won) {
     const me = world.ships.find((s) => s.id === myId);
     if (me && e.ownerBefore === sideKey(world, me)) return { title: `${name(e.villageId).toUpperCase()} LOST`, line: 'Your village was stormed', good: false };

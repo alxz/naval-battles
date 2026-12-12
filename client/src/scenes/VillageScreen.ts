@@ -14,8 +14,10 @@ import type { TextKind } from './text';
  *   header   the village's name, its flag as you see it (NO FLAG: locals, or pirates hiding), the time left
  *   picture  the village in 2.5D pixel art (made by code): beach, huts, palms, a blockhouse with a flag staff when a flag flies
  *   right    a village not yours: the defenders as a guess (+-25%), your men, the sliders MEN and ITEMS, the odds by the guess;
- *            your village: the garrison, its room, the slider ASHORE (men in the village after SET), the treasury taken
- *   buttons  STORM! and WITHDRAW (pay n) / SET and DONE
+ *            your village: icons and numbers (men in the village, men aboard, gold taken, what the village earns), the slider
+ *            GARRISON (men sent back to the ship, or more men ashore, after APPLY); right after a storm that took the village
+ *            a green banner "TAKEN!" stays on top of it (VIL-3, your note of 11 Dec: the old window said "land" under the win)
+ *   buttons  STORM! and WITHDRAW (pay n) / APPLY and DONE
  * Keys: Enter = STORM! / DONE, Esc = WITHDRAW / DONE, left / right = men -+1 (Shift: 10).
  */
 export interface VillageScreenHost {
@@ -32,7 +34,8 @@ const PANEL = 0x2a1d12;
 const EDGE = 0xc9a35a;
 const GOLD = '#ffe066';
 const PALE = '#e8f2fa';
-const RESULT_SECONDS = 4;
+const RESULT_SECONDS = 4; // a lost storm's card (a won one stays as a banner)
+const ROW = 13; // height of an icon row
 const PIC_W = 120;
 const PIC_H = 72;
 
@@ -47,6 +50,12 @@ export class VillageScreen {
   private readonly buttonTexts: Phaser.GameObjects.Text[] = [];
   private readonly resultTitle: Phaser.GameObjects.Text;
   private readonly resultLine: Phaser.GameObjects.Text;
+  private readonly icons: Phaser.GameObjects.Image[] = []; // VIL-3: little men, coins, flags beside the rows
+  private readonly bannerTitle: Phaser.GameObjects.Text;
+  private readonly bannerLine: Phaser.GameObjects.Text;
+  private readonly bannerFlag: Phaser.GameObjects.Image;
+  private captured: { lost: number; men: number; gold: number } | null = null; // the storm of this landing took the village
+  private goldAboard = 0; // gold that came aboard at this landing (the treasury of your village, or the plunder)
   private shown = false;
   private view: VillageView | null = null;
   private men = 0;
@@ -69,11 +78,16 @@ export class VillageScreen {
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH).setVisible(false);
     this.top = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH + 0.4).setVisible(false);
     makeVillagePictures(scene);
+    makeVillageIcons(scene);
     this.pic = scene.add.image(0, 0, 'village-pic-none').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 0.1).setVisible(false);
     this.flag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 1).setScrollFactor(0).setDepth(DEPTH + 0.2).setVisible(false);
     const text = (kind: TextKind, colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(DEPTH + 0.3).setVisible(false);
     this.title = text('main', GOLD);
-    for (let i = 0; i < 6; i++) this.lines.push(text('small', PALE));
+    for (let i = 0; i < 8; i++) this.lines.push(text('small', PALE));
+    for (let i = 0; i < 8; i++) this.icons.push(scene.add.image(0, 0, 'vil-man').setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 0.2).setVisible(false));
+    this.bannerTitle = text('main', '#d8ffd8').setDepth(DEPTH + 0.5);
+    this.bannerLine = text('small', '#d8ffd8').setDepth(DEPTH + 0.5);
+    this.bannerFlag = scene.add.image(0, 0, 'flag-pirates').setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH + 0.5).setVisible(false);
     for (let i = 0; i < 3; i++) this.sliderTexts.push(text('small', PALE));
     for (let i = 0; i < 2; i++) this.buttonTexts.push(text('main', '#1b1b1b').setOrigin(0.5, 0));
     this.resultTitle = text('main', GOLD).setOrigin(0.5, 0).setDepth(DEPTH + 0.5);
@@ -99,6 +113,7 @@ export class VillageScreen {
     this.shown = true;
     this.view = view;
     this.result = null;
+    this.captured = null;
     if (this.lastVillage !== view.villageId) this.lastVillage = view.villageId;
     this.men = Math.min(view.canLand, Math.max(1, Math.ceil(view.high * 1.6)));
     this.items = Math.min(view.items, view.maxItems);
@@ -109,17 +124,25 @@ export class VillageScreen {
     this.shown = false;
     this.view = null;
     this.dragging = null;
+    this.captured = null;
+    this.goldAboard = 0;
     this.hideAll();
   }
 
-  /** The landing's events: a storm's result stays a few seconds on the screen; the end of the landing closes it. */
+  /** The landing's events: the treasury that came aboard; a lost storm's card; a won storm's banner (it stays until you leave). */
   onEvent(e: SimEvent, myId: number): void {
-    if (!this.shown || !('shipId' in e) || e.shipId !== myId) return;
+    if (!('shipId' in e) || e.shipId !== myId) return;
+    if (e.type === 'villageLanded') this.goldAboard = e.relation === 'own' ? e.gold : 0; // before the screen opens: kept for it
+    if (!this.shown) return;
     if (e.type === 'villageStormed') {
-      this.result = e.won
-        ? { title: 'TAKEN!', line: `lost ${e.lostAttackers} of ${e.men}, ${e.men - e.lostAttackers} hold the village${e.gold > 0 ? `, ${e.gold} gold` : ''}`, good: true, left: RESULT_SECONDS }
-        : { title: 'REPELLED', line: `lost ${e.lostAttackers} of ${e.men}, ${e.men - e.lostAttackers} rowed back`, good: false, left: RESULT_SECONDS };
-      if (e.won) this.ashore = e.men - e.lostAttackers;
+      if (e.won) {
+        this.captured = { lost: e.lostAttackers, men: e.men, gold: e.gold };
+        this.goldAboard = e.gold;
+        this.result = null;
+        this.ashore = e.men - e.lostAttackers;
+      } else {
+        this.result = { title: 'REPELLED', line: `lost ${e.lostAttackers} of ${e.men}, ${e.men - e.lostAttackers} rowed back`, good: false, left: RESULT_SECONDS };
+      }
     }
   }
 
@@ -198,7 +221,18 @@ export class VillageScreen {
   private hideAll(): void {
     this.g.clear().setVisible(false);
     this.top.clear().setVisible(false);
-    for (const o of [this.pic, this.flag, this.title, this.resultTitle, this.resultLine, ...this.lines, ...this.sliderTexts, ...this.buttonTexts]) o.setVisible(false);
+    for (const o of [this.pic, this.flag, this.title, this.resultTitle, this.resultLine, this.bannerTitle, this.bannerLine, this.bannerFlag, ...this.icons, ...this.lines, ...this.sliderTexts, ...this.buttonTexts]) o.setVisible(false);
+  }
+
+  /** One row of the right column: an icon (or none) and a text; returns the y of the next row. */
+  private row(i: number, x: number, y: number, icon: string | null, text: string, colour = PALE): number {
+    const t = this.lines[i];
+    const im = this.icons[i];
+    if (!t || !im) return y;
+    if (icon) im.setTexture(icon).setPosition(x, y + 1).setVisible(true);
+    else im.setVisible(false);
+    paint(t, text, colour).setPosition(icon ? x + 12 : x, y).setVisible(true);
+    return y + ROW;
   }
 
   private draw(lan: boolean): void {
@@ -222,55 +256,81 @@ export class VillageScreen {
     const tex = v.flag ? `flag-${v.flag}` : null;
     if (tex && this.scene.textures.exists(tex)) this.flag.setTexture(tex).setScale(1).setPosition(Math.round(p.x + 8 + 87 * scale), Math.round(p.y + 20 + 10 * scale) + 8).setVisible(true);
     else this.flag.setVisible(false);
-    // The right column.
+    // Under the picture (your village): what the village does for you from now on.
     const cx = Math.round(p.x + 16 + PIC_W * scale);
     const cw = p.x + p.w - 8 - cx;
-    const lines = v.own
-      ? [`GARRISON ${v.garrison} (ROOM ${v.room})`, `ABOARD ${v.aboard}, CAN LAND ${v.canLand}`, `TREASURY ${v.treasury} GOLD`, 'Your men ashore hold it;', 'a garrison grows by itself.', '']
-      : [
-          `DEFENDERS ABOUT ${v.estimate} (${v.low}-${v.high})`,
-          v.shown === 'none' ? 'No flag: locals ... or pirates' : `Garrison of ${ownerWords(v.shown, false)}`,
-          `ABOARD ${v.aboard}, CAN LAND ${v.canLand}`,
-          `ITEMS ABOARD ${v.items}`,
-          '',
-          '',
-        ];
-    let y = p.y + 22;
-    this.lines.forEach((t, i) => {
-      paint(t, lines[i] ?? '').setPosition(cx, y).setVisible(true);
-      y += 10;
-    });
-    // Sliders.
-    this.sliders = [];
-    const sl = (key: Slider, label: string, value: number, max: number, row: number): void => {
-      const r = { x: cx, y: p.y + 92 + row * 22, w: Math.max(60, cw), h: 6 };
-      this.sliders.push({ key, r });
-      g.fillStyle(0x5a4630, 1).fillRect(r.x, r.y, r.w, r.h);
-      const kx = sliderKnobX(r, value, max);
-      g.fillStyle(0xe0b860, 1).fillRect(r.x, r.y, Math.max(0, kx - r.x), r.h);
-      g.fillStyle(0xffffff, 1).fillRect(kx - 2, r.y - 3, 5, r.h + 6);
-      paint(this.sliderTexts[row]!, `${label} ${value} / ${max}`).setPosition(r.x, r.y - 11).setVisible(true);
-    };
+    const lostCard = !!this.result && this.result.left > 0 && !this.result.good;
+    this.icons.forEach((im) => im.setVisible(false));
+    this.lines.forEach((t) => t.setVisible(false));
     this.sliderTexts.forEach((t) => t.setVisible(false));
-    if (v.own) sl('ashore', 'ASHORE', this.ashore, Math.min(v.room, v.garrison + v.canLand), 0);
-    else {
-      sl('men', 'MEN', this.men, v.canLand, 0);
-      sl('items', 'ITEMS', this.items, Math.min(v.items, v.maxItems), 1);
-      const odds = Math.round(guessedChance(v, this.men, this.items) * 100);
-      paint(this.sliderTexts[2]!, `ODDS BY YOUR GUESS ~${odds}%`, odds >= 60 ? '#9be89a' : odds >= 40 ? GOLD : '#ff8a7a').setPosition(cx, p.y + 92 + 2 * 22 - 4).setVisible(true);
-    }
-    // Buttons.
-    const bw = Math.floor((p.w - 24) / 2);
-    const by = p.y + p.h - 26;
-    const names: ['storm' | 'set', 'withdraw' | 'done'] = v.own ? ['set', 'done'] : ['storm', 'withdraw'];
-    const labels = v.own ? ['SET ASHORE', 'DONE'] : ['STORM!', v.fee > 0 ? `WITHDRAW (PAY ${v.fee})` : 'WITHDRAW'];
-    this.buttons = names.map((key, i) => ({ key, r: { x: p.x + 8 + i * (bw + 8), y: by, w: bw, h: 18 } }));
-    this.buttons.forEach((b, i) => {
-      const live = b.key !== 'storm' || this.men > 0;
-      g.fillStyle(i === 0 ? (live ? 0xe0b860 : 0x7a6a50) : 0xcfc4a8, 1).fillRoundedRect(b.r.x, b.r.y, b.r.w, b.r.h, 3);
-      paint(this.buttonTexts[i]!, labels[i] ?? '').setPosition(Math.round(b.r.x + b.r.w / 2), b.r.y + 5).setVisible(true);
-    });
-    // A storm's result on top.
+    this.bannerTitle.setVisible(false);
+    this.bannerLine.setVisible(false);
+    this.bannerFlag.setVisible(false);
+    this.sliders = [];
+    this.buttons = [];
+    let y = p.y + 22;
+    if (!lostCard) {
+      if (v.own) {
+        if (this.captured) {
+          // The win stays on top of the window until you leave: the village is yours now.
+          const bh = 26;
+          g.fillStyle(0x1f4a26, 1).fillRoundedRect(cx, y - 2, cw, bh, 3);
+          g.lineStyle(1, 0x7fd486, 1).strokeRoundedRect(cx, y - 2, cw, bh, 3);
+          paint(this.bannerTitle, 'VILLAGE TAKEN!', '#d8ffd8').setPosition(cx + 5, y + 1).setVisible(true);
+          paint(this.bannerLine, `lost ${this.captured.lost} of ${this.captured.men} men`, '#bfe9c4').setPosition(cx + 5, y + 13).setVisible(true);
+          if (tex && this.scene.textures.exists(tex)) this.bannerFlag.setTexture(tex).setPosition(cx + cw - 4, y).setVisible(true);
+          y += bh + 3;
+        }
+        y = this.row(0, cx, y, 'vil-man', `IN THE VILLAGE ${v.garrison} / ${v.room}`);
+        y = this.row(1, cx, y, 'vil-ship', `ABOARD ${v.aboard}  (ROOM FOR ${v.takeRoom} MORE)`);
+        y = this.row(2, cx, y, 'vil-coin', this.goldAboard > 0 ? `+${this.goldAboard} GOLD CAME ABOARD` : v.treasury > 0 ? `TREASURY ${v.treasury} GOLD` : 'TREASURY EMPTY NOW', this.goldAboard > 0 ? GOLD : PALE);
+        y = this.row(3, cx, y, 'vil-coin', 'IT EARNS 20 GOLD A MINUTE, UP TO 600', '#c9bfa3');
+        y = this.row(4, cx, y, 'vil-man', 'ONE NEW MAN EVERY 3 MINUTES', '#c9bfa3');
+      } else {
+        y = this.row(0, cx, y, 'vil-man-red', `DEFENDERS ABOUT ${v.estimate} (${v.low}-${v.high})`);
+        y = this.row(1, cx, y, null, v.shown === 'none' ? 'No flag: locals ... or pirates' : `Garrison of ${ownerWords(v.shown, false)}`);
+        y = this.row(2, cx, y, 'vil-man', `ABOARD ${v.aboard}, CAN LAND ${v.canLand}`);
+        y = this.row(3, cx, y, 'vil-coin', `ITEMS ABOARD ${v.items}`);
+      }
+      // Sliders.
+      const sl = (key: Slider, label: string, value: number, max: number, row: number, base: number): void => {
+        const r = { x: cx, y: base + row * 22, w: Math.max(60, cw), h: 6 };
+        this.sliders.push({ key, r });
+        g.fillStyle(0x5a4630, 1).fillRect(r.x, r.y, r.w, r.h);
+        const kx = sliderKnobX(r, value, max);
+        g.fillStyle(0xe0b860, 1).fillRect(r.x, r.y, Math.max(0, kx - r.x), r.h);
+        g.fillStyle(0xffffff, 1).fillRect(kx - 2, r.y - 3, 5, r.h + 6);
+        paint(this.sliderTexts[row]!, label).setPosition(r.x, r.y - 11).setVisible(true);
+      };
+      if (v.own) {
+        const max = Math.min(v.room, v.garrison + v.canLand);
+        const back = Math.max(0, v.garrison - this.ashore);
+        const more = Math.max(0, this.ashore - v.garrison);
+        const what = back > 0 ? `${back} BACK TO THE SHIP` : more > 0 ? `${more} MORE ASHORE` : 'NO CHANGE';
+        sl('ashore', `GARRISON ${this.ashore}:  ${what}`, this.ashore, max, 0, p.y + p.h - 52);
+        const ends = p.y + p.h - 52 + 8;
+        paint(this.sliderTexts[1]!, '< TO THE SHIP', '#c9bfa3').setPosition(cx, ends).setVisible(true);
+        const right = paint(this.sliderTexts[2]!, 'TO THE VILLAGE >', '#c9bfa3').setVisible(true);
+        right.setPosition(cx + Math.max(60, cw) - right.width, ends);
+      } else {
+        sl('men', `MEN ${this.men} / ${v.canLand}`, this.men, v.canLand, 0, p.y + 92);
+        sl('items', `ITEMS ${this.items} / ${Math.min(v.items, v.maxItems)}`, this.items, Math.min(v.items, v.maxItems), 1, p.y + 92);
+        const odds = Math.round(guessedChance(v, this.men, this.items) * 100);
+        paint(this.sliderTexts[2]!, `ODDS BY YOUR GUESS ~${odds}%`, odds >= 60 ? '#9be89a' : odds >= 40 ? GOLD : '#ff8a7a').setPosition(cx, p.y + 92 + 2 * 22 - 4).setVisible(true);
+      }
+      // Buttons.
+      const bw = Math.floor((p.w - 24) / 2);
+      const by = p.y + p.h - 26;
+      const names: ['storm' | 'set', 'withdraw' | 'done'] = v.own ? ['set', 'done'] : ['storm', 'withdraw'];
+      const labels = v.own ? ['APPLY', this.captured ? 'DONE: SAIL ON' : 'DONE'] : ['STORM!', v.fee > 0 ? `WITHDRAW (PAY ${v.fee})` : 'WITHDRAW'];
+      this.buttons = names.map((key, i) => ({ key, r: { x: p.x + 8 + i * (bw + 8), y: by, w: bw, h: 18 } }));
+      this.buttons.forEach((b, i) => {
+        const live = b.key !== 'storm' || this.men > 0;
+        g.fillStyle(i === 0 ? (live ? 0xe0b860 : 0x7a6a50) : 0xcfc4a8, 1).fillRoundedRect(b.r.x, b.r.y, b.r.w, b.r.h, 3);
+        paint(this.buttonTexts[i]!, labels[i] ?? '').setPosition(Math.round(b.r.x + b.r.w / 2), b.r.y + 5).setVisible(true);
+      });
+    } else this.buttonTexts.forEach((t) => t.setVisible(false));
+    // A lost storm's card on top: the rest of the window waits behind it, dimmed.
     if (this.result && this.result.left > 0) {
       const rw = Math.min(p.w - 20, 330);
       const rx = Math.round(p.x + (p.w - rw) / 2);
@@ -286,6 +346,36 @@ export class VillageScreen {
       this.resultLine.setVisible(false);
     }
   }
+}
+
+/** Little icons for the rows (9 x 11 pixels, drawn by code once): a man, a man in red (an enemy), a coin, a ship. */
+export function makeVillageIcons(scene: Phaser.Scene): void {
+  const make = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void): void => {
+    if (scene.textures.exists(key)) return;
+    const g = scene.add.graphics();
+    draw(g);
+    g.generateTexture(key, w, h);
+    g.destroy();
+  };
+  const man = (coat: number, hat: number) => (g: Phaser.GameObjects.Graphics): void => {
+    g.fillStyle(0x1b1b1b, 1).fillRect(2, 0, 5, 1).fillRect(1, 1, 1, 3).fillRect(7, 1, 1, 3).fillRect(2, 4, 5, 1).fillRect(0, 5, 1, 4).fillRect(8, 5, 1, 4).fillRect(1, 9, 3, 2).fillRect(5, 9, 3, 2); // outline
+    g.fillStyle(hat, 1).fillRect(2, 1, 5, 1); // hat
+    g.fillStyle(0xf2c89b, 1).fillRect(2, 2, 5, 2); // face
+    g.fillStyle(coat, 1).fillRect(1, 5, 7, 4); // coat
+    g.fillStyle(0x4a3826, 1).fillRect(2, 9, 2, 2).fillRect(5, 9, 2, 2); // legs
+  };
+  make('vil-man', 9, 11, man(0xe8e2d0, 0x8a5a2a));
+  make('vil-man-red', 9, 11, man(0xc8453a, 0x3a2a2a));
+  make('vil-coin', 9, 11, (g) => {
+    g.fillStyle(0x5a3c10, 1).fillRect(2, 1, 5, 1).fillRect(1, 2, 7, 6).fillRect(2, 8, 5, 1);
+    g.fillStyle(0xf0c030, 1).fillRect(2, 2, 5, 6).fillRect(3, 1, 3, 1).fillRect(3, 8, 3, 1);
+    g.fillStyle(0xfff0a0, 1).fillRect(3, 3, 1, 2);
+    g.fillStyle(0xb88a10, 1).fillRect(4, 3, 2, 4);
+  });
+  make('vil-ship', 9, 11, (g) => {
+    g.fillStyle(0xeeeeee, 1).fillTriangle(4, 0, 4, 6, 0, 6).fillTriangle(5, 1, 5, 6, 8, 6);
+    g.fillStyle(0x5a3c22, 1).fillRect(4, 0, 1, 8).fillRect(0, 7, 9, 2).fillRect(1, 9, 7, 1);
+  });
 }
 
 /**

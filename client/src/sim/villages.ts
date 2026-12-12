@@ -4,7 +4,7 @@
 //   back and pay a small fee for the landing and provisions;
 //   his own village: take the treasury, fresh chain and grape, men ashore or aboard.
 // A taken village flies its captor's flag, gathers gold in its treasury and (a captain's) grows a man every few minutes.
-// Pure rules: no Phaser; random draws only from the world's seeded RNG. Bots leave the villages alone in this first version.
+// Pure rules: no Phaser; random draws only from the world's seeded RNG. VIL-3: bots raid villages too (sim/villageBots.ts).
 
 import mapPicture from '../data/mapPicture.json';
 import villagesJson from '../data/villages.json';
@@ -153,7 +153,8 @@ export function landProblem(world: World, ship: ShipState, v: Village | undefine
   if (landingOf(world, ship.id)) return 'the boats are already ashore';
   if (Math.hypot(v.pierX - ship.x, v.pierY - ship.y) > p.landRadiusM) return 'too far from the pier';
   if (Math.abs(ship.speed) > p.maxLandSpeedMps) return 'too fast: slow down';
-  if (menToLand(ship, p) <= 0) return 'too few men aboard';
+  // Your own village: you come for the treasury, the ammunition and your men, so no landing party is needed (11 Dec, your test).
+  if (v.owner !== sideKey(world, ship) && menToLand(ship, p) <= 0) return `too few men to storm: ${minAboard(ship, p) + 1} needed`;
   return null;
 }
 

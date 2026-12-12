@@ -1,5 +1,6 @@
 import { stepArena } from './arena';
 import { stepCredit } from './credit';
+import { stepVillageAlarm } from './villageBots';
 import { stepVillages } from './villages';
 import { stepConvoys } from './convoy';
 import { thinkBots } from './bot';
@@ -78,6 +79,7 @@ export class Simulation implements SimulationLike {
       this.world.events.unshift(...botEvents);
       stepCredit(this.world); // MP-12: the damage ledger and the shares of a sinking
       stepVillages(this.world); // VIL-1: landings, treasuries, garrisons, flags seen
+      stepVillageAlarm(this.world); // VIL-3: the owner's ships answer a landing
       stepArena(this.world, STEP_SECONDS); // the auto-bot arena only (it reads this step's events)
       if (!this.world.arena && this.world.tick % 30 === 0) stepConvoys(this.world, ISLANDS); // Squadrons 3: caravans in Solo (the arena does it in stepArena)
       this.events.push(...this.world.events);

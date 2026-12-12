@@ -257,6 +257,7 @@ export class SeaScene extends Phaser.Scene {
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
   private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
+  private aimLogged = 0; // VIL 3: how many LAN shots wrote an AIM line
   private aimShowUntil = 0; // UI 4: until when the side aim crosses show after a double tap on the sea (scene clock, ms)
   private contactUntil = 0; // M4d-7: until when the fire buttons show (scene clock, ms)
   private knownIds = new Map<number, boolean>(); // M4d-6: which ships the player's ship sees (this frame)
@@ -1887,6 +1888,12 @@ export class SeaScene extends Phaser.Scene {
     if (!me || !params || me.sunk || reloadLeft(me, side) > 0 || gunsOn(params, side) <= 0) return;
     const p = turnAbout(me, predictLanding(me, params, side, STEP_SECONDS), trainDeg);
     this.markers2.addGhost(p.x, p.y, predictLanding(me, params, side, STEP_SECONDS).seconds + 0.8);
+    // 11 Dec (your test: "no aim marks when I fire in multiplayer"): a LAN page writes what it drew, so the next log shows why.
+    if (this.lanClient && this.aimLogged < 40) {
+      this.aimLogged++;
+      const foes = this.sim.world.ships.filter((sh) => sh.team !== me.team && !sh.abandoned && !sh.sunk && Math.hypot(sh.x - me.x, sh.y - me.y) <= viewJson.sideMarkerRangeM).length;
+      this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `AIM: ${side} fired from ship ${me.id} (team ${me.team}), cross at (${Math.round(p.x)}, ${Math.round(p.y)}), crosses alive ${this.markers2.ghostCount()}, foes within ${viewJson.sideMarkerRangeM} m ${foes} (side marks ${foes > 0 || this.time.now < this.aimShowUntil ? 'on' : 'off'}), focus ship ${this.sim.world.ships[this.focusIndex]?.id}`);
+    }
   }
 
   /**

@@ -25,6 +25,11 @@ export class LandingMarkers {
     this.g = scene.add.graphics().setDepth(1.2);
   }
 
+  /** How many ghost crosses are alive now (for the log). */
+  ghostCount(): number {
+    return this.ghosts.length;
+  }
+
   /** Leave a ghost cross at (x, y) metres for `seconds` (the flight time plus a moment). */
   addGhost(x: number, y: number, seconds: number): void {
     this.ghosts.push({ x, y, age: 0, life: seconds });

@@ -5,10 +5,24 @@
   "sightM": 400,
   "shareLocals": 0.5,
   "sharePirates": 0.25,
-  "locals": [3, 8],
-  "pirates": [15, 30],
-  "navy": [20, 40],
-  "strength": { "locals": 0.5, "pirates": 1.0, "navy": 1.2, "held": 1.0 },
+  "locals": [
+    3,
+    8
+  ],
+  "pirates": [
+    15,
+    30
+  ],
+  "navy": [
+    20,
+    40
+  ],
+  "strength": {
+    "locals": 0.5,
+    "pirates": 1.0,
+    "navy": 1.2,
+    "held": 1.0
+  },
   "defenderBonus": 1.15,
   "itemBonus": 0.1,
   "maxItems": 3,
@@ -19,5 +33,13 @@
   "treasuryCap": 600,
   "growSeconds": 180,
   "withdrawFee": 20,
-  "capturePoints": 1
+  "capturePoints": 1,
+  "botRaidShare": 0.3,
+  "botRaidRangeM": 5000,
+  "botExtraMen": 10,
+  "botDecideSeconds": 10,
+  "botStormMin": 0.6,
+  "alarmRangeM": 3500,
+  "alarmEverySeconds": 5,
+  "botStormWish": 0.8
 }

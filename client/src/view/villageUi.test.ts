@@ -22,6 +22,29 @@ function atVillage(owner: string, men: number, flagUp: boolean): World {
   return w;
 }
 
+describe('VIL-3: your own village, with few men aboard', () => {
+  it('you may visit it for the treasury even when you cannot spare a man (11 Dec, your test); the hint says what you get', () => {
+    const w = atVillage('spain', 12, true);
+    const me = w.ships[0]!;
+    w.villages![0]!.treasury = 35;
+    me.crew = 5; // far below what must stay aboard
+    const h = villageHint(w, me, false);
+    expect(h?.reason).toBe('ok');
+    expect(h?.label).toBe('G: VISIT ' + w.villages![0]!.name.toUpperCase() + ': 35 GOLD, AMMO, 12 MEN');
+    expect(villageHint(w, me, true)?.label.startsWith('VISIT')).toBe(true);
+    expect(landAt(w, me, 1)).toBe(true);
+    expect(me.gold).toBe(85);
+  });
+  it('a village of others still needs men: the hint says how many', () => {
+    const w = atVillage('locals', 4, false);
+    const me = w.ships[0]!;
+    me.crew = 5;
+    const h = villageHint(w, me, false);
+    expect(h?.reason).toBe('blocked');
+    expect(h?.label).toContain('TOO FEW MEN TO STORM');
+  });
+});
+
 describe('VIL-2: village screen numbers', () => {
   it('the hint: LAND near the pier when slow, SLOW DOWN when fast, nothing far away', () => {
     const w = atVillage('locals', 4, false);

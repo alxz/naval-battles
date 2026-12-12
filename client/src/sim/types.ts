@@ -107,6 +107,7 @@ export type SimEvent =
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
+  | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
@@ -562,6 +563,15 @@ export interface VillageParams {
   growSeconds: number; // a captain's garrison grows by one man every this many seconds (up to the village's room)
   withdrawFee: number; // gold paid to a village that is not yours for landing and provisions, when you call your men back
   capturePoints: number; // winning points for taking a village (MP-12 credit)
+  // --- VIL-3: bots raid villages and the owner's ships answer the alarm ---
+  botRaidShare: number; // when a bot picks its next stop, this share of the picks is a raid on a village of someone else
+  botRaidRangeM: number; // ... the nearest such village within this far
+  botExtraMen: number; // a bot raids only with this many men more than must stay aboard
+  botDecideSeconds: number; // the boats lie ashore this long before the bot decides (storm or withdraw)
+  botStormMin: number; // the bot storms when the odds by its own guess (all the men it can spare) are at least this
+  botStormWish: number; // ... and sends only as many men as it takes to reach this chance (the rest stay aboard)
+  alarmRangeM: number; // a landing on a village calls the owner's warships within this far
+  alarmEverySeconds: number; // ... the call is renewed this often
 }
 
 /** VIL-1: one village. `owner`: 'locals', a nation, 'pirates' or 'renegade:<ship id>'. */
@@ -587,6 +597,7 @@ export interface Landing {
   untilTick: number; // then it decides itself (withdraw, or just leave at your own village)
   estimate: number; // the defenders as the landing party guesses them (exact at your own village)
   shown: string; // the owner as seen: the flag, or 'none' (locals and hidden pirates look the same)
+  alarmed?: boolean; // VIL-3: the owner's ships were called (the 'villageAlarm' event came out)
 }
 
 /** VIL-1: what one side (a nation, the pirates, one renegade) last learned about a village: shown owner, men if landed, when. */
@@ -672,6 +683,8 @@ export interface BotState {
   rams?: number; // collisions in which it was the rammer
   renegade?: boolean; // hunts anyone, across the map; hides no more (black flag, wider patrol)
   jettisonWait?: number; // M4-3: seconds until this trader may throw cargo again
+  villageId?: number; // VIL-3: the village it sails to raid (its stop is the pier)
+  raidTick?: number; // VIL-3: the tick the raid was chosen (a raid that takes 10 minutes is given up)
 }
 
 /** Bot behaviour numbers (data/bots.json). */

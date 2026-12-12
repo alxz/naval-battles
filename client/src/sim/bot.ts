@@ -38,6 +38,7 @@ import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
+import { raidStep, raidTarget } from './villageBots';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
 import type { AmmoType, BoardingParams, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
@@ -1330,6 +1331,8 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   bot.mode = 'trade';
   bot.side = null;
   delete bot.quietSeconds;
+  const raidCommands = raidStep(world, bot, ship); // VIL-3: at the pier of a village it came to raid
+  if (raidCommands) return raidCommands;
   // Squadrons: an escort keeps its station beside the caravan it guards, a follower beside her leader (while in reach); a far escort
   // sails to its leader (she may lie in a port, waiting for it) instead of a route of its own.
   const guide = guideOf(world, bot);
@@ -1337,7 +1340,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   const guideNear = guide && guideDistance <= CONVOY.seekM ? guide : undefined;
   const seeking = guide && !guideNear && (!guide.follower || guideDistance <= CONVOY.awaitM) ? guide.leader : undefined; // an escort (or a follower of the caravan) far from the leader sails to her
   const station = guideNear ? stationPoint(guideNear.leader, ship.id, CONVOY, guideNear.follower) : undefined;
-  if (!station && !seeking && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
+  if (!station && !seeking && bot.villageId === undefined && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
   let routed = false;
   let goal = ship.headingRad;
   const joined = !!(guideNear && station && Math.hypot(station.x - ship.x, station.y - ship.y) <= CONVOY.joinM);
@@ -1496,6 +1499,14 @@ function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: Shi
   }
   bot.tradeTo = next.stop;
   if (next.planned) world.events.push({ type: 'routePlanned', shipId: ship.id, stops: next.planned.stops, kind: next.planned.kind });
+  // VIL-3: a warship with men to spare sometimes makes for a village of somebody else instead (sim/villageBots.ts).
+  const raid = raidTarget(world, bot, ship);
+  if (raid) {
+    bot.tradeTo = { x: raid.pierX, y: raid.pierY };
+    bot.villageId = raid.id;
+    bot.raidTick = world.tick;
+    delete bot.route;
+  }
 }
 
 /**
@@ -1730,6 +1741,7 @@ function portCourse(
 /** Does the bot mean to get somewhere now? (Lying at anchor, waiting for a berth or mending does not count.) */
 function wantsToMove(bot: BotState, ship: ShipState, islands: readonly Island[]): boolean {
   if (bot.mode === 'idle' || bot.mode === 'repair') return false;
+  if (bot.villageId !== undefined && bot.tradeTo && Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < 260) return false; // VIL-3: lying still at the pier of a raid
   if (bot.mode === 'port') {
     if (bot.waitingBerth) return false;
     const params = SHIP_CLASSES[ship.shipClass];
