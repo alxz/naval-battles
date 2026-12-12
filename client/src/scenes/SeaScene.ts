@@ -21,7 +21,10 @@ import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, s
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
-import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime } from '../view/goal';
+import { Announce } from './Announce';
+import { captainOf } from '../sim/captains';
+import { goalOf, pointsTable } from '../sim/captainGoals';
+import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteVillage } from '../view/goal';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
@@ -320,6 +323,7 @@ export class SeaScene extends Phaser.Scene {
   private rosterMemory = newRosterMemory();
   private m4 = newM4Tally(); // M4-3 (your note 3 Dec): surrenders, boardings, prizes, cargo for the H screen
   private goal: GoalState | null = null; // D77: the goal of this battle
+  private announce!: Announce; // MP-13: "X reached his goal" in the middle of the screen (LAN)
   private goalLogged = false; // M4g-3: the goal's end is written to the battle log once
   private goalFlashUntil = -1; // seconds: the goal's result shows in the bosun's place until then
   private arenaLog = new ArenaLog();
@@ -511,6 +515,7 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.pinch.end());
     // M4d-6 (your idea 4 Dec): a double tap / double click on an enemy ship fires the side that points at it, at the right elevation.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.announce?.press(p.x, p.y)) return; // MP-13: the X of the goal message
       if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
       if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
@@ -605,6 +610,7 @@ export class SeaScene extends Phaser.Scene {
       soundOn: () => this.panel.values.sound,
     });
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
+    this.announce = new Announce(this);
     this.villageScreen = new VillageScreen(this, {
       onStorm: (men, items, style) => {
         this.sim.queueCommand({ type: 'villageAssault', shipId: this.myId, men, items, style });
@@ -924,6 +930,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'sunk' && e.shipId === this.myId) this.sunkBy = e.byShipId;
       this.boardScreen.onEvent(e, this.myId);
       this.villageScreen.onEvent(e, this.myId);
+      if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       const toast = boardingToast(e, this.myId);
@@ -949,6 +956,7 @@ export class SeaScene extends Phaser.Scene {
       }
       if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
       if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
+      if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // MP-13: "take villages"
       if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
     }
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, this.sim.world.tick / 30)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive N minutes"
@@ -988,6 +996,7 @@ export class SeaScene extends Phaser.Scene {
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
     this.boardScreen.update(this.sim.world, seconds);
+    this.announce.update(seconds);
     if (!this.arena) this.villageScreen.update(this.boardScreen.isOpen() ? null : villageView(this.sim.world, this.myId), seconds, this.lanOn());
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.rings.update(me.x, me.y, me.headingRad, s);
@@ -1192,7 +1201,7 @@ export class SeaScene extends Phaser.Scene {
       const sh = this.sim.world.ships.find((x) => x.id === id);
       return sh ? rosterName(sh, this.rosterMemory, people) : `SHIP ${id}`;
     };
-    const goalFull = this.started ? goalLine(this.goal, nameOf) : '';
+    const goalFull = this.started ? goalLine(this.shownGoal(), nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
     const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
@@ -1262,7 +1271,7 @@ export class SeaScene extends Phaser.Scene {
       const sunk = foes.filter((sh) => sh.sunk).length;
       const gone = foes.length - sunk;
       const line = gone > 0 ? `${sunk} sunk, ${gone} trader${gone > 1 ? 's' : ''} got away` : foes.length === 1 ? `Enemy ${foes[0]?.shipClass ?? 'ship'} sunk` : `All ${foes.length} enemies sunk`;
-      const done = goalBannerWord(this.goal, nameOf);
+      const done = goalBannerWord(this.shownGoal(), nameOf);
       this.banner.request('win', line, this.duelStats(), done !== '' ? 'GOAL DONE!' : undefined); // D77: the title tells the goal is done
     }
     this.banner.update(seconds, this.touch !== null);
@@ -1345,6 +1354,7 @@ export class SeaScene extends Phaser.Scene {
     this.boardingUi.layout(layout.width, layout.height);
     this.boardScreen.layout(layout.width, layout.height);
     this.villageScreen.layout(layout.width, layout.height);
+    this.announce.layout(layout.width, layout.height);
     this.arenaResults.layout(layout.width, layout.height);
     this.pauseMenu.layout(layout.width, layout.height);
     this.shipConsole.layout(layout.width, layout.height);
@@ -1549,6 +1559,26 @@ export class SeaScene extends Phaser.Scene {
 
   /** Fire a broadside. A loaded battery also leaves a ghost cross where it was aimed. */
   /** MP-2: are the LAN rules on (the world says so)? */
+  /** MP-13: a captain's goal is done (told to everybody: a message in the middle, a log line) or lost (his own log line). */
+  private onGoalEvent(e: Extract<SimEvent, { type: 'goalDone' | 'goalFailed' }>): void {
+    const world = this.sim.world;
+    const mine = e.shipId === this.myId;
+    this.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`);
+    if (mine) this.goalFlashUntil = world.tick / 30 + 8;
+    if (e.type === 'goalDone') {
+      const me = captainOf(world, this.myId)?.name ?? '';
+      this.announce.show('GOAL REACHED!', `${e.name}: ${e.text.replace('GOAL DONE: ', '')}`, pointsTable(world), me);
+      this.messageLog.add({ atSeconds: world.tick / 30, title: mine ? 'GOAL DONE' : `${e.name} REACHED A GOAL`, line: e.text.replace('GOAL DONE: ', ''), good: mine });
+    } else if (mine) this.messageLog.add({ atSeconds: world.tick / 30, title: 'GOAL LOST', line: e.text.replace('GOAL LOST: ', ''), good: false });
+  }
+
+  /** MP-13: the goal on the screen: in a LAN game the host's goal of this captain (in the world), else Solo's own. */
+  private shownGoal(): GoalState | null {
+    if (!this.lanOn()) return this.goal;
+    const me = captainOf(this.sim.world, this.myId);
+    return me ? (goalOf(this.sim.world, me.name)?.goal ?? null) : null;
+  }
+
   private lanOn(): boolean {
     return !this.arena && !!this.sim.world.net;
   }
@@ -2088,7 +2118,7 @@ export class SeaScene extends Phaser.Scene {
     this.navyNation = navyNationFor(seed);
     if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
     this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
-    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side) : null; // D77, D99
+    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side, PORTS, this.sim.world.villages?.length ?? 0) : null; // D77, D99
     this.goalLogged = false;
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     // M3 step 7d: the classes of the bots (the panel's "bot classes": a mix, or one class for all).

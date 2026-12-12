@@ -1,3 +1,4 @@
+import type { CaptainGoal } from './captainGoals';
 // Plain data types for the simulation. Everything here is JSON-serializable.
 // Units: game metres, seconds. x east, y south.
 // Angles carry their unit in the name (plan D34): ...Rad = sim radians, 0 = east, clockwise.
@@ -110,6 +111,8 @@ export type SimEvent =
   | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
   | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; vetsLost: number; vetsLeft: number; end: 'next' | 'won' | 'lost' }
+  | { type: 'goalDone'; shipId: number; name: string; text: string; done: number } // MP-13: a captain reached his goal (told to everybody)
+  | { type: 'goalFailed'; shipId: number; name: string; text: string } // MP-13: a captain's goal is lost
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
@@ -405,6 +408,9 @@ export interface World {
   villageIntel?: Record<string, Record<number, VillageIntel>>;
   /** VIL-1: the side the captains sail for (Solo and LAN; absent in the arena): a renegade captain holds villages for himself alone. */
   captainSide?: 'pirate' | 'navy' | 'renegade';
+  /** MP-13: the goals of the captains of a LAN game, by name (sim/captainGoals.ts); absent in Solo and the arena. */
+  goals?: Record<string, CaptainGoal>;
+  goalSeed?: number; // MP-13: mixed into the goal seeds (the host's seed)
   /** MP-12: who hurt which ship (damage ledger, enemies only), the winning points of every ship and the sinkings credited (sim/credit.ts). */
   credit?: { damage: Record<number, Record<number, number>>; points: Record<number, number>; sinks: Record<number, number> };
 }

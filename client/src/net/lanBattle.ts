@@ -12,6 +12,7 @@ import { makeFog } from '../sim/fog';
 import { makePatch } from './delta';
 import { touchesLand } from '../sim/land';
 import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
+import { stepGoals } from '../sim/captainGoals';
 import { PORTS } from '../sim/port';
 import { Simulation } from '../sim/simulation';
 import { applySide, friendEnemyFor, navyNationFor, playerNationFor } from '../sim/sides';
@@ -126,6 +127,8 @@ export class HostCore {
     this.log = log;
     const made = createLanWorld(opts);
     this.sim = new Simulation(made.world);
+    this.world.goals = {}; // MP-13: every captain gets a goal
+    this.world.goalSeed = opts.seed;
     this.sim.tuning.speedScale = opts.speedScale ?? NET.speedScale;
     this.snapEvery = Math.max(1, Math.round(opts.snapEverySteps ?? NET.snapshotEverySteps));
     this.seed = opts.seed;
@@ -217,7 +220,13 @@ export class HostCore {
     if (!this.running) return false;
     this.sim.update(STEP_SECONDS);
     this.stats.steps += 1;
-    this.events.push(...this.sim.takeEvents());
+    const stepEvents = this.sim.takeEvents();
+    this.events.push(...stepEvents);
+    const told = stepGoals(this.world, stepEvents); // MP-13: goals of the captains; a goal reached is told to everybody
+    for (const e of told) {
+      this.events.push(e);
+      if (e.type === 'goalDone' || e.type === 'goalFailed') this.log(`GOAL: ${e.name}: ${e.text}`);
+    }
     this.respawns();
     if (this.world.tick % DUTY_EVERY_STEPS === 0) this.duties();
     return true;
