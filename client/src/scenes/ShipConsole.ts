@@ -71,6 +71,14 @@ export class ShipConsole {
     this.draw();
   }
 
+  /** 13c (your test 12 Dec): the open card follows the ship (in port the stores fill up before your eyes): same page, new numbers. */
+  refresh(card: ShipCard): void {
+    if (!this.shown) return;
+    if (this.card && JSON.stringify(card) === JSON.stringify(this.card)) return;
+    this.card = card;
+    this.draw();
+  }
+
   hide(): void {
     this.shown = false;
     this.g.clear().setVisible(false);

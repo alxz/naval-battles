@@ -19,6 +19,7 @@ const ARROW = 0xffe066;
  *   icon-chart     a folded sea chart with an island and a red cross  (open the chart)
  *   icon-spyglass  binoculars (M4e-5c, your wish 6 Dec; the key keeps its old name) (look far: the view zooms out for a while)
  *   icon-gear      a cog                                              (the tuning panel; a top-panel button on touch screens)
+ *   icon-call      a red signal flag on a staff                      (13c: call the friends, a top-panel button on touch screens, key C)
  *   icon-ship      a ship with a mast and a sail                     (M4c-5b: the ship card, a top-panel button on touch screens)
  *   icon-cannon-left / -right / -fwd / -back  a gun on its carriage seen from above, the muzzle toward its side
  *                  (the fire buttons on touch screens: port, starboard, bow chaser, stern chasers)
@@ -33,6 +34,7 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   drawBinoculars(scene, 'icon-spyglass');
   drawGear(scene, 'icon-gear');
   drawShipCard(scene, 'icon-ship');
+  drawCall(scene, 'icon-call');
   drawCannons(scene);
   drawAutoZoom(scene, 'icon-autozoom-on', true);
   drawAutoZoom(scene, 'icon-autozoom-off', false);
@@ -175,6 +177,30 @@ function drawShipCard(scene: Phaser.Scene, key: string): void {
     '................',
   ];
   pixelIcon(scene, key, rows, { M: 0x7a4a22, S: 0xf4f0e0, B: 0xd89a4a });
+}
+
+/** 13c: a signal flag on a staff (call the friends). */
+function drawCall(scene: Phaser.Scene, key: string): void {
+  if (scene.textures.exists(key)) return;
+  const rows = [
+    '................',
+    '..M.............',
+    '..MRRRRRRRR.....',
+    '..MRRRRRRRRRR...',
+    '..MRRWWWWRRRRR..',
+    '..MRRWWWWRRRRR..',
+    '..MRRRRRRRRRR...',
+    '..MRRRRRRRR.....',
+    '..M.............',
+    '..M.............',
+    '..M.............',
+    '..M.............',
+    '..M.............',
+    '.MMM............',
+    '................',
+    '................',
+  ];
+  pixelIcon(scene, key, rows, { M: 0x7a4a22, R: 0xd8402e, W: 0xf4f0e0 });
 }
 
 function drawGear(scene: Phaser.Scene, key: string): void {

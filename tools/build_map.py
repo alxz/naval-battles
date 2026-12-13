@@ -734,6 +734,11 @@ def make_villages(cfg, out, land, dist_sea, wx0, wy0, cell):
     Each entry of cfg["villages"] names an island and a side (n / s); the village stands at the middle of that coast."""
     mpp, (ox, oy) = cfg["metresPerPixel"], cfg["originPx"]
     made = []
+    # 13c (your test 12 Dec): a village stands at least `villageMinPortM` from every port and `villageMinVillageM` from another village
+    # (their rings must not overlap); when its first place is too near, the nearest coast point of the same island that fits is taken.
+    ports_m = [((pp["px"][0] - ox) * mpp, (pp["px"][1] - oy) * mpp) for pp in cfg.get("ports", {}).values()] if isinstance(cfg.get("ports"), dict) else [((pp["px"][0] - ox) * mpp, (pp["px"][1] - oy) * mpp) for pp in cfg.get("ports", []) if "px" in pp]
+    min_port, min_vil = cfg.get("villageMinPortM", 0), cfg.get("villageMinVillageM", 0)
+    placed = []
     for v in cfg.get("villages", []):
         isl = next((o for o in out if o["name"] == v["island"]), None)
         if not isl:
@@ -746,6 +751,15 @@ def make_villages(cfg, out, land, dist_sea, wx0, wy0, cell):
         if "atPx" in v:  # 3v: a village at a chosen place (the coast point of the island nearest to it)
             ax, ay = (v["atPx"][0] - ox) * mpp, (v["atPx"][1] - oy) * mpp
             e = min(pts, key=lambda q: (q["x"] - ax) ** 2 + (q["y"] - ay) ** 2)
+        def clearance(q):
+            return min([math.hypot(q["x"] - a, q["y"] - b) / min_port for a, b in ports_m] + [math.hypot(q["x"] - a, q["y"] - b) / min_vil for a, b in placed] + [1.0]) if (min_port and min_vil) else 1.0
+        if min_port and clearance(e) < 1.0:
+            fits = [q for q in pts if clearance(q) >= 1.0]
+            pool = fits or [max(pts, key=clearance)]
+            e0 = e
+            e = min(pool, key=lambda q: (q["x"] - e0["x"]) ** 2 + (q["y"] - e0["y"]) ** 2)
+            print(f"  village {v['name']}: moved {math.hypot(e['x'] - e0['x'], e['y'] - e0['y']):.0f} m ({'fits' if fits else 'best possible'})")
+        placed.append((e["x"], e["y"]))
         tpx = [e["x"] / mpp + ox, e["y"] / mpp + oy]
         water = ~land
         wr, wc = nearest(water, int((e["y"] - wy0) / cell), int((e["x"] - wx0) / cell)) or (0, 0)

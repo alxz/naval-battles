@@ -47,3 +47,16 @@ describe('ship card (M4f-2, M4c-3)', () => {
     expect(cardColumns(100, 300)).toBe(1);
   });
 });
+
+describe('13c: guns on the ship card', () => {
+  it('shows the side, bow and stern guns of the class', () => {
+    const w = createWorld(3, 1);
+    const ship = w.ships[0]!;
+    const sec = shipCard(w, ship).sections.find((s) => s.title === 'GUNS');
+    expect(sec).toBeDefined();
+    expect(sec!.cells.map((c) => c.label)).toEqual(['SIDE GUNS', 'BOW GUNS', 'STERN GUNS']);
+    const side = sec!.cells[0]!.value.split('+').map(Number);
+    expect(side[0]).toBe(side[1]);
+    expect(side[0]).toBeGreaterThan(0);
+  });
+});

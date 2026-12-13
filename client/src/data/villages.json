@@ -4,6 +4,7 @@
   "decideSeconds": 25,
   "sightM": 400,
   "shareLocals": 0.5,
+  "havenVillageM": 3000,
   "sharePirates": 0.25,
   "locals": [
     3,

@@ -135,9 +135,10 @@ describe('Squadrons 3 (UI): the minimap frame and the clock', () => {
       const f = mapFrame(h);
       expect(l.minimap.y + l.minimap.h + f.y).toBe(l.ship.y + l.ship.h);
       expect(l.minimap.x + l.minimap.w + f.x).toBe(w - 8);
-      expect(l.clock.x).toBe(l.autoZoom.x + l.autoZoom.w + 6);
+      expect(l.shipCard.x).toBe(l.autoZoom.x + l.autoZoom.w + 6); // 13c: the ship card icon stands in the row
+      expect(l.clock.x).toBe(l.shipCard.x + l.shipCard.w + 6);
       expect(l.clock.y).toBe(l.autoZoom.y);
-      for (const r of [l.sound, l.chart, l.spyglass, l.autoZoom]) expect(overlaps(l.clock, r)).toBe(false);
+      for (const r of [l.sound, l.chart, l.spyglass, l.autoZoom, l.shipCard]) expect(overlaps(l.clock, r)).toBe(false);
     }
   });
   it('touch: the clock stands right above the binoculars at the right edge (a compact phone: left of them); the map keeps its frame on the screen', () => {

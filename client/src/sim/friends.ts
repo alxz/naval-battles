@@ -8,7 +8,7 @@ import { FRIENDS, SHIP_CLASSES } from './data';
 import type { FriendParams } from './data';
 import { contactOf, sightOf } from './perception';
 import { STEP_SECONDS } from './step';
-import type { ShipState, World } from './types';
+import type { ShipState, SimEvent, World } from './types';
 
 /** The enemy that is your fight now: the nearest enemy you see within `fightRangeM` (null when none). */
 export function fightOf(world: World, me: ShipState, p: FriendParams = FRIENDS): ShipState | null {
@@ -34,6 +34,46 @@ export function canCome(world: World, f: ShipState, me: ShipState, p: FriendPara
   return Math.hypot(f.x - me.x, f.y - me.y) <= p.callRangeM;
 }
 
+/** Tell one friend about the enemy: its target, and the place you saw it at when it cannot see it itself. */
+function tellFriend(world: World, bot: { enemyId: number }, shipId: number, foe: ShipState): boolean {
+  const sight = sightOf(world, shipId);
+  if (!sight) return false;
+  bot.enemyId = foe.id;
+  const c = sight.contacts.find((q) => q.id === foe.id);
+  if (c) {
+    if (!c.visible) {
+      c.x = foe.x;
+      c.y = foe.y;
+      c.seenTick = world.tick;
+    }
+  } else {
+    sight.contacts.push({ id: foe.id, level: 1, levelNow: 1, visible: false, x: foe.x, y: foe.y, seenTick: world.tick, firstTick: world.tick });
+  }
+  return true;
+}
+
+/**
+ * 13c (your wish 12 Dec: "when several enemies fall on me"): the CALL FOR HELP. Every warship friend within helpRangeM that you see
+ * is sent against your fight, even one busy with a foe of its own. One call every helpCooldownSeconds. Returns the event to tell.
+ */
+export function callForHelp(world: World, me: ShipState, p: FriendParams = FRIENDS): SimEvent {
+  const last = world.helpCalls?.[me.id];
+  const waitTicks = last === undefined ? 0 : last + Math.round(p.helpCooldownSeconds / STEP_SECONDS) - world.tick;
+  if (waitTicks > 0) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'cooldown', wait: Math.ceil(waitTicks * STEP_SECONDS) };
+  const foe = fightOf(world, me, p);
+  if (!foe) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'noFoe' };
+  let called = 0;
+  for (const f of world.ships) {
+    if (!canCome(world, f, me, { ...p, callRangeM: p.helpRangeM })) continue;
+    if (world.sight && !contactOf(world, me.id, f.id)?.visible) continue; // only friends you see
+    const bot = world.bots.find((b) => b.shipId === f.id);
+    if (bot && tellFriend(world, bot, f.id, foe)) called++;
+  }
+  if (called === 0) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'noFriend' };
+  (world.helpCalls ??= {})[me.id] = world.tick;
+  return { type: 'helpCalled', shipId: me.id, called };
+}
+
 /** Announce your fight to the friends who can come. Returns how many were called (0 off the beat). */
 export function callFriends(world: World, playerId: number, p: FriendParams = FRIENDS): number {
   if (world.tick % Math.round(p.everySeconds / STEP_SECONDS) !== 0 || !world.sight) return 0;
@@ -45,21 +85,10 @@ export function callFriends(world: World, playerId: number, p: FriendParams = FR
   for (const f of world.ships) {
     if (!canCome(world, f, me, p)) continue;
     const bot = world.bots.find((b) => b.shipId === f.id);
-    const sight = sightOf(world, f.id);
-    if (!bot || !sight) continue;
+    if (!bot || !sightOf(world, f.id)) continue;
     const own = contactOf(world, f.id, bot.enemyId);
     if (own?.visible && bot.enemyId !== foe.id) continue; // it has an enemy of its own in view: it fights that one
-    bot.enemyId = foe.id;
-    const c = sight.contacts.find((q) => q.id === foe.id);
-    if (c) {
-      if (!c.visible) {
-        c.x = foe.x;
-        c.y = foe.y;
-        c.seenTick = world.tick;
-      }
-    } else {
-      sight.contacts.push({ id: foe.id, level: 1, levelNow: 1, visible: false, x: foe.x, y: foe.y, seenTick: world.tick, firstTick: world.tick });
-    }
+    tellFriend(world, bot, f.id, foe);
     called++;
   }
   return called;

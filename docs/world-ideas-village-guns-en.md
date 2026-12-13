@@ -1,0 +1,3 @@
+# Parked idea: guns in hostile villages (12 Dec 2026, your idea after the 13b test)
+
+Not a civilian village (locals): a village held by pirates or a nation's garrison fires on passing ships of an enemy side: a few light guns behind the village, a small arc close to the coast, weak calibre, a little damage (a warning, not a danger). Needs: which villages have guns (garrison / pirate, not locals), the arc (like the port's shore guns but 150-250 m range), the damage numbers in `data/villages.json`, no fire at friends, a log line and a message "FIRED ON BY X VILLAGE"; bots avoid the arc with the same law check as for port guns (`sim/law.ts`). Parked (D37): after MP-14 and the quay ships test.

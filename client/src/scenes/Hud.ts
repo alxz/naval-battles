@@ -127,6 +127,7 @@ export class Hud {
   private readonly spyglassIcon: Phaser.GameObjects.Image;
   private readonly autoZoomIcon: Phaser.GameObjects.Image;
   private readonly clockIcon: Phaser.GameObjects.Image;
+  private readonly shipCardIcon: Phaser.GameObjects.Image; // 13c: the ship card on the top row of a computer
   private readonly debugText: Phaser.GameObjects.Text;
   private layoutNow: { debugX: number; debugY: number; clock?: Rect; chart?: Rect } = { debugX: 0, debugY: 0 };
   private debugBeside: { x: number; y: number } | null = null;
@@ -209,6 +210,8 @@ export class Hud {
     this.autoZoomIcon = scene.add.image(0, 0, 'icon-autozoom-on').setScrollFactor(0).setDepth(104).setInteractive();
     this.autoZoomIcon.on('pointerdown', () => onToggleAutoZoom());
     // Squadrons 3 (your idea 9 Dec): the time-speed clock, the next icon of the top row (a computer; a phone has it above the binoculars).
+    this.shipCardIcon = scene.add.image(0, 0, 'icon-ship').setScrollFactor(0).setDepth(104).setInteractive().setVisible(!touch);
+    this.shipCardIcon.on('pointerdown', () => onShipConsole());
     this.clockIcon = scene.add.image(0, 0, clockKey(1)).setScrollFactor(0).setDepth(104).setInteractive().setVisible(false);
     this.clockIcon.on('pointerdown', () => onSpeed());
     // M4f-2: the ship panel opens the ship console: a click on a computer; on a phone a long press (a short tap still opens /
@@ -315,6 +318,7 @@ export class Hud {
     };
     place(this.spyglassIcon, l.spyglass);
     place(this.autoZoomIcon, l.autoZoom);
+    place(this.shipCardIcon, l.shipCard);
     this.placeClock();
     this.placeTop();
   }

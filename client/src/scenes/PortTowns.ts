@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
-import { SHIP_CLASSES } from '../sim/data';
+import { QUAY_SHIPS, SHIP_CLASSES } from '../sim/data';
 import { PORTS } from '../sim/port';
 import { sailTint } from '../view/sailColour';
 import { showShip, showSails } from './ShipArt';
 import type { ArtChoice } from './ShipArt';
 import { paint, textStyle, snap } from './text';
 import { hash01 } from '../view/mapDetail';
-import { boatsAt, quayShips, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
+import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
 
 // M3b (review 28 Nov): the port towns of the Caribbean map, drawn once into one picture per town (the same
@@ -93,8 +93,8 @@ export class PortTowns {
       // M3b 3i (your wish 30 Nov): the port's name in the world, small and clear, above the flag pole.
       const label = town.village ? null : scene.add.text(0, 0, town.port.toUpperCase(), { ...textStyle('small', '#ffffff'), stroke: '#10202c', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(0.97);
       if (!town.village) {
-        const lengths: Record<string, number> = Object.fromEntries(Object.entries(SHIP_CLASSES).map(([id, c]) => [id, c.length]));
-        quayShips(town.pier, town.size, lengths).forEach((q, k) => {
+        // 13c: the same list as the solid hulls of the sim (sim/quay.ts, QUAY_SHIPS): two, three or four ships by the size of the port
+        (QUAY_SHIPS[town.port] ?? []).forEach((q, k) => {
           const id = Math.round(Math.abs(q.x * 3 + q.y * 7)) + k * 13; // a number of its own for the sail colour lot
           const hull = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.9);
           const sails = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.91).setVisible(false);

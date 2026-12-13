@@ -148,7 +148,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -308,6 +308,8 @@ export class SeaScene extends Phaser.Scene {
   private timeScale = 1;
   private soloSpeed = 1; // M4b 5b-2: the time speed you chose in Solo (T); held at x1 while a ship is in view
   private soloRun = 1; // the speed that runs now
+  private consoleLive = false; // 13c: the ship card is open in port water: the sea goes on, so the stores fill up before your eyes
+  private consoleClock = 0;
   private arenaHud!: ArenaHud;
   private roster!: Roster;
   private goalsWasOpen = false;
@@ -435,7 +437,7 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -458,6 +460,7 @@ export class SeaScene extends Phaser.Scene {
         () => this.cycleClock(),
         () => this.panel.openFromButton(), // M4e-5c: the gear in the top panel
         () => this.toggleConsole(), // M4c-5b: the ship card
+        () => this.callHelp(), // 13c: call the friends
       );
     }
     this.sounds = new Sounds(this);
@@ -786,8 +789,15 @@ export class SeaScene extends Phaser.Scene {
     // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
     const lan = this.lanOn();
     if (lan) this.decisionPending = false;
-    const alpha = this.sim.update(lan ? seconds : oneStep ? STEP_SECONDS : this.paused || this.shipConsole.isShown() || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const meNow = this.ship(this.myId);
+    this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
+    const alpha = this.sim.update(lan ? seconds : oneStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
+    this.consoleClock += seconds;
+    if (this.shipConsole.isShown() && this.consoleClock >= 0.4) {
+      this.consoleClock = 0;
+      if (meNow && !meNow.sunk) this.shipConsole.refresh(shipCard(this.sim.world, meNow));
+    }
     if (this.lanClient) this.followLan(seconds);
     if (this.arena) {
       this.pickFocus();
@@ -933,6 +943,8 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
+      // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
+      if (vt && (e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + 15000 };
       const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
@@ -1434,6 +1446,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds; // M4-6: ship speeds on / off
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.callHelp(); // 13c: call the friends you see
     if (Phaser.Input.Keyboard.JustDown(this.keys.M)) this.chart.setOpen(!this.chart.isOpen());
     // M4-10 (your wish 4 Dec): no N any more: M opens and closes the chart, a click on it sets the route (D73).
 
@@ -2287,6 +2300,13 @@ export class SeaScene extends Phaser.Scene {
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
     else if (this.paused) this.setPaused(false);
     else if (!this.banner.isShown() && !this.ended) this.setPaused(true);
+  }
+
+  /** 13c (your wish 12 Dec): C or the CALL button: the friends you see within 1000 m come to your fight. */
+  private callHelp(): void {
+    const me = this.ship(this.myId);
+    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+    this.sim.queueCommand({ type: 'callHelp', shipId: this.myId });
   }
 
   /** M4f-2: the ship console (I, a click on the ship panel, a long press on a phone): what is aboard. Solo stops while it is open. */

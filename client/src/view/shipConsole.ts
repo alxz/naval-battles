@@ -3,6 +3,7 @@
 // cells; scenes/ShipConsole.ts draws them in as many columns as the screen holds.
 import { SHIP_CLASSES } from '../sim/data';
 import { ammoLeftOf } from '../sim/ammo';
+import { gunsOn } from '../sim/guns';
 import { boardStock, goldOf } from '../sim/boarding';
 import { committedMax } from '../sim/boarding2';
 import { wholeCrew } from '../sim/condition';
@@ -77,6 +78,18 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
         kind('bottle', 'RUM'),
         kind('net', 'NETS'),
       ],
+    },
+    {
+      // 13c (your test 12 Dec): how many guns the ship has on each side, the bow and the stern
+      title: 'GUNS',
+      cells: p
+        ? [
+            cell('ball', 'SIDE GUNS', `${gunsOn(p, 'port')}+${gunsOn(p, 'starboard')}`),
+            cell('ball', 'BOW GUNS', gunsOn(p, 'bow')),
+            cell('ball', 'STERN GUNS', gunsOn(p, 'stern')),
+          ]
+        : [],
+      note: 'SIDE GUNS: PORT + STARBOARD',
     },
     {
       title: 'GUNPOWDER (BROADSIDES)',

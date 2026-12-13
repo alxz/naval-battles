@@ -28,7 +28,7 @@ const CANNON: Partial<Record<ButtonName, string>> = { firePort: 'icon-cannon-lef
 /** Alpha of the words and icons on the touch buttons. */
 const LABEL_ALPHA = 0.55;
 /** The small buttons in the top panel. */
-const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'ship'];
+const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'ship', 'call'];
 
 export class TouchControls {
   /** True while the finger is on the button. */
@@ -58,6 +58,7 @@ export class TouchControls {
     onSpeed: () => void,
     onGear: () => void = () => undefined,
     onShip: () => void = () => undefined,
+    onCall: () => void = () => undefined,
   ) {
     scene.input.addPointer(2); // allow up to 3 fingers at once (rudder + sails + guns)
 
@@ -87,6 +88,8 @@ export class TouchControls {
     clock.box.setStrokeStyle().setFillStyle(0xffffff, 0);
     // M4c-5b (your iPhone test): the ship card (what is aboard) has a button of its own in the top panel.
     this.add(scene, 'ship', 'icon-ship', undefined, onShip, true);
+    // 13c (your wish 12 Dec): call the friends you see to your fight.
+    this.add(scene, 'call', 'icon-call', undefined, onCall, true);
   }
 
   /** Show or hide the ship buttons (the auto-bot arena has no ship of yours; the spyglass stays). */
@@ -139,7 +142,7 @@ export class TouchControls {
     for (const b of this.buttons) {
       if (!TOP_BUTTONS.includes(b.name)) continue;
       const r = rects[b.name];
-      const on = visible && (b.name !== 'ship' || this.shipButtonsOn);
+      const on = visible && ((b.name !== 'ship' && b.name !== 'call') || this.shipButtonsOn);
       b.box.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(on);
       b.label.setPosition(r.x + r.w / 2, r.y + r.h / 2 + dy).setVisible(on);
       if (on) b.box.setInteractive();

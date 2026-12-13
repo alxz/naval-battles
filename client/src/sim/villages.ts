@@ -57,11 +57,26 @@ export function makeVillages(seed: number, sites: readonly Site[] = VILLAGE_SITE
     const kind = hashUnit(seed, id, 401);
     const men = hashUnit(seed, id, 402);
     const base = { id, name: s.name, x: s.x, y: s.y, pierX: s.pierX, pierY: s.pierY, room, treasury: 0 };
+    if (nearestPortIsHaven(s.x, s.y, ports, p.havenVillageM)) return { ...base, owner: 'pirates', flagUp: true, men: between(men, p.pirates) };
     if (kind < p.shareLocals) return { ...base, owner: 'locals', flagUp: false, men: between(men, p.locals) };
     if (kind < p.shareLocals + p.sharePirates) return { ...base, owner: 'pirates', flagUp: false, men: between(men, p.pirates) };
     const nation = nearestNation(s.x, s.y, ports);
     return { ...base, owner: nation, flagUp: true, men: between(men, p.navy) };
   });
+}
+
+/** 13c (your test 12 Dec): the village by the pirate haven is the pirates' own, flag up, whatever the seed says. */
+export function nearestPortIsHaven(x: number, y: number, ports: readonly Port[], rangeM: number): boolean {
+  let best: Port | undefined;
+  let bestD = Infinity;
+  for (const port of ports) {
+    const d = Math.hypot(port.x - x, port.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = port;
+    }
+  }
+  return !!best && best.owner === 'pirates' && bestD <= rangeM;
 }
 
 function nearestNation(x: number, y: number, ports: readonly Port[]): string {

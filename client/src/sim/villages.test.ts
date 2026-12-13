@@ -4,9 +4,12 @@ import { applyCommand } from './commands';
 import { SHIP_CLASSES } from './data';
 import { mapLand } from './data';
 import mapJson from '../data/map.json';
+
+const MAP_PORTS = mapJson.ports as unknown as Port[]; // Vitest runs the old test sea: the map's own ports for the village rules
 import { isOpenWater } from './spawn';
 import type { World } from './types';
-import { VILLAGES, VILLAGE_SITES, landAt, makeVillages, menToLand, minAboard, moveCrew, stepVillages, stormChance, stormVillage, villageRoom, withdrawFrom } from './villages';
+import type { Port } from './port';
+import { VILLAGES, VILLAGE_SITES, landAt, makeVillages, menToLand, nearestPortIsHaven, minAboard, moveCrew, stepVillages, stormChance, stormVillage, villageRoom, withdrawFrom } from './villages';
 import { createWorld } from './world';
 
 /** Solo world, your sloop (id 1, Spanish navy) lying still at the pier of village 1, which has `owner` and `men`. */
@@ -41,14 +44,22 @@ describe('VIL-1: villages at the start', () => {
       expect(ok, s.name).toBe(true);
     }
   });
+  it('13c: the villages by the pirate haven are the pirates, flag up, for every seed; the others keep a port\'s distance', () => {
+    const near = VILLAGE_SITES.filter((v) => nearestPortIsHaven(v.x, v.y, MAP_PORTS, VILLAGES.havenVillageM));
+    expect(near.length).toBeGreaterThanOrEqual(2);
+    for (const seed of [1, 2, 3]) for (const v of makeVillages(seed, VILLAGE_SITES, MAP_PORTS)) if (near.some((n) => n.name === v.name)) expect([v.owner, v.flagUp]).toEqual(['pirates', true]);
+    for (const v of VILLAGE_SITES) for (const p of MAP_PORTS) expect(Math.hypot(p.x - v.x, p.y - v.y), `${v.name} / ${p.name}`).toBeGreaterThan(500);
+  });
   it('by seed: about half locals without a flag, pirates without a flag, the rest a nation with its flag; the same seed the same villages', () => {
-    const a = makeVillages(5);
-    expect(makeVillages(5)).toEqual(a);
+    const a = makeVillages(5, VILLAGE_SITES, MAP_PORTS);
+    expect(makeVillages(5, VILLAGE_SITES, MAP_PORTS)).toEqual(a);
     const locals = a.filter((v) => v.owner === 'locals');
     expect(locals.length).toBeGreaterThan(a.length * 0.25);
     expect(a.some((v) => v.owner === 'pirates')).toBe(true);
     for (const v of a) {
-      expect(v.flagUp).toBe(v.owner !== 'locals' && v.owner !== 'pirates');
+      const haven = nearestPortIsHaven(v.x, v.y, MAP_PORTS, VILLAGES.havenVillageM);
+      expect(v.flagUp).toBe(haven || (v.owner !== 'locals' && v.owner !== 'pirates'));
+      if (haven) expect(v.owner).toBe('pirates');
       expect(v.room).toBe(villageRoom());
       if (v.owner === 'locals') expect(v.men).toBeLessThanOrEqual(VILLAGES.locals[1]);
     }

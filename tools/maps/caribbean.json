@@ -1011,16 +1011,13 @@
   "bandGapM": 260,
   "closeCovesM": 80
  },
+ "villageMinPortM": 1000,
+ "villageMinVillageM": 700,
  "villages": [
   {
    "name": "Gonave south",
    "island": "Gonave",
    "side": "s"
-  },
-  {
-   "name": "Gonave north",
-   "island": "Gonave",
-   "side": "n"
   },
   {
    "name": "Great Inagua south",
@@ -1105,11 +1102,6 @@
    "name": "Grand Cayman north",
    "island": "Grand Cayman",
    "side": "n"
-  },
-  {
-   "name": "Grand Cayman south",
-   "island": "Grand Cayman",
-   "side": "s"
   },
   {
    "name": "Juventud south",

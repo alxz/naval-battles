@@ -35,6 +35,8 @@ export interface HudLayout {
   clock: Rect;
   /** Size of a touch button (0 on a computer). */
   buttonSize: number;
+  /** 13c (your test 12 Dec): the ship card icon in the top row of a computer (a top-panel button on touch screens, b.ship). */
+  shipCard: Rect;
   /** The spyglass icon (computer; on touch screens the spyglass is a TouchControls button: same rect). */
   spyglass: Rect;
   /** The automatic combat zoom on / off: an icon on a computer, a small button on touch screens. */
@@ -111,9 +113,9 @@ export function isCompact(height: number): boolean {
 
 /** The zoom button (touch) sits to the right of my ship panel; its left edge. */
 export function zoomButtonX(width: number, height: number): number {
-  // Five small buttons in the middle of the top edge: gear, sound, auto zoom, pause (M3 step 7c), the ship card (M4c-5b).
+  // Six small buttons in the middle of the top edge: gear, sound, auto zoom, pause (M3 step 7c), the ship card (M4c-5b), the call for help (13c).
   // (The time speed is a clock icon at the right edge above the binoculars since Squadrons 3.)
-  return Math.round(width / 2 - smallButtonSize(height) * 2.5 - HUD_MARGIN * 2) + 4; // (+4: clear of a tablet's ship panel)
+  return Math.round(width / 2 - smallButtonSize(height) * 3 - HUD_MARGIN * 2.5) + 4; // (+4: clear of a tablet's ship panel)
 }
 
 /** The small buttons at the top on touch screens (zoom, sound) are this big. */
@@ -148,6 +150,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   const chart: Rect = touch ? chartButton : { x: sound.x + sound.w + 6, y: sound.y, w: sound.w, h: sound.h };
   const spyglass: Rect = touch ? b.zoom : { x: chart.x + chart.w + 6, y: chart.y, w: chart.w, h: chart.h };
   const autoZoom: Rect = touch ? { x: sound.x + sound.w + m, y: m, w: z, h: z } : { x: spyglass.x + spyglass.w + 6, y: chart.y, w: chart.w, h: chart.h };
+  const shipCard: Rect = { x: autoZoom.x + autoZoom.w + 6, y: chart.y, w: chart.w, h: chart.h };
   // Touch (M3 step 4b): a big minimap at the top right, left of the right column of buttons;
   // as wide as MINIMAP_TOUCH_SCALE buttons, but never onto the small buttons in the top middle.
   const frame = mapFrame(height);
@@ -179,7 +182,8 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     sound,
     chart,
     minimap,
-    clock: touch ? b.speed : { x: autoZoom.x + autoZoom.w + 6, y: chart.y, w: chart.w, h: chart.h },
+    shipCard: touch ? b.ship : shipCard,
+    clock: touch ? b.speed : { x: shipCard.x + shipCard.w + 6, y: chart.y, w: chart.w, h: chart.h },
     spyglass,
     autoZoom,
     buttonSize,
@@ -229,6 +233,7 @@ export type ButtonName =
   | 'pause'
   | 'speed'
   | 'ship' // M4c-5b: the ship card (what is aboard), a button of the top panel
+  | 'call' // 13c: call the friends you see to your fight, a button of the top panel
   | 'gear';
 
 /**
@@ -280,5 +285,6 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
     pause: at(top + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
     speed: stacked ? at(width - e - spyS, spyY - 3 - spyS, spyS) : at(width - e - 2 * spyS - 3, spyY, spyS), // M4b 5b-2: time x1 / x2 / x4 in Solo; Squadrons 3: a clock above the binoculars
     ship: at(top + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4c-5b (your iPhone test): opens the ship card
+    call: at(top + 5 * (z + HUD_MARGIN), HUD_MARGIN, z), // 13c: call the friends
   };
 }

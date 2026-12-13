@@ -1,0 +1,3 @@
+# Parked idea: less boring sailing against the wind (12 Dec 2026)
+
+Your note after 13b: going against the wind is still too slow and boring. Options (see the chat of 12 Dec): (1) raise `data/upwind.json` minMps / edgeMps (cheapest); (2) a better polar just past the no-go angle (`polars.json`: share at 50 deg 0.4 -> 0.5-0.55), so tacks at 45-50 deg are fast; (3) a "tack boost": a short speed bonus after a good turn through the wind (reward for sailing well), (4) a wind that shifts less often or a calmer wind in the middle of the sea, (5) auto-tack on the helm (the autopilot already tacks), (6) the sail button "SHEET IN": a held key for a close-hauled burst that costs crew stamina. Decide one first, then tune with the arena.

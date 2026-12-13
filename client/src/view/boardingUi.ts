@@ -203,6 +203,13 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   if (e.type === 'rescued' && e.byShipId === meId) {
     return { title: 'MEN RESCUED!', line: `${e.men} SURVIVORS FROM A BOAT JOIN YOUR CREW`, good: true };
   }
+  // 13c: the answer to the call for help (key C, the CALL button on a phone).
+  if (e.type === 'helpCalled' && e.shipId === meId) {
+    if (e.refused === 'cooldown') return { title: 'WAIT', line: `YOU CALLED LATELY: AGAIN IN ${e.wait ?? 0} S`, good: false };
+    if (e.refused === 'noFoe') return { title: 'NO ENEMY IN SIGHT', line: 'THERE IS NO ONE TO CALL THEM AGAINST', good: false };
+    if (e.refused === 'noFriend') return { title: 'NO FRIENDS NEAR', line: 'NO FRIEND SHIP IN SIGHT WITHIN 1000 M', good: false };
+    return { title: 'HELP CALLED!', line: `${e.called} FRIEND${e.called === 1 ? '' : 'S'} COME TO YOUR FIGHT`, good: true };
+  }
   // M4g-2 (your test 8 Dec: shot at in Pirate Haven): say why the shore guns fire.
   if (e.type === 'offender' && e.shipId === meId) {
     if (PORTS[e.port]?.haven) return { title: 'PIRATES ONLY!', line: 'THE HAVEN LETS NO NATION IN: ITS GUNS FIRE. SAIL OUT', good: false };

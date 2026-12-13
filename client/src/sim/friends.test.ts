@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from './world';
-import { callFriends, canCome, fightOf } from './friends';
+import { callForHelp, callFriends, canCome, fightOf } from './friends';
+import { applyCommand } from './commands';
+import { FRIENDS } from './data';
 import { stepPerception } from './perception';
 import { newBot } from './bot';
 import type { World } from './types';
@@ -84,5 +86,37 @@ describe('a prize that hoisted your flag is no target for your friends (M4c-8)',
     const cmds = thinkBots(w, []);
     expect(bot.enemyId).toBe(-1);
     expect(cmds.some((c) => c.type === 'fire')).toBe(false);
+  });
+});
+
+describe('13c: the call for help', () => {
+  it('a friend you see within 1000 m comes, even one busy with a foe of its own; one call per cooldown', () => {
+    const w = scene();
+    w.ships[2]!.x = -700; // the friend, 700 m west: in sight
+    stepPerception(w, [], 1);
+    w.bots[1]!.enemyId = 99; // busy with something else
+    const e = callForHelp(w, w.ships[0]!);
+    expect(e).toEqual({ type: 'helpCalled', shipId: 1, called: 1 });
+    expect(w.bots[1]!.enemyId).toBe(2);
+    const again = callForHelp(w, w.ships[0]!);
+    expect(again).toMatchObject({ refused: 'cooldown' });
+    expect(again.type === 'helpCalled' && again.wait).toBeGreaterThan(0);
+    w.tick += Math.round(FRIENDS.helpCooldownSeconds * 30) + 1;
+    expect(callForHelp(w, w.ships[0]!)).toMatchObject({ called: 1 });
+  });
+  it('refused with no enemy in sight, or no friend within the range', () => {
+    const far = scene(); // the friend is 3000 m away
+    expect(callForHelp(far, far.ships[0]!)).toMatchObject({ refused: 'noFriend' });
+    const none = scene();
+    none.ships[1]!.x = 4000;
+    expect(callForHelp(none, none.ships[0]!)).toMatchObject({ refused: 'noFoe' });
+  });
+  it('the command pushes the answer as an event', () => {
+    const w = scene();
+    w.ships[2]!.x = -700;
+    stepPerception(w, [], 1);
+    w.events = [];
+    applyCommand(w, { type: 'callHelp', shipId: 1 });
+    expect(w.events.some((e) => e.type === 'helpCalled' && e.called === 1)).toBe(true);
   });
 });

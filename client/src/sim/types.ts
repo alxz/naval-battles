@@ -143,6 +143,7 @@ export type SimEvent =
   | { type: 'ransom'; shipId: number; targetId: number; gold: number; waves: number }
   | { type: 'yielded'; shipId: number; byShipId: number; waves: number } // M4e-4: the defender struck in a boarding (then 'captured')
   | { type: 'parleyRefused'; shipId: number; targetId: number; share: number; from: 'attacker' | 'defender' } // M4e-4: a ransom offer or demand was refused
+  | { type: 'helpCalled'; shipId: number; called: number; refused?: 'cooldown' | 'noFoe' | 'noFriend'; wait?: number } // 13c: the answer to a call for help
   | { type: 'netTimeout'; shipId: number; otherId: number; what: 'plan' | 'answer' | 'prize' } // MP-2: a captain did not answer in time; the default was taken
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.
   | { type: 'oldShipSold'; shipId: number; byShipId: number; gold: number; shipClass: string } // M4-4b: you took a prize as your ship: the old hull is sold for half its value
@@ -396,6 +397,7 @@ export interface World {
   reborn?: { shipId: number; captorId: number; port: number; untilTick: number; deeds: number }[]; // UI 4: re-born (sold) ships and the captor they must not meet
   deeds?: Record<number, number>; // UI 4: how many ships each ship has captured or sunk
   truces?: { a: number; b: number; untilTick: number }[];
+  helpCalls?: Record<number, number>; // 13c: the tick of the last call for help of each captain (the cooldown)
   /** M4b (D41): what every ship has seen of the others (sim/perception.ts). Made at the first update if absent. */
   sight?: ShipSight[];
   /** M4b step 5a: fog banks for the rules (sim/fog.ts). Absent = clear air everywhere. */
@@ -555,6 +557,7 @@ export interface VillageParams {
   sightM: number; // a passing ship of a captain's side sees a raised flag from this far (the side's chart learns it)
   shareLocals: number; // at the start: this share of the villages has only locals (a few men, no flag) ...
   sharePirates: number; // ... this share pirates (no flag until a battle); the rest a garrison of the nearest port's nation
+  havenVillageM: number; // 13c: a village this close to the pirate haven (nearer than any other port) is a pirate village, flag up, from the start
   locals: [number, number]; // men at the start (from, to)
   pirates: [number, number];
   navy: [number, number];
@@ -879,6 +882,7 @@ export type Command =
   | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
   | { type: 'addCaptain'; shipId: number; name: string; manualBoarding: boolean } // MP-1: a living person steers this ship (his captures ask for a decision)
   | { type: 'removeCaptain'; shipId: number } // MP-1: the person left; the ship is nobody's
+  | { type: 'callHelp'; shipId: number } // 13c (your wish 12 Dec): call the friends you see (within helpRangeM) to your fight
   | { type: 'setNet'; on: boolean } // MP-2: LAN rules on / off (the host sets them; Solo can test them)
   | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
   | { type: 'boardPlan'; shipId: number; plan: AttackPlan | DefencePlan } // M4e-2 (D102): the plan of the next wave (the attacker's or the defender's by the ship)

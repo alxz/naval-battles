@@ -10,6 +10,9 @@ import autopilotJson from '../data/autopilot.json';
 import islandsJson from '../data/islands.json';
 import generatedJson from '../data/islandsGenerated.json';
 import mapJson from '../data/map.json';
+import mapPictureJson from '../data/mapPicture.json';
+import { quayLayout, quayOnWater, quayPolygon } from './quay';
+import type { QuayShip } from './quay';
 import polarsJson from '../data/polars.json';
 import shoreJson from '../data/shore.json';
 import skillsJson from '../data/skills.json';
@@ -115,12 +118,30 @@ export function structures(islands: readonly Island[]): Island[] {
   return islands.flatMap((island) => (island.solids ?? []).map((s) => ({ name: `${island.name}: ${s.name}`, kind: 'structure', points: s.points })));
 }
 
-/** The land of the map (D48, D83): coast polygons from tools/build_map.py, the ports on them. */
+/** 13c: the ships at the quays of the map's ports, by port name (picture and solid hulls share this list); none in the old test sea. */
+export const QUAY_SHIPS: Record<string, QuayShip[]> = {};
+
+/** The land of the map (D48, D83): coast polygons from tools/build_map.py, the ports on them, and the quay ships as solids (13c). */
 export function mapLand(): Island[] {
-  return mapJson.islands.map((island) => {
+  const dims = Object.fromEntries(Object.entries(SHIP_CLASSES).map(([id, c]) => [id, { length: c.length, beam: c.beam }]));
+  const base = mapJson.islands.map((island) => {
     const ports = mapJson.ports.filter((p) => p.island === island.name);
     return { name: island.name, kind: island.kind, points: island.points, ...(ports.length > 0 ? { ports } : {}) };
   });
+  const coasts = base.map((i) => i.points);
+  for (const k of Object.keys(QUAY_SHIPS)) delete QUAY_SHIPS[k];
+  const solidsOf = new Map<string, { name: string; points: { x: number; y: number }[] }[]>();
+  for (const t of mapPictureJson.towns as { port: string; size: string; village?: boolean; pier?: number[] }[]) {
+    if (t.village || !t.pier) continue;
+    const ships = quayOnWater(quayLayout(t.pier, t.size, dims), dims, coasts);
+    QUAY_SHIPS[t.port] = ships;
+    const island = mapJson.ports.find((p) => p.name === t.port)?.island;
+    if (!island) continue;
+    const list = solidsOf.get(island) ?? [];
+    ships.forEach((q, k) => list.push({ name: `${t.port} quay ${k + 1} (${q.shipClass})`, points: quayPolygon(q, dims) }));
+    solidsOf.set(island, list);
+  }
+  return base.map((i) => (solidsOf.has(i.name) ? { ...i, solids: solidsOf.get(i.name)! } : i));
 }
 
 const LAND: Island[] = TEST_SEA ? [...islandsJson.islands, ...generatedJson.islands] : mapLand();
@@ -149,6 +170,8 @@ export interface FriendParams {
   fightRangeM: number; // an enemy you see this close is your fight
   callRangeM: number; // friends within this range of you hear of it
   minHullShare: number; // a friend with less hull than this stays out
+  helpRangeM: number; // 13c: the CALL FOR HELP reaches friends this close that you see (even those busy with a foe of their own)
+  helpCooldownSeconds: number; // 13c: one call this often
 }
 export const FRIENDS: FriendParams = friendsJson;
 /** MP-2 (D107): the timers of a LAN game. */

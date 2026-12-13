@@ -1,3 +1,4 @@
+import { callForHelp } from './friends';
 import { landAt, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
@@ -179,6 +180,9 @@ export function applyCommand(world: World, command: Command): void {
       if (ship.struck || boardingOf(world, ship.id)) break; // M4-1: a struck ship fires no more; M4-2: nor a ship locked in a boarding
       // Port law (D40): firing in a port's safe water is allowed, but it has its price (sim/law.ts).
       if (orderBroadside(world, ship, command.side, STEP_SECONDS, undefined, command.trainDeg ?? 0)) onBroadsideFired(world, ship);
+      break;
+    case 'callHelp': // 13c: friends you see come to your fight
+      world.events.push(callForHelp(world, ship));
       break;
     case 'villageLand': // VIL-1: the boats go ashore at a village (sim/villages.ts)
       landAt(world, ship, command.villageId);

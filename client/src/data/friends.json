@@ -2,5 +2,7 @@
   "everySeconds": 5,
   "fightRangeM": 1500,
   "callRangeM": 5000,
-  "minHullShare": 0.45
+  "minHullShare": 0.45,
+  "helpRangeM": 1000,
+  "helpCooldownSeconds": 30
 }
