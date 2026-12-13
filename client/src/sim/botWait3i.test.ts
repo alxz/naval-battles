@@ -33,14 +33,14 @@ describe('renegades and ports', () => {
     const params = SHIP_CLASSES['sloop']!;
     // 3w (D86): the black flag is let into the pirate haven only; other ships are not let in there.
     const renegade = portsForBot({ renegade: true } as never, ports, params);
-    expect(renegade.map((p) => p.name)).toEqual(['Pirate Haven']);
+    expect(renegade.map((p) => p.name)).toEqual(['Pirate Haven', 'Cutlass Cove']);
     const other = portsForBot({} as never, ports, params);
     expect(other.length).toBeGreaterThan(0);
     expect(other.some((p) => p.haven)).toBe(false);
     // a pirate that is not a renegade (a hidden one) may use the haven and the ordinary ports
     const hidden = portsForBot({} as never, ports, params, undefined, true);
     expect(hidden.some((p) => p.haven)).toBe(true);
-    expect(hidden.length).toBe(other.length + 1);
+    expect(hidden.length).toBe(other.length + 2);
     // the haven is a small round harbour: a frigate is too long for it
     expect(portsForBot({ renegade: true } as never, ports, SHIP_CLASSES['frigate']!).length).toBe(0);
   });

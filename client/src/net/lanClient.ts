@@ -145,7 +145,10 @@ export class LanClient {
     if (this.httpBase === '' || this.name === '') return false;
     this.lastLogSentAt = performance.now();
     try {
-      const r = await fetch(`${this.httpBase}/clientlog?name=${encodeURIComponent(this.name)}`, { method: 'POST', body: text, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      // 13d: a log is text and shrinks about 10 times in gzip; `gz=1` tells the host (content type stays text/plain: no CORS preflight)
+      const gz = await gzipText(text);
+      const q = `name=${encodeURIComponent(this.name)}${gz ? '&gz=1' : ''}`;
+      const r = await fetch(`${this.httpBase}/clientlog?${q}`, { method: 'POST', body: gz ?? text, headers: { 'content-type': gz ? 'text/plain' : 'text/plain; charset=utf-8' } });
       this.logSendNote = r.ok ? 'LOG SENT' : `LOG REFUSED (${r.status})`;
       return r.ok;
     } catch {
@@ -165,5 +168,16 @@ export class LanClient {
   close(): void {
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.socket?.close();
+  }
+}
+
+/** gzip of a text (null when this browser cannot, or on any error: the plain text is sent then). */
+export async function gzipText(text: string): Promise<ArrayBuffer | null> {
+  try {
+    if (typeof CompressionStream === 'undefined') return null;
+    const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+    return await new Response(stream).arrayBuffer();
+  } catch {
+    return null;
   }
 }

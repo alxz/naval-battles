@@ -25,6 +25,8 @@ const POOL: Readonly<Record<string, readonly string[]>> = {
 
 /** How far apart the sterns lie along the shore (metres): ships lie 45 degrees off the pier, so the hulls stay 37 m apart. */
 const SPACING_M = 52;
+/** 13d (your test 13 Dec: ships in the way at Port Royal and Santiago): the first ships lie this far to either side of the pier's line, so the lane to the pier stays open. */
+export const LANE_HALF_M = 48;
 
 /**
  * Where the quay ships lie: half turned (45 degrees) off the pier, sterns 14 m out along the pier, spread along the shore. The pool is
@@ -40,19 +42,19 @@ export function quayLayout(pier: readonly number[], size: string, dims: Readonly
   const uy = (y1 - y0) / length;
   const nx = -uy;
   const ny = ux;
-  const heading = Math.atan2(uy, ux) - Math.PI / 4;
-  const dx = Math.cos(heading);
-  const dy = Math.sin(heading);
   const turn = Math.abs(Math.round(x0 * 7 + y0 * 3)) % pool.length;
   const n = pool.length === 2 ? 2 : size === 'large' ? 4 : size === 'medium' ? 3 : 2;
   const out: QuayShip[] = [];
   for (let k = 0; k < n; k++) {
     const shipClass = pool[(k + turn) % pool.length]!;
     const half = (dims[shipClass]?.length ?? 50) / 2;
-    const lat = (k - (n - 1) / 2) * SPACING_M;
+    // 13d: the ships lie in pairs to the two sides of the pier's line (none on it), each leaning its bow away from the lane
+    const side = k % 2 === 0 ? -1 : 1;
+    const lat = side * (LANE_HALF_M + Math.floor(k / 2) * SPACING_M);
+    const heading = Math.atan2(uy, ux) + side * (Math.PI / 4);
     const sx = x0 + ux * 14 + nx * lat;
     const sy = y0 + uy * 14 + ny * lat;
-    out.push({ x: sx + dx * half, y: sy + dy * half, headingRad: heading, shipClass });
+    out.push({ x: sx + Math.cos(heading) * half, y: sy + Math.sin(heading) * half, headingRad: heading, shipClass });
   }
   return out;
 }

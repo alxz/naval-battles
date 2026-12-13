@@ -13,6 +13,7 @@
 // The log of this host is at  http://<address>:4200/log  and a short status at  /status.
 
 import { createServer } from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { collectLogs, pruneLogs, type ClientLogs, type LogPage } from './clientLogs';
 import { networkInterfaces } from 'node:os';
@@ -142,7 +143,17 @@ const server = createServer((req, res) => {
       if (size <= CLIENT_LOG_MAX) chunks.push(c);
     });
     req.on('end', () => {
-      const ok = size <= CLIENT_LOG_MAX && clientLogs.put(name, Buffer.concat(chunks).toString('utf8'), Date.now());
+      let text = '';
+      let ok = size <= CLIENT_LOG_MAX;
+      if (ok) {
+        try {
+          const body = Buffer.concat(chunks);
+          text = (url.searchParams.get('gz') === '1' ? gunzipSync(body, { maxOutputLength: CLIENT_LOG_MAX }) : body).toString('utf8'); // 13d: gzip from the browser
+        } catch {
+          ok = false;
+        }
+      }
+      ok = ok && clientLogs.put(name, text, Date.now());
       res.writeHead(ok ? 200 : 413, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
       res.end(ok ? 'ok' : 'refused');
     });

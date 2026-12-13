@@ -1490,7 +1490,13 @@ function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: Shi
   // 3ac (your note 2 Dec: few ships come to the pirate haven): a pirate (or a smuggler) has the haven among its stops, if its ship fits in.
   const base = tradeStopsFor(ship.shipClass, params, islands, p);
   const trader = !!SHIP_CLASSES[ship.shipClass]?.trader;
-  const haven = canUseHaven(ship, p) ? portsFor(portsCached(islands), params, p).find((port) => port.haven) : undefined;
+  // MP 16: there are two havens now: the bot picks the nearer one (a trader of the east does not cross the whole map for the west one).
+  let haven: Port | undefined;
+  if (canUseHaven(ship, p)) {
+    for (const port of portsFor(portsCached(islands), params, p)) {
+      if (port.haven && (!haven || Math.hypot(port.x - ship.x, port.y - ship.y) < Math.hypot(haven.x - ship.x, haven.y - ship.y))) haven = port;
+    }
+  }
   const sets: StopSets = haven ? (trader ? { ...base, ports: [...base.ports, { x: haven.x, y: haven.y }] } : { ...base, islands: [...base.islands, { x: haven.x, y: haven.y }] }) : base;
   const next = nextRouteStop(world, bot, ship, sets, trader, bot.renegade ? p.renegadeRouteStops : p.routeStops, p.traderArriveM);
   if (!next) {

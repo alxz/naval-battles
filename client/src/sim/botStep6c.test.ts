@@ -75,7 +75,7 @@ describe('harbour boats tow (stepShip with towMps)', () => {
     const wind = { fromRad: -Math.PI / 2, strength: 0.7 };
     const ship = { ...at(1, 0, 0, -Math.PI / 2), sailLevel: 1 };
     for (let i = 0; i < 1800; i++) stepShip(ship, sloop, wind, 1 / 30, undefined, DAMAGE.port.towMps);
-    expect(ship.speed).toBeCloseTo(DAMAGE.port.towMps, 1);
+    expect(ship.speed).toBeGreaterThanOrEqual(DAMAGE.port.towMps - 0.1); // the tow is a floor: with MP 15 the sails alone can be faster
     const still = { ...at(2, 0, 0, -Math.PI / 2), sailLevel: 0 };
     for (let i = 0; i < 300; i++) stepShip(still, sloop, wind, 1 / 30, undefined, DAMAGE.port.towMps);
     expect(still.speed).toBeCloseTo(0, 6);

@@ -1,6 +1,6 @@
 {
-  "minMps": 3,
-  "edgeMps": 5,
+  "minMps": 4,
+  "edgeMps": 6,
   "topMps": 10,
   "skillGain": 4.5,
   "minSkillFactor": 0.9

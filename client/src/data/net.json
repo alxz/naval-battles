@@ -1,6 +1,6 @@
 {
   "prizeWindowSeconds": 20,
-  "boardPlanSeconds": 10,
+  "boardPlanSeconds": 30,
   "parleyAnswerSeconds": 15,
   "respawnSeconds": 30,
   "snapshotEverySteps": 1,

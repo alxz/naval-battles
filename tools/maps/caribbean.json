@@ -192,9 +192,9 @@
    "name": "Ile-a-Vache",
    "ellipsePx": [
     1112,
-    611,
+    615,
     10,
-    4
+    3
    ]
   },
   {
@@ -323,6 +323,15 @@
     558,
     6,
     3
+   ]
+  },
+  {
+   "name": "Silver Cay",
+   "ellipsePx": [
+    1392,
+    452,
+    24,
+    10
    ]
   }
  ],
@@ -834,6 +843,21 @@
    "harbourM": 100,
    "fort": true,
    "moat": true
+  },
+  {
+   "name": "Cutlass Cove",
+   "owner": "pirates",
+   "px": [
+    1371,
+    452
+   ],
+   "town": "small",
+   "anchorClearM": 60,
+   "towM": 250,
+   "haven": true,
+   "harbourM": 100,
+   "fort": true,
+   "moat": true
   }
  ],
  "port": {
@@ -920,7 +944,7 @@
    "name": "Ile-a-Vache",
    "px": [
     1112,
-    611
+    615
    ]
   },
   {

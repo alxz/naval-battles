@@ -1,0 +1,3 @@
+# Parked idea: port life, moving ships in the harbour (13 Dec 2026, D37, D85)
+
+Today the quay ships are solid hulls that stand still (`sim/quay.ts`, lane to the pier kept free since MP 15). Idea: they move inside the harbour, sometimes lie at anchor for 2-3 minutes, boats row between ships and the shore. Fits port life (D85). First small version: purely visual boats between the fixed hulls and the shore (no collisions, no sim state); second: a few hulls that slowly swing at anchor; only last: hulls that really sail and so must be moving solids for the collision code and the bots' route planner (this is the costly part, and it must stay out of the lane).

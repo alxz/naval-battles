@@ -3,7 +3,7 @@ import { createArenaWorld } from '../sim/arena';
 import { ISLANDS } from '../sim/data';
 import { pointInPolygon } from '../sim/geometry';
 import { PORTS } from '../sim/port';
-import { ArenaLog, BUILD_LABEL, clock, fingerprint, headerLines, placeText, standings } from './arenaLog';
+import { ArenaLog, BUILD_LABEL, clock, fingerprint, headerLines, placeText, shortBuildLabel, standings } from './arenaLog';
 
 describe('arena log', () => {
   it('clock writes game time as mm:ss and h:mm:ss', () => {
@@ -51,7 +51,9 @@ describe('arena log v2', () => {
   it('the header says which build and which data wrote the log; fingerprints change with the data', () => {
     const w = createArenaWorld(1);
     const head = headerLines(w, 77).join('\n');
-    expect(head).toContain(BUILD_LABEL);
+    expect(head).toContain(shortBuildLabel());
+    expect(shortBuildLabel().length).toBeLessThan(BUILD_LABEL.length); // the old steps stay out of the log header
+    expect(shortBuildLabel('NEW (a; b; c); OLD (x); OLDER (y)')).toBe('NEW (a; b; c)');
     expect(head).toMatch(/islands \d+ shapes [0-9a-f]{8}/);
     expect(head).toContain('seed 77');
     expect(head).toContain('ports:');

@@ -32,8 +32,8 @@ function seaPoint(port: P, clr: number): P | null {
 describe('the Cuba map (M3c)', () => {
   const ports = portsOf(land);
 
-  it('has the eight ports, Havana among them', () => {
-    expect(ports.length).toBe(8);
+  it('has the nine ports, Havana among them', () => {
+    expect(ports.length).toBe(9);
     expect(ports.find((p) => p.name === 'Havana')?.owner).toBe('spain');
   });
 

@@ -19,7 +19,7 @@ describe('polarShare', () => {
   });
 
   it('draws a straight line between two points', () => {
-    expect(polarShare(sloop, 60)).toBeCloseTo((0.4 + 0.65) / 2);
+    expect(polarShare(sloop, 60)).toBeCloseTo((0.5 + 0.65) / 2);
   });
 
   it('a sloop sails closer to the wind than a frigate (plan 4.3)', () => {

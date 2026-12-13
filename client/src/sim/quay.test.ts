@@ -18,7 +18,7 @@ describe('13c: the quay ships are solid and many (2 small, 3 medium, 4 large; di
       const ships = quayLayout(pier, size, dims);
       expect(ships.length, size).toBe(n);
       expect(new Set(ships.map((q) => q.shipClass)).size, size).toBe(n);
-      for (const q of ships) expect(q.headingRad).toBeCloseTo(-Math.PI / 2 - Math.PI / 4); // the pier runs north: the bow points north-west
+      for (const q of ships) expect(Math.abs(Math.abs(q.headingRad + Math.PI / 2) - Math.PI / 4)).toBeLessThan(1e-9); // the pier runs north: the bow points 45 degrees to one side or the other
     }
     expect(quayLayout(pier, 'village', dims)).toEqual([]);
     expect(quayLayout([0, 0, 0, 0], 'large', dims)).toEqual([]);
@@ -29,6 +29,21 @@ describe('13c: the quay ships are solid and many (2 small, 3 medium, 4 large; di
     const polys = ships.map((q) => quayPolygon(q, dims));
     for (const poly of polys) for (const p of piers) for (const pt of poly) expect(dist(pt.x, pt.y, p[0]!, p[1]!, p[2]!, p[3]!)).toBeGreaterThan(3);
     for (let a = 0; a < ships.length; a++) for (let b = a + 1; b < ships.length; b++) for (const pt of polys[a]!) expect(pointInPolygon(pt, polys[b]!)).toBe(false);
+  });
+  it('13d: the lane to the pier (its line out to sea, 30 m either side) is free of hulls in every port of the map', () => {
+    for (const t of (mapPicture.towns as { port: string; pier?: number[]; village?: boolean }[]).filter((q) => !q.village && q.pier)) {
+      const [x0, y0, x1, y1] = t.pier!;
+      const len = Math.hypot(x1! - x0!, y1! - y0!);
+      const ux = (x1! - x0!) / len;
+      const uy = (y1! - y0!) / len;
+      for (const q of QUAY_SHIPS[t.port] ?? []) {
+        for (const pt of quayPolygon(q, dims)) {
+          const along = (pt.x - x0!) * ux + (pt.y - y0!) * uy;
+          const across = Math.abs(-(pt.x - x0!) * uy + (pt.y - y0!) * ux);
+          if (along > 0) expect(across, `${t.port} ${q.shipClass}`).toBeGreaterThan(30);
+        }
+      }
+    }
   });
   it('a ship that would stand on land is left out', () => {
     const ships = quayLayout([0, 0, 0, -21], 'large', dims);

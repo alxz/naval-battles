@@ -22,5 +22,7 @@ Rule (10 Dec): every anomaly or non-standard behaviour seen in a log or on scree
 | F16 | 11 Dec, same test | Sailing back to your own village with a small crew gave "too few men to land" though you only want the treasury. | `sim/villages.ts` `landProblem` | [x] VIL 3: your own village needs no landing party; the hint says `G: VISIT NAME: 35 GOLD, AMMO, 12 MEN`; a village of others says how many men it needs |
 | F17 | 11 Dec, same test | The goals list does not change in LAN: a LAN page has no goal at all (the goal is chosen only by Solo's `restart`). | `scenes/SeaScene.ts` (`chooseGoal` only in `restart`) | [x] MP-13 (12 Dec): goals for every captain, kept by the host |
 | F18 | 11 Dec, same test | Villages were taken by people only (bots left them alone). | `sim/bot.ts` | [x] VIL 3: bots raid villages; the owner's ships answer the alarm (`sim/villageBots.ts`) |
+| F19 | 13 Dec, LAN log 11h55 | Ships ran aground at Ile-a-Vache (narrow strait to Hispaniola, `no route`). | `caribbean.json` addLand | [x] MP 15: islet shrunk, strait widened |
+| F20 | 13 Dec, same log | `GOAL:` line three times in a log (host and two clients); `TIME UP (LAN): no wave plan in time` twice. | `scenes/SeaScene.ts`, `data/net.json` | [x] MP 15: only the host writes it; wave wait 30 s |
 
 Ideas to check for F1: a flee decision keeps its mode for a minimum time (hysteresis); `chase` must not start again against a foe whose odds are still poor; the same loop could be searched for in the arena logs (`LEAVES` repeated for one ship).

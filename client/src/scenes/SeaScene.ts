@@ -1576,7 +1576,7 @@ export class SeaScene extends Phaser.Scene {
   private onGoalEvent(e: Extract<SimEvent, { type: 'goalDone' | 'goalFailed' }>): void {
     const world = this.sim.world;
     const mine = e.shipId === this.myId;
-    this.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`);
+    if (!this.lanClient) this.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`); // 13d: in a LAN game the host writes the line once (not on every screen)
     if (mine) this.goalFlashUntil = world.tick / 30 + 8;
     if (e.type === 'goalDone') {
       const me = captainOf(world, this.myId)?.name ?? '';

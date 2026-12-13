@@ -60,7 +60,7 @@ describe('forts and villages on the map (M3b 3f)', () => {
   it('only large ports (and the pirate haven, 3ab) have a fort; every fort has its sea wall and stands on its port\'s gun', () => {
     for (const t of all) {
       if (t.village) continue;
-      if (t.size !== 'large' && t.port !== 'Pirate Haven') expect(t.fort).toBeUndefined();
+      if (t.size !== 'large' && !(mapJson.ports as readonly { name: string; haven?: boolean }[]).find((p) => p.name === t.port)?.haven) expect(t.fort).toBeUndefined();
       if (t.fort) {
         expect(['n', 's', 'e', 'w']).toContain(t.fort.face);
         const guns = mapJson.ports.find((p) => p.name === t.port)?.guns ?? [];

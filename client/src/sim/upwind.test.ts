@@ -52,9 +52,9 @@ describe('upwindMps (M4c-2)', () => {
 });
 
 describe('M4c-3: faster headway (your test 7 Dec)', () => {
-  it('a bow into the wind still makes 3 m/s for an average crew, and the best crews reach 8-10 m/s at the edge', () => {
-    expect(UPWIND.minMps).toBe(3);
-    expect(upwindMps(0, noGo, { seamanship: 1 })).toBeCloseTo(3, 9);
+  it('a bow into the wind still makes 4 m/s for an average crew, and the best crews reach 8-10 m/s at the edge', () => {
+    expect(UPWIND.minMps).toBe(4);
+    expect(upwindMps(0, noGo, { seamanship: 1 })).toBeCloseTo(4, 9);
     expect(upwindMps(noGo, noGo, { seamanship: 1.2 })).toBeGreaterThanOrEqual(8);
     expect(upwindMps(noGo, noGo, { seamanship: 1.2 })).toBeLessThanOrEqual(10);
   });

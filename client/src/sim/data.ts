@@ -133,7 +133,9 @@ export function mapLand(): Island[] {
   const solidsOf = new Map<string, { name: string; points: { x: number; y: number }[] }[]>();
   for (const t of mapPictureJson.towns as { port: string; size: string; village?: boolean; pier?: number[] }[]) {
     if (t.village || !t.pier) continue;
-    const ships = quayOnWater(quayLayout(t.pier, t.size, dims), dims, coasts);
+    const anchorage = mapJson.ports.find((p) => p.name === t.port);
+    // MP 15: no quay hull within 100 m of the anchorage point (a respawned ship appears 60 m from it)
+    const ships = quayOnWater(quayLayout(t.pier, t.size, dims), dims, coasts).filter((q) => !anchorage || Math.hypot(q.x - anchorage.x, q.y - anchorage.y) >= 100);
     QUAY_SHIPS[t.port] = ships;
     const island = mapJson.ports.find((p) => p.name === t.port)?.island;
     if (!island) continue;
