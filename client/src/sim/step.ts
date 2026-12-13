@@ -18,6 +18,7 @@ import { DAMAGE, ISLANDS, polarOf, SHIP_CLASSES, WIND } from './data';
 import { stepGunsAndBalls } from './guns';
 import { stepLaw } from './law';
 import { stepShore } from './shore';
+import { stepVillageGuns } from './villageGuns';
 import { touchesLand } from './land';
 import { clamp } from './math';
 import { polarShare } from './polar';
@@ -200,6 +201,7 @@ export function stepWorld(
   stepPortRepair(world, dt); // a port does it faster and better
   stepLaw(world, dt); // port law: offenders that stayed away long enough are pardoned
   stepShore(world, dt); // the shore guns fire at offenders
+  stepVillageGuns(world, dt); // VIL-6: village guns fire at enemies passing close
   stepGunsAndBalls(world, dt, undefined, islands);
   noteFights(world); // UI 5: an escort that fights for its caravan
   stepReborn(world); // UI 4: counts deeds, ends the immunity of a re-born prize

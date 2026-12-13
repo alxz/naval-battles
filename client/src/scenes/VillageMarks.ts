@@ -3,6 +3,7 @@ import { VILLAGES } from '../sim/villages';
 import type { ChartVillage } from '../view/villageUi';
 
 const RING = 0xffd27a;
+const DANGER = 0xe0503c;
 
 /** No villages (the arena): the rings hide too. */
 export const NO_VILLAGES: readonly ChartVillage[] = [];
@@ -15,6 +16,7 @@ export const NO_VILLAGES: readonly ChartVillage[] = [];
 export class VillageMarks {
   private readonly marks: { ring: Phaser.GameObjects.Graphics; flag: Phaser.GameObjects.Image }[] = [];
   private drawnScale = Number.NaN;
+  private readonly guns: { g: Phaser.GameObjects.Graphics; drawn: string }[] = []; // VIL-6
 
   private readonly scene: Phaser.Scene;
 
@@ -39,6 +41,7 @@ export class VillageMarks {
       if (p) m.ring.setPosition(p.x * s, p.y * s).setRotation(turn).setVisible(villages !== NO_VILLAGES);
       m.flag.setVisible(false);
     });
+    this.updateGuns(s, villages);
     villages.forEach((v) => {
       const m = this.marks[v.id - 1];
       if (!m) return;
@@ -48,6 +51,48 @@ export class VillageMarks {
         m.flag.setPosition(Math.round(v.x * s), Math.round(v.y * s) - 10).setVisible(true);
       } else m.flag.setVisible(false);
     });
+  }
+
+  /** VIL-6: the little guns on the shore and, when they fire at you, their reach as a dashed red arc. */
+  private updateGuns(s: number, villages: readonly ChartVillage[]): void {
+    while (this.guns.length < this.marks.length) this.guns.push({ g: this.scene.add.graphics().setDepth(1), drawn: '' });
+    const shown = new Set<number>();
+    for (const v of villages) {
+      const slot = this.guns[v.id - 1];
+      if (!slot || !v.guns) continue;
+      shown.add(v.id - 1);
+      const key = `${s}:${v.guns.length}:${v.danger ? 1 : 0}`;
+      if (slot.drawn !== key) {
+        slot.drawn = key;
+        this.drawGuns(slot.g, s, v.guns, v.seawardRad ?? 0, !!v.danger);
+      }
+    }
+    this.guns.forEach((slot, i) => slot.g.setVisible(shown.has(i)));
+  }
+
+  private drawGuns(g: Phaser.GameObjects.Graphics, s: number, spots: readonly { x: number; y: number }[], seaward: number, danger: boolean): void {
+    g.clear();
+    const ux = Math.cos(seaward);
+    const uy = Math.sin(seaward);
+    for (const spot of spots) {
+      const x = spot.x * s;
+      const y = spot.y * s;
+      // An earth bank in front, the wheels and a dark barrel pointing out to sea.
+      g.fillStyle(0x6b5a3a, 1).fillCircle(x + ux * 3 * s, y + uy * 3 * s, 5 * s);
+      g.fillStyle(0x3b2a18, 1).fillCircle(x - uy * 3 * s, y + ux * 3 * s, 2 * s).fillCircle(x + uy * 3 * s, y - ux * 3 * s, 2 * s);
+      g.lineStyle(Math.max(2, 3 * s), 0x1c1c22, 1).lineBetween(x - ux * 3 * s, y - uy * 3 * s, x + ux * 8 * s, y + uy * 8 * s);
+    }
+    const mid = spots[0];
+    if (!danger || !mid) return;
+    const half = (VILLAGES.guns.arcDeg / 2) * (Math.PI / 180);
+    const r = VILLAGES.guns.rangeM * s;
+    const dashes = 18;
+    g.lineStyle(1, DANGER, 0.7);
+    for (let i = 0; i < dashes; i++) {
+      const a = seaward - half + (i / dashes) * half * 2;
+      const b = a + half / dashes;
+      g.lineBetween(mid.x * s + Math.cos(a) * r, mid.y * s + Math.sin(a) * r, mid.x * s + Math.cos(b) * r, mid.y * s + Math.sin(b) * r);
+    }
   }
 
   private draw(g: Phaser.GameObjects.Graphics, s: number, p: { x: number; y: number; rootX: number; rootY: number } | undefined): void {

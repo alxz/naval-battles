@@ -88,6 +88,8 @@ export interface Ball {
   ageSeconds: number;
   /** Hull points this ball takes off, if not the usual `GunParams.damage` (a shore gun's heavier ball). */
   damage?: number;
+  /** Share of the usual men a hit of this ball kills (a village's light gun kills fewer); absent = 1. */
+  crewFactor?: number;
   /** What kind of ball it is; absent = round shot (shore guns fire round shot). */
   ammo?: AmmoType;
 }
@@ -157,6 +159,7 @@ export type SimEvent =
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
   | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
+  | { type: 'villageFired'; villageId: number; targetId: number; x: number; y: number; first: boolean }
   // The auto-bot arena (sim/arena.ts):
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
   | { type: 'skills'; shipId: number } // M3 step 7c: a battle's bot got its skills (for the log)
@@ -550,7 +553,29 @@ export interface FriendFireParams {
 }
 
 /** VIL-1: the villages of the map (data/villages.json, sim/villages.ts). */
+export interface VillageGunParams extends ShoreParams {
+  minMen: number; // a garrison smaller than this cannot work its guns
+  bigMen: number; // from this garrison on there is one gun more
+  count: number;
+  bigCount: number;
+  rangeM: number; // from the gun to the ship
+  arcDeg: number; // the whole arc, centred on the line out to sea (along the pier)
+  sideM: number; // the guns stand this far from each other along the shore
+  crewFactor: number; // share of the usual men a hit kills
+  quietSeconds: number; // after this silence the next shot at a ship is news again ("first")
+}
+
+/** The state of a village's little battery (made at its first shot). */
+export interface VillageBattery {
+  ready: number[]; // the tick from which each gun is loaded again
+  gapTick: number; // no gun fires before this tick (one after another)
+  aimErrorDeg: number;
+  targetId?: number; // the last ship fired at
+  lastTick: number;
+}
+
 export interface VillageParams {
+  guns: VillageGunParams;
   landRadiusM: number; // a ship may land its men within this of the pier's sea end
   maxLandSpeedMps: number; // ... going no faster than this
   decideSeconds: number; // after the boats are in: the time to choose (assault / withdraw / men ashore); then it decides itself
@@ -605,6 +630,7 @@ export interface Village {
   room: number; // the most men it holds (the biggest crew of a class)
   treasury: number; // gold gathered for its holder
   growSeconds?: number; // time since the last man joined a captain's garrison
+  battery?: VillageBattery; // VIL-6
 }
 
 /** VIL-1: a ship's men in the boats at a village, waiting for the captain's choice. */

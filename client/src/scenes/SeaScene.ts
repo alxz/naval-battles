@@ -1,4 +1,5 @@
 import { loadableAmmo } from '../sim/ammo';
+import { villageOfOwner } from '../sim/villageGuns';
 import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
 import { PORTS, inSafeWater } from '../sim/port';
@@ -944,7 +945,7 @@ export class SeaScene extends Phaser.Scene {
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && (e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + 15000 };
+      if (vt && (e.type === 'villageFired' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + 15000 };
       const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
@@ -1277,7 +1278,7 @@ export class SeaScene extends Phaser.Scene {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
     } else if (this.lanOn()) {
       this.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
-    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? 'Sunk by the shore guns' : `Sunk by the pirate ${this.ship(this.sunkBy)?.shipClass ?? 'ship'}`, this.duelStats());
+    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? (villageOfOwner(this.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by the pirate ${this.ship(this.sunkBy)?.shipClass ?? 'ship'}`, this.duelStats());
     else if (v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.
       const sunk = foes.filter((sh) => sh.sunk).length;
@@ -1964,6 +1965,7 @@ export class SeaScene extends Phaser.Scene {
           if (e.shipId === myId) shake(SHAKE_MY_GUN);
           break;
         case 'shoreFired':
+        case 'villageFired':
           this.sounds.play('cannon', e.x, e.y, ear, halfWidthM, 1, 60);
           break;
         case 'splash':

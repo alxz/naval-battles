@@ -7,6 +7,7 @@ import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { ballBlocked, terrainFor } from './terrain';
 import { frighten, hitFear, nearMiss } from './morale';
 import { damageHull } from './damage';
+import { villageHostile, villageOfOwner } from './villageGuns';
 import { ballDamage, isOffenderOf } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
@@ -242,7 +243,12 @@ function firstHit(world: World, ball: Ball, from: { x: number; y: number; z: num
   for (const ship of world.ships) {
     if (ship.id === ball.shipId || ship.sunk) continue;
     // A shore gun's ball (owner id below 0) is meant for the offenders of its port only.
-    if (ball.shipId < 0 && !isOffenderOf(ship, -ball.shipId - 1)) continue;
+    // A village gun's ball (VIL-6) is meant for the enemies of the village's holder only.
+    const village = villageOfOwner(ball.shipId);
+    if (village > 0) {
+      const v = world.villages?.find((x) => x.id === village);
+      if (!v || !villageHostile(world, v, ship)) continue;
+    } else if (ball.shipId < 0 && !isOffenderOf(ship, -ball.shipId - 1)) continue;
     const params = SHIP_CLASSES[ship.shipClass];
     if (!params) continue;
     const hit = ballHit(ship, params, from, to);
@@ -274,7 +280,7 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
     // M3 step 7a: fewer men fall on an emptier deck and behind high sides (grape). A share of a man
     // is a chance: 0.3 of a man kills one in three hits (seeded, like every random thing in the world).
     const params = SHIP_CLASSES[ship.shipClass];
-    const men = g.crewKill * kind.crew * factor * (params ? crewExposure(ship, params, ammo) : 1);
+    const men = g.crewKill * kind.crew * factor * (ball.crewFactor ?? 1) * (params ? crewExposure(ship, params, ammo) : 1);
     const whole = Math.floor(men);
     crewLost = killCrew(ship, whole + (nextRandom(world) < men - whole ? 1 : 0));
   } else {

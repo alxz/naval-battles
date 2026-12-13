@@ -91,8 +91,8 @@ export class Cannonballs {
           );
         }
       }
-      if (e.type === 'shoreFired') {
-        // A shore gun: a bigger flash and smoke that the wind takes.
+      if (e.type === 'shoreFired' || e.type === 'villageFired') {
+        // A shore gun (a port's or a village's): a bigger flash and smoke that the wind takes.
         this.addFading('flash', e.x, e.y, s, FLASH_SECONDS * 1.5, 1.2);
         for (let i = 0; i < 3; i++) {
           const jitter = (Math.random() - 0.5) * 0.8;

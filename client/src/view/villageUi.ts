@@ -1,6 +1,7 @@
 // VIL-2: what the screen says about the villages: the LAND hint near a pier, the village screen's numbers, the chart marks,
 // the messages. Pure: no Phaser (scenes/VillageScreen.ts, scenes/VillageMarks.ts and scenes/Chart.ts draw them). Reads the world only.
 
+import { seawardRad, villageGunCount, villageGunSpots, villageHostile } from '../sim/villageGuns';
 import { boardStock } from '../sim/boarding';
 import { wholeCrew } from '../sim/condition';
 import { styleBeats } from '../sim/boarding2';
@@ -136,6 +137,9 @@ export interface ChartVillage {
   shown: string | null; // a flag name, 'none' (seen, no flag) or null (never seen)
   own: boolean;
   men?: number;
+  guns?: readonly { x: number; y: number }[]; // VIL-6: the guns you can see (a flag flies, enough men)
+  seawardRad?: number; // VIL-6: the middle of their arc
+  danger?: boolean; // VIL-6: they fire at your ship
 }
 
 export function chartVillages(world: World, me: ShipState | undefined): ChartVillage[] {
@@ -152,7 +156,9 @@ export function chartVillages(world: World, me: ShipState | undefined): ChartVil
     const own = seen === key;
     const shown = seen.startsWith('renegade:') ? 'pirates' : seen;
     const men = k?.men ?? (ours ? v.men : undefined);
-    out.push({ id: v.id, name: v.name, x: v.x, y: v.y, shown, own, ...(men !== undefined ? { men } : {}) });
+    const count = shown !== 'none' ? villageGunCount(v) : 0;
+    const guns = count > 0 ? { guns: villageGunSpots(v).slice(0, count), seawardRad: seawardRad(v), danger: !!me && villageHostile(world, v, me) } : {};
+    out.push({ id: v.id, name: v.name, x: v.x, y: v.y, shown, own, ...(men !== undefined ? { men } : {}), ...guns });
   }
   return out;
 }
@@ -160,6 +166,10 @@ export function chartVillages(world: World, me: ShipState | undefined): ChartVil
 /** A message for your own village events (title, line, good), or null. */
 export function villageToast(world: World, e: SimEvent, myId: number): { title: string; line: string; good: boolean } | null {
   const name = (id: number): string => world.villages?.find((v) => v.id === id)?.name ?? 'the village';
+  if (e.type === 'villageFired') {
+    // VIL-6: once, when the guns open fire on you
+    return e.first && e.targetId === myId ? { title: `${name(e.villageId).toUpperCase()} FIRES ON YOU`, line: 'Village guns: keep out of the red arc', good: false } : null;
+  }
   if (e.type === 'villageWave' && e.shipId !== myId) {
     const me = world.ships.find((s) => s.id === myId);
     const v = world.villages?.find((x) => x.id === e.villageId);
