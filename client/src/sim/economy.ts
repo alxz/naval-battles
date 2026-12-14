@@ -1,0 +1,92 @@
+// E1-1 (your yes 14 Dec): the money of the ports. Pure: no Phaser, plain data in the world.
+//  - every port has a treasury;
+//  - a ship that comes into a port's safe water pays an entry fee; for `freeSeconds` after paying she goes out
+//    and comes back for nothing; everybody pays: people and bots, nations and pirates, the havens too;
+//  - with no gold she may still come in, but the port does not repair or refill her; some new hands sign on
+//    (up to `unpaidCrewShare` of a full crew).
+// Traders' earnings and what a port pays out are E1-2 and E1-3.
+
+import economyJson from '../data/economy.json';
+import { goldOf } from './boarding';
+import { DAMAGE } from './data';
+import { isOffenderOf, safePortIndex } from './law';
+import type { Port } from './port';
+import type { Economy, EconomyParams, PortCall, ShipState, World } from './types';
+
+export const ECONOMY: EconomyParams = economyJson;
+
+const STEP_HZ = 30; // the fixed step (sim/step.ts; not imported: step.ts imports this file)
+
+export function newEconomy(ports: number, p: EconomyParams = ECONOMY): Economy {
+  return { ports: Array.from({ length: ports }, () => ({ treasury: p.startTreasury, fees: 0, paid: 0, unpaid: 0 })), calls: {} };
+}
+
+/** Which port's safe water is she in (-1: none)? Leaving takes `leaveMarginM` more, so a ship on the edge does not flicker. */
+function portAt(ship: ShipState, ports: readonly Port[], was: number, p: EconomyParams): number {
+  const old = ports[was];
+  if (old && Math.hypot(ship.x - old.x, ship.y - old.y) <= DAMAGE.port.safeRange + p.leaveMarginM) return was;
+  return safePortIndex(ship.x, ship.y, ports);
+}
+
+/**
+ * One step: who came into a port, and who pays. A ship seen for the first time inside a port (born there) pays
+ * nothing for that stay. A prize under a prize crew pays nothing (the port takes its duty from the sale, E1-3).
+ */
+export function stepEconomy(world: World, ports: readonly Port[], p: EconomyParams = ECONOMY): void {
+  if (ports.length === 0) return;
+  const eco = (world.economy ??= newEconomy(ports.length, p));
+  const free = Math.round(p.freeSeconds * STEP_HZ);
+  for (const ship of world.ships) {
+    if (ship.sunk) {
+      delete eco.calls[ship.id]; // a new life starts afresh
+      continue;
+    }
+    let call: PortCall | undefined = eco.calls[ship.id];
+    if (!call) {
+      const at = safePortIndex(ship.x, ship.y, ports);
+      eco.calls[ship.id] = { port: at, served: at >= 0, until: at >= 0 ? { [at]: world.tick + free } : {} };
+      continue;
+    }
+    const at = portAt(ship, ports, call.port, p);
+    if (at !== call.port) {
+      call.port = at;
+      call.served = false;
+      delete call.noted;
+    }
+    if (at < 0 || call.served) continue;
+    const money = eco.ports[at];
+    if (!money || isOffenderOf(ship, at)) continue; // a port does not serve who broke its peace
+    if (ship.prizeOf || (call.until[at] ?? 0) > world.tick) {
+      call.served = true;
+      continue;
+    }
+    const gold = goldOf(world, ship);
+    if (gold >= p.entryFee) {
+      ship.gold = gold - p.entryFee;
+      money.treasury += p.entryFee;
+      money.fees += p.entryFee;
+      money.paid++;
+      call.served = true;
+      call.until[at] = world.tick + free;
+      world.events.push({ type: 'portFee', shipId: ship.id, port: at, gold: p.entryFee });
+    } else if (!call.noted) {
+      // (she is asked again every step: gold that comes to her in port pays the fee at once)
+      call.noted = true;
+      money.unpaid++;
+      world.events.push({ type: 'portUnpaid', shipId: ship.id, port: at });
+    }
+  }
+}
+
+/** Does port `port` repair and refill this ship now? (A world without money, as in old tests: yes.) */
+export function portServes(world: World, shipId: number, port: number): boolean {
+  const call = world.economy?.calls[shipId];
+  return !call || call.port !== port || call.served;
+}
+
+/** Would port `port` serve this ship if she went there: she has the fee, or her free time there still runs. */
+export function canPayPort(world: World, ship: ShipState, port: number, p: EconomyParams = ECONOMY): boolean {
+  const call = world.economy?.calls[ship.id];
+  if (call && ((call.port === port && call.served) || (call.until[port] ?? 0) > world.tick)) return true;
+  return ship.gold === undefined || ship.gold >= p.entryFee; // (gold not rolled yet: every class brings more than the fee)
+}

@@ -10,6 +10,7 @@
 import { refillAmmo } from './ammo';
 import { crewOf, sailsOf } from './condition';
 import { DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
+import { ECONOMY, portServes } from './economy';
 import { nearestOpenWater } from './spawn';
 import type { DamageParams, Island, ShipParams, ShipState, World } from './types';
 import type { Point } from './path';
@@ -229,13 +230,23 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
   for (const ship of world.ships) {
     const params = SHIP_CLASSES[ship.shipClass];
     if (!params || !isDocked(ship, ports, d)) continue;
+    const at = ports.findIndex((port) => dockDistance(ship.x, ship.y, port) <= d.port.dockRange);
+    if (!portServes(world, ship.id, at)) {
+      // E1-1: no fee paid: no repair and no powder; a few hands sign on all the same.
+      const most = Math.floor(params.crew * ECONOMY.unpaidCrewShare);
+      if (crewOf(ship) < most) {
+        ship.crew = Math.min(most, crewOf(ship) + d.port.crewPerSecond * dt);
+        ship.repairing = true;
+      }
+      continue;
+    }
     let work = false;
     if (ship.hull < params.hullPoints * d.port.maxShare) {
       ship.hull = Math.min(params.hullPoints * d.port.maxShare, ship.hull + params.hullPoints * d.port.sharePerSecond * dt);
       work = true;
     }
     // M3 step 4: the port also mends every sail, lets new sailors sign on and refills the chain and
-    // grape shot (all free until there is gold, M5).
+    // grape shot (E1-1: all covered by the entry fee).
     const sails = sailsOf(ship);
     if (sails < params.sailPoints) {
       ship.sails = Math.min(params.sailPoints, sails + params.sailPoints * d.port.sailsPerSecond * dt);

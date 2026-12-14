@@ -10,6 +10,7 @@
 // only through commands, like the player. Its shots get the same random errors as the player's.
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
+import { canPayPort } from './economy';
 import { inPlunderWindow } from './captains';
 import { friendOnLine, firesThrough } from './fireLine';
 import { inTruce } from './truce';
@@ -26,7 +27,7 @@ import type { StopSets } from './routes';
 import { believedShip, contactOf, forgetContact } from './perception';
 import { ballBlocked, terrainFor } from './terrain';
 import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './law';
-import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf } from './port';
+import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf, PORTS } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
 import { CONVOY, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
@@ -885,7 +886,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     delete bot.siege;
     const full = params.hullPoints;
     const port = nearestPortBySea(world, bot, ship, params, islands, portsForBot(bot, portsOf(islands), params, p, canUseHaven(ship, p)), p);
-    if (port && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
+    if (port && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && paysAt(world, ship, port.port) && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
     // M4b step 2: nobody in view and none remembered: a sound ship goes on its way (a search), a hurt one lies still and mends.
     const sound = ship.hull >= full * DAMAGE.repair.seaMaxShare - 1e-6;
     if (world.sight && !world.arena?.peace && sound && !ship.offender) return cruise(world, bot, ship, params, islands, p);
@@ -950,18 +951,18 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     // keep ramming
   } else if (bot.mode === 'port') {
     // In port (or on the way): stay until the port has done all it can, then hunt again.
-    if (!port || hullShare >= DAMAGE.port.maxShare - 1e-6) startChase(bot, distance);
+    if (!port || hullShare >= DAMAGE.port.maxShare - 1e-6 || !paysAt(world, ship, port.port)) startChase(bot, distance); // E1-1: no gold, no repair: no use waiting
   } else if (params.trader) {
     // M3 step 7b: a trader sails its trade run; an enemy close by makes it decide: run (most do) or fight.
     // Running, it keeps running until the enemy is traderSafeM away; then it mends (at sea or in a
     // port, if hurt) or goes back to its run.
     traderMode(world, bot, ship, enemy, distance, hullShare, courage, ports, p);
-    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && hullShare < DAMAGE.port.maxShare - 1e-6) bot.mode = 'port';
+    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && hullShare < DAMAGE.port.maxShare - 1e-6 && paysAt(world, ship, port.port)) bot.mode = 'port';
   } else {
     if (bot.mode === 'finish' || bot.mode === 'trade') startChase(bot, distance); // (a cruising ship that finds an enemy gives chase)
     updateMode(bot, distance, thinkSeconds, p, hullShare);
     // Badly hurt and a port is within reach: run for the port instead of the open sea.
-    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange) bot.mode = 'port';
+    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && paysAt(world, ship, port.port)) bot.mode = 'port';
   }
   if (bot.mode !== 'port') bot.waitingBerth = false;
   // A rammer (M3 step 6c) fights closer: chain shot to slow the enemy, grape to clear its deck, then the ram.
@@ -1708,6 +1709,11 @@ function sailToPort(
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
   return commands;
+}
+
+/** E1-1: would this port repair her: she has the fee (or her free time there runs). */
+function paysAt(world: World, ship: ShipState, port: Port): boolean {
+  return canPayPort(world, ship, PORTS.findIndex((x) => x.name === port.name));
 }
 
 /**

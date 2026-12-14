@@ -922,7 +922,7 @@ export class SeaScene extends Phaser.Scene {
     if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== portNotes) {
       this.portNotesOn = portNotes;
       const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
-      this.portTowns.setNotes(portNotes ? new Map(PORTS.map((p, k) => [p.name, stats.label(k)])) : null);
+      this.portTowns.setNotes(portNotes ? new Map(PORTS.map((p, k) => [p.name, stats.label(k, this.sim.world.economy?.ports[k])])) : null);
     }
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);

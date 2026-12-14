@@ -107,6 +107,8 @@ export interface PendingShot {
 
 /** Things that happened during one step, for the screen (sounds, splashes, flashes). */
 export type SimEvent =
+  | { type: 'portFee'; shipId: number; port: number; gold: number } // E1-1: came into a port and paid
+  | { type: 'portUnpaid'; shipId: number; port: number } // E1-1: came in with no gold for the fee
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
@@ -367,7 +369,38 @@ export interface NetParams {
   speedScale: number; // MP-7: every ship's speed in a LAN game (Solo plays x1.15 and may run time x2; the LAN is always x1). Host option --speed overrides
 }
 
+/** E1-1: the numbers of the money (data/economy.json). */
+export interface EconomyParams {
+  startTreasury: number; // gold every port begins with
+  entryFee: number; // gold for coming into a port
+  freeSeconds: number; // ...then she goes out and in for nothing for this long
+  leaveMarginM: number; // she has left the port this far outside the safe water
+  unpaidCrewShare: number; // with no gold: new hands sign on up to this share of a full crew
+}
+
+/** E1-1: the money of one port. */
+export interface PortMoney {
+  treasury: number;
+  fees: number; // entry fees taken since the start, gold
+  paid: number; // calls paid for
+  unpaid: number; // calls of ships with no gold for the fee
+}
+
+/** E1-1: where a ship is as to the ports. */
+export interface PortCall {
+  port: number; // the port whose safe water she is in (-1: none)
+  served: boolean; // this stay is paid for (or free)
+  until: Record<number, number>; // per port: free in and out until this step
+  noted?: boolean; // the port has noted that she cannot pay
+}
+
+export interface Economy {
+  ports: PortMoney[]; // by port index
+  calls: Record<number, PortCall>; // by ship id
+}
+
 export interface World {
+  economy?: Economy; // E1-1: made at the first step (sim/economy.ts)
   convoyStats?: Record<number, ConvoyStat>; // UI 5: per ship: caravans joined, brought home, fought for, reward gold
   convoyDue?: ConvoyDue[]; // UI 5: voyages that have just ended in port, open for 60 s for the members to arrive
   caravanSeq?: number; // Squadrons 3: how many caravans have been numbered so far

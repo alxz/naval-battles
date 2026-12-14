@@ -1,3 +1,4 @@
+import { stepEconomy } from './economy';
 import { stepRenegades } from './renegade';
 import { callFriends } from './friends';
 import { humanIds } from './captains';
@@ -24,7 +25,7 @@ import { clamp } from './math';
 import { polarShare } from './polar';
 import type { DamageParams, Island, ShipParams, ShipState, Tuning, WindNow, World } from './types';
 import { DEFAULT_TUNING } from './types';
-import { inHarbour, portsCached, stepPortRepair } from './port';
+import { inHarbour, portsCached, stepPortRepair, PORTS } from './port';
 import { driftWind } from './wind';
 import { seamanshipSpeed, seamanshipTurn } from './skills';
 import { upwindMps } from './upwind';
@@ -198,6 +199,7 @@ export function stepWorld(
   stepBoarding(world, dt); // M4-2 (D93): locked pairs drift together; their crews fight in rounds
   stepPrizes(world, dt, undefined, islands); // M4-3 (D94): prizes reaching a port are sold; too slow, they are lost
   stepRepair(world, dt); // crews mend the hull when it is safe
+  stepEconomy(world, PORTS); // E1-1: who came into a port pays its fee
   stepPortRepair(world, dt); // a port does it faster and better
   stepLaw(world, dt); // port law: offenders that stayed away long enough are pardoned
   stepShore(world, dt); // the shore guns fire at offenders

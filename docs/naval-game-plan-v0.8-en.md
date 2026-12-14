@@ -992,6 +992,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] MP-18 (13 Dec, `MP 18`): cannons redrawn (field gun in 16 directions for ports and villages, new guns on the ship pictures and buttons; `docs/dev-log-mp-18.md`).
 - [x] MP-18b (14 Dec, `MP 18b`): the left-over third gun picture of a village is hidden.
 - [x] MP-19 (14 Dec, `MP 19`): fixes of the 14 Dec test (flag after capture, safe water, peaceful traders, Port Royal quay, port by sea, port counters on U; `docs/dev-log-mp-19.md`).
+- [x] E1-1 (14 Dec, `E1-1`): port treasuries and entry fee (`docs/dev-log-e1-1.md`).
 - [x] MP-14 (12 Dec, `MP 14`): fixes from the 13b test: villages 1000 m from ports (21 left), pirate villages by the haven, village news on the screen, ship card icon + live in port + guns, call for help (C), solid quay ships (2 / 3 / 4 by port size); `docs/dev-log-mp-14.md`.
 - [x] MP-13b (12 Dec, `MP 13b`): the autopilot stays on with an enemy in sight, sails 25% slower (F13); `docs/dev-log-mp-13b.md`.
 - [x] MP-13 (12 Dec, `MP 13`): goals for every captain of a LAN game kept by the host (Solo kinds + take villages), `GOAL REACHED!` message with the points table of people and bots to all (10 s or X), next goal after 20 s; `docs/dev-log-mp-13.md`.

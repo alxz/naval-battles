@@ -1,5 +1,6 @@
 // M4-4: what the screen says about boarding: the hint (G / BOARD), the fight bar, the plunder window.
 // Pure: no Phaser (scenes/BoardingUi.ts draws it). Reads the world only.
+import { ECONOMY } from '../sim/economy';
 import { BOARDING, LIFEBOAT, PRIZE, SHIP_CLASSES, WAVE } from '../sim/data';
 import { boatGap, menTaken } from '../sim/lifeboat';
 import { boardingOf, canBoard, relativeSpeed } from '../sim/boarding';
@@ -214,6 +215,13 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   if (e.type === 'offender' && e.shipId === meId) {
     if (PORTS[e.port]?.haven) return { title: 'PIRATES ONLY!', line: 'THE HAVEN LETS NO NATION IN: ITS GUNS FIRE. SAIL OUT', good: false };
     return { title: 'WANTED!', line: `YOU BROKE THE PEACE OF ${(PORTS[e.port]?.name ?? 'THE PORT').toUpperCase()}: ITS GUNS FIRE`, good: false };
+  }
+  // E1-1: the port's fee.
+  if (e.type === 'portFee' && e.shipId === meId) {
+    return { title: `PORT FEE: ${e.gold} GOLD`, line: `${(PORTS[e.port]?.name ?? 'THE PORT').toUpperCase()}: FREE IN AND OUT FOR ${Math.round(ECONOMY.freeSeconds / 60)} MIN`, good: true };
+  }
+  if (e.type === 'portUnpaid' && e.shipId === meId) {
+    return { title: 'NO GOLD FOR THE FEE', line: 'NO REPAIR AND NO POWDER, ONLY A FEW HANDS SIGN ON', good: false };
   }
   // M4g (D106): the helmsman's word.
   if (e.type === 'helm' && e.shipId === meId) {

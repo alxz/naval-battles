@@ -1,0 +1,7 @@
+{
+  "startTreasury": 500,
+  "entryFee": 20,
+  "freeSeconds": 300,
+  "leaveMarginM": 20,
+  "unpaidCrewShare": 0.6
+}

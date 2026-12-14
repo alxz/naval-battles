@@ -1,6 +1,6 @@
 // 3t (your idea 2 Dec): every port counts who came into its safe water since the start. Pure: no Phaser.
 import { SHIP_CLASSES } from '../sim/data';
-import type { ShipState, SimEvent } from '../sim/types';
+import type { PortMoney, ShipState, SimEvent } from '../sim/types';
 
 /** A hold fuller than this counts as "with cargo". */
 export const LOADED_SHARE = 0.05;
@@ -49,8 +49,9 @@ export class PortStats {
   }
 
   /** The three lines under a port's name (your wording, 2 Dec 15:57). */
-  label(index: number): string {
+  label(index: number, money?: PortMoney): string {
     const c = this.counts[index] ?? emptyCount();
-    return `Trade-ships: ${c.traders} (${c.loaded} loaded)\nBattle-ships: ${c.warships}\nRenegades: ${c.offenders} (${c.offendersSunk} sunk)`;
+    const purse = money ? `\nTreasury: ${money.treasury} (fees ${money.fees})` : ''; // E1-1
+    return `Trade-ships: ${c.traders} (${c.loaded} loaded)\nBattle-ships: ${c.warships}\nRenegades: ${c.offenders} (${c.offendersSunk} sunk)` + purse;
   }
 }
