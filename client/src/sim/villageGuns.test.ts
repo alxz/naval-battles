@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { addCaptain } from './captains';
 import { crewOf } from './condition';
 import { stepGunsAndBalls } from './guns';
+import { gunDefence, gunsWorking, stormChance } from './villages';
 import { VILLAGES } from './villages';
-import { stepVillageGuns, villageBears, villageGunCount, villageGunSpots, villageHostile, villageOfOwner, villageOwnerId, villageTarget } from './villageGuns';
+import { stepVillageGuns, ballHitsGun, strikeGun, villageBears, villageGunCount, villageGunSpots, villageHostile, villageOfOwner, villageOwnerId, villageTarget } from './villageGuns';
 import { createWorld } from './world';
-import type { Village, World } from './types';
+import type { Ball, Village, World } from './types';
 
 /** A test village of its own (id 900: no site on the map) in open water, its pier pointing east; a sloop 100 m out to sea. */
 function setUp(owner: string, men: number, flagUp = owner !== 'locals'): { w: World; v: Village } {
@@ -116,5 +117,50 @@ describe('VIL-6: village guns', () => {
     expect(villageTarget(w, v)).toBeNull();
     bot.shipClass = 'sloop';
     expect(villageTarget(w, v)?.id).toBe(bot.id);
+  });
+});
+
+/** A round ball of the captain's ship flying level over the given point, 2 m up. */
+function over(w: World, x: number, y: number, z = 2): [Ball, { x: number; y: number; z: number }, { x: number; y: number; z: number }] {
+  const ball: Ball = { id: 1, shipId: w.ships[0]!.id, x: x - 1.5, y, z, vx: -90, vy: 0, vz: 0, ageSeconds: 0 };
+  return [ball, { x: x + 1.5, y, z }, { x: x - 1.5, y, z }];
+}
+
+describe('VIL-7: village guns can be wrecked', () => {
+  it('a round ball passing close and low strikes a gun; a high one, a grape shot or one of its own side does not', () => {
+    const { w, v } = setUp('spain', 30);
+    const spot = villageGunSpots(v)[0]!;
+    const [ball, from, to] = over(w, spot.x, spot.y);
+    expect(ballHitsGun(w, ball, from, to)?.gun).toBeDefined();
+    const [high, a, b] = over(w, spot.x, spot.y, 40);
+    expect(ballHitsGun(w, high, a, b)).toBeNull();
+    const [far, c, d] = over(w, spot.x, spot.y + VILLAGES.guns.sideM * 8);
+    expect(ballHitsGun(w, far, c, d)).toBeNull();
+    expect(ballHitsGun(w, { ...ball, ammo: 'grape' }, from, to)).toBeNull();
+    w.ships[0]!.nation = 'spain';
+    expect(ballHitsGun(w, ball, from, to)).toBeNull();
+  });
+  it('the third hit wrecks a gun: it is silent, helps no more in a storm, and is back after its time', () => {
+    const { w, v } = setUp('spain', 30);
+    for (let i = 0; i < VILLAGES.guns.hitsToSilence - 1; i++) strikeGun(w, v, 0, 1);
+    expect(gunsWorking(v, w.tick)).toBe(3);
+    strikeGun(w, v, 0, 1);
+    expect(gunsWorking(v, w.tick)).toBe(2);
+    expect(w.events.at(-1)).toMatchObject({ type: 'villageGunHit', silenced: true, left: 2 });
+    strikeGun(w, v, 1, 1);
+    for (const gun of [1, 2]) for (let i = 0; i < VILLAGES.guns.hitsToSilence; i++) if (gunsWorking(v, w.tick) > 0) strikeGun(w, v, gun, 1);
+    expect(gunsWorking(v, w.tick)).toBe(0);
+    expect(villageTarget(w, v)).toBeNull();
+    w.tick += VILLAGES.guns.restoreSeconds * 30 + 3;
+    w.tick -= w.tick % VILLAGES.guns.thinkEveryTicks;
+    w.events = [];
+    stepVillageGuns(w, 1 / 30);
+    expect(w.events.filter((e) => e.type === 'villageGunBack').length).toBe(3);
+    expect(gunsWorking(v, w.tick)).toBe(3);
+  });
+  it('each working gun adds 12% to the garrison in a storm', () => {
+    expect(gunDefence(0)).toBe(1);
+    expect(gunDefence(3)).toBeCloseTo(1.36, 5);
+    expect(stormChance(30, 0, 30, 1.2 * gunDefence(3))).toBeLessThan(stormChance(30, 0, 30, 1.2));
   });
 });

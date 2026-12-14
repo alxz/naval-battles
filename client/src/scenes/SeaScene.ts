@@ -945,7 +945,7 @@ export class SeaScene extends Phaser.Scene {
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && (e.type === 'villageFired' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + 15000 };
+      if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + 15000 };
       const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note

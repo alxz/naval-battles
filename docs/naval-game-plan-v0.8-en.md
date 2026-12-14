@@ -988,6 +988,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] VIL 4b (12 Dec, `VIL 4b`): veterans in the landing party (bonus, losses), APPLY feedback, own village window 60 s, landing hint hidden by the chart.
 - [x] MP-15 (13 Dec, `MP 15`): faster upwind (4 / 6 m/s), second pirate haven Cutlass Cove in the NE (MP-16 merged), quay ships leave a free lane to the pier, Ile-a-Vache strait widened, wave plan wait 30 s, GOAL logged once, client logs gzipped; `docs/dev-log-mp-15.md`.
 - [x] MP-16 (13 Dec, `MP 16`): village guns, first version: a village that flies a flag has 2-3 light guns that fire at enemies passing within 220 m; `docs/dev-log-mp-16.md`. Next: destroying them, 3 min restore, a storm bonus for the defenders.
+- [x] MP-17 (13 Dec, `MP 17`): village guns, part 2: round shot wrecks a gun (3 hits), back after 3 min, working guns add 12% each to the garrison in a storm (`docs/dev-log-mp-17.md`).
 - [x] MP-14 (12 Dec, `MP 14`): fixes from the 13b test: villages 1000 m from ports (21 left), pirate villages by the haven, village news on the screen, ship card icon + live in port + guns, call for help (C), solid quay ships (2 / 3 / 4 by port size); `docs/dev-log-mp-14.md`.
 - [x] MP-13b (12 Dec, `MP 13b`): the autopilot stays on with an enemy in sight, sails 25% slower (F13); `docs/dev-log-mp-13b.md`.
 - [x] MP-13 (12 Dec, `MP 13`): goals for every captain of a LAN game kept by the host (Solo kinds + take villages), `GOAL REACHED!` message with the points table of people and bots to all (10 s or X), next goal after 20 s; `docs/dev-log-mp-13.md`.

@@ -27,6 +27,7 @@ function raidWorld(owner: string, men: number): World {
   v.owner = owner;
   v.men = men;
   v.flagUp = owner !== 'locals' && owner !== 'pirates';
+  v.gunDownUntil = [1e9, 1e9, 1e9]; // VIL-7: the raid itself; live guns are tested in villageGuns.test.ts
   bot.x = v.pierX + 30;
   bot.y = v.pierY;
   bot.speed = 0;

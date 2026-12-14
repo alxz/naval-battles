@@ -24,6 +24,7 @@ function atVillage(owner: string, men: number, flagUp = owner !== 'locals' && ow
   v.owner = owner;
   v.men = men;
   v.flagUp = flagUp;
+  v.gunDownUntil = [1e9, 1e9, 1e9]; // VIL-7: these tests are about the storm itself (live guns: villageGuns.test.ts)
   me.x = v.pierX + 30;
   me.y = v.pierY;
   me.speed = 0;

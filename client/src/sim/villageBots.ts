@@ -13,7 +13,7 @@ import { sameFlag } from './nation';
 import type { BotState, Command, ShipState, Village, WaveStyle, World } from './types';
 import { counterStyle } from './boarding2';
 import { nextRandom } from './random';
-import { VILLAGES, landProblem, landingOf, menToLand, minAboard, sideKey, stormChance } from './villages';
+import { VILLAGES, gunDefence, gunsWorking, landProblem, landingOf, menToLand, minAboard, sideKey, stormChance } from './villages';
 
 /** Is this village a fair target for the bot's side? Not its own, not an ally's (the same flag), and not a pirate's for a pirate. */
 export function raidable(world: World, ship: ShipState, v: Village): boolean {
@@ -91,7 +91,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     if (waited < Math.round(p.botDecideSeconds * 30)) return sails(ship, 0);
     const most = menToLand(ship);
     const items = Math.min(boardStock(ship).items, p.maxItems);
-    const worth = landing.shown === 'none' ? p.strength.locals : landing.shown === 'pirates' ? p.strength.pirates : p.strength.navy;
+    const worth = (landing.shown === 'none' ? p.strength.locals : landing.shown === 'pirates' ? p.strength.pirates : p.strength.navy) * gunDefence(gunsWorking(v, world.tick, p), p); // VIL-7: live guns help them
     const st = landing.storm;
     if (st) {
       // A storm is on (VIL-4): go on while the men ashore outnumber the guess of the garrison, in the style that beats its last one.

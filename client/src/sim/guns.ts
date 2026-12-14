@@ -7,7 +7,7 @@ import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { ballBlocked, terrainFor } from './terrain';
 import { frighten, hitFear, nearMiss } from './morale';
 import { damageHull } from './damage';
-import { villageHostile, villageOfOwner } from './villageGuns';
+import { ballHitsGun, strikeGun, villageHostile, villageOfOwner } from './villageGuns';
 import { ballDamage, isOffenderOf } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
@@ -216,11 +216,18 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     // M3 step 7b: a hill or a cliff on the way stops the ball before it reaches a ship behind it.
     const blocked = ballBlocked(terrain, from, { x: ball.x, y: ball.y, z: ball.z });
     const shipFirst = hit && (!blocked || Math.hypot(hit.point.x - from.x, hit.point.y - from.y) <= Math.hypot(blocked.x - from.x, blocked.y - from.y));
+    // VIL-7: a village gun in the ball's way (before the land or the water takes the ball).
+    const gun = shipFirst ? null : ballHitsGun(world, ball, from, blocked ?? { x: ball.x, y: ball.y, z: ball.z });
     if (hit && shipFirst && inTruce(world, ball.shipId, hit.ship.id)) {
       // M4f-2: just after a boarding the two ships do not hit each other: the ball flies on through.
     } else if (hit && shipFirst) {
       hitBalls.add(ball.id);
       applyHit(world, hit.ship, ball, hit.zone, hit.point, g);
+    } else if (gun) {
+      hitBalls.add(ball.id);
+      const at = blocked ?? { x: ball.x, y: ball.y, z: Math.max(0, ball.z) };
+      world.events.push({ type: 'landHit', x: at.x, y: at.y, z: at.z });
+      strikeGun(world, gun.village, gun.gun, ball.shipId);
     } else if (blocked) {
       hitBalls.add(ball.id);
       world.events.push({ type: 'landHit', x: blocked.x, y: blocked.y, z: blocked.z });

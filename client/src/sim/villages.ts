@@ -126,6 +126,24 @@ export function stormChance(men: number, items: number, defenders: number, worth
   return a / (a + d);
 }
 
+/** How many guns the village has mounted: none without a flag or with too few men. */
+export function villageGunCount(v: Village, p: VillageParams = VILLAGES): number {
+  if (!v.flagUp || v.owner === 'locals' || v.men < p.guns.minMen) return 0;
+  return v.men >= p.guns.bigMen ? p.guns.bigCount : p.guns.count;
+}
+
+/** VIL-7: mounted guns that are not wrecked at this tick. */
+export function gunsWorking(v: Village, tick: number, p: VillageParams = VILLAGES): number {
+  let n = 0;
+  for (let i = 0; i < villageGunCount(v, p); i++) if ((v.gunDownUntil?.[i] ?? 0) <= tick) n++;
+  return n;
+}
+
+/** VIL-7: live guns help the garrison: its worth is times this in a storm. */
+export function gunDefence(guns: number, p: VillageParams = VILLAGES): number {
+  return 1 + p.guns.stormBonusPerGun * guns;
+}
+
 /** What the defenders are worth: by who holds the village. */
 export function defenderWorth(v: Village, captainKeys: ReadonlySet<string>, p: VillageParams = VILLAGES): number {
   if (v.owner === 'locals') return p.strength.locals;
@@ -230,7 +248,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
   storm.sent += more;
   storm.items += items;
   const keys = new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
-  const worth = defenderWorth(v, keys, p);
+  const worth = defenderWorth(v, keys, p) * gunDefence(gunsWorking(v, world.tick, p), p); // VIL-7
   const roll = (): number => nextRandom(world);
   const dStyle = defenderStyle(v, storm.lastA, counterOf(v, keys, p), roll, p);
   const res = resolveStormWave(

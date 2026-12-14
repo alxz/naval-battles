@@ -1,7 +1,8 @@
 // VIL-6 (developer's idea, parked 12 Dec, first small version): a village that flies a flag has 2 or 3 light guns at its shore.
 // They fire at armed ships of an enemy side that pass close to seaward: a small arc, a short range, a light ball that does
 // little harm (a warning, not a danger). Traders, prizes, struck ships and ships locked in a boarding are left alone.
-// Villages of locals and hidden pirates (no flag) are silent. The guns cannot be destroyed yet (the next step).
+// Villages of locals and hidden pirates (no flag) are silent.
+// VIL-7: round shot wrecks a gun (a few balls close to it); it is back after some minutes; live guns help in a storm.
 // Pure rules: numbers in data/villages.json `guns`; random draws only from the world's seeded RNG.
 
 import { gunSigmaDeg } from './accuracy';
@@ -14,8 +15,8 @@ import { nextGaussian } from './random';
 import { launchShoreBall, portSees, shoreAim } from './shore';
 import { distanceToLand } from './land';
 import { landHeight, terrainFor } from './terrain';
-import { VILLAGES, VILLAGE_SITES, sideKey } from './villages';
-import type { ShipState, Village, VillageParams, World } from './types';
+import { VILLAGES, VILLAGE_SITES, gunsWorking, sideKey, villageGunCount } from './villages';
+import type { Ball, ShipState, Village, VillageParams, World } from './types';
 
 const OWNER_BASE = 1000;
 
@@ -29,11 +30,7 @@ export function villageOfOwner(ownerId: number): number {
   return ownerId <= -OWNER_BASE ? -ownerId - OWNER_BASE : 0;
 }
 
-/** How many guns the village can work now: none without a flag or with too few men. */
-export function villageGunCount(v: Village, p: VillageParams = VILLAGES): number {
-  if (!v.flagUp || v.owner === 'locals' || v.men < p.guns.minMen) return 0;
-  return v.men >= p.guns.bigMen ? p.guns.bigCount : p.guns.count;
-}
+export { gunsWorking, villageGunCount };
 
 /** Is this ship an enemy of the village's holder? */
 export function villageHostile(world: World, v: Village, ship: ShipState): boolean {
@@ -119,7 +116,7 @@ export function villageTarget(world: World, v: Village, p: VillageParams = VILLA
   for (const ship of world.ships) {
     const d = Math.hypot(ship.x - v.pierX, ship.y - v.pierY);
     if (d >= bestD || d > reach || !worthAShot(world, ship) || !villageHostile(world, v, ship)) continue;
-    if (!villageGunSpots(v, p).slice(0, count).some((spot) => villageBears(v, spot, ship, p))) continue;
+    if (!villageGunSpots(v, p).slice(0, count).some((spot, i) => (v.gunDownUntil?.[i] ?? 0) <= world.tick && villageBears(v, spot, ship, p))) continue;
     if (!portSees(world, v, ship)) continue;
     best = ship;
     bestD = d;
@@ -127,11 +124,79 @@ export function villageTarget(world: World, v: Village, p: VillageParams = VILLA
   return best;
 }
 
+/** VIL-7: wrecked guns whose time has passed are back. */
+function mendGuns(world: World, v: Village, p: VillageParams): void {
+  const down = v.gunDownUntil;
+  if (!down) return;
+  for (let i = 0; i < down.length; i++) {
+    const until = down[i] ?? 0;
+    if (until === 0 || until > world.tick) continue;
+    down[i] = 0;
+    const spot = villageGunSpots(v, p)[i];
+    if (spot && i < villageGunCount(v, p)) world.events.push({ type: 'villageGunBack', villageId: v.id, gun: i, x: spot.x, y: spot.y });
+  }
+}
+
+/** VIL-7: may this ship's guns harm this village's guns: any ship that is not of the holder's side or flag. */
+function mayWreck(world: World, v: Village, ship: ShipState): boolean {
+  return sideKey(world, ship) !== v.owner && !(v.owner !== 'pirates' && !v.owner.startsWith('renegade:') && sameFlag(ship, { nation: v.owner }));
+}
+
+/**
+ * VIL-7: the working gun a ship's ball strikes during the step it just made (from -> to), or null. Round shot only
+ * (grape and chain do nothing to a gun): it passes within `hitRadiusM` of the gun, no higher than `gunTopM` over its ground.
+ */
+export function ballHitsGun(world: World, ball: Ball, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, p: VillageParams = VILLAGES): { village: Village; gun: number } | null {
+  if (ball.shipId < 0 || (ball.ammo ?? 'round') !== 'round' || !world.villages) return null;
+  const gp = p.guns;
+  const shooter = world.ships.find((s) => s.id === ball.shipId);
+  if (!shooter) return null;
+  const terrain = terrainFor(ISLANDS);
+  for (const v of world.villages) {
+    if (Math.abs(to.x - v.x) > 300 || Math.abs(to.y - v.y) > 300) continue;
+    const count = villageGunCount(v, p);
+    if (count === 0 || !mayWreck(world, v, shooter)) continue;
+    const spots = villageGunSpots(v, p);
+    for (let i = 0; i < count; i++) {
+      const spot = spots[i];
+      if (!spot || (v.gunDownUntil?.[i] ?? 0) > world.tick) continue;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = dx * dx + dy * dy;
+      const t = len > 0 ? Math.max(0, Math.min(1, ((spot.x - from.x) * dx + (spot.y - from.y) * dy) / len)) : 0;
+      if (Math.hypot(from.x + dx * t - spot.x, from.y + dy * t - spot.y) > gp.hitRadiusM) continue;
+      if (from.z + (to.z - from.z) * t > landHeight(terrain, spot.x, spot.y) + gp.gunTopM) continue;
+      return { village: v, gun: i };
+    }
+  }
+  return null;
+}
+
+/** VIL-7: a ball struck a gun; after `hitsToSilence` of them it is a wreck for `restoreSeconds`. */
+export function strikeGun(world: World, v: Village, gun: number, shipId: number, p: VillageParams = VILLAGES): void {
+  const hits = (v.gunHits ??= []);
+  const down = (v.gunDownUntil ??= []);
+  for (let i = 0; i <= gun; i++) {
+    hits[i] ??= 0; // no holes: the world is plain JSON
+    down[i] ??= 0;
+  }
+  hits[gun] = (hits[gun] ?? 0) + 1;
+  const n = hits[gun] ?? 0;
+  const silenced = n >= p.guns.hitsToSilence;
+  if (silenced) {
+    hits[gun] = 0;
+    down[gun] = world.tick + Math.round(p.guns.restoreSeconds * 30);
+  }
+  const spot = villageGunSpots(v, p)[gun]!;
+  world.events.push({ type: 'villageGunHit', villageId: v.id, gun, shipId, x: spot.x, y: spot.y, hits: n, silenced, left: gunsWorking(v, world.tick, p) });
+}
+
 /** One step: every armed village with an enemy in its arc fires its next loaded gun (one after another). */
 export function stepVillageGuns(world: World, dt: number, p: VillageParams = VILLAGES): void {
   const gp = p.guns;
   if (!world.villages || world.tick % gp.thinkEveryTicks !== 0) return;
   for (const v of world.villages) {
+    mendGuns(world, v, p);
     const count = villageGunCount(v, p);
     if (count === 0 || (v.battery && world.tick < v.battery.gapTick)) continue;
     const target = villageTarget(world, v, p);
@@ -140,7 +205,7 @@ export function stepVillageGuns(world: World, dt: number, p: VillageParams = VIL
     const spots = villageGunSpots(v, p);
     for (let i = 0; i < count; i++) {
       const spot = spots[i];
-      if (!spot || world.tick < (battery.ready[i] ?? 0) || !villageBears(v, spot, target, p)) continue;
+      if (!spot || (v.gunDownUntil?.[i] ?? 0) > world.tick || world.tick < (battery.ready[i] ?? 0) || !villageBears(v, spot, target, p)) continue;
       const aim = shoreAim(spot, target, dt, gp);
       if (!aim) continue;
       const sigma = gunSigmaDeg({ battleSkill: gp.battleSkill, windStrength: world.wind.strength, crewShortage: 0, gunWear: 0, ammoSpread: 1 }, { ...GUNS, gunSigmaDeg: gp.gunSigmaDeg });
@@ -157,7 +222,7 @@ export function stepVillageGuns(world: World, dt: number, p: VillageParams = VIL
       battery.targetId = target.id;
       battery.lastTick = world.tick;
       battery.ready[i] = world.tick + Math.round(gp.reloadSeconds * 30);
-      battery.gapTick = world.tick + Math.round((gp.reloadSeconds / count) * 30);
+      battery.gapTick = world.tick + Math.round((gp.reloadSeconds / Math.max(1, gunsWorking(v, world.tick, p))) * 30);
       battery.aimErrorDeg = nextGaussian(world) * gp.aimErrorSigmaDeg;
       break;
     }

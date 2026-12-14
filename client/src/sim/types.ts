@@ -160,6 +160,8 @@ export type SimEvent =
   | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
   | { type: 'villageFired'; villageId: number; targetId: number; x: number; y: number; first: boolean }
+  | { type: 'villageGunHit'; villageId: number; gun: number; shipId: number; x: number; y: number; hits: number; silenced: boolean; left: number } // VIL-7
+  | { type: 'villageGunBack'; villageId: number; gun: number; x: number; y: number }
   // The auto-bot arena (sim/arena.ts):
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
   | { type: 'skills'; shipId: number } // M3 step 7c: a battle's bot got its skills (for the log)
@@ -563,6 +565,11 @@ export interface VillageGunParams extends ShoreParams {
   sideM: number; // the guns stand this far from each other along the shore
   crewFactor: number; // share of the usual men a hit kills
   quietSeconds: number; // after this silence the next shot at a ship is news again ("first")
+  hitsToSilence: number; // round balls that wreck one gun
+  hitRadiusM: number; // a ball passing this close to a gun hits it ...
+  gunTopM: number; // ... when it is no higher than this over the gun's ground
+  restoreSeconds: number; // a wrecked gun is back after this long
+  stormBonusPerGun: number; // the garrison is worth this much more for every working gun
 }
 
 /** The state of a village's little battery (made at its first shot). */
@@ -631,6 +638,8 @@ export interface Village {
   treasury: number; // gold gathered for its holder
   growSeconds?: number; // time since the last man joined a captain's garrison
   battery?: VillageBattery; // VIL-6
+  gunHits?: number[]; // VIL-7: round balls that struck each gun since it was last whole
+  gunDownUntil?: number[]; // VIL-7: the tick each wrecked gun is back (0 = working)
 }
 
 /** VIL-1: a ship's men in the boats at a village, waiting for the captain's choice. */

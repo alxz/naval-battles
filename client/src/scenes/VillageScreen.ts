@@ -367,7 +367,7 @@ export class VillageScreen {
         sl('men', `${v.storm ? 'ADD MEN' : 'MEN'} ${this.men} / ${v.canLand}`, this.men, v.canLand, 0, p.y + 86);
         sl('items', `${v.storm ? 'ADD ITEMS' : 'ITEMS'} ${this.items} / ${itemMax}`, this.items, itemMax, 1, p.y + 86);
         const odds = Math.round(guessedChance(v, this.men, this.items) * 100);
-        paint(this.sliderTexts[2]!, `FORCE BY YOUR GUESS ~${odds}%`, odds >= 60 ? '#9be89a' : odds >= 40 ? GOLD : '#ff8a7a').setPosition(cx, p.y + 86 + 2 * 22 - 4).setVisible(true);
+        paint(this.sliderTexts[2]!, `FORCE BY YOUR GUESS ~${odds}%${v.gunsUp > 0 ? ` (${v.gunsUp} GUN${v.gunsUp > 1 ? 'S' : ''})` : ''}`, odds >= 60 ? '#9be89a' : odds >= 40 ? GOLD : '#ff8a7a').setPosition(cx, p.y + 86 + 2 * 22 - 4).setVisible(true);
         // The style of the next wave: RUSH > VOLLEY > HOLD > RUSH.
         const sw = Math.floor((cw - 8) / 3);
         const sy = p.y + 86 + 2 * 22 + 12;

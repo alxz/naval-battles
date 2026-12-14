@@ -7,7 +7,7 @@ import { wholeCrew } from '../sim/condition';
 import { styleBeats } from '../sim/boarding2';
 import { WAVE, crewCap } from '../sim/data';
 import type { ShipState, SimEvent, WaveStyle, World } from '../sim/types';
-import { VILLAGES, defenderWorth, landProblem, landingOf, menToLand, sideKey, stormChance, villageNear } from '../sim/villages';
+import { VILLAGES, defenderWorth, gunDefence, gunsWorking, landProblem, landingOf, menToLand, sideKey, stormChance, villageNear } from '../sim/villages';
 import type { BoardHint } from './boardingUi';
 
 /** A hint target id that means "a village" (board hints carry ship ids, which are >= 0). */
@@ -68,6 +68,7 @@ export interface VillageView {
   vets: number; // veterans aboard (the crew's veterancy share of the men)
   storm: { wave: number; men: number; sent: number; vets: number; vetsLost: number; items: number; lostA: number; lostD: number; lastA?: WaveStyle; lastD?: WaveStyle } | null; // VIL-4: the storm so far (null: not begun)
   maxWaves: number;
+  gunsUp: number; // VIL-7: working village guns (they help the garrison)
 }
 
 export function villageView(world: World, myId: number): VillageView | null {
@@ -102,6 +103,7 @@ export function villageView(world: World, myId: number): VillageView | null {
     vets: Math.round(wholeCrew(me) * Math.max(0, Math.min(1, me.veterancy ?? 0))),
     storm: l.storm ? { wave: l.storm.wave, men: l.storm.men, sent: l.storm.sent, vets: l.storm.vets, vetsLost: l.storm.vetsLost, items: l.storm.items, lostA: l.storm.lostA, lostD: l.storm.lostD, lastA: l.storm.lastA, lastD: l.storm.lastD } : null,
     maxWaves: WAVE.maxWaves,
+    gunsUp: own || flagName !== null ? gunsWorking(v, world.tick) : 0,
   };
 }
 
@@ -116,7 +118,7 @@ export function guessedChance(view: VillageView, men: number, items: number): nu
     items = Math.min(view.maxItems, items + view.storm.items);
   }
   const worth = view.shown === 'none' ? VILLAGES.strength.locals : view.shown === 'pirates' ? VILLAGES.strength.pirates : VILLAGES.strength.navy;
-  return stormChance(men, items, view.estimate, worth);
+  return stormChance(men, items, view.estimate, worth * gunDefence(view.gunsUp));
 }
 
 /** For tests and the log: the true chance (uses the real garrison and its real worth). */
@@ -125,7 +127,7 @@ export function trueChance(world: World, myId: number, men: number, items: numbe
   const l = me && landingOf(world, myId);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   if (!me || !v) return 0;
-  return stormChance(men, items, v.men, defenderWorth(v, new Set([sideKey(world, me)])));
+  return stormChance(men, items, v.men, defenderWorth(v, new Set([sideKey(world, me)])) * gunDefence(gunsWorking(v, world.tick)));
 }
 
 /** One village on the chart, as your side last saw it. `shown` null: never seen (a grey ?). */
@@ -137,7 +139,7 @@ export interface ChartVillage {
   shown: string | null; // a flag name, 'none' (seen, no flag) or null (never seen)
   own: boolean;
   men?: number;
-  guns?: readonly { x: number; y: number }[]; // VIL-6: the guns you can see (a flag flies, enough men)
+  guns?: readonly { x: number; y: number; down: boolean }[]; // VIL-6: the guns you can see (a flag flies, enough men); VIL-7: wrecked or not
   seawardRad?: number; // VIL-6: the middle of their arc
   danger?: boolean; // VIL-6: they fire at your ship
 }
@@ -157,7 +159,8 @@ export function chartVillages(world: World, me: ShipState | undefined): ChartVil
     const shown = seen.startsWith('renegade:') ? 'pirates' : seen;
     const men = k?.men ?? (ours ? v.men : undefined);
     const count = shown !== 'none' ? villageGunCount(v) : 0;
-    const guns = count > 0 ? { guns: villageGunSpots(v).slice(0, count), seawardRad: seawardRad(v), danger: !!me && villageHostile(world, v, me) } : {};
+    const spots = villageGunSpots(v).slice(0, count).map((g, i) => ({ ...g, down: (v.gunDownUntil?.[i] ?? 0) > world.tick }));
+    const guns = count > 0 ? { guns: spots, seawardRad: seawardRad(v), danger: !!me && spots.some((g) => !g.down) && villageHostile(world, v, me) } : {};
     out.push({ id: v.id, name: v.name, x: v.x, y: v.y, shown, own, ...(men !== undefined ? { men } : {}), ...guns });
   }
   return out;
@@ -169,6 +172,13 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
   if (e.type === 'villageFired') {
     // VIL-6: once, when the guns open fire on you
     return e.first && e.targetId === myId ? { title: `${name(e.villageId).toUpperCase()} FIRES ON YOU`, line: 'Village guns: keep out of the red arc', good: false } : null;
+  }
+  if (e.type === 'villageGunHit') {
+    // VIL-7: your shot found a gun
+    if (e.shipId !== myId) return null;
+    const mend = `${Math.round(VILLAGES.guns.restoreSeconds / 60)} min`;
+    if (!e.silenced) return { title: 'GUN HIT', line: `${name(e.villageId)}: ${e.hits} of ${VILLAGES.guns.hitsToSilence} to wreck it`, good: true };
+    return { title: 'GUN SILENCED', line: e.left > 0 ? `${name(e.villageId)}: ${e.left} still firing` : `${name(e.villageId)}: all silent for ${mend}`, good: true };
   }
   if (e.type === 'villageWave' && e.shipId !== myId) {
     const me = world.ships.find((s) => s.id === myId);

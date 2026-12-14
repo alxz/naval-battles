@@ -61,7 +61,7 @@ export class VillageMarks {
       const slot = this.guns[v.id - 1];
       if (!slot || !v.guns) continue;
       shown.add(v.id - 1);
-      const key = `${s}:${v.guns.length}:${v.danger ? 1 : 0}`;
+      const key = `${s}:${v.guns.map((g) => (g.down ? 'x' : 'o')).join('')}:${v.danger ? 1 : 0}`;
       if (slot.drawn !== key) {
         slot.drawn = key;
         this.drawGuns(slot.g, s, v.guns, v.seawardRad ?? 0, !!v.danger);
@@ -70,13 +70,20 @@ export class VillageMarks {
     this.guns.forEach((slot, i) => slot.g.setVisible(shown.has(i)));
   }
 
-  private drawGuns(g: Phaser.GameObjects.Graphics, s: number, spots: readonly { x: number; y: number }[], seaward: number, danger: boolean): void {
+  private drawGuns(g: Phaser.GameObjects.Graphics, s: number, spots: readonly { x: number; y: number; down: boolean }[], seaward: number, danger: boolean): void {
     g.clear();
     const ux = Math.cos(seaward);
     const uy = Math.sin(seaward);
     for (const spot of spots) {
       const x = spot.x * s;
       const y = spot.y * s;
+      if (spot.down) {
+        // VIL-7: a wreck: the barrel lies askew, one wheel is off, a little smoke stands over it.
+        g.fillStyle(0x3b2a18, 1).fillCircle(x + uy * 4 * s, y - ux * 4 * s, 2 * s);
+        g.lineStyle(Math.max(2, 3 * s), 0x1c1c22, 1).lineBetween(x - uy * 5 * s, y + ux * 5 * s, x + ux * 4 * s, y + uy * 4 * s);
+        g.fillStyle(0x55555c, 0.7).fillCircle(x, y - 4 * s, 4 * s).fillStyle(0x8a8a92, 0.55).fillCircle(x + 3 * s, y - 10 * s, 5 * s);
+        continue;
+      }
       // An earth bank in front, the wheels and a dark barrel pointing out to sea.
       g.fillStyle(0x6b5a3a, 1).fillCircle(x + ux * 3 * s, y + uy * 3 * s, 5 * s);
       g.fillStyle(0x3b2a18, 1).fillCircle(x - uy * 3 * s, y + ux * 3 * s, 2 * s).fillCircle(x + uy * 3 * s, y - ux * 3 * s, 2 * s);

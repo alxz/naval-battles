@@ -66,7 +66,12 @@
     "gunSigmaDeg": 1.4,
     "aimErrorSigmaDeg": 0.8,
     "battleSkill": 3,
-    "thinkEveryTicks": 3
+    "thinkEveryTicks": 3,
+    "hitsToSilence": 3,
+    "hitRadiusM": 10,
+    "gunTopM": 6,
+    "restoreSeconds": 180,
+    "stormBonusPerGun": 0.12
   },
   "ownWindowSeconds": 60,
   "counterShare": {
