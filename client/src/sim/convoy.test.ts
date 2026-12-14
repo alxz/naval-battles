@@ -180,6 +180,21 @@ describe('caravans (Squadrons 2)', () => {
     expect(bot(t).wait).toBeDefined();
     bot(t).wait!.seconds = CONVOY.waitS;
     put(warships[0]!, PORT.x + 9000, PORT.y + 2000); // gone out of reach meanwhile
+    delete bot(warships[0]!).escortOf; // ... and no longer her escort
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeUndefined();
+  });
+
+  it('VIL-8: with an escort on its way she waits longer, up to waitEscortS', () => {
+    const { w, traders, warships, bot } = field();
+    const t = traders[0]!;
+    put(t, PORT.x, PORT.y);
+    put(warships[0]!, PORT.x + 5000, PORT.y);
+    stepConvoys(w, ISLANDS);
+    bot(t).wait!.seconds = CONVOY.waitS;
+    stepConvoys(w, ISLANDS);
+    expect(bot(t).wait).toBeDefined(); // the escort is coming: she stays
+    bot(t).wait!.seconds = CONVOY.waitEscortS;
     stepConvoys(w, ISLANDS);
     expect(bot(t).wait).toBeUndefined();
   });

@@ -287,6 +287,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
     ship.gold = goldOf(world, ship) + gold;
     v.owner = key;
     v.flagUp = true;
+    v.held = true; // VIL-8: its new garrison grows
     v.men = Math.min(v.room, storm.men);
     v.growSeconds = 0;
     const c = (world.credit ??= { damage: {}, points: {}, sinks: {} });
@@ -374,7 +375,7 @@ export function stepVillages(world: World, p: VillageParams = VILLAGES): void {
   const keys = new Set(captains.map((s) => sideKey(world, s)));
   for (const v of world.villages) {
     if (v.owner !== 'locals' && v.men > 0) v.treasury = Math.min(p.treasuryCap, v.treasury + p.incomePerMinute / 60);
-    if (keys.has(v.owner) && v.men > 0 && v.men < v.room) {
+    if ((keys.has(v.owner) || v.held) && v.men > 0 && v.men < v.room) { // VIL-8: a taken village grows, a bot's too
       v.growSeconds = (v.growSeconds ?? 0) + 1; // once a second
       if (v.growSeconds >= p.growSeconds) {
         v.growSeconds = 0;

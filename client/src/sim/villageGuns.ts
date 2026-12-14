@@ -41,6 +41,7 @@ export function villageHostile(world: World, v: Village, ship: ShipState): boole
   if (v.owner === 'pirates') return ship.nation !== 'pirates';
   if (ship.nation === 'pirates') return true; // a garrison and the black flag
   if (sameFlag(ship, { nation: v.owner })) return false;
+  if (world.arena) return true; // VIL-8: in the arena everybody else is an enemy, as at sea
   // Two nations: at war only where you serve one of them (the Navy side).
   if (world.captainSide !== 'navy') return false;
   const captain = world.ships.find((s) => s.id === humanIds(world)[0]);
@@ -51,6 +52,11 @@ export function villageHostile(world: World, v: Village, ship: ShipState): boole
 function worthAShot(world: World, ship: ShipState): boolean {
   if (ship.sunk || ship.struck || ship.prizeOf || boardingOf(world, ship.id)) return false;
   return !SHIP_CLASSES[ship.shipClass]?.trader || humanIds(world).includes(ship.id);
+}
+
+/** VIL-8: a merchant that passed without paying (her port had no gold) is fired at. */
+function owesToll(world: World, v: Village, ship: ShipState): boolean {
+  return !!ship.tollOwed?.includes(v.id) && !ship.sunk && !ship.struck && !ship.prizeOf && !boardingOf(world, ship.id) && sideKey(world, ship) !== v.owner;
 }
 
 export interface GunSpot {
@@ -115,7 +121,7 @@ export function villageTarget(world: World, v: Village, p: VillageParams = VILLA
   const reach = p.guns.rangeM + 200;
   for (const ship of world.ships) {
     const d = Math.hypot(ship.x - v.pierX, ship.y - v.pierY);
-    if (d >= bestD || d > reach || !worthAShot(world, ship) || !villageHostile(world, v, ship)) continue;
+    if (d >= bestD || d > reach || !(owesToll(world, v, ship) || (worthAShot(world, ship) && villageHostile(world, v, ship)))) continue;
     if (!villageGunSpots(v, p).slice(0, count).some((spot, i) => (v.gunDownUntil?.[i] ?? 0) <= world.tick && villageBears(v, spot, ship, p))) continue;
     if (!portSees(world, v, ship)) continue;
     best = ship;

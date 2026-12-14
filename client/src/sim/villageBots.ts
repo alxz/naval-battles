@@ -10,7 +10,9 @@ import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
-import type { BotState, Command, ShipState, Village, WaveStyle, World } from './types';
+import type { BotState, Command, ShipState, Village, VillageParams, WaveStyle, World } from './types';
+import { isHuman } from './captains';
+import { normalizeAngle } from './angles';
 import { counterStyle } from './boarding2';
 import { nextRandom } from './random';
 import { VILLAGES, gunDefence, gunsWorking, landProblem, landingOf, menToLand, minAboard, sideKey, stormChance } from './villages';
@@ -74,7 +76,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     delete bot.stormed;
     return null;
   }
-  if (!v || (!landing && (!raidable(world, ship, v) || world.tick - (bot.raidTick ?? world.tick) > RAID_GIVE_UP_TICKS)) || ship.offender || boardingOf(world, ship.id)) {
+  if (!v || (!landing && (!raidable(world, ship, v) || world.tick - (bot.raidTick ?? world.tick) > RAID_GIVE_UP_TICKS * (bot.postId === v.id ? 2 : 1))) || ship.offender || boardingOf(world, ship.id)) {
     delete bot.villageId;
     delete bot.raidTick;
     return null;
@@ -107,7 +109,8 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     }
     if (most > 0 && stormChance(most, items, landing.estimate, worth, p) >= p.botStormMin) {
       let men = most; // as few men as reach the wish (a sloop must not strip herself for a hut)
-      for (let n = 1; n < most; n++)
+      const floor = bot.postId === v.id ? Math.min(most, p.toll.garrisonMen) : 1; // VIL-8: a post is to be held: leave a garrison
+      for (let n = floor; n < most; n++)
         if (stormChance(n, items, landing.estimate, worth, p) >= p.botStormWish) {
           men = n;
           break;
@@ -122,8 +125,72 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
   if (d > SLOW_M) return null;
   // Close: lie still inside the ring, then land.
   if (landProblem(world, ship, v, p) === null) return [{ type: 'villageLand', shipId: ship.id, villageId: v.id }];
+  if (d > p.landRadiusM * 0.9) {
+    // VIL-8: still outside the ring: keep steering for the pier under little sail (before, she stopped steering 200 m off).
+    const off = normalizeAngle(Math.atan2(v.pierY - ship.y, v.pierX - ship.x) - ship.headingRad);
+    const rudder = Math.max(-1, Math.min(1, off * 2));
+    const slow = Math.abs(ship.speed) > p.maxLandSpeedMps * 2 ? 0 : 0.2;
+    return [...sails(ship, slow), ...(Math.abs(ship.rudder - rudder) > 0.05 ? [{ type: 'setRudder' as const, shipId: ship.id, value: rudder }] : [])];
+  }
   const wantSails = Math.abs(ship.speed) > p.maxLandSpeedMps * 0.6 ? 0 : d > p.landRadiusM * 0.8 ? 0.15 : 0;
   return sails(ship, wantSails);
+}
+
+/** VIL-8: is this bot under an order to take a passage village now? */
+export function onPostOrder(bot: BotState): boolean {
+  return bot.postId !== undefined && bot.villageId === bot.postId;
+}
+
+/** A warship that may be sent: sound, with men to land, not escorting, not running or fighting for its life. */
+function freeForPost(world: World, ship: ShipState, bot: BotState, p: VillageParams): boolean {
+  const params = SHIP_CLASSES[ship.shipClass];
+  if (!params || params.trader || ship.sunk || ship.struck || ship.prizeOf || ship.offender || ship.aground || isHuman(world, ship.id)) return false;
+  if (bot.renegade || bot.escortOf !== undefined || bot.villageId !== undefined || boardingOf(world, ship.id)) return false;
+  if (['engage', 'ram', 'finish', 'board', 'flee', 'repair', 'port', 'outlaw', 'breakOff'].includes(bot.mode)) return false;
+  return ship.hull >= params.hullPoints * 0.6 && menToLand(ship, p) >= p.toll.minLandMen;
+}
+
+/**
+ * VIL-8 (your yes 14 Dec): every side (a nation, the pirates) now and then sends one free warship to take a passage village
+ * that is not its own. One order at a time for a side; no random numbers (the nearest ship and village).
+ */
+export function stepPostOrders(world: World, p: VillageParams = VILLAGES): void {
+  if (!world.villages || world.tick === 0 || world.tick % 300 !== 0) return;
+  const crews = new Map<string, { ship: ShipState; bot: BotState }[]>();
+  const busy = new Set<string>();
+  for (const bot of world.bots) {
+    const ship = world.ships.find((s) => s.id === bot.shipId);
+    if (!ship || ship.sunk || SHIP_CLASSES[ship.shipClass]?.trader || bot.renegade) continue;
+    const key = sideKey(world, ship);
+    if (onPostOrder(bot)) busy.add(key);
+    if (freeForPost(world, ship, bot, p)) crews.set(key, [...(crews.get(key) ?? []), { ship, bot }]);
+  }
+  const posts = world.villages.filter((v) => p.toll.posts.includes(v.name));
+  for (const [key, free] of crews) {
+    const last = world.postOrders?.[key];
+    if (busy.has(key) || (last && world.tick - last.tick < p.toll.orderEverySeconds * 30)) continue;
+    let best: { ship: ShipState; bot: BotState; v: Village } | undefined;
+    let bestD = p.toll.orderRangeM;
+    for (const { ship, bot } of free) {
+      for (const v of posts) {
+        if (v.id === last?.villageId || !raidable(world, ship, v)) continue; // not the same hut twice in a row
+        const d = Math.hypot(v.pierX - ship.x, v.pierY - ship.y);
+        if (d < bestD) {
+          bestD = d;
+          best = { ship, bot, v };
+        }
+      }
+    }
+    if (!best) continue;
+    const { ship, bot, v } = best;
+    bot.villageId = v.id;
+    bot.postId = v.id;
+    bot.raidTick = world.tick;
+    bot.tradeTo = { x: v.pierX, y: v.pierY };
+    delete bot.route;
+    (world.postOrders ??= {})[key] = { tick: world.tick, villageId: v.id };
+    world.events.push({ type: 'postOrder', shipId: ship.id, villageId: v.id });
+  }
 }
 
 /** After a ship was alarmed: it must not be chosen again for a while by the same landing (the call renews every few seconds). */

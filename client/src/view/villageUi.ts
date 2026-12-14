@@ -166,6 +166,17 @@ export function chartVillages(world: World, me: ShipState | undefined): ChartVil
   return out;
 }
 
+/** VIL-8: the arena is watched from above: every village with its flag and men. */
+export function spectatorVillages(world: World): ChartVillage[] {
+  return (world.villages ?? []).map((v) => {
+    const shown = !v.flagUp ? 'none' : v.owner.startsWith('renegade:') ? 'pirates' : v.owner;
+    const count = v.flagUp ? villageGunCount(v) : 0;
+    const spots = villageGunSpots(v).slice(0, count).map((g, i) => ({ ...g, down: (v.gunDownUntil?.[i] ?? 0) > world.tick }));
+    const guns = count > 0 ? { guns: spots, seawardRad: seawardRad(v), danger: false } : {};
+    return { id: v.id, name: v.name, x: v.x, y: v.y, shown, own: false, men: v.men, ...guns };
+  });
+}
+
 /** A message for your own village events (title, line, good), or null. */
 export function villageToast(world: World, e: SimEvent, myId: number): { title: string; line: string; good: boolean } | null {
   const name = (id: number): string => world.villages?.find((v) => v.id === id)?.name ?? 'the village';

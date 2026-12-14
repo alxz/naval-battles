@@ -59,7 +59,7 @@ import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
-import { chartVillages, hintVillageId, villageHint, villageToast, villageView } from '../view/villageUi';
+import { chartVillages, hintVillageId, villageHint, villageToast, villageView, spectatorVillages } from '../view/villageUi';
 import { VILLAGE_SITES } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
@@ -926,7 +926,7 @@ export class SeaScene extends Phaser.Scene {
     }
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
-    this.villageMarks.update(s, this.time.now / 1000, this.arena || !this.sim.world.villages ? NO_VILLAGES : chartVillages(this.sim.world, this.ship(this.myId)), VILLAGE_PIERS, this.turn);
+    this.villageMarks.update(s, this.time.now / 1000, this.arena ? spectatorVillages(this.sim.world) : !this.sim.world.villages ? NO_VILLAGES : chartVillages(this.sim.world, this.ship(this.myId)), VILLAGE_PIERS, this.turn);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.
     if (!v.fog && this.sim.world.fog) delete this.sim.world.fog;
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);
@@ -1081,7 +1081,7 @@ export class SeaScene extends Phaser.Scene {
       },
     );
     forget(this.chartState, gone);
-    this.chart.setVillages(this.arena ? [] : chartVillages(this.sim.world, myShip)); // VIL-2
+    this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
 
     // 5. Edge markers for ships within sighting range that are off the screen.

@@ -16,6 +16,7 @@ import { inSafeFringe, protectedByPort } from './law';
 import { believedShip, contactOf } from './perception';
 import { nextRandom } from './random';
 import { gridSpot, isOpenWater, openWaterSpot } from './spawn';
+import { makeVillages } from './villages';
 import { assignConvoys, guardBonus, releaseEscortsOf, stepConvoys } from './convoy';
 import { NATIONS } from './nation';
 import { portsCached } from './port';
@@ -222,6 +223,7 @@ export function createArenaWorld(seed: number, count: number = ARENA.bots, islan
   }
   settleTraderPirates(world, seed); // MP 19: pirate traders are rare and hidden
   hideSomePirates(world, seed); // M4b 5b-2 (D82): some pirates sail under a false flag
+  world.villages = makeVillages(seed); // VIL-8: the arena has villages too
   for (const c of assignConvoys(world, islands)) world.events.push({ type: 'convoy', shipId: c.escortId, traderId: c.traderId }); // Squadrons: escorts for some traders
   return world;
 }

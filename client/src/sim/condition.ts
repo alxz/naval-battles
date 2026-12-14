@@ -149,6 +149,8 @@ export function refitShip(ship: ShipState): void {
   delete ship.consign; // E1-2: and no old voyage
   delete ship.home;
   delete ship.offences; // E1-2b: a new life has broken no law
+  delete ship.tollPaid; // VIL-8
+  delete ship.tollOwed;
   delete ship.reloadStern;
   delete ship.reloadBow;
 }

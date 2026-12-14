@@ -10,6 +10,8 @@
   "speedMargin": 1.08,
   "stayM": 450,
   "waitS": 360,
+  "waitEscortS": 900,
+  "hireNearerShare": 0.6,
   "cooldownS": 240,
   "meetM": 800,
   "groupM": 700,

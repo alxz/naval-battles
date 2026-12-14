@@ -35,6 +35,8 @@ export interface ConvoyParams {
   speedMargin: number; // wanted speed = the leader's speed x this
   stayM: number; // a trader with her escort this close keeps her course under threat
   waitS: number; // a trader waits this long in port for an escort
+  waitEscortS: number; // VIL-8: ... and this long in all when an escort is already on its way to her
+  hireNearerShare: number; // VIL-8: a ship for hire is taken instead of one of her flag when it is nearer than this share of the way
   cooldownS: number; // ... and not again for this long after she left the port
   meetM: number; // a waiting caravan sails when an escort is this close
   groupM: number; // traders of one flag this close in port wait as one group
@@ -282,6 +284,7 @@ export function canEscort(world: World, ship: ShipState, bot: BotState, p: Convo
   const params = SHIP_CLASSES[ship.shipClass];
   if (!params || params.trader || !alive(ship) || ship.offender || ship.aground || ship.repairing || !inCaravans(world, ship)) return false;
   if (ship.nation === 'pirates' || bot.renegade || bot.escortOf !== undefined) return false;
+  if (bot.postId !== undefined && bot.villageId === bot.postId) return false; // VIL-8: sent to take a village
   if (ship.hull < params.hullPoints * p.escortHullShare) return false;
   if (['engage', 'ram', 'finish', 'board', 'flee', 'repair', 'port', 'outlaw', 'breakOff'].includes(bot.mode)) return false;
   if (bot.enemyId >= 0) {
@@ -438,8 +441,11 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     const tb = botOf(world, t.id);
     if (!tb || tb.caravanOf !== undefined || escortsOf(t.id).length > 0 || escorting >= escortCap) continue;
     if (tb.hitBy) continue;
-    const own = freeFor(t.nation, t, tb.wait ? p.matchRangeM : p.adoptM);
-    const w = own ?? (tb.wait ? hireFor(t) : undefined);
+    let own = freeFor(t.nation, t, tb.wait ? p.matchRangeM : p.adoptM);
+    const hired = tb.wait ? hireFor(t) : undefined;
+    // VIL-8 (your yes 14 Dec): the nearer one comes: a far ship of her own flag does not beat a near one for hire.
+    if (own && hired && dist(hired, t) < dist(own, t) * p.hireNearerShare) own = undefined;
+    const w = own ?? hired;
     if (!w) continue;
     const wb = botOf(world, w.id)!;
     wb.escortOf = t.id;
@@ -483,7 +489,8 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
       const s = shipOf(world, g.shipId);
       return !!s && dist(s, t) <= p.meetM;
     });
-    if (!met && tb.wait.seconds < p.waitS) continue;
+    // VIL-8: an escort on its way is waited for longer (your log 14 Dec: merchants left before the hired ship came up).
+    if (!met && tb.wait.seconds < (guards.length > 0 ? p.waitEscortS : p.waitS)) continue;
     const members = followersOf(t.id);
     for (const f of [tb, ...members]) {
       delete f.wait;

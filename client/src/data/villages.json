@@ -79,5 +79,14 @@
     "pirates": 0.35,
     "navy": 0.5,
     "held": 0.4
+  },
+  "toll": {
+    "gold": 80,
+    "posts": ["Ile-a-Vache north", "Beata north", "Hispaniola south", "Juventud north", "Cuba north east", "Caicos south"],
+    "orderEverySeconds": 240,
+    "orderRangeM": 5000,
+    "minLandMen": 20,
+    "garrisonMen": 40,
+    "busyEnemyM": 500
   }
 }

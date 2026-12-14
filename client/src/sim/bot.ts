@@ -40,7 +40,8 @@ import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
-import { raidStep, raidTarget } from './villageBots';
+import { onPostOrder, raidStep, raidTarget } from './villageBots';
+import { VILLAGES, landingOf } from './villages';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
 import type { AmmoType, BoardingParams, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
@@ -871,6 +872,11 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
 
   // M4-3: its own prize is no enemy any more (the captor knows its own prize: the real ship, not the contact).
   if (enemy && world.ships.find((s) => s.id === enemy.id)?.prizeOf?.captorId === ship.id && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: PRIZE.seconds };
+  // VIL-8: a warship sent to take a passage village goes there (and lands): only an enemy very close turns it aside.
+  if (!ship.offender && !finishing && !ship.prizeOf && onPostOrder(bot) && ship.hull >= params.hullPoints * 0.5) {
+    const far = !enemy || enemy.sunk || Math.hypot(enemy.x - ship.x, enemy.y - ship.y) > VILLAGES.toll.busyEnemyM;
+    if (far || landingOf(world, id)) return cruise(world, bot, ship, params, islands, p);
+  }
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
   if (enemy && !enemy.sunk && !(bot.ignore && bot.ignore.enemyId === enemy.id) && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
   if (bot.mode === 'board') bot.mode = 'chase';

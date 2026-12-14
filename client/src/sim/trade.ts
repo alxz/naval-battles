@@ -93,6 +93,8 @@ function consign(world: World, ship: ShipState, bot: BotState, params: ShipParam
       : pick(world, buyers.length > 0 ? buyers : usable, (port) => (p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000)));
   if (!to) return false;
   ship.consign = { from, to: PORTS.indexOf(to), good };
+  delete ship.tollPaid; // VIL-8: a new voyage pays the posts again
+  delete ship.tollOwed;
   return true;
 }
 

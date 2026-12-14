@@ -116,6 +116,9 @@ export type SimEvent =
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
   | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
+  | { type: 'toll'; shipId: number; villageId: number; port: number; toPort: number; gold: number } // VIL-8: a merchant paid a village's toll (toPort -1: the village's own chest)
+  | { type: 'tollRefused'; shipId: number; villageId: number; port: number } // VIL-8: her port could not pay: the guns fire
+  | { type: 'postOrder'; shipId: number; villageId: number } // VIL-8: a warship is sent to take a passage village
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
   | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; vetsLost: number; vetsLeft: number; end: 'next' | 'won' | 'lost' }
   | { type: 'goalDone'; shipId: number; name: string; text: string; done: number } // MP-13: a captain reached his goal (told to everybody)
@@ -241,6 +244,8 @@ export interface ShipState {
    */
   offender?: { port: number; forgiveLeft: number };
   offences?: number; // E1-2b: breaches of port law in this life
+  tollPaid?: number[]; // VIL-8: villages this voyage has paid its toll to
+  tollOwed?: number[]; // VIL-8: ... and could not pay: their guns fire at her
   falseFlag?: string; // M4b step 5b-2 (D82): a pirate shows this flag from afar and hoists the black one close in (until it is a renegade)
   // M3 step 4. Absent = as good as new (a full rigging, a full crew, round shot, the starting stock).
   // Read them through sim/condition.ts and sim/ammo.ts, which fill in those defaults.
@@ -402,6 +407,8 @@ export interface PortMoney {
   trade: number; // E1-2: gold earned by cargoes loaded here
   cargoes: number; // ...and how many arrived
   guards: number; // E1-2b: paid to escorts
+  tolls: number; // VIL-8: village tolls received (from merchants passing its nation's posts)
+  tollsPaid: number; // VIL-8: ... and paid for the merchants that loaded here
 }
 
 /** E1-1: where a ship is as to the ports. */
@@ -462,6 +469,7 @@ export interface World {
   gunfire?: { shipId: number; untilTick: number }[];
   /** VIL-1: the villages (absent in the arena), the landings going on, and what each side knows of the villages (by side key). */
   villages?: Village[];
+  postOrders?: Record<string, { tick: number; villageId: number }>; // VIL-8: the last order each side gave
   landings?: Landing[];
   villageIntel?: Record<string, Record<number, VillageIntel>>;
   /** VIL-1: the side the captains sail for (Solo and LAN; absent in the arena): a renegade captain holds villages for himself alone. */
@@ -673,6 +681,18 @@ export interface VillageParams {
   vetBonus: number; // VIL-4b: a veteran in the landing party counts as 1 + vetBonus men; veterans fall like the others
   ownWindowSeconds: number; // VIL-4b: how long your own / just taken village window stays open (any action restarts it)
   counterShare: { locals: number; pirates: number; navy: number; held: number }; // ... else it answers your last style with the style that beats it this share of the rest
+  toll: TollParams; // VIL-8: the passage posts
+}
+
+/** VIL-8: village tolls and the orders to take the passage villages (data/villages.json `toll`). */
+export interface TollParams {
+  gold: number; // a foreign merchant pays this to a village whose guns she passes, once a voyage
+  posts: string[]; // the villages on the passages: a side sends a warship to take one
+  orderEverySeconds: number; // a side gives such an order this often at most
+  orderRangeM: number; // ... to a free warship this near the village
+  minLandMen: number; // ... that can land at least this many men
+  garrisonMen: number; // it puts no more men than this ashore (or as many as it takes to win), so as not to strip itself
+  busyEnemyM: number; // on its way it turns aside only for an enemy this close
 }
 
 /** VIL-1: one village. `owner`: 'locals', a nation, 'pirates' or 'renegade:<ship id>'. */
@@ -692,6 +712,7 @@ export interface Village {
   battery?: VillageBattery; // VIL-6
   gunHits?: number[]; // VIL-7: round balls that struck each gun since it was last whole
   gunDownUntil?: number[]; // VIL-7: the tick each wrecked gun is back (0 = working)
+  held?: boolean; // VIL-8: taken in a storm: its garrison grows, a bot's too
 }
 
 /** VIL-1: a ship's men in the boats at a village, waiting for the captain's choice. */
@@ -811,6 +832,7 @@ export interface BotState {
   renegade?: boolean; // hunts anyone, across the map; hides no more (black flag, wider patrol)
   jettisonWait?: number; // M4-3: seconds until this trader may throw cargo again
   villageId?: number; // VIL-3: the village it sails to raid (its stop is the pier)
+  postId?: number; // VIL-8: ordered to take this passage village for its side (the order stands while villageId is the same)
   stormed?: boolean; // VIL-4: its storm has begun (the raid ends when the landing does)
   raidTick?: number; // VIL-3: the tick the raid was chosen (a raid that takes 10 minutes is given up)
 }

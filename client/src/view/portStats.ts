@@ -51,7 +51,7 @@ export class PortStats {
   /** The three lines under a port's name (your wording, 2 Dec 15:57). */
   label(index: number, money?: PortMoney): string {
     const c = this.counts[index] ?? emptyCount();
-    const purse = money ? `\nTreasury: ${money.treasury} (fees ${money.fees})\nTrade: ${money.trade} (${money.cargoes} cargoes)\nEscorts paid: ${money.guards}` : ''; // E1-1
+    const purse = money ? `\nTreasury: ${money.treasury} (fees ${money.fees})\nTrade: ${money.trade} (${money.cargoes} cargoes)\nEscorts paid: ${money.guards}\nTolls: +${money.tolls ?? 0}, paid ${money.tollsPaid ?? 0}` : ''; // E1-1
     return `Trade-ships: ${c.traders} (${c.loaded} loaded)\nBattle-ships: ${c.warships}\nRenegades: ${c.offenders} (${c.offendersSunk} sunk)` + purse;
   }
 }
