@@ -59,6 +59,13 @@ export function quayLayout(pier: readonly number[], size: string, dims: Readonly
   return out;
 }
 
+/** MP 19: the places given by hand (data/moorings.json) for a port whose ships would be in the way round its pier. */
+export function mooredShips(table: Readonly<Record<string, unknown>>, port: string): QuayShip[] | null {
+  const list = table[port];
+  if (!Array.isArray(list)) return null;
+  return (list as { x: number; y: number; headingDeg: number; shipClass: string }[]).map((m) => ({ x: m.x, y: m.y, headingRad: (m.headingDeg * Math.PI) / 180, shipClass: m.shipClass }));
+}
+
 /** The hull as a polygon (a long hexagon with a pointed bow), a little inside the picture so that a ship may pass close. */
 export function quayPolygon(q: QuayShip, dims: Readonly<Record<string, QuayDims>>): { x: number; y: number }[] {
   const d = dims[q.shipClass] ?? { length: 50, beam: 14 };

@@ -13,6 +13,7 @@
 
 import { BOTS, DAMAGE, SHIP_CLASSES } from './data';
 import { havenAccess } from './nation';
+import { inTruce } from './truce';
 import { PORTS } from './port';
 import type { Port } from './port';
 import type { DamageParams, ShipState, World } from './types';
@@ -65,7 +66,7 @@ export function offenderNear(world: World, port: number, exceptId: number, ports
 }
 
 /** Mark a ship as an offender of a port (or start its waiting time again). */
-export function makeOffender(world: World, ship: ShipState, port: number, reason: 'fired' | 'hit' | 'outlaw', d: DamageParams = DAMAGE): void {
+export function makeOffender(world: World, ship: ShipState, port: number, reason: 'fired' | 'hit' | 'shot' | 'outlaw', d: DamageParams = DAMAGE): void {
   if (ship.sunk) return;
   const already = isOffenderOf(ship, port);
   ship.offender = { port, forgiveLeft: d.port.law.forgiveSeconds };
@@ -86,6 +87,31 @@ export function onBroadsideFired(world: World, ship: ShipState, ports: readonly 
   ship.hull -= price;
   makeOffender(world, ship, port, 'fired', d);
   return price;
+}
+
+/**
+ * MP 19 (your log 14 Dec 11:44): a broadside ripples gun by gun, so a ship may order it outside and fire it inside the
+ * safe water. Every gun that goes off in safe water breaks the peace (the hull price is paid once).
+ */
+export function onGunFired(world: World, ship: ShipState, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): void {
+  const port = safePortIndex(ship.x, ship.y, ports, d);
+  if (port >= 0 && !isOffenderOf(ship, port)) onBroadsideFired(world, ship, ports, d);
+}
+
+/**
+ * MP 19, the miss rule: a ball that comes down (water or land) within shotNearM of a ship the port protects was a shot
+ * at her. The shooter is an offender, wherever he fired from, unless an offender of that port is there to shoot at.
+ */
+export function onBallDown(world: World, x: number, y: number, shooterId: number, ports: readonly Port[] = PORTS, d: DamageParams = DAMAGE): void {
+  const shooter = world.ships.find((s) => s.id === shooterId); // a shore or village gun is no ship: never an offender
+  if (!shooter || shooter.sunk) return;
+  for (const ship of world.ships) {
+    if (ship.id === shooterId || ship.sunk || Math.hypot(ship.x - x, ship.y - y) > d.port.law.shotNearM) continue;
+    const port = safePortIndex(ship.x, ship.y, ports, d);
+    if (port < 0 || isOffenderOf(ship, port) || offenderNear(world, port, shooterId, ports, d) || inTruce(world, shooterId, ship.id)) continue;
+    makeOffender(world, shooter, port, 'shot', d);
+    return;
+  }
 }
 
 /**

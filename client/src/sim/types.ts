@@ -129,7 +129,7 @@ export type SimEvent =
   // Two ships ran into each other at (x, y); how many hull points each lost.
   | { type: 'collision'; shipA: number; shipB: number; damageA: number; damageB: number; x: number; y: number }
   // Port law (sim/law.ts, sim/shore.ts). `port` = index into the list of ports.
-  | { type: 'offender'; shipId: number; port: number; reason: 'fired' | 'hit' | 'outlaw' } // 'outlaw' (M3b 3k): a renegade under the black flag came into the safe water
+  | { type: 'offender'; shipId: number; port: number; reason: 'fired' | 'hit' | 'shot' | 'outlaw' } // 'outlaw' (M3b 3k): a renegade under the black flag came into the safe water
   | { type: 'pirateTurn'; shipId: number; reason: 'idle' | 'law' | 'rams'; renegade: boolean; was: string; falseFlag?: string } // M4b 5b-2: a bot turns pirate (hidden under a false flag, or a renegade with the black one)
   | { type: 'pardoned'; shipId: number; port: number }
   // M4-1 (D92): a ship strikes its colours (reason: a hit that killed men, a hopeless chase, a boarding round), or hoists them again.
@@ -728,6 +728,10 @@ export interface BotState {
   siege?: { enemyId: number; seconds: number }; // 3s: how long it has waited outside a port for this enemy
   ignore?: { enemyId: number; seconds: number }; // 3s: it gave up the siege of this enemy; no target of that kind for this long
   finishMemory?: { enemyId: number; seconds: number }; // it already decided about this enemy in safe water; ask again after this
+  /** MP 19: who has fired on this trader (hit or near miss) and until when she may fight that ship back (sim/peace.ts). */
+  foes?: { id: number; untilTick: number }[];
+  /** MP 19: the port picked as the nearest by sea, kept until this step. */
+  portPick?: { name: string; untilTick: number };
   hitBy?: { id: number; left: number }; // M4-6: who hit this ship last (an answer to fire: a target that shoots at us is a better target)
   waitingBerth?: boolean; // sailing to a port whose berths are full: waiting off the anchorage
   ramLeft?: number; // M3 step 6: seconds left of a deliberate ram (mode 'ram')
@@ -787,6 +791,8 @@ export interface BotParams {
   portFailWindowSeconds: number;
   portFailRadiusM: number; // ... closer to it than this (groundings, working free) ...
   portBlockSeconds: number; // ... and the bot counts the port closed for this long
+  portDirectM: number; // MP 19: a port this close is taken as it is, without planning a way by sea
+  portKeepSeconds: number; // MP 19: the port picked by the way by sea is kept this long
   rudderSlewPerThink: number; // M4b 5c: the rudder moves at most this much per decision (a helmsman is not instant)
   aimErrorMinDeg: number; // judgement error of the elevation, sigma: the best bot...
   aimErrorMaxDeg: number; // ...and the worst (each bot gets its own value between)
@@ -856,6 +862,8 @@ export interface BotParams {
   fearPerCrewShare: number; // fear from men lost: x the share of the full crew
   fearNearMiss: number; // fear from a ball splashing within nearMissM (a warning shot does the same)
   nearMissM: number;
+  /** MP 19: how long a trader may fight back a ship that has fired on her, seconds. */
+  traderGrudgeSeconds: number;
   fearNearMissWarship: number; // ... a warship's crew is used to it: much less
   traderSafeM: number; // a running trader keeps running until the enemy is this far
   blackFlagFear: number; // fear from a pirate (black flag) is multiplied by this
@@ -1049,6 +1057,7 @@ export interface DamageParams {
     law: {
       shooterHullShare: number; // a broadside fired unlawfully in safe water costs the shooter this share of its full hull
       damageFactor: number; // a ball that hits a law-abiding ship in safe water does only this share of its damage
+      shotNearM: number; // MP 19: a ball down this close to a protected ship in safe water counts as a shot at her
       leaveFactor: number; // the shore guns fire at an offender within safeRange x this of the anchorage
       forgiveSeconds: number; // an offender must stay beyond that range this long to be pardoned
     };
@@ -1062,6 +1071,7 @@ export interface RenegadeParams {
   idleChance: number; // ... with this chance at each check
   hoistM: number; // a false flag comes down this close (the black flag goes up)
   falseFlagShare: number; // share of the pirates that start under a false flag
+  traderPirateShare: number; // MP 19: of the traders the lot made pirates, so many stay pirates (hidden)
   ramsMin: number; // the bot with the most rams is a renegade, if it has at least this many
 }
 

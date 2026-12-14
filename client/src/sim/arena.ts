@@ -3,10 +3,11 @@
 // After winsToPeace wins it turns to peace: nobody attacks, hurt bots sail to a port.
 // Pure rules, no Phaser: the screen (SeaScene, view/arenaLog.ts) only shows and logs it.
 
+import { distanceToLand } from './land';
 import { CREDIT } from './credit';
 import { crewShare, refitShip, rollCargo, sailShare } from './condition';
-import { isPirate, nationFor, sameFlag } from './nation';
-import { hideSomePirates, rebirthFlag } from './renegade';
+import { isPirate, nationFor, sameFlag, retellFlag } from './nation';
+import { hideSomePirates, rebirthFlag, settleTraderPirates } from './renegade';
 import arenaJson from '../data/arena.json';
 import { newBot } from './bot';
 import { crowdWeight, rollSkills } from './skills';
@@ -143,7 +144,8 @@ function inPort(world: World, islands: readonly Island[], shipClass: string, oth
         const x = port.x + Math.cos((a / 12) * Math.PI * 2) * r;
         const y = port.y + Math.sin((a / 12) * Math.PI * 2) * r;
         if (others.some((o) => !o.sunk && Math.hypot(o.x - x, o.y - y) < 90)) continue;
-        if (isOpenWater(x, y, params, islands, WORLD, 10, 20)) return { x, y };
+        if (!isOpenWater(x, y, params, islands, WORLD, 10, 20)) continue;
+        if (distanceToLand(x, y, islands).distance >= ARENA.traderSpawnLandM) return { x, y }; // MP 19: not right beside a quay ship
       }
     }
   }
@@ -218,6 +220,7 @@ export function createArenaWorld(seed: number, count: number = ARENA.bots, islan
     rollSkills(world.ships[world.ships.length - 1]!, bot, world); // M3 step 7c
     world.bots.push(bot);
   }
+  settleTraderPirates(world, seed); // MP 19: pirate traders are rare and hidden
   hideSomePirates(world, seed); // M4b 5b-2 (D82): some pirates sail under a false flag
   for (const c of assignConvoys(world, islands)) world.events.push({ type: 'convoy', shipId: c.escortId, traderId: c.traderId }); // Squadrons: escorts for some traders
   return world;
@@ -438,6 +441,7 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
       const flags = NATIONS.filter((n) => n !== 'pirates');
       ship.nation = flags[Math.floor(nextRandom(world) * flags.length) % flags.length]!; // Squadrons 2: a new trader comes under any flag
     }
+    retellFlag(world, ship); // MP 19: whoever still remembers the old life learns the new flag
     loadCargo(world, ship);
     releaseEscortsOf(world, ship.id); // Squadrons: a new life ends the convoy
     const i = world.bots.findIndex((b) => b.shipId === ship.id);

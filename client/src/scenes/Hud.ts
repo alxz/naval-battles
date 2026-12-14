@@ -754,7 +754,7 @@ export function debugLines(info: {
     '1 2 3 ammo   + / - guns up / down',
     'G board (close, slow)  window: 1-4',
     'Shift + / - or wheel: zoom',
-    'O sound  M map + route  Y speeds  ESC',
+    'O sound  M map + route  Y speeds  U ports  ESC',
     '',
     `heading ${deg(bearing)} ${compassPoint(bearing)}   sails ${Math.round(info.ship.sailLevel * 100)}%`,
     `speed ${info.ship.speed.toFixed(1)} m/s`,

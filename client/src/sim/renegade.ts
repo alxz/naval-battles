@@ -8,7 +8,7 @@ import renegadeJson from '../data/renegade.json';
 import { humanIds } from './captains';
 import { SHIP_CLASSES } from './data';
 import { nextRandom } from './random';
-import { falseFlagFor, isPirate, nationFor } from './nation';
+import { falseFlagFor, isPirate, nationFor, retellFlag } from './nation';
 import type { BotState, RenegadeParams, ShipState, SimEvent, World } from './types';
 
 export const RENEGADE: RenegadeParams = renegadeJson;
@@ -67,6 +67,22 @@ export function rebirthFlag(ship: ShipState, seed: number, p: RenegadeParams = R
   ship.nation = nationFor(seed, ship.id);
   delete ship.falseFlag;
   if (isPirate(ship) && !SHIP_CLASSES[ship.shipClass]?.trader && startsHidden(seed, ship.id, p.falseFlagShare)) ship.falseFlag = falseFlagFor(seed, ship.id);
+}
+
+/**
+ * MP 19 (your rule): a pirate on a merchant hull is rare (traderPirateShare of those the lot made pirates) and is met
+ * under a false flag; the others are honest traders of that flag. Call it once, when the classes of the ships are set.
+ */
+export function settleTraderPirates(world: World, seed: number, p: RenegadeParams = RENEGADE): void {
+  for (const ship of world.ships) {
+    if (!isPirate(ship) || !SHIP_CLASSES[ship.shipClass]?.trader || !world.bots.some((b) => b.shipId === ship.id)) continue;
+    if (startsHidden(seed, ship.id, p.traderPirateShare)) ship.falseFlag = falseFlagFor(seed, ship.id);
+    else {
+      ship.nation = falseFlagFor(seed, ship.id);
+      delete ship.falseFlag;
+    }
+    retellFlag(world, ship);
+  }
 }
 
 /** At the start of a battle or arena: some pirates hide under a false flag. */

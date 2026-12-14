@@ -17,6 +17,7 @@ import { crewShare } from './condition';
 import { isPirate } from './nation';
 import { nextRandom } from './random';
 import { nearestOpenWater } from './spawn';
+import { noteFoe } from './peace';
 import type { BotParams, BotState, Island, ShipParams, ShipState, World } from './types';
 import type { Port } from './port';
 
@@ -33,6 +34,7 @@ export function courageOf(bot: BotState, params: ShipParams | undefined, rng: { 
 /** Add fear to the bot of this ship (none for the player's ship); a pirate frightens more. */
 export function frighten(world: World, shipId: number, amount: number, byShipId: number, p: BotParams = BOTS): void {
   if (amount <= 0) return;
+  noteFoe(world, shipId, byShipId, p); // MP 19: now a trader may answer this ship
   const bot = world.bots.find((b) => b.shipId === shipId);
   if (!bot) return;
   const by = world.ships.find((s) => s.id === byShipId);

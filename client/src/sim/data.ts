@@ -11,7 +11,8 @@ import islandsJson from '../data/islands.json';
 import generatedJson from '../data/islandsGenerated.json';
 import mapJson from '../data/map.json';
 import mapPictureJson from '../data/mapPicture.json';
-import { quayLayout, quayOnWater, quayPolygon } from './quay';
+import { mooredShips, quayLayout, quayOnWater, quayPolygon } from './quay';
+import mooringsJson from '../data/moorings.json';
 import type { QuayShip } from './quay';
 import polarsJson from '../data/polars.json';
 import shoreJson from '../data/shore.json';
@@ -135,7 +136,7 @@ export function mapLand(): Island[] {
     if (t.village || !t.pier) continue;
     const anchorage = mapJson.ports.find((p) => p.name === t.port);
     // MP 15: no quay hull within 100 m of the anchorage point (a respawned ship appears 60 m from it)
-    const ships = quayOnWater(quayLayout(t.pier, t.size, dims), dims, coasts).filter((q) => !anchorage || Math.hypot(q.x - anchorage.x, q.y - anchorage.y) >= 100);
+    const ships = quayOnWater(mooredShips(mooringsJson, t.port) ?? quayLayout(t.pier, t.size, dims), dims, coasts).filter((q) => !anchorage || Math.hypot(q.x - anchorage.x, q.y - anchorage.y) >= 100);
     QUAY_SHIPS[t.port] = ships;
     const island = mapJson.ports.find((p) => p.name === t.port)?.island;
     if (!island) continue;

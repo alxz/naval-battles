@@ -90,7 +90,7 @@ const TRADER_GONE_M = 1500;
 import { autoZoom } from '../view/autoZoom';
 import { discover, forget, movePoint, newChart, updateSightings } from '../view/chart';
 import { wheelAction } from '../view/wheelZoom';
-import { RENEGADE } from '../sim/renegade';
+import { RENEGADE, settleTraderPirates } from '../sim/renegade';
 import { falseFlagFor } from '../sim/nation';
 import { flagSeen, knownShips, observerSeesAll, shotSeen } from '../view/knownShips';
 import { makeFog } from '../sim/fog';
@@ -129,6 +129,7 @@ import { TuningPanel, releaseFocus } from './TuningPanel';
 import { Wake } from './Wake';
 import { screenToWorld, turnAngle, worldToScreen, halfDiagonal } from '../view/worldTurn';
 import { setWorldTurns, worldTurns } from '../view/turnMode';
+import { portInfoAlways, portInfoShown, setPortInfoAlways, togglePortInfo } from '../view/portInfo';
 import { otherSize, setUiSize, uiSize } from '../view/uiSize';
 import { ArenaHud } from './ArenaHud';
 import { ArenaResults } from './ArenaResults';
@@ -150,7 +151,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -247,6 +248,7 @@ export class SeaScene extends Phaser.Scene {
   private portTowns!: PortTowns;
   private lighthouses!: Lighthouses;
   private portNotesOn = false; // 3t: are the counters shown under the port names
+  private portInfoUntil = 0; // MP 19: U (or a tap on a port's name) shows them until this time (ms)
   private shipBars!: ShipBars;
   private fog!: Fog;
   private xmas!: Christmas;
@@ -424,7 +426,7 @@ export class SeaScene extends Phaser.Scene {
     this.portMarks = new PortMarks(this);
     this.villageMarks = new VillageMarks(this);
     this.shipBars = new ShipBars(this);
-    this.portTowns = new PortTowns(this); // after ShipBars: it uses the flag pictures made there
+    this.portTowns = new PortTowns(this, () => { if (this.touch !== null) this.showPortInfo(); }); // after ShipBars: it uses the flag pictures made there
     this.lighthouses = new Lighthouses(this);
     this.fog = new Fog(this);
     this.xmas = new Christmas(this);
@@ -440,7 +442,7 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -653,6 +655,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.downloadLog(),
       () => this.endGame(),
       () => this.toggleTextSize(),
+      () => this.togglePortInfoMode(),
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -695,7 +698,7 @@ export class SeaScene extends Phaser.Scene {
         arenaSpeed: 1,
         arenaBots: ARENA.bots,
         botEyes: false,
-        portStats: true,
+        portStats: portInfoAlways(),
       },
       {
         onLogicalHeight: (h) => this.screenFit.setTargetHeight(h),
@@ -915,9 +918,11 @@ export class SeaScene extends Phaser.Scene {
     this.islands.update(s, cam, turned);
     this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom, this.turn);
     this.lighthouses.update(s, this.sim.world.tick / 30);
-    if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== (this.arena && v.portStats)) {
-      this.portNotesOn = this.arena && v.portStats;
-      this.portTowns.setNotes(this.portNotesOn ? new Map(PORTS.map((p, k) => [p.name, this.arenaLog.portStats.label(k)])) : null);
+    const portNotes = portInfoShown(v.portStats, this.portInfoUntil, this.time.now);
+    if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== portNotes) {
+      this.portNotesOn = portNotes;
+      const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
+      this.portTowns.setNotes(portNotes ? new Map(PORTS.map((p, k) => [p.name, stats.label(k)])) : null);
     }
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
@@ -1447,6 +1452,7 @@ export class SeaScene extends Phaser.Scene {
 
     if (Phaser.Input.Keyboard.JustDown(this.keys.G)) this.boardPlayer(); // M4-4: grapple and board
     if (Phaser.Input.Keyboard.JustDown(this.keys.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds; // M4-6: ship speeds on / off
+    if (Phaser.Input.Keyboard.JustDown(this.keys.U)) this.showPortInfo(); // MP 19: the port counters, 30 s
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
     if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.callHelp(); // 13c: call the friends you see
@@ -2188,6 +2194,10 @@ export class SeaScene extends Phaser.Scene {
       }
     }
     this.sim.update(0.05); // one step: the wind and the places take effect
+    if (botMode) {
+      settleTraderPirates(this.sim.world, seed); // MP 19: pirate traders are rare and hidden
+      applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // the teams by the settled flags
+    }
     this.started = true;
     this.rebuildShipImages();
     this.wake.clear();
@@ -2329,7 +2339,29 @@ export class SeaScene extends Phaser.Scene {
     const next = otherSize(uiSize());
     setUiSize(next);
     this.screenFit.apply();
-    if (this.paused) this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.textSizeLabel());
+    if (this.paused) this.showPauseMenu();
+  }
+
+  /** MP 19: the key U or a tap on a port's name: the counters for 30 s (again: hide). */
+  private showPortInfo(): void {
+    this.portInfoUntil = togglePortInfo(this.portInfoUntil, this.time.now);
+  }
+
+  /** MP 19: the pause window's setting: the counters always, or only on demand. */
+  private togglePortInfoMode(): void {
+    this.panel.values.portStats = !this.panel.values.portStats;
+    setPortInfoAlways(this.panel.values.portStats);
+    this.portInfoUntil = 0;
+    if (this.paused) this.showPauseMenu();
+  }
+
+  private portInfoLabel(): string {
+    if (this.panel.values.portStats) return 'PORTS: ALWAYS';
+    return this.touch !== null ? 'PORTS: ON TAP' : 'PORTS: ON U';
+  }
+
+  private showPauseMenu(): void {
+    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '', this.portInfoLabel());
   }
 
   private textSizeLabel(): string {
@@ -2338,7 +2370,7 @@ export class SeaScene extends Phaser.Scene {
 
   private setPaused(on: boolean): void {
     this.paused = on;
-    if (on) this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '');
+    if (on) this.showPauseMenu();
     else this.pauseMenu.hide();
   }
 
@@ -2605,6 +2637,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(k.L)) this.downloadLog();
     if (Phaser.Input.Keyboard.JustDown(k.B)) this.toggleBotEyes();
     if (Phaser.Input.Keyboard.JustDown(k.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds;
+    if (Phaser.Input.Keyboard.JustDown(k.U)) this.showPortInfo();
     if (Phaser.Input.Keyboard.JustDown(k.O)) this.panel.toggleSound();
     if (Phaser.Input.Keyboard.JustDown(k.M)) this.chart.setOpen(!this.chart.isOpen());
     if (Phaser.Input.Keyboard.JustDown(k.H)) this.panel.toggleDebugText();

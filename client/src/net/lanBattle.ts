@@ -15,6 +15,7 @@ import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
 import { stepGoals } from '../sim/captainGoals';
 import { PORTS } from '../sim/port';
 import { Simulation } from '../sim/simulation';
+import { settleTraderPirates } from '../sim/renegade';
 import { applySide, friendEnemyFor, navyNationFor, playerNationFor } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation } from '../sim/nation';
@@ -69,6 +70,8 @@ export function createLanWorld(opts: LanOptions): { world: World; navyNation: Na
       applyCommand(world, { type: 'placeShip', shipId: bot.id, x: spot.x, y: spot.y, headingRad: Math.atan2(me.y - spot.y, me.x - spot.x), shipClass });
     }
   }
+  settleTraderPirates(world, seed); // MP 19: pirate traders are rare and hidden
+  applySide(world.ships, [1], opts.side, navyNation, seed); // the teams by the settled flags
   return { world, navyNation };
 }
 
@@ -78,7 +81,7 @@ interface Connection {
 }
 
 /** Bot memory that only the host's decisions use; the screen and the log never read it (checked in D108). */
-const HOST_ONLY_BOT_FIELDS = ['progress', 'plan', 'planIndex', 'route', 'tradeTo', 'tackSeconds', 'weighLeft', 'weighDistance', 'wasAground', 'chaseStartDistance', 'chaseSeconds', 'sinceTick', 'waitingBerth', 'aimErrorDeg', 'ramMemory', 'breakOffLeft', 'quietSeconds'];
+const HOST_ONLY_BOT_FIELDS = ['progress', 'plan', 'planIndex', 'route', 'tradeTo', 'tackSeconds', 'weighLeft', 'weighDistance', 'wasAground', 'chaseStartDistance', 'chaseSeconds', 'sinceTick', 'waitingBerth', 'aimErrorDeg', 'ramMemory', 'breakOffLeft', 'quietSeconds', 'portPick', 'foes'];
 
 /** Numbers go out with 3 decimals (a millimetre, a twentieth of a degree): the long tails cost a third of the text. */
 export function roundNumbers(_key: string, value: unknown): unknown {

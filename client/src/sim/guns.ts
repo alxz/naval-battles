@@ -8,7 +8,7 @@ import { ballBlocked, terrainFor } from './terrain';
 import { frighten, hitFear, nearMiss } from './morale';
 import { damageHull } from './damage';
 import { ballHitsGun, strikeGun, villageHostile, villageOfOwner } from './villageGuns';
-import { ballDamage, isOffenderOf } from './law';
+import { ballDamage, isOffenderOf, onBallDown, onGunFired } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
 import { gunneryReload } from './skills';
@@ -187,6 +187,7 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     const ship = world.ships.find((s) => s.id === shot.shipId);
     const params = ship ? SHIP_CLASSES[ship.shipClass] : undefined;
     if (!ship || !params || ship.sunk) continue;
+    onGunFired(world, ship); // MP 19: a gun that goes off in safe water breaks the peace, whenever it was ordered
     const from = gunPosition(ship, params, shot.side, shot.gun, g);
     const ammo: AmmoType = shot.ammo ?? 'round';
     const kind = ammoParams(ammo);
@@ -231,9 +232,11 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     } else if (blocked) {
       hitBalls.add(ball.id);
       world.events.push({ type: 'landHit', x: blocked.x, y: blocked.y, z: blocked.z });
+      onBallDown(world, blocked.x, blocked.y, ball.shipId);
     } else if (ball.z <= 0) {
       world.events.push({ type: 'splash', x: ball.x, y: ball.y });
       nearMiss(world, ball.x, ball.y, ball.shipId); // M3 step 7b: a ball close by frightens a crew (a warning shot)
+      onBallDown(world, ball.x, ball.y, ball.shipId); // MP 19: and in safe water it is a crime, hit or miss
     }
   }
   world.balls = world.balls.filter((b) => !hitBalls.has(b.id) && b.z > 0 && b.ageSeconds < g.maxBallSeconds);

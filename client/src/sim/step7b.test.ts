@@ -195,11 +195,22 @@ describe('traders (M3 step 7b)', () => {
     expect(w.events.some((e) => e.type === 'botLeaves' && e.reason === 'trader')).toBe(true);
   });
 
-  it('a brave trader with the odds in its favour fights', () => {
+  it('MP 19: a brave trader does not start a fight, however good the odds', () => {
+    const { w, bot } = traderWorld(400);
+    bot.personality.courage = 0.9;
+    const enemy = w.ships.find((s) => s.id === bot.enemyId)!;
+    enemy.hull = 10;
+    w.ships.find((s) => s.id === bot.shipId)!.nation = 'spain'; // an honest merchant
+    thinkBot(w, bot, ISLANDS);
+    expect(bot.mode).toBe('flee');
+  });
+
+  it('a brave trader with the odds in its favour fights the one who fired on her', () => {
     const { w, bot } = traderWorld(400);
     bot.personality.courage = 0.9;
     const enemy = w.ships.find((s) => s.id === bot.enemyId)!;
     enemy.hull = 10; // a wreck: the odds are good
+    bot.foes = [{ id: enemy.id, untilTick: w.tick + 100 }]; // MP 19: she was fired on
     thinkBot(w, bot, ISLANDS);
     expect(bot.mode).toBe('engage');
   });

@@ -2,6 +2,8 @@
 // flag frightens traders more). For now each bot gets a random nation; real nations with their own
 // ships and ports come with the world (M5).
 
+import type { World } from './types';
+
 export type Nation = 'england' | 'spain' | 'france' | 'netherlands' | 'pirates';
 
 export const NATIONS: readonly Nation[] = ['england', 'spain', 'france', 'netherlands', 'pirates'];
@@ -16,6 +18,15 @@ export function nationFor(seed: number, shipId: number): Nation {
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
   h = (h ^ (h >>> 16)) >>> 0;
   return NATIONS[h % NATIONS.length]!;
+}
+
+/**
+ * MP 19 (your log 14 Dec 11:44: the beaten pirate sailed on under the black flag): a ship that changes hands runs up its new
+ * flag for all to see. A contact keeps a pirate nation until told otherwise (sim/perception.ts), so tell every list.
+ */
+export function retellFlag(world: World, ship: { id: number; nation?: string }): void {
+  if (!ship.nation) return;
+  for (const sight of world.sight ?? []) for (const c of sight.contacts) if (c.id === ship.id && c.nation !== undefined) c.nation = ship.nation;
 }
 
 /** A pirate: sails under the black flag. */

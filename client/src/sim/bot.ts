@@ -21,6 +21,7 @@ import { crewOf, crewShare, gunsManned, sailShare } from './condition';
 import { havenAccess, isPirate } from './nation';
 import { courageOf, odds, tradeStopSets } from './morale';
 import { nextRouteStop } from './routes';
+import { mayFight } from './peace';
 import type { StopSets } from './routes';
 import { believedShip, contactOf, forgetContact } from './perception';
 import { ballBlocked, terrainFor } from './terrain';
@@ -783,7 +784,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M4-3 (D94): a prize under a prize crew sails for the nearest port it may use, and fights nobody.
   if (ship.prizeOf?.auction !== undefined) return []; // M4-12 (D100): on the block: it waits for the sale
   if (ship.prizeOf) {
-    const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p, isPirate(ship) || canUseHaven(ship, p)));
+    const port = nearestPortBySea(world, bot, ship, params, islands, portsForBot(bot, portsOf(islands), params, p, isPirate(ship) || canUseHaven(ship, p)), p);
     if (port) return sailToPort(world, bot, ship, params, islands, port, p);
     return [];
   }
@@ -883,7 +884,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (!enemy || enemy.sunk || (bot.ignore && bot.ignore.enemyId === enemy.id)) {
     delete bot.siege;
     const full = params.hullPoints;
-    const port = nearestPort(ship.x, ship.y, portsForBot(bot, portsOf(islands), params, p, canUseHaven(ship, p)));
+    const port = nearestPortBySea(world, bot, ship, params, islands, portsForBot(bot, portsOf(islands), params, p, canUseHaven(ship, p)), p);
     if (port && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
     // M4b step 2: nobody in view and none remembered: a sound ship goes on its way (a search), a hurt one lies still and mends.
     const sound = ship.hull >= full * DAMAGE.repair.seaMaxShare - 1e-6;
@@ -906,7 +907,9 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (!busy && distance > p.rescueEnemyM && !ship.offender && hullShare >= 0.5 && boatToRescue(world, ship, p.rescueSeekM)) return cruise(world, bot, ship, params, islands, p);
   const ports = portsOf(islands);
   const nearest = nearestPort(ship.x, ship.y, ports); // any port (to keep clear of it while waiting)
-  const port = nearestPort(ship.x, ship.y, portsForBot(bot, ports, params, p, canUseHaven(ship, p))); // a port this ship can use for repairs
+  const usable = portsForBot(bot, ports, params, p, canUseHaven(ship, p));
+  // (by sea only when it may sail there: planning a way costs time)
+  const port = bot.mode === 'port' || ship.hull < params.hullPoints * DAMAGE.port.maxShare - 1e-6 ? nearestPortBySea(world, bot, ship, params, islands, usable, p) : nearestPort(ship.x, ship.y, usable); // a port this ship can use for repairs
   // --- M3 step 7b: crew spirit. Fear fades (faster out of the fight); now and then (every 3-6 s,
   // at random moments) the bot weighs its chances. ---
   const courage = courageOf(bot, params, world, p);
@@ -998,7 +1001,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   } else if (bot.siege) delete bot.siege;
   // M3 step 6 (D45): ram on purpose when it pays: close, at least nearly as heavy (or the enemy is
   // crippled), faster than the enemy (or it is nearly stopped), our own hull sound; then a roll.
-  if (!ramming && !waiting && !goIn && bot.ramMemory === undefined && (bot.mode === 'engage' || bot.mode === 'chase') && distance <= p.ramRangeM) {
+  if (!ramming && !waiting && !goIn && bot.ramMemory === undefined && mayFight(world, bot, ship, enemy.id) && (bot.mode === 'engage' || bot.mode === 'chase') && distance <= p.ramRangeM) {
     const ep = SHIP_CLASSES[enemy.shipClass];
     const crippled = !!ep && (enemy.hull < ep.hullPoints * p.weakHullShare || sailShare(enemy) < 0.4);
     const heavy = !!ep && params.mass >= ep.mass * p.ramMassShare;
@@ -1033,7 +1036,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
         world.events.push({ type: 'botLeaves', shipId: id, enemyId: enemy.id, reason, fear, odds: o });
       }
     } else if (
-      running && !enemySafe && distance < p.desperateRangeM && enemy.speed > ship.speed + 0.5 && huntedBy(ship, enemy, distance, bot.weighDistance) &&
+      running && !enemySafe && mayFight(world, bot, ship, enemy.id) && distance < p.desperateRangeM && enemy.speed > ship.speed + 0.5 && huntedBy(ship, enemy, distance, bot.weighDistance) &&
       (hullShare < p.desperateHullShare || crewShare(ship) < p.desperateHullShare) && nextRandom(world) < p.desperateChance
     ) {
       // Caught: the enemy is faster and close, the ship is badly hurt. Running is hopeless: turn and ram.
@@ -1230,6 +1233,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // round shot for everything else. Takes effect from the next think (the aim uses the loaded kind).
   // A trader on its run (M3 step 7b) does not start a fight: its guns are for defence.
   if (bot.mode === 'trade' || !seen) return commands; // (no shot at a ship that cannot be seen)
+  if (!mayFight(world, bot, ship, enemy.id)) return commands; // MP 19: a fleeing trader holds her fire until fired upon
   const ammo = chooseAmmo(ship, params, enemy, distance, p, bot.rammer === true);
   if (ammo !== ammoOf(ship)) commands.push({ type: 'setAmmo', shipId: id, ammo });
   if (enemySafe && !goIn) return commands;
@@ -1421,6 +1425,8 @@ function huntedBy(ship: ShipState, enemy: ShipState, distance: number, lastDista
  * odds in its favour it fights (a brave caravel), otherwise it runs. Badly hurt: it runs anyway.
  */
 function traderMode(world: World, bot: BotState, ship: ShipState, enemy: ShipState, distance: number, hullShare: number, courage: number, ports: readonly Port[], p: BotParams): void {
+  const may = mayFight(world, bot, ship, enemy.id); // MP 19: a trader does not start a fight
+  if (!may && (bot.mode === 'engage' || bot.mode === 'ram')) bot.mode = 'trade';
   if (bot.mode === 'flee' || bot.mode === 'repair') {
     if (distance < p.traderSafeM) bot.mode = 'flee';
     else if (hullShare < DAMAGE.repair.seaMaxShare - 1e-6) bot.mode = 'repair';
@@ -1453,7 +1459,7 @@ function traderMode(world: World, bot: BotState, ship: ShipState, enemy: ShipSta
     return;
   }
   const o = odds(ship, enemy);
-  if (courage >= p.traderFightCourage && o >= 1) {
+  if (may && courage >= p.traderFightCourage && o >= 1) {
     bot.mode = 'engage';
     return;
   }
@@ -1705,6 +1711,41 @@ function sailToPort(
 }
 
 /**
+ * MP 19 (your arena log 14 Dec 12:15: RUM RUNNER went for Leogane 1000 m away "over the hills" and hammered a bay of
+ * Hispaniola for 9 minutes): the port that is nearest BY SEA. Straight distance is never more than the way by water, so
+ * the ports are tried in that order until none left can be shorter. The pick is kept for portKeepSeconds (planning costs).
+ * `distance` in the answer stays the straight one (the docking rules use it).
+ */
+export function nearestPortBySea(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], ports: readonly Port[], p: BotParams = BOTS): { port: Port; distance: number } | null {
+  const direct = nearestPort(ship.x, ship.y, ports);
+  if (!direct || direct.distance <= p.portDirectM || islands.length === 0) return direct;
+  const away = (port: Port): number => Math.hypot(port.x - ship.x, port.y - ship.y);
+  const kept = bot.portPick && world.tick < bot.portPick.untilTick ? ports.find((x) => x.name === bot.portPick?.name) : undefined;
+  if (kept) return { port: kept, distance: away(kept) };
+  const clearance = routeClearanceM(params.length, params.beam);
+  const grid = waterGridFor(islands, clearance);
+  let best: { port: Port; way: number } | null = null;
+  for (const port of [...ports].sort((a, b) => away(a) - away(b))) {
+    if (best && away(port) >= best.way) break;
+    let way = away(port);
+    if (!lineIsOpen(grid, ship, port, p.routeSkipM)) {
+      const route = planRoute(islands, ship, port, p.routeSkipM, clearance);
+      if (!route) continue;
+      way = 0;
+      let from: Point = ship;
+      for (const q of [...route, port]) {
+        way += Math.hypot(q.x - from.x, q.y - from.y);
+        from = q;
+      }
+    }
+    if (!best || way < best.way) best = { port, way };
+  }
+  if (!best) return direct;
+  bot.portPick = { name: best.port.name, untilTick: world.tick + Math.round(p.portKeepSeconds / STEP_SECONDS) };
+  return { port: best.port, distance: away(best.port) };
+}
+
+/**
  * The course to a port (M3 step 5: berths). Sail to the anchorage, slow down near it, stop on it.
  * If its berths are all taken by other ships, wait off it (berthWaitSpot) until one is free.
  */
@@ -1751,7 +1792,9 @@ function wantsToMove(bot: BotState, ship: ShipState, islands: readonly Island[])
   if (bot.mode === 'port') {
     if (bot.waitingBerth) return false;
     const params = SHIP_CLASSES[ship.shipClass];
-    const port = nearestPort(ship.x, ship.y, params ? portsForBot(bot, portsOf(islands), params, BOTS, canUseHaven(ship, BOTS)) : portsOf(islands));
+    const open = params ? portsForBot(bot, portsOf(islands), params, BOTS, canUseHaven(ship, BOTS)) : portsOf(islands);
+    const picked = open.find((x) => x.name === bot.portPick?.name); // MP 19: the port it really sails to
+    const port = picked ? { port: picked, distance: Math.hypot(picked.x - ship.x, picked.y - ship.y) } : nearestPort(ship.x, ship.y, open);
     return !port || port.distance > 2 * DAMAGE.port.dockRange;
   }
   return true;
@@ -1841,6 +1884,8 @@ export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, 
   if (inPlunderWindow(world, enemy.id)) return false; // MP-10: a prize waiting for her captor's choice
   if (crewOf(ship) < params.sailCrew + 4) return false;
   if (protectedByPort(enemy) || protectedByPort(ship)) return false;
+  const mine = world.bots.find((x) => x.shipId === ship.id);
+  if (mine && !mayFight(world, mine, ship, enemy.id)) return false; // MP 19: no scavenging by an honest trader
   const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
   if (enemy.struck) return d <= b.struckRangeM;
   if (params.trader || enemy.crew === undefined) return false;

@@ -1,3 +1,5 @@
+import { touchesLand } from './land';
+import type { Island } from './types';
 import { normalizeAngle } from './angles';
 import { closePrizeWindows, tidyPrizeWindows } from './captains';
 import type { Captain } from './types';
@@ -24,7 +26,7 @@ import { startReborn } from './truce';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { nearestPort, PORTS } from './port';
-import { isPirate } from './nation';
+import { isPirate, retellFlag } from './nation';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
 /** The prize crew a prize of this class needs. */
@@ -115,6 +117,8 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   prize.rudder = 0;
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold'] as const) delete prize[key];
   world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
+  retellFlag(world, captor);
+  retellFlag(world, prize); // MP 19: your old ship now flies your flag, for all who watch it
   const bot = world.bots.find((b) => b.shipId === prizeId);
   if (plan.send && bot) {
     // Your old ship, under your flag, sails to the nearest port with its prize crew and is sold there (stepPrizes).
@@ -175,6 +179,7 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
     prize.team = captor.team;
     prize.nation = captor.nation;
     delete prize.falseFlag;
+    retellFlag(world, prize); // MP 19: the winner's flag goes up where all can see it
     delete prize.struck;
     const bot = world.bots.find((b) => b.shipId === prize.id);
     if (bot) {
@@ -220,8 +225,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
     bot.mode = 'trade';
     delete bot.renegade; // a new life: no black sails from the old one (your note 3 Dec: the sold ship kept the winner's look)
   }
-  // Everybody who knew the old flag learns the new one: a contact remembers a pirate flag until it sees another.
-  for (const sight of world.sight ?? []) for (const c of sight.contacts) if (c.id === ship.id) c.nation = ship.nation;
+  retellFlag(world, ship); // everybody who knew the old flag learns the new one
 }
 
 /**
@@ -270,7 +274,7 @@ export function auctionHeading(baseRad: number, t: number, p: PrizeParams = PRIZ
 }
 
 /** Every step: prize voyages. */
-export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): void {
+export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, islands: readonly Island[] = []): void {
   tidyPrizeWindows(world); // M4-4: a window closes by itself when the prize or the captor is gone (a stray ball sank it)
   if (world.net) prizeTimeouts(world, p);
   for (const ship of world.ships) {
@@ -300,7 +304,10 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE): vo
       ship.sailLevel = 0;
       ship.rudder = 0;
       ship.speed = 0;
-      ship.headingRad = normalizeAngle(auctionHeading(prize.auctionHeadingRad ?? ship.headingRad, prize.auction, p)); // B3: kept in -pi..pi like every heading
+      const turned = normalizeAngle(auctionHeading(prize.auctionHeadingRad ?? ship.headingRad, prize.auction, p)); // B3: kept in -pi..pi like every heading
+      const params = SHIP_CLASSES[ship.shipClass];
+      // MP 19: a prize lying close to a shore does not swing her hull onto it (your arena 14 Dec, seed 777: ON LAND at Cutlass Cove).
+      if (!params || !touchesLand({ ...ship, headingRad: turned }, params, islands)) ship.headingRad = turned;
       if (prize.auction < p.auctionSeconds) continue;
       const soldIn = prize.auctionPort ?? port;
       const captor = world.ships.find((s) => s.id === prize.captorId);

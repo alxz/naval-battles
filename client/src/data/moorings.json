@@ -1,0 +1,9 @@
+{
+  "_note": "MP 19 (your test 14 Dec): ports where the ships do not lie round the pier but at places of their own. x, y: the middle of the hull, metres; headingDeg: 0 = east, clockwise. Port Royal: all east of the anchorage, off the north shore of the spit, so the western entrance stays clear.",
+  "Port Royal": [
+    { "x": -5030, "y": 1650, "headingDeg": -60, "shipClass": "brigantine" },
+    { "x": -4955, "y": 1532, "headingDeg": -105, "shipClass": "fluyt" },
+    { "x": -4868, "y": 1512, "headingDeg": -75, "shipClass": "caravel" },
+    { "x": -4778, "y": 1478, "headingDeg": -115, "shipClass": "frigate" }
+  ]
+}

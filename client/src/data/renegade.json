@@ -3,6 +3,7 @@
   "idleSeconds": 600,
   "idleChance": 0.2,
   "hoistM": 300,
+  "traderPirateShare": 0.2,
   "falseFlagShare": 0.5,
   "ramsMin": 3
 }

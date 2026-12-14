@@ -15,6 +15,7 @@
  *   - the voyage ends in a port: the caravan breaks up and, if a free escort is near, forms again for the next voyage.
  * The numbers are in data/convoy.json. Pure rules, no Phaser; the only random numbers are in the world's generator (none here).
  */
+import { retellFlag } from './nation';
 import { noteJoins, openVoyage, stepVoyagePay } from './convoyReward';
 import convoyJson from '../data/convoy.json';
 import { SHIP_CLASSES } from './data';
@@ -239,6 +240,7 @@ export function assignConvoys(world: World, islands: readonly Island[], p: Convo
     best.headingRad = trader.headingRad;
     best.team = trader.team;
     best.nation = trader.nation;
+    retellFlag(world, best);
     bot.escortOf = trader.id;
     made.push({ escortId: best.id, traderId: trader.id });
   });

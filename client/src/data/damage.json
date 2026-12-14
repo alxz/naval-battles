@@ -33,7 +33,8 @@
       "shooterHullShare": 0.02,
       "damageFactor": 0.5,
       "leaveFactor": 1.7647058823529411,
-      "forgiveSeconds": 45
+      "forgiveSeconds": 45,
+      "shotNearM": 60
     },
     "sailsPerSecond": 0.04,
     "crewPerSecond": 1.0,

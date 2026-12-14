@@ -49,6 +49,7 @@
   "retaliationBonusM": 900,
   "retaliationSeconds": 20,
   "spawnTries": 40,
+  "traderSpawnLandM": 70,
   "escapeQuietSeconds": 60,
   "escapeRangeM": 1500,
   "escapeForgetSeconds": 180,
