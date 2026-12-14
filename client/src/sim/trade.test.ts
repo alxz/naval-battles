@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { createArenaWorld } from './arena';
+import { mapLand } from './data';
+import { ECONOMY, newEconomy } from './economy';
+import { soldFlag } from './prize';
+import { portsOf } from './port';
+import { buys, freightGold, goodsOf, seaWayM, stepTrade } from './trade';
+import { ISLANDS } from './data';
+import { PORTS } from './port';
+
+const land = mapLand();
+const ports = portsOf(land);
+const byName = (n: string) => ports.find((p) => p.name === n)!;
+
+describe('goods and freight', () => {
+  it('the far ports make sugar and coffee, the others guns, powder and tobacco; a port buys what it does not make', () => {
+    for (const n of ['Havana', 'Santo Domingo', 'San Juan']) expect(goodsOf(byName(n))).toEqual(['sugar', 'coffee']);
+    expect(goodsOf(byName('Port Royal'))).toEqual(['guns', 'powder', 'tobacco']);
+    expect(goodsOf(byName('Pirate Haven'))).toEqual([]);
+    expect(buys(byName('Port Royal'), 'sugar')).toBe(true);
+    expect(buys(byName('Havana'), 'sugar')).toBe(false);
+  });
+
+  it('pays by the ton, more for every km by sea', () => {
+    expect(freightGold('guns', 100, 0)).toBe(Math.round(100 * ECONOMY.goods['guns']!));
+    expect(freightGold('guns', 100, 10)).toBe(Math.round(100 * ECONOMY.goods['guns']! * (1 + 10 * ECONOMY.farBonusPerKm)));
+    expect(seaWayM(land, byName('Leogane'), byName('Santo Domingo'))).toBeGreaterThan(6000); // round the land, not over it
+  });
+});
+
+describe('a merchant voyage', () => {
+  it('earns for the port she loaded at, with what is left in the hold, and loads again for home', () => {
+    const world = createArenaWorld(7, 10);
+    world.economy = newEconomy(PORTS.length);
+    stepTrade(world, ISLANDS);
+    const ship = world.ships.find((s) => s.consign)!;
+    expect(ship).toBeDefined();
+    expect(ship.home).toBeDefined();
+    const { from, to } = ship.consign!;
+    ship.cargo = 0.5; // some of the load went overboard
+    Object.assign(ship, { x: PORTS[to]!.x, y: PORTS[to]!.y });
+    stepTrade(world, ISLANDS);
+    const money = world.economy.ports[from]!;
+    expect(money.cargoes).toBeGreaterThanOrEqual(1);
+    expect(money.trade).toBeGreaterThan(0);
+    expect(ship.consign!.from).toBe(to);
+    expect(world.events.some((e) => e.type === 'tradeDone' && e.shipId === ship.id && e.from === from)).toBe(true);
+  });
+
+  it('sells cargo taken from somebody in a port that serves the ship', () => {
+    const world = createArenaWorld(7, 10);
+    world.economy = newEconomy(PORTS.length);
+    const k = PORTS.findIndex((p) => !p.haven);
+    const ship = world.ships.find((s) => s.shipClass === 'frigate' || s.shipClass === 'brigantine' || s.shipClass === 'sloop')!;
+    Object.assign(ship, { x: PORTS[k]!.x, y: PORTS[k]!.y, cargo: 0.2, gold: 0, nation: 'pirates' });
+    world.economy.calls[ship.id] = { port: k, served: true, until: {} };
+    stepTrade(world, ISLANDS);
+    expect(ship.cargo).toBe(0);
+    expect(ship.gold).toBeGreaterThan(0);
+  });
+});
+
+describe('a ship sold in a pirate haven', () => {
+  it('a merchant takes a nation flag, a warship stays a pirate', () => {
+    const rng = { rngState: 5 };
+    for (let i = 0; i < 20; i++) expect(soldFlag(rng, 'pirates', true)).not.toBe('pirates');
+    expect(soldFlag(rng, 'pirates', false)).toBe('pirates');
+    expect(soldFlag(rng, 'spain', true)).toBe('spain');
+  });
+});

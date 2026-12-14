@@ -220,6 +220,9 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   if (e.type === 'portFee' && e.shipId === meId) {
     return { title: `PORT FEE: ${e.gold} GOLD`, line: `${(PORTS[e.port]?.name ?? 'THE PORT').toUpperCase()}: FREE IN AND OUT FOR ${Math.round(ECONOMY.freeSeconds / 60)} MIN`, good: true };
   }
+  if (e.type === 'cargoSold' && e.shipId === meId) {
+    return { title: `CARGO SOLD: +${e.gold} GOLD`, line: `${e.tons} T IN ${(PORTS[e.port]?.name ?? 'PORT').toUpperCase()}`, good: true };
+  }
   if (e.type === 'portUnpaid' && e.shipId === meId) {
     return { title: 'NO GOLD FOR THE FEE', line: 'NO REPAIR AND NO POWDER, ONLY A FEW HANDS SIGN ON', good: false };
   }

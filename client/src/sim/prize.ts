@@ -1,3 +1,4 @@
+import { nextRandom } from './random';
 import { touchesLand } from './land';
 import type { Island } from './types';
 import { normalizeAngle } from './angles';
@@ -26,7 +27,7 @@ import { startReborn } from './truce';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { nearestPort, PORTS } from './port';
-import { isPirate, retellFlag } from './nation';
+import { isPirate, retellFlag, NATIONS } from './nation';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
 /** The prize crew a prize of this class needs. */
@@ -115,7 +116,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   prize.id = prizeId;
   prize.sailLevel = 0;
   prize.rudder = 0;
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold'] as const) delete prize[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home'] as const) delete prize[key];
   world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
   retellFlag(world, captor);
   retellFlag(world, prize); // MP 19: your old ship now flies your flag, for all who watch it
@@ -207,12 +208,23 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
  * M4-4b: a sold prize starts a new life under its new owner: the flag of the port's nation, a refitted hull, a full crew, an empty
  * hold, a trader's life again (your test 3 Dec: the sold ship sailed on with your black flag and 31% crew).
  */
+/**
+ * The flag of a ship sold at a port: the port owner's (a port with no owner: a neutral Dutch trader). E1-2 (your note
+ * 14 Dec): a merchant bought in a pirate haven does not hoist the black flag: her new owners take the colours of some
+ * nation. A warship bought there stays a pirate.
+ */
+export function soldFlag(rng: { rngState: number }, owner: string | undefined, trader: boolean): string {
+  if (owner !== 'pirates' || !trader) return owner ?? 'netherlands';
+  const flags = NATIONS.filter((n) => n !== 'pirates');
+  return flags[Math.floor(nextRandom(rng) * flags.length) % flags.length]!;
+}
+
 export function renewSold(world: World, ship: ShipState, port: number, captorId = -1): void {
   const params = SHIP_CLASSES[ship.shipClass];
   const owner = PORTS[port]?.owner;
   ship.team = 1;
-  ship.nation = owner ?? 'netherlands'; // a port without an owner: a neutral Dutch trader
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo'] as const) delete ship[key];
+  ship.nation = soldFlag(world, owner, !!params?.trader);
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home'] as const) delete ship[key];
   if (params) {
     ship.hull = params.hullPoints;
     ship.crew = params.crew;

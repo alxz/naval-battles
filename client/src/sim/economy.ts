@@ -4,7 +4,7 @@
 //    and comes back for nothing; everybody pays: people and bots, nations and pirates, the havens too;
 //  - with no gold she may still come in, but the port does not repair or refill her; some new hands sign on
 //    (up to `unpaidCrewShare` of a full crew).
-// Traders' earnings and what a port pays out are E1-2 and E1-3.
+// Merchants' earnings: sim/trade.ts (E1-2). What a port pays out is E1-3.
 
 import economyJson from '../data/economy.json';
 import { goldOf } from './boarding';
@@ -18,7 +18,7 @@ export const ECONOMY: EconomyParams = economyJson;
 const STEP_HZ = 30; // the fixed step (sim/step.ts; not imported: step.ts imports this file)
 
 export function newEconomy(ports: number, p: EconomyParams = ECONOMY): Economy {
-  return { ports: Array.from({ length: ports }, () => ({ treasury: p.startTreasury, fees: 0, paid: 0, unpaid: 0 })), calls: {} };
+  return { ports: Array.from({ length: ports }, () => ({ treasury: p.startTreasury, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0 })), calls: {} };
 }
 
 /** Which port's safe water is she in (-1: none)? Leaving takes `leaveMarginM` more, so a ship on the edge does not flicker. */

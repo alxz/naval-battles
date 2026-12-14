@@ -108,6 +108,9 @@ export interface PendingShot {
 /** Things that happened during one step, for the screen (sounds, splashes, flashes). */
 export type SimEvent =
   | { type: 'portFee'; shipId: number; port: number; gold: number } // E1-1: came into a port and paid
+  | { type: 'cargoLoaded'; shipId: number; from: number; to: number; good: string; tons: number } // E1-2: a merchant's new voyage
+  | { type: 'tradeDone'; shipId: number; from: number; to: number; good: string; tons: number; gold: number } // E1-2: arrived: port `from` earns
+  | { type: 'cargoSold'; shipId: number; port: number; tons: number; gold: number } // E1-2: taken cargo sold
   | { type: 'portUnpaid'; shipId: number; port: number } // E1-1: came in with no gold for the fee
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
@@ -208,6 +211,8 @@ export interface Polar {
 
 /** The changing state of one ship. */
 export interface ShipState {
+  home?: number; // E1-2: a merchant's home port (index)
+  consign?: { from: number; to: number; good: string }; // E1-2: what she carries, from which port to which
   id: number;
   shipClass: string; // key into the ships data, e.g. "sloop"
   x: number; // metres
@@ -376,6 +381,12 @@ export interface EconomyParams {
   freeSeconds: number; // ...then she goes out and in for nothing for this long
   leaveMarginM: number; // she has left the port this far outside the safe water
   unpaidCrewShare: number; // with no gold: new hands sign on up to this share of a full crew
+  goods: Record<string, number>; // E1-2: gold per ton of each good
+  produces: Record<string, string[]>; // E1-2: what a port makes (by name); it buys everything else
+  otherGoods: string[]; // ... a port not named here makes these
+  farBonusPerKm: number; // the freight grows by this share for every km by sea
+  crewShare: number; // of the freight, to the merchant's own purse
+  plunderPrice: number; // gold per ton of cargo taken from somebody
 }
 
 /** E1-1: the money of one port. */
@@ -384,6 +395,8 @@ export interface PortMoney {
   fees: number; // entry fees taken since the start, gold
   paid: number; // calls paid for
   unpaid: number; // calls of ships with no gold for the fee
+  trade: number; // E1-2: gold earned by cargoes loaded here
+  cargoes: number; // ...and how many arrived
 }
 
 /** E1-1: where a ship is as to the ports. */

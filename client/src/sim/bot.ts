@@ -1494,6 +1494,12 @@ export function arriveRadius(stop: Point, islands: readonly Island[], p: BotPara
 
 /** M4b step 5b-1: the next stop of the bot's default route becomes its goal (`tradeTo`); a new route is logged by an event. */
 function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): void {
+  // E1-2: a merchant with a load sails where it goes (sim/trade.ts).
+  const bound = ship.consign && !bot.renegade ? PORTS[ship.consign.to] : undefined;
+  if (bound) {
+    bot.tradeTo = { x: bound.x, y: bound.y };
+    return;
+  }
   // 3ac (your note 2 Dec: few ships come to the pirate haven): a pirate (or a smuggler) has the haven among its stops, if its ship fits in.
   const base = tradeStopsFor(ship.shipClass, params, islands, p);
   const trader = !!SHIP_CLASSES[ship.shipClass]?.trader;

@@ -1,4 +1,5 @@
 import { stepEconomy } from './economy';
+import { stepTrade } from './trade';
 import { stepRenegades } from './renegade';
 import { callFriends } from './friends';
 import { humanIds } from './captains';
@@ -200,6 +201,7 @@ export function stepWorld(
   stepPrizes(world, dt, undefined, islands); // M4-3 (D94): prizes reaching a port are sold; too slow, they are lost
   stepRepair(world, dt); // crews mend the hull when it is safe
   stepEconomy(world, PORTS); // E1-1: who came into a port pays its fee
+  stepTrade(world, islands); // E1-2: merchants arrive and earn; plunder is sold
   stepPortRepair(world, dt); // a port does it faster and better
   stepLaw(world, dt); // port law: offenders that stayed away long enough are pardoned
   stepShore(world, dt); // the shore guns fire at offenders

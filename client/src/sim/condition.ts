@@ -146,6 +146,8 @@ export function refitShip(ship: ShipState): void {
   delete ship.ammo;
   delete ship.ammoLeft;
   delete ship.cargo; // a new ship comes with a new load (the arena rolls it again)
+  delete ship.consign; // E1-2: and no old voyage
+  delete ship.home;
   delete ship.reloadStern;
   delete ship.reloadBow;
 }
