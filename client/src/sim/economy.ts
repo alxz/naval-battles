@@ -18,7 +18,7 @@ export const ECONOMY: EconomyParams = economyJson;
 const STEP_HZ = 30; // the fixed step (sim/step.ts; not imported: step.ts imports this file)
 
 export function newEconomy(ports: number, p: EconomyParams = ECONOMY): Economy {
-  return { ports: Array.from({ length: ports }, () => ({ treasury: p.startTreasury, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0 })), calls: {} };
+  return { ports: Array.from({ length: ports }, () => ({ treasury: p.startTreasury, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0 })), calls: {} };
 }
 
 /** Which port's safe water is she in (-1: none)? Leaving takes `leaveMarginM` more, so a ship on the edge does not flicker. */

@@ -69,6 +69,7 @@ export function offenderNear(world: World, port: number, exceptId: number, ports
 export function makeOffender(world: World, ship: ShipState, port: number, reason: 'fired' | 'hit' | 'shot' | 'outlaw', d: DamageParams = DAMAGE): void {
   if (ship.sunk) return;
   const already = isOffenderOf(ship, port);
+  if (!ship.offender) ship.offences = (ship.offences ?? 0) + 1; // E1-2b: one breach (not every shot of it)
   ship.offender = { port, forgiveLeft: d.port.law.forgiveSeconds };
   if (!already) world.events.push({ type: 'offender', shipId: ship.id, port, reason });
 }

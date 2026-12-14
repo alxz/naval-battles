@@ -79,6 +79,7 @@ describe('stepCredit', () => {
   it('the arena gives the win to the biggest contributor and a share of the points to every pilot that hurt the ship', () => {
     const w = createArenaWorld(5);
     const [a, b, v] = [w.ships[0]!, w.ships[1]!, w.ships[2]!];
+    [a.nation, b.nation, v.nation] = ['england', 'france', 'spain']; // three flags: the seed may give two ships one
     a.team = 101; b.team = 102; v.team = 103;
     w.events = [hit(v.id, a.id, 60), hit(v.id, b.id, 5)];
     stepCredit(w);

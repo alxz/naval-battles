@@ -22,8 +22,8 @@ describe('goods and freight', () => {
   });
 
   it('pays by the ton, more for every km by sea', () => {
-    expect(freightGold('guns', 100, 0)).toBe(Math.round(100 * ECONOMY.goods['guns']!));
-    expect(freightGold('guns', 100, 10)).toBe(Math.round(100 * ECONOMY.goods['guns']! * (1 + 10 * ECONOMY.farBonusPerKm)));
+    expect(freightGold('guns', 100, 0)).toBe(Math.round(100 * ECONOMY.goods['guns']! * ECONOMY.freightMult));
+    expect(freightGold('guns', 100, 10)).toBe(Math.round(100 * ECONOMY.goods['guns']! * (1 + 10 * ECONOMY.farBonusPerKm) * ECONOMY.freightMult));
     expect(seaWayM(land, byName('Leogane'), byName('Santo Domingo'))).toBeGreaterThan(6000); // round the land, not over it
   });
 });

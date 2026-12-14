@@ -105,7 +105,7 @@
   "rammerGrapeM": 80,
   "rammerChainShare": 0.95,
   "harbourLengthShare": 0.7,
-  "havenSmugglerShare": 0.12,
+  "havenSmugglerShare": 0.25,
   "harbourSpeedMps": 4,
   "courageMin": 0.45,
   "courageMax": 0.95,

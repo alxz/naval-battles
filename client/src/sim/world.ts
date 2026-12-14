@@ -64,16 +64,24 @@ export const ENEMY_CLASS_WEIGHTS: Readonly<Record<string, number>> = worldJson.e
 export function battleClasses(seed: number, count: number, choice: string, weights: Readonly<Record<string, number>> = ENEMY_CLASS_WEIGHTS): string[] {
   if (choice !== 'mix' && SHIP_CLASSES[choice]) return Array.from({ length: count }, () => choice);
   const kinds = Object.keys(weights).filter((k) => SHIP_CLASSES[k] && (weights[k] ?? 0) > 0);
-  const total = kinds.reduce((a, k) => a + (weights[k] ?? 0), 0);
   const rng = { rngState: (Math.floor(seed) ^ 0x5bd1e995) >>> 0 || 1 };
-  return Array.from({ length: count }, () => {
-    let r = nextRandom(rng) * total;
-    for (const k of kinds) {
+  const draw = (pool: readonly string[]): string => {
+    let r = nextRandom(rng) * pool.reduce((a, k) => a + (weights[k] ?? 0), 0);
+    for (const k of pool) {
       r -= weights[k] ?? 0;
       if (r <= 0) return k;
     }
-    return kinds[kinds.length - 1] ?? 'sloop';
-  });
+    return pool[pool.length - 1] ?? 'sloop';
+  };
+  const traders = kinds.filter((k) => SHIP_CLASSES[k]?.trader);
+  const warships = kinds.filter((k) => !SHIP_CLASSES[k]?.trader);
+  if (traders.length === 0 || warships.length === 0) return Array.from({ length: count }, () => draw(kinds));
+  // E1-2b: two traders for every warship; which places are the warships follows the seed.
+  const armed = Math.min(count, Math.max(worldJson.enemyMinWarships, Math.round(count * (1 - worldJson.enemyTraderShare))));
+  const places = Array.from({ length: count }, (_, i) => i);
+  const war = new Set<number>();
+  for (let n = 0; n < armed; n++) war.add(places.splice(Math.floor(nextRandom(rng) * places.length) % places.length, 1)[0]!);
+  return Array.from({ length: count }, (_, i) => draw(war.has(i) ? warships : traders));
 }
 
 /**

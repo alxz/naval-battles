@@ -96,7 +96,8 @@ export function hideSomePirates(world: World, seed: number, p: RenegadeParams = 
 /** Call every world step. Counts sinkings and deliberate rams, and every `checkEverySeconds` turns bots into pirates / renegades. */
 export function stepRenegades(world: World, p: RenegadeParams = RENEGADE): void {
   for (const e of world.events) {
-    if (e.type === 'sunk') {
+    // E1-2b (your arena log 14 Dec 15:13): a capture or a surrender is a success too, not only a sinking.
+    if (e.type === 'sunk' || e.type === 'captured' || e.type === 'struck') {
       const b = world.bots.find((x) => x.shipId === e.byShipId);
       if (b) b.sinceTick = world.tick;
     } else if (e.type === 'collision') {
@@ -118,20 +119,33 @@ export function stepRenegades(world: World, p: RenegadeParams = RENEGADE): void 
     if (!ship || ship.sunk || bot.renegade || SHIP_CLASSES[ship.shipClass]?.trader) continue;
     // M4g-2 (your log 8 Dec 19:18: SLOOP 4, a Dutch friend, turned pirate at 15:00 and you sank it): in Solo your friends stay loyal.
     if (loyal.has(ship.team)) continue;
-    const reason = ship.offender ? 'law' : bot.shipId === ramKing ? 'rams' : undefined;
+    const reason = ship.offender && (ship.offences ?? 0) >= p.renegadeOffences ? 'law' : bot.shipId === ramKing ? 'rams' : undefined;
     if (reason) {
       const was = ship.falseFlag ?? ship.nation ?? '?';
       bot.renegade = true;
       ship.nation = 'pirates';
       delete ship.falseFlag;
       world.events.push({ type: 'pirateTurn', shipId: ship.id, reason, renegade: true, was });
-    } else if (!isPirate(ship) && idleFor(bot, world.tick, p.idleSeconds) && nextRandom(world) < p.idleChance) {
+    } else if (!isPirate(ship) && pirateShare(world) < p.hiddenMaxShare && idleFor(bot, world.tick, p.idleSeconds) && nextRandom(world) < p.idleChance) {
       const was = ship.nation ?? '?';
       ship.nation = 'pirates';
       ship.falseFlag = was;
       world.events.push({ type: 'pirateTurn', shipId: ship.id, reason: 'idle', renegade: false, was, falseFlag: ship.falseFlag });
     }
   }
+}
+
+/** E1-2b: the share of the warships afloat (bots) that are pirates, open or hidden. */
+export function pirateShare(world: World): number {
+  let all = 0;
+  let black = 0;
+  for (const bot of world.bots) {
+    const s = world.ships.find((q) => q.id === bot.shipId);
+    if (!s || s.sunk || SHIP_CLASSES[s.shipClass]?.trader) continue;
+    all++;
+    if (isPirate(s)) black++;
+  }
+  return all > 0 ? black / all : 0;
 }
 
 /** MP-1: the teams of the living captains' ships. */

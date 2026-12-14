@@ -101,6 +101,9 @@ describe('choosing a target (arena)', () => {
   it('a ship hidden behind an island is not chosen, though it is nearer than the one in view', () => {
     const w = createArenaWorld(31, 3);
     const [a, b, c] = w.ships as [ShipState, ShipState, ShipState];
+    [a.nation, b.nation, c.nation] = ['england', 'france', 'spain']; // three flags and three sides: the seed may pair two of them
+    [a.team, b.team, c.team] = [a.id, b.id, c.id];
+    for (const bot of w.bots) delete bot.escortOf;
     for (const s of w.ships.slice(3)) { s.x = 5000; s.y = 5000; }
     Object.assign(a, { x: -300, y: 0, headingRad: 0, speed: 0 }); // the bot
     Object.assign(b, { x: 300, y: 0 }); // behind the hill: 600 m, hidden

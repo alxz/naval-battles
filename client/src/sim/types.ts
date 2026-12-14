@@ -240,6 +240,7 @@ export interface ShipState {
    * Absent = a law-abiding ship.
    */
   offender?: { port: number; forgiveLeft: number };
+  offences?: number; // E1-2b: breaches of port law in this life
   falseFlag?: string; // M4b step 5b-2 (D82): a pirate shows this flag from afar and hoists the black one close in (until it is a renegade)
   // M3 step 4. Absent = as good as new (a full rigging, a full crew, round shot, the starting stock).
   // Read them through sim/condition.ts and sim/ammo.ts, which fill in those defaults.
@@ -385,6 +386,9 @@ export interface EconomyParams {
   produces: Record<string, string[]>; // E1-2: what a port makes (by name); it buys everything else
   otherGoods: string[]; // ... a port not named here makes these
   farBonusPerKm: number; // the freight grows by this share for every km by sea
+  freightMult: number; // E1-2b: all freight is paid this many times
+  havenMult: number; // E1-2b: a pirate haven pays this many times for plunder and contraband
+  smugglerRunShare: number; // E1-2b: how often a smuggler takes her new load to a haven
   crewShare: number; // of the freight, to the merchant's own purse
   plunderPrice: number; // gold per ton of cargo taken from somebody
 }
@@ -397,6 +401,7 @@ export interface PortMoney {
   unpaid: number; // calls of ships with no gold for the fee
   trade: number; // E1-2: gold earned by cargoes loaded here
   cargoes: number; // ...and how many arrived
+  guards: number; // E1-2b: paid to escorts
 }
 
 /** E1-1: where a ship is as to the ports. */
@@ -521,6 +526,7 @@ export interface ConvoyDue {
   y: number;
   untilTick: number;
   traders: number; // traders that finished the voyage
+  payer?: number; // E1-2b: the port that pays the escorts
   members: { id: number; role: 'trader' | 'escort'; paid?: boolean }[];
 }
 
@@ -1112,6 +1118,8 @@ export interface DamageParams {
 
 /** Renegades and false flags (data/renegade.json, D82). */
 export interface RenegadeParams {
+  hiddenMaxShare: number; // E1-2b: no warship turns hidden pirate while this share of the warships is pirate already
+  renegadeOffences: number; // E1-2b: this many breaches of port law in one life make a renegade
   checkEverySeconds: number; // how often the rules look at every bot
   idleSeconds: number; // a bot that sank nobody this long (and is alive) may change its flag
   idleChance: number; // ... with this chance at each check

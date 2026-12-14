@@ -1,7 +1,8 @@
 // M4b step 5b-2 (D82): renegades and false flags.
+import { makeOffender } from './law';
 import { describe, expect, it } from 'vitest';
 import { falseFlagFor, shownNation } from './nation';
-import { hashUnit, hideSomePirates, idleFor, mostRams, rammersIn, rebirthFlag, startsHidden, stepRenegades, RENEGADE } from './renegade';
+import { hashUnit, hideSomePirates, idleFor, mostRams, rammersIn, rebirthFlag, pirateShare, startsHidden, stepRenegades, RENEGADE } from './renegade';
 import { nationFor } from './nation';
 import { createArenaWorld } from './arena';
 import type { SimEvent } from './types';
@@ -77,12 +78,38 @@ describe('stepRenegades', () => {
     const ship = w.ships[0]!;
     ship.falseFlag = 'spain';
     ship.offender = { port: 0, forgiveLeft: 100 };
+    ship.offences = 2;
     w.tick = TICKS_MIN;
     stepRenegades(w);
     expect(ship.nation).toBe('pirates');
     expect(ship.falseFlag).toBeUndefined();
     expect(w.bots.find((b) => b.shipId === ship.id)!.renegade).toBe(true);
     expect(w.events.filter((e) => e.type === 'pirateTurn')).toHaveLength(1);
+  });
+  it('E1-2b: the first breach of port law makes no renegade', () => {
+    const w = setup();
+    const ship = w.ships[0]!;
+    makeOffender(w, ship, 0, 'fired');
+    makeOffender(w, ship, 0, 'hit'); // the same breach, more shots
+    expect(ship.offences).toBe(1);
+    w.tick = TICKS_MIN;
+    stepRenegades(w);
+    expect(ship.nation).toBe('england');
+    delete ship.offender;
+    makeOffender(w, ship, 0, 'fired');
+    stepRenegades(w);
+    expect(ship.nation).toBe('pirates');
+  });
+  it('E1-2b: a capture counts as a success, and no more warships hide when a quarter are pirates', () => {
+    const w = setup();
+    const p = { ...RENEGADE, idleChance: 1 };
+    for (const b of w.bots) b.sinceTick = 0;
+    w.tick = 600 * 30 + TICKS_MIN - ((600 * 30) % TICKS_MIN);
+    const [first, second] = [w.bots[0]!, w.bots[1]!];
+    w.events = [{ type: 'captured', shipId: second.shipId, byShipId: first.shipId, rounds: 1, lostAttackers: 0, lostDefenders: 0, gold: 0, cargoT: 0, joined: 0 }];
+    stepRenegades(w, p);
+    expect(w.ships.find((s) => s.id === first.shipId)!.nation).toBe('england'); // not idle
+    expect(pirateShare(w)).toBeCloseTo(0.25, 9); // one of the other three turned, then no more
   });
   it('the ram leader becomes a renegade; only its deliberate rams are counted', () => {
     const w = setup();
@@ -122,6 +149,7 @@ describe('stepRenegades', () => {
     const ship = w.ships[0]!;
     ship.shipClass = 'fluyt';
     ship.offender = { port: 0, forgiveLeft: 100 };
+    ship.offences = 2;
     w.tick = TICKS_MIN;
     stepRenegades(w);
     expect(ship.nation).toBe('england');
@@ -163,7 +191,9 @@ describe('M4g-2: your friends stay loyal in Solo', () => {
     friend.team = 0;
     foe.team = 1;
     friend.offender = { port: 0, forgiveLeft: 100 };
+    friend.offences = 2;
     foe.offender = { port: 0, forgiveLeft: 100 };
+    foe.offences = 2;
     w.tick = TICKS_MIN;
     stepRenegades(w);
     expect(friend.nation).toBe('england');

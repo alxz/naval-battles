@@ -31,7 +31,7 @@ export function buys(port: Port, good: string, p: EconomyParams = ECONOMY): bool
 
 /** Gold for `tons` of `good` carried `km` by sea. */
 export function freightGold(good: string, tons: number, km: number, p: EconomyParams = ECONOMY): number {
-  return Math.round(tons * (p.goods[good] ?? 1) * (1 + p.farBonusPerKm * km));
+  return Math.round(tons * (p.goods[good] ?? 1) * (1 + p.farBonusPerKm * km) * p.freightMult);
 }
 
 const ways = new WeakMap<readonly Island[], Map<string, number>>();
@@ -82,10 +82,15 @@ function consign(world: World, ship: ShipState, bot: BotState, params: ShipParam
   const good = made[Math.floor(nextRandom(world) * made.length) % made.length]!;
   const buyers = usable.filter((port) => buys(port, good, p));
   const home = ship.home === undefined ? undefined : PORTS[ship.home];
+  // E1-2b: a smuggler (not every time) takes her load to the nearest haven, where it pays more.
+  const havens = here.haven ? [] : usable.filter((port) => port.haven);
+  const far = (port: Port): number => Math.hypot(port.x - here.x, port.y - here.y);
+  const run = havens.length > 0 && nextRandom(world) < p.smugglerRunShare ? havens.sort((a, b) => far(a) - far(b))[0] : undefined;
   const to =
-    home && home !== here && usable.includes(home)
+    run ??
+    (home && home !== here && usable.includes(home)
       ? home
-      : pick(world, buyers.length > 0 ? buyers : usable, (port) => (p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000));
+      : pick(world, buyers.length > 0 ? buyers : usable, (port) => (p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000)));
   if (!to) return false;
   ship.consign = { from, to: PORTS.indexOf(to), good };
   return true;
@@ -139,7 +144,7 @@ export function stepTrade(world: World, islands: readonly Island[], p: EconomyPa
       if (near(ship, to, BOTS.portArriveM)) {
         const tons = (ship.cargo ?? 0) * holdT;
         const km = seaWayM(islands, PORTS[load.from]!, to) / 1000;
-        const gold = freightGold(load.good, tons, km, p);
+        const gold = freightGold(load.good, tons, km, p) * (to.haven ? p.havenMult : 1);
         const share = Math.round(gold * p.crewShare);
         const money = eco.ports[load.from];
         if (money && gold > 0) {
@@ -167,7 +172,7 @@ export function stepTrade(world: World, islands: readonly Island[], p: EconomyPa
     const port = PORTS[at];
     if (!port || !portServes(world, ship.id, at) || !near(ship, port, BOTS.portArriveM)) continue;
     const tons = (ship.cargo ?? 0) * holdT;
-    const gold = Math.round(tons * p.plunderPrice);
+    const gold = Math.round(tons * p.plunderPrice * (port.haven ? p.havenMult : 1));
     ship.gold = goldOf(world, ship) + gold;
     ship.cargo = 0;
     if (gold > 0) world.events.push({ type: 'cargoSold', shipId: ship.id, port: at, tons: Math.round(tons), gold });

@@ -64,7 +64,7 @@
   "extraBots": [
     "trader",
     "trader",
-    "warship",
+    "trader",
     "warship"
   ],
   "traderClasses": [
@@ -78,5 +78,5 @@
   ],
   "minBots": 4,
   "maxBots": 30,
-  "minTraderShare": 0.3
+  "minTraderShare": 0.6
 }

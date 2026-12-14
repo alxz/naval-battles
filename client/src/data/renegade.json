@@ -4,6 +4,8 @@
   "idleChance": 0.2,
   "hoistM": 300,
   "traderPirateShare": 0.2,
+  "hiddenMaxShare": 0.25,
+  "renegadeOffences": 2,
   "falseFlagShare": 0.5,
   "ramsMin": 3
 }

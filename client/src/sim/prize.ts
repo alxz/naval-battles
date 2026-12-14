@@ -116,7 +116,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   prize.id = prizeId;
   prize.sailLevel = 0;
   prize.rudder = 0;
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home'] as const) delete prize[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', 'offences'] as const) delete prize[key];
   world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
   retellFlag(world, captor);
   retellFlag(world, prize); // MP 19: your old ship now flies your flag, for all who watch it
@@ -224,7 +224,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
   const owner = PORTS[port]?.owner;
   ship.team = 1;
   ship.nation = soldFlag(world, owner, !!params?.trader);
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home'] as const) delete ship[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences'] as const) delete ship[key];
   if (params) {
     ship.hull = params.hullPoints;
     ship.crew = params.crew;

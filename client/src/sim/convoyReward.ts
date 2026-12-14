@@ -43,7 +43,7 @@ export function noteFights(world: World): void {
 }
 
 /** The leader has reached her port: open the pay window for the members. */
-export function openVoyage(world: World, port: { x: number; y: number; name: string }, leader: ShipState, followers: ShipState[], guards: ShipState[], p: ConvoyParams = CONVOY): void {
+export function openVoyage(world: World, port: { x: number; y: number; name: string }, leader: ShipState, followers: ShipState[], guards: ShipState[], p: ConvoyParams = CONVOY, payer?: number): void {
   const traders = [leader, ...followers];
   (world.convoyDue ??= []).push({
     port: port.name,
@@ -51,6 +51,7 @@ export function openVoyage(world: World, port: { x: number; y: number; name: str
     y: port.y,
     untilTick: world.tick + Math.round(p.arriveWindowS / STEP_SECONDS),
     traders: traders.length,
+    ...(payer === undefined ? {} : { payer }),
     members: [...traders.map((s) => ({ id: s.id, role: 'trader' as const })), ...guards.map((s) => ({ id: s.id, role: 'escort' as const }))],
   });
 }
@@ -70,7 +71,14 @@ export function stepVoyagePay(world: World, p: ConvoyParams = CONVOY): void {
       const st = statOf(world, m.id);
       const fought = m.role === 'escort' && !!st.fought;
       const base = m.role === 'trader' ? p.rewardTraderGold : p.rewardEscortGold + p.rewardPerTraderGold * d.traders;
-      const gold = Math.round(base * (fought ? p.rewardFoughtMult : 1));
+      let gold = Math.round(base * (fought ? p.rewardFoughtMult : 1));
+      // E1-2b: an escort is paid by the port that earns from the cargo, as far as its treasury goes.
+      const purse = m.role === 'escort' && d.payer !== undefined ? world.economy?.ports[d.payer] : undefined;
+      if (purse) {
+        gold = Math.min(gold, purse.treasury);
+        purse.treasury -= gold;
+        purse.guards += gold;
+      }
       ship.gold = (ship.gold ?? 0) + gold;
       const pilot = world.arena?.pilots.find((pl) => pl.shipId === m.id);
       if (pilot) pilot.gold = (pilot.gold ?? 0) + gold;

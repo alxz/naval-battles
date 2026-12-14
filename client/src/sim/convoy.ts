@@ -19,7 +19,7 @@ import { retellFlag } from './nation';
 import { noteJoins, openVoyage, stepVoyagePay } from './convoyReward';
 import convoyJson from '../data/convoy.json';
 import { SHIP_CLASSES } from './data';
-import { portsCached } from './port';
+import { PORTS, portsCached } from './port';
 import { nearestOpenWater } from './spawn';
 import type { BotState, Island, ShipState, World } from './types';
 
@@ -369,7 +369,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     if (members.length === 0 && guards.length === 0) continue;
     const port = nearPort(islands, t, p);
     if (!port || !tb.tradeTo || dist(port, tb.tradeTo) > 60) continue;
-    openVoyage(world, port, t, members.map((m) => shipOf(world, m.shipId)).filter(alive), guards.map((g) => shipOf(world, g.shipId)).filter(alive), p); // UI 5: the members that arrive within a minute are paid
+    openVoyage(world, port, t, members.map((m) => shipOf(world, m.shipId)).filter(alive), guards.map((g) => shipOf(world, g.shipId)).filter(alive), p, t.consign?.from); // UI 5: the members that arrive within a minute are paid
     for (const g of guards) releaseEscort(world, g);
     for (const f of members) releaseFollower(world, f);
     escorting -= guards.length;
@@ -391,6 +391,24 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     }
     return best;
   };
+  // E1-2b (your yes 14 Dec): no free warship of her flag: the port she loaded at hires one of another flag, and pays it on arrival.
+  const hireFor = (t: ShipState): ShipState | undefined => {
+    const from = t.consign?.from;
+    const money = from === undefined ? undefined : world.economy?.ports[from];
+    if (!money || money.treasury < p.rewardEscortGold + p.rewardPerTraderGold) return undefined;
+    let best: ShipState | undefined;
+    let bestD = p.matchRangeM;
+    for (const w of warships) {
+      const wb = botOf(world, w.id);
+      if (!wb || w.nation === t.nation || (!world.arena && w.team !== t.team) || !canEscort(world, w, wb, p)) continue;
+      const d = dist(w, t);
+      if (d < bestD) {
+        bestD = d;
+        best = w;
+      }
+    }
+    return best;
+  };
   const waiting = (): ShipState[] => traders.filter((t) => botOf(world, t.id)?.wait !== undefined).sort((a, b) => botOf(world, b.id)!.wait!.seconds - botOf(world, a.id)!.wait!.seconds || a.id - b.id);
   for (const t of traders) {
     const tb = botOf(world, t.id);
@@ -399,7 +417,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     const port = nearPort(islands, t, p);
     if (!port) continue;
     const mate = waiting().find((o) => o.id !== t.id && o.nation === t.nation && dist(o, t) <= p.groupM);
-    if (!mate && (escorting >= escortCap || !freeFor(t.nation, t, p.matchRangeM))) continue;
+    if (!mate && (escorting >= escortCap || !(freeFor(t.nation, t, p.matchRangeM) || hireFor(t)))) continue;
     tb.wait = { seconds: 0 };
     note('wait', t.id, { text: port.name });
   }
@@ -420,14 +438,15 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     const tb = botOf(world, t.id);
     if (!tb || tb.caravanOf !== undefined || escortsOf(t.id).length > 0 || escorting >= escortCap) continue;
     if (tb.hitBy) continue;
-    const w = freeFor(t.nation, t, tb.wait ? p.matchRangeM : p.adoptM);
+    const own = freeFor(t.nation, t, tb.wait ? p.matchRangeM : p.adoptM);
+    const w = own ?? (tb.wait ? hireFor(t) : undefined);
     if (!w) continue;
     const wb = botOf(world, w.id)!;
     wb.escortOf = t.id;
     delete wb.escortAway;
     escorting++;
     setTeam(world, t.id);
-    note('escort', w.id, { otherId: t.id, n: Math.round(dist(w, t)), text: tb.wait ? 'comes to the port' : 'takes the caravan under guard' });
+    note('escort', w.id, { otherId: t.id, n: Math.round(dist(w, t)), text: !own ? `is hired by ${PORTS[t.consign!.from]?.name ?? 'the port'} and comes to the side` : tb.wait ? 'comes to the port' : 'takes the caravan under guard' });
   }
 
   // --- 6. sailing caravans (and lone traders) of one flag on one way merge; a lone trader joins one ---

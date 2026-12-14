@@ -31,3 +31,6 @@ RUM RUNNER was not stuck because of the shore alone: the bot picked the port by 
 **Against:** it shortens the way to the remote ports (against the "remote pays more" idea); "sloop only" means a channel about 45 m wide with no room to turn or tack, so it needs towing rules and bot tests; a human brigantine will try it too; the map changes and old arena seeds stop being comparable (O10).
 
 **Recommendation:** not now. Park it as a "smugglers' passage" and return after E1.
+
+## Parked 14 Dec: ambushes (D37)
+A few bots of one nation (or pirates together) pick a place on a trade route and wait there. First small version: two warships of one flag, a spot by a cape or a port, they attack together.

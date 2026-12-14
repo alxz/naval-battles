@@ -8,6 +8,8 @@
   "spawnMaxM": 2600,
   "enemiesMin": 6,
   "enemiesMax": 8,
+  "enemyTraderShare": 0.67,
+  "enemyMinWarships": 2,
   "enemyClassWeights": {
     "sloop": 3,
     "brigantine": 2,
