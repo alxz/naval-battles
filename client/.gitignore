@@ -27,3 +27,7 @@ dist-test
 # Headless arena (M3 step 6): the built runner and its logs
 .headless
 arena-logs
+
+# Built LAN host (npm run host)
+.host
+host-logs

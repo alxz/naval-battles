@@ -72,13 +72,16 @@ export class VillageMarks {
       v.guns.forEach((spot, k) => {
         const image = slot.cannons[k] ?? (slot.cannons[k] = this.scene.add.image(0, 0, 'cannon_field_1x', 0).setDepth(1.01));
         showCannon(image, spot.down ? 'wreck' : 'field', spot.x, spot.y, seaward, s, turnRad);
+        image.setVisible(true);
       });
+      // MP 18b: a smaller garrison mounts fewer guns: hide the pictures left over.
+      for (let k = v.guns.length; k < slot.cannons.length; k++) slot.cannons[k]!.setVisible(false);
     }
     this.guns.forEach((slot, i) => {
       const on = shown.has(i);
       slot.g.setVisible(on);
       slot.smoke.setVisible(on);
-      for (const c of slot.cannons) c.setVisible(on);
+      if (!on) for (const c of slot.cannons) c.setVisible(false);
     });
   }
 

@@ -21,3 +21,6 @@ Your wish of 13 Dec, with two reference pictures (a ship's truck carriage and a 
 
 ## Later, if wanted
 Recoil and smoke from the gun that fired; separate pictures for bigger fort guns; gun crews.
+
+## MP 18b (14 Dec)
+Review of MP 18: when a garrison fell below 25 men (3 guns to 2), the third gun picture stayed on screen. Fixed in `VillageMarks.ts`; checked in the browser (30, 10, 3 men).

@@ -990,6 +990,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] MP-16 (13 Dec, `MP 16`): village guns, first version: a village that flies a flag has 2-3 light guns that fire at enemies passing within 220 m; `docs/dev-log-mp-16.md`. Next: destroying them, 3 min restore, a storm bonus for the defenders.
 - [x] MP-17 (13 Dec, `MP 17`): village guns, part 2: round shot wrecks a gun (3 hits), back after 3 min, working guns add 12% each to the garrison in a storm (`docs/dev-log-mp-17.md`).
 - [x] MP-18 (13 Dec, `MP 18`): cannons redrawn (field gun in 16 directions for ports and villages, new guns on the ship pictures and buttons; `docs/dev-log-mp-18.md`).
+- [x] MP-18b (14 Dec, `MP 18b`): the left-over third gun picture of a village is hidden.
 - [x] MP-14 (12 Dec, `MP 14`): fixes from the 13b test: villages 1000 m from ports (21 left), pirate villages by the haven, village news on the screen, ship card icon + live in port + guns, call for help (C), solid quay ships (2 / 3 / 4 by port size); `docs/dev-log-mp-14.md`.
 - [x] MP-13b (12 Dec, `MP 13b`): the autopilot stays on with an enemy in sight, sails 25% slower (F13); `docs/dev-log-mp-13b.md`.
 - [x] MP-13 (12 Dec, `MP 13`): goals for every captain of a LAN game kept by the host (Solo kinds + take villages), `GOAL REACHED!` message with the points table of people and bots to all (10 s or X), next goal after 20 s; `docs/dev-log-mp-13.md`.
