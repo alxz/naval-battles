@@ -7,6 +7,7 @@ import { showShip, showSails } from './ShipArt';
 import type { ArtChoice } from './ShipArt';
 import { paint, textStyle, snap } from './text';
 import { hash01 } from '../view/mapDetail';
+import { showCannon } from './CannonArt';
 import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
 import type { Box, House, TownData } from '../view/portTown';
 
@@ -22,7 +23,6 @@ const PLANKS = 0x9a774a;
 const TOWER = 0xcfc4a8;
 const STONE = 0x8d8878;
 const STONE_DARK = 0x5f5b50;
-const BARREL = 0x1c1c1c;
 const FORT_WALL_M = 5; // the height of the fort walls (the guns on them are lifted by it)
 const POLE = 0x3b2b1a;
 const FLAG_SCALE = 2; // the flag pictures of scenes/ShipBars.ts (14 x 10) at twice their size
@@ -46,6 +46,7 @@ interface Placed {
   gulls: Phaser.GameObjects.Image[];
   label: Phaser.GameObjects.Text | null;
   portName: string | null;
+  cannons: { image: Phaser.GameObjects.Image; x: number; y: number; aim: number }[]; // MP 18
 }
 
 /** 3y: a ship lying still at a pier: the real ship picture (hull, cloth, a flag at the stern). */
@@ -59,6 +60,13 @@ interface QuayModel {
   shipClass: string;
   tint: number;
   length: number;
+}
+
+/** Where a shore gun stands in the town's picture (a gun in the fort is lifted onto the wall), in metres. */
+function gunSpot(town: TownData, gun: { x: number; y: number }): { x: number; y: number; inFort: boolean } {
+  const f = town.fort;
+  const inFort = f !== undefined && Math.abs(gun.x - f.x) <= f.half + 4 && Math.abs(gun.y - f.y) <= f.half + 4;
+  return { x: gun.x - (inFort ? FORT_WALL_M * 0.45 : 0), y: gun.y - (inFort ? FORT_WALL_M : 0) - 0.8, inFort };
 }
 
 export class PortTowns {
@@ -103,7 +111,8 @@ export class PortTowns {
           this.quay.push({ hull, sails, flag: qflag, x: q.x, y: q.y, headingRad: q.headingRad, shipClass: q.shipClass, tint: sailTint(7, id, true, false), length: SHIP_CLASSES[q.shipClass]?.length ?? 50 });
         });
       }
-      this.placed.push({ image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label, portName: town.village ? null : town.port });
+      const cannons = guns.map((gun, i) => ({ image: scene.add.image(0, 0, 'cannon_field_1x', 0).setDepth(0.57 + gun.y * 1e-7), ...gunSpot(town, gun), aim: gunBearing(town, i, gun, port) }));
+      this.placed.push({ cannons, image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label, portName: town.village ? null : town.port });
     }
   }
 
@@ -145,6 +154,7 @@ export class PortTowns {
         gull.setPosition(Math.round(at.x * s), Math.round(at.y * s)).setTexture(at.flap ? 'gull-a' : 'gull-b').setScale(Math.max(1, s)).setVisible(true);
       });
       p.image.setPosition(p.box.minX * s, p.box.minY * s).setScale(s / PX);
+      for (const c of p.cannons) showCannon(c.image, 'field', c.x, c.y, c.aim, s, turnRad);
       const x = Math.round(p.flagX * s);
       const y = Math.round(p.flagY * s);
       p.pole.setPosition(x, y);
@@ -490,8 +500,7 @@ export class PortTowns {
     const drawGun = (gun: { x: number; y: number }, aim: number, inFort: boolean, works = 0): void => {
       const ax = Math.cos(aim);
       const ay = Math.sin(aim);
-      const gx = gun.x - (inFort ? FORT_WALL_M * 0.45 : 0);
-      const gy = gun.y - (inFort ? FORT_WALL_M : 0) - 0.8;
+      const { x: gx, y: gy } = gunSpot(town, gun);
       const loc = (u: number, v: number): { x: number; y: number } => ({ x: gx + ax * u - ay * v, y: gy + ay * u + ax * v });
       const ringR = works === 2 ? 13.4 : 10.4;
       if (!inFort && works > 0) {
@@ -541,20 +550,7 @@ export class PortTowns {
           circle(gx + Math.cos(t) * 8.6, gy + Math.sin(t) * 8.6 - 0.7, 1.7, k % 2 === 0 ? 0xb4ac96 : STONE);
         }
       }
-      // the carriage: a body and a trail, with four trucks
-      poly([loc(-4.6, -2.1), loc(3, -2.4), loc(3, 2.4), loc(-4.6, 2.1)], 0x6b4a2a);
-      poly([loc(-9, -0.7), loc(-4.6, -1.6), loc(-4.6, 1.6), loc(-9, 0.7)], 0x5a3d22);
-      for (const [u, v] of [[-3, -2.9], [1.8, -2.9], [-3, 2.9], [1.8, 2.9]] as const) poly([loc(u - 1.1, v - 0.6), loc(u + 1.1, v - 0.6), loc(u + 1.1, v + 0.6), loc(u - 1.1, v + 0.6)], 0x2b1d10);
-      // the barrel: a shadow, the dark body, a light top line, bronze bands, the muzzle
-      const b0 = loc(-4.4, 0);
-      const m0 = loc(8.6, 0);
-      g.lineStyle(3.4 * PX, 0x000000, 0.3).lineBetween(X(b0.x + 0.9), Y(b0.y + 1.7), X(m0.x + 0.9), Y(m0.y + 1.7));
-      g.lineStyle(3.4 * PX, BARREL, 1).lineBetween(X(b0.x), Y(b0.y), X(m0.x), Y(m0.y));
-      g.lineStyle(1 * PX, 0x8a8f94, 1).lineBetween(X(b0.x - 0.4), Y(b0.y - 0.9), X(m0.x - 0.4), Y(m0.y - 0.9));
-      for (const u of [-1.4, 3.2]) g.lineStyle(0.7 * PX, 0xb08040, 1).lineBetween(X(loc(u, -1.8).x), Y(loc(u, -1.8).y), X(loc(u, 1.8).x), Y(loc(u, 1.8).y));
-      circle(m0.x, m0.y, 1.7, 0x0b0b0b);
-      circle(m0.x, m0.y, 0.8, 0x3a3a3a);
-      circle(b0.x, b0.y, 1.9, 0x2a2a2a); // the cascabel (the breech knob)
+      // MP 18: the gun itself is a picture (CannonArt), laid on the platform; here only its balls and powder.
       for (const [u, v] of [[-7, 5.2], [-5.8, 5.6], [-6.4, 6.4]] as const) circle(loc(u, v).x, loc(u, v).y, 0.8, 0x1c1c1c); // balls
       const pb = loc(-5.5, -5.6); // a powder barrel
       circle(pb.x + 0.4, pb.y + 0.6, 1.5, 0x3a2412);
@@ -682,7 +678,7 @@ export class PortTowns {
     }
     // Shore guns from above, aimed along the longest open water towards the anchorage (the map tool's gunAim).
     guns.forEach((gun, i) => {
-      const inFort = town.fort !== undefined && Math.abs(gun.x - town.fort.x) <= town.fort.half + 4 && Math.abs(gun.y - town.fort.y) <= town.fort.half + 4;
+      const { inFort } = gunSpot(town, gun);
       const a = gunBearing(town, i, gun, anchorage);
       items.push({ y: inFort && town.fort ? town.fort.y + town.fort.half + 0.5 : gun.y + 4, draw: () => drawGun(gun, a, inFort, town.gunWorks?.[i] ?? 0) });
     });

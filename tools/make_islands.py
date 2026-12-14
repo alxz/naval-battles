@@ -223,7 +223,11 @@ def soft_noise(rng, shape: tuple[int, int], cell: int) -> np.ndarray:
     return np.asarray(image, dtype=np.float32) / 255
 
 
-def shore_gun(pen, land: np.ndarray, x: float, y: float, toward: tuple[float, float], min_x: float, min_y: float) -> None:
+CANNON_SHEET = Path(__file__).resolve().parent.parent / "client" / "public" / "assets" / "cannons" / "field_1x.png"
+CANNON_FRAME = 36  # as in tools/render_cannon.py
+
+
+def shore_gun(picture, pen, land: np.ndarray, x: float, y: float, toward: tuple[float, float], min_x: float, min_y: float) -> None:
     """One shore gun: a small stone platform with a dark barrel that points at the water (toward).
     Drawn without random numbers, so the islands' shapes stay as they are. Its place goes to SHORE_GUNS."""
     h, w = land.shape
@@ -249,16 +253,12 @@ def shore_gun(pen, land: np.ndarray, x: float, y: float, toward: tuple[float, fl
     pen.rectangle((x - 7, y - 6, x + 6, y + 5), fill=(52, 50, 48, 255))  # rim
     pen.rectangle((x - 6, y - 5, x + 5, y + 4), fill=(178, 172, 160, 255))  # stone platform
     pen.rectangle((x - 5, y - 4, x + 4, y + 1), fill=(204, 198, 184, 255))
-    dx, dy = toward[0] - x, toward[1] - y
-    n = math.hypot(dx, dy) or 1.0
-    ux, uy = dx / n, dy / n
-    pen.line((x - ux * 2, y - uy * 2, x + ux * 9, y + uy * 9), fill=(20, 20, 24, 255), width=3)  # the barrel
-    pen.ellipse((x + ux * 9 - 2, y + uy * 9 - 2, x + ux * 9 + 2, y + uy * 9 + 2), fill=(20, 20, 24, 255))  # the muzzle
-    px, py = -uy, ux  # across the barrel: the wheels
-    pen.rectangle((x - 2, y - 2, x + 2, y + 2), fill=(110, 72, 40, 255))  # the carriage
-    for side in (-1, 1):
-        wx, wy = x + px * 3 * side, y + py * 3 * side
-        pen.rectangle((wx - 1, wy - 1, wx + 1, wy + 1), fill=(60, 38, 22, 255))
+    # MP 18: the gun is the field gun of tools/render_cannon.py, in the one of 16 directions nearest to the water.
+    direction = round(math.atan2(toward[1] - y, toward[0] - x) / (math.pi / 8)) % 16
+    size = CANNON_FRAME
+    left, top = (direction % 8) * size, (direction // 8) * size
+    gun = Image.open(CANNON_SHEET).convert("RGBA").crop((left, top, left + size, top + size))
+    picture.alpha_composite(gun, (x - size // 2, y - int(size * 0.6)))
     SHORE_GUNS.append({"x": float(min_x + x), "y": float(min_y + y)})
 
 
@@ -483,7 +483,7 @@ def paint(
         # Three shore guns round the harbour (port law): one each side of the town, one behind it.
         for a_deg, d in ((-72, 12), (72, 12), (-20, 58)):
             a = direction + math.pi + math.radians(a_deg)
-            shore_gun(pen, land, hx + math.cos(a) * (r + d), hy + math.sin(a) * (r + d), (hx, hy), min_x, min_y)
+            shore_gun(draw_on, pen, land, hx + math.cos(a) * (r + d), hy + math.sin(a) * (r + d), (hx, hy), min_x, min_y)
 
     if village:
         vy, vx = village
@@ -562,7 +562,7 @@ def paint(
         spanish_flag(pen, fx, fy)
         # Three shore guns (port law): one at each end of the quay, one on the rise behind the town.
         for gx, gy in ((vx - 60, shore_y(vx - 60) - 8), (vx + 62, shore_y(vx + 62) - 8), (vx, vy - 36)):
-            shore_gun(pen, land, gx, gy, (gx if gy != vy - 36 else vx, h), min_x, min_y)
+            shore_gun(draw_on, pen, land, gx, gy, (gx if gy != vy - 36 else vx, h), min_x, min_y)
         # Houses of the town behind the warehouses.
         for hx, hy in ((-40, -12), (-30, -22), (-18, -27), (-6, -29), (6, -28), (18, -25), (30, -20), (40, -12),
                        (-34, -8), (-22, -15), (-9, -18), (4, -17), (16, -14), (28, -9), (-14, -6), (10, -5)):

@@ -121,6 +121,7 @@ import { shownNation } from '../sim/nation';
 import { boardingOf } from '../sim/boarding';
 import { RangeRings } from './RangeRings';
 import { ScreenFit } from './ScreenFit';
+import { loadCannonSheets } from './CannonArt';
 import { loadShipSheets, makeShipTextures, showShip, showSails } from './ShipArt';
 import { sailTint } from '../view/sailColour';
 import { TouchControls } from './TouchControls';
@@ -354,6 +355,7 @@ export class SeaScene extends Phaser.Scene {
 
   preload(): void {
     loadShipSheets(this);
+    loadCannonSheets(this); // MP 18
     loadSounds(this);
     loadIslandPictures(this);
   }
@@ -919,7 +921,7 @@ export class SeaScene extends Phaser.Scene {
     }
     const watched = this.sim.world.ships[this.focusIndex];
     this.portMarks.update(s, this.time.now / 1000, watched?.offender && !watched.sunk ? watched.offender.port : -1);
-    this.villageMarks.update(s, this.time.now / 1000, this.arena || !this.sim.world.villages ? NO_VILLAGES : chartVillages(this.sim.world, this.ship(this.myId)), VILLAGE_PIERS);
+    this.villageMarks.update(s, this.time.now / 1000, this.arena || !this.sim.world.villages ? NO_VILLAGES : chartVillages(this.sim.world, this.ship(this.myId)), VILLAGE_PIERS, this.turn);
     // M4b step 5a: fog is in the rules now (world.fog); the panel's "fog" switch adds or takes away the banks.
     if (!v.fog && this.sim.world.fog) delete this.sim.world.fog;
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);

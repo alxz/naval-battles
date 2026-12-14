@@ -1,0 +1,9 @@
+{
+  "comment": "Written to match tools/render_cannon.py: change both together.",
+  "kinds": ["field", "wreck"],
+  "directions": 16,
+  "details": [1, 2],
+  "frame": 36,
+  "anchorX": 0.5,
+  "anchorY": 0.6
+}

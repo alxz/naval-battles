@@ -1,3 +1,4 @@
+import { CANNON_SIDE } from './CannonArt';
 import Phaser from 'phaser';
 import type { SimEvent } from '../sim/types';
 import { MAX_FIGURES, boatsFor, figuresFor } from '../view/battlePicture';
@@ -65,10 +66,10 @@ export class VillageBattle {
       this.defenders.push(actor('vb-man-r', LINE_Y));
     }
     for (const x of [30, 62, 90]) this.props.push({ ...actor('vb-barricade', LINE_Y + 3), bx: x });
-    for (const x of [14, 118]) this.props.push({ ...actor('vb-cannon', LINE_Y + 4), bx: x });
+    for (const x of [14, 118]) this.props.push({ ...actor(CANNON_SIDE, LINE_Y + 4), bx: x });
     for (let i = 0; i < 24; i++) this.puffs.push(actor('vb-puff'));
     for (let i = 0; i < 10; i++) this.flashes.push(actor('vb-flash'));
-    this.props.forEach((a) => (a.img.setFlipX(a.bx > 66 && a.img.texture.key === 'vb-cannon')));
+    this.props.forEach((a) => (a.img.setFlipX(a.bx > 66 && a.img.texture.key === CANNON_SIDE)));
   }
 
   /** The picture's place on the screen (top left, scale); call every frame. */
@@ -264,13 +265,6 @@ export function makeBattleSprites(scene: Phaser.Scene): void {
     g.fillStyle(0x5a3c22, 1);
     for (let x = 3; x < 18; x += 4) g.fillRect(x, 2, 1, 5);
     g.fillStyle(0x93673c, 1).fillRect(0, 4, 18, 1);
-  });
-  // A little cannon on a carriage (muzzle to the left; flipped on the right side).
-  make('vb-cannon', 12, 8, (g) => {
-    g.fillStyle(0x4f361e, 1).fillRect(2, 4, 8, 2); // carriage
-    g.fillStyle(0x3a3a44, 1).fillRect(0, 2, 9, 3); // barrel
-    g.fillStyle(0x6a6a78, 1).fillRect(0, 2, 9, 1);
-    g.fillStyle(0x20202a, 1).fillRect(2, 5, 3, 3).fillRect(7, 5, 3, 3); // wheels
   });
   make('vb-puff', 10, 10, (g) => {
     g.fillStyle(0xdcdcdc, 1).fillCircle(5, 5, 4);

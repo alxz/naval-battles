@@ -133,6 +133,30 @@ class Model:
         self.quad(*(b + c for c in corners), colour)  # the end cap
 
 
+def deck_gun(m: Model, gx: float, side: int, w: float, d: float) -> None:
+    """
+    MP 18: a ship's gun standing on the deck at gx, pointing out over the rail on `side` (w = half the hull's width there,
+    d = the deck's height): a stepped wooden carriage on four trucks, a thick breech with its knob, the chase, the muzzle.
+    """
+    def across(a: float, b: float) -> tuple[float, float]:
+        lo, hi = sorted((side * a, side * b))
+        return lo, hi
+
+    for tx in (gx - 0.95, gx + 0.95):  # the trucks
+        for ty in (w - 2.7, w - 1.3):
+            lo, hi = across(ty - 0.35, ty + 0.35)
+            m.box((tx - 0.25, lo, d), (tx + 0.25, hi, d + 0.7), IRON_DARK)
+    lo, hi = across(w - 3.0, w - 1.0)
+    m.box((gx - 0.75, lo, d + 0.3), (gx + 0.75, hi, d + 0.9), WOOD_DARK)  # the cheeks, higher at the back
+    lo, hi = across(w - 2.6, w - 1.8)
+    m.box((gx - 0.75, lo, d + 0.9), (gx + 0.75, hi, d + 1.15), WOOD)
+    z = d + 1.45
+    m.spar((gx, side * (w - 3.4), z), (gx, side * (w - 3.0), z), 0.55, IRON)  # the knob
+    m.spar((gx, side * (w - 3.0), z), (gx, side * (w - 1.4), z), 1.1, IRON)  # the breech
+    m.spar((gx, side * (w - 1.4), z), (gx, side * (w + 0.5), z), 0.75, IRON)  # the chase
+    m.spar((gx, side * (w + 0.5), z), (gx, side * (w + 1.0), z), 1.1, IRON)  # the muzzle
+
+
 def build_sloop(band: tuple[int, int, int]) -> Model:
     """A one-masted sloop, 30 m long and 10 m wide, with fore-and-aft sails."""
     m = Model()
@@ -219,11 +243,7 @@ def build_sloop(band: tuple[int, int, int]) -> Model:
         for side in (1, -1):
             y_low, y_high = side * (w * 0.92 + 0.1), side * (w * 0.96 + 0.1)
             m.quad((gx - 0.8, y_low, h * 0.56), (gx + 0.8, y_low, h * 0.56), (gx + 0.8, y_high, h * 0.8), (gx - 0.8, y_high, h * 0.8), PORT_HOLE)
-            lo_y, hi_y = sorted((side * (w - 2.6), side * (w - 1.1)))
-            m.box((gx - 0.7, lo_y, d), (gx + 0.7, hi_y, d + 0.7), IRON_DARK)
-            m.min_detail = 2  # the barrels are too thin for the small pictures
-            m.spar((gx, side * (w - 2.2), d + 0.95), (gx, side * (w + 0.7), d + 0.95), 0.6, IRON)
-            m.min_detail = 1
+            deck_gun(m, gx, side, w, d)
 
     # On deck: a hatch with a grating, two barrels, an anchor at the bow.
     hatch = deck_height(7)
@@ -415,15 +435,11 @@ class Hull:
                 y_low, y_high = side * (w * 0.92 + 0.1), side * (w * 0.96 + 0.1)
                 m.quad((gx - 0.8, y_low, h * 0.5), (gx + 0.8, y_low, h * 0.5), (gx + 0.8, y_high, h * 0.74), (gx - 0.8, y_high, h * 0.74), PORT_HOLE)
                 if s.deck_guns:
-                    lo_y, hi_y = sorted((side * (w - 2.6), side * (w - 1.1)))
-                    m.box((gx - 0.7, lo_y, d), (gx + 0.7, hi_y, d + 0.7), IRON_DARK)
-                    m.min_detail = 2
-                    m.spar((gx, side * (w - 2.2), d + 0.95), (gx, side * (w + 0.7), d + 0.95), 0.6, IRON)
-                    m.min_detail = 1
+                    deck_gun(m, gx, side, w, d)
                 else:
-                    m.min_detail = 2
-                    m.spar((gx, side * (w * 0.9), h * 0.62), (gx, side * (w + 1.0), h * 0.62), 0.6, IRON)
-                    m.min_detail = 1
+                    # MP 18: the muzzle out of the port: the barrel and its swelling mouth
+                    m.spar((gx, side * (w * 0.9), h * 0.62), (gx, side * (w + 1.0), h * 0.62), 0.8, IRON)
+                    m.spar((gx, side * (w + 1.0), h * 0.62), (gx, side * (w + 1.5), h * 0.62), 1.2, IRON)
 
 
 def mast(m: Model, x: float, base: float, top: float, thickness: float, tops: list[float]) -> None:

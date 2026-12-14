@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VILLAGES } from '../sim/villages';
 import type { ChartVillage } from '../view/villageUi';
+import { showCannon } from './CannonArt';
 
 const RING = 0xffd27a;
 const DANGER = 0xe0503c;
@@ -16,7 +17,8 @@ export const NO_VILLAGES: readonly ChartVillage[] = [];
 export class VillageMarks {
   private readonly marks: { ring: Phaser.GameObjects.Graphics; flag: Phaser.GameObjects.Image }[] = [];
   private drawnScale = Number.NaN;
-  private readonly guns: { g: Phaser.GameObjects.Graphics; drawn: string }[] = []; // VIL-6
+  // VIL-6: per village the ground under its guns, the smoke over wrecks, and the gun pictures (MP 18).
+  private readonly guns: { g: Phaser.GameObjects.Graphics; smoke: Phaser.GameObjects.Graphics; cannons: Phaser.GameObjects.Image[]; drawn: string }[] = [];
 
   private readonly scene: Phaser.Scene;
 
@@ -24,7 +26,7 @@ export class VillageMarks {
     this.scene = scene;
   }
 
-  update(pxPerMetre: number, seconds: number, villages: readonly ChartVillage[], piers: readonly { x: number; y: number; rootX: number; rootY: number }[]): void {
+  update(pxPerMetre: number, seconds: number, villages: readonly ChartVillage[], piers: readonly { x: number; y: number; rootX: number; rootY: number }[], turnRad = 0): void {
     const s = pxPerMetre;
     while (this.marks.length < piers.length) {
       this.marks.push({ ring: this.scene.add.graphics().setDepth(0.9), flag: this.scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 1).setDepth(3.9).setVisible(false) });
@@ -41,7 +43,7 @@ export class VillageMarks {
       if (p) m.ring.setPosition(p.x * s, p.y * s).setRotation(turn).setVisible(villages !== NO_VILLAGES);
       m.flag.setVisible(false);
     });
-    this.updateGuns(s, villages);
+    this.updateGuns(s, villages, turnRad);
     villages.forEach((v) => {
       const m = this.marks[v.id - 1];
       if (!m) return;
@@ -53,41 +55,50 @@ export class VillageMarks {
     });
   }
 
-  /** VIL-6: the little guns on the shore and, when they fire at you, their reach as a dashed red arc. */
-  private updateGuns(s: number, villages: readonly ChartVillage[]): void {
-    while (this.guns.length < this.marks.length) this.guns.push({ g: this.scene.add.graphics().setDepth(1), drawn: '' });
+  /** VIL-6: the guns on the shore and, when they fire at you, their reach as a dashed red arc. */
+  private updateGuns(s: number, villages: readonly ChartVillage[], turnRad: number): void {
+    while (this.guns.length < this.marks.length) this.guns.push({ g: this.scene.add.graphics().setDepth(1), smoke: this.scene.add.graphics().setDepth(1.02), cannons: [], drawn: '' });
     const shown = new Set<number>();
     for (const v of villages) {
       const slot = this.guns[v.id - 1];
       if (!slot || !v.guns) continue;
       shown.add(v.id - 1);
+      const seaward = v.seawardRad ?? 0;
       const key = `${s}:${v.guns.map((g) => (g.down ? 'x' : 'o')).join('')}:${v.danger ? 1 : 0}`;
       if (slot.drawn !== key) {
         slot.drawn = key;
-        this.drawGuns(slot.g, s, v.guns, v.seawardRad ?? 0, !!v.danger);
+        this.drawGuns(slot.g, slot.smoke, s, v.guns, seaward, !!v.danger);
       }
+      v.guns.forEach((spot, k) => {
+        const image = slot.cannons[k] ?? (slot.cannons[k] = this.scene.add.image(0, 0, 'cannon_field_1x', 0).setDepth(1.01));
+        showCannon(image, spot.down ? 'wreck' : 'field', spot.x, spot.y, seaward, s, turnRad);
+      });
     }
-    this.guns.forEach((slot, i) => slot.g.setVisible(shown.has(i)));
+    this.guns.forEach((slot, i) => {
+      const on = shown.has(i);
+      slot.g.setVisible(on);
+      slot.smoke.setVisible(on);
+      for (const c of slot.cannons) c.setVisible(on);
+    });
   }
 
-  private drawGuns(g: Phaser.GameObjects.Graphics, s: number, spots: readonly { x: number; y: number; down: boolean }[], seaward: number, danger: boolean): void {
+  private drawGuns(g: Phaser.GameObjects.Graphics, smoke: Phaser.GameObjects.Graphics, s: number, spots: readonly { x: number; y: number; down: boolean }[], seaward: number, danger: boolean): void {
     g.clear();
+    smoke.clear();
     const ux = Math.cos(seaward);
     const uy = Math.sin(seaward);
     for (const spot of spots) {
       const x = spot.x * s;
       const y = spot.y * s;
-      if (spot.down) {
-        // VIL-7: a wreck: the barrel lies askew, one wheel is off, a little smoke stands over it.
-        g.fillStyle(0x3b2a18, 1).fillCircle(x + uy * 4 * s, y - ux * 4 * s, 2 * s);
-        g.lineStyle(Math.max(2, 3 * s), 0x1c1c22, 1).lineBetween(x - uy * 5 * s, y + ux * 5 * s, x + ux * 4 * s, y + uy * 4 * s);
-        g.fillStyle(0x55555c, 0.7).fillCircle(x, y - 4 * s, 4 * s).fillStyle(0x8a8a92, 0.55).fillCircle(x + 3 * s, y - 10 * s, 5 * s);
-        continue;
+      // Trodden earth under the gun, with a few fascines in front of the wheels.
+      g.fillStyle(0x6b5a3a, 0.85).fillCircle(x, y, 7 * s);
+      g.fillStyle(0x8c7850, 1).fillCircle(x - s, y - s, 5 * s);
+      for (let k = -2; k <= 2; k++) {
+        const a = seaward + k * 0.38;
+        g.fillStyle(k % 2 === 0 ? 0x4f361e : 0x5f7d3a, 1).fillCircle(x + Math.cos(a) * 8.5 * s, y + Math.sin(a) * 8.5 * s, 1.6 * s);
       }
-      // An earth bank in front, the wheels and a dark barrel pointing out to sea.
-      g.fillStyle(0x6b5a3a, 1).fillCircle(x + ux * 3 * s, y + uy * 3 * s, 5 * s);
-      g.fillStyle(0x3b2a18, 1).fillCircle(x - uy * 3 * s, y + ux * 3 * s, 2 * s).fillCircle(x + uy * 3 * s, y - ux * 3 * s, 2 * s);
-      g.lineStyle(Math.max(2, 3 * s), 0x1c1c22, 1).lineBetween(x - ux * 3 * s, y - uy * 3 * s, x + ux * 8 * s, y + uy * 8 * s);
+      // VIL-7: a little smoke stands over a wreck.
+      if (spot.down) smoke.fillStyle(0x55555c, 0.6).fillCircle(x - ux * 2 * s, y - uy * 2 * s - 6 * s, 3.5 * s).fillStyle(0x8a8a92, 0.5).fillCircle(x + 3 * s, y - 12 * s, 4.5 * s);
     }
     const mid = spots[0];
     if (!danger || !mid) return;

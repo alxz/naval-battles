@@ -230,20 +230,21 @@ function drawGear(scene: Phaser.Scene, key: string): void {
  * M4e-5c (your wish 6 Dec): the fire buttons show a gun seen from above, its muzzle toward where it fires: left (port),
  * right (starboard), up (the bow chaser, drawn smaller by its button) and down (the stern chasers). One picture (pointing
  * left) turned four ways. White and grey, so the button can tint it (yellow when loaded).
+ * MP 18: a ship's gun: the muzzle swell, the banded barrel, the knob behind the breech, the carriage and four trucks.
  */
 const CANNON_LEFT = [
   '................',
   '................',
   '................',
-  '..........WW.WW.',
-  '..........WWWWW.',
-  '.MM.......WGGGW.',
-  'MIIIIIIIIIIGGGWK',
-  'MIhhhhhhhhIGGGWK',
-  'MIIIIIIIIIIGGGWK',
-  '.MM.......WGGGW.',
-  '..........WWWWW.',
-  '..........WW.WW.',
+  '.......WW..WW...',
+  '.MM....WWGGWW...',
+  '.MMh...GGMGGG...',
+  '.MMIIIIIIMIIIIM.',
+  '.MMhhhhhhMhhhhMK',
+  '.MMIIIIIIMIIIIMK',
+  '.MMh...GGMGGGIM.',
+  '.MM....WWGGWW...',
+  '.......WW..WW...',
   '................',
   '................',
   '................',
@@ -351,9 +352,16 @@ function drawGun(scene: Phaser.Scene, key: string, barrelDeg: number): void {
   for (let t = 0; t <= length; t += 0.5) {
     const x = Math.round(bx + Math.cos(a) * t);
     const y = Math.round(by + Math.sin(a) * t);
+    // MP 18: a thick breech, a thinner chase and the swelling muzzle.
     g.fillStyle(t > length - 1.5 ? IRON_LIGHT : IRON, 1);
-    g.fillRect(x, y - 1, 1, 2);
+    if (t < 3 || t > length - 1.5) g.fillRect(x, y - 1, 1, 3);
+    else g.fillRect(x, y - 1, 1, 2);
+    if (t === 3) g.fillStyle(IRON_LIGHT, 1).fillRect(x, y - 1, 1, 2); // a ring
   }
+  // The knob behind the breech.
+  const kx = Math.round(bx - Math.cos(a) * 2);
+  const ky = Math.round(by - Math.sin(a) * 2);
+  g.fillStyle(DARK, 1).fillRect(kx - 1, ky - 1, 2, 2);
 
   // Carriage and two wheels.
   g.fillStyle(DARK, 1);
