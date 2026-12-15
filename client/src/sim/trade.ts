@@ -11,6 +11,7 @@ import { isHuman } from './captains';
 import { rollCargo } from './condition';
 import { BOTS, SHIP_CLASSES } from './data';
 import { ECONOMY, portServes, purseAt, GUILD } from './economy';
+import { RELATIONS, relationOf } from './relations';
 import { retellFlag } from './nation';
 import { inCaravan } from './convoy';
 import { goldOf } from './boarding';
@@ -93,7 +94,7 @@ function consign(world: World, ship: ShipState, bot: BotState, params: ShipParam
     run ??
     (home && home !== here && usable.includes(home)
       ? home
-      : pick(world, buyers.length > 0 ? buyers : usable, (port) => (p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000)));
+      : pick(world, buyers.length > 0 ? buyers : usable, (port) => ((p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000)) / RELATIONS.dues[relationOf(ship, port)])); // E1-4: the cheaper dues draw her
   if (!to) return false;
   ship.consign = { from, to: PORTS.indexOf(to), good, ...(dutch ? { guild: true } : {}) };
   delete ship.tollPaid; // VIL-8: a new voyage pays the posts again

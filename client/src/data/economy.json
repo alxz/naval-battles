@@ -8,7 +8,8 @@
   "produces": {
     "Havana": ["sugar", "coffee"],
     "Santo Domingo": ["sugar", "coffee"],
-    "San Juan": ["sugar", "coffee"]
+    "San Juan": ["sugar", "coffee"],
+    "English Harbour": ["sugar"]
   },
   "otherGoods": ["guns", "powder", "tobacco"],
   "farBonusPerKm": 0.1,

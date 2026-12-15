@@ -10,7 +10,8 @@
 // only through commands, like the player. Its shots get the same random errors as the player's.
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
-import { canPayPort } from './economy';
+import { canPayPort, ECONOMY } from './economy';
+import { feeFor } from './relations';
 import { inPlunderWindow } from './captains';
 import { friendOnLine, firesThrough } from './fireLine';
 import { inTruce } from './truce';
@@ -1731,7 +1732,7 @@ function sailToPort(
 
 /** E1-1: would this port repair her: she has the fee (or her free time there runs). */
 function paysAt(world: World, ship: ShipState, port: Port): boolean {
-  return canPayPort(world, ship, PORTS.findIndex((x) => x.name === port.name));
+  return canPayPort(world, ship, PORTS.findIndex((x) => x.name === port.name), ECONOMY, feeFor(ship, port, ECONOMY.entryFee));
 }
 
 /**

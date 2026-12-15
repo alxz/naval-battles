@@ -22,11 +22,12 @@ describe('the Caribbean map data', () => {
   const land = mapLand();
   const b = mapJson.bounds;
 
-  it('has the 9 ports (D83 + Havana + the two pirate havens) with their owners', () => {
+  it('has the 10 ports (D83 + Havana + the two pirate havens + English Harbour) with their owners', () => {
     const ports = portsOf(land);
-    expect(ports.map((p) => p.name).sort()).toEqual(['Cutlass Cove', 'Havana', 'Leogane', 'Pirate Haven', 'Port Royal', 'San Juan', 'Santiago', 'Santo Domingo', 'Tortuga']);
+    expect(ports.map((p) => p.name).sort()).toEqual(['Cutlass Cove', 'English Harbour', 'Havana', 'Leogane', 'Pirate Haven', 'Port Royal', 'San Juan', 'Santiago', 'Santo Domingo', 'Tortuga']);
     const owner = (n: string): string | undefined => ports.find((p) => p.name === n)?.owner;
     expect(owner('Port Royal')).toBe('england');
+    expect(owner('English Harbour')).toBe('england'); // E1-4: England has two ports
     expect(owner('Tortuga')).toBe('france');
     expect(owner('Santiago')).toBe('spain');
     expect(owner('Havana')).toBe('spain');

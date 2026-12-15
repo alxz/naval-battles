@@ -1,0 +1,6 @@
+{
+  "war": [["england", "spain"], ["england", "france"], ["spain", "france"]],
+  "dues": { "own": 0.5, "friend": 1, "neutral": 1.5, "enemy": 3 },
+  "refuse": { "enemy": ["ammo", "crew"] },
+  "classFee": { "sloop": 1, "brigantine": 1.5, "caravel": 1.5, "fluyt": 2, "frigate": 3 }
+}

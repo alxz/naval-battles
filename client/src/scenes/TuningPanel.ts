@@ -44,6 +44,7 @@ export interface TuningValues {
   screenShake: boolean; // shake the view when your ship is hit or fires
   arenaSpeed: number; // the auto-bot arena runs this many times faster than real time
   arenaBots: number; // bots in the next arena (4-10, at least 30% traders; M3 step 7f)
+  economyWindow: boolean; // E1-4: a button in the gears: shows the economy window for 30 s (key P)
   portStats: boolean; // MP 19: the port counters always under the port names (off: U shows them for 30 s)
   botEyes: boolean; // M4b step 4: the arena screen shows only what the watched bot sees (B, the EYES button)
 }
@@ -87,6 +88,8 @@ export interface TuningCallbacks {
   onLeaveArena: () => void;
   onArenaSpeed: (x: number) => void;
   onDownloadLog: () => void;
+  /** E1-4: ask the LAN host that served this page to start again (a new world, the lobby; `npm run serve` brings it back). */
+  onRestartServer: () => void;
 }
 
 /**
@@ -167,11 +170,13 @@ export class TuningPanel {
     const arena = this.gui.addFolder('Auto-bot (test)');
     arena.add(v, 'arenaBots', 4, 30, 1).name('bots (next arena)');
     arena.add(v, 'botEyes').name("bot's eyes (B)").listen();
+    view.add(v, 'economyWindow').name('economy window, 30 s (P)').listen();
     view.add(v, 'portStats').name('port counters always (U)').listen().onChange((on: boolean) => setPortInfoAlways(on));
     arena.add({ start: () => callbacks.onArena() }, 'start').name('start auto-bot');
     arena.add({ leave: () => callbacks.onLeaveArena() }, 'leave').name('leave auto-bot');
     this.arenaSpeedController = arena.add(v, 'arenaSpeed', [1, 2, 4, 8]).name('time speed').onChange((x: number) => callbacks.onArenaSpeed(Number(x)));
     arena.add({ log: () => callbacks.onDownloadLog() }, 'log').name('download log');
+    arena.add({ restart: () => callbacks.onRestartServer() }, 'restart').name('restart server (LAN host)');
     arena.close();
     // Solo test aids (M4b step 5b-2): off by default, the battle log marks it.
     const solo = this.gui.addFolder('Solo (test)');

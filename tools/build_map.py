@@ -70,11 +70,19 @@ def box_blur(a: np.ndarray, r: int) -> np.ndarray:
     return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]) / (n * n)
 
 
-def noise(rng: np.random.Generator, shape: tuple[int, int], cell: float) -> np.ndarray:
-    """Smooth value noise in -1..1, one random value every `cell` grid cells."""
+def noise(rng: np.random.Generator, shape: tuple[int, int], cell: float, ref_cols: int = 0, extra: np.random.Generator | None = None) -> np.ndarray:
+    """Smooth value noise in -1..1, one random value every `cell` grid cells.
+
+    `ref_cols` (E1-4): the number of grid columns the map had before it grew to the east. The first columns are drawn exactly as
+    before (so no coast of the old map changes when the open area grows); the new columns come from the separate stream `extra`.
+    """
     gh = int(shape[0] / cell) + 3
     gw = int(shape[1] / cell) + 3
-    grid = rng.uniform(-1, 1, (gh, gw))
+    if ref_cols and ref_cols < shape[1] and extra is not None:
+        gw_ref = int(ref_cols / cell) + 3
+        grid = np.concatenate([rng.uniform(-1, 1, (gh, gw_ref)), extra.uniform(-1, 1, (gh, gw - gw_ref))], axis=1)
+    else:
+        grid = rng.uniform(-1, 1, (gh, gw))
     ys, xs = np.mgrid[0 : shape[0], 0 : shape[1]].astype(float)
     return bilinear(grid, xs / cell + 1, ys / cell + 1)
 
@@ -1027,14 +1035,17 @@ def main() -> None:
     coast = cfg["coast"]
     cape = coast["capeM"] / mpp  # mock-up pixels
     bay = coast["bayM"] / mpp
-    dx = noise(rng, shape, 500 / cell) * cape + noise(rng, shape, 180 / cell) * bay
-    dy = noise(rng, shape, 500 / cell) * cape + noise(rng, shape, 180 / cell) * bay
+    ref_cols = int(cfg.get("noiseRefCols", 0))  # E1-4: the width (cells) the noise was first made for
+    extra = np.random.default_rng([cfg["seed"], 4242])
+    noise_ = lambda c: noise(rng, shape, c / cell, ref_cols, extra)  # noqa: E731
+    dx = noise_(500) * cape + noise_(180) * bay
+    dy = noise_(500) * cape + noise_(180) * bay
     rr, cc = np.mgrid[0:rows, 0:cols].astype(float)
     px = ox + (wx0 + (cc + 0.5) * cell) / mpp - 0.5
     py = oy + (wy0 + (rr + 0.5) * cell) / mpp - 0.5
     value = bilinear(field, px + dx, py + dy)
     rag = coast["raggedShare"]
-    ragged = noise(rng, shape, 40 / cell) * rag + noise(rng, shape, 15 / cell) * rag * 0.5
+    ragged = noise_(40) * rag + noise_(15) * rag * 0.5
     land = value > 0.5 + ragged
     land = grow(~grow(~land))  # open by one cell: drops specks of land the noise made
 

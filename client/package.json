@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "headless-arena": "vite build --config vite.headless.config.ts && node .headless/arena.js",
-    "host": "vite build --config vite.host.config.ts && node .host/lanHost.js"
+    "host": "vite build --config vite.host.config.ts && node .host/lanHost.js",
+    "serve": "node serve.mjs"
   },
   "devDependencies": {
     "typescript": "~7.0.2",

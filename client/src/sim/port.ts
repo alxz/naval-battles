@@ -11,6 +11,7 @@ import { refillAmmo } from './ammo';
 import { crewOf, sailsOf } from './condition';
 import { DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
 import { ECONOMY, portServes } from './economy';
+import { serves } from './relations';
 import { nearestOpenWater } from './spawn';
 import type { DamageParams, Island, ShipParams, ShipState, World } from './types';
 import type { Point } from './path';
@@ -253,11 +254,13 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
       work = true;
     }
     const crew = crewOf(ship);
-    if (crew < params.crew) {
+    const port = ports[at]!;
+    // E1-4: a port of a nation at war with hers (and a nation's port for a pirate) mends her but sells no powder and signs on no hands.
+    if (crew < params.crew && serves(ship, port, 'crew')) {
       ship.crew = Math.min(params.crew, crew + d.port.crewPerSecond * dt);
       work = true;
     }
-    refillAmmo(ship);
+    if (serves(ship, port, 'ammo')) refillAmmo(ship);
     if (work) ship.repairing = true;
   }
 }

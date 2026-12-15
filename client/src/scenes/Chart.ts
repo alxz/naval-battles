@@ -340,7 +340,10 @@ export class Chart {
       const w = label.width;
       const h = label.height;
       placed.push({ x: x - 6, y: y - 12, w: 12, h: 18 }); // the dot and its flag
-      const box = placeLabel(placed, w, h, [{ x: x + 7, y: y - h / 2 }, { x: x - 7 - w, y: y - h / 2 }, { x: x - w / 2, y: y + 6 }, { x: x - w / 2, y: y - 12 - h }], true);
+      // E1-4: a name that would run off the paper (English Harbour at the east edge) goes to the other side of the dot
+      const places = [{ x: x + 7, y: y - h / 2 }, { x: x - 7 - w, y: y - h / 2 }, { x: x - w / 2, y: y + 6 }, { x: x - w / 2, y: y - 12 - h }];
+      const onPaper = places.filter((c) => c.x >= clip.x && c.x + w <= clip.x + clip.w);
+      const box = placeLabel(placed, w, h, [...onPaper, ...places.filter((c) => !onPaper.includes(c))], true);
       if (box) label.setPosition(Math.round(box.x), Math.round(box.y + h / 2));
     });
     const islandNames: { name: Phaser.GameObjects.Text; cx: number; top: number; bottom: number }[] = [];
@@ -500,7 +503,7 @@ export class Chart {
     this.title.setPosition(paper.x + 8, paper.y + 7).setVisible(true);
     const from = headingRadToBearingDeg(wind.fromRad);
     this.windText.setText(`wind from ${compassPoint(from)}`).setVisible(true);
-    this.windText.setPosition(paper.x + paper.w - 8 - this.windText.width - (this.touch ? CLOSE_BOX + 6 : 0), paper.y + 7);
+    this.windText.setPosition(paper.x + paper.w - 8 - this.windText.width - (this.touch ? CLOSE_BOX + 6 : 26), paper.y + 7); // E1-4: the cross is on a computer too
     const barX = paper.x + 8;
     const barY = paper.y + paper.h - 9;
     const km = 1000 * fit.scale;
@@ -523,8 +526,9 @@ export class Chart {
     this.foot.setVisible(true);
     this.foot.setPosition(paper.x + paper.w - 8 - this.foot.width, paper.y + paper.h - (this.touch ? 11 : 14));
     this.title.setText(this.routeMode ? 'CHART - ROUTE' : 'CHART');
-    this.closeButton.setVisible(this.touch);
-    if (this.touch) this.closeButton.setPosition(Math.round(paper.x + paper.w - this.closeButton.width - 4), paper.y + 3);
+    // E1-4 (your wish 15 Dec): the cross is on a computer too (it was for touch only).
+    this.closeButton.setVisible(true);
+    this.closeButton.setPosition(Math.round(paper.x + paper.w - this.closeButton.width - 4), paper.y + 3);
     if (routeAllowed && !this.touch) {
       if (this.routeButton.text !== (this.routeMode ? 'DONE' : 'ROUTE')) this.routeButton.setText(this.routeMode ? 'DONE' : 'ROUTE');
       const bx = Math.round(paper.x + paper.w / 2 - 40);

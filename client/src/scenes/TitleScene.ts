@@ -125,7 +125,7 @@ export class TitleScene extends Phaser.Scene {
     for (let i = 0; i < 4; i++) this.titleTexts.push(text('huge', i < 2 ? '#2a1008' : GOLD, i < 2 ? 11 : 12).setOrigin(0.5, 0));
     this.subtitle = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.plateText = text('main', '#ffffff');
-    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'BACK', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
+    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'LAN', 'BACK', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
     this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText('TAP TO SET SAIL');
     this.footer = text('main', '#cfe6f7').setOrigin(0.5, 0).setText(`A GAME BY ${ABOUT.author.toUpperCase()}`);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
@@ -268,6 +268,7 @@ export class TitleScene extends Phaser.Scene {
     show('TO BATTLE!', l.buttons.battle, this.state === 'menu', true);
     show('HOW', l.buttons.how, this.state === 'menu');
     show('ARENA', l.buttons.arena, this.state === 'menu');
+    show('LAN', l.buttons.lan, this.state === 'menu');
     const how = howLayout(this.width, this.height);
     if (this.state === 'how') {
       g.fillStyle(0x08162a, 0.85).fillRect(how.panel.x, how.panel.y, how.panel.w, how.panel.h);
@@ -309,6 +310,7 @@ export class TitleScene extends Phaser.Scene {
       if (inside(l.buttons.battle, x, y)) this.setState('side');
       else if (inside(l.buttons.how, x, y)) this.setState('how');
       else if (inside(l.buttons.arena, x, y)) this.openArena();
+      else if (inside(l.buttons.lan, x, y)) this.openLan();
     } else if (this.state === 'side') {
       const sl = sideLayout(this.width, this.height, sidesJson.sides);
       const row = sl.rows.find((r) => inside(r.button, x, y));
@@ -340,7 +342,7 @@ export class TitleScene extends Phaser.Scene {
       else if (k === 'a') {
         e.preventDefault(); // the letter must not land in the code field that opens
         this.openArena();
-      }
+      } else if (k === 'l') this.openLan();
     } else if (this.state === 'side') {
       const hit = sidesJson.sides.find((x, i) => k === String(i + 1) || k === x.label[0]!.toLowerCase());
       if (hit) this.startGame(false, hit.side as PlayerSide);
@@ -359,6 +361,22 @@ export class TitleScene extends Phaser.Scene {
     this.state = s;
     this.layoutTexts();
     this.redraw();
+  }
+
+  /**
+   * E1-4 (your wish 15 Dec): LAN joins the host that served this page (`npm run serve`): it answers /status, then the page
+   * opens again as a LAN captain (?join). From the dev server there is no host: a note under the buttons says what to do.
+   */
+  private openLan(): void {
+    fetch('/status', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('no host'))))
+      .then(() => {
+        window.location.search = '?join';
+      })
+      .catch(() => {
+        this.footer.setText('NO LAN HOST HERE: RUN npm run serve');
+        this.time.delayedCall(5000, () => this.footer.setText(`A GAME BY ${ABOUT.author.toUpperCase()}`));
+      });
   }
 
   private openArena(): void {

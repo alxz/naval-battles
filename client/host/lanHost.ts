@@ -4,6 +4,7 @@
 // src/sim rules as the game and the headless arena) and talks to the browsers over WebSocket on the same port. Only the host
 // changes the world; the browsers send orders for their own ship and draw the snapshots they get.
 //
+//   npm run serve   builds the game and the host and keeps the host running: it starts again after the gears item "restart server" (exit code 42)
 //   npm run host                                              port 4200, a random seed, the Spanish navy (the lobby leader may change the side)
 //   npm run host -- --port 4200 --seed 5150 --side pirate (or --nation france|england|spain) --bots 10 --speed 1.5 --snap 2 --dir host-logs [--keep-days 5] [--deflate]
 //
@@ -127,6 +128,9 @@ function tidyLogs(): void {
   if (gone.length > 0) log(`old logs removed (older than ${opt.keepDays} days): ${gone.join(', ')}`);
 }
 
+/** E1-4: the exit code that tells serve.mjs to start the host again. */
+const RESTART_CODE = 42;
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/log') {
@@ -169,6 +173,14 @@ const server = createServer((req, res) => {
   if (url.pathname === '/status') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); // CORS: a page served by the dev server (?join=address:port) may ask too
     res.end(JSON.stringify({ phase: begun ? 'running' : 'lobby', lobby: lobby.names(), seed, tick: core.world.tick, players: core.players(), ships: core.world.ships.length, stats: core.stats, wireKB: Math.round(wireBytes() / 1024) }));
+    return;
+  }
+  if (url.pathname === '/restart' && req.method === 'POST') {
+    // E1-4: the gears item "restart server": end with the code 42, `npm run serve` starts the host again (a new world, the lobby)
+    log('restart asked: the host ends with the code 42');
+    res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+    res.end('restarting\n');
+    setTimeout(() => process.exit(RESTART_CODE), 400);
     return;
   }
   if (url.pathname === '/new' && req.method === 'POST') {

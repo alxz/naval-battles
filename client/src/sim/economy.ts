@@ -10,6 +10,7 @@ import economyJson from '../data/economy.json';
 import { goldOf } from './boarding';
 import { DAMAGE } from './data';
 import { isOffenderOf, safePortIndex } from './law';
+import { feeFor } from './relations';
 import type { Port } from './port';
 import type { Economy, EconomyParams, PortCall, ShipState, PortMoney, World } from './types';
 
@@ -80,14 +81,15 @@ export function stepEconomy(world: World, ports: readonly Port[], p: EconomyPara
       continue;
     }
     const gold = goldOf(world, ship);
-    if (gold >= p.entryFee) {
-      ship.gold = gold - p.entryFee;
-      money.treasury += p.entryFee;
-      money.fees += p.entryFee;
+    const fee = feeFor(ship, ports[at]!, p.entryFee); // E1-4: by her class and by how the port sees her flag
+    if (gold >= fee) {
+      ship.gold = gold - fee;
+      money.treasury += fee;
+      money.fees += fee;
       money.paid++;
       call.served = true;
       call.until[at] = world.tick + free;
-      world.events.push({ type: 'portFee', shipId: ship.id, port: at, gold: p.entryFee });
+      world.events.push({ type: 'portFee', shipId: ship.id, port: at, gold: fee });
     } else if (!call.noted) {
       // (she is asked again every step: gold that comes to her in port pays the fee at once)
       call.noted = true;
@@ -104,8 +106,8 @@ export function portServes(world: World, shipId: number, port: number): boolean 
 }
 
 /** Would port `port` serve this ship if she went there: she has the fee, or her free time there still runs. */
-export function canPayPort(world: World, ship: ShipState, port: number, p: EconomyParams = ECONOMY): boolean {
+export function canPayPort(world: World, ship: ShipState, port: number, p: EconomyParams = ECONOMY, fee: number = p.entryFee): boolean {
   const call = world.economy?.calls[ship.id];
   if (call && ((call.port === port && call.served) || (call.until[port] ?? 0) > world.tick)) return true;
-  return ship.gold === undefined || ship.gold >= p.entryFee; // (gold not rolled yet: every class brings more than the fee)
+  return ship.gold === undefined || ship.gold >= fee; // (gold not rolled yet: every class brings more than the fee)
 }

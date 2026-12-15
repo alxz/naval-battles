@@ -49,6 +49,7 @@
   "weakHullShare": 0.35,
   "stuckCheckSeconds": 20,
   "stuckMoveM": 15,
+  "towFreeSeconds": 90,
   "unstickSeconds": 8,
   "finishHitChance": [
     [

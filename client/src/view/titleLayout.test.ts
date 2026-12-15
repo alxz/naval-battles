@@ -28,13 +28,14 @@ describe('M4e-1 the splash layout fits every screen', () => {
     it(`${w} x ${h}: plate, buttons and footer inside the screen, buttons clear of the plate and of each other`, () => {
       const l = titleLayout(w, h, ABOUT.title, ABOUT.tagline, ABOUT.goal, true);
       expect(within(l.plate, w, h)).toBe(true);
-      for (const k of ['battle', 'how', 'arena'] as const) {
+      for (const k of ['battle', 'how', 'arena', 'lan'] as const) {
         expect(within(l.buttons[k], w, h)).toBe(true);
         expect(overlap(l.buttons[k], l.plate)).toBe(false);
       }
       expect(overlap(l.buttons.battle, l.buttons.how)).toBe(false);
       expect(overlap(l.buttons.how, l.buttons.arena)).toBe(false);
-      expect(l.footerY).toBeGreaterThan(l.buttons.arena.y + l.buttons.arena.h - 1);
+      expect(overlap(l.buttons.arena, l.buttons.lan)).toBe(false);
+      expect(l.footerY).toBeGreaterThan(l.buttons.lan.y + l.buttons.lan.h - 1);
     });
   }
   it('the title is one big line on a wide screen and two lines on a narrow one', () => {
@@ -47,6 +48,7 @@ describe('M4e-1 the splash layout fits every screen', () => {
   it('without the arena there are two buttons and the third is off screen', () => {
     const l = titleLayout(640, 400, ABOUT.title, ABOUT.tagline, ABOUT.goal, false);
     expect(l.buttons.arena.w).toBe(0);
+    expect(l.buttons.lan.w).toBe(0);
     expect(l.buttons.battle.w).toBe(buttonWidth('TO BATTLE!'));
   });
   it('a tap inside a button is found by inside()', () => {

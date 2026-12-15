@@ -8,7 +8,7 @@ export interface Rect {
   h: number;
 }
 
-export type TitleButton = 'battle' | 'how' | 'arena';
+export type TitleButton = 'battle' | 'how' | 'arena' | 'lan';
 
 export interface TitleLayout {
   titleLines: string[];
@@ -72,9 +72,9 @@ export function titleLayout(width: number, height: number, title: string, taglin
   const plateH = plateLines.length * 11 + 14; // M4e-5: the real line pitch is 11 px (8 px letters + 2 spacing + 1), not 10
   const plateY = subtitleY + 18;
   const plate: Rect = { x: Math.round((width - plateW) / 2), y: plateY, w: plateW, h: plateH };
-  // Buttons: TO BATTLE! HOW ARENA in a row when they fit, in a column when not.
+  // Buttons: TO BATTLE! HOW ARENA LAN in a row when they fit, in a column when not.
   const labels: [TitleButton, string][] = [['battle', 'TO BATTLE!'], ['how', 'HOW']];
-  if (withArena) labels.push(['arena', 'ARENA']);
+  if (withArena) labels.push(['arena', 'ARENA'], ['lan', 'LAN']); // E1-4: LAN joins the host this page came from
   const widths = labels.map(([, l]) => buttonWidth(l));
   const rowW = widths.reduce((a, b) => a + b, 0) + GAP * (labels.length - 1);
   const buttons = {} as Record<TitleButton, Rect>;
@@ -91,7 +91,10 @@ export function titleLayout(width: number, height: number, title: string, taglin
       buttons[k] = { x: Math.round((width - widths[i]!) / 2), y: rowY + i * (BUTTON_H + GAP), w: widths[i]!, h: BUTTON_H };
     });
   }
-  if (!withArena) buttons.arena = { x: -100, y: -100, w: 0, h: 0 };
+  if (!withArena) {
+    buttons.arena = { x: -100, y: -100, w: 0, h: 0 };
+    buttons.lan = { x: -100, y: -100, w: 0, h: 0 };
+  }
   return { titleLines, titleSize, titleY, subtitleY, plate, plateLines, buttons, tapY: rowY + 8, footerY, horizonY: Math.max(Math.round(height * 0.62), rowY + BUTTON_H + 34) };
 }
 

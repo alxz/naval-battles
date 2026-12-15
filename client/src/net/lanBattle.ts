@@ -70,7 +70,7 @@ export function createLanWorld(opts: LanOptions): { world: World; navyNation: Na
       applyCommand(world, { type: 'placeShip', shipId: bot.id, x: spot.x, y: spot.y, headingRad: Math.atan2(me.y - spot.y, me.x - spot.x), shipClass });
     }
   }
-  settleTraderPirates(world, seed); // MP 19: pirate traders are rare and hidden
+  settleTraderPirates(world, seed, undefined, undefined, [1]); // MP 19: pirate traders are rare and hidden (E1-4: the bots are not written down yet, so say who is human)
   applySide(world.ships, [1], opts.side, navyNation, seed); // the teams by the settled flags
   return { world, navyNation };
 }

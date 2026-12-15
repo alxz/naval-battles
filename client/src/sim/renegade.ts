@@ -75,9 +75,10 @@ export function rebirthFlag(ship: ShipState, seed: number, p: RenegadeParams = R
  * (traderPirateShare of those the lot made pirates) and is met under a false flag. E1-3 (your decision 14 Dec): the honest
  * merchants are Dutch, but for a few under other flags; the Dutch keep no warships.
  */
-export function settleTraderPirates(world: World, seed: number, p: RenegadeParams = RENEGADE, otherShare: number = economyJson.merchantOtherFlagShare): void {
+export function settleTraderPirates(world: World, seed: number, p: RenegadeParams = RENEGADE, otherShare: number = economyJson.merchantOtherFlagShare, humans?: readonly number[]): void {
   for (const ship of world.ships) {
-    if (!world.bots.some((b) => b.shipId === ship.id)) continue;
+    // (a LAN host makes its world before the bots are written down: there `humans` names the ships that are not bots)
+    if (humans ? humans.includes(ship.id) : !world.bots.some((b) => b.shipId === ship.id)) continue;
     const before = ship.nation;
     if (!SHIP_CLASSES[ship.shipClass]?.trader) {
       if (ship.nation === 'netherlands') ship.nation = warshipNationFor(seed, ship.id);

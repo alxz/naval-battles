@@ -93,13 +93,13 @@ describe('the nearest port is the nearest by sea', () => {
   const land = mapLand();
   const ports = portsOf(land);
 
-  it('does not choose a port that is near only over the hills', () => {
+  it('the bay of the arena log 14 Dec is no dead end any more: the canal from Leogane (E1-4) leads there by sea', () => {
     const { world, foe } = setup();
     Object.assign(foe, { x: 938, y: 1038, shipClass: 'sloop' }); // the Hispaniola bay of the arena log 14 Dec
     const bot = newBot(foe.id, -1, world);
     expect(nearestPort(foe.x, foe.y, ports)!.port.name).toBe('Leogane');
     const by = nearestPortBySea(world, bot, foe, SHIP_CLASSES['sloop']!, land, ports)!;
-    expect(by.port.name).not.toBe('Leogane');
+    expect(by.port.name).toBe('Leogane'); // before the canal the way was round Hispaniola and the bot chose another port
     expect(bot.portPick?.name).toBe(by.port.name);
   });
 

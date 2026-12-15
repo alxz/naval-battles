@@ -186,6 +186,7 @@ export type SimEvent =
   | { type: 'peace'; totalWins: number }
   // Bots (M3 step 4c / 5): for the arena log.
   | { type: 'botUnstick'; shipId: number; x: number; y: number; headingRad: number }
+  | { type: 'towedFree'; shipId: number; x: number; y: number; toX: number; toY: number; seconds: number } // E1-4
   | { type: 'finishDecision'; shipId: number; enemyId: number; go: boolean; canFinish: boolean; expected: number; enemyHull: number }
   | { type: 'berthWait'; shipId: number; port: string; occupied: number; berths: number }
   | { type: 'siegeEnded'; shipId: number; enemyId: number } // 3s: a hunter gave up waiting outside a port
@@ -228,6 +229,7 @@ export interface ShipState {
   rudder: number; // -1 (turn left) .. +1 (turn right)
   sailLevel: number; // 0 .. 1
   aground: boolean; // true after the last step hit land
+  groundedSteps?: number; // E1-4: steps in a row aground (a bot's: sim/towFree.ts)
   elevationDeg: number; // gun elevation, 0 .. maxElevationDeg
   reloadPort: number; // seconds until the port battery is ready (0 = ready)
   reloadStarboard: number;
@@ -908,6 +910,7 @@ export interface BotParams {
   weakHullShare: number; // an enemy with less hull than this is pressed hard (straight at it beyond the preferred range)
   stuckCheckSeconds: number; // every this long it checks that it moved...
   stuckMoveM: number; // ...at least this far while it wanted to move; if not, it works free:
+  towFreeSeconds: number; // E1-4: a bot aground this long without a break is towed to open water by the harbour boats (a last resort)
   unstickSeconds: number; // on the best open, fast heading for this long
   // M3 step 5: a finishing attack in a port's safe water
   finishHitChance: number[][]; // [metres, share of balls that hit the hull] (from tools/hit_table.py)

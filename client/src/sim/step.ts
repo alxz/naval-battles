@@ -1,4 +1,5 @@
 import { stepPayouts } from './payouts';
+import { stepTowFree } from './towFree';
 import { stepEconomy } from './economy';
 import { stepTrade } from './trade';
 import { stepRenegades } from './renegade';
@@ -214,6 +215,7 @@ export function stepWorld(
   stepReborn(world); // UI 4: counts deeds, ends the immunity of a re-born prize
   notePrizeHits(world); // M4-7: shelling your own prize cuts its price
   stepPayouts(world); // E1-3: insurance and prize money for this step's losses
+  stepTowFree(world); // E1-4: a bot aground for 90 s in a row is towed to open water
   if (world.fog) stepFog(world.fog, world.wind, dt); // M4b step 5a: fog banks drift down the wind
   stepRenegades(world); // M4b 5b-2: counts sinkings and rams; a bot may turn pirate or renegade (every 60 s)
   noteGunfire(world); // M4b step 5a: a shot gives the shooter away

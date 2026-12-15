@@ -10,6 +10,9 @@ import { Spyglass } from './Spyglass';
 import { PortMarks } from './PortMarks';
 import { Lighthouses } from './Lighthouses';
 import { PortTowns } from './PortTowns';
+import { EconomyWindow } from './EconomyWindow';
+import { restartServer } from '../net/restartServer';
+import { economyReport } from '../view/economyReport';
 import { ShipBars } from './ShipBars';
 import type { ShipLabel } from './ShipBars';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
@@ -151,7 +154,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -248,6 +251,7 @@ export class SeaScene extends Phaser.Scene {
   private portTowns!: PortTowns;
   private lighthouses!: Lighthouses;
   private portNotesOn = false; // 3t: are the counters shown under the port names
+  private economyWindow!: EconomyWindow; // E1-4: P or the gears item
   private portInfoUntil = 0; // MP 19: U (or a tap on a port's name) shows them until this time (ms)
   private shipBars!: ShipBars;
   private fog!: Fog;
@@ -426,6 +430,7 @@ export class SeaScene extends Phaser.Scene {
     this.portMarks = new PortMarks(this);
     this.villageMarks = new VillageMarks(this);
     this.shipBars = new ShipBars(this);
+    this.economyWindow = new EconomyWindow(this);
     this.portTowns = new PortTowns(this, () => { if (this.touch !== null) this.showPortInfo(); }); // after ShipBars: it uses the flag pictures made there
     this.lighthouses = new Lighthouses(this);
     this.fog = new Fog(this);
@@ -442,7 +447,7 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,P,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -699,6 +704,7 @@ export class SeaScene extends Phaser.Scene {
         arenaBots: ARENA.bots,
         botEyes: false,
         portStats: portInfoAlways(),
+        economyWindow: false,
       },
       {
         onLogicalHeight: (h) => this.screenFit.setTargetHeight(h),
@@ -720,6 +726,7 @@ export class SeaScene extends Phaser.Scene {
         onLeaveArena: () => this.leaveArena(),
         onArenaSpeed: (x) => (this.timeScale = x),
         onDownloadLog: () => this.downloadLog(),
+        onRestartServer: () => restartServer(),
         onPlaceUpwind: (d) => this.placeTargetUpwind(d || START_BOT_DISTANCE),
         onResetHits: () => {
           this.ballsFired = 0;
@@ -918,6 +925,14 @@ export class SeaScene extends Phaser.Scene {
     this.islands.update(s, cam, turned);
     this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom, this.turn);
     this.lighthouses.update(s, this.sim.world.tick / 30);
+    if (v.economyWindow) {
+      v.economyWindow = false; // E1-4: the gears item is a button: it shows the window for 30 s
+      this.economyWindow.show(this.time.now);
+    }
+    this.economyWindow.update(this.time.now, this.sim.world.tick, () => {
+      const t = Math.floor(this.sim.world.tick / 30);
+      return economyReport(this.sim.world, PORTS, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
+    });
     const portNotes = portInfoShown(v.portStats, this.portInfoUntil, this.time.now);
     if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== portNotes) {
       this.portNotesOn = portNotes;
@@ -1453,6 +1468,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.G)) this.boardPlayer(); // M4-4: grapple and board
     if (Phaser.Input.Keyboard.JustDown(this.keys.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds; // M4-6: ship speeds on / off
     if (Phaser.Input.Keyboard.JustDown(this.keys.U)) this.showPortInfo(); // MP 19: the port counters, 30 s
+    if (Phaser.Input.Keyboard.JustDown(this.keys.P)) this.economyWindow.toggle(this.time.now); // E1-4: the economy window, 30 s
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
     if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.callHelp(); // 13c: call the friends you see
