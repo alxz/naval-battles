@@ -104,6 +104,7 @@ export interface HowLayout {
   textY: number;
   maxChars: number;
   back: Rect;
+  next: Rect;
   toggle: Rect;
 }
 
@@ -114,7 +115,8 @@ export function howLayout(width: number, height: number): HowLayout {
   const panel: Rect = { x: Math.round((width - panelW) / 2), y: MARGIN, w: panelW, h: panelH };
   const back: Rect = { x: panel.x, y: panel.y + panelH + GAP, w: buttonWidth('BACK'), h: BUTTON_H };
   const toggle: Rect = { x: panel.x + panelW - buttonWidth('TOUCH'), y: back.y, w: buttonWidth('TOUCH'), h: BUTTON_H };
-  return { panel, textX: panel.x + 8, textY: panel.y + 8, maxChars: Math.floor((panelW - 16) / 8), back, toggle };
+  const next: Rect = { x: Math.round(panel.x + (panelW - buttonWidth('NEXT')) / 2), y: back.y, w: buttonWidth('NEXT'), h: BUTTON_H }; // E1-4b: the help has pages
+  return { panel, textX: panel.x + 8, textY: panel.y + 8, maxChars: Math.floor((panelW - 16) / 8), back, next, toggle };
 }
 
 export interface SideRow {

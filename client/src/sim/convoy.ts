@@ -63,6 +63,7 @@ export interface ConvoyParams {
   rewardPerTraderGold: number; // ... and this for every trader that arrived
   rewardFoughtMult: number; // ... times this when it also fought for the caravan
   arriveWindowS: number; // a member is paid when it arrives within this many seconds of the leader (before or after)
+  tradersPerEscort: number; // E1-4b: a caravan gets one escort for every this many traders (3 traders: one, 4 to 6: two)
   giveUpS: number; // an escort that has been out of reach of its caravan this long is free again
 }
 
@@ -161,7 +162,7 @@ export function releaseEscort(world: World, bot: BotState): void {
 }
 
 /** A trader leaves the caravan she sailed in (her own side again). */
-function releaseFollower(world: World, bot: BotState): void {
+export function releaseFollower(world: World, bot: BotState): void {
   if (bot.caravanOf === undefined) return;
   delete bot.caravanOf;
   const mine = shipOf(world, bot.shipId);
@@ -478,7 +479,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
   // --- 5. leaders without an escort get one: a waiting one from far (the escort comes to the port), a sailing one from in sight ---
   for (const t of traders) {
     const tb = botOf(world, t.id);
-    if (!tb || tb.caravanOf !== undefined || escortsOf(t.id).length > 0 || escorting >= escortCap) continue;
+    if (!tb || tb.caravanOf !== undefined || escortsOf(t.id).length >= Math.max(1, Math.ceil((1 + followersOf(t.id).length) / p.tradersPerEscort - 1e-9)) || escorting >= escortCap) continue;
     if (tb.hitBy) continue;
     let own = freeFor(t.nation, t, tb.wait ? p.matchRangeM : p.adoptM);
     const hired = tb.wait ? hireFor(t) : undefined;

@@ -63,17 +63,22 @@ describe('M4e-1 the HOW screen', () => {
   it('the panel, BACK and the switch fit and do not overlap; the lines fit the width', () => {
     for (const [w, h] of SIZES) {
       const l = howLayout(w, h);
-      for (const r of [l.panel, l.back, l.toggle]) expect(within(r, w, h)).toBe(true);
+      for (const r of [l.panel, l.back, l.next, l.toggle]) expect(within(r, w, h)).toBe(true);
       expect(overlap(l.panel, l.back)).toBe(false);
       expect(overlap(l.back, l.toggle)).toBe(false);
-      const longest = Math.max(...howto.pc.map((s) => s.length), ...howto.touch.map((s) => s.length), howto.goal.length / 2);
+      expect(overlap(l.back, l.next)).toBe(false);
+      expect(overlap(l.next, l.toggle)).toBe(false);
+      const longest = Math.max(...howto.pc.flat().map((s) => s.length), ...howto.touch.flat().map((s) => s.length), howto.goal.length / 2);
       if (w >= 520) expect(l.maxChars).toBeGreaterThanOrEqual(longest);
     }
   });
   it('the help lines fit a phone panel (24 lines of 11 px in 240 - 2 margins - a button row)', () => {
     const l = howLayout(520, 240);
-    const lines = howto.touch.length + wrapText(howto.goal, l.maxChars).length + 1;
+    const lines = Math.max(...howto.touch.map((pg) => pg.length)) + wrapText(howto.goal, l.maxChars).length + 1;
     expect(lines * 11 + 16).toBeLessThanOrEqual(l.panel.h);
+    const big = howLayout(640, 400); // a computer (logical height 400): the longest page of the key list
+    const bigLines = Math.max(...howto.pc.map((pg) => pg.length)) + wrapText(howto.goal, big.maxChars).length + 1;
+    expect(bigLines * 11 + 16).toBeLessThanOrEqual(big.panel.h);
   });
 });
 

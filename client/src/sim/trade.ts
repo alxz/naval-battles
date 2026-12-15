@@ -13,7 +13,7 @@ import { BOTS, SHIP_CLASSES } from './data';
 import { ECONOMY, portServes, purseAt, GUILD } from './economy';
 import { RELATIONS, relationOf } from './relations';
 import { retellFlag } from './nation';
-import { inCaravan } from './convoy';
+import { inCaravan, releaseFollower } from './convoy';
 import { goldOf } from './boarding';
 import { havenAccess } from './nation';
 import { planRoute } from './path';
@@ -75,6 +75,19 @@ function pick<T>(world: World, list: readonly T[], weight: (x: T) => number): T 
  * Takes `good` aboard at port `from` and chooses where it goes: home when home buys it, else a buyer, the better
  * paying ways more often. Null: this ship has nowhere to take anything.
  */
+/**
+ * E1-4b (your note 15 Dec: with some winds the far ports take for ever): how much a leg is liked given the wind. A way that points
+ * into the wind (within `upwindDeg` of where it blows from) has to be beaten up on tacks, so a merchant takes it less often (`upwindWeight`
+ * dead to windward, more and more freely as the angle opens); any other way counts 1.
+ */
+export function windFactor(world: World, from: { x: number; y: number }, to: { x: number; y: number }, p: EconomyParams = ECONOMY): number {
+  const bearing = Math.atan2(to.y - from.y, to.x - from.x);
+  let off = Math.abs(bearing - world.wind.fromRad) % (2 * Math.PI);
+  if (off > Math.PI) off = 2 * Math.PI - off;
+  const limit = (p.upwindDeg * Math.PI) / 180;
+  return off >= limit ? 1 : p.upwindWeight + ((1 - p.upwindWeight) * off) / limit;
+}
+
 function consign(world: World, ship: ShipState, bot: BotState, params: ShipParams, from: number, p: EconomyParams): boolean {
   const here = PORTS[from];
   if (!here) return false;
@@ -94,7 +107,10 @@ function consign(world: World, ship: ShipState, bot: BotState, params: ShipParam
     run ??
     (home && home !== here && usable.includes(home)
       ? home
-      : pick(world, buyers.length > 0 ? buyers : usable, (port) => ((p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000)) / RELATIONS.dues[relationOf(ship, port)])); // E1-4: the cheaper dues draw her
+      : pick(world, buyers.length > 0 ? buyers : usable, (port) => {
+          const price = (p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000);
+          return (price / RELATIONS.dues[relationOf(ship, port)]) * windFactor(world, here, port, p); // E1-4: the cheaper dues draw her; E1-4b: a way against the wind is less liked
+        }));
   if (!to) return false;
   ship.consign = { from, to: PORTS.indexOf(to), good, ...(dutch ? { guild: true } : {}) };
   delete ship.tollPaid; // VIL-8: a new voyage pays the posts again
@@ -167,7 +183,12 @@ export function stepTrade(world: World, islands: readonly Island[], p: EconomyPa
       if (!load) continue;
       // A follower of a caravan goes where her leader goes.
       const leader = bot.caravanOf === undefined ? undefined : world.ships.find((s) => s.id === bot.caravanOf);
-      if (leader?.consign && leader.consign.to !== load.to && leader.consign.to !== load.from) load.to = leader.consign.to;
+      if (leader?.consign && leader.consign.to !== load.to && leader.consign.to !== load.from) {
+        // E1-4b (your arena log 15 Dec: one ship chose a new port 4000 times in two minutes): a follower that cannot enter her
+        // leader's port leaves the caravan and sails her own way, else she took the leader's port and gave it up again every step.
+        if (bot.blockedPorts?.some((b) => b.port === PORTS[leader.consign!.to]?.name)) releaseFollower(world, bot);
+        else load.to = leader.consign.to;
+      }
       const to = PORTS[load.to];
       if (!to) continue;
       if (near(ship, to, BOTS.portArriveM)) {

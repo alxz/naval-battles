@@ -396,6 +396,8 @@ export interface EconomyParams {
   produces: Record<string, string[]>; // E1-2: what a port makes (by name); it buys everything else
   otherGoods: string[]; // ... a port not named here makes these
   farBonusPerKm: number; // the freight grows by this share for every km by sea
+  upwindDeg: number; // E1-4b: a way within this many degrees of where the wind blows from is beaten up on tacks ...
+  upwindWeight: number; // ... and a merchant takes it with this share of its weight (dead to windward)
   freightMult: number; // E1-2b: all freight is paid this many times
   havenMult: number; // E1-2b: a pirate haven pays this many times for plunder and contraband
   smugglerRunShare: number; // E1-2b: how often a smuggler takes her new load to a haven

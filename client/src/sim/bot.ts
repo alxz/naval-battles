@@ -1058,7 +1058,10 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     }
     // A running trader the enemy gains on throws its cargo over the side (faster without it).
     // M4-3 (your test 3 Dec): only once the hunter is in gun range, and a part at a time (commands.ts): a quick hunter takes it laden.
-    if (params.trader && running && (ship.cargo ?? 0) > p.jettisonMinCargo && distance < p.jettisonRangeM && (bot.jettisonWait ?? 0) <= 0 && bot.weighDistance !== undefined && distance < bot.weighDistance - 5 && nextRandom(world) < p.jettisonChance) {
+    // E1-4b (your arena 15 Dec: cargo thrown over near the port of call with no enemy about): only when the enemy really comes at her
+    // (bow toward her, closing: `huntedBy`), never inside the safe water of a port (the guns are there), so a ship that merely
+    // sails past a lying warship keeps her cargo.
+    if (params.trader && running && (ship.cargo ?? 0) > p.jettisonMinCargo && distance < p.jettisonRangeM && (bot.jettisonWait ?? 0) <= 0 && bot.weighDistance !== undefined && distance < bot.weighDistance - 5 && !inPortWaters(ship, islands) && huntedBy(ship, enemy, distance, bot.weighDistance) && nextRandom(world) < p.jettisonChance) {
       commands.push({ type: 'jettison', shipId: id });
       bot.jettisonWait = p.jettisonEverySeconds;
     }
@@ -1101,12 +1104,16 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     routed = bot.route !== undefined;
   } else if (bot.mode === 'trade') {
     // M3 step 7b: a trader's run from stop to stop (ports and big islands), at a cruising sail.
+    // E1-4b (a probe of the arena, 15 Dec: a follower sailed off at full sail toward the port while her leader crept at 30% to wait for her):
+    // a trader in a caravan keeps her station by the cruise rules whether an enemy is known or not.
+    if (guideOf(world, bot) && !ship.offender && !ship.prizeOf) return cruise(world, bot, ship, params, islands, p);
     bot.side = null;
     if (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p)) {
       pickRouteStop(world, bot, ship, params, islands, p);
     }
     goal = bot.tradeTo ? via(bot.tradeTo) : ship.headingRad;
     sails = p.traderCruiseSails;
+    if (!bot.wait && stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, CONVOY.slowSails); // E1-4b: the leader waits for her stragglers also with an enemy known
   } else if (bot.mode === 'idle') {
     // The enemy is in safe water: keep clear of the port and wait almost stopped.
     // (Out of a harbour up an inlet: out through the inlet, not straight at the shore.)

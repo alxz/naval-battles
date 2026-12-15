@@ -4,7 +4,7 @@ import { mapLand } from './data';
 import { ECONOMY, newEconomy } from './economy';
 import { soldFlag } from './prize';
 import { portsOf } from './port';
-import { buys, freightGold, goodsOf, seaWayM, stepTrade } from './trade';
+import { buys, freightGold, goodsOf, seaWayM, stepTrade, windFactor } from './trade';
 import { ISLANDS } from './data';
 import { PORTS } from './port';
 
@@ -71,4 +71,42 @@ describe('a ship sold in a pirate haven', () => {
     expect(soldFlag(rng, 'spain', false)).toBe('spain');
   });
 
+});
+
+describe('E1-4b: the wind and the caravan', () => {
+  it('windFactor: a way dead to windward counts upwindWeight, a way across or downwind counts 1, in between it grows', () => {
+    const world = createArenaWorld(7, 6);
+    world.wind.fromRad = 0; // from the east: east is upwind
+    const here = { x: 0, y: 0 };
+    expect(windFactor(world, here, { x: 5000, y: 0 })).toBeCloseTo(ECONOMY.upwindWeight, 5);
+    expect(windFactor(world, here, { x: -5000, y: 0 })).toBe(1);
+    expect(windFactor(world, here, { x: 0, y: 5000 })).toBe(1);
+    const half = windFactor(world, here, { x: Math.cos((ECONOMY.upwindDeg / 2) * (Math.PI / 180)) * 5000, y: Math.sin((ECONOMY.upwindDeg / 2) * (Math.PI / 180)) * 5000 });
+    expect(half).toBeGreaterThan(ECONOMY.upwindWeight);
+    expect(half).toBeLessThan(1);
+  });
+
+  it('a follower that cannot enter her leader\'s port leaves the caravan: no new voyage every step', () => {
+    const world = createArenaWorld(7, 10);
+    world.economy = newEconomy(PORTS.length);
+    for (const s of world.ships) if (s.nation === 'netherlands') s.nation = 'spain';
+    stepTrade(world, ISLANDS);
+    const traders = world.ships.filter((s) => s.consign);
+    expect(traders.length).toBeGreaterThanOrEqual(2);
+    const [leader, follower] = traders as [typeof traders[0], typeof traders[0]];
+    PORTS.push({ ...PORTS[0]!, name: 'Test Cove' }); // (the test sea has two ports: a third one for the leader's way)
+    const other = PORTS.length - 1;
+    leader!.consign = { ...leader!.consign!, to: other };
+    const fb = world.bots.find((b) => b.shipId === follower!.id)!;
+    fb.caravanOf = leader!.id;
+    fb.blockedPorts = [{ port: PORTS[other]!.name, seconds: 100 }];
+    world.events = [];
+    try {
+      for (let i = 0; i < 30; i++) stepTrade(world, ISLANDS);
+    } finally {
+      PORTS.pop();
+    }
+    expect(fb.caravanOf).toBeUndefined();
+    expect(world.events.filter((e) => e.type === 'cargoLoaded' && e.shipId === follower!.id).length).toBeLessThanOrEqual(1);
+  });
 });

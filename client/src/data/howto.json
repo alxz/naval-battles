@@ -1,29 +1,79 @@
 {
   "goal": "GOAL: THE MOST GOLD AND THE MOST SHIPS SUNK OR TAKEN.",
   "pc": [
-    "A / D          RUDDER",
-    "W / S          SAILS (HOLD = GAS PEDAL)",
-    "Q / E          FIRE PORT / STARBOARD",
-    "SPACE / BKSP   BOW / STERN CHASER",
-    "+ / -          GUNS UP / DOWN",
-    "1 2 3          ROUND, CHAIN, GRAPE",
-    "DOUBLE CLICK   FIRE AT AN ENEMY",
-    "G              BOARD (CLOSE AND SLOW)",
-    "M              CHART, CLICK SETS ROUTE",
-    "T              TIME x1 x2 x4",
-    "WHEEL          ZOOM, ROLL OUT = SPYGLASS",
-    "O  SOUND   H  HELP   ESC  PAUSE"
+    [
+      "1/3 SAILING AND FIGHTING",
+      "",
+      "A / D          RUDDER (ARROWS TOO)",
+      "W / S          SAILS MORE / LESS, HOLD = GAS PEDAL",
+      "Q / E          FIRE PORT / STARBOARD GUNS",
+      "SPACE          BOW CHASER (SHIFT + SPACE: STERN)",
+      "R / F          GUNS UP / DOWN (ALSO + / -)",
+      "1 2 3          ROUND, CHAIN, GRAPE",
+      "DOUBLE CLICK   FIRE AT AN ENEMY",
+      "G              GRAPPLE AND BOARD (CLOSE AND SLOW),",
+      "               OR LAND AT A VILLAGE PIER",
+      "C              CALL THE FRIENDS YOU SEE",
+      "ESC            PAUSE, CLOSES THE OPEN WINDOW"
+    ],
+    [
+      "2/3 CHART, VIEW AND WINDOWS",
+      "",
+      "M              CHART: CLICK SETS A ROUTE, X OR M CLOSES",
+      "WHEEL          ZOOM, ROLL OUT = SPYGLASS (V)",
+      "SHIFT + / -    ZOOM STEPS",
+      "T              TIME x1 x2 x4 (HELD AT x1 NEAR A FOE)",
+      "I              SHIP CARD: CREW, GUNS, CARGO, GOLD",
+      "H              DEBUG TEXT AND KEY LIST ON / OFF",
+      "Y              SHIP SPEEDS ON / OFF (OFF AT THE START)",
+      "U              PORT COUNTERS FOR 30 S",
+      "P              ECONOMY WINDOW FOR 30 S: GOLD OF EVERY",
+      "               NATION AND PORT, THE DUTCH GUILD",
+      "L              SAVE THE BATTLE LOG",
+      "O              SOUND ON / OFF"
+    ],
+    [
+      "3/3 GEARS MENU AND MODES",
+      "",
+      "THE GEAR (TOP RIGHT) OPENS THE SETTINGS; IT ASKS",
+      "FOR THE CODE OF THE DAY. SOME AIDS NEED IT:",
+      "WORLD TURNS (THE SEA TURNS, NOT THE SHIP),",
+      "RANGE RINGS, FOG, MINIMAP, SHIP BARS,",
+      "PORT COUNTERS ALWAYS, AUTO COMBAT ZOOM,",
+      "ECONOMY WINDOW, DOWNLOAD LOG, TIME SPEED.",
+      "",
+      "SOLO: ONE CAPTAIN AGAINST BOTS, PAUSE ALLOWED.",
+      "ARENA: BOTS ONLY, SPACE = NEXT SHIP, B = BOT VIEW.",
+      "LAN: 2-4 CAPTAINS, THE SEA NEVER WAITS: NO PAUSE,",
+      "NO TIME x2 / x4. START IT WITH npm run serve,",
+      "THEN THE LAN BUTTON. THE GEARS ITEM RESTART",
+      "SERVER SENDS EVERYBODY TO THE START PAGE."
+    ]
   ],
   "touch": [
-    "RUDDER      ARROWS IN THE BOTTOM CORNERS",
-    "SAILS       STRIP AT THE LEFT EDGE",
-    "GUNS        STRIP AT THE RIGHT EDGE",
-    "FIRE        BUTTONS NEAR AN ENEMY,",
-    "            OR DOUBLE TAP THE ENEMY",
-    "SHOT KIND   HOLD THE SHOT BUTTON",
-    "BOARD       BUTTON WHEN CLOSE AND SLOW",
-    "CHART       MAP BUTTON, HOLD = ROUTE",
-    "ZOOM        PINCH",
-    "MESSAGES    TAP THE STRIP AT THE BOTTOM"
+    [
+      "1/2 SAILING AND FIGHTING",
+      "",
+      "RUDDER      ARROWS IN THE BOTTOM CORNERS",
+      "SAILS       STRIP AT THE LEFT EDGE",
+      "GUNS        STRIP AT THE RIGHT EDGE",
+      "FIRE        BUTTONS NEAR AN ENEMY,",
+      "            OR DOUBLE TAP THE ENEMY",
+      "SHOT KIND   HOLD THE SHOT BUTTON",
+      "BOARD       BUTTON WHEN CLOSE AND SLOW",
+      "CALL        FLAG BUTTON CALLS YOUR FRIENDS"
+    ],
+    [
+      "2/2 CHART, VIEW, MENUS",
+      "",
+      "CHART       MAP BUTTON, X CLOSES, HOLD = ROUTE",
+      "ZOOM        PINCH, BINOCULARS = SPYGLASS",
+      "MESSAGES    TAP THE STRIP AT THE BOTTOM",
+      "SHIP CARD   SHIP BUTTON IN THE TOP ROW",
+      "TIME        WATCH BUTTON x1 x2 x4 (SOLO)",
+      "GEAR        SETTINGS: ASKS FOR THE CODE OF THE DAY",
+      "PAUSE       PAUSE BUTTON: TEXT BIG / STD, PORTS",
+      "THE ECONOMY WINDOW (P) NEEDS A KEYBOARD"
+    ]
   ]
 }

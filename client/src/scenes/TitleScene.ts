@@ -82,6 +82,7 @@ export class TitleScene extends Phaser.Scene {
   private turn!: TurnDevice; // M4e-5c (your test 6 Dec): the splash also asks to turn an upright phone, over everything
   private turnKey = '';
   private howTouch = false;
+  private howPage = 0; // E1-4b: the help has pages
   private wrong = 0; // seconds a WRONG CODE note stays
   private width = 640;
   private height = 400;
@@ -104,6 +105,7 @@ export class TitleScene extends Phaser.Scene {
     this.labels.clear();
     this.touch = this.sys.game.device.input.touch;
     this.howTouch = this.touch;
+    this.howPage = 0;
     this.state = this.lanBackdrop ? 'lan' : this.touch ? 'tap' : 'menu';
     // MP-12b: a LAN page opened this tab for the arena (?arena) or Solo: its unlock comes along (one use, 30 s).
     const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -125,7 +127,7 @@ export class TitleScene extends Phaser.Scene {
     for (let i = 0; i < 4; i++) this.titleTexts.push(text('huge', i < 2 ? '#2a1008' : GOLD, i < 2 ? 11 : 12).setOrigin(0.5, 0));
     this.subtitle = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.plateText = text('main', '#ffffff');
-    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'LAN', 'BACK', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
+    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'LAN', 'BACK', 'NEXT', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
     this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText('TAP TO SET SAIL');
     this.footer = text('main', '#cfe6f7').setOrigin(0.5, 0).setText(`A GAME BY ${ABOUT.author.toUpperCase()}`);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
@@ -221,13 +223,23 @@ export class TitleScene extends Phaser.Scene {
     this.footer.setPosition(c, l.footerY);
     this.version.setPosition(this.width - 6, l.footerY);
     const how = howLayout(this.width, this.height);
-    const lines = (this.howTouch ? howto.touch : howto.pc).concat([''], wrapText(howto.goal, how.maxChars));
+    const pages = this.howTouch ? howto.touch : howto.pc;
+    this.howPage = Math.min(this.howPage, pages.length - 1);
+    const lines = pages[this.howPage]!.concat([''], wrapText(howto.goal, how.maxChars));
     this.howText.setText(lines.join('\n')).setLineSpacing(2).setPosition(how.textX, how.textY);
     const sl = sideLayout(this.width, this.height, sidesJson.sides);
     this.sideHead.setPosition(c, sl.headY);
     sl.rows.forEach((r, i) => this.sideTexts[i]!.setText(r.lines.join('\n')).setLineSpacing(2).setPosition(r.textX, r.textY));
     this.codeHead.setPosition(c, Math.round(this.height / 2) - 44);
     this.codeNote.setPosition(c, Math.round(this.height / 2) + 20);
+  }
+
+  /** E1-4b: the next page of the help (after the last, the first). */
+  private nextHowPage(): void {
+    const pages = this.howTouch ? howto.touch : howto.pc;
+    this.howPage = (this.howPage + 1) % pages.length;
+    this.layoutTexts();
+    this.redraw();
   }
 
   private codeButtons(): { field: Rect; ok: Rect; cancel: Rect } {
@@ -277,6 +289,7 @@ export class TitleScene extends Phaser.Scene {
     const sideOn = this.state === 'side';
     const sl = sideLayout(this.width, this.height, sidesJson.sides);
     show('BACK', sideOn ? sl.back : how.back, this.state === 'how' || sideOn);
+    show('NEXT', how.next, this.state === 'how');
     show('TOUCH', how.toggle, this.state === 'how' && !this.howTouch);
     show('KEYS', how.toggle, this.state === 'how' && this.howTouch);
     this.sideHead.setVisible(sideOn);
@@ -319,8 +332,10 @@ export class TitleScene extends Phaser.Scene {
     } else if (this.state === 'how') {
       const how = howLayout(this.width, this.height);
       if (inside(how.back, x, y)) this.setState('menu');
+      else if (inside(how.next, x, y)) this.nextHowPage();
       else if (inside(how.toggle, x, y)) {
         this.howTouch = !this.howTouch;
+        this.howPage = 0;
         this.layoutTexts();
         this.redraw();
       }
@@ -349,8 +364,10 @@ export class TitleScene extends Phaser.Scene {
       else if (k === 'escape' || k === 'backspace') this.setState('menu');
     } else if (this.state === 'how') {
       if (k === 'escape' || k === 'enter' || k === 'backspace') this.setState('menu');
+      else if (k === 'n' || k === 'arrowright' || k === ' ') this.nextHowPage();
       else if (k === 't') {
         this.howTouch = !this.howTouch;
+        this.howPage = 0;
         this.layoutTexts();
         this.redraw();
       }

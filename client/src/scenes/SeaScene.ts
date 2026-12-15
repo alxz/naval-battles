@@ -2211,7 +2211,7 @@ export class SeaScene extends Phaser.Scene {
     }
     this.sim.update(0.05); // one step: the wind and the places take effect
     if (botMode) {
-      settleTraderPirates(this.sim.world, seed); // MP 19: pirate traders are rare and hidden
+      settleTraderPirates(this.sim.world, seed, undefined, undefined, [this.myId]); // MP 19: pirate traders are rare and hidden (E1-4b: the bots are not written down yet at this moment, so name the human: your Solo log 15 Dec had no Dutch merchants)
       applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // the teams by the settled flags
     }
     this.started = true;
