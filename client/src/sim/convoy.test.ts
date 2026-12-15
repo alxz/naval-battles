@@ -18,7 +18,8 @@ describe('convoys (Squadrons 1)', () => {
       expect(SHIP_CLASSES[e.shipClass]?.trader).toBeFalsy();
       expect(e.nation).not.toBe('pirates');
       expect(e.team).toBe(t.team);
-      expect(e.nation).toBe(t.nation);
+      if (t.nation !== 'netherlands') expect(e.nation).toBe(t.nation); // E1-3: a Dutch trader hires a foreign guard
+      else expect(e.nation).not.toBe('netherlands');
       expect(Math.hypot(e.x - t.x, e.y - t.y)).toBeLessThan(CONVOY.startGapM + 400);
     }
     expect(new Set(escorts.map((b) => b.escortOf)).size).toBe(escorts.length); // one escort per trader

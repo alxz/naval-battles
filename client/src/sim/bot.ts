@@ -874,8 +874,9 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   if (enemy && world.ships.find((s) => s.id === enemy.id)?.prizeOf?.captorId === ship.id && !(bot.ignore && bot.ignore.enemyId === enemy.id)) bot.ignore = { enemyId: enemy.id, seconds: PRIZE.seconds };
   // VIL-8: a warship sent to take a passage village goes there (and lands): only an enemy very close turns it aside.
   if (!ship.offender && !finishing && !ship.prizeOf && onPostOrder(bot) && ship.hull >= params.hullPoints * 0.5) {
-    const far = !enemy || enemy.sunk || Math.hypot(enemy.x - ship.x, enemy.y - ship.y) > VILLAGES.toll.busyEnemyM;
-    if (far || landingOf(world, id)) return cruise(world, bot, ship, params, islands, p);
+    // E1-3: on an order she does not look for fights: she answers only the one that hit her from close by.
+    const fightBack = !!enemy && !enemy.sunk && bot.hitBy?.id === enemy.id && Math.hypot(enemy.x - ship.x, enemy.y - ship.y) <= VILLAGES.toll.busyEnemyM;
+    if (!fightBack || landingOf(world, id)) return cruise(world, bot, ship, params, islands, p);
   }
   // VIL-9: an escort too far from its caravan breaks off and sails back.
   if (!ship.offender && !finishing && !ship.prizeOf && recallEscort(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);

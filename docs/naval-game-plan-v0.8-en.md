@@ -997,6 +997,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] E1-2b (14 Dec, `E1-2b`): pirate rule fixed, 2 traders per warship, the port pays escorts, freight x5, richer havens (`docs/dev-log-e1-2b.md`).
 - [x] VIL-8 (14 Dec, `VIL-8`): toll posts: villages in the arena, orders to take passage villages, 80 gold toll or gunfire; escorts, plunder price 5, prize 20 min (`docs/dev-log-vil-8.md`).
 - [x] VIL-9 (14 Dec, `VIL-9`): escorts leave other merchants and keep an 800 m leash; toll gold in the village chest; garrison at most 60; guns back after 5 min; two Cuba villages (`docs/dev-log-vil-9.md`).
+- [x] E1-3 (14 Dec, `E1-3`): the Netherlands only trades (guild purse, port duty); sale duty, insurance, prize money; a broke port loses merchants (`docs/dev-log-e1-3.md`).
 - [x] MP-14 (12 Dec, `MP 14`): fixes from the 13b test: villages 1000 m from ports (21 left), pirate villages by the haven, village news on the screen, ship card icon + live in port + guns, call for help (C), solid quay ships (2 / 3 / 4 by port size); `docs/dev-log-mp-14.md`.
 - [x] MP-13b (12 Dec, `MP 13b`): the autopilot stays on with an enemy in sight, sails 25% slower (F13); `docs/dev-log-mp-13b.md`.
 - [x] MP-13 (12 Dec, `MP 13`): goals for every captain of a LAN game kept by the host (Solo kinds + take villages), `GOAL REACHED!` message with the points table of people and bots to all (10 s or X), next goal after 20 s; `docs/dev-log-mp-13.md`.

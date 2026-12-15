@@ -6,7 +6,7 @@
 //   renegade  : the black flag against everybody (what Solo was before M4c).
 // Pure and seeded: same seed and side, same result. No Phaser, no random numbers (an integer hash).
 
-import { falseFlagFor, NATIONS } from './nation';
+import { falseFlagFor, WAR_NATIONS } from './nation';
 import type { Nation } from './nation';
 import type { ShipState } from './types';
 
@@ -16,7 +16,7 @@ export const SIDES: readonly PlayerSide[] = ['pirate', 'navy', 'renegade'];
 
 /** The nation a Navy captain serves in this battle: from the seed, never the pirates. */
 export function navyNationFor(seed: number): Nation {
-  const honest = NATIONS.filter((n) => n !== 'pirates');
+  const honest = WAR_NATIONS;
   let h = (Math.floor(seed) ^ 0x6a09e667) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;

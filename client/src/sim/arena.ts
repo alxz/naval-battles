@@ -18,7 +18,8 @@ import { nextRandom } from './random';
 import { gridSpot, isOpenWater, openWaterSpot } from './spawn';
 import { makeVillages } from './villages';
 import { assignConvoys, escortSpares, guardBonus, releaseEscortsOf, stepConvoys } from './convoy';
-import { NATIONS } from './nation';
+import { WAR_NATIONS } from './nation';
+import { ECONOMY } from './economy';
 import { portsCached } from './port';
 import { portsFor } from './bot';
 import { START_BATTLE_SKILL } from './world';
@@ -441,8 +442,9 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     refitShip(ship); // full sails and crew, the starting ammunition
     if (arena.seed !== undefined) rebirthFlag(ship, arena.seed); // M4b 5b-2 (D82): a new crew sails under the birth flag
     if (trader) {
-      const flags = NATIONS.filter((n) => n !== 'pirates');
-      ship.nation = flags[Math.floor(nextRandom(world) * flags.length) % flags.length]!; // Squadrons 2: a new trader comes under any flag
+      // E1-3: a new merchant is Dutch, now and then she flies another nation's flag
+      const other = nextRandom(world) < ECONOMY.merchantOtherFlagShare;
+      ship.nation = other ? WAR_NATIONS[Math.floor(nextRandom(world) * WAR_NATIONS.length) % WAR_NATIONS.length]! : 'netherlands';
     }
     retellFlag(world, ship); // MP 19: whoever still remembers the old life learns the new flag
     loadCargo(world, ship);

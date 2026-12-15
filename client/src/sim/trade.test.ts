@@ -32,6 +32,7 @@ describe('a merchant voyage', () => {
   it('earns for the port she loaded at, with what is left in the hold, and loads again for home', () => {
     const world = createArenaWorld(7, 10);
     world.economy = newEconomy(PORTS.length);
+    for (const s of world.ships) if (s.nation === 'netherlands') s.nation = 'spain'; // a nation's own merchants (the Dutch: e13.test.ts)
     stepTrade(world, ISLANDS);
     const ship = world.ships.find((s) => s.consign)!;
     expect(ship).toBeDefined();
@@ -61,10 +62,13 @@ describe('a merchant voyage', () => {
 });
 
 describe('a ship sold in a pirate haven', () => {
-  it('a merchant takes a nation flag, a warship stays a pirate', () => {
+  it('a merchant is bought by the Dutch, now and then by the port nation; never the black flag', () => {
     const rng = { rngState: 5 };
+    const flags = Array.from({ length: 100 }, () => soldFlag(rng, 'spain', true));
+    expect(new Set(flags)).toEqual(new Set(['netherlands', 'spain']));
     for (let i = 0; i < 20; i++) expect(soldFlag(rng, 'pirates', true)).not.toBe('pirates');
     expect(soldFlag(rng, 'pirates', false)).toBe('pirates');
-    expect(soldFlag(rng, 'spain', true)).toBe('spain');
+    expect(soldFlag(rng, 'spain', false)).toBe('spain');
   });
+
 });

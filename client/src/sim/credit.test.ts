@@ -46,6 +46,7 @@ describe('stepCredit', () => {
     const w = createArenaWorld(4);
     const [a, b, f, v] = [w.ships[0]!, w.ships[1]!, w.ships[2]!, w.ships[3]!];
     a.team = 101; b.team = 102; f.team = 101; v.team = 103;
+    a.nation = 'england'; b.nation = 'spain'; f.nation = 'england'; v.nation = 'france';
     w.events = [hit(v.id, a.id, 30), hit(v.id, b.id, 10), hit(v.id, v.id, 99), hit(v.id, f.id, 20)];
     stepCredit(w);
     w.events = [{ type: 'sunk', shipId: v.id, byShipId: b.id, x: 0, y: 0 }];

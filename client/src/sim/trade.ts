@@ -10,7 +10,9 @@ import { portsFor } from './bot';
 import { isHuman } from './captains';
 import { rollCargo } from './condition';
 import { BOTS, SHIP_CLASSES } from './data';
-import { ECONOMY, portServes } from './economy';
+import { ECONOMY, portServes, purseAt, GUILD } from './economy';
+import { retellFlag } from './nation';
+import { inCaravan } from './convoy';
 import { goldOf } from './boarding';
 import { havenAccess } from './nation';
 import { planRoute } from './path';
@@ -54,9 +56,9 @@ export function seaWayM(islands: readonly Island[], a: Port, b: Port): number {
 }
 
 /** The ports this merchant can use: big ships keep out of small harbours; a pirate or a smuggler also has the havens. */
-function open(ship: ShipState, params: ShipParams): Port[] {
+function open(ship: ShipState, params: ShipParams, ports: readonly Port[] = PORTS): Port[] {
   const haven = havenAccess(ship, true, BOTS.havenSmugglerShare);
-  return portsFor(PORTS, params).filter((port) => !port.haven || haven);
+  return portsFor([...ports], params).filter((port) => !port.haven || haven);
 }
 
 function pick<T>(world: World, list: readonly T[], weight: (x: T) => number): T | undefined {
@@ -81,7 +83,8 @@ function consign(world: World, ship: ShipState, bot: BotState, params: ShipParam
   const made = goodsOf(here, p).length > 0 ? goodsOf(here, p) : p.otherGoods;
   const good = made[Math.floor(nextRandom(world) * made.length) % made.length]!;
   const buyers = usable.filter((port) => buys(port, good, p));
-  const home = ship.home === undefined ? undefined : PORTS[ship.home];
+  const dutch = ship.nation === 'netherlands'; // E1-3: the guilds have no home port: she goes where the load pays
+  const home = ship.home === undefined || dutch ? undefined : PORTS[ship.home];
   // E1-2b: a smuggler (not every time) takes her load to the nearest haven, where it pays more.
   const havens = here.haven ? [] : usable.filter((port) => port.haven);
   const far = (port: Port): number => Math.hypot(port.x - here.x, port.y - here.y);
@@ -92,7 +95,7 @@ function consign(world: World, ship: ShipState, bot: BotState, params: ShipParam
       ? home
       : pick(world, buyers.length > 0 ? buyers : usable, (port) => (p.goods[good] ?? 1) * (1 + (p.farBonusPerKm * Math.hypot(port.x - here.x, port.y - here.y)) / 1000)));
   if (!to) return false;
-  ship.consign = { from, to: PORTS.indexOf(to), good };
+  ship.consign = { from, to: PORTS.indexOf(to), good, ...(dutch ? { guild: true } : {}) };
   delete ship.tollPaid; // VIL-8: a new voyage pays the posts again
   delete ship.tollOwed;
   return true;
@@ -108,6 +111,29 @@ function homeFor(world: World, ship: ShipState, params: ShipParams): number {
 }
 
 const near = (ship: ShipState, port: Port, m: number): boolean => Math.hypot(ship.x - port.x, ship.y - port.y) <= m;
+
+/**
+ * E1-3 (your answer 14 Dec): a home port with no gold cannot keep its merchants: she moves to the richest port of her
+ * flag that has some, else to the richest port of another nation and takes its colours.
+ */
+export function rehome(world: World, ship: ShipState, params: ShipParams, p: EconomyParams = ECONOMY, ports: readonly Port[] = PORTS): boolean {
+  const eco = world.economy;
+  const from = ship.home;
+  if (!eco || from === undefined || (eco.ports[from]?.treasury ?? p.brokeGold) >= p.brokeGold) return false;
+  const gold = (port: Port): number => eco.ports[ports.indexOf(port)]?.treasury ?? 0;
+  const solvent = open(ship, params, ports)
+    .filter((port) => !port.haven && port.owner !== 'pirates' && gold(port) >= p.brokeGold)
+    .sort((a, b) => gold(b) - gold(a));
+  const next = solvent.find((port) => port.owner === ship.nation) ?? solvent[0];
+  if (!next) return false;
+  ship.home = ports.indexOf(next);
+  if (next.owner && next.owner !== ship.nation) {
+    ship.nation = next.owner;
+    retellFlag(world, ship);
+  }
+  world.events.push({ type: 'rehomed', shipId: ship.id, from, to: ship.home });
+  return true;
+}
 
 /** A merchant that trades: a bot on a merchant hull that is no open pirate. */
 function trades(world: World, ship: ShipState, bot: BotState): boolean {
@@ -149,13 +175,29 @@ export function stepTrade(world: World, islands: readonly Island[], p: EconomyPa
         const gold = freightGold(load.good, tons, km, p) * (to.haven ? p.havenMult : 1);
         const share = Math.round(gold * p.crewShare);
         const money = eco.ports[load.from];
-        if (money && gold > 0) {
+        const guild = load.guild ? purseAt(world, GUILD) : undefined;
+        if (guild && gold > 0) {
+          // E1-3: a Dutch load: the ports take their duty (none on contraband), the rest is the guilds'
+          const duty = to.haven ? 0 : Math.round(gold * p.portDutyShare);
+          const atHome = Math.floor(duty / 2);
+          for (const [port, part] of [[money, atHome], [eco.ports[load.to], duty - atHome]] as const) {
+            if (!port) continue;
+            port.treasury += part;
+            port.duties = (port.duties ?? 0) + part;
+          }
+          guild.treasury += gold - share - duty;
+          guild.trade += gold - share - duty;
+          guild.cargoes++;
+          ship.gold = goldOf(world, ship) + share;
+          world.events.push({ type: 'tradeDone', shipId: ship.id, from: load.from, to: load.to, good: load.good, tons: Math.round(tons), gold: gold - share - duty, duty, guild: true });
+        } else if (money && gold > 0) {
           money.treasury += gold - share;
           money.trade += gold - share;
           money.cargoes++;
           ship.gold = goldOf(world, ship) + share;
           world.events.push({ type: 'tradeDone', shipId: ship.id, from: load.from, to: load.to, good: load.good, tons: Math.round(tons), gold: gold - share });
         }
+        if (!load.guild && !inCaravan(world, bot, ship.id)) rehome(world, ship, params, p);
         const next = rollCargo(params, nextRandom(world));
         if (consign(world, ship, bot, params, load.to, p)) {
           if (next !== undefined) ship.cargo = next;

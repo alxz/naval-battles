@@ -109,7 +109,7 @@ export interface PendingShot {
 export type SimEvent =
   | { type: 'portFee'; shipId: number; port: number; gold: number } // E1-1: came into a port and paid
   | { type: 'cargoLoaded'; shipId: number; from: number; to: number; good: string; tons: number } // E1-2: a merchant's new voyage
-  | { type: 'tradeDone'; shipId: number; from: number; to: number; good: string; tons: number; gold: number } // E1-2: arrived: port `from` earns
+  | { type: 'tradeDone'; shipId: number; from: number; to: number; good: string; tons: number; gold: number ; duty?: number; guild?: boolean } // E1-2: arrived: port `from` earns
   | { type: 'cargoSold'; shipId: number; port: number; tons: number; gold: number } // E1-2: taken cargo sold
   | { type: 'portUnpaid'; shipId: number; port: number } // E1-1: came in with no gold for the fee
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
@@ -163,7 +163,10 @@ export type SimEvent =
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'salvage'; shipId: number; byShipId: number; gold: number; men: number } // M4-7: a beaten ship sunk on purpose still pays a little
   | { type: 'convoyReward'; shipId: number; role: 'trader' | 'escort'; gold: number; fought: boolean; port: string; traders: number } // UI 5: a ship brought a caravan home
-  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number }
+  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number; duty?: number }
+  | { type: 'insurance'; shipId: number; port: number; gold: number } // E1-3 (port -1: the Dutch guild)
+  | { type: 'prizeMoney'; shipId: number; byShipId: number; gold: number; port: number } // E1-3: shipId = the enemy sunk
+  | { type: 'rehomed'; shipId: number; from: number; to: number } // E1-3: her home port had no gold
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
   | { type: 'captured'; shipId: number; byShipId: number; retaken?: boolean; rounds: number; lostAttackers: number; lostDefenders: number; gold: number; cargoT: number; joined: number }
   | { type: 'shoreFired'; port: number; x: number; y: number }
@@ -215,7 +218,7 @@ export interface Polar {
 /** The changing state of one ship. */
 export interface ShipState {
   home?: number; // E1-2: a merchant's home port (index)
-  consign?: { from: number; to: number; good: string }; // E1-2: what she carries, from which port to which
+  consign?: { from: number; to: number; good: string; guild?: boolean; insured?: boolean }; // E1-2: what she carries, from which port to which
   id: number;
   shipClass: string; // key into the ships data, e.g. "sloop"
   x: number; // metres
@@ -396,6 +399,13 @@ export interface EconomyParams {
   smugglerRunShare: number; // E1-2b: how often a smuggler takes her new load to a haven
   crewShare: number; // of the freight, to the merchant's own purse
   plunderPrice: number; // gold per ton of cargo taken from somebody
+  merchantOtherFlagShare: number; // E1-3: this share of the merchants flies another flag than the Dutch
+  guildStartTreasury: number; // E1-3: the Dutch guilds' common purse at the start
+  portDutyShare: number; // E1-3: of a Dutch freight, to the ports (half where loaded, half where landed; none in a haven)
+  saleDutyShare: number; // E1-3: of every prize sold, to the port
+  insuranceGold: number; // E1-3: paid for a merchant lost out of a caravan or from beside her escort
+  prizeMoneyGold: number; // E1-3: paid by a nation port to its warship for an enemy sunk
+  brokeGold: number; // E1-3: a port with less than this cannot keep its merchants
 }
 
 /** E1-1: the money of one port. */
@@ -408,6 +418,9 @@ export interface PortMoney {
   cargoes: number; // ...and how many arrived
   guards: number; // E1-2b: paid to escorts
   tollsPaid: number; // VIL-8: ... and paid for the merchants that loaded here
+  duties?: number; // E1-3: taken on Dutch cargoes and on prizes sold
+  insurance?: number; // E1-3: paid for merchants lost
+  prizeMoney?: number; // E1-3: paid to warships
 }
 
 /** E1-1: where a ship is as to the ports. */
@@ -420,6 +433,7 @@ export interface PortCall {
 
 export interface Economy {
   ports: PortMoney[]; // by port index
+  guild?: PortMoney; // E1-3: the Dutch merchant guilds (no port of their own: a purse that lives in the world)
   calls: Record<number, PortCall>; // by ship id
 }
 

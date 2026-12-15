@@ -27,7 +27,8 @@ import { startReborn } from './truce';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { nearestPort, PORTS } from './port';
-import { isPirate, retellFlag, NATIONS } from './nation';
+import { isPirate, retellFlag, WAR_NATIONS } from './nation';
+import { ECONOMY } from './economy';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
 /** The prize crew a prize of this class needs. */
@@ -209,14 +210,14 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
  * hold, a trader's life again (your test 3 Dec: the sold ship sailed on with your black flag and 31% crew).
  */
 /**
- * The flag of a ship sold at a port: the port owner's (a port with no owner: a neutral Dutch trader). E1-2 (your note
- * 14 Dec): a merchant bought in a pirate haven does not hoist the black flag: her new owners take the colours of some
- * nation. A warship bought there stays a pirate.
+ * The flag of a ship sold at a port. E1-3 (your decision 14 Dec): a merchant is bought by the Dutch guilds, now and then
+ * by a house of the port's nation (never the black flag). A warship takes the port's colours.
  */
 export function soldFlag(rng: { rngState: number }, owner: string | undefined, trader: boolean): string {
-  if (owner !== 'pirates' || !trader) return owner ?? 'netherlands';
-  const flags = NATIONS.filter((n) => n !== 'pirates');
-  return flags[Math.floor(nextRandom(rng) * flags.length) % flags.length]!;
+  const war = (): string => WAR_NATIONS[Math.floor(nextRandom(rng) * WAR_NATIONS.length) % WAR_NATIONS.length]!;
+  if (!trader) return owner ?? war();
+  if (nextRandom(rng) >= ECONOMY.merchantOtherFlagShare) return 'netherlands';
+  return owner && owner !== 'pirates' ? owner : war();
 }
 
 export function renewSold(world: World, ship: ShipState, port: number, captorId = -1): void {
@@ -324,9 +325,17 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
       const soldIn = prize.auctionPort ?? port;
       const captor = world.ships.find((s) => s.id === prize.captorId);
       const bounty = prizeBounty(prize, PORTS[soldIn]?.owner, p);
-      const gold = prizeSaleGold(prize, p) + bounty;
+      const full = prizeSaleGold(prize, p) + bounty;
+      // E1-3: the port where she is sold takes its duty
+      const money = world.economy?.ports[soldIn];
+      const duty = money ? Math.round(full * ECONOMY.saleDutyShare) : 0;
+      if (money) {
+        money.treasury += duty;
+        money.duties = (money.duties ?? 0) + duty;
+      }
+      const gold = full - duty;
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
-      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}) });
+      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(duty > 0 ? { duty } : {}) });
       delete ship.prizeOf;
       if (!world.arena) renewSold(world, ship, soldIn, prize.captorId); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {

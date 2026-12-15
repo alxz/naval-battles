@@ -8,7 +8,8 @@ import renegadeJson from '../data/renegade.json';
 import { humanIds } from './captains';
 import { SHIP_CLASSES } from './data';
 import { nextRandom } from './random';
-import { falseFlagFor, isPirate, nationFor, retellFlag } from './nation';
+import { falseFlagFor, isPirate, merchantNationFor, retellFlag, warshipNationFor } from './nation';
+import economyJson from '../data/economy.json';
 import type { BotState, RenegadeParams, ShipState, SimEvent, World } from './types';
 
 export const RENEGADE: RenegadeParams = renegadeJson;
@@ -64,24 +65,28 @@ export function hashUnit(seed: number, shipId: number, salt: number): number {
  * lot when that flag is the black one. A renegade's black flag does not outlive its crew.
  */
 export function rebirthFlag(ship: ShipState, seed: number, p: RenegadeParams = RENEGADE): void {
-  ship.nation = nationFor(seed, ship.id);
+  ship.nation = warshipNationFor(seed, ship.id);
   delete ship.falseFlag;
   if (isPirate(ship) && !SHIP_CLASSES[ship.shipClass]?.trader && startsHidden(seed, ship.id, p.falseFlagShare)) ship.falseFlag = falseFlagFor(seed, ship.id);
 }
 
 /**
- * MP 19 (your rule): a pirate on a merchant hull is rare (traderPirateShare of those the lot made pirates) and is met
- * under a false flag; the others are honest traders of that flag. Call it once, when the classes of the ships are set.
+ * The flags by hull, once the classes of the ships are set. MP 19 (your rule): a pirate on a merchant hull is rare
+ * (traderPirateShare of those the lot made pirates) and is met under a false flag. E1-3 (your decision 14 Dec): the honest
+ * merchants are Dutch, but for a few under other flags; the Dutch keep no warships.
  */
-export function settleTraderPirates(world: World, seed: number, p: RenegadeParams = RENEGADE): void {
+export function settleTraderPirates(world: World, seed: number, p: RenegadeParams = RENEGADE, otherShare: number = economyJson.merchantOtherFlagShare): void {
   for (const ship of world.ships) {
-    if (!isPirate(ship) || !SHIP_CLASSES[ship.shipClass]?.trader || !world.bots.some((b) => b.shipId === ship.id)) continue;
-    if (startsHidden(seed, ship.id, p.traderPirateShare)) ship.falseFlag = falseFlagFor(seed, ship.id);
+    if (!world.bots.some((b) => b.shipId === ship.id)) continue;
+    const before = ship.nation;
+    if (!SHIP_CLASSES[ship.shipClass]?.trader) {
+      if (ship.nation === 'netherlands') ship.nation = warshipNationFor(seed, ship.id);
+    } else if (isPirate(ship) && startsHidden(seed, ship.id, p.traderPirateShare)) ship.falseFlag = falseFlagFor(seed, ship.id);
     else {
-      ship.nation = falseFlagFor(seed, ship.id);
+      ship.nation = merchantNationFor(seed, ship.id, otherShare);
       delete ship.falseFlag;
     }
-    retellFlag(world, ship);
+    if (ship.nation !== before || ship.falseFlag) retellFlag(world, ship);
   }
 }
 

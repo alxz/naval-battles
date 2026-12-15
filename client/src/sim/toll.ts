@@ -5,6 +5,7 @@
 
 import { isHuman } from './captains';
 import { SHIP_CLASSES } from './data';
+import { payerOf, purseAt } from './economy';
 import type { ShipState, Village, VillageParams, World } from './types';
 import { villageBears, villageGunSpots } from './villageGuns';
 import { VILLAGES, sideKey, villageGunCount } from './villages';
@@ -41,8 +42,8 @@ export function stepTolls(world: World, p: VillageParams = VILLAGES): void {
   for (const ship of world.ships) {
     for (const v of armed) {
       if (!tollAsked(world, v, ship) || !underGuns(world, v, ship, p)) continue;
-      const from = ship.consign!.from;
-      const payer = eco.ports[from];
+      const from = payerOf(ship)!; // E1-3: a Dutch load is paid for by the guilds
+      const payer = purseAt(world, from);
       if (!payer) continue;
       if (payer.treasury >= p.toll.gold) {
         payer.treasury -= p.toll.gold;

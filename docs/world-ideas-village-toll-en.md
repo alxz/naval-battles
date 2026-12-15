@@ -24,3 +24,5 @@ The first version is built (VIL-8, `dev-log-vil-8.md`). "Later" stays parked.
 
 ## Idea: the Netherlands only trades (the developer's question, 14 Dec, waiting)
 The Dutch have merchants only: no warships, no villages; they hire escorts. Later: neutrality and a port of their own.
+
+**Decided 14 Dec, built in E1-3:** the Netherlands only trades; a few merchants keep other flags, smugglers stay (`dev-log-e1-3.md`).

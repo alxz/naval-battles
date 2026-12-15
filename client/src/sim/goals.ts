@@ -80,7 +80,7 @@ export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: 
 
 /** The gold an event brings to `myId` (plunder, a prize sold, the old ship sold, salvage, ransom received); 0 for any other event. */
 export function goldOfEvent(e: SimEvent, myId: number): number {
-  if (e.type === 'captured' || e.type === 'prizeSold' || e.type === 'oldShipSold' || e.type === 'salvage') return e.byShipId === myId ? e.gold : 0;
+  if (e.type === 'captured' || e.type === 'prizeSold' || e.type === 'oldShipSold' || e.type === 'salvage' || e.type === 'prizeMoney') return e.byShipId === myId ? e.gold : 0;
   if (e.type === 'cargoSold') return e.shipId === myId ? e.gold : 0; // E1-2
   if (e.type === 'ransom') return e.shipId === myId ? e.gold : 0;
   return 0;

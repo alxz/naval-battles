@@ -16,6 +16,7 @@
  * The numbers are in data/convoy.json. Pure rules, no Phaser; the only random numbers are in the world's generator (none here).
  */
 import { isPirate } from './nation';
+import { payerOf, purseAt } from './economy';
 import { retellFlag } from './nation';
 import { noteJoins, openVoyage, stepVoyagePay } from './convoyReward';
 import convoyJson from '../data/convoy.json';
@@ -279,7 +280,7 @@ export function assignConvoys(world: World, islands: readonly Island[], p: Convo
     }
     best.headingRad = trader.headingRad;
     best.team = trader.team;
-    best.nation = trader.nation;
+    if (trader.nation !== 'netherlands') best.nation = trader.nation; // E1-3: a Dutch trader hires her guard under its own flag
     retellFlag(world, best);
     bot.escortOf = trader.id;
     made.push({ escortId: best.id, traderId: trader.id });
@@ -410,7 +411,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     if (members.length === 0 && guards.length === 0) continue;
     const port = nearPort(islands, t, p);
     if (!port || !tb.tradeTo || dist(port, tb.tradeTo) > 60) continue;
-    openVoyage(world, port, t, members.map((m) => shipOf(world, m.shipId)).filter(alive), guards.map((g) => shipOf(world, g.shipId)).filter(alive), p, t.consign?.from); // UI 5: the members that arrive within a minute are paid
+    openVoyage(world, port, t, members.map((m) => shipOf(world, m.shipId)).filter(alive), guards.map((g) => shipOf(world, g.shipId)).filter(alive), p, payerOf(t)); // UI 5: the members that arrive within a minute are paid
     for (const g of guards) releaseEscort(world, g);
     for (const f of members) releaseFollower(world, f);
     escorting -= guards.length;
@@ -434,8 +435,8 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
   };
   // E1-2b (your yes 14 Dec): no free warship of her flag: the port she loaded at hires one of another flag, and pays it on arrival.
   const hireFor = (t: ShipState): ShipState | undefined => {
-    const from = t.consign?.from;
-    const money = from === undefined ? undefined : world.economy?.ports[from];
+    const payer = payerOf(t);
+    const money = payer === undefined ? undefined : purseAt(world, payer);
     if (!money || money.treasury < p.rewardEscortGold + p.rewardPerTraderGold) return undefined;
     let best: ShipState | undefined;
     let bestD = p.matchRangeM;
@@ -490,7 +491,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     delete wb.escortAway;
     escorting++;
     setTeam(world, t.id);
-    note('escort', w.id, { otherId: t.id, n: Math.round(dist(w, t)), text: !own ? `is hired by ${PORTS[t.consign!.from]?.name ?? 'the port'} and comes to the side` : tb.wait ? 'comes to the port' : 'takes the caravan under guard' });
+    note('escort', w.id, { otherId: t.id, n: Math.round(dist(w, t)), text: !own ? `is hired by ${t.consign!.guild ? 'the Dutch guild' : (PORTS[t.consign!.from]?.name ?? 'the port')} and comes to the side` : tb.wait ? 'comes to the port' : 'takes the caravan under guard' });
   }
 
   // --- 6. sailing caravans (and lone traders) of one flag on one way merge; a lone trader joins one ---

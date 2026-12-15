@@ -4,21 +4,40 @@
 //    and comes back for nothing; everybody pays: people and bots, nations and pirates, the havens too;
 //  - with no gold she may still come in, but the port does not repair or refill her; some new hands sign on
 //    (up to `unpaidCrewShare` of a full crew).
-// Merchants' earnings: sim/trade.ts (E1-2). What a port pays out is E1-3.
+// Merchants' earnings: sim/trade.ts (E1-2). What the ports and the Dutch guilds pay out: below and sim/payouts.ts (E1-3).
 
 import economyJson from '../data/economy.json';
 import { goldOf } from './boarding';
 import { DAMAGE } from './data';
 import { isOffenderOf, safePortIndex } from './law';
 import type { Port } from './port';
-import type { Economy, EconomyParams, PortCall, ShipState, World } from './types';
+import type { Economy, EconomyParams, PortCall, ShipState, PortMoney, World } from './types';
 
 export const ECONOMY: EconomyParams = economyJson;
 
 const STEP_HZ = 30; // the fixed step (sim/step.ts; not imported: step.ts imports this file)
 
+export function newMoney(treasury: number): PortMoney {
+  return { treasury, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, duties: 0, insurance: 0, prizeMoney: 0 };
+}
+
 export function newEconomy(ports: number, p: EconomyParams = ECONOMY): Economy {
-  return { ports: Array.from({ length: ports }, () => ({ treasury: p.startTreasury, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0 })), calls: {} };
+  return { ports: Array.from({ length: ports }, () => newMoney(p.startTreasury)), guild: newMoney(p.guildStartTreasury), calls: {} };
+}
+
+/** E1-3: the Dutch guilds' purse has this number where a port index is asked for. */
+export const GUILD = -1;
+
+/** The purse behind a number: a port's treasury or the guilds' (made on first use in an old save). */
+export function purseAt(world: World, index: number): PortMoney | undefined {
+  const eco = world.economy;
+  if (!eco) return undefined;
+  return index === GUILD ? (eco.guild ??= newMoney(ECONOMY.guildStartTreasury)) : eco.ports[index];
+}
+
+/** Who pays for this merchant's voyage: the guilds for a Dutch load, else the port she loaded at (undefined: no voyage). */
+export function payerOf(ship: ShipState): number | undefined {
+  return ship.consign ? (ship.consign.guild ? GUILD : ship.consign.from) : undefined;
 }
 
 /** Which port's safe water is she in (-1: none)? Leaving takes `leaveMarginM` more, so a ship on the edge does not flicker. */

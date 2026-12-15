@@ -8,6 +8,9 @@ export type Nation = 'england' | 'spain' | 'france' | 'netherlands' | 'pirates';
 
 export const NATIONS: readonly Nation[] = ['england', 'spain', 'france', 'netherlands', 'pirates'];
 
+/** E1-3 (your decision 14 Dec): the nations that keep warships and ports. The Netherlands only trades. */
+export const WAR_NATIONS: readonly Nation[] = ['england', 'spain', 'france'];
+
 /**
  * A nation for a bot: random, but the same for the same arena or battle (seed) and ship,
  * so a flag does not change while you watch (a sunk bot comes back under its old flag).
@@ -57,12 +60,11 @@ export function withOnePirate(nations: readonly Nation[], isTrader: readonly boo
 
 /** M4b step 5b-2 (D82): the flag a pirate hides behind: a nation of its own, never the black flag. Same seed and ship, same flag. */
 export function falseFlagFor(seed: number, shipId: number): Nation {
-  const honest = NATIONS.filter((n) => n !== 'pirates');
   let h = (Math.floor(seed) ^ Math.imul(shipId + 7, 0x9e3779b1)) >>> 0; // integer hash (as nationFor): the same on every engine
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
   h = (h ^ (h >>> 15)) >>> 0;
-  return honest[h % honest.length]!;
+  return WAR_NATIONS[h % WAR_NATIONS.length]!;
 }
 
 /**
@@ -94,4 +96,19 @@ export function havenAccess(ship: { id: number; nation?: string }, trader: boole
  */
 export function sameFlag(ship: { nation?: string }, other: { nation?: string } | undefined): boolean {
   return !!other && !!ship.nation && ship.nation !== 'pirates' && other.nation === ship.nation;
+}
+
+/** E1-3: the flag of a warship: as `nationFor`, but never the Dutch one. */
+export function warshipNationFor(seed: number, shipId: number): Nation {
+  const nation = nationFor(seed, shipId);
+  return nation === 'netherlands' ? falseFlagFor(seed, shipId) : nation;
+}
+
+/** E1-3: the flag of an honest merchant: Dutch, but for a few (`otherShare`) under another nation's colours. */
+export function merchantNationFor(seed: number, shipId: number, otherShare: number): Nation {
+  let h = (Math.floor(seed) ^ Math.imul(shipId + 13, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0x297a2d39) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h / 4294967296 < otherShare ? falseFlagFor(seed, shipId) : 'netherlands';
 }

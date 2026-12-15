@@ -88,7 +88,7 @@
     "orderRangeM": 5000,
     "minLandMen": 20,
     "garrisonMen": 40,
-    "busyEnemyM": 500,
+    "busyEnemyM": 300,
     "collectMinGold": 150,
     "collectRangeM": 2500
   }
