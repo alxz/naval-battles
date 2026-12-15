@@ -30,7 +30,7 @@ import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './la
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf, PORTS } from './port';
 import type { Port } from './port';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { CONVOY, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
+import { CONVOY, escortSpares, recallEscort, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
 import { BOTS, DAMAGE, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
@@ -40,7 +40,7 @@ import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
-import { onPostOrder, raidStep, raidTarget } from './villageBots';
+import { chestTarget, onPostOrder, raidStep, raidTarget } from './villageBots';
 import { VILLAGES, landingOf } from './villages';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
@@ -877,6 +877,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     const far = !enemy || enemy.sunk || Math.hypot(enemy.x - ship.x, enemy.y - ship.y) > VILLAGES.toll.busyEnemyM;
     if (far || landingOf(world, id)) return cruise(world, bot, ship, params, islands, p);
   }
+  // VIL-9: an escort too far from its caravan breaks off and sails back.
+  if (!ship.offender && !finishing && !ship.prizeOf && recallEscort(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
   if (enemy && !enemy.sunk && !(bot.ignore && bot.ignore.enemyId === enemy.id) && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
   if (bot.mode === 'board') bot.mode = 'chase';
@@ -1525,7 +1527,10 @@ function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: Shi
   bot.tradeTo = next.stop;
   if (next.planned) world.events.push({ type: 'routePlanned', shipId: ship.id, stops: next.planned.stops, kind: next.planned.kind });
   // VIL-3: a warship with men to spare sometimes makes for a village of somebody else instead (sim/villageBots.ts).
-  const raid = raidTarget(world, bot, ship);
+  delete bot.collectId;
+  const chest = chestTarget(world, bot, ship);
+  if (chest) bot.collectId = chest.id;
+  const raid = chest ?? raidTarget(world, bot, ship);
   if (raid) {
     bot.tradeTo = { x: raid.pierX, y: raid.pierY };
     bot.villageId = raid.id;
@@ -1903,6 +1908,7 @@ export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, 
   if (crewOf(ship) < params.sailCrew + 4) return false;
   if (protectedByPort(enemy) || protectedByPort(ship)) return false;
   const mine = world.bots.find((x) => x.shipId === ship.id);
+  if (mine && escortSpares(world, ship, mine, enemy)) return false; // VIL-9
   if (mine && !mayFight(world, mine, ship, enemy.id)) return false; // MP 19: no scavenging by an honest trader
   const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
   if (enemy.struck) return d <= b.struckRangeM;

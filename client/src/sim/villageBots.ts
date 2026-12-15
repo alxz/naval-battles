@@ -45,6 +45,25 @@ export function raidTarget(world: World, bot: BotState, ship: ShipState, p = VIL
   return best;
 }
 
+/** VIL-9: a warship passing its own side's village with a full chest calls for it (no random draw). */
+export function chestTarget(world: World, bot: BotState, ship: ShipState, p = VILLAGES): Village | undefined {
+  const params = SHIP_CLASSES[ship.shipClass];
+  if (!world.villages || !params || params.trader || ship.offender || ship.prizeOf || bot.escortOf !== undefined) return undefined;
+  const key = sideKey(world, ship);
+  let best: Village | undefined;
+  let bestD = p.toll.collectRangeM;
+  for (const v of world.villages) {
+    if (v.owner !== key || v.treasury < p.toll.collectMinGold) continue;
+    if (world.bots.some((o) => o !== bot && o.collectId === v.id && o.villageId === v.id)) continue; // another is on the way
+    const d = Math.hypot(v.pierX - ship.x, v.pierY - ship.y);
+    if (d < bestD) {
+      best = v;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 /** How far from the pier a raiding bot stops sailing on and starts to lie still. */
 const SLOW_M = 220;
 /** A raid that has not reached the pier in this time (10 minutes) is given up. */
@@ -76,7 +95,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     delete bot.stormed;
     return null;
   }
-  if (!v || (!landing && (!raidable(world, ship, v) || world.tick - (bot.raidTick ?? world.tick) > RAID_GIVE_UP_TICKS * (bot.postId === v.id ? 2 : 1))) || ship.offender || boardingOf(world, ship.id)) {
+  if (!v || (!landing && ((!raidable(world, ship, v) && !(bot.collectId === v.id && v.owner === key)) || world.tick - (bot.raidTick ?? world.tick) > RAID_GIVE_UP_TICKS * (bot.postId === v.id ? 2 : 1))) || ship.offender || boardingOf(world, ship.id)) {
     delete bot.villageId;
     delete bot.raidTick;
     return null;
@@ -85,6 +104,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
   if (landing) {
     if (v.owner === key) {
       delete bot.villageId; // taken: the village is its own now
+      delete bot.collectId;
       delete bot.raidTick;
       delete bot.stormed;
       return [{ type: 'villageLeave', shipId: ship.id }];
@@ -145,7 +165,7 @@ export function onPostOrder(bot: BotState): boolean {
 function freeForPost(world: World, ship: ShipState, bot: BotState, p: VillageParams): boolean {
   const params = SHIP_CLASSES[ship.shipClass];
   if (!params || params.trader || ship.sunk || ship.struck || ship.prizeOf || ship.offender || ship.aground || isHuman(world, ship.id)) return false;
-  if (bot.renegade || bot.escortOf !== undefined || bot.villageId !== undefined || boardingOf(world, ship.id)) return false;
+  if (bot.renegade || bot.escortOf !== undefined || (bot.villageId !== undefined && bot.villageId !== bot.collectId) || boardingOf(world, ship.id)) return false;
   if (['engage', 'ram', 'finish', 'board', 'flee', 'repair', 'port', 'outlaw', 'breakOff'].includes(bot.mode)) return false;
   return ship.hull >= params.hullPoints * 0.6 && menToLand(ship, p) >= p.toll.minLandMen;
 }
@@ -185,6 +205,7 @@ export function stepPostOrders(world: World, p: VillageParams = VILLAGES): void 
     const { ship, bot, v } = best;
     bot.villageId = v.id;
     bot.postId = v.id;
+    delete bot.collectId; // VIL-9: an order comes before fetching a chest
     bot.raidTick = world.tick;
     bot.tradeTo = { x: v.pierX, y: v.pierY };
     delete bot.route;

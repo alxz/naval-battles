@@ -15,6 +15,7 @@
  *   - the voyage ends in a port: the caravan breaks up and, if a free escort is near, forms again for the next voyage.
  * The numbers are in data/convoy.json. Pure rules, no Phaser; the only random numbers are in the world's generator (none here).
  */
+import { isPirate } from './nation';
 import { retellFlag } from './nation';
 import { noteJoins, openVoyage, stepVoyagePay } from './convoyReward';
 import convoyJson from '../data/convoy.json';
@@ -24,6 +25,11 @@ import { nearestOpenWater } from './spawn';
 import type { BotState, Island, ShipState, World } from './types';
 
 export interface ConvoyParams {
+  leashM: number; // VIL-9: an escort farther than this from its caravan sails back
+  returnM: number; // VIL-9: ... until it is this close again
+  finishHullShare: number; // VIL-9: an enemy with this share of hull left (or struck) may be finished off
+  finishRangeM: number; // VIL-9: ... when it is this close
+  defendM: number; // VIL-9: an enemy that hit the escort and is this close is fought
   share: number; // the part of the traders that get an escort at the start
   stationM: number; // the escort's place: this far astern of the leader
   joinM: number; // within this distance of its station the ship only matches the leader's course and speed
@@ -88,6 +94,37 @@ export function escorteeOf(world: World, bot: BotState): ShipState | undefined {
   return t;
 }
 
+/** VIL-9 (your test 14 Dec): a warship on escort duty leaves other nations' merchants alone (pirates and renegades are fair game). */
+export function escortSpares(world: World, ship: ShipState, bot: BotState, other: ShipState): boolean {
+  if (isPirate(ship) || bot.renegade || ship.prizeOf || !escorteeOf(world, bot)) return false;
+  if (!isTrader(other) || isPirate(other)) return false;
+  return !world.bots.some((b) => b.shipId === other.id && b.renegade);
+}
+
+/**
+ * VIL-9: the escort's leash. Farther than `leashM` from every trader of its caravan it breaks off and sails back (until within
+ * `returnM`). Two exceptions: the enemy is nearly beaten and close (it finishes the fight, but never past twice the leash), or
+ * the enemy that hit it is close (it defends itself). Returns true while the escort must sail back.
+ */
+export function recallEscort(world: World, ship: ShipState, bot: BotState, enemy: ShipState | undefined, p: ConvoyParams = CONVOY): boolean {
+  const leader = escorteeOf(world, bot);
+  const params = SHIP_CLASSES[ship.shipClass];
+  if (!leader || !params || ship.hull < params.hullPoints * 0.5) {
+    delete bot.escortRecall;
+    return false;
+  }
+  const far = Math.min(...tradersOfCaravan(world, leader.id).map((t) => dist(t, ship)));
+  if (far > p.leashM) bot.escortRecall = true;
+  else if (far <= p.returnM) delete bot.escortRecall;
+  if (!bot.escortRecall) return false;
+  if (!enemy || enemy.sunk) return true;
+  const d = dist(enemy, ship);
+  if (bot.hitBy?.id === enemy.id && d <= p.defendM) return false;
+  const hull = SHIP_CLASSES[enemy.shipClass]?.hullPoints ?? 0;
+  const beaten = !!enemy.struck || enemy.hull <= hull * p.finishHullShare;
+  return !(beaten && d <= p.finishRangeM && far <= p.leashM * 2);
+}
+
 /** The leader a ship keeps station on: for an escort the leader it guards, for a follower her leader. `follower`: true for a trader. */
 export function guideOf(world: World, bot: BotState): { leader: ShipState; follower: boolean } | undefined {
   const e = escorteeOf(world, bot);
@@ -115,6 +152,7 @@ export function tradersOfCaravan(world: World, leaderId: number): ShipState[] {
 /** The pair breaks up: the escort is on its own again (its own side). */
 export function releaseEscort(world: World, bot: BotState): void {
   delete bot.escortAway;
+  delete bot.escortRecall;
   if (bot.escortOf === undefined) return;
   delete bot.escortOf;
   const mine = shipOf(world, bot.shipId);

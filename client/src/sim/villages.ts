@@ -42,16 +42,16 @@ export const VILLAGE_SITES: readonly Site[] = (mapPicture.towns as { port: strin
     return { name: t.port.replace(/ village$/, ''), x: t.flag.x, y: t.flag.y, pierX: far ? bx : ax, pierY: far ? by : ay, rootX: far ? ax : bx, rootY: far ? ay : by };
   });
 
-/** The most men a village holds: the biggest crew of a class (a frigate's). */
-export function villageRoom(): number {
-  return Math.max(...Object.values(SHIP_CLASSES).map((c) => c.crew));
+/** The most men a village holds (VIL-9, your test 14 Dec: far fewer than the biggest ship carries, so others can take it). */
+export function villageRoom(p: VillageParams = VILLAGES): number {
+  return p.roomMen;
 }
 
 const between = (r: number, [lo, hi]: [number, number]): number => Math.round(lo + (hi - lo) * r);
 
 /** The villages at the start of a battle, by seed: locals, pirates (no flag) or a garrison of the nearest port's nation (flag up). */
 export function makeVillages(seed: number, sites: readonly Site[] = VILLAGE_SITES, ports: readonly Port[] = PORTS, p: VillageParams = VILLAGES): Village[] {
-  const room = villageRoom();
+  const room = villageRoom(p);
   return sites.map((s, i) => {
     const id = i + 1;
     const kind = hashUnit(seed, id, 401);
@@ -289,6 +289,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
     v.flagUp = true;
     v.held = true; // VIL-8: its new garrison grows
     v.men = Math.min(v.room, storm.men);
+    ship.crew = crewOf(ship) + (storm.men - v.men); // VIL-9: those who do not fit in the village row back
     v.growSeconds = 0;
     const c = (world.credit ??= { damage: {}, points: {}, sinks: {} });
     c.points[ship.id] = (c.points[ship.id] ?? 0) + p.capturePoints;

@@ -6,7 +6,7 @@ import { PRIZE } from './data';
 import { ECONOMY, newEconomy } from './economy';
 import { PORTS } from './port';
 import { stepPostOrders, onPostOrder } from './villageBots';
-import { stepTolls, tollAsked, tollPort, underGuns } from './toll';
+import { stepTolls, tollAsked, underGuns } from './toll';
 import { villageGunSpots, villageTarget, seawardRad } from './villageGuns';
 import { VILLAGES, makeVillages, sideKey, stepVillages } from './villages';
 import type { ShipState, Village, World } from './types';
@@ -36,9 +36,7 @@ describe('VIL-8: village tolls', () => {
     const gold = VILLAGES.toll.gold;
     expect(t.tollPaid).toEqual([v.id]);
     expect(w.economy!.ports[0]!.tollsPaid).toBe(gold);
-    const at = tollPort(v);
-    if (at >= 0) expect(w.economy!.ports[at]!.tolls).toBe(gold);
-    else expect(v.treasury).toBe(gold);
+    expect(v.treasury).toBe(gold); // VIL-9: into the village chest
     expect(w.events.filter((e) => e.type === 'toll')).toHaveLength(1);
   });
 

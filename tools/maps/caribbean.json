@@ -1151,6 +1151,22 @@
    "name": "Tortuga north",
    "island": "Tortuga",
    "side": "n"
+  },
+  {
+   "name": "Cuba north centre",
+   "island": "Cuba",
+   "atPx": [
+    865,
+    398
+   ]
+  },
+  {
+   "name": "Cuba west",
+   "island": "Cuba",
+   "atPx": [
+    662,
+    408
+   ]
   }
  ],
  "compress": [

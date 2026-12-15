@@ -116,7 +116,7 @@ export type SimEvent =
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
   | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
-  | { type: 'toll'; shipId: number; villageId: number; port: number; toPort: number; gold: number } // VIL-8: a merchant paid a village's toll (toPort -1: the village's own chest)
+  | { type: 'toll'; shipId: number; villageId: number; port: number; gold: number } // VIL-8: a merchant paid a village's toll (into the village's chest, VIL-9)
   | { type: 'tollRefused'; shipId: number; villageId: number; port: number } // VIL-8: her port could not pay: the guns fire
   | { type: 'postOrder'; shipId: number; villageId: number } // VIL-8: a warship is sent to take a passage village
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
@@ -407,7 +407,6 @@ export interface PortMoney {
   trade: number; // E1-2: gold earned by cargoes loaded here
   cargoes: number; // ...and how many arrived
   guards: number; // E1-2b: paid to escorts
-  tolls: number; // VIL-8: village tolls received (from merchants passing its nation's posts)
   tollsPaid: number; // VIL-8: ... and paid for the merchants that loaded here
 }
 
@@ -642,6 +641,7 @@ export interface VillageBattery {
 }
 
 export interface VillageParams {
+  roomMen: number; // VIL-9: the most men a village holds
   guns: VillageGunParams;
   landRadiusM: number; // a ship may land its men within this of the pier's sea end
   maxLandSpeedMps: number; // ... going no faster than this
@@ -686,6 +686,8 @@ export interface VillageParams {
 
 /** VIL-8: village tolls and the orders to take the passage villages (data/villages.json `toll`). */
 export interface TollParams {
+  collectMinGold: number; // VIL-9: a bot warship of the holder calls for the chest when it holds at least this
+  collectRangeM: number; // VIL-9: ... and it passes within this distance
   gold: number; // a foreign merchant pays this to a village whose guns she passes, once a voyage
   posts: string[]; // the villages on the passages: a side sends a warship to take one
   orderEverySeconds: number; // a side gives such an order this often at most
@@ -780,6 +782,8 @@ export interface BotState {
   wait?: { seconds: number }; // Squadrons 2: a trader lying in port for an escort (up to waitS)
   waitCooldown?: number; // Squadrons 2: seconds before this trader may wait again (after it left the port)
   caravanNo?: number; // Squadrons 3: the serial number of the caravan this ship belongs to (view only: the badge and the colour)
+  escortRecall?: boolean; // VIL-9: this escort has gone too far from its caravan and is sailing back
+  collectId?: number; // VIL-9: the village of its own side whose chest this bot is fetching
   escortAway?: number; // Squadrons 2: seconds this escort has been out of reach of its caravan
   enemyId: number;
   mode: BotMode;

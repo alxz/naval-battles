@@ -30,8 +30,9 @@
   "lossShare": 0.6,
   "estimateError": 0.25,
   "minAboardShare": 0.25,
-  "incomePerMinute": 20,
-  "treasuryCap": 600,
+  "incomePerMinute": 10,
+  "treasuryCap": 800,
+  "roomMen": 60,
   "growSeconds": 180,
   "withdrawFee": 20,
   "capturePoints": 1,
@@ -70,7 +71,7 @@
     "hitsToSilence": 3,
     "hitRadiusM": 10,
     "gunTopM": 6,
-    "restoreSeconds": 180,
+    "restoreSeconds": 300,
     "stormBonusPerGun": 0.12
   },
   "ownWindowSeconds": 60,
@@ -82,11 +83,13 @@
   },
   "toll": {
     "gold": 80,
-    "posts": ["Ile-a-Vache north", "Beata north", "Hispaniola south", "Juventud north", "Cuba north east", "Caicos south"],
+    "posts": ["Ile-a-Vache north", "Beata north", "Hispaniola south", "Juventud north", "Cuba north east", "Caicos south", "Cuba north centre", "Cuba west"],
     "orderEverySeconds": 240,
     "orderRangeM": 5000,
     "minLandMen": 20,
     "garrisonMen": 40,
-    "busyEnemyM": 500
+    "busyEnemyM": 500,
+    "collectMinGold": 150,
+    "collectRangeM": 2500
   }
 }
