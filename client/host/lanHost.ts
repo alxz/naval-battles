@@ -12,11 +12,17 @@
 // name, lists who is there and the first one presses START. A game already running takes new people at once.
 // A new sea (a new seed, everybody back to the lobby):  curl -X POST http://<address>:4200/new   or the NEW SEA button of the lobby.
 // The log of this host is at  http://<address>:4200/log  and a short status at  /status.
+// E1-5a: the admin page  http://<address>:4200/admin?token=<token>  (this computer needs no token; the token is printed at the start and kept in
+// <dir>/admin-token.txt): bots, speed, seed, side, NEW SEA, restart, stop. The settings are kept in <dir>/host-settings.json, so the next start
+// needs no options at all: `npm run serve`. Options on the command line still win over the file.
 
 import { createServer } from 'node:http';
 import { gunzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { collectLogs, pruneLogs, type ClientLogs, type LogPage } from './clientLogs';
+import { adminAllowed, loadSettings, parseSettings, saveSettings, type HostSettings } from './adminSettings';
+import { adminHtml } from './adminPage';
+import { randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
@@ -44,6 +50,8 @@ interface Options {
   dist: string;
   dir: string;
   deflate: boolean;
+  given: ReadonlySet<string>; // E1-5a: the options that were really typed (they win over host-settings.json)
+  adminToken: string | null;
   /** MP-10: logs older than this many days are removed from `dir` (the newest 3 always stay). */
   keepDays: number;
 }
@@ -65,6 +73,8 @@ function options(argv: readonly string[]): Options {
     dist: resolve(get('dist', 'dist')),
     dir: resolve(get('dir', 'host-logs')),
     keepDays: Number.isFinite(Number(get('keep-days', ''))) && Number(get('keep-days', '')) > 0 ? Number(get('keep-days', '')) : 5,
+    given: new Set(['bots', 'speed', 'snap', 'seed', 'side', 'nation'].filter((n) => argv.includes(`--${n}`))),
+    adminToken: get('admin-token', '') || null,
     deflate: argv.includes('--deflate'), // D108: compress the snapshots on the wire (about 5 times smaller, a little more delay jitter); off on a LAN
   };
 }
@@ -76,6 +86,22 @@ const two = (n: number): string => String(n).padStart(2, '0');
 const stamp = `${startedAt.getFullYear()}-${two(startedAt.getMonth() + 1)}-${two(startedAt.getDate())}-${two(startedAt.getHours())}${two(startedAt.getMinutes())}`;
 if (!existsSync(opt.dir)) mkdirSync(opt.dir, { recursive: true });
 const logFile = join(opt.dir, `naval-host-log-${stamp}.txt`);
+
+// E1-5a: the settings: the file of the last run, then the typed options on top; the admin page changes them while the host runs.
+const settingsFile = join(opt.dir, 'host-settings.json');
+const saved = loadSettings(settingsFile);
+const settings: HostSettings = {
+  bots: opt.given.has('bots') ? opt.bots : (saved.bots ?? opt.bots),
+  speed: opt.given.has('speed') ? opt.speed : (saved.speed ?? opt.speed),
+  snap: opt.given.has('snap') ? opt.snap : (saved.snap ?? opt.snap),
+  seed: opt.given.has('seed') ? opt.seed : (saved.seed ?? null),
+  choice: opt.nation ?? (opt.given.has('side') ? (opt.side === 'pirate' ? 'pirate' : 'spain') : (saved.choice ?? 'spain')),
+};
+// The token of the admin page: typed, or the one in the file (made at the first start), so a bookmark keeps working.
+const tokenFile = join(opt.dir, 'admin-token.txt');
+const adminToken = opt.adminToken ?? (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
+const token = adminToken.length >= 8 ? adminToken : randomBytes(8).toString('hex');
+if (token !== adminToken && opt.adminToken === null) writeFileSync(tokenFile, token + '\n');
 
 function clock(): string {
   const t = Math.floor(core.world.tick * STEP_SECONDS);
@@ -89,14 +115,14 @@ function log(line: string): void {
   console.log(text);
 }
 
-let seed = opt.seed;
+let seed = settings.seed ?? (Date.now() % 1000000) + 1;
 // MP-6: the side of the humans: the lobby leader chooses (Spanish navy first: four ports over the whole map); `--side pirate` or `--nation france` set the start.
-let choice: SideChoice = opt.nation ?? (opt.side === 'pirate' ? 'pirate' : 'spain');
+let choice: SideChoice = settings.choice;
 let builtChoice: SideChoice = choice;
 function makeCore(): HostCore {
   const { side, nation } = sideOfChoice(choice);
   builtChoice = choice;
-  return new HostCore({ seed, side, bots: opt.bots, nation, speedScale: opt.speed ?? undefined }, (line) => log(line));
+  return new HostCore({ seed, side, bots: settings.bots, nation, speedScale: settings.speed ?? undefined, snapEverySteps: settings.snap ?? undefined }, (line) => log(line));
 }
 let core = makeCore();
 const warmMs = warmUpHost(); // MP-8 (F3): node compiles the hot code now, not in the first seconds of the game
@@ -105,7 +131,7 @@ let begun = false; // the game has started: new people join it at once
 lines.push('Cane, Salt & Gunpowder: LAN host log (MP-3)');
 lines.push(`started ${startedAt.toString()}`);
 lines.push(`build: ${BUILD_LABEL.slice(0, 120)}`);
-lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${opt.speed ?? NET.speedScale}, a snapshot every ${opt.snap ?? NET.snapshotEverySteps} steps, port ${opt.port}`);
+lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${settings.speed ?? NET.speedScale}, a snapshot every ${settings.snap ?? NET.snapshotEverySteps} steps, port ${opt.port}`);
 lines.push(`warm-up: ${warmMs} ms`);
 lines.push('');
 
@@ -168,6 +194,75 @@ const server = createServer((req, res) => {
     const disposition = page?.filename ? { 'content-disposition': `${page.attachment ? 'attachment' : 'inline'}; filename="${page.filename}"` } : {};
     res.writeHead(page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', 'cache-control': 'no-store', 'access-control-allow-origin': '*', ...disposition });
     res.end(page?.body ?? 'not found');
+    return;
+  }
+  if (url.pathname === '/admin') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); // the page is inert: its calls need the token
+    res.end(adminHtml());
+    return;
+  }
+  if (url.pathname.startsWith('/admin/')) {
+    const given = req.headers['x-admin-token'];
+    const reply = (code: number, body: unknown): void => {
+      res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(typeof body === 'string' ? body : JSON.stringify(body));
+    };
+    if (!adminAllowed(req.socket.remoteAddress, typeof given === 'string' ? given : null, token)) {
+      log(`ADMIN REFUSED: ${url.pathname} from ${req.socket.remoteAddress ?? '?'}`);
+      reply(403, 'the token is missing or wrong');
+      return;
+    }
+    if (url.pathname === '/admin/state' && req.method === 'GET') {
+      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), phase: begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, log: lines.slice(-30) });
+      return;
+    }
+    if (req.method !== 'POST') {
+      reply(404, 'not found');
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size <= 4096) chunks.push(c);
+    });
+    req.on('end', () => {
+      let body: unknown = {};
+      try {
+        const text = Buffer.concat(chunks).toString('utf8');
+        body = text ? (JSON.parse(text) as unknown) : {};
+      } catch {
+        reply(400, 'bad request');
+        return;
+      }
+      if (size > 4096) {
+        reply(413, 'too long');
+        return;
+      }
+      if (url.pathname === '/admin/settings') {
+        const r = parseSettings(body, settings);
+        if (!r.ok) {
+          reply(400, r.reason);
+          return;
+        }
+        Object.assign(settings, r.settings);
+        saveSettings(settingsFile, settings);
+        log(`ADMIN: settings ${JSON.stringify(settings)}`);
+        reply(200, settings);
+      } else if (url.pathname === '/admin/new') {
+        log('ADMIN: a new sea');
+        newSea();
+        reply(200, { seed });
+      } else if (url.pathname === '/admin/restart') {
+        log('ADMIN: restart asked: the host ends with the code 42');
+        reply(200, {});
+        setTimeout(() => process.exit(RESTART_CODE), 400);
+      } else if (url.pathname === '/admin/stop') {
+        log('ADMIN: stop asked');
+        reply(200, {});
+        setTimeout(finish, 400);
+      } else reply(404, 'not found');
+    });
     return;
   }
   if (url.pathname === '/status') {
@@ -265,7 +360,8 @@ function newSea(): void {
   for (const [id, ws] of sockets) people.push({ id, ws, name: core.connectionName(id) ?? `CAPTAIN${id}` });
   for (const p of people) core.leave(p.id);
   sockets.clear();
-  seed = (Date.now() % 1000000) + 1;
+  seed = settings.seed ?? (Date.now() % 1000000) + 1;
+  choice = settings.choice; // E1-5a: the admin's start side (the leader may change it again in the lobby)
   core = makeCore();
   begun = false;
   log(`NEW SEA: seed ${seed}; back to the lobby: ${people.map((p) => p.name).join(', ') || 'nobody'}`);
@@ -444,6 +540,7 @@ server.listen(opt.port, '0.0.0.0', () => {
   for (const list of Object.values(networkInterfaces())) {
     for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) console.log(`  open  http://${a.address}:${opt.port}/?join`);
   }
+  console.log(`  admin http://localhost:${opt.port}/admin   (from another computer: add  ?token=${token} )`);
   console.log(`  log   http://localhost:${opt.port}/log   (also written to ${logFile} every minute and on exit)`);
 });
 

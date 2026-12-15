@@ -2,14 +2,16 @@
 // It builds the game (dist/) and the LAN host (.host/), then runs the host; the host serves the start page of the game (TO BATTLE! /
 // ARENA / LAN), Solo and the arena run in the browser, LAN captains join the host. When the host ends with the code 42 (the gears item
 // "restart server") it is started again, a new world and the lobby; with --rebuild the game and the host are built again first (new code).
-// Ctrl+C ends everything. Host options (--port, --seed, --side, --bots ...) go to the host as they are: see host/lanHost.ts.
+// `--no-build` skips the first build when dist/ and .host/ exist. E1-5a: the host keeps its settings (bots, speed, seed, side) in host-logs/host-settings.json
+// and has an admin page /admin: no other options are needed, `npm run serve` is the one way to start. Ctrl+C ends everything. Host options (--port, --seed, --side, --bots ...) go to the host as they are: see host/lanHost.ts.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 const RESTART_CODE = 42;
 const args = process.argv.slice(2);
 const rebuild = args.includes('--rebuild');
-const hostArgs = args.filter((a) => a !== '--rebuild');
+const noBuild = args.includes('--no-build'); // E1-5a: the game and the host are built already (a quick start)
+const hostArgs = args.filter((a) => a !== '--rebuild' && a !== '--no-build');
 
 function build() {
   for (const config of [[], ['--config', 'vite.host.config.ts']]) {
@@ -21,7 +23,8 @@ function build() {
   }
 }
 
-build();
+if (noBuild && existsSync('dist/index.html') && existsSync('.host/lanHost.js')) console.log('--no-build: the game and the host are used as they are');
+else build();
 for (;;) {
   if (!existsSync('.host/lanHost.js')) {
     console.error('.host/lanHost.js is missing');
