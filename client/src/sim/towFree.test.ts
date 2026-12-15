@@ -1,7 +1,8 @@
 // E1-4: a bot that lies aground for 90 s in a row is towed to open water; a captain is not.
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
-import { BOTS } from './data';
+import { BOTS, ISLANDS, SHIP_CLASSES, WORLD } from './data';
+import { isOpenWater } from './spawn';
 import { stepTowFree } from './towFree';
 
 describe('E1-4: towed free', () => {
@@ -49,5 +50,16 @@ describe('E1-4: towed free', () => {
       stepTowFree(w);
     }
     expect(w.events.some((e) => e.type === 'towedFree')).toBe(false);
+  });
+
+  it('E1-4c: the tow is 45 s and leaves the ship at least 60 m from any land', () => {
+    expect(BOTS.towFreeSeconds).toBe(45);
+    const w = createArenaWorld(5150, 12);
+    const ship = w.ships.find((s) => !s.sunk)!;
+    for (let i = 0; i < limit; i++) {
+      ship.aground = true;
+      stepTowFree(w);
+    }
+    expect(isOpenWater(ship.x, ship.y, SHIP_CLASSES[ship.shipClass]!, ISLANDS, WORLD, 10, 20)).toBe(true);
   });
 });

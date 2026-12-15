@@ -11,5 +11,7 @@
   "shiftMaxSeconds": 300,
   "shiftMinDeg": 30,
   "shiftMaxDeg": 90,
-  "shiftTurnDegPerDrift": 6
+  "shiftTurnDegPerDrift": 6,
+  "tradeCenterBearingDeg": 80,
+  "tradeHalfWidthDeg": 60
 }

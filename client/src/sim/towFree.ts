@@ -8,6 +8,7 @@ import type { BotParams, World } from './types';
 
 const STEP_HZ = 30;
 const TOW_RADIUS_M = 1600;
+const TOW_MARGIN_M = 60; // E1-4c: the boats tow her well clear of the quay (arena 1526: towed to 49 m from a quay ship, a fluyt stuck again)
 
 export function stepTowFree(world: World, p: BotParams = BOTS): void {
   const limit = Math.round(p.towFreeSeconds * STEP_HZ);
@@ -19,7 +20,7 @@ export function stepTowFree(world: World, p: BotParams = BOTS): void {
     ship.groundedSteps = (ship.groundedSteps ?? 0) + 1;
     if (ship.groundedSteps < limit) continue;
     const params = SHIP_CLASSES[ship.shipClass];
-    const spot = params ? nearestOpenWater(ship.x, ship.y, params, ISLANDS, WORLD, TOW_RADIUS_M) : null;
+    const spot = params ? nearestOpenWater(ship.x, ship.y, params, ISLANDS, WORLD, TOW_RADIUS_M, TOW_MARGIN_M) ?? nearestOpenWater(ship.x, ship.y, params, ISLANDS, WORLD, TOW_RADIUS_M) : null;
     delete ship.groundedSteps;
     if (!spot) continue;
     world.events.push({ type: 'towedFree', shipId: ship.id, x: ship.x, y: ship.y, toX: spot.x, toY: spot.y, seconds: p.towFreeSeconds });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { radToDeg, normalizeAngle } from './angles';
+import { bearingDegToHeadingRad, radToDeg, normalizeAngle } from './angles';
 import { WIND } from './data';
 import { STEP_SECONDS, WIND_DRIFT_TICKS, stepWorld } from './step';
-import { driftWind } from './wind';
+import { driftWind, intoTradeSector } from './wind';
 import { createWorld } from './world';
 
 describe('driftWind', () => {
@@ -79,5 +79,47 @@ describe('wind shifts (M3 step 1b)', () => {
       expect(swing).toBeGreaterThanOrEqual(WIND.shiftMinDeg - 1e-9);
       expect(swing).toBeLessThanOrEqual(WIND.shiftMaxDeg + 1e-9);
     }
+  });
+});
+
+describe('E1-4c: the trade-wind sector', () => {
+  const sector = (a: number) => Math.abs(radToDeg(normalizeAngle(a - bearingDegToHeadingRad(WIND.tradeCenterBearingDeg))));
+
+  it('the base direction never leaves the sector over many shifts (several seeds)', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const w = createWorld(seed);
+      const fast = { ...WIND, shiftMinSeconds: 10, shiftMaxSeconds: 10 };
+      for (let i = 0; i < 3000; i++) {
+        driftWind(w, fast);
+        expect(sector(w.wind.baseFromRad)).toBeLessThanOrEqual(WIND.tradeHalfWidthDeg + 1e-6);
+      }
+    }
+  });
+
+  it('the compass bearing of the base stays inside the sector over a long game (no west or south wind)', () => {
+    const w = createWorld(3);
+    const fast = { ...WIND, shiftMinSeconds: 10, shiftMaxSeconds: 10 };
+    for (let i = 0; i < 3000; i++) {
+      driftWind(w, fast);
+      const bearing = radToDeg(w.wind.baseFromRad) + 90;
+      const b = ((bearing % 360) + 360) % 360;
+      expect(b).toBeGreaterThanOrEqual(WIND.tradeCenterBearingDeg - WIND.tradeHalfWidthDeg - 1e-6);
+      expect(b).toBeLessThanOrEqual(WIND.tradeCenterBearingDeg + WIND.tradeHalfWidthDeg + 1e-6);
+    }
+  });
+
+  it('intoTradeSector keeps an inside direction and moves an outside one to the nearest edge', () => {
+    const inside = bearingDegToHeadingRad(WIND.tradeCenterBearingDeg);
+    expect(intoTradeSector(inside, WIND)).toBeCloseTo(inside);
+    const west = bearingDegToHeadingRad(270); // a west wind: far outside
+    expect(sector(intoTradeSector(west, WIND))).toBeCloseTo(WIND.tradeHalfWidthDeg, 5);
+  });
+
+  it('a debug wind outside the sector is brought back at the next shift', () => {
+    const w = createWorld(7);
+    w.wind.baseFromRad = bearingDegToHeadingRad(270);
+    w.wind.shiftInSeconds = 0;
+    driftWind(w, WIND);
+    expect(sector(w.wind.baseFromRad)).toBeLessThanOrEqual(WIND.tradeHalfWidthDeg + 1e-6);
   });
 });

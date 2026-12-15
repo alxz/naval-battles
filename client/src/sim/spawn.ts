@@ -71,9 +71,10 @@ export function nearestOpenWater(
   islands: readonly Island[],
   world: WorldBounds = WORLD,
   maxRadiusM = 800,
+  marginM = 10,
 ): { x: number; y: number } | null {
-  // A hand-placed ship needs less room than a spawned one: 10 m of water, and the reef itself is the edge.
-  const ok = (px: number, py: number): boolean => isOpenWater(px, py, params, islands, world, 10, 20);
+  // A hand-placed ship needs less room than a spawned one: 10 m of water (marginM), and the reef itself is the edge.
+  const ok = (px: number, py: number): boolean => isOpenWater(px, py, params, islands, world, marginM, 20);
   if (ok(x, y)) return { x, y };
   for (let r = 40; r <= maxRadiusM; r += 40) {
     for (let k = 0; k < 16; k++) {
