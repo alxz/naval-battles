@@ -96,15 +96,15 @@ describe('E1-4c: the trade-wind sector', () => {
     }
   });
 
-  it('the compass bearing of the base stays inside the sector over a long game (no west or south wind)', () => {
+  it('the compass bearing of the base stays inside the sector over a long game (no south-west or west wind)', () => {
     const w = createWorld(3);
     const fast = { ...WIND, shiftMinSeconds: 10, shiftMaxSeconds: 10 };
     for (let i = 0; i < 3000; i++) {
       driftWind(w, fast);
+      // the distance of the compass bearing of the base from the sector centre (the sector may cross north: -45..135)
       const bearing = radToDeg(w.wind.baseFromRad) + 90;
-      const b = ((bearing % 360) + 360) % 360;
-      expect(b).toBeGreaterThanOrEqual(WIND.tradeCenterBearingDeg - WIND.tradeHalfWidthDeg - 1e-6);
-      expect(b).toBeLessThanOrEqual(WIND.tradeCenterBearingDeg + WIND.tradeHalfWidthDeg + 1e-6);
+      const off = Math.abs(((bearing - WIND.tradeCenterBearingDeg + 540) % 360) - 180);
+      expect(off).toBeLessThanOrEqual(WIND.tradeHalfWidthDeg + 1e-6);
     }
   });
 

@@ -14,7 +14,7 @@
   "otherGoods": ["guns", "powder", "tobacco"],
   "farBonusPerKm": 0.1,
   "upwindDeg": 70,
-  "upwindWeight": 0.35,
+  "upwindWeight": 0.7,
   "freightMult": 5,
   "havenMult": 2,
   "smugglerRunShare": 0.5,
