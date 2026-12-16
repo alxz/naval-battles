@@ -1,0 +1,93 @@
+{
+  "source": "UI-6: how the picture of each port looks (view/portPicture.ts makes it by code). landmark: the one thing that tells the port from the others; time: the light; side: where the land lies (-1 left, 1 right); hills: green / dry / rocky; ships: how many sails lie in the bay. fixedLight: while the world has no day and night every port is drawn in this light (the per-port time stays for the day-night step: then the picture follows the world clock); empty = each port's own time.",
+  "fixedLight": "day",
+  "default": {
+    "landmark": "none",
+    "time": "day",
+    "side": 1,
+    "hills": "green",
+    "ships": 2
+  },
+  "ports": {
+    "Port Royal": {
+      "landmark": "fortWalls",
+      "time": "day",
+      "side": 1,
+      "hills": "dry",
+      "ships": 3,
+      "caption": "Brick fort and crowded masts: the richest nest of the English"
+    },
+    "Havana": {
+      "landmark": "morro",
+      "time": "dusk",
+      "side": -1,
+      "hills": "green",
+      "ships": 3,
+      "caption": "Morro Castle guards the narrow mouth of the great harbour"
+    },
+    "Santiago": {
+      "landmark": "cathedral",
+      "time": "dawn",
+      "side": 1,
+      "hills": "green",
+      "ships": 2,
+      "caption": "A cathedral on the hills above a quiet bay"
+    },
+    "Tortuga": {
+      "landmark": "hillFort",
+      "time": "overcast",
+      "side": -1,
+      "hills": "rocky",
+      "ships": 2,
+      "caption": "A rocky island under a hill fort, held by the French"
+    },
+    "Leogane": {
+      "landmark": "sugarMill",
+      "time": "day",
+      "side": 1,
+      "hills": "green",
+      "ships": 2,
+      "caption": "Cane fields and a mill on the French coast"
+    },
+    "Santo Domingo": {
+      "landmark": "cathedral",
+      "time": "day",
+      "side": -1,
+      "hills": "dry",
+      "ships": 3,
+      "caption": "The oldest city of the New World, twin towers on the quay"
+    },
+    "San Juan": {
+      "landmark": "morro",
+      "time": "dawn",
+      "side": 1,
+      "hills": "dry",
+      "ships": 3,
+      "caption": "Ramparts of stone against every fleet that comes"
+    },
+    "Pirate Haven": {
+      "landmark": "wreck",
+      "time": "night",
+      "side": -1,
+      "hills": "rocky",
+      "ships": 3,
+      "caption": "A hulk on the shore, shacks over the water, no questions asked"
+    },
+    "Cutlass Cove": {
+      "landmark": "cove",
+      "time": "dusk",
+      "side": 1,
+      "hills": "rocky",
+      "ships": 1,
+      "caption": "A cliff, a dark cave and a black flag over the water"
+    },
+    "English Harbour": {
+      "landmark": "dockyard",
+      "time": "day",
+      "side": -1,
+      "hills": "green",
+      "ships": 3,
+      "caption": "A naval yard with a slip, a loft and a crane"
+    }
+  }
+}

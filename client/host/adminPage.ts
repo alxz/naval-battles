@@ -23,6 +23,7 @@ table{border-collapse:collapse} td{padding:2px 14px 2px 0}
 <fieldset><legend>Settings (they work from the next new sea)</legend>
 <div><label for="mode">Mode</label><select id="mode"><option value="battle">Battle (captains, lobby)</option><option value="arena">Arena (bots only, people watch)</option></select></div>
 <div><label for="rate">Arena time</label><select id="rate"><option value="1">x1</option><option value="2">x2</option><option value="4">x4</option><option value="8">x8</option></select><span class="note">arena only, at once (SAVE)</span></div>
+<div><label for="finance">Port money</label><input id="finance" type="checkbox"> <span class="note">captains of a battle see the money of the ports on the port card (debug; the arena always shows it), at once (SAVE)</span></div>
 <div><label for="bots">Bots</label><input id="bots" type="number" min="0" max="40"> <span class="note">0 - 40 (arena: 0 = the arena's own number)</span></div>
 <div><label for="speed">Ship speed x</label><input id="speed" placeholder="default"> <span class="note">0.5 - 4, empty = default</span></div>
 <div><label for="snap">Snapshot every</label><input id="snap" placeholder="default"> <span class="note">steps, 1 - 6 (1 = 30 a second)</span></div>
@@ -49,13 +50,13 @@ async function call(path, body){
   if (!r.ok) throw new Error(text || r.status);
   return text ? JSON.parse(text) : {};
 }
-function form(){ return { rate: Number($('rate').value), mode: $('mode').value, bots: $('bots').value, speed: $('speed').value, snap: $('snap').value, seed: $('seed').value, choice: $('choice').value }; }
+function form(){ return { finance: $('finance').checked, rate: Number($('rate').value), mode: $('mode').value, bots: $('bots').value, speed: $('speed').value, snap: $('snap').value, seed: $('seed').value, choice: $('choice').value }; }
 async function refresh(){
   try {
     const s = await call('/admin/state');
     $('head').textContent = s.build + ' | up ' + s.uptimeMin + ' min | port ' + s.port;
     $('now').innerHTML = [['Mode', s.mode], ['Time', 'x' + (s.rate ?? 1)], ['Phase', s.phase], [s.mode === 'arena' ? 'Watching' : 'Captains', s.players.join(', ') || 'nobody'], ['Waiting in the lobby', s.lobby.join(', ') || 'nobody'], ['Seed of this sea', s.seed], ['Ships', s.ships], ['Game time', Math.floor(s.tick / 1800) + ' min']].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
-    if (!filled) { $('bots').value = s.settings.bots; $('speed').value = s.settings.speed ?? ''; $('snap').value = s.settings.snap ?? ''; $('seed').value = s.settings.seed ?? ''; $('choice').value = s.settings.choice; $('mode').value = s.settings.mode; $('rate').value = String(s.settings.rate ?? 1); filled = true; }
+    if (!filled) { $('bots').value = s.settings.bots; $('speed').value = s.settings.speed ?? ''; $('snap').value = s.settings.snap ?? ''; $('seed').value = s.settings.seed ?? ''; $('choice').value = s.settings.choice; $('mode').value = s.settings.mode; $('rate').value = String(s.settings.rate ?? 1); $('finance').checked = !!s.settings.finance; filled = true; }
     $('log').textContent = s.log.join('\\n');
   } catch (e) { $('head').textContent = 'no answer: ' + e.message; }
 }

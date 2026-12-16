@@ -74,7 +74,7 @@ export class PortTowns {
   private readonly quay: QuayModel[] = [];
 
   /** Make it after scenes/ShipBars.ts: the flag pictures (`flag-<nation>`) are made there. */
-  constructor(scene: Phaser.Scene, onName: () => void = () => undefined) {
+  constructor(scene: Phaser.Scene, onName: (port: string) => void = () => undefined) {
     this.makeGullTextures(scene);
     const towns: readonly TownData[] = mapPicture.towns ?? [];
     for (const town of towns) {
@@ -100,7 +100,7 @@ export class PortTowns {
       const centre = { x: (sq?.[0] ?? town.flag.x) * 0.5 + port.x * 0.5, y: (sq?.[1] ?? town.flag.y) * 0.5 + port.y * 0.5 };
       // M3b 3i (your wish 30 Nov): the port's name in the world, small and clear, above the flag pole.
       const label = town.village ? null : scene.add.text(0, 0, town.port.toUpperCase(), { ...textStyle('small', '#ffffff'), stroke: '#10202c', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(0.97);
-      label?.setInteractive().on('pointerdown', () => onName()); // MP 19: a tap on the name asks for the port counters
+      label?.setInteractive().on('pointerdown', () => onName(town.port)); // UI-6: a tap on the name opens the port card
       if (!town.village) {
         // 13c: the same list as the solid hulls of the sim (sim/quay.ts, QUAY_SHIPS): two, three or four ships by the size of the port
         (QUAY_SHIPS[town.port] ?? []).forEach((q, k) => {
@@ -124,6 +124,11 @@ export class PortTowns {
       const note = notes?.get(p.portName);
       paint(p.label, note ? `${p.portName.toUpperCase()}\n${note}` : p.portName.toUpperCase());
     }
+  }
+
+  /** UI-6: a poor port's name is written in a warm red (the one state sign left on the field; the rest is on the card). */
+  setPoor(poor: ReadonlySet<string>): void {
+    for (const p of this.placed) if (p.label && p.portName) paint(p.label, p.label.text, poor.has(p.portName) ? '#ffb0a0' : '#ffffff'); // (paint: only when the colour changes)
   }
 
   /** Two tiny gull pictures (wings up, wings down), made once. */

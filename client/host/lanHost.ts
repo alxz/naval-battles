@@ -97,6 +97,7 @@ const settings: HostSettings = {
   seed: opt.given.has('seed') ? opt.seed : (saved.seed ?? null),
   mode: saved.mode ?? 'battle',
   rate: saved.rate ?? 1,
+  finance: saved.finance ?? false,
   choice: opt.nation ?? (opt.given.has('side') ? (opt.side === 'pirate' ? 'pirate' : 'spain') : (saved.choice ?? 'spain')),
 };
 // The token of the admin page: typed, or the one in the file (made at the first start), so a bookmark keeps working.
@@ -258,6 +259,7 @@ const server = createServer((req, res) => {
         saveSettings(settingsFile, settings);
         log(`ADMIN: settings ${JSON.stringify(settings)}`);
         if (core.setRate(settings.rate)) tellRate('admin'); // E2-1b: the time speed works at once
+        core.setFinance(settings.finance); // UI-6: so does the money on the port card
         reply(200, settings);
       } else if (url.pathname === '/admin/new') {
         log('ADMIN: a new sea');
@@ -375,6 +377,7 @@ function newSea(): void {
   choice = settings.choice; // E1-5a: the admin's start side (the leader may change it again in the lobby)
   core = makeCore();
   core.setRate(settings.rate);
+  core.setFinance(settings.finance);
   begun = core.arenaMode;
   if (core.arenaMode) {
     // E1-5b: an arena has no lobby: everybody is cut off and their pages come back by themselves (3 s) as watchers of the new sea

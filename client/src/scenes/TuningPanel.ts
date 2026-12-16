@@ -1,5 +1,4 @@
 import { devUnlocked } from '../view/devUnlock';
-import { setPortInfoAlways } from '../view/portInfo';
 import { CodeDialog } from './CodeDialog';
 import GUI from 'lil-gui';
 import { TEST_BUILD } from '../assets';
@@ -45,7 +44,8 @@ export interface TuningValues {
   arenaSpeed: number; // the auto-bot arena runs this many times faster than real time
   arenaBots: number; // bots in the next arena (4-10, at least 30% traders; M3 step 7f)
   economyWindow: boolean; // E1-4: a button in the gears: shows the economy window for 30 s (key P)
-  portStats: boolean; // MP 19: the port counters always under the port names (off: U shows them for 30 s)
+  portStats: boolean; // MP 19: the port counters under the port names on the field (debug; the card has them now)
+  portFinance: boolean; // UI-6: the money of a port in its card (the arena shows it always; here for Solo and LAN, debug)
   botEyes: boolean; // M4b step 4: the arena screen shows only what the watched bot sees (B, the EYES button)
 }
 
@@ -171,7 +171,8 @@ export class TuningPanel {
     arena.add(v, 'arenaBots', 4, 30, 1).name('bots (next arena)');
     arena.add(v, 'botEyes').name("bot's eyes (B)").listen();
     view.add(v, 'economyWindow').name('economy window, 30 s (P)').listen();
-    view.add(v, 'portStats').name('port counters always (U)').listen().onChange((on: boolean) => setPortInfoAlways(on));
+    view.add(v, 'portStats').name('port counters on the field').listen();
+    view.add(v, 'portFinance').name('port money in the card').listen();
     arena.add({ start: () => callbacks.onArena() }, 'start').name('start auto-bot');
     arena.add({ leave: () => callbacks.onLeaveArena() }, 'leave').name('leave auto-bot');
     this.arenaSpeedController = arena.add(v, 'arenaSpeed', [1, 2, 4, 8]).name('time speed').onChange((x: number) => callbacks.onArenaSpeed(Number(x)));

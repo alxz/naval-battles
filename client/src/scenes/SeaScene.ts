@@ -3,6 +3,7 @@ import { villageOfOwner } from '../sim/villageGuns';
 import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
 import { PORTS, inSafeWater } from '../sim/port';
+import { safePortIndex } from '../sim/law';
 import { Fog } from './Fog';
 import { Christmas } from './Christmas';
 import { isChristmasNow, xmasShipIds } from '../view/season';
@@ -132,7 +133,10 @@ import { TuningPanel, releaseFocus } from './TuningPanel';
 import { Wake } from './Wake';
 import { screenToWorld, turnAngle, worldToScreen, halfDiagonal } from '../view/worldTurn';
 import { setWorldTurns, worldTurns } from '../view/turnMode';
-import { portInfoAlways, portInfoShown, setPortInfoAlways, togglePortInfo } from '../view/portInfo';
+import { PortCard } from './PortCard';
+import { portCardView, portNear, portPoor } from '../view/portCard';
+import type { CardView } from '../view/portCard';
+import mapPicture from '../data/mapPicture.json';
 import { otherSize, setUiSize, uiSize } from '../view/uiSize';
 import { ArenaHud } from './ArenaHud';
 import { ArenaResults } from './ArenaResults';
@@ -163,6 +167,10 @@ const ARENA_LOG_KEY = 'naval-arena-log';
 const BATTLE_LOG_KEY = 'naval-battle-log';
 /** The arena: the pointer must move this far (logical px) before the view leaves the ships. */
 const DRAG_START_PX = 8;
+/** UI-6: what the card knows of each town's picture (data/mapPicture.json). */
+const TOWN_INFO = new Map<string, { size: string; fort: boolean; tower: boolean; houses: number }>(
+  (mapPicture.towns ?? []).filter((t) => !t.village).map((t) => [t.port, { size: t.size, fort: !!(t as { fort?: unknown }).fort, tower: !!(t as { tower?: unknown }).tower, houses: t.houses.length }]),
+);
 
 /** Juice (M2 step 6): how long a hit ship flashes white, and how the view shakes (ms, share of the view). */
 const HIT_FLASH_SECONDS = 0.1;
@@ -252,7 +260,9 @@ export class SeaScene extends Phaser.Scene {
   private lighthouses!: Lighthouses;
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
-  private portInfoUntil = 0; // MP 19: U (or a tap on a port's name) shows them until this time (ms)
+  private portCard!: PortCard; // UI-6: the port card (a tap on a name or a ring, the (i) button, U)
+  private ringDown: { x: number; y: number } | null = null; // UI-6: where a press began (a tap on a port's ring is a press and a release in one place)
+  private infoPort = -1; // UI-6: the port the (i) button opens
   private shipBars!: ShipBars;
   private fog!: Fog;
   private xmas!: Christmas;
@@ -431,7 +441,10 @@ export class SeaScene extends Phaser.Scene {
     this.villageMarks = new VillageMarks(this);
     this.shipBars = new ShipBars(this);
     this.economyWindow = new EconomyWindow(this);
-    this.portTowns = new PortTowns(this, () => { if (this.touch !== null) this.showPortInfo(); }); // after ShipBars: it uses the flag pictures made there
+    this.portTowns = new PortTowns(this, (name) => this.openPortCard(PORTS.findIndex((p) => p.name === name))); // after ShipBars: it uses the flag pictures made there
+    this.portCard = new PortCard({ view: (i) => this.portCardFor(i), size: (i) => TOWN_INFO.get(PORTS[i]?.name ?? '')?.size ?? 'small' });
+    this.portCard.setInfoButton(false, () => this.openPortCard(this.infoPort));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.portCard.destroy());
     this.lighthouses = new Lighthouses(this);
     this.fog = new Fog(this);
     this.xmas = new Christmas(this);
@@ -533,6 +546,15 @@ export class SeaScene extends Phaser.Scene {
       if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
       if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
+    });
+    // UI-6: a tap (press and release in one place) on the inner ring of a port opens its card.
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.ringDown = p.button === 0 ? { x: p.x, y: p.y } : null;
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      const down = this.ringDown;
+      this.ringDown = null;
+      if (down) this.tapPortRing(down, p);
     });
     this.roster = new Roster(this, isTouch, isTouch ? null : LIST_W_PC);
     this.messages = new Messages(this, () => undefined);
@@ -660,7 +682,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.downloadLog(),
       () => this.endGame(),
       () => this.toggleTextSize(),
-      () => this.togglePortInfoMode(),
+      () => undefined,
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -703,7 +725,8 @@ export class SeaScene extends Phaser.Scene {
         arenaSpeed: 1,
         arenaBots: ARENA.bots,
         botEyes: false,
-        portStats: portInfoAlways(),
+        portStats: false, // UI-6: the counters on the field are a debug item now (the card has them)
+        portFinance: false, // UI-6: the money of a port on its card (the arena always shows it)
         economyWindow: false,
       },
       {
@@ -937,7 +960,9 @@ export class SeaScene extends Phaser.Scene {
       const t = Math.floor(this.sim.world.tick / 30);
       return economyReport(this.sim.world, PORTS, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
     });
-    const portNotes = portInfoShown(v.portStats, this.portInfoUntil, this.time.now);
+    const portNotes = v.portStats;
+    this.updatePortCard();
+    if (this.sim.world.tick % 30 === 0) this.portTowns.setPoor(new Set(PORTS.filter((_p, k) => portPoor(this.sim.world, k) === true).map((p) => p.name)));
     if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== portNotes) {
       this.portNotesOn = portNotes;
       const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
@@ -1471,8 +1496,8 @@ export class SeaScene extends Phaser.Scene {
 
     if (Phaser.Input.Keyboard.JustDown(this.keys.G)) this.boardPlayer(); // M4-4: grapple and board
     if (Phaser.Input.Keyboard.JustDown(this.keys.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds; // M4-6: ship speeds on / off
-    if (Phaser.Input.Keyboard.JustDown(this.keys.U)) this.showPortInfo(); // MP 19: the port counters, 30 s
-    if (Phaser.Input.Keyboard.JustDown(this.keys.P)) this.economyWindow.toggle(this.time.now); // E1-4: the economy window, 30 s
+    if (Phaser.Input.Keyboard.JustDown(this.keys.U)) this.toggleNearestPortCard(); // UI-6: the card of the nearest port, 30 s
+    if (Phaser.Input.Keyboard.JustDown(this.keys.P) && this.sim.world.economy?.hidden !== true) this.economyWindow.toggle(this.time.now); // E1-4: the economy window, 30 s
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
     if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.callHelp(); // 13c: call the friends you see
@@ -2370,7 +2395,8 @@ export class SeaScene extends Phaser.Scene {
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
   private onPauseKey(): void {
-    if (this.shipConsole.isShown()) this.toggleConsole();
+    if (this.portCard.isOpen()) this.portCard.close();
+    else if (this.shipConsole.isShown()) this.toggleConsole();
     else if (this.messages.windowOpen()) this.messages.closeWindow();
     else if (this.chart.isOpen()) this.chart.setOpen(false);
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
@@ -2404,26 +2430,58 @@ export class SeaScene extends Phaser.Scene {
     if (this.paused) this.showPauseMenu();
   }
 
-  /** MP 19: the key U or a tap on a port's name: the counters for 30 s (again: hide). */
-  private showPortInfo(): void {
-    this.portInfoUntil = togglePortInfo(this.portInfoUntil, this.time.now);
+  /** UI-6: open the card of a port (-1: none). */
+  private openPortCard(index: number): void {
+    if (index < 0 || !PORTS[index] || this.paused || this.ended) return;
+    this.portCard.open(index);
   }
 
-  /** MP 19: the pause window's setting: the counters always, or only on demand. */
-  private togglePortInfoMode(): void {
-    this.panel.values.portStats = !this.panel.values.portStats;
-    setPortInfoAlways(this.panel.values.portStats);
-    this.portInfoUntil = 0;
-    if (this.paused) this.showPauseMenu();
+  /** UI-6: the key U: the card of the port nearest to the ship (the arena's watcher: to the middle of the view); again: close. */
+  private toggleNearestPortCard(): void {
+    if (this.portCard.isOpen()) return void this.portCard.close();
+    const me = this.arena ? undefined : this.ship(this.myId);
+    const at = me && !me.sunk ? { x: me.x, y: me.y } : (this.cameraCentre ?? { x: 0, y: 0 });
+    this.openPortCard(portNear(PORTS, at.x, at.y, Infinity));
   }
 
-  private portInfoLabel(): string {
-    if (this.panel.values.portStats) return 'PORTS: ALWAYS';
-    return this.touch !== null ? 'PORTS: ON TAP' : 'PORTS: ON U';
+  /** UI-6: may this screen show the money of a port? The arena's watcher, the debug switch, or a host that left the money in. */
+  private portFinanceAllowed(): boolean {
+    return this.arena || this.panel.values.portFinance || this.sim.world.economy?.open === true;
+  }
+
+  private portCardFor(index: number): CardView | null {
+    const port = PORTS[index];
+    if (!port) return null;
+    const me = this.arena ? undefined : this.ship(this.myId);
+    const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
+    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed() });
+  }
+
+  /** UI-6: every frame: the card's numbers, the (i) button in a port's water, a tap on a port's ring. */
+  private updatePortCard(): void {
+    if (this.paused || this.ended) this.portCard.close();
+    this.portCard.update();
+    const me = this.arena ? undefined : this.ship(this.myId);
+    const inPort = !!me && !me.sunk && this.started && inSafeWater(me.x, me.y);
+    this.infoPort = inPort ? safePortIndex(me.x, me.y) : -1;
+    this.portCard.setInfoButton(this.infoPort >= 0 && !this.paused && !this.chart.isOpen() && !this.boardScreen.isOpen());
+  }
+
+  /** UI-6: a press and a release in one place on a port's inner ring (the anchorage) open its card. */
+  private tapPortRing(down: { x: number; y: number }, up: Phaser.Input.Pointer): void {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    if (this.paused || this.ended || this.chart.isOpen() || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.messages.windowOpen()) return;
+    if (!onSea(down.x, down.y, w, h) || Math.hypot(up.x - down.x, up.y - down.y) >= DRAG_START_PX) return;
+    if (this.input.pointer1.isDown && this.input.pointer2.isDown) return;
+    if (this.arena && this.arenaHud.onButton(down.x, down.y)) return;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const at = this.toWorld(down.x, down.y, s);
+    this.openPortCard(portNear(PORTS, at.x, at.y, Math.max(DAMAGE.port.dockRange, 22 / s)));
   }
 
   private showPauseMenu(): void {
-    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '', this.portInfoLabel());
+    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '');
   }
 
   private textSizeLabel(): string {
@@ -2705,7 +2763,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(k.L)) this.downloadLog();
     if (Phaser.Input.Keyboard.JustDown(k.B)) this.toggleBotEyes();
     if (Phaser.Input.Keyboard.JustDown(k.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds;
-    if (Phaser.Input.Keyboard.JustDown(k.U)) this.showPortInfo();
+    if (Phaser.Input.Keyboard.JustDown(k.U)) this.toggleNearestPortCard();
     if (Phaser.Input.Keyboard.JustDown(k.O)) this.panel.toggleSound();
     if (Phaser.Input.Keyboard.JustDown(k.M)) this.chart.setOpen(!this.chart.isOpen());
     if (Phaser.Input.Keyboard.JustDown(k.H)) this.panel.toggleDebugText();

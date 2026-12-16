@@ -471,6 +471,7 @@ export interface PortMoney {
   lent?: number; // E2-3: a Crown: lent to its captains (repaid: `repaid`)
   repaid?: number; // E2-3: a Crown: debts paid back
   repairSold?: number; // E2-3: a port: gold taken for repair
+  poor?: boolean; // UI-6: set only in the copy a host sends to people who may not see the purse: poor or not
 }
 
 /** E1-1: where a ship is as to the ports. */
@@ -487,6 +488,8 @@ export interface Economy {
   guild?: PortMoney; // E1-3: the Dutch merchant guilds (no port of their own: a purse that lives in the world)
   crowns?: Record<string, PortMoney>; // E2-3: the purse of each nation's Crown (the pirates' one is the Brethren of the Coast), by nation
   calls: Record<number, PortCall>; // by ship id
+  hidden?: boolean; // UI-6: set only in the copy a host sends to people who may not see the money: the purses hold no numbers
+  open?: boolean; // UI-6: set only in the copy a host sends when its admin let the captains see the money of the ports
 }
 
 export interface World {

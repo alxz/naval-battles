@@ -9,6 +9,7 @@
 import { applyCommand } from '../sim/commands';
 import { ARENA, createArenaWorld } from '../sim/arena';
 import { ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
+import { ECONOMY } from '../sim/economy';
 import { makeFog } from '../sim/fog';
 import { makePatch } from './delta';
 import { touchesLand } from '../sim/land';
@@ -90,8 +91,21 @@ export function roundNumbers(_key: string, value: unknown): unknown {
   return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
 }
 
+/**
+ * UI-6: the economy as the captains of a battle get it when the host keeps the money back: no purse holds a number (only whether
+ * the port is poor, which its guns show anyway), and the Crowns and the Dutch purse are left out.
+ */
+export function hideMoney(economy: NonNullable<World['economy']>): NonNullable<World['economy']> {
+  const below = ECONOMY.poorBelow ?? 0;
+  return {
+    ports: economy.ports.map((m) => ({ treasury: 0, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, poor: m.treasury < below })),
+    calls: economy.calls,
+    hidden: true,
+  };
+}
+
 /** A copy of the world for the wire: the same shape, less in it. The host's own world is not touched. */
-export function slimWorld(world: World, withFog: boolean): World {
+export function slimWorld(world: World, withFog: boolean, showFinance = false): World {
   const humans = new Set(humanIds(world));
   const arena = !!world.arena; // E1-5b: the watchers of an arena see every ship, so the sight lists of all stay
   const slim: World = { ...world };
@@ -102,6 +116,7 @@ export function slimWorld(world: World, withFog: boolean): World {
   });
   if (world.sight && !arena) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
   if (!withFog) delete slim.fog;
+  if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy); // UI-6: the money is the host's to show
   return slim;
 }
 
@@ -115,6 +130,8 @@ export class HostCore {
   navyNation: Nation = 'spain';
   /** E1-5b: a bots-only arena: the people are watchers. */
   readonly arenaMode: boolean;
+  /** UI-6: the captains of a battle see the money of the ports (the admin's debug switch); a watcher of an arena always does. */
+  showFinance = false;
   /** E2-1b: the arena's time speed: steps per real second x rate (a battle with captains is always 1). */
   rate = 1;
   private readonly connections = new Map<number, Connection>();
@@ -267,6 +284,14 @@ export class HostCore {
   }
 
   /** Is it time to send the world? */
+  /** UI-6: the admin's switch for the money of the ports; the next snapshot is a whole world (the shape of the economy changes). */
+  setFinance(on: boolean): boolean {
+    if (on === this.showFinance) return false;
+    this.showFinance = on;
+    this.keyNext = true;
+    return true;
+  }
+
   /** E2-1b: set the arena's time speed (ignored in a battle). The next snapshot is a whole world (the gap between them changes). */
   setRate(rate: number): boolean {
     if (!this.arenaMode || !Number.isFinite(rate) || rate < 1 || rate > 8 || rate === this.rate) return false;
@@ -300,7 +325,7 @@ export class HostCore {
     this.keyNext = false;
     const events = this.events;
     this.events = [];
-    const slim = slimWorld(this.world, key);
+    const slim = slimWorld(this.world, key, this.showFinance);
     slim.events = []; // the screen plays the events of the message, not the list inside the world
     const rounded = JSON.parse(JSON.stringify(slim, roundNumbers)) as Record<string, unknown>;
     const base = { ...rounded }; // what the next patch is made against: the world without the fog (the browser moves the fog itself)
@@ -327,7 +352,7 @@ export class HostCore {
 
   /** The world as text for a person who has just joined: no events (he has not seen the old ones), fog included. */
   fullSnapshot(): string {
-    const slim = slimWorld(this.world, true);
+    const slim = slimWorld(this.world, true, this.showFinance);
     slim.events = [];
     const message: HostMessage = { t: 'snap', tick: this.world.tick, world: slim, events: [] };
     return JSON.stringify(message, roundNumbers);
