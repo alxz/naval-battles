@@ -26,5 +26,8 @@
   "saleDutyShare": 0.1,
   "insuranceGold": 150,
   "prizeMoneyGold": 100,
-  "brokeGold": 200
+  "brokeGold": 200,
+  "crewPrice": 1,
+  "chainPrice": 3,
+  "grapePrice": 2
 }

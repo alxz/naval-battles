@@ -51,3 +51,25 @@ export function refillAmmo(ship: ShipState): boolean {
   delete ship.ammoLeft;
   return true;
 }
+
+/**
+ * E1-5: a port sells chain and grape shot by the broadside. She buys as many as she has gold for (chain first),
+ * returns the gold spent and how many broadsides she got. `price` gives the gold for one broadside of a kind.
+ */
+export function buyAmmo(ship: ShipState, gold: number, price: (type: 'chain' | 'grape') => number): { spent: number; bought: number } {
+  const left = { chain: ammoLeftOf(ship, 'chain'), grape: ammoLeftOf(ship, 'grape') };
+  let spent = 0;
+  let bought = 0;
+  for (const type of ['chain', 'grape'] as const) {
+    const each = price(type);
+    const missing = AMMO.startBroadsides[type] - left[type];
+    if (missing <= 0) continue;
+    const afford = each > 0 ? Math.min(missing, Math.floor((gold - spent) / each)) : missing;
+    if (afford <= 0) continue;
+    left[type] += afford;
+    spent += afford * each;
+    bought += afford;
+  }
+  if (bought > 0) ship.ammoLeft = left;
+  return { spent, bought };
+}

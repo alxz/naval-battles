@@ -7,11 +7,12 @@
 //  - bots know the same rules: a badly hurt bot runs for the port, and no bot attacks a ship in safe water.
 // The full repair in a dock, for gold, comes with ports and trade (M5).
 
-import { refillAmmo } from './ammo';
+import { ammoLeftOf, buyAmmo, refillAmmo } from './ammo';
 import { crewOf, sailsOf } from './condition';
-import { DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
+import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
 import { ECONOMY, portServes } from './economy';
-import { serves } from './relations';
+import { goldOf } from './boarding';
+import { RELATIONS, feeFor, serves } from './relations';
 import { nearestOpenWater } from './spawn';
 import type { DamageParams, Island, ShipParams, ShipState, World } from './types';
 import type { Point } from './path';
@@ -256,11 +257,42 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
     const crew = crewOf(ship);
     const port = ports[at]!;
     // E1-4: a port of a nation at war with hers (and a nation's port for a pirate) mends her but sells no powder and signs on no hands.
+    const paid = !!world.economy; // E1-5: powder and new hands are sold; a world without money (old tests) gives them as before
+    const money = paid ? world.economy?.ports[at] : undefined;
     if (crew < params.crew && serves(ship, port, 'crew')) {
-      ship.crew = Math.min(params.crew, crew + d.port.crewPerSecond * dt);
-      work = true;
+      let next = Math.min(params.crew, crew + d.port.crewPerSecond * dt);
+      const price = money ? feeFor(ship, port, ECONOMY.crewPrice ?? 0, { ...RELATIONS, classFee: {} }) : 0;
+      if (money && price > 0) {
+        // whole hands are paid for as each one signs on; with less gold than that she gets fewer
+        const crossed = Math.floor(next + 1e-9) - Math.floor(crew + 1e-9);
+        if (crossed > 0) {
+          const have = goldOf(world, ship);
+          const take = Math.min(crossed, Math.floor(have / price));
+          if (take < crossed) next = Math.min(next, Math.floor(crew + 1e-9) + take + 0.999);
+          if (take > 0) {
+            ship.gold = have - take * price;
+            money.treasury += take * price;
+            money.supplies = (money.supplies ?? 0) + take * price;
+          }
+        }
+      }
+      if (next > crew) {
+        ship.crew = next;
+        work = true;
+      }
     }
-    if (serves(ship, port, 'ammo')) refillAmmo(ship);
+    if (serves(ship, port, 'ammo')) {
+      if (!money) refillAmmo(ship);
+      else if (ammoLeftOf(ship, 'chain') < AMMO.startBroadsides.chain || ammoLeftOf(ship, 'grape') < AMMO.startBroadsides.grape) {
+        const unit = (type: 'chain' | 'grape'): number => feeFor(ship, port, type === 'chain' ? ECONOMY.chainPrice ?? 0 : ECONOMY.grapePrice ?? 0);
+        const got = buyAmmo(ship, goldOf(world, ship), unit);
+        if (got.spent > 0) {
+          ship.gold = goldOf(world, ship) - got.spent;
+          money.treasury += got.spent;
+          money.supplies = (money.supplies ?? 0) + got.spent;
+        }
+      }
+    }
     if (work) ship.repairing = true;
   }
 }

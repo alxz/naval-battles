@@ -387,6 +387,9 @@ export interface NetParams {
 
 /** E1-1: the numbers of the money (data/economy.json). */
 export interface EconomyParams {
+  crewPrice?: number; // E1-5: gold for one new hand (times the relation's dues factor)
+  chainPrice?: number; // E1-5: gold for one broadside of chain shot (times class and dues factor)
+  grapePrice?: number; // E1-5: ... of grape shot
   startTreasury: number; // gold every port begins with
   entryFee: number; // gold for coming into a port
   freeSeconds: number; // ...then she goes out and in for nothing for this long
@@ -425,6 +428,7 @@ export interface PortMoney {
   duties?: number; // E1-3: taken on Dutch cargoes and on prizes sold
   insurance?: number; // E1-3: paid for merchants lost
   prizeMoney?: number; // E1-3: paid to warships
+  supplies?: number; // E1-5: gold taken for powder (chain and grape shot) and new hands
 }
 
 /** E1-1: where a ship is as to the ports. */
