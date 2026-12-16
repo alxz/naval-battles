@@ -95,6 +95,7 @@ const settings: HostSettings = {
   speed: opt.given.has('speed') ? opt.speed : (saved.speed ?? opt.speed),
   snap: opt.given.has('snap') ? opt.snap : (saved.snap ?? opt.snap),
   seed: opt.given.has('seed') ? opt.seed : (saved.seed ?? null),
+  mode: saved.mode ?? 'battle',
   choice: opt.nation ?? (opt.given.has('side') ? (opt.side === 'pirate' ? 'pirate' : 'spain') : (saved.choice ?? 'spain')),
 };
 // The token of the admin page: typed, or the one in the file (made at the first start), so a bookmark keeps working.
@@ -122,16 +123,16 @@ let builtChoice: SideChoice = choice;
 function makeCore(): HostCore {
   const { side, nation } = sideOfChoice(choice);
   builtChoice = choice;
-  return new HostCore({ seed, side, bots: settings.bots, nation, speedScale: settings.speed ?? undefined, snapEverySteps: settings.snap ?? undefined }, (line) => log(line));
+  return new HostCore({ seed, side, bots: settings.bots, nation, speedScale: settings.speed ?? undefined, snapEverySteps: settings.snap ?? undefined, arena: settings.mode === 'arena' }, (line) => log(line));
 }
 let core = makeCore();
 const warmMs = warmUpHost(); // MP-8 (F3): node compiles the hot code now, not in the first seconds of the game
 const lobby = new Lobby(); // MP-4: people who wait for START
-let begun = false; // the game has started: new people join it at once
+let begun = core.arenaMode; // the game has started: new people join it at once (an arena always runs)
 lines.push('Cane, Salt & Gunpowder: LAN host log (MP-3)');
 lines.push(`started ${startedAt.toString()}`);
 lines.push(`build: ${BUILD_LABEL.slice(0, 120)}`);
-lines.push(`seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${settings.speed ?? NET.speedScale}, a snapshot every ${settings.snap ?? NET.snapshotEverySteps} steps, port ${opt.port}`);
+lines.push(`mode ${settings.mode}, seed ${seed}, side ${choice}, ${core.world.ships.length - 1} bots, ship speed x${settings.speed ?? NET.speedScale}, a snapshot every ${settings.snap ?? NET.snapshotEverySteps} steps, port ${opt.port}`);
 lines.push(`warm-up: ${warmMs} ms`);
 lines.push('');
 
@@ -213,7 +214,7 @@ const server = createServer((req, res) => {
       return;
     }
     if (url.pathname === '/admin/state' && req.method === 'GET') {
-      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), phase: begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, log: lines.slice(-30) });
+      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), mode: settings.mode, phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, log: lines.slice(-30) });
       return;
     }
     if (req.method !== 'POST') {
@@ -267,7 +268,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/status') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); // CORS: a page served by the dev server (?join=address:port) may ask too
-    res.end(JSON.stringify({ phase: begun ? 'running' : 'lobby', lobby: lobby.names(), seed, tick: core.world.tick, players: core.players(), ships: core.world.ships.length, stats: core.stats, wireKB: Math.round(wireBytes() / 1024) }));
+    res.end(JSON.stringify({ mode: core.arenaMode ? 'arena' : 'battle', phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby', lobby: lobby.names(), seed, tick: core.world.tick, players: core.players(), ships: core.world.ships.length, stats: core.stats, wireKB: Math.round(wireBytes() / 1024) }));
     return;
   }
   if (url.pathname === '/restart' && req.method === 'POST') {
@@ -363,7 +364,16 @@ function newSea(): void {
   seed = settings.seed ?? (Date.now() % 1000000) + 1;
   choice = settings.choice; // E1-5a: the admin's start side (the leader may change it again in the lobby)
   core = makeCore();
-  begun = false;
+  begun = core.arenaMode;
+  if (core.arenaMode) {
+    // E1-5b: an arena has no lobby: everybody is cut off and their pages come back by themselves (3 s) as watchers of the new sea
+    for (const [, ws] of waiting) ws.close();
+    waiting.clear();
+    lobby.takeAll();
+    for (const p of people) p.ws.close();
+    log(`NEW SEA (arena): seed ${seed}, ${core.world.ships.length} ships; the watchers come back by themselves: ${people.map((p) => p.name).join(', ') || 'nobody'}`);
+    return;
+  }
   log(`NEW SEA: seed ${seed}; back to the lobby: ${people.map((p) => p.name).join(', ') || 'nobody'}`);
   for (const p of people) {
     if (lobby.add(p.id, p.name).ok) waiting.set(p.id, p.ws);

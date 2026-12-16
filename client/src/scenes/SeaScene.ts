@@ -800,7 +800,7 @@ export class SeaScene extends Phaser.Scene {
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
-    const lan = this.lanOn();
+    const lan = this.lanOn() || this.watching(); // E1-5b: a watcher of the host's arena follows the host's clock (no pause, no speed)
     if (lan) this.decisionPending = false;
     const meNow = this.ship(this.myId);
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
@@ -1617,6 +1617,11 @@ export class SeaScene extends Phaser.Scene {
     return me ? (goalOf(this.sim.world, me.name)?.goal ?? null) : null;
   }
 
+  /** E1-5b: this page only watches the host's arena (no ship, no orders, the host's clock). */
+  private watching(): boolean {
+    return this.arena && this.lanClient !== null;
+  }
+
   private lanOn(): boolean {
     return !this.arena && !!this.sim.world.net;
   }
@@ -1690,6 +1695,39 @@ export class SeaScene extends Phaser.Scene {
       });
   }
 
+  /** E1-5b: the host runs a bots-only arena: this page is a watcher (the arena screen on the host's world; no orders, the host's clock). */
+  private watchLanArena(c: LanClient): void {
+    this.arena = true;
+    this.touch?.setShipButtonsVisible(false);
+    this.strips?.setVisible(false);
+    this.ammoMenu?.hide();
+    this.arenaHud.setShown(true);
+    this.battleSeed = c.seed;
+    this.arenaSeed = c.seed;
+    this.m4 = newM4Tally();
+    this.started = true;
+    this.rebuildShipImages();
+    this.wake.clear();
+    this.hitFlash = [];
+    this.focusIndex = 0;
+    this.autoFocus = true;
+    this.freeView = null;
+    this.cameraCentre = null;
+    this.timeScale = 1;
+    this.panel.setArenaSpeed(1);
+    this.arenaModes.clear();
+    this.peaceShown = false;
+    this.ended = false;
+    this.setPaused(false);
+    this.startBattleLog(c.seed);
+    this.battleLog.add(0, `LAN: ${c.name} watches the host's arena (seed ${c.seed}, ${this.sim.world.ships.length} ships)`);
+    this.arenaLog = new ArenaLog();
+    this.arenaStartedAt = new Date().toLocaleString();
+    const pilots = this.sim.world.arena?.pilots ?? [];
+    for (const line of headerLines(this.sim.world, c.seed)) this.arenaLog.add(0, line);
+    this.arenaLog.add(0, `arena watched from the host with ${pilots.length} bots (seed ${c.seed})`);
+  }
+
   /** MP-3: the host has welcomed us and sent the world: start the battle on this screen as "you" = our ship. */
   private joinLan(c: LanClient): void {
     this.lanReady = true;
@@ -1714,6 +1752,10 @@ export class SeaScene extends Phaser.Scene {
     this.lanNote = null;
     this.myId = c.shipId;
     setLogYou(c.shipId);
+    if (c.arena) {
+      this.watchLanArena(c);
+      return;
+    }
     this.side = c.side as PlayerSide;
     this.navyNation = c.navyNation as SimNation;
     this.battleSeed = c.seed;
@@ -2581,6 +2623,12 @@ export class SeaScene extends Phaser.Scene {
 
   /** Back to a normal battle with your own ship. */
   private leaveArena(): void {
+    if (this.watching()) {
+      // E1-5b: a watcher leaves for the start page
+      this.saveLog();
+      window.location.href = window.location.pathname;
+      return;
+    }
     this.saveLog();
     this.arena = false;
     this.arenaResults.hide();
@@ -2709,6 +2757,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** x1 -> x2 -> x4 -> x8 -> x1 (T, or the speed button). */
   private nextSpeed(): void {
+    if (this.watching()) return; // E1-5b: the host's clock rules
     const i = ARENA_SPEEDS.indexOf(this.timeScale);
     this.timeScale = ARENA_SPEEDS[(i + 1) % ARENA_SPEEDS.length] ?? 1;
     this.panel.setArenaSpeed(this.timeScale);

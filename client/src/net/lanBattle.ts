@@ -7,6 +7,7 @@
  * not changed in MP-3; sharing one function between both is a later tidy-up.
  */
 import { applyCommand } from '../sim/commands';
+import { ARENA, createArenaWorld } from '../sim/arena';
 import { ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
 import { makeFog } from '../sim/fog';
 import { makePatch } from './delta';
@@ -34,6 +35,7 @@ export interface LanOptions {
   speedScale?: number; // MP-7: the ships' speed factor (data/net.json speedScale when missing)
   snapEverySteps?: number; // MP-8: steps between two snapshots (data/net.json snapshotEverySteps when missing; 1 = 30 a second)
   nation?: Nation; // MP-6: the navy's nation when side is 'navy' (the lobby leader chooses it); by the seed when missing
+  arena?: boolean; // E1-5b: a bots-only arena; the people who come only watch (no ship, no orders)
 }
 
 const BOT_SPAWN_MIN = WORLD.spawnMinM ?? 400;
@@ -91,13 +93,14 @@ export function roundNumbers(_key: string, value: unknown): unknown {
 /** A copy of the world for the wire: the same shape, less in it. The host's own world is not touched. */
 export function slimWorld(world: World, withFog: boolean): World {
   const humans = new Set(humanIds(world));
+  const arena = !!world.arena; // E1-5b: the watchers of an arena see every ship, so the sight lists of all stay
   const slim: World = { ...world };
   slim.bots = world.bots.map((bot) => {
     const copy: Record<string, unknown> = { ...bot };
     for (const key of HOST_ONLY_BOT_FIELDS) delete copy[key];
     return copy as unknown as World['bots'][number];
   });
-  if (world.sight) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
+  if (world.sight && !arena) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
   if (!withFog) delete slim.fog;
   return slim;
 }
@@ -109,7 +112,9 @@ export class HostCore {
   readonly sim: Simulation;
   readonly seed: number;
   readonly side: PlayerSide;
-  readonly navyNation: Nation;
+  navyNation: Nation = 'spain';
+  /** E1-5b: a bots-only arena: the people are watchers. */
+  readonly arenaMode: boolean;
   private readonly connections = new Map<number, Connection>();
   /** Ships that a person has had: his name -> the ship (he gets it back when he comes again). */
   private readonly claimed = new Map<string, number>();
@@ -128,15 +133,24 @@ export class HostCore {
 
   constructor(opts: LanOptions, log: (line: string) => void = () => undefined) {
     this.log = log;
-    const made = createLanWorld(opts);
-    this.sim = new Simulation(made.world);
-    this.world.goals = {}; // MP-13: every captain gets a goal
-    this.world.goalSeed = opts.seed;
-    this.sim.tuning.speedScale = opts.speedScale ?? NET.speedScale;
+    this.arenaMode = opts.arena === true;
+    if (this.arenaMode) {
+      const arenaWorld = createArenaWorld(opts.seed, opts.bots > 0 ? opts.bots : ARENA.bots); // E1-5b: what the headless arena plays
+      arenaWorld.fog = makeFog(opts.seed);
+      this.sim = new Simulation(arenaWorld);
+      this.sim.tuning.speedScale = opts.speedScale ?? 1;
+    } else {
+      const made = createLanWorld(opts);
+      this.sim = new Simulation(made.world);
+      this.world.goals = {}; // MP-13: every captain gets a goal
+      this.world.goalSeed = opts.seed;
+      this.sim.tuning.speedScale = opts.speedScale ?? NET.speedScale;
+      this.navyNation = made.navyNation;
+    }
     this.snapEvery = Math.max(1, Math.round(opts.snapEverySteps ?? NET.snapshotEverySteps));
     this.seed = opts.seed;
     this.side = opts.side;
-    this.navyNation = made.navyNation;
+    if (this.arenaMode) this.navyNation = 'spain';
   }
 
   get world(): World {
@@ -174,6 +188,15 @@ export class HostCore {
     if (this.connections.has(connId)) return { ok: false, reason: 'already joined' };
     const world = this.world;
     const name = rawName;
+    if (this.arenaMode) {
+      // E1-5b: a watcher: no ship, no captain, no orders; the arena is always running when somebody watches
+      if (this.connections.size >= NET.maxHumans) return { ok: false, reason: `the host is full (${NET.maxHumans} watchers)` };
+      for (const c of this.connections.values()) if (c.name === name) return { ok: false, reason: `the name ${name} is in use` };
+      this.connections.set(connId, { shipId: -1, name });
+      this.keyNext = true;
+      this.log(`WATCH: ${name} watches the arena; ${this.connections.size} watching`);
+      return { ok: true, shipId: -1, name, reclaimed: false };
+    }
     if (this.connections.size >= NET.maxHumans) return { ok: false, reason: `the host is full (${NET.maxHumans} captains)` };
     for (const c of this.connections.values()) if (c.name === name) return { ok: false, reason: `the name ${name} is in use` };
     const old = this.claimed.get(name);
@@ -199,6 +222,10 @@ export class HostCore {
     const c = this.connections.get(connId);
     if (!c) return;
     this.connections.delete(connId);
+    if (c.shipId < 0) {
+      this.log(`LEAVE: ${c.name} stops watching; ${this.connections.size} watching`);
+      return;
+    }
     removeCaptain(this.world, c.shipId);
     this.log(`LEAVE: ${c.name} (ship ${c.shipId}); ${this.connections.size} on board`);
   }
@@ -207,6 +234,7 @@ export class HostCore {
   command(connId: number, command: unknown): string | null {
     const c = this.connections.get(connId);
     if (!c) return 'not joined';
+    if (this.arenaMode) return 'a watcher gives no orders'; // E1-5b
     const problem = commandProblem(command, c.shipId);
     if (problem) {
       this.stats.rejected += 1;
@@ -225,6 +253,7 @@ export class HostCore {
     this.stats.steps += 1;
     const stepEvents = this.sim.takeEvents();
     this.events.push(...stepEvents);
+    if (this.arenaMode) return true; // E1-5b: no captains: no goals, no new sloops, no duties
     const told = stepGoals(this.world, stepEvents); // MP-13: goals of the captains; a goal reached is told to everybody
     for (const e of told) {
       this.events.push(e);
@@ -289,7 +318,7 @@ export class HostCore {
   }
 
   welcome(shipId: number, name: string): HostMessage {
-    return { t: 'welcome', shipId, name, snapEverySteps: this.snapEvery, seed: this.seed, side: this.side, navyNation: this.navyNation, players: this.players() };
+    return { t: 'welcome', shipId, name, snapEverySteps: this.snapEvery, seed: this.seed, side: this.side, navyNation: this.navyNation, players: this.players(), ...(this.arenaMode ? { arena: true } : {}) };
   }
 
   /** A new sloop of the side for a person who is not on ship 1: in a port of his side, in open water. */

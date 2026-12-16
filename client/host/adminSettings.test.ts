@@ -6,7 +6,7 @@ import { adminAllowed, isLoopback, loadSettings, parseSettings, saveSettings } f
 import type { HostSettings } from './adminSettings';
 import { adminHtml } from './adminPage';
 
-const base: HostSettings = { bots: 10, speed: 1.5, snap: 2, seed: 5150, choice: 'spain' };
+const base: HostSettings = { bots: 10, speed: 1.5, snap: 2, seed: 5150, choice: 'spain', mode: 'battle' };
 
 describe('E1-5a: the settings the admin page may change', () => {
   it('keeps what is not named and takes what is valid', () => {
@@ -20,11 +20,15 @@ describe('E1-5a: the settings the admin page may change', () => {
   });
 
   it('refuses numbers out of range, fractions where a whole number is needed, and unknown sides', () => {
-    for (const bad of [{ bots: -1 }, { bots: 41 }, { bots: 2.5 }, { bots: 'many' }, { speed: 0.1 }, { speed: 9 }, { snap: 0 }, { snap: 1.5 }, { seed: 0 }, { seed: 'x' }, { choice: 'dutch' }]) {
+    for (const bad of [{ bots: -1 }, { bots: 41 }, { bots: 2.5 }, { bots: 'many' }, { speed: 0.1 }, { speed: 9 }, { snap: 0 }, { snap: 1.5 }, { seed: 0 }, { seed: 'x' }, { choice: 'dutch' }, { mode: 'party' }]) {
       expect(parseSettings(bad, base).ok).toBe(false);
     }
     expect(parseSettings(null, base).ok).toBe(false);
     expect(parseSettings('bots', base).ok).toBe(false);
+  });
+
+  it('takes the mode battle or arena (E1-5b)', () => {
+    expect(parseSettings({ mode: 'arena' }, base)).toEqual({ ok: true, settings: { ...base, mode: 'arena' } });
   });
 
   it('does not change the old settings object', () => {
@@ -84,7 +88,7 @@ describe('E1-5a: the settings file', () => {
 describe('E1-5a: the page', () => {
   it('has the fields and the buttons the host answers to', () => {
     const html = adminHtml();
-    for (const id of ['bots', 'speed', 'snap', 'seed', 'choice', 'save', 'new', 'restart', 'stop']) expect(html).toContain(`id="${id}"`);
+    for (const id of ['mode', 'bots', 'speed', 'snap', 'seed', 'choice', 'save', 'new', 'restart', 'stop']) expect(html).toContain(`id="${id}"`);
     for (const path of ['/admin/state', '/admin/settings', '/admin/new', '/admin/restart', '/admin/stop']) expect(html).toContain(path);
     expect(html).toContain('x-admin-token');
   });

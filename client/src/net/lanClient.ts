@@ -27,6 +27,8 @@ export class LanClient {
   reason = '';
   side = 'pirate';
   navyNation = 'england';
+  /** E1-5b: the host runs a bots-only arena and this page only watches. */
+  arena = false;
   seed = 0;
   /** Round trip in milliseconds (last, and the worst of the last minute). */
   rttMs = 0;
@@ -104,6 +106,7 @@ export class LanClient {
         this.name = m.name;
         this.side = m.side;
         this.navyNation = m.navyNation;
+        this.arena = m.arena === true;
         this.seed = m.seed;
         this.status = 'joined';
         this.onChange();

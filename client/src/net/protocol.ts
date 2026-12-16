@@ -18,7 +18,7 @@ export type ClientMessage =
 /** Host -> client. */
 export type HostMessage =
   | { t: 'lobby'; players: string[]; leader: string; you: string; max: number; seed: number; side: string; choice: string } // MP-4: who waits in the lobby (the first one leads)
-  | { t: 'welcome'; shipId: number; name: string; snapEverySteps: number; seed: number; side: string; navyNation: string; players: string[] }
+  | { t: 'welcome'; shipId: number; name: string; snapEverySteps: number; seed: number; side: string; navyNation: string; players: string[]; arena?: boolean } // E1-5b: `arena` = a bots-only arena, you only watch (shipId -1)
   | { t: 'snap'; tick: number; from?: number; world?: World; delta?: unknown; events: SimEvent[] } // MP-8: the whole world (a key snapshot) OR a patch on the world of snapshot `from`; and the events since the last snapshot
   | { t: 'pong'; n: number }
   | { t: 'reject'; reason: string }; // a join or a command was refused (the host logs it too)
