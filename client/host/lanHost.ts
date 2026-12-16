@@ -96,6 +96,7 @@ const settings: HostSettings = {
   snap: opt.given.has('snap') ? opt.snap : (saved.snap ?? opt.snap),
   seed: opt.given.has('seed') ? opt.seed : (saved.seed ?? null),
   mode: saved.mode ?? 'battle',
+  rate: saved.rate ?? 1,
   choice: opt.nation ?? (opt.given.has('side') ? (opt.side === 'pirate' ? 'pirate' : 'spain') : (saved.choice ?? 'spain')),
 };
 // The token of the admin page: typed, or the one in the file (made at the first start), so a bookmark keeps working.
@@ -120,12 +121,19 @@ let seed = settings.seed ?? (Date.now() % 1000000) + 1;
 // MP-6: the side of the humans: the lobby leader chooses (Spanish navy first: four ports over the whole map); `--side pirate` or `--nation france` set the start.
 let choice: SideChoice = settings.choice;
 let builtChoice: SideChoice = choice;
+/** E2-1b: everybody hears the arena's new time speed. */
+function tellRate(who: string): void {
+  log(`CLOCK: the arena runs at x${core.rate} (set by ${who})`);
+  for (const ws of sockets.values()) sendTo(ws, { t: 'clock', rate: core.rate, who });
+}
+
 function makeCore(): HostCore {
   const { side, nation } = sideOfChoice(choice);
   builtChoice = choice;
   return new HostCore({ seed, side, bots: settings.bots, nation, speedScale: settings.speed ?? undefined, snapEverySteps: settings.snap ?? undefined, arena: settings.mode === 'arena' }, (line) => log(line));
 }
 let core = makeCore();
+core.setRate(settings.rate);
 const warmMs = warmUpHost(); // MP-8 (F3): node compiles the hot code now, not in the first seconds of the game
 const lobby = new Lobby(); // MP-4: people who wait for START
 let begun = core.arenaMode; // the game has started: new people join it at once (an arena always runs)
@@ -214,7 +222,7 @@ const server = createServer((req, res) => {
       return;
     }
     if (url.pathname === '/admin/state' && req.method === 'GET') {
-      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), mode: settings.mode, phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, log: lines.slice(-30) });
+      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), mode: settings.mode, rate: core.rate, phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, log: lines.slice(-30) });
       return;
     }
     if (req.method !== 'POST') {
@@ -249,6 +257,7 @@ const server = createServer((req, res) => {
         Object.assign(settings, r.settings);
         saveSettings(settingsFile, settings);
         log(`ADMIN: settings ${JSON.stringify(settings)}`);
+        if (core.setRate(settings.rate)) tellRate('admin'); // E2-1b: the time speed works at once
         reply(200, settings);
       } else if (url.pathname === '/admin/new') {
         log('ADMIN: a new sea');
@@ -337,6 +346,7 @@ function joinGame(id: number, ws: WebSocket, name: string): void {
   }
   sockets.set(id, ws);
   sendTo(ws, core.welcome(r.shipId, r.name));
+  if (core.arenaMode) sendTo(ws, { t: 'clock', rate: core.rate }); // E2-1b
   ws.send(core.fullSnapshot()); // the whole world now, so the screen does not wait for the next snapshot
 }
 
@@ -364,6 +374,7 @@ function newSea(): void {
   seed = settings.seed ?? (Date.now() % 1000000) + 1;
   choice = settings.choice; // E1-5a: the admin's start side (the leader may change it again in the lobby)
   core = makeCore();
+  core.setRate(settings.rate);
   begun = core.arenaMode;
   if (core.arenaMode) {
     // E1-5b: an arena has no lobby: everybody is cut off and their pages come back by themselves (3 s) as watchers of the new sea
@@ -465,6 +476,11 @@ wss.on('connection', (ws, req) => {
         core.requestKey(); // MP-8: the next snapshot is a whole world for everybody
         log(`RESYNC: #${id} ${core.connectionName(id) ?? ''} missed a patch; a whole world goes next`);
       }
+    } else if (m.t === 'clock') {
+      // E2-1b: a watcher alone in the arena may change its time speed (with more people only the admin page can)
+      if (!core.arenaMode) sendTo(ws, { t: 'reject', reason: 'the time speed is for the arena only' });
+      else if (core.people > 1) sendTo(ws, { t: 'reject', reason: 'more than one watcher: the time speed is set on the admin page' });
+      else if (core.setRate(m.rate)) tellRate(core.connectionName(id) ?? 'a watcher');
     } else if (m.t === 'ping') {
       sendTo(ws, { t: 'pong', n: m.n });
     } else if (m.t === 'cmd') {
@@ -515,9 +531,9 @@ setInterval(() => {
   const frame = now - last;
   last = now;
   lagWorstMs = Math.max(lagWorstMs, frame);
-  owed += Math.min(frame / 1000, 0.5);
+  owed += Math.min(frame / 1000, 0.5) * core.rate; // E2-1b: the arena's time speed
   let steps = 0;
-  while (owed >= STEP_SECONDS && steps < 15) {
+  while (owed >= STEP_SECONDS && steps < 15 * core.rate) {
     owed -= STEP_SECONDS;
     if (!core.step()) {
       owed = 0; // nobody on board: the world stands still and does not save up time

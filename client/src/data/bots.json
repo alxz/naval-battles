@@ -136,7 +136,7 @@
   "traderArriveM": 300,
   "portArriveM": 150,
   "searchArriveM": 80,
-  "traderCruiseSails": 0.85,
+  "traderCruiseSails": 1,
   "rescueSeekM": 700,
   "rescueSlowM": 120,
   "rescueEnemyM": 1000,

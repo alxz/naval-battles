@@ -118,9 +118,23 @@ export class RemoteSimulation implements SimulationLike {
     return this.delayNow < 0 ? this.wantedDelay() : this.delayNow;
   }
 
+  /** E2-1b: the host's time speed (an arena watched from the host). */
+  rate = 1;
+  private baseGap = 0;
+
+  /** E2-1b: the host runs its arena at `rate` x: steps between snapshots grow with it. */
+  setRate(rate: number): void {
+    if (!Number.isFinite(rate) || rate < 1) return;
+    this.rate = rate;
+    if (this.baseGap > 0) this.gapSteps = this.baseGap * rate;
+  }
+
   /** The host's snapshot gap, from the welcome. */
   setGap(steps: number): void {
-    if (Number.isFinite(steps) && steps >= 1) this.gapSteps = Math.round(steps);
+    if (Number.isFinite(steps) && steps >= 1) {
+      this.baseGap = Math.round(steps);
+      this.gapSteps = this.baseGap * this.rate;
+    }
   }
 
   /** A new connection (a retry, a new sea): forget the snapshots of the old one, or every new snapshot looks "old" (its tick is lower). */
@@ -226,7 +240,7 @@ export class RemoteSimulation implements SimulationLike {
 
   /** Real time passes. Returns the time since the last snapshot in steps (the screen draws shots that far ahead). */
   update(deltaSeconds: number): number {
-    this.clock += deltaSeconds;
+    this.clock += deltaSeconds * this.rate; // E2-1b: the host's arena may run its time faster: the picture follows it
     if (this.received > 0) {
       const wanted = this.wantedDelay();
       if (this.delayNow < 0) this.delayNow = wanted;

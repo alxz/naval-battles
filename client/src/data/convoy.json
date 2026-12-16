@@ -32,6 +32,8 @@
   "tradersPerEscort": 3,
   "regroupM": 1000,
   "slowSails": 0.5,
+  "paceShare": 0.95,
+  "stragglerPaceShare": 0.75,
   "awaitM": 7000,
   "rewardTraderGold": 120,
   "rewardEscortGold": 150,

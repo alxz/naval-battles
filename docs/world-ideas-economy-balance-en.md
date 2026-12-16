@@ -47,3 +47,55 @@ One loop: **only production creates money** (sugar, coffee, rum, timber, fish); 
 2. A poor port is weaker (guns and fleet): yes, try it.
 3. The Dutch guild: every Dutch town has its own purse.
 4. Start with E2-1: yes.
+
+## Review of 16 Dec (evening): simpler, still a living world
+
+After E2-1 your notes: the economy grew complex and players will not understand the rules; the 12 a minute is arbitrary; free repair of foreign ships contradicts "everything for money"; a poor port needs credit; Spain has 4 ports, the others 2.
+
+### What similar games do
+- **Sid Meier's Pirates!**: a town has a wealth level and a size, few prices, rules visible on one screen. A living world without a spreadsheet.
+- **Port Royale, Patrician**: supply and demand per good per town. Deep, but hard for a newcomer, and those are economy games; ours is about fighting.
+- **MMO economies (EVE, WoW): "faucets and sinks"**: money enters through a few clear faucets and leaves through sinks; the rest only moves it. Balance holds when the faucets are few and visible.
+
+Conclusion: take the Pirates! model (few numbers, all visible) with one faucet / sink rule.
+
+### Proposed model "Crown, port, captain"
+**Three rules for the player** (one HOW page and a line in the port window):
+1. Money comes from Europe: the Crown pays for colonial goods (sugar, coffee, tobacco) brought to a port of its nation.
+2. Everything else is paid from a pocket: fee, repair, powder, hands, escort, prizes. Prices are shown in the port window and depend on the flag.
+3. No money: your own flag gives credit (to a limit), a foreign port does not serve you, but a patch to stay afloat is always free.
+
+**How it answers your points:**
+- **"Production 12 a minute"** goes. The faucet becomes trade, as you said: the Crown buys colonial goods from its merchants. More voyages, richer nation; piracy hits the economy directly. 12 was a tuning number (an average treasury of about 2000 in 3 h), with no meaning.
+- **Goods are not split.** Two kinds of cargo: **colonial** (sugar, coffee, tobacco: the Crown pays, money enters the world) and **supplies** (powder, shot, timber, food: a port buys them for its store, money moves from port to merchant). A port's store is one number, 0-100%: repair, powder and hands come out of it; an empty store means slow repair and no powder.
+- **The Crown** (one per nation; the "Brethren of the Coast" for pirates at the havens). It taxes a port's income above its reserve and **subsidises** a poor port under the threshold: "the nation helps its town", without interest or repayment: simpler than a loan and clear to the player ("CROWN AID +300").
+- **Repair for money for everyone.** One price list, times the flag relation (own x0.5 ... enemy: hull only). Warships of the nation (bots, and the player in the navy) are mended **on the Crown's warrant**: the Crown pays, not the captain. Pirates at their haven: the Brethren's chest, if it has money.
+- **A player with no money.** Credit from his own flag up to a limit (say 30% of the ship's value); half of his next income (prizes, sales) pays it back. No credit for pirates and renegades. **A patch to 30% hull** is free wherever he is served: the player is never stuck.
+- **Prizes.** The port buys: price = hull x condition + cargo in the hold, at most 50% of the treasury (as now). Later the port sells the ship to the guild and a new merchant is born from it: prizes and new ships become one market.
+- **Escort and insurance** are paid by the cargo owner at departure: a premium, a share of the cargo value. The insurance fund pays for a lost merchant.
+- **The Dutch** (your decision): every town with Dutch merchants has its own guild purse.
+- **A customs sloop** for a port (fast sloop, range a little beyond the safe water): a good idea, parked for a "port guard" step.
+- **Repair of a port's wrecked guns:** with storming towns, later.
+
+### Ports and nations
+Now: Spain 4 (Havana, Santiago, Santo Domingo, San Juan), England 2 (Port Royal, English Harbour), France 2 (Leogane, Tortuga), pirates 2. An even 3/3/3 needs a ninth port, i.e. map work.
+
+| Option | Spain | England | France | Map | For | Against |
+|---|---|---|---|---|---|---|
+| **A (yours)**: Santo Domingo to England, English Harbour removed | Havana, Santiago, San Juan | Port Royal, Santo Domingo | Leogane, Tortuga | the east shrinks back (no Antigua) | a smaller world, shorter routes | 3/2/2; a Spanish name for an English port (rename?) |
+| **B**: Santo Domingo to France (all Hispaniola French) | Havana, Santiago, San Juan | Port Royal, English Harbour | Leogane, Tortuga, Santo Domingo | unchanged (owners only) | one island per nation, easy to remember; map and old seeds stay | 3/2/3; the east stays big |
+| **C**: A + a new French port | 3 | 2 + ? | 3 | more work | even | a new port, map rebuild |
+
+**Fairness by the nation's money, not by the number of ports.** If the faucet belongs to the nation (Crown), not to each port, England's two ports are each richer, and one number evens it out without map work. Recommended: **B** plus the Crown: a quick step (owners only in `tools/maps/caribbean.json`), readable geography ("Cuba and Puerto Rico Spanish, Hispaniola French, Jamaica and Antigua English"). For a smaller world, A, with a rebuild of the eastern map.
+
+### Order (replaces E2-2 .. E2-4 above)
+1. **E2-2 "Nations and ports":** the chosen map option.
+2. **E2-3 "Crown and price list":** a nation's treasury, tax and subsidy, the faucet from colonial goods (instead of 12 a minute), paid repair for everyone, the Crown's warrant for its fleet, player credit, free patch; a "Rules of the world" HOW page and the price list in the port window.
+3. **E2-4 "Stores":** one number per port, supplies brought by merchants.
+4. **E2-5 "Villages"**, **E2-6 "Prizes to market, customs sloop, bounties"**.
+
+### Questions
+1. Ports: option A, B or C?
+2. The "Crown, port, captain" model (three rules): fine?
+3. Player credit from his own flag with a limit, and a free patch to 30%: yes?
+4. Faucet from colonial goods instead of 12 a minute: yes?

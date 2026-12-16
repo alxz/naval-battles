@@ -7,12 +7,16 @@ import { isSideChoice } from './sideChoice';
 import type { SideChoice } from './sideChoice';
 
 /** Client -> host. */
+/** E2-1b: the time speeds of the host's arena (the same as the ARENA screen's watches). */
+export const ARENA_RATES: readonly number[] = [1, 2, 4, 8];
+
 export type ClientMessage =
   | { t: 'hello'; name: string } // first message: who I am
   | { t: 'start' } // MP-4: the leader of the lobby starts the game
   | { t: 'side'; choice: SideChoice } // MP-6: the leader chooses the side of all humans (pirates or a navy)
   | { t: 'cmd'; c: Command } // an order for my own ship
   | { t: 'resync' } // MP-8: a patch did not fit the world I have: send a whole world again
+  | { t: 'clock'; rate: number } // E2-1b: a watcher alone in the host's arena asks for a time speed (1, 2, 4, 8)
   | { t: 'ping'; n: number }; // the client measures the round trip; the answer is a pong with the same n
 
 /** Host -> client. */
@@ -21,6 +25,7 @@ export type HostMessage =
   | { t: 'welcome'; shipId: number; name: string; snapEverySteps: number; seed: number; side: string; navyNation: string; players: string[]; arena?: boolean } // E1-5b: `arena` = a bots-only arena, you only watch (shipId -1)
   | { t: 'snap'; tick: number; from?: number; world?: World; delta?: unknown; events: SimEvent[] } // MP-8: the whole world (a key snapshot) OR a patch on the world of snapshot `from`; and the events since the last snapshot
   | { t: 'pong'; n: number }
+  | { t: 'clock'; rate: number; who?: string } // E2-1b: the arena's time speed now (and who set it)
   | { t: 'reject'; reason: string }; // a join or a command was refused (the host logs it too)
 
 /** The commands a client may send, and only for his own ship. The rest (wind, LAN switch, placing ships, captains, bots) is the host's. */
@@ -83,6 +88,10 @@ export function parseClientMessage(text: string): { ok: true; message: ClientMes
   if (m.t === 'resync') return { ok: true, message: { t: 'resync' } };
   if (m.t === 'side') return isSideChoice(m.choice) ? { ok: true, message: { t: 'side', choice: m.choice } } : { ok: false, reason: 'unknown side' };
   if (m.t === 'cmd') return { ok: true, message: { t: 'cmd', c: m.c as Command } }; // the command itself is checked by commandProblem
+  if (m.t === 'clock') {
+    const rate = (raw as { rate?: unknown }).rate;
+    return typeof rate === 'number' && ARENA_RATES.includes(rate) ? { ok: true, message: { t: 'clock', rate } } : { ok: false, reason: 'unknown time speed' };
+  }
   if (m.t === 'ping' && typeof m.n === 'number') return { ok: true, message: { t: 'ping', n: m.n } };
   return { ok: false, reason: 'unknown message' };
 }
@@ -91,7 +100,7 @@ export function parseClientMessage(text: string): { ok: true; message: ClientMes
 export function parseHostMessage(text: string): HostMessage | null {
   try {
     const raw = JSON.parse(text) as { t?: unknown };
-    if (raw.t === 'welcome' || raw.t === 'lobby' || raw.t === 'snap' || raw.t === 'pong' || raw.t === 'reject') return raw as HostMessage;
+    if (raw.t === 'welcome' || raw.t === 'lobby' || raw.t === 'snap' || raw.t === 'pong' || raw.t === 'reject' || raw.t === 'clock') return raw as HostMessage;
   } catch {
     return null;
   }

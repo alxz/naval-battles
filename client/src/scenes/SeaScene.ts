@@ -800,6 +800,10 @@ export class SeaScene extends Phaser.Scene {
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
+    if (this.watching() && this.lanClient && this.timeScale !== this.lanClient.sim.rate) {
+      this.timeScale = this.lanClient.sim.rate; // E2-1b: the watches show the host's arena speed
+      this.panel.setArenaSpeed(this.timeScale);
+    }
     const lan = this.lanOn() || this.watching(); // E1-5b: a watcher of the host's arena follows the host's clock (no pause, no speed)
     if (lan) this.decisionPending = false;
     const meNow = this.ship(this.myId);
@@ -2757,7 +2761,14 @@ export class SeaScene extends Phaser.Scene {
 
   /** x1 -> x2 -> x4 -> x8 -> x1 (T, or the speed button). */
   private nextSpeed(): void {
-    if (this.watching()) return; // E1-5b: the host's clock rules
+    if (this.watching()) {
+      // E2-1b: a watcher alone in the host's arena asks the host (the admin page sets it for everybody); the host answers
+      // with the new speed (shown when it comes) or with a refusal when more people watch.
+      const c = this.lanClient!;
+      const i = ARENA_SPEEDS.indexOf(c.sim.rate);
+      c.askRate(ARENA_SPEEDS[(i + 1) % ARENA_SPEEDS.length] ?? 1);
+      return;
+    }
     const i = ARENA_SPEEDS.indexOf(this.timeScale);
     this.timeScale = ARENA_SPEEDS[(i + 1) % ARENA_SPEEDS.length] ?? 1;
     this.panel.setArenaSpeed(this.timeScale);

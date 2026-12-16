@@ -13,6 +13,7 @@ export interface HostSettings {
   seed: number | null; // null = a new random seed at every new sea
   choice: SideChoice; // the start side of the humans (the lobby leader may change it)
   mode: HostMode; // E1-5b: a battle with captains, or a bots-only arena that people only watch
+  rate: number; // E2-1b: the arena's time speed 1 / 2 / 4 / 8 (at once, no new sea)
 }
 
 export type HostMode = 'battle' | 'arena';
@@ -58,6 +59,10 @@ export function parseSettings(body: unknown, current: HostSettings): ParseResult
       next.seed = n;
     }
   }
+  if ('rate' in b) {
+    if (![1, 2, 4, 8].includes(b.rate as number)) return { ok: false, reason: 'rate: 1, 2, 4 or 8' };
+    next.rate = b.rate as number;
+  }
   if ('mode' in b) {
     if (b.mode !== 'battle' && b.mode !== 'arena') return { ok: false, reason: 'mode: battle or arena' };
     next.mode = b.mode;
@@ -85,11 +90,11 @@ export function loadSettings(file: string): Partial<HostSettings> {
   if (!existsSync(file)) return {};
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-    const r = parseSettings(raw, { bots: 0, speed: null, snap: null, seed: null, choice: 'spain', mode: 'battle' });
+    const r = parseSettings(raw, { bots: 0, speed: null, snap: null, seed: null, choice: 'spain', mode: 'battle', rate: 1 });
     if (!r.ok) return {};
     const out: Partial<HostSettings> = {};
     const o = raw as Record<string, unknown>;
-    for (const k of ['bots', 'speed', 'snap', 'seed', 'choice', 'mode'] as const) if (k in o) (out as Record<string, unknown>)[k] = r.settings[k];
+    for (const k of ['bots', 'speed', 'snap', 'seed', 'choice', 'mode', 'rate'] as const) if (k in o) (out as Record<string, unknown>)[k] = r.settings[k];
     return out;
   } catch {
     return {};

@@ -57,6 +57,8 @@ export interface ConvoyParams {
   busyEnemyM: number; // a warship with an enemy this close is busy (no escort)
   regroupM: number; // Squadrons 3c: a leader whose escort or follower is farther than this eases her sails so it can catch up
   slowSails: number; // ... down to this sail level
+  paceShare?: number; // E2-1b: a leader with followers sails at this share of her slowest follower's full speed
+  stragglerPaceShare?: number; // E2-1b: ... and at this share while a straggler is farther than regroupM
   awaitM: number; // ... but only for members within this distance (a member farther away is lost)
   rewardTraderGold: number; // UI 5: a trader that arrives with her caravan gets this
   rewardEscortGold: number; // ... an escort this

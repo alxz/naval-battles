@@ -59,8 +59,8 @@ describe('no fire near a bystander in safe water (M3b 3k)', () => {
     expect(bystanderNear(world, me!.id, enemy!.id, { x: 1000, y: 1000 }, ports, BOTS.bystanderClearM)).toBe(false);
   });
 
-  it('warships patrol under full sail, traders ease them', () => {
+  it('warships and traders cruise under full sail (E2-1b: traders no longer ease them)', () => {
     expect(BOTS.warshipCruiseSails).toBe(1);
-    expect(BOTS.traderCruiseSails).toBeLessThan(1);
+    expect(BOTS.traderCruiseSails).toBe(1);
   });
 });

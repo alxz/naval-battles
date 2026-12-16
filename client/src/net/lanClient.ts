@@ -55,6 +55,11 @@ export class LanClient {
     if (this.socket && this.socket.readyState === WebSocket.OPEN) this.socket.send(text);
   }
 
+  /** E2-1b: a watcher alone in the host's arena asks for a time speed. */
+  askRate(rate: number): void {
+    this.sendText(JSON.stringify({ t: 'clock', rate }));
+  }
+
   /** MP-4: ask the host to start the game (only the leader's request counts). */
   start(): void {
     this.sendText(JSON.stringify({ t: 'start' }));
@@ -109,6 +114,9 @@ export class LanClient {
         this.arena = m.arena === true;
         this.seed = m.seed;
         this.status = 'joined';
+        this.onChange();
+      } else if (m.t === 'clock') {
+        this.sim.setRate(m.rate); // E2-1b
         this.onChange();
       } else if (m.t === 'reject') {
         this.reason = m.reason;

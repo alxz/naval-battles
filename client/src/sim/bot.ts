@@ -138,6 +138,22 @@ export function updateMode(bot: BotState, distance: number, seconds: number, p: 
 }
 
 /**
+ * E2-1b: the fastest pace a caravan can keep on this course: the full-sail speed of her slowest follower heading the same way
+ * (Infinity: she has no follower near, she may sail as she likes).
+ */
+export function caravanPace(world: World, leaderId: number, headingRad: number): number {
+  let slowest = Infinity;
+  for (const b of world.bots) {
+    if (b.caravanOf !== leaderId) continue;
+    const m = world.ships.find((s) => s.id === b.shipId);
+    const mp = m ? SHIP_CLASSES[m.shipClass] : undefined;
+    if (!m || !mp || m.sunk || m.struck || m.prizeOf) continue;
+    slowest = Math.min(slowest, targetSpeed({ ...m, headingRad, sailLevel: 1 }, mp, world.wind));
+  }
+  return slowest;
+}
+
+/**
  * The sail setting that gives about `wantedSpeed` here and now (the polar and the wind decide
  * how much each bit of sail is worth). Downwind a bot needs less sail than on a reach.
  * In irons there is no drive at all, so it keeps full sail to be ready.
@@ -1422,7 +1438,13 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   if (joined && guideNear && station) sails = sailsForSpeed(ship, params, world.wind, Math.max(guideNear.leader.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
   // Squadrons 3c (your question 9 Dec): the leader of a caravan waits for her stragglers: with an escort or a follower farther than
   // regroupM behind (and still in reach), she eases her sails so that it can catch up.
-  if (!guide && !bot.wait && stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, CONVOY.slowSails);
+  // E2-1b (your arena test 16 Dec: everybody crept at 3/4 sail): a leader with followers sails at the pace of her slowest follower
+  // under full sail on this course (so nobody falls behind and nobody waits for long); only real stragglers slow her more.
+  if (!guide && !bot.wait) {
+    const pace = caravanPace(world, ship.id, steer);
+    if (Number.isFinite(pace)) sails = Math.min(sails, sailsForSpeed(ship, params, world.wind, pace * (CONVOY.paceShare ?? 1), CONVOY.slowSails));
+    if (stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, Number.isFinite(pace) ? sailsForSpeed(ship, params, world.wind, pace * (CONVOY.stragglerPaceShare ?? 0.75), CONVOY.slowSails) : CONVOY.slowSails);
+  }
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;

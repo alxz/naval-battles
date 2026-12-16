@@ -115,6 +115,8 @@ export class HostCore {
   navyNation: Nation = 'spain';
   /** E1-5b: a bots-only arena: the people are watchers. */
   readonly arenaMode: boolean;
+  /** E2-1b: the arena's time speed: steps per real second x rate (a battle with captains is always 1). */
+  rate = 1;
   private readonly connections = new Map<number, Connection>();
   /** Ships that a person has had: his name -> the ship (he gets it back when he comes again). */
   private readonly claimed = new Map<string, number>();
@@ -265,8 +267,22 @@ export class HostCore {
   }
 
   /** Is it time to send the world? */
+  /** E2-1b: set the arena's time speed (ignored in a battle). The next snapshot is a whole world (the gap between them changes). */
+  setRate(rate: number): boolean {
+    if (!this.arenaMode || !Number.isFinite(rate) || rate < 1 || rate > 8 || rate === this.rate) return false;
+    this.rate = Math.round(rate);
+    this.keyNext = true;
+    return true;
+  }
+
+  /** How many people are on: captains or watchers. */
+  get people(): number {
+    return this.connections.size;
+  }
+
   snapshotDue(): boolean {
-    return this.running && this.world.tick % this.snapEvery === 0;
+    // E2-1b: at a faster time the snapshots come as often in real time as at x1 (each covers more steps)
+    return this.running && this.world.tick % (this.snapEvery * this.rate) === 0;
   }
 
   /**

@@ -6,7 +6,7 @@ import { adminAllowed, isLoopback, loadSettings, parseSettings, saveSettings } f
 import type { HostSettings } from './adminSettings';
 import { adminHtml } from './adminPage';
 
-const base: HostSettings = { bots: 10, speed: 1.5, snap: 2, seed: 5150, choice: 'spain', mode: 'battle' };
+const base: HostSettings = { bots: 10, speed: 1.5, snap: 2, seed: 5150, choice: 'spain', mode: 'battle', rate: 1 };
 
 describe('E1-5a: the settings the admin page may change', () => {
   it('keeps what is not named and takes what is valid', () => {
@@ -20,11 +20,15 @@ describe('E1-5a: the settings the admin page may change', () => {
   });
 
   it('refuses numbers out of range, fractions where a whole number is needed, and unknown sides', () => {
-    for (const bad of [{ bots: -1 }, { bots: 41 }, { bots: 2.5 }, { bots: 'many' }, { speed: 0.1 }, { speed: 9 }, { snap: 0 }, { snap: 1.5 }, { seed: 0 }, { seed: 'x' }, { choice: 'dutch' }, { mode: 'party' }]) {
+    for (const bad of [{ bots: -1 }, { bots: 41 }, { bots: 2.5 }, { bots: 'many' }, { speed: 0.1 }, { speed: 9 }, { snap: 0 }, { snap: 1.5 }, { seed: 0 }, { seed: 'x' }, { choice: 'dutch' }, { mode: 'party' }, { rate: 3 }]) {
       expect(parseSettings(bad, base).ok).toBe(false);
     }
     expect(parseSettings(null, base).ok).toBe(false);
     expect(parseSettings('bots', base).ok).toBe(false);
+  });
+
+  it('takes the arena time speed 1 / 2 / 4 / 8 (E2-1b)', () => {
+    expect(parseSettings({ rate: 4 }, base)).toEqual({ ok: true, settings: { ...base, rate: 4 } });
   });
 
   it('takes the mode battle or arena (E1-5b)', () => {
