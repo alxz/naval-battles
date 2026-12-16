@@ -194,7 +194,14 @@ export function stepTrade(world: World, islands: readonly Island[], p: EconomyPa
       if (near(ship, to, BOTS.portArriveM)) {
         const tons = (ship.cargo ?? 0) * holdT;
         const km = seaWayM(islands, PORTS[load.from]!, to) / 1000;
-        const gold = freightGold(load.good, tons, km, p) * (to.haven ? p.havenMult : 1);
+        const owed = freightGold(load.good, tons, km, p) * (to.haven ? p.havenMult : 1);
+        // E2-1 (your yes 16 Dec): the port she brings it to pays for the cargo out of its own treasury; a poor one pays what it has.
+        const buyer = eco.ports[load.to];
+        const gold = buyer ? Math.min(Math.round(owed), Math.floor(buyer.treasury)) : Math.round(owed);
+        if (buyer) {
+          buyer.treasury -= gold;
+          buyer.freightPaid = (buyer.freightPaid ?? 0) + gold;
+        }
         const share = Math.round(gold * p.crewShare);
         const money = eco.ports[load.from];
         const guild = load.guild ? purseAt(world, GUILD) : undefined;

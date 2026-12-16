@@ -329,11 +329,15 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
       // E1-3: the port where she is sold takes its duty
       const money = world.economy?.ports[soldIn];
       const duty = money ? Math.round(full * ECONOMY.saleDutyShare) : 0;
+      // E2-1 (your yes 16 Dec): the port BUYS the prize out of its treasury (at most `prizePayShare` of it): no gold from the air.
+      // The ship goes on sale again (the port keeps the duty); a poor port pays little.
+      let gold = full - duty;
       if (money) {
-        money.treasury += duty;
+        gold = Math.min(gold, Math.floor(money.treasury * (ECONOMY.prizePayShare ?? 1)));
+        money.treasury += duty - gold;
         money.duties = (money.duties ?? 0) + duty;
+        money.prizesBought = (money.prizesBought ?? 0) + gold;
       }
-      const gold = full - duty;
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
       world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(duty > 0 ? { duty } : {}) });
       delete ship.prizeOf;

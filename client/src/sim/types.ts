@@ -387,6 +387,14 @@ export interface NetParams {
 
 /** E1-1: the numbers of the money (data/economy.json). */
 export interface EconomyParams {
+  productionPerMinute?: number; // E2-1: gold a port makes a minute from its own production
+  gunUpkeepPerMinute?: number; // E2-1: ... a gun of the port costs a minute
+  garrisonUpkeepPerMinute?: number; // E2-1: ... the garrison costs a minute
+  repairGoldPerHull?: number; // E2-1: gold a port pays for a hull point mended on its own warship
+  repairGoldPerSail?: number; // E2-1: ... a sail point
+  poorBelow?: number; // E2-1: under this treasury a port is poor: slow guns
+  poorReloadFactor?: number; // E2-1: ... shore guns reload this much slower
+  prizePayShare?: number; // E2-1: a port pays for a prize at most this share of its treasury
   crewPrice?: number; // E1-5: gold for one new hand (times the relation's dues factor)
   chainPrice?: number; // E1-5: gold for one broadside of chain shot (times class and dues factor)
   grapePrice?: number; // E1-5: ... of grape shot
@@ -429,6 +437,12 @@ export interface PortMoney {
   insurance?: number; // E1-3: paid for merchants lost
   prizeMoney?: number; // E1-3: paid to warships
   supplies?: number; // E1-5: gold taken for powder (chain and grape shot) and new hands
+  produced?: number; // E2-1: made by the port's own production
+  upkeep?: number; // E2-1: paid for the guns and the garrison
+  repairs?: number; // E2-1: paid for the repair of its own warships
+  freightPaid?: number; // E2-1: paid to merchants for cargoes that arrived here
+  prizesBought?: number; // E2-1: paid to captors for prizes sold here
+  pending?: number; // E2-1: a fraction of a gold piece not yet taken
 }
 
 /** E1-1: where a ship is as to the ports. */

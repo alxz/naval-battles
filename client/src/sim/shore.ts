@@ -9,6 +9,7 @@ import { gunSigmaDeg } from './accuracy';
 import { degToRad } from './angles';
 import { DAMAGE, GUNS, SHORE } from './data';
 import { stepBall } from './guns';
+import { ECONOMY, isPoor } from './economy';
 import { isOffenderOf, lawRange } from './law';
 import { PORTS } from './port';
 import { firedLately, levelForMasts, SIGHT } from './perception';
@@ -148,8 +149,9 @@ export function stepShore(world: World, dt: number, ports: readonly Port[] = POR
       ball.id = world.nextBallId++;
       world.balls.push(ball);
       world.events.push({ type: 'shoreFired', port: battery.port, x: from.x, y: from.y });
-      battery.reloads[i] = p.reloadSeconds;
-      battery.gapLeft = p.reloadSeconds / guns.length;
+      const slow = isPoor(world, battery.port) ? ECONOMY.poorReloadFactor ?? 1 : 1; // E2-1: a poor port keeps its guns badly
+      battery.reloads[i] = p.reloadSeconds * slow;
+      battery.gapLeft = (p.reloadSeconds * slow) / guns.length;
       battery.aimErrorDeg = nextGaussian(world) * p.aimErrorSigmaDeg; // a new misjudgement for the next shot
       break;
     }

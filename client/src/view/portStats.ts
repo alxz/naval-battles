@@ -51,7 +51,7 @@ export class PortStats {
   /** The three lines under a port's name (your wording, 2 Dec 15:57). */
   label(index: number, money?: PortMoney): string {
     const c = this.counts[index] ?? emptyCount();
-    const purse = money ? `\nTreasury: ${money.treasury} (fees ${money.fees})\nTrade: ${money.trade} (${money.cargoes} cargoes)\nEscorts paid: ${money.guards}\nTolls paid: ${money.tollsPaid ?? 0}\nDuties: ${money.duties ?? 0}\nSupplies sold: ${money.supplies ?? 0}\nInsurance: ${money.insurance ?? 0}, prize money: ${money.prizeMoney ?? 0}` : ''; // E1-1
+    const purse = money ? `\nTreasury: ${money.treasury} (fees ${money.fees})\nTrade: ${money.trade} (${money.cargoes} cargoes)\nEscorts paid: ${money.guards}\nTolls paid: ${money.tollsPaid ?? 0}\nDuties: ${money.duties ?? 0}\nSupplies sold: ${money.supplies ?? 0}\nMade: ${money.produced ?? 0}, upkeep ${money.upkeep ?? 0}, own fleet ${money.repairs ?? 0}\nPaid for cargo ${money.freightPaid ?? 0}, for prizes ${money.prizesBought ?? 0}\nInsurance: ${money.insurance ?? 0}, prize money: ${money.prizeMoney ?? 0}` : ''; // E1-1
     return `Trade-ships: ${c.traders} (${c.loaded} loaded)\nBattle-ships: ${c.warships}\nRenegades: ${c.offenders} (${c.offendersSunk} sunk)` + purse;
   }
 }

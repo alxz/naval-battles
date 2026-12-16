@@ -111,3 +111,45 @@ export function canPayPort(world: World, ship: ShipState, port: number, p: Econo
   if (call && ((call.port === port && call.served) || (call.until[port] ?? 0) > world.tick)) return true;
   return ship.gold === undefined || ship.gold >= fee; // (gold not rolled yet: every class brings more than the fee)
 }
+
+/**
+ * E2-1: the treasury pays a small cost (repair work of a port's own warship, upkeep). Gold is counted in whole pieces: the
+ * fraction waits in `pending`. False when the port has none left (a poor port does no work).
+ */
+export function spendTreasury(money: PortMoney, gold: number, into?: 'repairs' | 'upkeep'): boolean {
+  if (gold <= 0) return true;
+  if (money.treasury < 1) return false;
+  const total = (money.pending ?? 0) + gold;
+  const whole = Math.floor(total);
+  money.pending = total - whole;
+  const paid = Math.min(whole, money.treasury);
+  money.treasury -= paid;
+  if (into) money[into] = (money[into] ?? 0) + paid;
+  return true;
+}
+
+/** E2-1: a poor port keeps its guns weaker (they reload slower) and does no repair work for its fleet. */
+export function isPoor(world: World, port: number, p: EconomyParams = ECONOMY): boolean {
+  const money = world.economy?.ports[port];
+  return !!money && money.treasury < (p.poorBelow ?? 0);
+}
+
+const MINUTE_STEPS = 60 * STEP_HZ;
+
+/**
+ * E2-1 (your answers of 16 Dec): once a minute every port earns from its own production (the only gold that is made) and pays
+ * its upkeep: the guns and the garrison. The rest of the money goes round: freight, prizes, fees, supplies.
+ */
+export function stepPortBudget(world: World, ports: readonly Port[], p: EconomyParams = ECONOMY): void {
+  const eco = world.economy;
+  if (!eco || world.tick % MINUTE_STEPS !== 0 || world.tick === 0) return;
+  ports.forEach((port, k) => {
+    const money = eco.ports[k];
+    if (!money) return;
+    const made = p.productionPerMinute ?? 0;
+    money.treasury += made;
+    money.produced = (money.produced ?? 0) + made;
+    const upkeep = (port.guns?.length ?? 0) * (p.gunUpkeepPerMinute ?? 0) + (p.garrisonUpkeepPerMinute ?? 0);
+    spendTreasury(money, upkeep, 'upkeep');
+  });
+}

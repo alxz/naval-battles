@@ -10,7 +10,7 @@
 import { ammoLeftOf, buyAmmo, refillAmmo } from './ammo';
 import { crewOf, sailsOf } from './condition';
 import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
-import { ECONOMY, portServes } from './economy';
+import { ECONOMY, portServes, spendTreasury } from './economy';
 import { goldOf } from './boarding';
 import { RELATIONS, feeFor, serves } from './relations';
 import { nearestOpenWater } from './spawn';
@@ -243,22 +243,30 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
       continue;
     }
     let work = false;
+    const port = ports[at]!;
+    const money = world.economy?.ports[at]; // E1-5: powder and new hands are sold; a world without money (old tests) gives them as before
+    // E2-1: her own nation's warships (pirates in their haven) are kept by the port: the treasury pays, not the captain.
+    // A poor port cannot (the hull stays as it is), and a merchant always pays herself.
+    const kept = !!money && !params.trader && !!ship.nation && port.owner === ship.nation;
     if (ship.hull < params.hullPoints * d.port.maxShare) {
-      ship.hull = Math.min(params.hullPoints * d.port.maxShare, ship.hull + params.hullPoints * d.port.sharePerSecond * dt);
-      work = true;
+      const add = Math.min(params.hullPoints * d.port.maxShare - ship.hull, params.hullPoints * d.port.sharePerSecond * dt);
+      if (!kept || spendTreasury(money!, add * (ECONOMY.repairGoldPerHull ?? 0), 'repairs')) {
+        ship.hull += add;
+        work = true;
+      }
     }
     // M3 step 4: the port also mends every sail, lets new sailors sign on and refills the chain and
     // grape shot (E1-1: all covered by the entry fee).
     const sails = sailsOf(ship);
     if (sails < params.sailPoints) {
-      ship.sails = Math.min(params.sailPoints, sails + params.sailPoints * d.port.sailsPerSecond * dt);
-      work = true;
+      const add = Math.min(params.sailPoints - sails, params.sailPoints * d.port.sailsPerSecond * dt);
+      if (!kept || spendTreasury(money!, add * (ECONOMY.repairGoldPerSail ?? 0), 'repairs')) {
+        ship.sails = sails + add;
+        work = true;
+      }
     }
     const crew = crewOf(ship);
-    const port = ports[at]!;
     // E1-4: a port of a nation at war with hers (and a nation's port for a pirate) mends her but sells no powder and signs on no hands.
-    const paid = !!world.economy; // E1-5: powder and new hands are sold; a world without money (old tests) gives them as before
-    const money = paid ? world.economy?.ports[at] : undefined;
     if (crew < params.crew && serves(ship, port, 'crew')) {
       let next = Math.min(params.crew, crew + d.port.crewPerSecond * dt);
       const price = money ? feeFor(ship, port, ECONOMY.crewPrice ?? 0, { ...RELATIONS, classFee: {} }) : 0;
@@ -266,12 +274,15 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
         // whole hands are paid for as each one signs on; with less gold than that she gets fewer
         const crossed = Math.floor(next + 1e-9) - Math.floor(crew + 1e-9);
         if (crossed > 0) {
-          const have = goldOf(world, ship);
+          const have = kept ? money.treasury : goldOf(world, ship);
           const take = Math.min(crossed, Math.floor(have / price));
           if (take < crossed) next = Math.min(next, Math.floor(crew + 1e-9) + take + 0.999);
           if (take > 0) {
-            ship.gold = have - take * price;
-            money.treasury += take * price;
+            if (kept) money.treasury -= take * price;
+            else {
+              ship.gold = have - take * price;
+              money.treasury += take * price;
+            }
             money.supplies = (money.supplies ?? 0) + take * price;
           }
         }
@@ -285,10 +296,13 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
       if (!money) refillAmmo(ship);
       else if (ammoLeftOf(ship, 'chain') < AMMO.startBroadsides.chain || ammoLeftOf(ship, 'grape') < AMMO.startBroadsides.grape) {
         const unit = (type: 'chain' | 'grape'): number => feeFor(ship, port, type === 'chain' ? ECONOMY.chainPrice ?? 0 : ECONOMY.grapePrice ?? 0);
-        const got = buyAmmo(ship, goldOf(world, ship), unit);
+        const got = buyAmmo(ship, kept ? money.treasury : goldOf(world, ship), unit);
         if (got.spent > 0) {
-          ship.gold = goldOf(world, ship) - got.spent;
-          money.treasury += got.spent;
+          if (kept) money.treasury -= got.spent;
+          else {
+            ship.gold = goldOf(world, ship) - got.spent;
+            money.treasury += got.spent;
+          }
           money.supplies = (money.supplies ?? 0) + got.spent;
         }
       }

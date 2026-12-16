@@ -1,5 +1,5 @@
 {
-  "startTreasury": 500,
+  "startTreasury": 2500,
   "entryFee": 20,
   "freeSeconds": 300,
   "leaveMarginM": 20,
@@ -29,5 +29,13 @@
   "brokeGold": 200,
   "crewPrice": 1,
   "chainPrice": 3,
-  "grapePrice": 2
+  "grapePrice": 2,
+  "productionPerMinute": 12,
+  "gunUpkeepPerMinute": 1,
+  "garrisonUpkeepPerMinute": 4,
+  "repairGoldPerHull": 0.1,
+  "repairGoldPerSail": 0.05,
+  "poorBelow": 400,
+  "poorReloadFactor": 2,
+  "prizePayShare": 0.5
 }
