@@ -506,6 +506,7 @@ setInterval(() => {
 let last = performance.now();
 let owed = 0; // seconds of real time not yet turned into steps
 let lagWorstMs = 0;
+let lastReportSteps = -1;
 let nextReport = performance.now() + 60000;
 let maxCatchUp = 0;
 
@@ -535,7 +536,10 @@ setInterval(() => {
   if (now >= nextReport) {
     nextReport = now + 60000;
     const s = core.stats;
-    log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots, ${s.keySnapshots} whole (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
+    // E1-5c: with nobody on board and no new steps the line would only repeat itself every minute
+    const quiet = core.players().length === 0 && s.steps === lastReportSteps;
+    lastReportSteps = s.steps;
+    if (!quiet) log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots, ${s.keySnapshots} whole (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
     lagWorstMs = 0;
     maxCatchUp = 0;
     writeFileSync(logFile, lines.join('\n') + '\n');

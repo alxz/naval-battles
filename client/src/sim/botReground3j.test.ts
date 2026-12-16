@@ -51,3 +51,17 @@ describe('a second grounding in the same place (M3b 3j)', () => {
     }
   });
 });
+
+describe('a prize crew works free too (E1-5c)', () => {
+  it('a prize aground twice in the same place starts working free (a log of 16 Dec: 17 groundings on the Cuba coast)', () => {
+    const world = worldWith();
+    const bot = world.bots[0]!;
+    bot.mode = 'port';
+    world.ships[0]!.prizeOf = { captorId: 2, seconds: 0 } as never;
+    bot.lastGround = { x: 20, y: 0, ageSeconds: 10 };
+    world.ships[0]!.aground = true;
+    thinkBots(world, []);
+    expect(bot.unstickLeft ?? 0).toBeGreaterThan(0);
+    expect(world.events.some((e) => e.type === 'botUnstick')).toBe(true);
+  });
+});

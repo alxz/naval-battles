@@ -774,6 +774,35 @@ function contactWith(world: World, shipId: number): number | null {
 }
 
 /**
+ * The care for a ship that touches the shore (M3 step 4c, D74): a grounding counts against the port she sailed to,
+ * a second one on the same spot starts working free at once, a bot that does not get anywhere works free.
+ * E1-5c: a prize crew needs it too (a log of 16 Dec: a prize fluyt grounded 17 times on the coast of Cuba).
+ * Returns the commands of the work, or undefined when the ship is free to go on.
+ */
+function groundingCare(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], thinkSeconds: number, p: BotParams): Command[] | undefined {
+  // D74: a new grounding on the way to a port counts against that port.
+  ageBlockedPorts(bot, thinkSeconds, p);
+  let regrounded = false;
+  if (bot.lastGround) bot.lastGround.ageSeconds += thinkSeconds;
+  if (ship.aground && !bot.wasAground) {
+    const blocked = notePortTrouble(bot, ship, params, islands, p);
+    if (blocked) world.events.push({ type: 'portBlocked', shipId: ship.id, port: blocked, seconds: p.portBlockSeconds });
+    // M3b 3j (review 30 Nov: a fleeing caravel ran aground 8 times in 30 s on the same spot): floated off by the slide, the bot
+    // steered straight back at the shore. A second grounding in the same place soon after the first starts working free at once.
+    const g = bot.lastGround;
+    regrounded = g !== undefined && g.ageSeconds <= REGROUND_SECONDS && Math.hypot(ship.x - g.x, ship.y - g.y) < UNSTICK_AGAIN_M && (bot.unstickLeft ?? 0) <= 0;
+    bot.lastGround = { x: ship.x, y: ship.y, ageSeconds: 0 };
+  }
+  bot.wasAground = ship.aground;
+  if (regrounded) return startUnstick(world, bot, ship, params, islands, p);
+
+  // --- Stuck? (M3 step 4c) A bot that wanted to move but did not get anywhere works free first. ---
+  const working = workFree(world, bot, ship, params, islands, thinkSeconds, p);
+  return working || undefined;
+}
+
+
+/**
  * One bot thinks and returns its commands. Called every step; it really thinks only every
  * `thinkEveryTicks` steps (reaction time), the rest of the time it returns nothing.
  */
@@ -787,6 +816,14 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M4-3 (D94): a prize under a prize crew sails for the nearest port it may use, and fights nobody.
   if (ship.prizeOf?.auction !== undefined) return []; // M4-12 (D100): on the block: it waits for the sale
   if (ship.prizeOf) {
+    const prizeSeconds = p.thinkEveryTicks * STEP_SECONDS;
+    if (bot.lastUnstick) {
+      bot.lastUnstick.ageSeconds += prizeSeconds;
+      if (bot.lastUnstick.ageSeconds > UNSTICK_FORGET_SECONDS) delete bot.lastUnstick;
+    }
+    if (bot.route) bot.route.ageSeconds += prizeSeconds;
+    const stuckPrize = groundingCare(world, bot, ship, params, islands, prizeSeconds, p); // E1-5c
+    if (stuckPrize) return stuckPrize;
     const port = nearestPortBySea(world, bot, ship, params, islands, portsForBot(bot, portsOf(islands), params, p, isPirate(ship) || canUseHaven(ship, p)), p);
     if (port) return sailToPort(world, bot, ship, params, islands, port, p);
     return [];
@@ -823,29 +860,12 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const enemy = believedShip(world, id, bot.enemyId, ship.shipClass);
   const seen = !world.sight || !!contactOf(world, id, bot.enemyId)?.visible; // in view right now (else: the last known place)
 
-  // D74: a new grounding on the way to a port counts against that port.
-  ageBlockedPorts(bot, thinkSeconds, p);
   if (bot.ignore) {
     bot.ignore.seconds -= thinkSeconds;
     if (bot.ignore.seconds <= 0) delete bot.ignore;
   }
-  let regrounded = false;
-  if (bot.lastGround) bot.lastGround.ageSeconds += thinkSeconds;
-  if (ship.aground && !bot.wasAground) {
-    const blocked = notePortTrouble(bot, ship, params, islands, p);
-    if (blocked) world.events.push({ type: 'portBlocked', shipId: ship.id, port: blocked, seconds: p.portBlockSeconds });
-    // M3b 3j (review 30 Nov: a fleeing caravel ran aground 8 times in 30 s on the same spot): floated off by the slide, the bot
-    // steered straight back at the shore. A second grounding in the same place soon after the first starts working free at once.
-    const g = bot.lastGround;
-    regrounded = g !== undefined && g.ageSeconds <= REGROUND_SECONDS && Math.hypot(ship.x - g.x, ship.y - g.y) < UNSTICK_AGAIN_M && (bot.unstickLeft ?? 0) <= 0;
-    bot.lastGround = { x: ship.x, y: ship.y, ageSeconds: 0 };
-  }
-  bot.wasAground = ship.aground;
-  if (regrounded) return startUnstick(world, bot, ship, params, islands, p);
-
-  // --- Stuck? (M3 step 4c) A bot that wanted to move but did not get anywhere works free first. ---
-  const working = workFree(world, bot, ship, params, islands, thinkSeconds, p);
-  if (working) return working;
+  const stuck = groundingCare(world, bot, ship, params, islands, thinkSeconds, p);
+  if (stuck) return stuck;
 
   // --- A finishing attack in a port's safe water (M3 step 5) runs its course, offender or not. ---
   if (bot.finishMemory) {
