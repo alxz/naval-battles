@@ -70,6 +70,13 @@ export function economyReport(world: World, ports: readonly ReportPort[], clock:
     out.push(`${txt(nation, 16)} ${num(count, 4)}  ${count > 0 ? row(sum) : ' '.repeat(head.length)}  ${num(a.trade, 5)}/${a.war}`);
   }
 
+  // E2-3: the Crowns (and the Brethren of the Coast): what came in from Europe, what they took and gave
+  const crowns = Object.entries(eco.crowns ?? {});
+  if (crowns.length > 0) {
+    out.push('', `${txt('CROWN', 16)} treasury colonial    tax    aid warrant   lent repaid`);
+    for (const [n, c] of crowns) out.push(`${txt(n === 'pirates' ? 'Brethren' : n, 16)} ${num(c.treasury, 8)} ${num(c.colonial, 8)} ${num(c.crownTax, 6)} ${num(c.crownAid, 6)} ${num(c.warrants, 7)} ${num(c.lent, 6)} ${num(c.repaid, 6)}`);
+  }
+
   out.push('', `${txt('PORT', 16)} ${txt('flag', 7)}${head}  paid/unpaid`);
   ports.forEach((p, k) => {
     const m = eco.ports[k];

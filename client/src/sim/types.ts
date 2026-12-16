@@ -112,6 +112,11 @@ export type SimEvent =
   | { type: 'tradeDone'; shipId: number; from: number; to: number; good: string; tons: number; gold: number ; duty?: number; guild?: boolean } // E1-2: arrived: port `from` earns
   | { type: 'cargoSold'; shipId: number; port: number; tons: number; gold: number } // E1-2: taken cargo sold
   | { type: 'portUnpaid'; shipId: number; port: number } // E1-1: came in with no gold for the fee
+  | { type: 'crownAid'; nation: string; port: number; gold: number } // E2-3: the Crown helps a poor port
+  | { type: 'crownTax'; nation: string; port: number; gold: number } // E2-3: the Crown takes a rich port's surplus
+  | { type: 'debt'; shipId: number; nation: string; gold: number; total: number } // E2-3: a captain repairs on credit
+  | { type: 'debtPaid'; shipId: number; nation: string; gold: number; left: number } // E2-3: part of a debt paid back
+  | { type: 'patched'; shipId: number; port: number } // E2-3: no gold: a free patch to stay afloat
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
   | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number }
@@ -262,6 +267,9 @@ export interface ShipState {
   /** M4-1 (D92): it has struck its colours to `byShipId`: sails down, no fire, a white flag. `aloneSeconds`: how long the captor has been away (re-hoists at rehoistSeconds). */
   struck?: { byShipId: number; seconds: number; aloneSeconds: number };
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
+  debt?: number; // E2-3: what her captain owes to the Crown of her flag (a player only)
+  repairOwed?: number; // E2-3: a fraction of a gold piece of repair not yet paid
+  debtSeen?: number; // E2-3: her gold when the debt was last looked at (half of every gain above it pays the debt back)
   veterancy?: number; // M4e-2: the crew's boarding veterancy 0..1 (snipers aim better)
   boardRopes?: number; // M4e-2: grapples aboard (refilled free in port until the M5 market)
   boardItems?: number; // M4e-2: boarding items aboard (grape, grenades, nets, armour, rum; one each per wave)
@@ -387,6 +395,19 @@ export interface NetParams {
 
 /** E1-1: the numbers of the money (data/economy.json). */
 export interface EconomyParams {
+  fenceShare?: number; // E2-3: at a pirate haven the fences pay this share of a prize's price (money from outside)
+  colonialGoods?: string[]; // E2-3: goods the Crown buys for Europe (the money that comes into the world)
+  crownDutyShare?: number; // E2-3: the Crown's duty on colonial goods bought
+  crownStartTreasury?: number; // E2-3: a nation's Crown at the start
+  brethrenStartTreasury?: number; // E2-3: the Brethren of the Coast (pirates) at the start
+  reserveGold?: number; // E2-3: a port keeps this much; above it the Crown taxes
+  crownTaxShare?: number; // E2-3: share of the surplus over the reserve taken a minute
+  aidTo?: number; // E2-3: the Crown tops a poor port (under poorBelow) up to this
+  repairPricePerHull?: number; // E2-3: gold for a hull point mended (times the flag factor)
+  repairPricePerSail?: number; // E2-3: ... a sail point
+  patchShare?: number; // E2-3: a ship with no gold is patched free up to this share of hull and sails
+  creditShare?: number; // E2-3: a captain may owe his Crown up to this share of his ship's value
+  repayShare?: number; // E2-3: share of every gain of gold that pays the debt back
   productionPerMinute?: number; // E2-1: gold a port makes a minute from its own production
   gunUpkeepPerMinute?: number; // E2-1: ... a gun of the port costs a minute
   garrisonUpkeepPerMinute?: number; // E2-1: ... the garrison costs a minute
@@ -443,6 +464,13 @@ export interface PortMoney {
   freightPaid?: number; // E2-1: paid to merchants for cargoes that arrived here
   prizesBought?: number; // E2-1: paid to captors for prizes sold here
   pending?: number; // E2-1: a fraction of a gold piece not yet taken
+  crownAid?: number; // E2-3: a port: aid received from its Crown; a Crown: aid given
+  crownTax?: number; // E2-3: a port: tax paid to its Crown; a Crown: tax taken
+  colonial?: number; // E2-3: a Crown: duty on colonial goods bought for Europe
+  warrants?: number; // E2-3: a Crown: paid for the repair and supply of its own warships
+  lent?: number; // E2-3: a Crown: lent to its captains (repaid: `repaid`)
+  repaid?: number; // E2-3: a Crown: debts paid back
+  repairSold?: number; // E2-3: a port: gold taken for repair
 }
 
 /** E1-1: where a ship is as to the ports. */
@@ -451,11 +479,13 @@ export interface PortCall {
   served: boolean; // this stay is paid for (or free)
   until: Record<number, number>; // per port: free in and out until this step
   noted?: boolean; // the port has noted that she cannot pay
+  patched?: boolean; // E2-3: she was given the free patch in this stay (told once)
 }
 
 export interface Economy {
   ports: PortMoney[]; // by port index
   guild?: PortMoney; // E1-3: the Dutch merchant guilds (no port of their own: a purse that lives in the world)
+  crowns?: Record<string, PortMoney>; // E2-3: the purse of each nation's Crown (the pirates' one is the Brethren of the Coast), by nation
   calls: Record<number, PortCall>; // by ship id
 }
 

@@ -332,7 +332,13 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
       // E2-1 (your yes 16 Dec): the port BUYS the prize out of its treasury (at most `prizePayShare` of it): no gold from the air.
       // The ship goes on sale again (the port keeps the duty); a poor port pays little.
       let gold = full - duty;
-      if (money) {
+      if (money && PORTS[soldIn]?.haven) {
+        // E2-3 (arena 16 Dec: the pirates went broke buying their own prizes): at a haven the fences buy the prize and sell it on
+        // abroad: gold comes in from outside, at the black-market price `fenceShare`; the haven keeps its duty.
+        gold = Math.round(gold * (ECONOMY.fenceShare ?? 1));
+        money.treasury += duty;
+        money.duties = (money.duties ?? 0) + duty;
+      } else if (money) {
         gold = Math.min(gold, Math.floor(money.treasury * (ECONOMY.prizePayShare ?? 1)));
         money.treasury += duty - gold;
         money.duties = (money.duties ?? 0) + duty;

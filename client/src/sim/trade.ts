@@ -10,7 +10,7 @@ import { portsFor } from './bot';
 import { isHuman } from './captains';
 import { rollCargo } from './condition';
 import { BOTS, SHIP_CLASSES } from './data';
-import { ECONOMY, portServes, purseAt, GUILD } from './economy';
+import { crownNationOf, crownOf, isColonial, ECONOMY, portServes, purseAt, GUILD } from './economy';
 import { RELATIONS, relationOf } from './relations';
 import { retellFlag } from './nation';
 import { inCaravan, releaseFollower } from './convoy';
@@ -196,11 +196,26 @@ export function stepTrade(world: World, islands: readonly Island[], p: EconomyPa
         const km = seaWayM(islands, PORTS[load.from]!, to) / 1000;
         const owed = freightGold(load.good, tons, km, p) * (to.haven ? p.havenMult : 1);
         // E2-1 (your yes 16 Dec): the port she brings it to pays for the cargo out of its own treasury; a poor one pays what it has.
-        const buyer = eco.ports[load.to];
-        const gold = buyer ? Math.min(Math.round(owed), Math.floor(buyer.treasury)) : Math.round(owed);
-        if (buyer) {
-          buyer.treasury -= gold;
-          buyer.freightPaid = (buyer.freightPaid ?? 0) + gold;
+        let gold: number;
+        if (isColonial(load.good, p)) {
+          // E2-3 (your yes 16 Dec): colonial goods (sugar, coffee) are bought for Europe: the only money that comes into the world.
+          // The Crown of the port she brings them to (the Brethren at a haven) takes its duty; the rest goes to the cargo's owner.
+          const nation = crownNationOf(to);
+          const crown = crownOf(world, nation, p);
+          const duty = crown ? Math.round(owed * (p.crownDutyShare ?? 0)) : 0;
+          if (crown && duty > 0) {
+            crown.treasury += duty;
+            crown.colonial = (crown.colonial ?? 0) + duty;
+          }
+          gold = Math.round(owed) - duty;
+        } else {
+          // E2-1: supplies (guns, powder, tobacco) are bought by the port out of its treasury; a poor one pays what it has.
+          const buyer = eco.ports[load.to];
+          gold = buyer ? Math.min(Math.round(owed), Math.floor(buyer.treasury)) : Math.round(owed);
+          if (buyer) {
+            buyer.treasury -= gold;
+            buyer.freightPaid = (buyer.freightPaid ?? 0) + gold;
+          }
         }
         const share = Math.round(gold * p.crewShare);
         const money = eco.ports[load.from];

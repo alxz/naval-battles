@@ -1,14 +1,13 @@
 // E2-1 (your answers of 16 Dec): the ports pay.
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
-import { ISLANDS, PRIZE, SHIP_CLASSES } from './data';
+import { ISLANDS, PRIZE } from './data';
 import { ECONOMY, isPoor, newEconomy, spendTreasury, stepPortBudget } from './economy';
 import { applyPrizeChoice, prizeSaleGold, stepPrizes } from './prize';
-import { PORTS, stepPortRepair, type Port } from './port';
+import { PORTS, type Port } from './port';
 import { stepShore } from './shore';
 import { stepTrade } from './trade';
 import { createWorld } from './world';
-import type { World } from './types';
 
 /** Two ports of nations (the test sea's own ports fly no flag). */
 const NATION_PORTS: Port[] = [
@@ -48,46 +47,6 @@ describe('E2-1: the treasury pays small costs in whole gold', () => {
     expect(isPoor(w, k)).toBe(false);
     w.economy.ports[k]!.treasury = ECONOMY.poorBelow! - 1;
     expect(isPoor(w, k)).toBe(true);
-  });
-});
-
-function dockedWarship(nation: string): { w: World; ship: World['ships'][number] } {
-  const w = createWorld();
-  w.economy = newEconomy(NATION_PORTS.length);
-  const ship = w.ships[0]!;
-  const params = SHIP_CLASSES[ship.shipClass]!;
-  Object.assign(ship, { x: port.x, y: port.y, speed: 0, nation, hull: params.hullPoints / 2, gold: 0 });
-  w.economy.calls[ship.id] = { port: k, served: true, until: {} };
-  return { w, ship };
-}
-
-describe('E2-1: a port keeps its own warships', () => {
-  it('the treasury pays the repair of a ship of the port flag; the captain pays nothing', () => {
-    const { w, ship } = dockedWarship(port.owner!);
-    const before = w.economy!.ports[k]!.treasury;
-    const hull = ship.hull;
-    for (let i = 0; i < 300; i++) stepPortRepair(w, 1, NATION_PORTS);
-    expect(ship.hull).toBeGreaterThan(hull);
-    expect(w.economy!.ports[k]!.treasury).toBeLessThan(before);
-    expect(w.economy!.ports[k]!.repairs).toBeGreaterThan(0);
-    expect(ship.gold).toBe(0);
-  });
-
-  it('a port with nothing left does no repair for its fleet', () => {
-    const { w, ship } = dockedWarship(port.owner!);
-    w.economy!.ports[k]!.treasury = 0;
-    const hull = ship.hull;
-    stepPortRepair(w, 1, NATION_PORTS);
-    expect(ship.hull).toBe(hull);
-  });
-
-  it('a foreign ship is mended free as before (the entry fee covers it)', () => {
-    const { w, ship } = dockedWarship(port.owner === 'spain' ? 'france' : 'spain');
-    const before = w.economy!.ports[k]!.treasury;
-    const hull = ship.hull;
-    stepPortRepair(w, 1, NATION_PORTS);
-    expect(ship.hull).toBeGreaterThan(hull);
-    expect(w.economy!.ports[k]!.treasury).toBe(before);
   });
 });
 

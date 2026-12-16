@@ -224,7 +224,17 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
     return { title: `CARGO SOLD: +${e.gold} GOLD`, line: `${e.tons} T IN ${(PORTS[e.port]?.name ?? 'PORT').toUpperCase()}`, good: true };
   }
   if (e.type === 'portUnpaid' && e.shipId === meId) {
-    return { title: 'NO GOLD FOR THE FEE', line: 'NO REPAIR AND NO POWDER, ONLY A FEW HANDS SIGN ON', good: false };
+    return { title: 'NO GOLD FOR THE FEE', line: 'ONLY A PATCH TO STAY AFLOAT AND A FEW HANDS', good: false };
+  }
+  // E2-3: the Crown's credit and the free patch.
+  if (e.type === 'debt' && e.shipId === meId) {
+    return { title: `ON CREDIT: ${e.gold} GOLD`, line: `YOU OWE THE CROWN ${e.total}: HALF OF YOUR NEXT GOLD PAYS IT BACK`, good: false };
+  }
+  if (e.type === 'debtPaid' && e.shipId === meId && e.left === 0) {
+    return { title: 'DEBT PAID', line: 'YOU OWE THE CROWN NOTHING', good: true };
+  }
+  if (e.type === 'patched' && e.shipId === meId) {
+    return { title: 'NO GOLD FOR REPAIR', line: `A FREE PATCH TO ${Math.round((ECONOMY.patchShare ?? 0) * 100)}% ONLY`, good: false };
   }
   // M4g (D106): the helmsman's word.
   if (e.type === 'helm' && e.shipId === meId) {
