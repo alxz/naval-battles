@@ -99,3 +99,6 @@ Now: Spain 4 (Havana, Santiago, Santo Domingo, San Juan), England 2 (Port Royal,
 2. The "Crown, port, captain" model (three rules): fine?
 3. Player credit from his own flag with a limit, and a free patch to 30%: yes?
 4. Faucet from colonial goods instead of 12 a minute: yes?
+
+## Decisions of 16 Dec (evening, developer)
+Ports option B; the model "Crown, port, captain" yes; player credit with a limit and a free patch to 30% yes; the Crown's faucet from colonial goods instead of 12 a minute yes. E2-2 done (Santo Domingo French). Next: E2-3 Crown and price list.
