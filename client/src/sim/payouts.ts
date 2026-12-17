@@ -34,11 +34,34 @@ function insure(world: World, ship: ShipState, p: EconomyParams): void {
   world.events.push({ type: 'insurance', shipId: ship.id, port: payer, gold });
 }
 
-function prizeMoney(world: World, victim: ShipState, byId: number, p: EconomyParams, ports: readonly Port[]): void {
+/** E2-4: a pirate or a renegade (a price may stand on his head). */
+export function isOutlaw(world: World, ship: ShipState): boolean {
+  return isPirate(ship) || world.bots.some((b) => b.shipId === ship.id && b.renegade);
+}
+
+/**
+ * E2-4 (bounties): an outlaw who sinks or takes an honest merchant gets `bountyPerMerchant` more on his head (up to `bountyMax`).
+ * The price is paid, from the treasury of the winner's nearest port, to the warship of a nation that sinks or takes him.
+ */
+function raiseBounty(world: World, killerId: number, victim: ShipState, p: EconomyParams): void {
+  if (!SHIP_CLASSES[victim.shipClass]?.trader || isPirate(victim)) return;
+  const killer = world.ships.find((s) => s.id === killerId);
+  if (!killer || killer.sunk || killer.id === victim.id || !isOutlaw(world, killer)) return;
+  const step = p.bountyPerMerchant ?? 0;
+  if (step <= 0) return;
+  const total = Math.min(p.bountyMax ?? Infinity, (killer.bounty ?? 0) + step);
+  if (total === (killer.bounty ?? 0)) return;
+  killer.bounty = total;
+  world.events.push({ type: 'bountyRaised', shipId: killer.id, victimId: victim.id, gold: total });
+}
+
+/** Pays the nation warship that beat `victim`: the prize money (a sinking only) and the bounty on an outlaw's head. */
+function prizeMoney(world: World, victim: ShipState, byId: number, p: EconomyParams, ports: readonly Port[], sinking: boolean): void {
   const winner = world.ships.find((s) => s.id === byId);
   if (!winner || winner.sunk || winner.id === victim.id || !winner.nation || isPirate(winner)) return;
   if (SHIP_CLASSES[winner.shipClass]?.trader || world.bots.some((b) => b.shipId === winner.id && b.renegade)) return;
-  const enemy = isPirate(victim) || (!SHIP_CLASSES[victim.shipClass]?.trader && !sameFlag(winner, victim));
+  const outlaw = isOutlaw(world, victim);
+  const enemy = outlaw || (!SHIP_CLASSES[victim.shipClass]?.trader && !sameFlag(winner, victim));
   if (!enemy) return;
   let at = -1;
   let best = Infinity;
@@ -51,13 +74,20 @@ function prizeMoney(world: World, victim: ShipState, byId: number, p: EconomyPar
   });
   const purse = at < 0 ? undefined : purseAt(world, at);
   if (!purse) return;
-  const gold = take(purse, p.prizeMoneyGold);
+  const bounty = outlaw ? Math.floor(victim.bounty ?? 0) : 0;
+  const wanted = (sinking ? p.prizeMoneyGold : 0) + bounty;
+  if (wanted <= 0) return;
+  const gold = take(purse, wanted);
+  if (outlaw) victim.bounty = 0; // (paid once, or lost with the empty purse)
   if (gold <= 0) return;
-  purse.prizeMoney = (purse.prizeMoney ?? 0) + gold;
+  const paidBounty = Math.min(bounty, gold);
+  if (sinking && gold > paidBounty) purse.prizeMoney = (purse.prizeMoney ?? 0) + (gold - paidBounty);
+  if (paidBounty > 0) purse.bounties = (purse.bounties ?? 0) + paidBounty;
   winner.gold = (winner.gold ?? 0) + gold;
   const pilot = world.arena?.pilots.find((x) => x.shipId === winner.id);
   if (pilot) pilot.gold = (pilot.gold ?? 0) + gold;
-  world.events.push({ type: 'prizeMoney', shipId: victim.id, byShipId: winner.id, gold, port: at });
+  if (gold - paidBounty > 0) world.events.push({ type: 'prizeMoney', shipId: victim.id, byShipId: winner.id, gold: gold - paidBounty, port: at });
+  if (paidBounty > 0) world.events.push({ type: 'bounty', shipId: victim.id, byShipId: winner.id, gold: paidBounty, port: at });
 }
 
 /** Call once a step, after the guns and the boardings. */
@@ -69,11 +99,16 @@ export function stepPayouts(world: World, p: EconomyParams = ECONOMY, ports: rea
     if (!ship) continue;
     if (e.type === 'captured') {
       insure(world, ship, p);
+      if (!e.retaken) {
+        raiseBounty(world, e.byShipId, ship, p);
+        prizeMoney(world, ship, e.byShipId, p, ports, false); // E2-4: the bounty on a taken outlaw (no prize money: she is sold)
+      }
       continue;
     }
     // a prize sunk on her way, or scuttled by her captor, is no new loss and no enemy beaten
     if (ship.prizeOf || world.events.some((x) => x.type === 'prizeChoice' && x.shipId === ship.id && x.choice === 'sink')) continue;
     insure(world, ship, p);
-    prizeMoney(world, ship, e.byShipId, p, ports);
+    raiseBounty(world, e.byShipId, ship, p);
+    prizeMoney(world, ship, e.byShipId, p, ports, true);
   }
 }

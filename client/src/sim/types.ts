@@ -170,6 +170,8 @@ export type SimEvent =
   | { type: 'convoyReward'; shipId: number; role: 'trader' | 'escort'; gold: number; fought: boolean; port: string; traders: number } // UI 5: a ship brought a caravan home
   | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number; duty?: number }
   | { type: 'insurance'; shipId: number; port: number; gold: number } // E1-3 (port -1: the Dutch guild)
+  | { type: 'bountyRaised'; shipId: number; victimId: number; gold: number } // E2-4: the new price on shipId's head
+  | { type: 'bounty'; shipId: number; byShipId: number; gold: number; port: number } // E2-4: shipId = the outlaw beaten
   | { type: 'prizeMoney'; shipId: number; byShipId: number; gold: number; port: number } // E1-3: shipId = the enemy sunk
   | { type: 'rehomed'; shipId: number; from: number; to: number } // E1-3: her home port had no gold
   | { type: 'prizeLost'; shipId: number; byShipId: number; reason: 'time' }
@@ -269,6 +271,7 @@ export interface ShipState {
   gold?: number; // M4-2 (D94): the gold aboard (rolled from goldMin..goldMax the first time it is needed)
   debt?: number; // E2-3: what her captain owes to the Crown of her flag (a player only)
   repairOwed?: number; // E2-3: a fraction of a gold piece of repair not yet paid
+  bounty?: number; // E2-4: the price on an outlaw's head (gold), raised by every merchant he sinks or takes
   debtSeen?: number; // E2-3: her gold when the debt was last looked at (half of every gain above it pays the debt back)
   veterancy?: number; // M4e-2: the crew's boarding veterancy 0..1 (snipers aim better)
   boardRopes?: number; // M4e-2: grapples aboard (refilled free in port until the M5 market)
@@ -442,6 +445,8 @@ export interface EconomyParams {
   insuranceGold: number; // E1-3: paid for a merchant lost out of a caravan or from beside her escort
   prizeMoneyGold: number; // E1-3: paid by a nation port to its warship for an enemy sunk
   brokeGold: number; // E1-3: a port with less than this cannot keep its merchants
+  bountyPerMerchant?: number; // E2-4: added to an outlaw's price for every merchant he sinks or takes
+  bountyMax?: number; // E2-4: the most a price on a head can grow to
 }
 
 /** E1-1: the money of one port. */
@@ -471,6 +476,7 @@ export interface PortMoney {
   lent?: number; // E2-3: a Crown: lent to its captains (repaid: `repaid`)
   repaid?: number; // E2-3: a Crown: debts paid back
   repairSold?: number; // E2-3: a port: gold taken for repair
+  bounties?: number; // E2-4: paid to warships for outlaws beaten
   poor?: boolean; // UI-6: set only in the copy a host sends to people who may not see the purse: poor or not
 }
 
