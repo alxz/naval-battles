@@ -125,8 +125,9 @@ import { FindsView } from './FindsView';
 import { NightView } from './NightView';
 import { WeatherView } from './WeatherView';
 import { enterMessage, weatherMessage } from '../view/weather';
-import { phaseMessage } from '../view/night';
-import { DAYLIGHT, lanternsLit, lightNow } from '../sim/daylight';
+import { clockWords, phaseMessage } from '../view/night';
+import { toastMs } from '../view/toasts';
+import { DAYLIGHT, dayClockS, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
 import { cellAt, spoutNear, startWeather, windAt } from '../sim/weather';
 import { findMessage, knownFinds, relativeWords } from '../view/finds';
 import { BoardingScreen } from './BoardingScreen';
@@ -468,7 +469,7 @@ export class SeaScene extends Phaser.Scene {
     this.cannonballs = new Cannonballs(this);
     this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
     this.finds = new FindsView(this); // LS-1 (D110)
-    this.night = new NightView(this, () => this.toggleLanterns()); // LS-2
+    this.night = new NightView(this, () => this.tellTime()); // LS-2; LS-3b: a tap on the sky dial tells the time
     this.weatherView = new WeatherView(this); // LS-3
     this.markers = new EdgeMarkers(this);
 
@@ -501,6 +502,7 @@ export class SeaScene extends Phaser.Scene {
         () => this.panel.openFromButton(), // M4e-5c: the gear in the top panel
         () => this.toggleConsole(), // M4c-5b: the ship card
         () => this.callHelp(), // 13c: call the friends
+        () => this.toggleLanterns(), // LS-3b: the lantern button beside the binoculars
       );
     }
     this.sounds = new Sounds(this);
@@ -513,6 +515,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.panel.setAutoZoom(!this.panel.values.autoZoom),
       () => this.toggleConsole(),
       () => this.cycleClock(),
+      () => this.toggleLanterns(), // LS-3b: the lantern icon of the top row
     );
     // Mouse wheel: roll to zoom in and out (this turns the automatic combat zoom off: you took over; rolling out at
     // the lowest zoom opens the spyglass for a few seconds);
@@ -838,6 +841,13 @@ export class SeaScene extends Phaser.Scene {
     const heldBack = !this.arena && this.soloRun < this.soloSpeed;
     this.touch?.setSpeed(shownSpeed, heldBack);
     this.hud.setClock(true, shownSpeed, heldBack);
+    {
+      // LS-3b: the lantern button (a world with night, your ship afloat): lit or dark
+      const lanternShip = this.arena ? undefined : this.ship(this.myId);
+      const showLantern = !!lanternShip && !lanternShip.sunk && !!this.sim.world.daylight;
+      this.touch?.setLantern(showLantern, !!lanternShip && lanternsLit(lanternShip));
+      this.hud.setLantern(showLantern, !!lanternShip && lanternsLit(lanternShip));
+    }
     if (!this.arena) this.openBoardingScreen();
     const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen() || this.villageScreen.isOpen());
     const oneStep = asking && this.decisionPending;
@@ -971,7 +981,7 @@ export class SeaScene extends Phaser.Scene {
     };
     this.islands.update(s, cam, turned);
     this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom, this.turn);
-    this.lighthouses.update(s, this.sim.world.tick / 30);
+    this.lighthouses.update(s, this.sim.world.tick / 30, this.sim.world);
     if (v.economyWindow) {
       v.economyWindow = false; // E1-4: the gears item is a button: it shows the window for 30 s
       this.economyWindow.show(this.time.now);
@@ -996,7 +1006,7 @@ export class SeaScene extends Phaser.Scene {
     if (v.fog && !this.sim.world.fog) this.sim.world.fog = makeFog(this.arenaSeed + this.sim.world.tick);
     this.fog.update(this.sim.world.fog, this.sim.world.wind, s, v.fog);
     if (this.pendingToast && !this.choiceNote && prizeWindowOf(this.sim.world, this.myId) === undefined) {
-      this.boardToast = { toast: this.pendingToast, until: this.time.now + 10000 };
+      this.boardToast = { toast: this.pendingToast, until: this.time.now + toastMs(10000) };
       this.pendingToast = null;
     }
     const events = this.sim.takeEvents();
@@ -1019,23 +1029,23 @@ export class SeaScene extends Phaser.Scene {
         const nm = e.type === 'daylight' ? phaseMessage(e.phase, me && !this.arena ? lanternsLit(me) : null) : { title: 'LANTERNS', line: e.on ? 'LIT: YOU ARE SEEN FAR OFF AT NIGHT' : 'PUT OUT: YOU SAIL DARK', good: true };
         if (nm) {
           this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...nm });
-          this.boardToast = { toast: nm, until: this.time.now + 6000 };
+          this.boardToast = { toast: nm, until: this.time.now + toastMs(6000) };
         }
       }
       const wm = weatherMessage(e, this.myId); // LS-3: a split sail, a waterspout
       if (wm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...wm });
-        this.boardToast = { toast: wm, until: this.time.now + 7000 };
+        this.boardToast = { toast: wm, until: this.time.now + toastMs(7000) };
       }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
-        this.boardToast = { toast: fm, until: this.time.now + 8000 };
+        this.boardToast = { toast: fm, until: this.time.now + toastMs(8000) };
       }
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + 15000 };
+      if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
       const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
@@ -1106,7 +1116,7 @@ export class SeaScene extends Phaser.Scene {
       const centre = this.cameraCentre ?? { x: 0, y: 0 };
       this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
       this.noteWeather();
-      this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 26, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
+      this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
     this.boardScreen.update(this.sim.world, seconds);
     this.announce.update(seconds);
@@ -1175,6 +1185,8 @@ export class SeaScene extends Phaser.Scene {
     );
     forget(this.chartState, gone);
     this.chart.setFinds(knownFinds(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-1
+    // LS-3b: the watcher of the arena sees every weather cell and waterspout on the chart; a captain does not (his eyes are the weather's first sign)
+    this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
 
@@ -2493,7 +2505,7 @@ export class SeaScene extends Phaser.Scene {
     if (kind && kind !== this.lastWeather) {
       const m = enterMessage(kind);
       this.messageLog.add({ atSeconds: world.tick / 30, ...m });
-      this.boardToast = { toast: m, until: this.time.now + 7000 };
+      this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
     }
     this.lastWeather = kind;
     const spout = spoutNear(world, me, 1200);
@@ -2501,11 +2513,22 @@ export class SeaScene extends Phaser.Scene {
       this.spoutsTold.add(spout.id);
       const m = { title: 'LOOKOUT', line: `A WATERSPOUT, ${relativeWords(me, spout)}, ${Math.round(Math.hypot(spout.x - me.x, spout.y - me.y) / 10) * 10} M! KEEP CLEAR`, good: false };
       this.messageLog.add({ atSeconds: world.tick / 30, ...m });
-      this.boardToast = { toast: m, until: this.time.now + 7000 };
+      this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
     }
   }
 
-  /** LS-2: light or put out your lanterns (key K, a tap on the moon). */
+  /** LS-3b: a tap on the sky dial: the ship's clock and the part of the day, as a message. */
+  private tellTime(): void {
+    const world = this.sim.world;
+    if (!world.daylight) return;
+    const clock = dayClockS(world);
+    const phase = phaseAt(clock);
+    const names = { morning: 'MORNING', day: 'DAY', evening: 'EVENING', night: 'NIGHT' };
+    const m = { title: 'SHIP CLOCK', line: `${clockWords(clock)}: ${names[phase]}`, good: true };
+    this.boardToast = { toast: m, until: this.time.now + toastMs(3000) };
+  }
+
+  /** LS-2: light or put out your lanterns (key K, the lantern button). */
   private toggleLanterns(): void {
     const me = this.arena ? undefined : this.ship(this.myId);
     if (!me || me.sunk || !this.sim.world.daylight) return;

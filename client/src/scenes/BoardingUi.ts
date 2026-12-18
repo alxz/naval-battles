@@ -287,10 +287,14 @@ export class BoardingUi {
       const h = 26 + lines.length * 10;
       const x = tx - Math.round(w / 2);
       const y = phone ? this.height - 4 - h : Math.max(4, Math.round(this.height / 2) - 74);
-      g.fillStyle(0x000000, 0.78);
+      // LS-3b (your wish 18 Dec): a surer panel: nearly opaque, a two-pixel edge, a coloured band on top.
+      const edge = toast.good ? 0x6fd06a : 0xff8070;
+      g.fillStyle(0x000000, 0.94);
       g.fillRoundedRect(x, y, w, h, 6);
-      g.lineStyle(1, toast.good ? 0x6fd06a : 0xff8070, 0.9);
-      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
+      g.fillStyle(edge, 0.35);
+      g.fillRect(x + 3, y + 3, w - 6, 16);
+      g.lineStyle(2, edge, 1);
+      g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 6);
       paint(this.toastTitle, toast.title, toast.good ? '#9af09a' : '#ff9a8a').setPosition(tx, y + 6).setVisible(true);
       paint(this.toastLine.setLineSpacing(2).setAlign('center'), lines.join('\n'), '#e8f2fa').setPosition(tx, y + 21).setVisible(true);
     }

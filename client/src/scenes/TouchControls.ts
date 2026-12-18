@@ -41,6 +41,7 @@ export class TouchControls {
   sailsLessHeld = false;
   private readonly buttons: Button[] = [];
   private spyglass: Button | null = null;
+  private lantern: Button | null = null; // LS-3b
   private topDy = -999; // M4d-2: the top buttons slide with the panel (view/topPanel.ts); hidden at first
   private topVisible = false;
   private shipButtonsOn = true;
@@ -60,6 +61,7 @@ export class TouchControls {
     onGear: () => void = () => undefined,
     onShip: () => void = () => undefined,
     onCall: () => void = () => undefined,
+    onLantern: () => void = () => undefined,
   ) {
     scene.input.addPointer(2); // allow up to 3 fingers at once (rudder + sails + guns)
 
@@ -79,6 +81,12 @@ export class TouchControls {
     this.spyglass.noFrame = true;
     this.spyglass.box.setStrokeStyle().setFillStyle(0xffffff, 0);
     this.spyglass.label.setAlpha(SPYGLASS_ALPHA);
+    // LS-3b (your wish 18 Dec): the lantern button beside the binoculars (a lit or a dark old lantern); shown only in a world with night.
+    this.lantern = this.add(scene, 'lantern', 'icon-lantern-on', undefined, onLantern, true);
+    this.lantern.noFrame = true;
+    this.lantern.box.setStrokeStyle().setFillStyle(0xffffff, 0);
+    this.lantern.label.setAlpha(SPYGLASS_ALPHA).setVisible(false);
+    this.lantern.box.setVisible(false).disableInteractive();
     // M4e-5c: the tuning gear is a button of the top panel.
     this.add(scene, 'gear', 'icon-gear', undefined, onGear, true);
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
@@ -98,7 +106,7 @@ export class TouchControls {
   setShipButtonsVisible(on: boolean): void {
     this.shipButtonsOn = on;
     for (const b of this.buttons) {
-      if (TOP_BUTTONS.includes(b.name) || b.name === 'zoom' || b.name === 'speed') continue; // the top buttons follow the panel (slideTop); the binoculars and the clock stay (UI 2: the arena has the clock too)
+      if (TOP_BUTTONS.includes(b.name) || b.name === 'zoom' || b.name === 'speed' || b.name === 'lantern') continue; // (the lantern button: setLantern) the top buttons follow the panel (slideTop); the binoculars and the clock stay (UI 2: the arena has the clock too)
       b.box.setVisible(on);
       b.label.setVisible(on);
       if (on) b.box.setInteractive();
@@ -228,6 +236,17 @@ export class TouchControls {
     b.label.setOrigin(1, 0.5).setScale(k).setPosition(r.x + r.w - pad, cy);
     b.box.setPosition(r.x + r.w - w / 2, cy).setSize(w, r.h);
     b.box.input?.hitArea.setTo(0, 0, w, r.h);
+  }
+
+  /** LS-3b: show the lantern button (a world with night, your ship afloat) lit or dark. */
+  setLantern(show: boolean, lit: boolean): void {
+    const b = this.lantern;
+    if (!b || !(b.label instanceof Phaser.GameObjects.Image)) return;
+    const on = show && this.shipButtonsOn;
+    b.label.setVisible(on).setTexture(lit ? 'icon-lantern-on' : 'icon-lantern-off').setAlpha(lit ? 0.98 : SPYGLASS_ALPHA);
+    b.box.setVisible(on);
+    if (on) b.box.setInteractive();
+    else b.box.disableInteractive();
   }
 
   /** The spyglass button is lit (yellow frame) while you look through it. */

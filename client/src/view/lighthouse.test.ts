@@ -18,7 +18,8 @@ describe('lighthouse (3z)', () => {
   it('the lantern is above the foot of the tower', () => {
     const l = lanternAt({ name: 'x', x: 100, y: 50, heightM: 46 });
     expect(l.x).toBe(100);
-    expect(l.y).toBe(7);
+    expect(l.y).toBeCloseTo(4.6, 5);
+    expect(l.y).toBeLessThan(50 - 40); // high up the tower, far from its foot
   });
   it('the phase is fixed by the name and differs between lights', () => {
     expect(beamPhase('Havana light')).toBe(beamPhase('Havana light'));

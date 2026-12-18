@@ -6,7 +6,7 @@ import { RENEGADE } from './renegade';
 import sightJson from '../data/sight.json';
 import { ISLANDS, SHIP_CLASSES } from './data';
 import { terrainFor, ballBlocked } from './terrain';
-import { DAYLIGHT, lanternLevel, lanternsLit, lightNow, revealFactor, visibilityAt } from './daylight';
+import { DAYLIGHT, darkShipMultiplier, lampsOf, lanternFactor, lanternLevel, lanternsLit, lightNow, litLevel, revealFactor, visibilityAt } from './daylight';
 import { weatherVisibility } from './weather';
 import { fogBetween, fogVisibility } from './fog';
 import type { Contact, Island, ShipParams, ShipSight, ShipState, SightLevel, World } from './types';
@@ -121,7 +121,10 @@ export function stepPerception(world: World, islands: readonly Island[] = ISLAND
       const fog = fogVisibility(fogBetween(world.fog, world.wind, watcher.x, watcher.y, target.x, target.y));
       // LS-2: the night shrinks every range, except where the target lies in a lit place (a port, a lighthouse's reach)
       const wx = world.weather ? Math.min(weatherVisibility(world, watcher.x, watcher.y), weatherVisibility(world, target.x, target.y)) : 1; // LS-3: rain, squall, snow
-      const vis = visibility * fog * wx * (light < 1 ? visibilityAt(light, target.x, target.y) : 1);
+      // LS-3b: a lit place keeps its sight by its lamp; elsewhere a ship with her lanterns out is harder to see still
+      const lamps = light < 1 ? lampsOf(world) : undefined;
+      const dark = light < 1 && !lanternsLit(target) && litLevel(target.x, target.y, lamps) === 0 ? darkShipMultiplier(light) : 1;
+      const vis = visibility * fog * wx * (light < 1 ? visibilityAt(light, target.x, target.y, lamps) * dark : 1);
       // The watcher's own height counts too (a lookout high up sees over a longer horizon), within mastScaleMax (D69).
       const mastK = mastScale(tParams.mastHeight, p) * Math.max(1, mastScale(wParams.mastHeight, p));
       let level: 0 | SightLevel = levelForMasts(distance, mastK, vis, p);
@@ -129,7 +132,7 @@ export function stepPerception(world: World, islands: readonly Island[] = ISLAND
       // sight or of a fog bank does not blink in and out of view three times a second.
       if (level === 0 && sight.contacts.some((q) => q.id === target.id && q.visible) && levelForMasts(distance, mastK, vis * p.keepFactor, p) > 0) level = 1;
       // LS-2: lit lanterns show a ship at night far off (a light, then the shape of her lit deck), never her flag
-      if (light < 1 && level < 2 && lanternsLit(target)) level = Math.max(level, lanternLevel(distance, light, fog)) as 0 | SightLevel;
+      if (light < 1 && level < 2 && lanternsLit(target)) level = Math.max(level, lanternLevel(distance, light, fog, lanternFactor(target.shipClass))) as 0 | SightLevel;
       if (level > 0 && !lineOfSightClear(watcher, wParams, target, tParams, islands, p)) {
         hiddenByLand.add(target.id);
         level = 0;

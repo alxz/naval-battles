@@ -4,6 +4,7 @@
 import { seawardRad, villageGunCount, villageGunSpots, villageHostile } from '../sim/villageGuns';
 import { boardStock } from '../sim/boarding';
 import { wholeCrew } from '../sim/condition';
+import { nightStormFactor } from '../sim/daylight';
 import { styleBeats } from '../sim/boarding2';
 import { WAVE, crewCap } from '../sim/data';
 import type { ShipState, SimEvent, WaveStyle, World } from '../sim/types';
@@ -127,7 +128,7 @@ export function trueChance(world: World, myId: number, men: number, items: numbe
   const l = me && landingOf(world, myId);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   if (!me || !v) return 0;
-  return stormChance(men, items, v.men, defenderWorth(v, new Set([sideKey(world, me)])) * gunDefence(gunsWorking(v, world.tick)));
+  return stormChance(men, items, v.men, defenderWorth(v, new Set([sideKey(world, me)])) * gunDefence(gunsWorking(v, world.tick)) * nightStormFactor(world));
 }
 
 /** One village on the chart, as your side last saw it. `shown` null: never seen (a grey ?). */

@@ -37,6 +37,8 @@ export interface HudLayout {
   buttonSize: number;
   /** 13c (your test 12 Dec): the ship card icon in the top row of a computer (a top-panel button on touch screens, b.ship). */
   shipCard: Rect;
+  /** LS-3b (your wish 18 Dec): the lantern button, beside the binoculars (touch: left of them; computer: next in the top row). */
+  lantern: Rect;
   /** The spyglass icon (computer; on touch screens the spyglass is a TouchControls button: same rect). */
   spyglass: Rect;
   /** The automatic combat zoom on / off: an icon on a computer, a small button on touch screens. */
@@ -149,7 +151,8 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
   const chartButton: Rect = { x: width - m - buttonSize, y: MAP_EDGE, w: buttonSize, h: Math.round((buttonSize * 2) / 3) };
   const chart: Rect = touch ? chartButton : { x: sound.x + sound.w + 6, y: sound.y, w: sound.w, h: sound.h };
   const spyglass: Rect = touch ? b.zoom : { x: chart.x + chart.w + 6, y: chart.y, w: chart.w, h: chart.h };
-  const autoZoom: Rect = touch ? { x: sound.x + sound.w + m, y: m, w: z, h: z } : { x: spyglass.x + spyglass.w + 6, y: chart.y, w: chart.w, h: chart.h };
+  const lantern: Rect = touch ? b.lantern : { x: spyglass.x + spyglass.w + 6, y: chart.y, w: chart.w, h: chart.h };
+  const autoZoom: Rect = touch ? { x: sound.x + sound.w + m, y: m, w: z, h: z } : { x: lantern.x + lantern.w + 6, y: chart.y, w: chart.w, h: chart.h };
   const shipCard: Rect = { x: autoZoom.x + autoZoom.w + 6, y: chart.y, w: chart.w, h: chart.h };
   // Touch (M3 step 4b): a big minimap at the top right, left of the right column of buttons;
   // as wide as MINIMAP_TOUCH_SCALE buttons, but never onto the small buttons in the top middle.
@@ -185,6 +188,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     shipCard: touch ? b.ship : shipCard,
     clock: touch ? b.speed : { x: shipCard.x + shipCard.w + 6, y: chart.y, w: chart.w, h: chart.h },
     spyglass,
+    lantern,
     autoZoom,
     buttonSize,
     compact,
@@ -228,6 +232,7 @@ export type ButtonName =
   | 'gunsUp'
   | 'ammo'
   | 'zoom'
+  | 'lantern' // LS-3b: light or put out your lanterns, left of the binoculars
   | 'fireBow'
   | 'fireStern'
   | 'pause'
@@ -283,7 +288,8 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
     zoom: at(width - e - spyS, spyY, spyS),
     gear: at(top, HUD_MARGIN, z), // M4e-5c: the tuning gear is a button of the top panel (it was a page element at the edge)
     pause: at(top + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),
-    speed: stacked ? at(width - e - spyS, spyY - 3 - spyS, spyS) : at(width - e - 2 * spyS - 3, spyY, spyS), // M4b 5b-2: time x1 / x2 / x4 in Solo; Squadrons 3: a clock above the binoculars
+    lantern: at(width - e - 2 * spyS - 3, spyY, spyS), // LS-3b: beside the binoculars (a phone: the clock moves one place left, it grows leftward)
+    speed: stacked ? at(width - e - spyS, spyY - 3 - spyS, spyS) : at(width - e - 3 * spyS - 6, spyY, spyS), // M4b 5b-2: time x1 / x2 / x4 in Solo; Squadrons 3: a clock above the binoculars
     ship: at(top + 4 * (z + HUD_MARGIN), HUD_MARGIN, z), // M4c-5b (your iPhone test): opens the ship card
     call: at(top + 5 * (z + HUD_MARGIN), HUD_MARGIN, z), // 13c: call the friends
   };

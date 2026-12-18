@@ -10,7 +10,7 @@ export interface Lighthouse {
 
 /** The lantern's place on the picture: the tower's height lifts it straight up the screen (the same oblique view as the houses). */
 export function lanternAt(light: Lighthouse): { x: number; y: number } {
-  return { x: light.x, y: light.y - light.heightM + 3 };
+  return { x: light.x, y: light.y - light.heightM + 0.6 }; // LS-3b: the middle of the lantern room, at the top of the tower (it was 2.4 m too low)
 }
 
 /** A light's own phase for its flicker, from its name (a fixed 0..1). */

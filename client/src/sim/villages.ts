@@ -12,6 +12,7 @@ import { refillAmmo } from './ammo';
 import { boardingOf, boardStock, goldOf } from './boarding';
 import { humanIds } from './captains';
 import { crewOf, wholeCrew } from './condition';
+import { nightStormFactor } from './daylight';
 import { SHIP_CLASSES, WAVE, crewCap } from './data';
 import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
@@ -248,7 +249,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
   storm.sent += more;
   storm.items += items;
   const keys = new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
-  const worth = defenderWorth(v, keys, p) * gunDefence(gunsWorking(v, world.tick, p), p); // VIL-7
+  const worth = defenderWorth(v, keys, p) * gunDefence(gunsWorking(v, world.tick, p), p) * nightStormFactor(world); // VIL-7; LS-3b: a garrison at night is not at its posts
   const roll = (): number => nextRandom(world);
   const dStyle = defenderStyle(v, storm.lastA, counterOf(v, keys, p), roll, p);
   const res = resolveStormWave(

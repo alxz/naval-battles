@@ -11,6 +11,7 @@ import { notePrizeHits, stepPrizes } from './prize';
 import { stepReborn } from './truce';
 import { noteFights } from './convoyReward';
 import { stepLifeboats } from './lifeboat';
+import { stepLamps } from './daylight';
 import { stepHappenings } from './happenings';
 import { phaseChange } from './daylight';
 import { stepWeather, windAt } from './weather';
@@ -232,6 +233,7 @@ export function stepWorld(
   }
   stepLifeboats(world, dt); // M4-5 (D84): survivors of the ships that sank in this step row away; ships take them aboard
   if (tuning.seaEvents !== false) stepHappenings(world, islands); // LS-1 (D110): flotsam, bottles, castaways
+  stepLamps(world); // LS-3b: harbour lamps and lighthouses, once a second
   stepWeather(world, dt); // LS-3 (D110): rain, squalls, snow, waterspouts
   const phase = phaseChange(world); // LS-2: night falls, dawn breaks (for the log and the screen)
   if (phase) world.events.push({ type: 'daylight', phase });

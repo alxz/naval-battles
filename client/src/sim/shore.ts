@@ -13,6 +13,7 @@ import { ECONOMY, isPoor } from './economy';
 import { isOffenderOf, lawRange } from './law';
 import { PORTS } from './port';
 import { firedLately, levelForMasts, SIGHT } from './perception';
+import { darkShipMultiplier, lampsOf, lanternFactor, lanternLevel, lanternsLit, lightNow, litLevel, shoreReachFactor, visibilityAt } from './daylight';
 import { fogBetween, fogVisibility } from './fog';
 import type { Port } from './port';
 import { nextGaussian } from './random';
@@ -97,8 +98,18 @@ export function shoreAim(from: { x: number; y: number }, target: ShipState, dt: 
  */
 export function portSees(world: World, port: Pick<Port, 'x' | 'y'>, ship: ShipState): boolean {
   if (firedLately(world, ship.id) && Math.hypot(ship.x - port.x, ship.y - port.y) <= SIGHT.revealM) return true;
-  const vis = fogVisibility(fogBetween(world.fog, world.wind, port.x, port.y, ship.x, ship.y));
-  const level = levelForMasts(Math.hypot(ship.x - port.x, ship.y - port.y), 1, vis, SIGHT);
+  let vis = fogVisibility(fogBetween(world.fog, world.wind, port.x, port.y, ship.x, ship.y));
+  const distance = Math.hypot(ship.x - port.x, ship.y - port.y);
+  const light = lightNow(world);
+  if (world.daylight && light < 1) {
+    // LS-3b (your wish 18 Dec): the gunners see by night as every watcher does: a lit ship far, a dark one hardly, and the lamps of a
+    // port light its own water. A ship that put her lanterns out may pass a sleeping town near.
+    const lamps = lampsOf(world);
+    const lit = litLevel(ship.x, ship.y, lamps) > 0;
+    if (lanternsLit(ship) && lanternLevel(distance, light, vis, lanternFactor(ship.shipClass)) >= 2) return true;
+    vis *= visibilityAt(light, ship.x, ship.y, lamps) * (lanternsLit(ship) || lit ? 1 : darkShipMultiplier(light));
+  }
+  const level = levelForMasts(distance, 1, vis, SIGHT);
   return level >= 2;
 }
 
@@ -107,7 +118,7 @@ export function shoreTarget(world: World, port: number, ports: readonly Port[] =
   const p = ports[port];
   if (!p) return null;
   let best: ShipState | null = null;
-  let bestD = lawRange(d);
+  let bestD = lawRange(d) * shoreReachFactor(world, port); // LS-3b: by day a big town reaches a little farther, at night less (least with its lamps out)
   for (const ship of world.ships) {
     if (ship.sunk || !isOffenderOf(ship, port) || !portSees(world, p, ship)) continue;
     const distance = Math.hypot(ship.x - p.x, ship.y - p.y);

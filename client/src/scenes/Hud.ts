@@ -127,6 +127,7 @@ export class Hud {
   private readonly spyglassIcon: Phaser.GameObjects.Image;
   private readonly autoZoomIcon: Phaser.GameObjects.Image;
   private readonly clockIcon: Phaser.GameObjects.Image;
+  private readonly lanternIcon: Phaser.GameObjects.Image; // LS-3b: the lantern button of the top row (a computer)
   private readonly shipCardIcon: Phaser.GameObjects.Image; // 13c: the ship card on the top row of a computer
   private readonly debugText: Phaser.GameObjects.Text;
   private layoutNow: { debugX: number; debugY: number; clock?: Rect; chart?: Rect } = { debugX: 0, debugY: 0 };
@@ -158,6 +159,7 @@ export class Hud {
     onToggleAutoZoom: () => void,
     onShipConsole: () => void,
     onSpeed: () => void = () => undefined,
+    onLantern: () => void = () => undefined,
   ) {
     this.touch = touch;
     // Order matters (see the note about Text after Graphics in RangeRings.ts): the plates
@@ -207,6 +209,8 @@ export class Hud {
     // The spyglass: an icon on a computer (touch screens have their own button for it).
     this.spyglassIcon = scene.add.image(0, 0, 'icon-spyglass').setScrollFactor(0).setDepth(104).setInteractive().setVisible(!touch);
     this.spyglassIcon.on('pointerdown', () => onToggleSpyglass());
+    this.lanternIcon = scene.add.image(0, 0, 'icon-lantern-on').setScrollFactor(0).setDepth(104).setInteractive().setVisible(false);
+    this.lanternIcon.on('pointerdown', () => onLantern());
     this.autoZoomIcon = scene.add.image(0, 0, 'icon-autozoom-on').setScrollFactor(0).setDepth(104).setInteractive();
     this.autoZoomIcon.on('pointerdown', () => onToggleAutoZoom());
     // Squadrons 3 (your idea 9 Dec): the time-speed clock, the next icon of the top row (a computer; a phone has it above the binoculars).
@@ -317,6 +321,7 @@ export class Hud {
       icon.setPosition(r.x + r.w / 2, r.y + r.h / 2).setScale(Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE)));
     };
     place(this.spyglassIcon, l.spyglass);
+    place(this.lanternIcon, l.lantern);
     place(this.autoZoomIcon, l.autoZoom);
     place(this.shipCardIcon, l.shipCard);
     this.placeClock();
@@ -564,6 +569,14 @@ export class Hud {
   /** How many lines a page of the help text moves. */
   debugPage(): number {
     return Math.max(3, Math.floor((this.lastSize.h - 130) / this.debugLineH) - 2);
+  }
+
+  /** LS-3b: the lantern icon of the top row (a computer): shown in a world with night and your ship afloat; lit or dark. */
+  setLantern(show: boolean, lit: boolean): void {
+    if (this.touch) return;
+    this.lanternIcon.setVisible(show).setTexture(lit ? 'icon-lantern-on' : 'icon-lantern-off').setAlpha(lit ? 1 : 0.85);
+    if (show) this.lanternIcon.setInteractive();
+    else this.lanternIcon.disableInteractive();
   }
 
   /** Squadrons 3: the clock of the top row (a computer, Solo): the chosen time speed; gold while it runs faster, orange when held at x1. */

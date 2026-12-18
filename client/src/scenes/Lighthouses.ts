@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
+import { lampsOf } from '../sim/daylight';
+import type { World } from '../sim/types';
 import { beamPhase, flameBrightness, lanternAt } from '../view/lighthouse';
 import type { Lighthouse } from '../view/lighthouse';
 
@@ -32,15 +34,17 @@ export class Lighthouses {
     }
   }
 
-  /** s = screen pixels per metre; seconds = the clock of the world. */
-  update(s: number, seconds: number): void {
-    for (const p of this.placed) {
+  /** s = screen pixels per metre; seconds = the clock of the world; the flame burns only while the lamp is lit (evening and night). */
+  update(s: number, seconds: number, world?: World): void {
+    const lamps = world?.daylight ? lampsOf(world) : undefined;
+    this.placed.forEach((p, i) => {
       p.tower.setPosition(p.box.minX * s, p.box.minY * s).setScale(s / PX);
       const lantern = lanternAt(p.light);
       const x = Math.round(lantern.x * s);
       const y = Math.round(lantern.y * s);
-      p.glow.setPosition(x, y).setScale(Math.max(1, s)).setAlpha(flameBrightness(seconds, p.phase));
-    }
+      const level = lamps ? (lamps.houses[i] ?? 0) : 1; // LS-3b: no daylight in the world: always burning, as before
+      p.glow.setPosition(x, y).setScale(Math.max(1, s)).setAlpha(flameBrightness(seconds, p.phase) * level).setVisible(level > 0);
+    });
   }
 
   private makeGlowTexture(scene: Phaser.Scene): void {

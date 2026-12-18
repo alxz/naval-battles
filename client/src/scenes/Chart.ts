@@ -49,6 +49,7 @@ export class Chart {
   private readonly villageMarks: Phaser.GameObjects.Text[] = []; // VIL-2: ? (never seen) or the garrison you know
   private villages: readonly ChartVillage[] = [];
   private finds: readonly { x: number; y: number; kind: string }[] = []; // LS-1
+  private weather: { cells: readonly { x: number; y: number; radiusM: number; kind: string }[]; spouts: readonly { x: number; y: number }[] } = { cells: [], spouts: [] }; // LS-3b
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
   private open = false;
@@ -286,6 +287,11 @@ export class Chart {
     this.finds = f;
   }
 
+  /** LS-3b (your wish 18 Dec): the weather cells and waterspouts, drawn on the chart (the arena's watcher sees them all). */
+  setWeather(cells: readonly { x: number; y: number; radiusM: number; kind: string }[], spouts: readonly { x: number; y: number }[]): void {
+    this.weather = { cells, spouts };
+  }
+
   /** VIL-2: the villages as your side knows them (set before update). */
   setVillages(v: readonly ChartVillage[]): void {
     this.villages = v;
@@ -439,6 +445,54 @@ export class Chart {
         g.lineBetween(x - 3, y - 3, x + 3, y + 3);
         g.lineBetween(x - 3, y + 3, x + 3, y - 3);
       }
+    }
+
+    // LS-3b: weather: a tinted disc the size of the cell with a sign (rain: drops, squall: dark cloud and a bolt, snow: a star); a waterspout: a red swirl.
+    for (const w of this.weather.cells) {
+      const c = at(w);
+      const r = Math.max(5, w.radiusM * fit.scale);
+      if (!insideRect(c, clip, r)) continue;
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      const tint = w.kind === 'squall' ? 0x3d4a66 : w.kind === 'snow' ? 0xffffff : 0x4a86c8;
+      g.fillStyle(tint, w.kind === 'snow' ? 0.4 : 0.28);
+      g.fillCircle(x, y, r);
+      g.lineStyle(1, tint, 0.9);
+      g.strokeCircle(x, y, r);
+      if (w.kind === 'snow') {
+        g.lineStyle(1, 0x6a8caa, 1);
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          g.lineBetween(x - Math.cos(a) * 5, y - Math.sin(a) * 5, x + Math.cos(a) * 5, y + Math.sin(a) * 5);
+        }
+      } else if (w.kind === 'squall') {
+        g.fillStyle(0x2c3550, 1);
+        g.fillCircle(x - 3, y - 1, 3);
+        g.fillCircle(x + 1, y - 3, 3.5);
+        g.fillCircle(x + 4, y, 2.5);
+        g.fillRect(x - 5, y - 1, 11, 3);
+        g.lineStyle(2, 0xffd84a, 1);
+        g.lineBetween(x + 1, y + 2, x - 1, y + 5);
+        g.lineBetween(x - 1, y + 5, x + 2, y + 5);
+        g.lineBetween(x + 2, y + 5, x, y + 9);
+      } else {
+        g.lineStyle(1, 0x2a62a8, 1);
+        for (const dx of [-4, 0, 4]) g.lineBetween(x + dx, y - 3, x + dx - 1, y + 1);
+        g.lineBetween(x - 2, y + 3, x - 3, y + 6);
+        g.lineBetween(x + 2, y + 3, x + 1, y + 6);
+      }
+    }
+    for (const sp of this.weather.spouts) {
+      const c = at(sp);
+      if (!insideRect(c, clip, 8)) continue;
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      g.lineStyle(2, 0xc0392b, 1);
+      g.strokeCircle(x, y, 3);
+      g.lineBetween(x - 6, y - 5, x + 6, y - 5);
+      g.lineBetween(x - 4, y - 2, x + 4, y - 2);
+      g.lineBetween(x - 2, y + 1, x + 2, y + 1);
+      g.lineBetween(x, y + 3, x, y + 7);
     }
 
     // VIL-2: the villages, as your side last saw them: a hut, the flag (none: no flag), ? if never seen, your garrison in green.

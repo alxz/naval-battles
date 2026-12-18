@@ -61,7 +61,7 @@ describe('LS-2: night and day', () => {
     const n = DAYLIGHT.nightLight;
     expect(lanternLevel(1000, n, 1)).toBe(1);
     expect(lanternLevel(400, n, 1)).toBe(2);
-    expect(lanternLevel(1500, n, 1)).toBe(0);
+    expect(lanternLevel(1700, n, 1)).toBe(0); // LS-3b: the range grew to 1500 m
     expect(lanternLevel(400, 1, 1)).toBe(0);
     expect(lanternLevel(1000, n, 0.35)).toBe(0); // fog swallows the light
   });

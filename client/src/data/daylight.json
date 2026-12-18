@@ -7,10 +7,36 @@
   "nightVisibility": 0.4,
   "startMinShare": 0.03,
   "startMaxShare": 0.45,
-  "lanternContactM": 1100,
-  "lanternSilhouetteM": 500,
+  "lanternContactM": 1500,
+  "lanternSilhouetteM": 650,
   "litPlaceVisibility": 0.9,
   "lighthouseLightM": 700,
   "nightRevealFactor": 1.3,
-  "botDarkHuntChance": 0.7
+  "botDarkHuntChance": 0.7,
+  "lanternsByClass": {
+    "sloop": 2,
+    "brigantine": 3,
+    "caravel": 3,
+    "fluyt": 3,
+    "frigate": 4
+  },
+  "lanternCountBase": 0.6,
+  "lanternCountStep": 0.2,
+  "darkShipFactor": 0.7,
+  "lampsBelowLight": 0.75,
+  "dimLampBelowLight": 0.3,
+  "dimLampLevel": 0.5,
+  "poorLampsBelow": 400,
+  "mediumFullLampsAbove": 800,
+  "shoreReachDay": {
+    "large": 1.15,
+    "medium": 1.05,
+    "small": 1.0
+  },
+  "shoreReachNight": {
+    "full": 0.9,
+    "dim": 0.8,
+    "off": 0.6
+  },
+  "nightStormDefence": 0.85
 }

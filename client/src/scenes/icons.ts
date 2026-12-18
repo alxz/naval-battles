@@ -18,6 +18,7 @@ const ARROW = 0xffe066;
  *   icon-sound-off the speaker with a red cross                       (sound is off)
  *   icon-chart     a folded sea chart with an island and a red cross  (open the chart)
  *   icon-spyglass  binoculars (M4e-5c, your wish 6 Dec; the key keeps its old name) (look far: the view zooms out for a while)
+ *   icon-lantern-on / -off  an old ship's lantern (a box with a turret roof and a thin handle), lit or dark (LS-3b: the lantern button)
  *   icon-gear      a cog                                              (the tuning panel; a top-panel button on touch screens)
  *   icon-call      a red signal flag on a staff                      (13c: call the friends, a top-panel button on touch screens, key C)
  *   icon-ship      a ship with a mast and a sail                     (M4c-5b: the ship card, a top-panel button on touch screens)
@@ -33,6 +34,8 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   drawChart(scene, 'icon-chart');
   drawBinoculars(scene, 'icon-spyglass');
   drawGear(scene, 'icon-gear');
+  drawLantern(scene, 'icon-lantern-on', true);
+  drawLantern(scene, 'icon-lantern-off', false);
   drawShipCard(scene, 'icon-ship');
   drawCall(scene, 'icon-call');
   drawCannons(scene);
@@ -201,6 +204,31 @@ function drawCall(scene: Phaser.Scene, key: string): void {
     '................',
   ];
   pixelIcon(scene, key, rows, { M: 0x7a4a22, R: 0xd8402e, W: 0xf4f0e0 });
+}
+
+/** LS-3b (your wish 18 Dec): an old ship's lantern: a thin handle, a turret roof, a box with glass, the light inside lit or dark. */
+function drawLantern(scene: Phaser.Scene, key: string, lit: boolean): void {
+  if (scene.textures.exists(key)) return;
+  const rows = [
+    '.......HH.......',
+    '......H..H......',
+    '.....H....H.....',
+    '.......MM.......',
+    '......MMMM......',
+    '.....MMMMMM.....',
+    '...MMMMMMMMMM...',
+    '....MBBBBBBM....',
+    '....MGFFFFGM....',
+    '....MGFYYFGM....',
+    '....MGFYYFGM....',
+    '....MGFFFFGM....',
+    '....MBBBBBBM....',
+    '...MMMMMMMMMM...',
+    '....MMMMMMMM....',
+    '................',
+  ];
+  const palette = lit ? { H: 0xb4bcc4, M: 0x3a2f27, B: 0xb98a32, G: 0xffe08a, F: 0xffc23c, Y: 0xfff8d8 } : { H: 0x7d868e, M: 0x2b2420, B: 0x6b5624, G: 0x56626e, F: 0x44505b, Y: 0x39444e };
+  pixelIcon(scene, key, rows, palette);
 }
 
 function drawGear(scene: Phaser.Scene, key: string): void {

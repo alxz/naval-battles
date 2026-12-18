@@ -24,6 +24,21 @@ export interface DaylightParams {
   lighthouseLightM: number;
   nightRevealFactor: number;
   botDarkHuntChance: number;
+  /** LS-3b: lanterns a ship carries by class (small 2, middle 3, big 4); each more lengthens the range she is seen at by lanternCountStep. */
+  lanternsByClass: Record<string, number>;
+  lanternCountBase: number;
+  lanternCountStep: number;
+  /** LS-3b: at night a ship with her lanterns out is seen only this share of the (already short) night range, unless a lamp of a port lights her. */
+  darkShipFactor: number;
+  /** LS-3b: harbour lights and lighthouses burn when the light is below lampsBelowLight (evening and night); a dim lamp only when it is below dimLampBelowLight (the night proper). */
+  lampsBelowLight: number;
+  dimLampBelowLight: number;
+  dimLampLevel: number;
+  poorLampsBelow: number;
+  mediumFullLampsAbove: number;
+  shoreReachDay: Record<string, number>;
+  shoreReachNight: Record<string, number>;
+  nightStormDefence: number;
 }
 
 export const DAYLIGHT: DaylightParams = dayJson;
@@ -76,16 +91,137 @@ export function visibilityForLight(light: number, p: DaylightParams = DAYLIGHT):
   return p.nightVisibility + (1 - p.nightVisibility) * k;
 }
 
-/** Is this place lit at night: a port's safe water, or within the reach of a lighthouse? */
-export function litPlace(x: number, y: number, p: DaylightParams = DAYLIGHT): boolean {
-  if (PORTS.some((port) => Math.hypot(port.x - x, port.y - y) <= DAMAGE.port.safeRange)) return true;
-  return LIGHTHOUSES.some((l) => Math.hypot(l.x - x, l.y - y) <= p.lighthouseLightM);
+/** LS-3b: the size of each port's town (large / medium / small), by the port's name; a pirate haven counts as medium (it feasts at night). */
+const TOWN_SIZE: Record<string, string> = Object.fromEntries(
+  ((mapPicture as { towns?: { port?: string; size?: string }[] }).towns ?? []).filter((t) => t.port).map((t) => [t.port as string, t.size ?? 'medium']),
+);
+export function portSize(index: number): 'large' | 'medium' | 'small' {
+  const port = PORTS[index];
+  if (!port) return 'small';
+  if (port.haven) return 'medium';
+  const size = TOWN_SIZE[port.name];
+  return size === 'large' || size === 'small' ? size : 'medium';
 }
 
-/** The visibility of a ship at this place in this light (a lit place keeps most of the day's sight). */
-export function visibilityAt(light: number, x: number, y: number, p: DaylightParams = DAYLIGHT): number {
+/** The harbour lamps and lighthouses now: 0 out, dimLampLevel dim (the night proper only), 1 burning. */
+export interface Lamps {
+  ports: number[];
+  houses: number[];
+}
+
+/**
+ * LS-3b (your wish 18 Dec): the lamps of the coast burn in the evening and at night by themselves. A big town's harbour light burns
+ * unless its port is poor (the treasury under poorLampsBelow: the oil is sold); a middle town's: full when it has money
+ * (mediumFullLampsAbove), dim (the night proper only) when it is short, out when poor; a small town's: none. Villages have none.
+ * A lighthouse belongs to the nearest port and goes out when that port is poor. `stepLamps` keeps the answer in `world.lamps` once a
+ * second (plain JSON, so a LAN screen reads the host's lamps and the host keeps its money back).
+ */
+export function computeLamps(world: World, p: DaylightParams = DAYLIGHT): Lamps {
+  const light = lightNow(world, p);
+  const dark = !!world.daylight && light < p.lampsBelowLight;
+  const night = !!world.daylight && light < p.dimLampBelowLight;
+  const level = (i: number): number => {
+    if (!dark) return 0;
+    const money = world.economy?.ports[i];
+    const gold = money ? money.treasury : Infinity;
+    const poor = gold < p.poorLampsBelow;
+    const size = portSize(i);
+    if (size === 'small' || poor) return 0;
+    if (size === 'medium' && gold < p.mediumFullLampsAbove) return night ? p.dimLampLevel : 0;
+    return 1;
+  };
+  const ports = PORTS.map((_, i) => level(i));
+  const houses = LIGHTHOUSES.map((l) => {
+    let nearest = -1;
+    let best = Infinity;
+    PORTS.forEach((port, i) => {
+      const d = Math.hypot(port.x - l.x, port.y - l.y);
+      if (d < best) {
+        best = d;
+        nearest = i;
+      }
+    });
+    const money = world.economy?.ports[nearest];
+    return dark && !(money && money.treasury < p.poorLampsBelow) ? 1 : 0;
+  });
+  return { ports, houses };
+}
+
+/** Once a second (and the first step): the lamps of the coast into the world. */
+export function stepLamps(world: World, p: DaylightParams = DAYLIGHT): void {
+  if (!world.daylight) return;
+  if (world.tick % 30 === 0 || !world.lamps) world.lamps = computeLamps(world, p);
+}
+
+/** The lamps now: the world's own (stepLamps), else computed. */
+export function lampsOf(world: World, p: DaylightParams = DAYLIGHT): Lamps {
+  return world.lamps ?? computeLamps(world, p);
+}
+
+/** How brightly this place is lit at night (0 none .. 1): a port's safe water by its lamp, the sea round a lighthouse. */
+export function litLevel(x: number, y: number, lamps: Lamps | undefined, p: DaylightParams = DAYLIGHT): number {
+  if (!lamps) {
+    // no lamps given (old callers): ports and lighthouses burn
+    if (PORTS.some((port) => Math.hypot(port.x - x, port.y - y) <= DAMAGE.port.safeRange)) return 1;
+    return LIGHTHOUSES.some((l) => Math.hypot(l.x - x, l.y - y) <= p.lighthouseLightM) ? 1 : 0;
+  }
+  let best = 0;
+  for (let i = 0; i < PORTS.length; i++) {
+    const level = lamps.ports[i] ?? 0;
+    if (level > best && Math.hypot(PORTS[i]!.x - x, PORTS[i]!.y - y) <= DAMAGE.port.safeRange) best = level;
+  }
+  for (let i = 0; i < LIGHTHOUSES.length; i++) {
+    if ((lamps.houses[i] ?? 0) > best && Math.hypot(LIGHTHOUSES[i]!.x - x, LIGHTHOUSES[i]!.y - y) <= p.lighthouseLightM) best = 1;
+  }
+  return best;
+}
+
+/** Is this place lit at night? (A lamp or a lighthouse burns over it.) */
+export function litPlace(x: number, y: number, lamps?: Lamps, p: DaylightParams = DAYLIGHT): boolean {
+  return litLevel(x, y, lamps, p) > 0;
+}
+
+/** The visibility of a ship at this place in this light (a lit place keeps most of the day's sight: by its lamp's level). */
+export function visibilityAt(light: number, x: number, y: number, lamps?: Lamps, p: DaylightParams = DAYLIGHT): number {
   const v = visibilityForLight(light, p);
-  return v < p.litPlaceVisibility && litPlace(x, y, p) ? p.litPlaceVisibility : v;
+  const level = litLevel(x, y, lamps, p);
+  const lit = p.nightVisibility + (p.litPlaceVisibility - p.nightVisibility) * level;
+  return v < lit ? lit : v;
+}
+
+/** LS-3b: how many lanterns this class carries (small 2, middle 3, big 4). */
+export function lanternCount(shipClass: string, p: DaylightParams = DAYLIGHT): number {
+  return p.lanternsByClass[shipClass] ?? 2;
+}
+
+/** LS-3b: the factor on the lantern ranges for a class: more lanterns, seen farther (2: 1.0, 3: 1.2, 4: 1.4). */
+export function lanternFactor(shipClass: string, p: DaylightParams = DAYLIGHT): number {
+  return p.lanternCountBase + p.lanternCountStep * lanternCount(shipClass, p);
+}
+
+/** LS-3b: the extra darkness on a ship without lanterns, 1 by day .. darkShipFactor at full night. */
+export function darkShipMultiplier(light: number, p: DaylightParams = DAYLIGHT): number {
+  const dark = Math.max(0, Math.min(1, 1 - (light - p.nightLight) / (1 - p.nightLight)));
+  return 1 - (1 - p.darkShipFactor) * dark;
+}
+
+/** LS-3b: how far a port's guns reach (a factor on the law range): bigger by day for a big town, smaller at night, smallest with the lamps out. */
+export function shoreReachFactor(world: World, port: number, p: DaylightParams = DAYLIGHT): number {
+  if (!world.daylight) return 1; // a world without night and day (the old tests): the plain law range
+  const size = portSize(port);
+  const day = p.shoreReachDay[size] ?? 1;
+  const light = lightNow(world, p);
+  const k = Math.max(0, Math.min(1, (light - p.nightLight) / (1 - p.nightLight))); // 1 by day .. 0 at night
+  const lamp = lampsOf(world, p).ports[port] ?? 0;
+  const night = lamp >= 1 ? p.shoreReachNight.full ?? 1 : lamp > 0 ? p.shoreReachNight.dim ?? 1 : p.shoreReachNight.off ?? 1;
+  return night + (day - night) * k;
+}
+
+/** LS-3b: a landing at night meets a garrison that is not at its posts: its worth x this (1 by day). */
+export function nightStormFactor(world: World, p: DaylightParams = DAYLIGHT): number {
+  if (!world.daylight) return 1;
+  const k = Math.max(0, Math.min(1, (lightNow(world, p) - p.nightLight) / (1 - p.nightLight)));
+  return p.nightStormDefence + (1 - p.nightStormDefence) * k;
 }
 
 /** Are this ship's lanterns lit? (undefined = lit: a ship shows her lights unless her captain puts them out.) */
@@ -97,12 +233,12 @@ export function lanternsLit(ship: ShipState): boolean {
  * The sight level a lit ship gives at night by her lanterns alone (0 = none): a light far off (level 1, "something there"),
  * the shape of her lit deck nearer (level 2). Never her flag. `fog` is the fog's visibility on the line (lanterns dim in fog).
  */
-export function lanternLevel(distanceM: number, light: number, fog: number, p: DaylightParams = DAYLIGHT): 0 | 1 | 2 {
+export function lanternLevel(distanceM: number, light: number, fog: number, count = 1, p: DaylightParams = DAYLIGHT): 0 | 1 | 2 {
   if (light >= 0.999) return 0; // by day a lantern adds nothing
   const dark = 1 - (light - p.nightLight) / (1 - p.nightLight); // 0 by day .. 1 at night
   if (dark <= 0.05) return 0;
-  if (distanceM <= p.lanternSilhouetteM * fog) return 2;
-  if (distanceM <= p.lanternContactM * fog * Math.min(1, dark * 1.5)) return 1;
+  if (distanceM <= p.lanternSilhouetteM * fog * count) return 2;
+  if (distanceM <= p.lanternContactM * fog * count * Math.min(1, dark * 1.5)) return 1;
   return 0;
 }
 
