@@ -120,7 +120,11 @@ import { Islands, loadIslandPictures } from './Islands';
 import { LandingMarkers } from './LandingMarkers';
 import { Auction } from './Auction';
 import { LifeboatView } from './LifeboatView';
+import { startDaylight } from '../sim/daylight';
 import { FindsView } from './FindsView';
+import { NightView } from './NightView';
+import { phaseMessage } from '../view/night';
+import { DAYLIGHT, lanternsLit, lightNow } from '../sim/daylight';
 import { findMessage, knownFinds } from '../view/finds';
 import { BoardingScreen } from './BoardingScreen';
 import { shownNation } from '../sim/nation';
@@ -160,7 +164,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'K' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -241,6 +245,7 @@ export class SeaScene extends Phaser.Scene {
   private markers2!: LandingMarkers;
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private finds!: FindsView; // LS-1: finds at sea
+  private night!: NightView; // LS-2: the night on the screen
   private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
   private elevationDeg = 5; // what the keys ask for; sent as a command when it changes
   private rings!: RangeRings;
@@ -457,6 +462,7 @@ export class SeaScene extends Phaser.Scene {
     this.cannonballs = new Cannonballs(this);
     this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
     this.finds = new FindsView(this); // LS-1 (D110)
+    this.night = new NightView(this, () => this.toggleLanterns()); // LS-2
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -464,7 +470,7 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,P,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,P,K,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -716,6 +722,7 @@ export class SeaScene extends Phaser.Scene {
         minimap: true,
         worldTurns: worldTurns(),
         fog: true,
+        daylight: true, // LS-2: night and day (from the next battle or arena)
         shipBars: true,
         shipSpeeds: false,
         christmas: true,
@@ -998,6 +1005,15 @@ export class SeaScene extends Phaser.Scene {
       this.boardScreen.onEvent(e, this.myId);
       this.villageScreen.onEvent(e, this.myId);
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
+      if (e.type === 'daylight' || (e.type === 'lanterns' && e.shipId === this.myId)) {
+        // LS-2: night falls, dawn breaks; your lanterns lit or dark
+        const me = this.ship(this.myId);
+        const nm = e.type === 'daylight' ? phaseMessage(e.phase, me && !this.arena ? lanternsLit(me) : null) : { title: 'LANTERNS', line: e.on ? 'LIT: YOU ARE SEEN FAR OFF AT NIGHT' : 'PUT OUT: YOU SAIL DARK', good: true };
+        if (nm) {
+          this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...nm });
+          this.boardToast = { toast: nm, until: this.time.now + 6000 };
+        }
+      }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
@@ -1071,6 +1087,12 @@ export class SeaScene extends Phaser.Scene {
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
     this.finds.update(this.sim.world, knownFinds(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? this.myId, seeAll), s, seconds); // LS-1
+    {
+      // LS-2: the night: the veil, the lanterns of the ships you see, the town windows, the lighthouses, the sun / moon icon
+      const mb = this.minimap.bounds();
+      const centre = this.cameraCentre ?? { x: 0, y: 0 };
+      this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 26, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
+    }
     this.boardScreen.update(this.sim.world, seconds);
     this.announce.update(seconds);
     if (!this.arena) this.villageScreen.update(this.boardScreen.isOpen() ? null : villageView(this.sim.world, this.myId), seconds, this.lanOn());
@@ -1510,6 +1532,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.G)) this.boardPlayer(); // M4-4: grapple and board
     if (Phaser.Input.Keyboard.JustDown(this.keys.Y)) this.panel.values.shipSpeeds = !this.panel.values.shipSpeeds; // M4-6: ship speeds on / off
     if (Phaser.Input.Keyboard.JustDown(this.keys.U)) this.toggleNearestPortCard(); // UI-6: the card of the nearest port, 30 s
+    if (Phaser.Input.Keyboard.JustDown(this.keys.K)) this.toggleLanterns(); // LS-2: lanterns lit / dark
     if (Phaser.Input.Keyboard.JustDown(this.keys.P) && this.sim.world.economy?.hidden !== true) this.economyWindow.toggle(this.time.now); // E1-4: the economy window, 30 s
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
@@ -2238,6 +2261,7 @@ export class SeaScene extends Phaser.Scene {
     this.storeBattleLog(); // the battle that just ended stays downloadable (L) until the next one ends
     this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createWorld(seed, botMode ? enemiesFor(seed, v.enemyCount) : 1));
+    if (v.daylight) startDaylight(this.sim.world, seed); // LS-2: night and day
     this.navyNation = navyNationFor(seed);
     if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
     this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
@@ -2443,6 +2467,13 @@ export class SeaScene extends Phaser.Scene {
     if (this.paused) this.showPauseMenu();
   }
 
+  /** LS-2: light or put out your lanterns (key K, a tap on the moon). */
+  private toggleLanterns(): void {
+    const me = this.arena ? undefined : this.ship(this.myId);
+    if (!me || me.sunk || !this.sim.world.daylight) return;
+    this.sim.queueCommand({ type: 'setLanterns', shipId: me.id, on: !lanternsLit(me) });
+  }
+
   /** UI-6: open the card of a port (-1: none). */
   private openPortCard(index: number): void {
     if (index < 0 || !PORTS[index] || this.paused || this.ended) return;
@@ -2470,7 +2501,7 @@ export class SeaScene extends Phaser.Scene {
     if (!port) return null;
     const me = this.arena ? undefined : this.ship(this.myId);
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
-    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked() });
+    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight) });
   }
 
   /** UI-6: every frame: the card's numbers, the (i) button in a port's water, a tap on a port's ring. */
@@ -2741,6 +2772,7 @@ export class SeaScene extends Phaser.Scene {
     this.arenaSeed = seed;
     this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createArenaWorld(seed, v.arenaBots));
+    if (v.daylight) startDaylight(this.sim.world, seed); // LS-2: night and day
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, true, viewJson.soloSpeedScale);
     this.sim.tuning.windDrift = v.windDrift;

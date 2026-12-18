@@ -6,6 +6,7 @@ import { RENEGADE } from './renegade';
 import sightJson from '../data/sight.json';
 import { ISLANDS, SHIP_CLASSES } from './data';
 import { terrainFor, ballBlocked } from './terrain';
+import { DAYLIGHT, lanternLevel, lanternsLit, lightNow, revealFactor, visibilityAt } from './daylight';
 import { fogBetween, fogVisibility } from './fog';
 import type { Contact, Island, ShipParams, ShipSight, ShipState, SightLevel, World } from './types';
 
@@ -92,7 +93,8 @@ export function visibleContacts(world: World, watcherId: number): Contact[] {
 export function stepPerception(world: World, islands: readonly Island[] = ISLANDS, visibility = 1, p: SightParams = SIGHT): void {
   if (world.tick % p.updateEveryTicks !== 0) return;
   if (!world.sight) world.sight = [];
-  const reach = maxSightM(visibility, p);
+  const reach = Math.max(maxSightM(visibility, p), world.daylight ? DAYLIGHT.lanternContactM : 0);
+  const light = lightNow(world); // LS-2: night and day (1 without world.daylight)
   const forgetTicks = Math.round(p.forgetSeconds / STEP_SECONDS);
   const alive = new Set(world.ships.filter((s) => !s.sunk).map((s) => s.id));
   world.sight = world.sight.filter((s) => alive.has(s.shipId)); // a sunk watcher sees nothing
@@ -115,19 +117,23 @@ export function stepPerception(world: World, islands: readonly Island[] = ISLAND
       const distance = Math.hypot(target.x - watcher.x, target.y - watcher.y);
       if (distance > reach) continue;
       // M4b step 5a: fog on the line between the two (or around either) shrinks every range.
-      const vis = visibility * fogVisibility(fogBetween(world.fog, world.wind, watcher.x, watcher.y, target.x, target.y));
+      const fog = fogVisibility(fogBetween(world.fog, world.wind, watcher.x, watcher.y, target.x, target.y));
+      // LS-2: the night shrinks every range, except where the target lies in a lit place (a port, a lighthouse's reach)
+      const vis = visibility * fog * (light < 1 ? visibilityAt(light, target.x, target.y) : 1);
       // The watcher's own height counts too (a lookout high up sees over a longer horizon), within mastScaleMax (D69).
       const mastK = mastScale(tParams.mastHeight, p) * Math.max(1, mastScale(wParams.mastHeight, p));
       let level: 0 | SightLevel = levelForMasts(distance, mastK, vis, p);
       // M4b step 5a: a ship in view is kept a little longer (keepFactor) before it is lost, so a ship at the edge of
       // sight or of a fog bank does not blink in and out of view three times a second.
       if (level === 0 && sight.contacts.some((q) => q.id === target.id && q.visible) && levelForMasts(distance, mastK, vis * p.keepFactor, p) > 0) level = 1;
+      // LS-2: lit lanterns show a ship at night far off (a light, then the shape of her lit deck), never her flag
+      if (light < 1 && level < 2 && lanternsLit(target)) level = Math.max(level, lanternLevel(distance, light, fog)) as 0 | SightLevel;
       if (level > 0 && !lineOfSightClear(watcher, wParams, target, tParams, islands, p)) {
         hiddenByLand.add(target.id);
         level = 0;
       }
       // M4b step 5a: a ship that fired lately is heard, and its smoke seen, through fog and over land: level 1.
-      const heard = level === 0 && distance <= p.revealM && firedLately(world, target.id);
+      const heard = level === 0 && distance <= p.revealM * revealFactor(light) && firedLately(world, target.id); // LS-2: a flash at night is seen farther
       if (heard) level = 1;
       if (level === 0) continue;
       seenNow.add(target.id);
@@ -213,7 +219,7 @@ export function noteGunfire(world: World, p: SightParams = SIGHT): void {
     for (const watcher of world.ships) {
       if (watcher.id === id || watcher.sunk) continue;
       const distance = Math.hypot(shooter.x - watcher.x, shooter.y - watcher.y);
-      if (distance > p.revealM) continue;
+      if (distance > p.revealM * revealFactor(lightNow(world))) continue; // LS-2: farther at night
       let sight = world.sight.find((s) => s.shipId === watcher.id);
       if (!sight) {
         sight = { shipId: watcher.id, contacts: [] };

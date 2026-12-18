@@ -11,6 +11,7 @@ import { ARENA, createArenaWorld } from '../sim/arena';
 import { ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
 import { ECONOMY } from '../sim/economy';
 import { makeFog } from '../sim/fog';
+import { startDaylight } from '../sim/daylight';
 import { makePatch } from './delta';
 import { touchesLand } from '../sim/land';
 import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
@@ -48,6 +49,7 @@ const DUTY_EVERY_STEPS = 10;
 export function createLanWorld(opts: LanOptions): { world: World; navyNation: Nation } {
   const { seed } = opts;
   const world = createWorld(seed, enemiesFor(seed, opts.bots));
+  startDaylight(world, seed); // LS-2: night and day
   const navyNation = opts.nation ?? navyNationFor(seed);
   applySide(world.ships, [1], opts.side, navyNation, seed);
   world.captainSide = opts.side; // VIL-1: who holds villages for whom
@@ -157,6 +159,7 @@ export class HostCore {
     if (this.arenaMode) {
       const arenaWorld = createArenaWorld(opts.seed, opts.bots > 0 ? opts.bots : ARENA.bots); // E1-5b: what the headless arena plays
       arenaWorld.fog = makeFog(opts.seed);
+      startDaylight(arenaWorld, opts.seed); // LS-2
       this.sim = new Simulation(arenaWorld);
       this.sim.tuning.speedScale = opts.speedScale ?? 1;
     } else {

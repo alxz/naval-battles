@@ -8,6 +8,7 @@ import { FLAGS, FLAG_COLOURS } from '../view/flags';
 import type { FlagKey } from '../view/flags';
 import { PICTURE_H, PICTURE_W, portPicture } from '../view/portPicture';
 import { PORT_CARD_MS, cardTimeLeft, cardUntil } from '../view/portCard';
+import { nightPicture } from '../view/night';
 import type { CardTab, CardView } from '../view/portCard';
 
 const REFRESH_MS = 330; // the numbers are made again this often
@@ -43,6 +44,7 @@ export class PortCard {
   private lastMade = -1e9;
   private lastKey = '';
   private shownPort = -1;
+  private shownDark = -1;
   private open_ = false;
   private readonly hooks: PortCardHooks;
   private readonly resize = (): void => this.fit();
@@ -194,8 +196,10 @@ export class PortCard {
   // ---------------------------------------------------------------- painting
 
   private paint(view: CardView): void {
-    if (this.shownPort !== this.index) {
+    const darkKey = Math.round((view.dark ?? 0) * 8); // LS-2: the picture is painted again when the light changes a step
+    if (this.shownPort !== this.index || this.shownDark !== darkKey) {
       this.shownPort = this.index;
+      this.shownDark = darkKey;
       this.paintPicture(view);
     }
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
@@ -249,7 +253,8 @@ export class PortCard {
   private paintPicture(view: CardView): void {
     const pic = portPicture({ name: view.title, nation: view.nation, size: this.hooks.size(this.index) });
     const ctx = this.picture.getContext('2d');
-    if (ctx) ctx.putImageData(new ImageData(new Uint8ClampedArray(pic.rgba), pic.width, pic.height), 0, 0);
+    const dark = view.dark ?? 0;
+    if (ctx) ctx.putImageData(new ImageData(dark > 0.02 ? nightPicture(pic.rgba, dark) : new Uint8ClampedArray(pic.rgba), pic.width, pic.height), 0, 0);
     this.title.textContent = view.title.toUpperCase();
     this.sub.textContent = view.ownerName;
     this.caption.textContent = view.caption;

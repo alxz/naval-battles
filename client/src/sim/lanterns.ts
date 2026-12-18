@@ -1,0 +1,24 @@
+// LS-2 (D110): what a bot does with its lanterns. By day they stay lit (it does not matter). At night an honest ship keeps them
+// lit (traders, nation warships on patrol: a lit ship is no pirate), anybody running puts them out to slip away, and a pirate
+// or renegade hunting in the dark puts them out by its own habit (botDarkHuntChance, fixed per ship by its id).
+import { DAYLIGHT, lanternsLit, lightNow } from './daylight';
+import { isPirate } from './nation';
+import type { BotState, Command, ShipState, World } from './types';
+
+/** Does this bot want its lanterns lit now? */
+export function botWantsLanterns(world: World, bot: BotState, ship: ShipState, p = DAYLIGHT): boolean {
+  if (!world.daylight || lightNow(world, p) > 0.6) return true;
+  if (bot.mode === 'flee' || bot.mode === 'breakOff') return false; // running: dark
+  if (isPirate(ship) || bot.renegade) {
+    const habit = ((Math.imul(ship.id + 1, 0x9e3779b1) >>> 0) % 1000) / 1000;
+    return habit >= p.botDarkHuntChance; // most pirates go dark at night
+  }
+  return true;
+}
+
+/** The command for this bot's lanterns, or null when they are already as it wants. */
+export function botLanternCommand(world: World, bot: BotState, ship: ShipState, p = DAYLIGHT): Command | null {
+  if (ship.sunk) return null;
+  const want = botWantsLanterns(world, bot, ship, p);
+  return want === lanternsLit(ship) ? null : { type: 'setLanterns', shipId: ship.id, on: want };
+}

@@ -979,7 +979,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 
 #### LS — Living Sea (D110; from 17 Dec, before O1; plan `docs/living-sea-plan-en.md`)
 - [x] LS-1 happenings frame: flotsam, bottle, castaways, goal `rescue`
-- [ ] LS-2 night and day (clock, sight, lanterns, lighthouses)
+- [x] LS-2 night and day (clock, sight, lanterns, lighthouses)
 - [ ] LS-3 weather (rain, squalls, waterspout, snow in season)
 - [ ] LS-4 treasure maps, digging, secret places, Ice Cove of Acklins
 - [ ] LS-5 legend: whirlpool, ghost ship, kraken
@@ -1012,6 +1012,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] E1-4b (15 Dec, `E1-4b`): after the 15 Dec logs: followers keep their caravan station while an enemy is known, leaders wait for stragglers, one escort per three traders, a follower refused at the leader's port leaves the caravan (4000 voyages in 2 minutes), cargo thrown over only when really hunted and not in port water, merchants like ways against the wind less (`windFactor`), Solo merchants get Dutch flags, help page with pages (keys, gears menu, modes), voyage line in the arena log (`docs/dev-log-e1-4b.md`; parked: `world-ideas-routes-convoys-*`).
 - [x] E1-4c (15 Dec, `E1-4c`): after the logs 1526/1625: tow of a stuck bot after 45 s and 60 m from land; the trade wind (the base direction of the wind stays between bearing 20 and 140, `data/wind.json`); the one-server idea parked (`world-ideas-one-server-*`). Details: `docs/dev-log-e1-4c.md`.
 - [x] E1-5a (15 Dec, `E1-5a`): the host admin page `/admin` (bots, speed, snapshot, seed, side, new sea, restart, stop; token for other computers), host settings kept in `host-logs/host-settings.json`, one way to start: `npm run serve` / `bash scripts/run-linux.sh host`. Details: `docs/dev-log-e1-5a.md`.
+- [x] LS-2 (17 Dec, `LS-2`): night and day: 12-minute day, night sight 40% (lit places 90%), lanterns seen far off, bots light or darken, key K / moon icon, night veil, lantern glows, town windows, lighthouse beams, port picture by night; village guns low enough to be hit. Details: `docs/dev-log-ls-2.md`.
 - [x] LS-1 (17 Dec, `LS-1`): finds at sea: flotsam (gold, powder), bottles (a letter marks another find on the chart), castaways on beaches (men, old hands); born ahead of the captain, seen by lookouts, bots sail to what they saw; goal `rescue`. Details: `docs/dev-log-ls-1.md`.
 - [x] UI-7 (17 Dec, `UI-7`): the port card, second pass: big letters and a visible scroll bar, tabs Port / Services / Trade for the player and a Dev tab (all details, arena / gear switch / code of the day), U and (i) open only a port on the screen, a tap on a town of the chart opens its card in the arena, the (i) button at the bottom on a phone, clearer binoculars. Details: `docs/dev-log-ui-7.md`.
 - [x] E2-4 (16 Dec, `E2-4`): bounties: an outlaw (pirate or renegade) who sinks or takes honest merchants gets a price on his head (60 gold each, up to 600); a nation warship that sinks or takes him is paid the price by the nearest port of its flag (with prize money for a sinking); `sim/payouts.ts`, `sim/e24.test.ts`. Details: `docs/dev-log-e2-4.md`.

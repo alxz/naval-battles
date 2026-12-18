@@ -97,6 +97,16 @@ export function villageGunSpots(v: Village, p: VillageParams = VILLAGES): readon
       x += (v.x - x) * 0.15;
       y += (v.y - y) * 0.15;
     }
+    // Your test 17 Dec (Cuba west): a gun far up the slope (12 m) was out of reach of every ship's ball (a sloop's arc tops out
+    // about 12 m): walk a high gun down toward the sea while it stays on land, until its ground is no higher than maxGroundM.
+    const terrain = terrainFor(ISLANDS);
+    for (let i = 0; i < 30 && landHeight(terrain, x, y) > p.guns.maxGroundM; i++) {
+      const nx = x + ux * 2;
+      const ny = y + uy * 2;
+      if (distanceToLand(nx, ny, ISLANDS).distance > 0) break; // the next step is in the water: stay
+      x = nx;
+      y = ny;
+    }
     return { x: Math.round(x), y: Math.round(y) };
   });
   spotCache.set(cacheKey, spots);

@@ -12,6 +12,7 @@ import { stepReborn } from './truce';
 import { noteFights } from './convoyReward';
 import { stepLifeboats } from './lifeboat';
 import { stepHappenings } from './happenings';
+import { phaseChange } from './daylight';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
@@ -230,5 +231,7 @@ export function stepWorld(
   }
   stepLifeboats(world, dt); // M4-5 (D84): survivors of the ships that sank in this step row away; ships take them aboard
   if (tuning.seaEvents !== false) stepHappenings(world, islands); // LS-1 (D110): flotsam, bottles, castaways
+  const phase = phaseChange(world); // LS-2: night falls, dawn breaks (for the log and the screen)
+  if (phase) world.events.push({ type: 'daylight', phase });
   world.tick += 1;
 }

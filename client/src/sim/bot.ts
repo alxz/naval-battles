@@ -19,6 +19,7 @@ import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
 import { SEA_EVENTS, findToSeek } from './happenings';
+import { botLanternCommand } from './lanterns';
 import { boatToRescue } from './lifeboat';
 import { crewOf, crewShare, gunsManned, sailShare } from './condition';
 import { havenAccess, isPirate } from './nation';
@@ -2027,5 +2028,14 @@ function boardApproach(world: World, bot: BotState, ship: ShipState, params: Shi
 
 /** All bots think; returns every command in the order of the bots list. */
 export function thinkBots(world: World, islands: readonly Island[], p: BotParams = BOTS): Command[] {
-  return world.bots.flatMap((bot) => thinkBot(world, bot, islands, p));
+  const out = world.bots.flatMap((bot) => thinkBot(world, bot, islands, p));
+  // LS-2: lanterns lit or dark at night, once a second (sim/lanterns.ts)
+  if (world.daylight && world.tick % 30 === 0) {
+    for (const bot of world.bots) {
+      const ship = world.ships.find((s) => s.id === bot.shipId);
+      const c = ship ? botLanternCommand(world, bot, ship) : null;
+      if (c) out.push(c);
+    }
+  }
+  return out;
 }

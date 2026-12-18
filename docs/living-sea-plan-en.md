@@ -159,7 +159,7 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | Step | Content | Status |
 |---|---|---|
 | LS-1 | The happenings frame; flotsam, bottle, castaways; goal `rescue` | **done 17 Dec** (`dev-log-ls-1.md`; finds born ahead of the captain, `aheadDeg` 70; rates 8 / 3 / 3 an hour) |
-| LS-2 | Night and day: clock, sight, lanterns, lighthouses, night picture | planned |
+| LS-2 | Night and day: clock, sight, lanterns, lighthouses, night picture | **done 17 Dec** (`dev-log-ls-2.md`; night aim error left for later) |
 | LS-3 | Weather: rain, squalls (wind, wet powder, split sails), waterspout, snow in season | planned |
 | LS-4 | Treasure maps and digging, smugglers' cove, sunken galleon, Ice Cove of Acklins, goal `findTreasure` | planned |
 | LS-5 | Legend: whirlpool, ghost ship, kraken (shared boss) | planned |

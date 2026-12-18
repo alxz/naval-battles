@@ -71,6 +71,7 @@
     "hitsToSilence": 3,
     "hitRadiusM": 10,
     "gunTopM": 6,
+    "maxGroundM": 6,
     "restoreSeconds": 300,
     "stormBonusPerGun": 0.12
   },

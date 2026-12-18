@@ -52,6 +52,8 @@ export interface CardInput {
   finance: boolean;
   /** UI-7: show the developer's tab (all the details)? The arena's watcher, the debug switch or the unlocked developer. */
   dev?: boolean;
+  /** LS-2: how dark it is now (0 day .. 1 night). */
+  dark?: number;
 }
 
 export interface CardView {
@@ -60,6 +62,8 @@ export interface CardView {
   ownerName: string;
   caption: string; // one line about the place, under the flag
   tabs: CardTabView[];
+  /** LS-2: how dark it is (0 day .. 1 night): the picture follows the world clock. */
+  dark?: number;
 }
 
 const NATION_NAMES: Record<string, string> = { spain: 'Spain', france: 'France', england: 'England', netherlands: 'The Netherlands', pirates: 'The Brethren of the Coast' };
@@ -201,7 +205,7 @@ export function portCardView(input: CardInput): CardView {
     tabs.push({ id: 'dev', label: 'Dev', rows: dev });
   }
 
-  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs };
+  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0 };
 }
 
 function financeRows(world: World, port: Port, m: PortMoney): CardRow[] {

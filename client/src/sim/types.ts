@@ -137,6 +137,8 @@ export type SimEvent =
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
   | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
+  | { type: 'daylight'; phase: 'morning' | 'day' | 'evening' | 'night' } // LS-2: night falls, dawn breaks
+  | { type: 'lanterns'; shipId: number; on: boolean } // LS-2: a captain lit or put out his lanterns
   | { type: 'happeningBorn'; id: number; kind: HappeningKind; x: number; y: number } // LS-1: something to find appeared at sea
   | { type: 'happeningSeen'; id: number; kind: HappeningKind; shipId: number; x: number; y: number } // LS-1: a ship's lookout saw it first
   | { type: 'happeningTaken'; id: number; kind: HappeningKind; shipId: number; gold: number; men: number; item?: string; vets?: number } // LS-1: a ship took it
@@ -278,6 +280,7 @@ export interface ShipState {
   repairOwed?: number; // E2-3: a fraction of a gold piece of repair not yet paid
   bounty?: number; // E2-4: the price on an outlaw's head (gold), raised by every merchant he sinks or takes
   debtSeen?: number; // E2-3: her gold when the debt was last looked at (half of every gain above it pays the debt back)
+  lanterns?: boolean; // LS-2: false = lanterns put out (dark at night); undefined or true = lit
   veterancy?: number; // M4e-2: the crew's boarding veterancy 0..1 (snipers aim better)
   boardRopes?: number; // M4e-2: grapples aboard (refilled free in port until the M5 market)
   boardItems?: number; // M4e-2: boarding items aboard (grape, grenades, nets, armour, rum; one each per wave)
@@ -529,6 +532,8 @@ export interface World {
   lifeboats?: Lifeboat[];
   /** LS-1 (D110): things to find at sea (flotsam, bottles, castaways), sim/happenings.ts. */
   happenings?: Happening[];
+  /** LS-2 (D110): night and day; no field = always day (sim/daylight.ts). */
+  daylight?: { startS: number };
   happeningSeq?: number;
   /** LS-1: the happenings' own seeded random numbers (adding them changes no other dice). */
   happeningRng?: { rngState: number };
@@ -712,6 +717,7 @@ export interface VillageGunParams extends ShoreParams {
   hitsToSilence: number; // round balls that wreck one gun
   hitRadiusM: number; // a ball passing this close to a gun hits it ...
   gunTopM: number; // ... when it is no higher than this over the gun's ground
+  maxGroundM: number; // your test 17 Dec: a gun stands no higher than this above the sea (a ball can reach it)
   restoreSeconds: number; // a wrecked gun is back after this long
   stormBonusPerGun: number; // the garrison is worth this much more for every working gun
 }
@@ -1081,6 +1087,7 @@ export const DEFAULT_TUNING: Tuning = { speedScale: 1, windDrift: true };
 /** Everything the player or a bot may do goes through a command. */
 export type Command =
   | { type: 'setRudder'; shipId: number; value: number; auto?: boolean } // auto: from the autopilot; a rudder input without it switches the autopilot off (D73)
+  | { type: 'setLanterns'; shipId: number; on: boolean } // LS-2: light or put out the lanterns
   | { type: 'setSails'; shipId: number; value: number; auto?: boolean } // auto: from the autopilot; a sail input without it keeps the sails in your hand while the route lasts (M4b 5b-2)
   // Test setup only (scale test, later scenario tests): put a ship somewhere, stopped.
   | { type: 'placeShip'; shipId: number; x: number; y: number; headingRad: number; shipClass?: string }

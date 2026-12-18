@@ -79,6 +79,12 @@ export function applyCommand(world: World, command: Command): void {
     case 'clearRoute':
       if (world.routes) world.routes = world.routes.filter((r) => r.shipId !== ship.id);
       break;
+    case 'setLanterns':
+      if ((ship.lanterns !== false) !== command.on) {
+        ship.lanterns = command.on;
+        world.events.push({ type: 'lanterns', shipId: ship.id, on: command.on });
+      }
+      break;
     case 'setSails':
       ship.sailLevel = clamp(command.value, 0, 1);
       if (!command.auto) for (const r of world.routes ?? []) if (r.shipId === ship.id) r.handSails = true;
