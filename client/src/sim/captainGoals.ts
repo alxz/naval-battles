@@ -5,7 +5,8 @@
 // Also the table of points of people and bots (`pointsTable`), from the credit ledger of MP-12.
 import goalsJson from '../data/goals.json';
 import { SHIP_CLASSES } from './data';
-import { chooseGoal, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage } from './goals';
+import { chooseGoal, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from './goals';
+import { giveMap } from './treasure';
 import type { GoalState } from './goals';
 import { PORTS } from './port';
 import type { Captain, SimEvent, World } from './types';
@@ -56,6 +57,7 @@ function newGoal(world: World, c: Captain, number: number, tick: number, previou
   const seed = (hashName(c.name) + number * 7919 + (world.goalSeed ?? 0)) >>> 0;
   const goal = chooseGoal(seed, world.ships, c.shipId, world.captainSide ?? 'renegade', PORTS, world.villages?.length ?? 0);
   if (!goal) return null;
+  if (goal.goal.kind === 'findTreasure') giveMap(world, c.shipId, 'goal'); // LS-4: the goal comes with a map
   return { goal, number, startTick: tick, done: previous?.done ?? 0, failed: previous?.failed ?? 0, shipIds: previous?.shipIds ?? [c.shipId] };
 }
 
@@ -105,6 +107,7 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
       if (noteGold(st, goldOfEvent(e, c.shipId))) changed = true;
       if (e.type === 'villageStormed' && e.won && e.shipId === c.shipId && noteVillage(st)) changed = true;
       if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === c.shipId && noteRescue(st)) changed = true; // LS-1
+      if (e.type === 'treasureDug' && e.shipId === c.shipId && noteDug(st, e.empty ? 0 : e.gold)) changed = true; // LS-4
     }
     if (st.goal.kind === 'survive' && noteTime(st, (tick - cg.startTick) / 30)) changed = true;
     if (st.goal.kind === 'reachPort' && noteArrived(st, me, PORTS)) changed = true;

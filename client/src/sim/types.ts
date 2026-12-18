@@ -151,6 +151,14 @@ export type SimEvent =
   | { type: 'happeningLost'; id: number; kind: HappeningKind } // LS-1: nobody came in time
   | { type: 'rumour'; shipId: number; fromId: number; targetId: number; kind: HappeningKind; x: number; y: number } // LS-1: a letter in a bottle told of another find
   | { type: 'lifeboatLost'; shipId: number; men: number } // M4e-3: nobody took the boat in time
+  | { type: 'treasureMap'; shipId: number; spot: number; cx: number; cy: number; source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' } // LS-4: a ship got a treasure map (the X lies within `fuzzM` of the centre)
+  | { type: 'treasureX'; shipId: number; spot: number; x: number; y: number } // LS-4: the lookout sees the mark of the map
+  | { type: 'digStart'; shipId: number; what: 'dig' | 'salvage'; target: number; seconds: number } // LS-4: a landing party goes ashore to dig (or divers to the wreck)
+  | { type: 'digStop'; shipId: number; what: 'dig' | 'salvage'; why: 'moved' | 'enemy' | 'sunk' } // LS-4: the work was broken off
+  | { type: 'treasureDug'; shipId: number; spot: number; name: string; gold: number; item?: string; empty: boolean; clue: boolean; ambushId: number } // LS-4: a chest (or an empty hole); `ambushId` = the pirate that came, 0 none
+  | { type: 'secretFound'; shipId: number; place: number; kind: SecretKind; name: string; x: number; y: number } // LS-4: a hidden place came into view
+  | { type: 'salvaged'; shipId: number; place: number; gold: number } // LS-4: gold from the sunken galleon
+  | { type: 'coveRepair'; shipId: number; place: number; from: number; to: number } // LS-4: the smugglers mend a hull for nothing
   | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number } // how it sailed the moment before it sank (for the log)
   // Two ships ran into each other at (x, y); how many hull points each lost.
   | { type: 'collision'; shipA: number; shipB: number; damageA: number; damageB: number; x: number; y: number }
@@ -546,6 +554,8 @@ export interface World {
   happeningSeq?: number;
   /** LS-1: the happenings' own seeded random numbers (adding them changes no other dice). */
   happeningRng?: { rngState: number };
+  /** LS-4 (D110): treasure maps, digging, secret places (sim/treasure.ts); own dice inside. */
+  treasure?: TreasureState;
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
@@ -1125,6 +1135,8 @@ export type Command =
   | { type: 'clearRoute'; shipId: number }
   // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
   | { type: 'villageLand'; shipId: number; villageId: number }
+  | { type: 'dig'; shipId: number } // LS-4: dig up the chest of the map at hand (or dive on the wreck at hand)
+  | { type: 'grantMap'; shipId: number } // LS-4: Solo / goal: the captain is handed a treasure map (the goal "find the treasure")
   | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
   | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
   | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
@@ -1593,4 +1605,95 @@ export interface WeatherState {
   rngState: number;
   /** The Christmas season: cells in the north fall as snow. */
   snow?: boolean;
+}
+
+/** LS-4 (D110): the kinds of secret places (data/secrets.json). */
+export type SecretKind = 'cove' | 'wreck' | 'ice';
+
+/** LS-4: a treasure map in a captain's hands: the circle centre is `fuzzM` off the true spot. */
+export interface TreasureMap {
+  id: number;
+  shipId: number;
+  spot: number;
+  cx: number;
+  cy: number;
+  fuzzM: number;
+  /** The lookout has seen the X (within revealM of the shore point). */
+  revealed?: boolean;
+}
+
+/** LS-4: work going on: a landing party digging, or divers at the wreck. */
+export interface TreasureDig {
+  shipId: number;
+  what: 'dig' | 'salvage';
+  /** Index of the spot (dig) or of the place (salvage). */
+  target: number;
+  startX: number;
+  startY: number;
+  leftS: number;
+}
+
+export interface TreasureState {
+  maps: TreasureMap[];
+  digs: TreasureDig[];
+  /** Spots already dug (nobody digs twice). */
+  dug: number[];
+  /** Places a captain has seen: [shipId, place index]. */
+  known: [number, number][];
+  /** Wreck salvaged once per captain: [shipId, place index]. */
+  salvaged: [number, number][];
+  /** The tick from which a ship may be mended by the smugglers again, by ship id. */
+  coveReady: Record<number, number>;
+  /** Ships being mended at the cove just now. */
+  coveBusy: number[];
+  /** Bot ships that sail to dig a map they hold (at most maxBotDiggers). */
+  diggers: number[];
+  seq: number;
+  rngState: number;
+}
+
+export interface TreasureSpot {
+  /** The mark: a point on the beach. */
+  x: number;
+  y: number;
+  /** Where a ship lies to land the party: open water a little off the beach. */
+  landX: number;
+  landY: number;
+  island: string;
+  /** 0 poor, 1 fair, 2 rich. */
+  rich: 0 | 1 | 2;
+  special?: 'santa';
+}
+
+export interface SecretPlace {
+  kind: SecretKind;
+  name: string;
+  x: number;
+  y: number;
+}
+
+export interface SecretsParams {
+  everyTicks: number;
+  digRangeM: number;
+  digSeconds: number;
+  digMaxMps: number;
+  digDriftM: number;
+  digEnemyM: number;
+  mapFuzzM: number;
+  revealM: number;
+  mapChance: { captured: number; village: number; bottle: number };
+  gold: [number, number][];
+  santaGold: [number, number];
+  itemChance: number;
+  ambushChance: number;
+  ambushRangeM: number;
+  emptyChance: number;
+  maxMapsPerShip: number;
+  maxBotDiggers: number;
+  botSeekM: number;
+  maxSpots: number;
+  spotMinPortM: number;
+  salvage: { seconds: number; rangeM: number; goldMin: number; goldMax: number };
+  cove: { rangeM: number; repairShare: number; perSecond: number; cooldownS: number };
+  places: { kind: SecretKind; name: string; island?: string; side?: 'n' | 's'; near?: string; dx?: number; dy?: number; seeM: number }[];
 }

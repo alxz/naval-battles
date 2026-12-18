@@ -162,7 +162,7 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | LS-2 | Night and day: clock, sight, lanterns, lighthouses, night picture | **done 17 Dec** (`dev-log-ls-2.md`; night aim error left for later) |
 | LS-3 | Weather: rain, squalls (wind, wet powder, split sails), waterspout, snow in season | **done 17 Dec** (`dev-log-ls-3.md`; sounds later) |
 | LS-3b | Remarks on LS-3: longer weather and chart marks, longer messages, lanterns by class, lamps and lighthouses, night guns, lantern button, sky dial | **done 18 Dec** (`dev-log-ls-3b.md`) |
-| LS-4 | Treasure maps and digging, smugglers' cove, sunken galleon, Ice Cove of Acklins, goal `findTreasure` | planned |
+| LS-4 | Treasure maps and digging, smugglers' cove, sunken galleon, Ice Cove of Acklins, goal `findTreasure` | **done 18 Dec** (`dev-log-ls-4.md`) |
 | LS-5 | Legend: whirlpool, ghost ship, kraken (shared boss) | planned |
 | LS-6 | Quest board in the port card (contracts) | planned |
 

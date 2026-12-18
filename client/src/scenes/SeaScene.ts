@@ -29,7 +29,7 @@ import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
 import { captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
-import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
@@ -122,6 +122,7 @@ import { Auction } from './Auction';
 import { LifeboatView } from './LifeboatView';
 import { startDaylight } from '../sim/daylight';
 import { FindsView } from './FindsView';
+import { TreasureView } from './TreasureView';
 import { NightView } from './NightView';
 import { WeatherView } from './WeatherView';
 import { enterMessage, weatherMessage } from '../view/weather';
@@ -130,6 +131,7 @@ import { toastMs } from '../view/toasts';
 import { DAYLIGHT, dayClockS, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
 import { cellAt, spoutNear, startWeather, windAt } from '../sim/weather';
 import { findMessage, knownFinds, relativeWords } from '../view/finds';
+import { digBoardHint, treasureMarks, treasureMessage } from '../view/treasureUi';
 import { BoardingScreen } from './BoardingScreen';
 import { shownNation } from '../sim/nation';
 import { boardingOf } from '../sim/boarding';
@@ -249,6 +251,7 @@ export class SeaScene extends Phaser.Scene {
   private markers2!: LandingMarkers;
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private finds!: FindsView; // LS-1: finds at sea
+  private treasureView!: TreasureView; // LS-4: the X, the dig, the wreck, the cove
   private night!: NightView; // LS-2: the night on the screen
   private weatherView!: WeatherView; // LS-3
   private lastWeather: string | null = null; // LS-3: the cell your ship was in last frame
@@ -469,6 +472,7 @@ export class SeaScene extends Phaser.Scene {
     this.cannonballs = new Cannonballs(this);
     this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
     this.finds = new FindsView(this); // LS-1 (D110)
+    this.treasureView = new TreasureView(this); // LS-4 (D110)
     this.night = new NightView(this, () => this.tellTime()); // LS-2; LS-3b: a tap on the sky dial tells the time
     this.weatherView = new WeatherView(this); // LS-3
     this.markers = new EdgeMarkers(this);
@@ -1042,6 +1046,12 @@ export class SeaScene extends Phaser.Scene {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
         this.boardToast = { toast: fm, until: this.time.now + toastMs(8000) };
       }
+      const tm = treasureMessage(e, this.ship(this.myId)); // LS-4 (D110): treasure maps, digging, secret places
+      if (tm) {
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...tm });
+        this.boardToast = { toast: tm, until: this.time.now + toastMs(8000) };
+      }
+      if (e.type === 'treasureDug' && e.shipId === this.myId && this.goal && noteDug(this.goal, e.empty ? 0 : e.gold)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // LS-4: "find the treasure"
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
@@ -1110,6 +1120,7 @@ export class SeaScene extends Phaser.Scene {
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
     this.finds.update(this.sim.world, knownFinds(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? this.myId, seeAll), s, seconds); // LS-1
+    this.treasureView.update(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? this.myId, seeAll, s, seconds); // LS-4
     {
       // LS-2: the night: the veil, the lanterns of the ships you see, the town windows, the lighthouses, the sun / moon icon
       const mb = this.minimap.bounds();
@@ -1186,6 +1197,7 @@ export class SeaScene extends Phaser.Scene {
     forget(this.chartState, gone);
     this.chart.setFinds(knownFinds(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-1
     // LS-3b: the watcher of the arena sees every weather cell and waterspout on the chart; a captain does not (his eyes are the weather's first sign)
+    this.chart.setTreasure(treasureMarks(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-4
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
@@ -1371,7 +1383,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -1996,6 +2008,12 @@ export class SeaScene extends Phaser.Scene {
     const hint = boardHint(this.sim.world, me, this.touch !== null);
     if (hint?.reason === 'ok') this.sim.queueCommand({ type: 'board', shipId: this.myId, targetId: hint.targetId });
     else if (!hint) {
+      // LS-4: a map's landing (or the wreck) at hand: dig
+      const dh = digBoardHint(this.sim.world, me, this.touch !== null);
+      if (dh?.reason === 'ok') {
+        this.sim.queueCommand({ type: 'dig', shipId: this.myId });
+        return;
+      }
       // VIL-2: no ship to board: land the boats at the village whose pier is near
       const village = hintVillageId(villageHint(this.sim.world, me, this.touch !== null));
       if (village !== undefined && villageHint(this.sim.world, me, this.touch !== null)?.reason === 'ok') {
@@ -2295,6 +2313,7 @@ export class SeaScene extends Phaser.Scene {
     this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
     this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side, PORTS, this.sim.world.villages?.length ?? 0) : null; // D77, D99
     this.goalLogged = false;
+    if (this.goal?.goal.kind === 'findTreasure') this.sim.queueCommand({ type: 'grantMap', shipId: this.myId }); // LS-4: the goal comes with a map
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     // M3 step 7d: the classes of the bots (the panel's "bot classes": a mix, or one class for all).
     const classes = battleClasses(seed, this.sim.world.ships.length - 1, botMode ? v.botClasses : v.targetClass);

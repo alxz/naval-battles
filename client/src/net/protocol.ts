@@ -32,6 +32,7 @@ export type HostMessage =
 const CLIENT_COMMANDS: ReadonlySet<string> = new Set([
   'villageLand', 'villageAssault', 'villageWithdraw', 'villageCrew', 'villageLeave', // VIL-1
   'callHelp', // 13c
+  'dig', // LS-4
   'setRudder',
   'setSails',
   'setLanterns', // LS-2

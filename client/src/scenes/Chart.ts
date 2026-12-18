@@ -49,6 +49,7 @@ export class Chart {
   private readonly villageMarks: Phaser.GameObjects.Text[] = []; // VIL-2: ? (never seen) or the garrison you know
   private villages: readonly ChartVillage[] = [];
   private finds: readonly { x: number; y: number; kind: string }[] = []; // LS-1
+  private treasure: { circles: readonly { cx: number; cy: number; r: number; x?: number; y?: number }[]; places: readonly { kind: string; name: string; x: number; y: number }[] } = { circles: [], places: [] }; // LS-4
   private weather: { cells: readonly { x: number; y: number; radiusM: number; kind: string }[]; spouts: readonly { x: number; y: number }[] } = { cells: [], spouts: [] }; // LS-3b
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
@@ -287,6 +288,11 @@ export class Chart {
     this.finds = f;
   }
 
+  /** LS-4: the circles of your treasure maps (the X once seen) and the secret places you found. */
+  setTreasure(t: { circles: readonly { cx: number; cy: number; r: number; x?: number; y?: number }[]; places: readonly { kind: string; name: string; x: number; y: number }[] }): void {
+    this.treasure = t;
+  }
+
   /** LS-3b (your wish 18 Dec): the weather cells and waterspouts, drawn on the chart (the arena's watcher sees them all). */
   setWeather(cells: readonly { x: number; y: number; radiusM: number; kind: string }[], spouts: readonly { x: number; y: number }[]): void {
     this.weather = { cells, spouts };
@@ -444,6 +450,47 @@ export class Chart {
         g.lineStyle(2, 0x6b4526, 1);
         g.lineBetween(x - 3, y - 3, x + 3, y + 3);
         g.lineBetween(x - 3, y + 3, x + 3, y - 3);
+      }
+    }
+
+    // LS-4 (D110): treasure maps: a dashed brown circle (the chest is somewhere inside), a red X once your lookout saw the beach mark;
+    // secret places you found: a cove = a small anchor mark, a wreck = a skull-less cross in a ring, the ice cove = a white star.
+    for (const m of this.treasure.circles) {
+      const c = at({ x: m.cx, y: m.cy });
+      const r = Math.max(6, m.r * fit.scale);
+      if (!insideRect(c, clip, r)) continue;
+      g.lineStyle(1, 0x7a4a1c, 1);
+      for (let k = 0; k < 16; k += 2) g.beginPath().arc(Math.round(c.x), Math.round(c.y), r, (k * Math.PI) / 8, ((k + 1) * Math.PI) / 8).strokePath();
+      if (m.x !== undefined && m.y !== undefined) {
+        const xc = at({ x: m.x, y: m.y });
+        g.lineStyle(2, 0xc0392b, 1);
+        g.lineBetween(Math.round(xc.x) - 3, Math.round(xc.y) - 3, Math.round(xc.x) + 3, Math.round(xc.y) + 3);
+        g.lineBetween(Math.round(xc.x) - 3, Math.round(xc.y) + 3, Math.round(xc.x) + 3, Math.round(xc.y) - 3);
+      }
+    }
+    for (const q of this.treasure.places) {
+      const c = at(q);
+      if (!insideRect(c, clip, 6)) continue;
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      if (q.kind === 'ice') {
+        g.lineStyle(1, 0x6a8caa, 1);
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          g.lineBetween(x - Math.cos(a) * 4, y - Math.sin(a) * 4, x + Math.cos(a) * 4, y + Math.sin(a) * 4);
+        }
+      } else if (q.kind === 'wreck') {
+        g.lineStyle(1, 0x5a3d1f, 1);
+        g.strokeCircle(x, y, 4);
+        g.lineBetween(x - 2, y, x + 2, y);
+        g.lineBetween(x, y - 2, x, y + 2);
+      } else {
+        g.lineStyle(1, INK, 1);
+        g.strokeCircle(x, y - 2, 1.5);
+        g.lineBetween(x, y - 0.5, x, y + 3);
+        g.lineBetween(x - 3, y + 1, x - 2, y + 3);
+        g.lineBetween(x + 3, y + 1, x + 2, y + 3);
+        g.lineBetween(x - 2, y + 3, x + 2, y + 3);
       }
     }
 

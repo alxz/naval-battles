@@ -19,6 +19,7 @@ import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
 import { SEA_EVENTS, findToSeek } from './happenings';
+import { SECRETS, treasureToSeek } from './treasure';
 import { botLanternCommand } from './lanterns';
 import { WEATHER, inSquall, spoutNear } from './weather';
 import { boatToRescue } from './lifeboat';
@@ -954,7 +955,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M4-11: the fight is over or far away (the enemy is beyond rescueEnemyM) and a boat of survivors is in sight: the winner picks them up first.
   // M4d-8 (A3, your yes 5 Dec): never while chasing or fighting: the chase comes first.
   const busy = bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'ram' || bot.mode === 'finish';
-  if (!busy && distance > p.rescueEnemyM && !ship.offender && hullShare >= 0.5 && (boatToRescue(world, ship, p.rescueSeekM) || (!params.trader && findToSeek(world, ship, SEA_EVENTS.botSeekM)))) return cruise(world, bot, ship, params, islands, p);
+  if (!busy && distance > p.rescueEnemyM && !ship.offender && hullShare >= 0.5 && (boatToRescue(world, ship, p.rescueSeekM) || (!params.trader && (findToSeek(world, ship, SEA_EVENTS.botSeekM) || treasureToSeek(world, ship, SECRETS.botSeekM))))) return cruise(world, bot, ship, params, islands, p);
   const ports = portsOf(islands);
   const nearest = nearestPort(ship.x, ship.y, ports); // any port (to keep clear of it while waiting)
   const usable = portsForBot(bot, ports, params, p, canUseHaven(ship, p));
@@ -1429,7 +1430,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
     rescueSlow = Math.hypot(boat.x - ship.x, boat.y - ship.y) < p.rescueSlowM;
   } else if (!boat && !params.trader && !ship.offender && !inPortWaters(ship, islands)) {
     // LS-1 (D110): a find its lookout saw (flotsam, a bottle, castaways): sail to it, slowly at the end, like a boat of survivors.
-    const find = findToSeek(world, ship, SEA_EVENTS.botSeekM);
+    const find = findToSeek(world, ship, SEA_EVENTS.botSeekM) ?? treasureToSeek(world, ship, SECRETS.botSeekM); // LS-4: a pirate with a map sails to its circle, then to the beach
     if (find) {
       goal = Math.atan2(find.y - ship.y, find.x - ship.x);
       routed = false;

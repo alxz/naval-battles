@@ -1,4 +1,5 @@
 import { callForHelp } from './friends';
+import { giveMap, startDig } from './treasure';
 import { landAt, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
@@ -189,6 +190,12 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'callHelp': // 13c: friends you see come to your fight
       world.events.push(callForHelp(world, ship));
+      break;
+    case 'dig': // LS-4: the party goes ashore to dig the map at hand, or the divers go down
+      startDig(world, ship);
+      break;
+    case 'grantMap': // LS-4: the goal "find the treasure" starts with a map in your hands
+      giveMap(world, ship.id, 'goal');
       break;
     case 'villageLand': // VIL-1: the boats go ashore at a village (sim/villages.ts)
       landAt(world, ship, command.villageId);

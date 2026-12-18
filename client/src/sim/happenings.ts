@@ -14,6 +14,7 @@ import { distanceToLand } from './land';
 import { boatGap } from './lifeboat';
 import { mastScale } from './perception';
 import { PORTS } from './port';
+import { maybeMap } from './treasure';
 import { nextRandom } from './random';
 import type { Happening, HappeningKind, Island, SeaEventParams, ShipState, World } from './types';
 import ammoJson from '../data/ammo.json';
@@ -153,6 +154,11 @@ function take(world: World, ship: ShipState, h: Happening, p: SeaEventParams): v
   let item: string | undefined;
   let vets: number | undefined;
   if (h.kind === 'bottle') {
+    // LS-4: a quarter of the letters are a treasure map (the map has its own message)
+    if (maybeMap(world, ship.id, 'bottle')) {
+      world.events.push({ type: 'happeningTaken', id: h.id, kind: h.kind, shipId: ship.id, gold: 0, men: 0 });
+      return;
+    }
     // the letter tells of the nearest other find this ship has not seen yet; with none, a few old coins
     const others = (world.happenings ?? []).filter((o) => o.id !== h.id && o.kind !== 'bottle' && !o.seenBy.includes(ship.id));
     others.sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
