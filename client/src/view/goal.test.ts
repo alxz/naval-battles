@@ -169,8 +169,9 @@ describe('M4g-6: survive and sink the biggest', () => {
   const f = [cls(1, 'england', 'sloop', 0), cls(2, 'spain', 'frigate'), cls(3, 'pirates', 'brigantine'), cls(4, 'france', 'frigate')];
   it('seed mod 6 = 4: survive 6/8/10 minutes by the rest of the seed', () => {
     expect(chooseGoal(4, f, 1, 'navy')!.goal).toEqual({ kind: 'survive', minutes: 6 });
-    expect(chooseGoal(10, f, 1, 'navy')!.goal).toEqual({ kind: 'survive', minutes: 8 });
+    expect(chooseGoal(28, f, 1, 'navy')!.goal).toEqual({ kind: 'survive', minutes: 8 });
     expect(chooseGoal(16, f, 1, 'navy')!.goal).toEqual({ kind: 'survive', minutes: 10 });
+    expect(chooseGoal(10, f, 1, 'navy')!.goal).toEqual({ kind: 'rescue', count: 1 }); // LS-1: an odd rest asks for castaways
   });
   it('survive: the clock runs, done at the time, lost when you sink', () => {
     const s = chooseGoal(4, f, 1, 'navy')!;

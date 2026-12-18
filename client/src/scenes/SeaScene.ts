@@ -29,7 +29,7 @@ import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
 import { captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
-import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteVillage } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage } from '../view/goal';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
@@ -120,6 +120,8 @@ import { Islands, loadIslandPictures } from './Islands';
 import { LandingMarkers } from './LandingMarkers';
 import { Auction } from './Auction';
 import { LifeboatView } from './LifeboatView';
+import { FindsView } from './FindsView';
+import { findMessage, knownFinds } from '../view/finds';
 import { BoardingScreen } from './BoardingScreen';
 import { shownNation } from '../sim/nation';
 import { boardingOf } from '../sim/boarding';
@@ -238,6 +240,7 @@ export class SeaScene extends Phaser.Scene {
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
+  private finds!: FindsView; // LS-1: finds at sea
   private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
   private elevationDeg = 5; // what the keys ask for; sent as a command when it changes
   private rings!: RangeRings;
@@ -453,6 +456,7 @@ export class SeaScene extends Phaser.Scene {
     this.auction = new Auction(this);
     this.cannonballs = new Cannonballs(this);
     this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
+    this.finds = new FindsView(this); // LS-1 (D110)
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -994,6 +998,11 @@ export class SeaScene extends Phaser.Scene {
       this.boardScreen.onEvent(e, this.myId);
       this.villageScreen.onEvent(e, this.myId);
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
+      const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
+      if (fm) {
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
+        this.boardToast = { toast: fm, until: this.time.now + 8000 };
+      }
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
@@ -1022,6 +1031,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
       if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
       if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // MP-13: "take villages"
+      if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === this.myId && this.goal && noteRescue(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // LS-1: "rescue castaways"
       if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
     }
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, this.sim.world.tick / 30)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive N minutes"
@@ -1060,6 +1070,7 @@ export class SeaScene extends Phaser.Scene {
     this.auction.update(this.sim.world, s, seconds);
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
+    this.finds.update(this.sim.world, knownFinds(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? this.myId, seeAll), s, seconds); // LS-1
     this.boardScreen.update(this.sim.world, seconds);
     this.announce.update(seconds);
     if (!this.arena) this.villageScreen.update(this.boardScreen.isOpen() ? null : villageView(this.sim.world, this.myId), seconds, this.lanOn());
@@ -1126,6 +1137,7 @@ export class SeaScene extends Phaser.Scene {
       },
     );
     forget(this.chartState, gone);
+    this.chart.setFinds(knownFinds(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-1
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
 

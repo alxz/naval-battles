@@ -116,6 +116,7 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
   });
   if (world.sight && !arena) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
   if (!withFog) delete slim.fog;
+  if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
   if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy); // UI-6: the money is the host's to show
   return slim;
 }

@@ -137,6 +137,11 @@ export type SimEvent =
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
   | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
+  | { type: 'happeningBorn'; id: number; kind: HappeningKind; x: number; y: number } // LS-1: something to find appeared at sea
+  | { type: 'happeningSeen'; id: number; kind: HappeningKind; shipId: number; x: number; y: number } // LS-1: a ship's lookout saw it first
+  | { type: 'happeningTaken'; id: number; kind: HappeningKind; shipId: number; gold: number; men: number; item?: string; vets?: number } // LS-1: a ship took it
+  | { type: 'happeningLost'; id: number; kind: HappeningKind } // LS-1: nobody came in time
+  | { type: 'rumour'; shipId: number; fromId: number; targetId: number; kind: HappeningKind; x: number; y: number } // LS-1: a letter in a bottle told of another find
   | { type: 'lifeboatLost'; shipId: number; men: number } // M4e-3: nobody took the boat in time
   | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number } // how it sailed the moment before it sank (for the log)
   // Two ships ran into each other at (x, y); how many hull points each lost.
@@ -522,6 +527,11 @@ export interface World {
   net?: boolean;
   /** M4-5 (D84): boats with the survivors of sunk ships; a ship that touches one takes the men aboard. */
   lifeboats?: Lifeboat[];
+  /** LS-1 (D110): things to find at sea (flotsam, bottles, castaways), sim/happenings.ts. */
+  happenings?: Happening[];
+  happeningSeq?: number;
+  /** LS-1: the happenings' own seeded random numbers (adding them changes no other dice). */
+  happeningRng?: { rngState: number };
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
@@ -1062,6 +1072,7 @@ export interface BotParams {
 export interface Tuning {
   speedScale: number; // multiplies every ship's speed; 1 = the numbers in ships.json
   windDrift: boolean; // let the wind wander slowly (plan 4.2)
+  seaEvents?: boolean; // LS-1: false switches the finds at sea off (tests that count every die)
   huntPlayer?: boolean; // TEST only (M4b 5b-2): warships and pirates are told where you are every 20 s (a rumour reaches them); it breaks "bots do not cheat", so it is off by default and the logs say TEST
 }
 
@@ -1468,4 +1479,63 @@ export interface WaveParams {
   rebornPortFactor: number; // ... or until she is this many safe-zone radii from the port she was sold at
   truceSeconds: number; // M4f-2: after a boarding that ends without a capture the two ships may not hit each other this long
   stock: Record<string, { ropes: number; items: number }>;
+}
+
+/** LS-1 (D110): the kinds of things to find at sea (more come in later LS steps). */
+export type HappeningKind = 'flotsam' | 'bottle' | 'castaways';
+
+/** LS-1: something to find at sea (data/seaEvents.json). Plain data in the world. */
+export interface Happening {
+  id: number;
+  kind: HappeningKind;
+  x: number;
+  y: number;
+  /** How near a ship's hull must come to take it, metres. */
+  radiusM: number;
+  bornTick: number;
+  untilTick: number;
+  gold?: number;
+  men?: number;
+  /** Of the castaways: how many are old hands (veterans). */
+  vets?: number;
+  /** Of the flotsam: a cask of powder ('chain' | 'grape': one broadside more). */
+  item?: string;
+  /** Ships whose lookout has seen it (or that heard of it from a letter). */
+  seenBy: number[];
+}
+
+export interface HappeningKindParams {
+  perHour: number;
+  maxAlive: number;
+  lifeSeconds: number;
+  radiusM: number;
+  /** A lookout at the reference mast sees it this far (times the masts and the fog). */
+  seeM: number;
+  /** Where: 'open' = open water at least minLandM from land; 'shore' = 40-90 m off the beach of a small island. */
+  place: 'open' | 'shore';
+  minLandM: number;
+  goldMin?: number;
+  goldMax?: number;
+  itemChance?: number;
+  menMin?: number;
+  menMax?: number;
+  vetChance?: number;
+}
+
+export interface SeaEventParams {
+  everyTicks: number;
+  /** A new find is born this far from a living captain (min, max), so it can be found. */
+  nearMinM: number;
+  nearMaxM: number;
+  /** A new find is born ahead of the captain, within this many degrees of his heading (so he sails into it). */
+  aheadDeg: number;
+  minPortM: number;
+  edgeM: number;
+  /** A ship takes a find when its hull is within the find's radius and it goes slower than this (m/s). */
+  takeMps: number;
+  /** A bot on cruise sails to a find it has seen within this range. */
+  botSeekM: number;
+  botSlowM: number;
+  vetGain: number;
+  kinds: Record<HappeningKind, HappeningKindParams>;
 }

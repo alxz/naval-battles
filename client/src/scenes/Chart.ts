@@ -48,6 +48,7 @@ export class Chart {
   private readonly villageFlags: Phaser.GameObjects.Image[] = []; // VIL-2: the flag your side last saw over a village
   private readonly villageMarks: Phaser.GameObjects.Text[] = []; // VIL-2: ? (never seen) or the garrison you know
   private villages: readonly ChartVillage[] = [];
+  private finds: readonly { x: number; y: number; kind: string }[] = []; // LS-1
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
   private open = false;
@@ -280,6 +281,11 @@ export class Chart {
     else this.closeZone.disableInteractive();
   }
 
+  /** LS-1: the finds at sea you know of (seen, or told of by a letter): a mark on the chart. */
+  setFinds(f: readonly { x: number; y: number; kind: string }[]): void {
+    this.finds = f;
+  }
+
   /** VIL-2: the villages as your side knows them (set before update). */
   setVillages(v: readonly ChartVillage[]): void {
     this.villages = v;
@@ -410,6 +416,30 @@ export class Chart {
       g.fillStyle(0xc0392b, 1);
       g.fillRect(Math.round(c.x) - 2, Math.round(c.y) - 2, 4, 4);
     });
+
+    // LS-1 (D110): finds at sea you know of: wreckage a brown cross, a bottle a green drop, castaways an orange fire with smoke.
+    for (const f of this.finds) {
+      const c = at(f);
+      if (!insideRect(c, clip, 6)) continue;
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      if (f.kind === 'castaways') {
+        g.fillStyle(0xe8751a, 1);
+        g.fillTriangle(x - 3, y + 2, x, y - 3, x + 3, y + 2);
+        g.fillStyle(0x8a8a8a, 0.8);
+        g.fillCircle(x + 1, y - 6, 2);
+        g.fillCircle(x + 3, y - 9, 1.5);
+      } else if (f.kind === 'bottle') {
+        g.fillStyle(0x2f8f4e, 1);
+        g.fillCircle(x, y, 2.5);
+        g.lineStyle(1, 0x1d5a31, 1);
+        g.strokeCircle(x, y, 4);
+      } else {
+        g.lineStyle(2, 0x6b4526, 1);
+        g.lineBetween(x - 3, y - 3, x + 3, y + 3);
+        g.lineBetween(x - 3, y + 3, x + 3, y - 3);
+      }
+    }
 
     // VIL-2: the villages, as your side last saw them: a hut, the flag (none: no flag), ? if never seen, your garrison in green.
     this.villages.forEach((v, i) => {

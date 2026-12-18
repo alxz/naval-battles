@@ -1,0 +1,49 @@
+{
+  "everyTicks": 30,
+  "nearMinM": 900,
+  "nearMaxM": 2500,
+  "aheadDeg": 70,
+  "minPortM": 900,
+  "edgeM": 500,
+  "takeMps": 4,
+  "botSeekM": 900,
+  "botSlowM": 120,
+  "vetGain": 0.05,
+  "kinds": {
+    "flotsam": {
+      "perHour": 8,
+      "maxAlive": 4,
+      "lifeSeconds": 480,
+      "radiusM": 25,
+      "seeM": 500,
+      "place": "open",
+      "minLandM": 600,
+      "goldMin": 20,
+      "goldMax": 80,
+      "itemChance": 0.3
+    },
+    "bottle": {
+      "perHour": 3,
+      "maxAlive": 1,
+      "lifeSeconds": 600,
+      "radiusM": 20,
+      "seeM": 250,
+      "place": "open",
+      "minLandM": 400,
+      "goldMin": 10,
+      "goldMax": 30
+    },
+    "castaways": {
+      "perHour": 3,
+      "maxAlive": 2,
+      "lifeSeconds": 720,
+      "radiusM": 70,
+      "seeM": 900,
+      "place": "shore",
+      "minLandM": 40,
+      "menMin": 3,
+      "menMax": 8,
+      "vetChance": 0.2
+    }
+  }
+}

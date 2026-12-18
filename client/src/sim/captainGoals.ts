@@ -5,7 +5,7 @@
 // Also the table of points of people and bots (`pointsTable`), from the credit ledger of MP-12.
 import goalsJson from '../data/goals.json';
 import { SHIP_CLASSES } from './data';
-import { chooseGoal, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteVillage } from './goals';
+import { chooseGoal, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage } from './goals';
 import type { GoalState } from './goals';
 import { PORTS } from './port';
 import type { Captain, SimEvent, World } from './types';
@@ -104,6 +104,7 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
       if (e.type === 'sunk' && e.shipId === c.shipId && noteLost(st)) changed = true;
       if (noteGold(st, goldOfEvent(e, c.shipId))) changed = true;
       if (e.type === 'villageStormed' && e.won && e.shipId === c.shipId && noteVillage(st)) changed = true;
+      if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === c.shipId && noteRescue(st)) changed = true; // LS-1
     }
     if (st.goal.kind === 'survive' && noteTime(st, (tick - cg.startTick) / 30)) changed = true;
     if (st.goal.kind === 'reachPort' && noteArrived(st, me, PORTS)) changed = true;

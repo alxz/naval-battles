@@ -21,6 +21,7 @@ export type Goal =
   | { kind: 'reachPort'; port: number; name: string } // `port`: index into the list of ports
   | { kind: 'survive'; minutes: number } // M4g-6: stay afloat for N minutes of the battle
   | { kind: 'sinkBiggest'; targetId: number } // M4g-6: sink the heaviest enemy ship (picked at the start, by hull mass)
+  | { kind: 'rescue'; count: number } // LS-1 (D110): pick up N groups of castaways (sim/happenings.ts)
   | { kind: 'takeVillage'; count: number }; // MP-13: storm and take N villages (you storm: a village taken by a friend does not count)
 export type GoalStatus = 'open' | 'done' | 'failed';
 
@@ -30,6 +31,7 @@ export interface GoalState {
   gold?: number; // M4g-3: gold you earned in this battle (goal "earn gold")
   clockS?: number; // M4g-6: seconds of the battle so far (goal "survive")
   villages?: number; // MP-13: villages you took (goal "take villages")
+  rescued?: number; // LS-1: groups of castaways you picked up (goal "rescue")
   status: GoalStatus;
 }
 
@@ -60,6 +62,7 @@ export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: 
   if (kind === 0 && side === 'pirate') return open({ kind: 'captureShip' }); // a pirate lives off prizes
   const pirates = bots.filter((s) => s.nation === 'pirates');
   if (kind === 0 && side !== 'pirate' && pirates.length > 0) return open({ kind: 'sinkPirate', targetId: pirates[Math.abs(Math.floor(seed / 2)) % pirates.length]!.id });
+  if (kind === 4 && rest % 2 === 1) return open({ kind: 'rescue', count: 1 + (Math.floor(rest / 2) % 2) }); // LS-1: half of "survive" becomes "rescue castaways"
   if (kind === 4) return open({ kind: 'survive', minutes: GOAL_SURVIVE_MINUTES[rest % GOAL_SURVIVE_MINUTES.length]! });
   if (kind === 5) {
     const mass = (s: ShipState): number => SHIP_CLASSES[s.shipClass]?.mass ?? 0;
@@ -83,6 +86,7 @@ export function goldOfEvent(e: SimEvent, myId: number): number {
   if (e.type === 'captured' || e.type === 'prizeSold' || e.type === 'oldShipSold' || e.type === 'salvage' || e.type === 'prizeMoney') return e.byShipId === myId ? e.gold : 0;
   if (e.type === 'cargoSold') return e.shipId === myId ? e.gold : 0; // E1-2
   if (e.type === 'ransom') return e.shipId === myId ? e.gold : 0;
+  if (e.type === 'happeningTaken') return e.shipId === myId ? e.gold : 0; // LS-1: flotsam, old coins
   return 0;
 }
 
@@ -149,6 +153,17 @@ export function noteVillage(state: GoalState): GoalStatus | null {
   return null;
 }
 
+/** LS-1: you took a group of castaways aboard. Returns 'done' when the count is reached. */
+export function noteRescue(state: GoalState): GoalStatus | null {
+  if (state.status !== 'open' || state.goal.kind !== 'rescue') return null;
+  state.rescued = (state.rescued ?? 0) + 1;
+  if (state.rescued >= state.goal.count) {
+    state.status = 'done';
+    return 'done';
+  }
+  return null;
+}
+
 /** M4g-6: the battle clock (seconds). Returns 'done' once when "survive" is met. */
 export function noteTime(state: GoalState, clockS: number): GoalStatus | null {
   state.clockS = clockS;
@@ -180,6 +195,10 @@ export function goalLine(state: GoalState | null, nameOf: (id: number) => string
     const left = Math.max(0, Math.ceil(g.minutes * 60 - (state.clockS ?? 0)));
     const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     return state.status === 'done' ? `GOAL DONE: SURVIVED ${g.minutes} MIN` : state.status === 'failed' ? `GOAL LOST: SUNK BEFORE ${g.minutes} MIN` : `GOAL: SURVIVE ${g.minutes} MIN, ${mmss} LEFT`;
+  }
+  if (g.kind === 'rescue') {
+    const got = `${Math.min(state.rescued ?? 0, g.count)}/${g.count}`;
+    return state.status === 'done' ? 'GOAL DONE: CASTAWAYS RESCUED' : `GOAL: RESCUE CASTAWAYS ${got}`;
   }
   if (g.kind === 'takeVillage') {
     const got = `${Math.min(state.villages ?? 0, g.count)}/${g.count}`;
