@@ -16,12 +16,14 @@ import type { PortMoney, ShipState, World } from '../sim/types';
 /** The card stays on the screen this long after the last touch (your wish), milliseconds. */
 export const PORT_CARD_MS = 30000;
 
-export type CardTab = 'overview' | 'traffic' | 'services' | 'defence' | 'trade' | 'finance';
+export type CardTab = 'overview' | 'services' | 'trade' | 'dev';
 
 export interface CardRow {
   label: string;
   value: string;
   tone?: 'good' | 'bad' | 'warn';
+  /** UI-7: a heading line of the developer's tab (no value). */
+  head?: boolean;
 }
 
 export interface CardTabView {
@@ -48,6 +50,8 @@ export interface CardInput {
   viewer?: ShipState;
   /** May the money of the port be shown (the arena's watcher, or the debug switch)? */
   finance: boolean;
+  /** UI-7: show the developer's tab (all the details)? The arena's watcher, the debug switch or the unlocked developer. */
+  dev?: boolean;
 }
 
 export interface CardView {
@@ -117,78 +121,85 @@ export function portCardView(input: CardInput): CardView {
   const now = shipsAt(world, port);
   const tabs: CardTabView[] = [];
 
-  // ---- overview
+  // UI-7 (your test 17 Dec): the player's tabs say only what he needs, in short words; every other detail is in the DEV tab.
+  const guns = port.guns?.length ?? 0;
+  const factor = (r: Relation): number => RELATIONS.dues[r];
+  const f = relation ? factor(relation) : 1;
+  const price = (base: number | undefined): string => gold((base ?? 0) * f);
+  const ammoOk = viewer ? serves(viewer, port, 'ammo') : true;
+  const crewOk = viewer ? serves(viewer, port, 'crew') : true;
+  const makes = goodsOf(port);
+  const colonial = makes.filter((g) => ECONOMY.colonialGoods?.includes(g));
+
+  // ---- overview (the port)
   const overview: CardRow[] = [
     { label: 'Flag', value: nationName(owner) },
     { label: 'Kind', value: port.haven ? 'Pirate haven' : cap(town?.size ?? 'small') + ' colonial port' },
   ];
   if (relation) overview.push({ label: 'To you', value: cap(RELATION_WORDS[relation]), tone: relation === 'enemy' ? 'bad' : relation === 'own' ? 'good' : undefined });
   if (viewer?.offender?.port === index) overview.push({ label: 'Your standing', value: 'OFFENDER: the shore guns fire at you', tone: 'bad' });
-  if (poor !== undefined) overview.push({ label: 'Purse', value: poor ? 'Poor: guns slow, no repair for its fleet' : 'Sound', tone: poor ? 'bad' : 'good' });
-  overview.push({ label: 'Safe water', value: `${DAMAGE.port.safeRange} m round the anchorage: no fighting` });
-  if (town) overview.push({ label: 'Town', value: `${town.houses} buildings${town.fort ? ', a fort' : ''}${town.tower ? ', a watch tower' : ''}` });
-  tabs.push({ id: 'overview', label: 'Overview', rows: overview });
-
-  // ---- traffic
-  const c = count;
-  const traffic: CardRow[] = [
-    { label: 'Berths', value: `${now.docked} of ${port.berths} taken` },
-    { label: 'In the safe water now', value: `${now.traders} traders (${now.loaded} loaded), ${now.warships} fighting ships` },
-  ];
-  if (c) {
-    traffic.push({ label: 'Traders called', value: `${c.traders} (${c.loaded} loaded)` });
-    traffic.push({ label: 'Fighting ships called', value: String(c.warships) });
-    traffic.push({ label: 'Renegades', value: `${c.offenders} (${c.offendersSunk} sunk)`, tone: c.offenders > 0 ? 'warn' : undefined });
-  }
-  tabs.push({ id: 'traffic', label: 'Traffic', rows: traffic });
+  if (poor === true) overview.push({ label: 'Purse', value: 'Poor: slow guns, no repair for its fleet', tone: 'bad' });
+  overview.push({ label: 'Safe water', value: `${DAMAGE.port.safeRange} m: no fighting` });
+  overview.push({ label: 'Shore guns', value: port.haven ? 'none' : String(guns) });
+  tabs.push({ id: 'overview', label: 'Port', rows: overview });
 
   // ---- services: what the port asks of YOU (or the table, with no ship of your own)
-  const factor = (r: Relation): number => RELATIONS.dues[r];
-  const f = relation ? factor(relation) : 1;
   const services: CardRow[] = [];
-  if (viewer) services.push({ label: 'Entry fee', value: `${feeFor(viewer, port, ECONOMY.entryFee)} gold (free for ${ECONOMY.freeSeconds / 60} min after paying)` });
-  const price = (base: number | undefined): string => gold((base ?? 0) * f);
+  if (viewer) services.push({ label: 'Entry fee', value: `${feeFor(viewer, port, ECONOMY.entryFee)} gold` });
   services.push({ label: 'Hull repair', value: `${price(ECONOMY.repairPricePerHull)} gold a point` });
   services.push({ label: 'Sail repair', value: `${price(ECONOMY.repairPricePerSail)} gold a point` });
-  const ammoOk = viewer ? serves(viewer, port, 'ammo') : true;
-  const crewOk = viewer ? serves(viewer, port, 'crew') : true;
-  services.push({ label: 'Chain / grape shot', value: ammoOk ? `${price(ECONOMY.chainPrice)} / ${price(ECONOMY.grapePrice)} gold` : 'Refused: the port is at war with you', tone: ammoOk ? undefined : 'bad' });
-  services.push({ label: 'New hands', value: crewOk ? `${price(ECONOMY.crewPrice)} gold each` : 'Refused: the port is at war with you', tone: crewOk ? undefined : 'bad' });
-  services.push({ label: 'Free patch', value: `up to ${Math.round((ECONOMY.patchShare ?? 0) * 100)}% of hull and sails, at any port that lets you in` });
+  services.push({ label: 'Chain / grape', value: ammoOk ? `${price(ECONOMY.chainPrice)} / ${price(ECONOMY.grapePrice)} gold` : 'Refused: at war with you', tone: ammoOk ? undefined : 'bad' });
+  services.push({ label: 'New hands', value: crewOk ? `${price(ECONOMY.crewPrice)} gold each` : 'Refused: at war with you', tone: crewOk ? undefined : 'bad' });
+  services.push({ label: 'Free patch', value: `up to ${Math.round((ECONOMY.patchShare ?? 0) * 100)}% of hull and sails` });
   if (viewer) {
     const credit = viewer.nation && viewer.nation !== 'pirates' && !port.haven && port.owner === viewer.nation;
     const limit = Math.floor((SHIP_CLASSES[viewer.shipClass]?.valueGold ?? 0) * (ECONOMY.creditShare ?? 0));
-    services.push({ label: 'Credit (Crown)', value: credit ? `up to ${limit} gold; debt now ${viewer.debt ?? 0}` : 'only in a port of your own flag' });
-  }
-  if (!viewer) services.push({ label: 'By flag', value: `own x${factor('own')}, friend x${factor('friend')}, neutral x${factor('neutral')}, enemy x${factor('enemy')}` });
-  else services.push({ label: 'Your price factor', value: `x${f} (${RELATION_WORDS[relation!]})` });
+    services.push({ label: 'Credit', value: credit ? `up to ${limit} gold (debt ${viewer.debt ?? 0})` : 'own flag only' });
+  } else services.push({ label: 'By flag', value: `own x${factor('own')}, friend x${factor('friend')}, neutral x${factor('neutral')}, enemy x${factor('enemy')}` });
   tabs.push({ id: 'services', label: 'Services', rows: services });
 
-  // ---- defence
-  const guns = port.guns?.length ?? 0;
-  const defence: CardRow[] = [];
-  if (port.haven) defence.push({ label: 'Shore guns', value: 'none: nobody is attacked in a haven' });
-  else {
-    defence.push({ label: 'Shore guns', value: String(guns) });
-    defence.push({ label: 'Reach of the law', value: `${Math.round(lawRange())} m from the anchorage` });
-    defence.push({ label: 'Reload', value: poor ? 'slow (poor port)' : 'normal', tone: poor ? 'bad' : undefined });
-    defence.push({ label: 'Fires at', value: 'ships that broke the port peace (offenders)' });
-  }
-  tabs.push({ id: 'defence', label: 'Defence', rows: defence });
-
   // ---- trade
-  const makes = goodsOf(port);
   const trade: CardRow[] = [
-    { label: 'Makes', value: makes.length ? makes.join(', ') : 'nothing: a haven only buys' },
-    { label: 'Buys', value: port.haven ? 'prizes and plunder (fences)' : Object.keys(ECONOMY.goods).filter((g) => !makes.includes(g)).join(', ') },
+    { label: 'Makes', value: makes.length ? makes.join(', ') : 'nothing' },
+    { label: 'Buys', value: port.haven ? 'prizes and plunder' : Object.keys(ECONOMY.goods).filter((g) => !makes.includes(g)).join(', ') },
   ];
-  const colonial = makes.filter((g) => ECONOMY.colonialGoods?.includes(g));
-  if (colonial.length) trade.push({ label: 'For Europe', value: `${colonial.join(', ')}: paid from Europe, the Crown takes ${Math.round((ECONOMY.crownDutyShare ?? 0) * 100)}%` });
-  trade.push({ label: 'Prizes', value: port.haven ? `fences pay ${Math.round((ECONOMY.fenceShare ?? 0) * 100)}% of the price` : `the port pays from its purse, at most ${Math.round((ECONOMY.prizePayShare ?? 0) * 100)}% of it` });
+  if (colonial.length) trade.push({ label: 'For Europe', value: colonial.join(', ') });
+  trade.push({ label: 'Prizes', value: port.haven ? `fences pay ${Math.round((ECONOMY.fenceShare ?? 0) * 100)}%` : 'bought for gold, if the port is rich' });
   tabs.push({ id: 'trade', label: 'Trade', rows: trade });
 
-  // ---- finance (only where it may be seen)
-  if (financeShown(world, input.finance) && money) tabs.push({ id: 'finance', label: 'Finance', rows: financeRows(world, port, money) });
+  // ---- dev: everything, in sections (the developer's and tester's tab)
+  if (input.dev) {
+    const c = count;
+    const dev: CardRow[] = [{ label: 'TRAFFIC', value: '', head: true }];
+    dev.push({ label: 'Berths', value: `${now.docked} of ${port.berths} taken` });
+    dev.push({ label: 'In the safe water', value: `${now.traders} traders (${now.loaded} loaded), ${now.warships} fighting ships` });
+    if (c) {
+      dev.push({ label: 'Traders called', value: `${c.traders} (${c.loaded} loaded)` });
+      dev.push({ label: 'Fighting ships called', value: String(c.warships) });
+      dev.push({ label: 'Renegades', value: `${c.offenders} (${c.offendersSunk} sunk)`, tone: c.offenders > 0 ? 'warn' : undefined });
+    }
+    dev.push({ label: 'DEFENCE', value: '', head: true });
+    if (port.haven) dev.push({ label: 'Shore guns', value: 'none: nobody is attacked in a haven' });
+    else {
+      dev.push({ label: 'Shore guns', value: String(guns) });
+      dev.push({ label: 'Reach of the law', value: `${Math.round(lawRange())} m from the anchorage` });
+      dev.push({ label: 'Reload', value: poor ? 'slow (poor port)' : 'normal', tone: poor ? 'bad' : undefined });
+    }
+    if (town) dev.push({ label: 'Town', value: `${town.houses} buildings${town.fort ? ', a fort' : ''}${town.tower ? ', a watch tower' : ''}` });
+    dev.push({ label: 'SERVICES', value: '', head: true });
+    if (viewer) dev.push({ label: 'Entry fee', value: `free for ${ECONOMY.freeSeconds / 60} min after paying` });
+    dev.push({ label: 'By flag', value: `own x${factor('own')}, friend x${factor('friend')}, neutral x${factor('neutral')}, enemy x${factor('enemy')}` });
+    if (relation) dev.push({ label: 'Your price factor', value: `x${f} (${RELATION_WORDS[relation]})` });
+    if (poor !== undefined) dev.push({ label: 'Purse', value: poor ? 'Poor' : 'Sound', tone: poor ? 'bad' : 'good' });
+    dev.push({ label: 'TRADE', value: '', head: true });
+    if (colonial.length) dev.push({ label: 'For Europe', value: `the Crown takes ${Math.round((ECONOMY.crownDutyShare ?? 0) * 100)}%` });
+    dev.push({ label: 'Prizes', value: port.haven ? 'fences' : `at most ${Math.round((ECONOMY.prizePayShare ?? 0) * 100)}% of the purse` });
+    if (financeShown(world, input.finance) && money) {
+      dev.push({ label: 'FINANCE', value: '', head: true });
+      dev.push(...financeRows(world, port, money));
+    }
+    tabs.push({ id: 'dev', label: 'Dev', rows: dev });
+  }
 
   return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs };
 }
@@ -231,6 +242,26 @@ export function portNear(ports: readonly Port[], x: number, y: number, reachM: n
   ports.forEach((p, i) => {
     const d = Math.hypot(p.x - x, p.y - y);
     if (d <= bestD) {
+      best = i;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
+/**
+ * UI-7 (your test 17 Dec): the port that lies inside the part of the sea on the screen (the key U works only there).
+ * `half` is half the screen in metres; the nearest port to the centre wins. -1: none in sight.
+ */
+export function portInView(ports: readonly Port[], centre: { x: number; y: number }, half: { w: number; h: number }): number {
+  let best = -1;
+  let bestD = Infinity;
+  ports.forEach((p, i) => {
+    const dx = Math.abs(p.x - centre.x);
+    const dy = Math.abs(p.y - centre.y);
+    if (dx > half.w || dy > half.h) return;
+    const d = Math.hypot(dx, dy);
+    if (d < bestD) {
       best = i;
       bestD = d;
     }

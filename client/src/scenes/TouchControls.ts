@@ -27,6 +27,7 @@ const CANNON: Partial<Record<ButtonName, string>> = { firePort: 'icon-cannon-lef
  */
 /** Alpha of the words and icons on the touch buttons. */
 const LABEL_ALPHA = 0.55;
+const SPYGLASS_ALPHA = 0.9; // UI-7 (your wish 17 Dec): the binoculars are easier to see than the other icons
 /** The small buttons in the top panel. */
 const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'ship', 'call'];
 
@@ -77,6 +78,7 @@ export class TouchControls {
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', undefined, onZoom, true);
     this.spyglass.noFrame = true;
     this.spyglass.box.setStrokeStyle().setFillStyle(0xffffff, 0);
+    this.spyglass.label.setAlpha(SPYGLASS_ALPHA);
     // M4e-5c: the tuning gear is a button of the top panel.
     this.add(scene, 'gear', 'icon-gear', undefined, onGear, true);
     // M3 step 7c: pause (the ESC key on a computer); also in the arena.
@@ -232,7 +234,7 @@ export class TouchControls {
   setSpyglass(on: boolean): void {
     // M4e-5c: no frame: the binoculars turn yellow while you look through them.
     const label = this.spyglass?.label;
-    if (label instanceof Phaser.GameObjects.Image) label.setTint(on ? 0xffe066 : 0xffffff).setAlpha(on ? 0.95 : LABEL_ALPHA);
+    if (label instanceof Phaser.GameObjects.Image) label.setTint(on ? 0xffe066 : 0xffffff).setAlpha(on ? 0.98 : SPYGLASS_ALPHA);
   }
 
   private addFire(

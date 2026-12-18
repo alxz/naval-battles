@@ -20,6 +20,7 @@ const INK = 0x5a4326;
 const LAND = 0xb99a5b;
 const REEF = 0x9a8a68;
 const GRID_METRES = 1000;
+const PORT_GRAB_PX = 22; // UI-7: a tap this near a town on the chart opens its card (arena)
 const POINT_GRAB_PX = 12; // a tap this near a route point picks it up (D73)
 const NAME_MIN_METRES = 300; // only islands at least this wide get their name written
 const LONG_PRESS_MS = 450; // touch: holding a finger this long on the chart turns route mode on
@@ -88,6 +89,7 @@ export class Chart {
     onRoutePoint: (sea: { x: number; y: number }) => void = () => {},
     onRouteClear: () => void = () => {},
     onRouteMove: (index: number, sea: { x: number; y: number }) => void = () => {},
+    onPort: ((index: number) => void) | null = null,
   ) {
     this.scene = scene;
     this.onRoutePoint = onRoutePoint;
@@ -126,7 +128,13 @@ export class Chart {
       // M4-7 (your wish 3 Dec): on a computer a click sets or moves a route point even when the chart was opened with M.
       if (!this.routeMode && !touch && this.routeAllowed && this.fit) this.routeMode = true;
       if (this.routeMode && this.fit) this.routeTap(press.x, press.y); // D73
-      else if (!touch || !this.routeAllowed) onClose();
+      else if (!this.routeAllowed && onPort && this.fit) {
+        // UI-7 (your wish 17 Dec): in the arena a tap on a town of the chart opens its card; elsewhere the chart closes.
+        const fit = this.fit;
+        const hit = PORTS.findIndex((p) => Math.hypot(toChart(fit, WORLD, p).x - press.x, toChart(fit, WORLD, p).y - press.y) <= PORT_GRAB_PX);
+        if (hit >= 0) onPort(hit);
+        else onClose();
+      } else if (!touch || !this.routeAllowed) onClose();
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.open) return;

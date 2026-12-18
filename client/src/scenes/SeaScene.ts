@@ -68,7 +68,7 @@ import { VILLAGE_SITES } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
 const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
-import { handOffUnlock, soloAddress } from '../view/devUnlock';
+import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
 import { LanTools } from './LanTools';
 import { isSideChoice, nextChoice, SIDE_CHOICES } from '../net/sideChoice';
@@ -134,7 +134,7 @@ import { Wake } from './Wake';
 import { screenToWorld, turnAngle, worldToScreen, halfDiagonal } from '../view/worldTurn';
 import { setWorldTurns, worldTurns } from '../view/turnMode';
 import { PortCard } from './PortCard';
-import { portCardView, portNear, portPoor } from '../view/portCard';
+import { portCardView, portInView, portNear, portPoor } from '../view/portCard';
 import type { CardView } from '../view/portCard';
 import mapPicture from '../data/mapPicture.json';
 import { otherSize, setUiSize, uiSize } from '../view/uiSize';
@@ -602,6 +602,7 @@ export class SeaScene extends Phaser.Scene {
       (sea) => this.sim.queueCommand({ type: 'setRoute', shipId: this.myId, points: withPoint(routeOf(this.sim.world, this.myId)?.points ?? [], sea), known: [...this.chartState.known] }), // M4g: the helmsman gets your chart
       () => this.sim.queueCommand({ type: 'clearRoute', shipId: this.myId }),
       (index, sea) => this.sim.queueCommand({ type: 'setRoute', shipId: this.myId, points: movePoint(routeOf(this.sim.world, this.myId)?.points ?? [], index, sea), known: [...this.chartState.known] }),
+      (index) => this.openPortCard(index), // UI-7: the arena's chart: a tap on a town opens its card
     );
     this.helmNotes = new HelmNotes(this);
     this.minimap = new Minimap(this, isTouch, (sea) => {
@@ -2436,12 +2437,15 @@ export class SeaScene extends Phaser.Scene {
     this.portCard.open(index);
   }
 
-  /** UI-6: the key U: the card of the port nearest to the ship (the arena's watcher: to the middle of the view); again: close. */
+  /** UI-7: the key U: the card of a port that is on the screen (no port in sight: a short note); again: close. Same rule in Solo, LAN and the arena. */
   private toggleNearestPortCard(): void {
     if (this.portCard.isOpen()) return void this.portCard.close();
-    const me = this.arena ? undefined : this.ship(this.myId);
-    const at = me && !me.sunk ? { x: me.x, y: me.y } : (this.cameraCentre ?? { x: 0, y: 0 });
-    this.openPortCard(portNear(PORTS, at.x, at.y, Infinity));
+    const at = this.cameraCentre ?? { x: 0, y: 0 };
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const half = this.turn !== 0 ? Math.min(this.scale.width, this.scale.height) / 2 / s : undefined; // a turned view: the circle that fits
+    const index = portInView(PORTS, at, { w: half ?? this.scale.width / 2 / s, h: half ?? this.scale.height / 2 / s });
+    if (index < 0) return this.portCard.hint('NO PORT IN SIGHT');
+    this.openPortCard(index);
   }
 
   /** UI-6: may this screen show the money of a port? The arena's watcher, the debug switch, or a host that left the money in. */
@@ -2454,7 +2458,7 @@ export class SeaScene extends Phaser.Scene {
     if (!port) return null;
     const me = this.arena ? undefined : this.ship(this.myId);
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
-    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed() });
+    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked() });
   }
 
   /** UI-6: every frame: the card's numbers, the (i) button in a port's water, a tap on a port's ring. */
