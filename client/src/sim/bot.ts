@@ -20,6 +20,7 @@ import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
 import { SEA_EVENTS, findToSeek } from './happenings';
 import { botLanternCommand } from './lanterns';
+import { WEATHER, inSquall, spoutNear } from './weather';
 import { boatToRescue } from './lifeboat';
 import { crewOf, crewShare, gunsManned, sailShare } from './condition';
 import { havenAccess, isPirate } from './nation';
@@ -2028,7 +2029,8 @@ function boardApproach(world: World, bot: BotState, ship: ShipState, params: Shi
 
 /** All bots think; returns every command in the order of the bots list. */
 export function thinkBots(world: World, islands: readonly Island[], p: BotParams = BOTS): Command[] {
-  const out = world.bots.flatMap((bot) => thinkBot(world, bot, islands, p));
+  let out = world.bots.flatMap((bot) => thinkBot(world, bot, islands, p));
+  if (world.weather) out = weatherSeamanship(world, out); // LS-3: shorten sail in a squall, keep clear of a waterspout
   // LS-2: lanterns lit or dark at night, once a second (sim/lanterns.ts)
   if (world.daylight && world.tick % 30 === 0) {
     for (const bot of world.bots) {
@@ -2036,6 +2038,51 @@ export function thinkBots(world: World, islands: readonly Island[], p: BotParams
       const c = ship ? botLanternCommand(world, bot, ship) : null;
       if (c) out.push(c);
     }
+  }
+  return out;
+}
+
+/**
+ * LS-3 (D110): good seamen in bad weather. A bot in a squall sets at most botSquallSails (a gust splits canvas over 75%);
+ * a bot that sees a waterspout ahead within spoutAvoidM puts the helm hard over away from it. Works on the bots' own commands.
+ */
+export function weatherSeamanship(world: World, commands: Command[], p = WEATHER): Command[] {
+  const out: Command[] = [];
+  const steered = new Set<number>();
+  for (const c of commands) {
+    if (c.type === 'setSails') {
+      const ship = world.ships.find((s) => s.id === c.shipId);
+      if (ship && inSquall(world, ship, p) && c.value > p.botSquallSails) {
+        out.push({ ...c, value: p.botSquallSails });
+        continue;
+      }
+    }
+    if (c.type === 'setRudder') {
+      const ship = world.ships.find((s) => s.id === c.shipId);
+      const spout = ship ? spoutNear(world, ship, p.spoutAvoidM * 1.5) : null;
+      if (ship && spout) {
+        const off = Math.atan2(spout.y - ship.y, spout.x - ship.x) - ship.headingRad;
+        const rel = Math.atan2(Math.sin(off), Math.cos(off));
+        if (Math.abs(rel) < Math.PI / 2) {
+          out.push({ ...c, value: rel > 0 ? -1 : 1 }); // the spout on the starboard bow: hard to port, and the other way
+          steered.add(ship.id);
+          continue;
+        }
+      }
+    }
+    out.push(c);
+  }
+  // a bot that gave no order this step still shortens sail in a squall and turns away from a spout ahead
+  for (const bot of world.bots) {
+    const ship = world.ships.find((s) => s.id === bot.shipId);
+    if (!ship || ship.sunk) continue;
+    if (ship.sailLevel > p.botSquallSails && inSquall(world, ship, p) && !commands.some((c) => c.type === 'setSails' && c.shipId === bot.shipId)) out.push({ type: 'setSails', shipId: ship.id, value: p.botSquallSails });
+    if (steered.has(bot.shipId) || commands.some((c) => c.type === 'setRudder' && c.shipId === bot.shipId)) continue;
+    const spout = spoutNear(world, ship, p.spoutAvoidM * 1.5);
+    if (!spout) continue;
+    const off = Math.atan2(spout.y - ship.y, spout.x - ship.x) - ship.headingRad;
+    const rel = Math.atan2(Math.sin(off), Math.cos(off));
+    if (Math.abs(rel) < Math.PI / 2) out.push({ type: 'setRudder', shipId: ship.id, value: rel > 0 ? -1 : 1 });
   }
   return out;
 }

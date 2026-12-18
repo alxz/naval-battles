@@ -137,6 +137,12 @@ export type SimEvent =
   | { type: 'auction'; shipId: number; byShipId: number; x: number; y: number; port: number } // M4-12 (D100): a prize reaches a port and the bidding starts
   | { type: 'lifeboat'; shipId: number; x: number; y: number; men: number } // M4-5 (D84): a sunk ship's survivors row away
   | { type: 'rescued'; shipId: number; byShipId: number; men: number } // M4-5: a ship took them aboard
+  | { type: 'weatherBorn'; cellId: number; kind: WeatherKind; x: number; y: number; radiusM: number } // LS-3
+  | { type: 'weatherGone'; cellId: number; kind: WeatherKind } // LS-3
+  | { type: 'sailsSplit'; shipId: number; sails: number } // LS-3: a gust split the canvas of a ship under too much sail
+  | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
+  | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
+  | { type: 'spoutGone'; spoutId: number } // LS-3
   | { type: 'daylight'; phase: 'morning' | 'day' | 'evening' | 'night' } // LS-2: night falls, dawn breaks
   | { type: 'lanterns'; shipId: number; on: boolean } // LS-2: a captain lit or put out his lanterns
   | { type: 'happeningBorn'; id: number; kind: HappeningKind; x: number; y: number } // LS-1: something to find appeared at sea
@@ -534,6 +540,8 @@ export interface World {
   happenings?: Happening[];
   /** LS-2 (D110): night and day; no field = always day (sim/daylight.ts). */
   daylight?: { startS: number };
+  /** LS-3 (D110): rain, squalls, snow, waterspouts (sim/weather.ts); no field = always fair. */
+  weather?: WeatherState;
   happeningSeq?: number;
   /** LS-1: the happenings' own seeded random numbers (adding them changes no other dice). */
   happeningRng?: { rngState: number };
@@ -1545,4 +1553,43 @@ export interface SeaEventParams {
   botSlowM: number;
   vetGain: number;
   kinds: Record<HappeningKind, HappeningKindParams>;
+}
+
+/** LS-3 (D110): the kinds of weather cells. */
+export type WeatherKind = 'rain' | 'squall' | 'snow';
+
+/** LS-3: a cell of weather drifting down the wind. */
+export interface WeatherCell {
+  id: number;
+  kind: WeatherKind;
+  x: number;
+  y: number;
+  radiusM: number;
+  /** 0..1: how hard (a squall's gusts, the rain's density). */
+  strength: number;
+  bornTick: number;
+  untilTick: number;
+  /** Drift speed x the wind's drift. */
+  speed: number;
+}
+
+/** LS-3: a waterspout: a column that wanders and mauls a ship it touches (once per ship). */
+export interface Waterspout {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radiusM: number;
+  untilTick: number;
+  touched: number[];
+}
+
+export interface WeatherState {
+  cells: WeatherCell[];
+  spouts: Waterspout[];
+  seq: number;
+  rngState: number;
+  /** The Christmas season: cells in the north fall as snow. */
+  snow?: boolean;
 }

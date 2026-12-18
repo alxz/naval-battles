@@ -1,6 +1,7 @@
 import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
 import { ammoGuns, ammoParams, loadableAmmo, spendAmmo } from './ammo';
 import { checkSurrender } from './surrender';
+import { reloadWeatherFactor } from './weather';
 import { crewExposure, crewOf, damageSails, gunsManned, killCrew, reloadFactor } from './condition';
 import { degToRad } from './angles';
 import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
@@ -153,7 +154,7 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
     world.pendingShots.push(shot);
   }
   // A short crew loads slower (plan 4.4).
-  const reload = params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship); // M3 step 7c: skilled gunners load faster
+  const reload = params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
   if (side === 'port') ship.reloadPort = reload;
   else if (side === 'starboard') ship.reloadStarboard = reload;
   else if (side === 'stern') ship.reloadStern = reload;

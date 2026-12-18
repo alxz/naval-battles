@@ -31,6 +31,7 @@ export interface TuningValues {
   worldTurns: boolean; // M4f-1: the world turns around your ship (its bow to the north-east); off = the ship turns (the old look)
   fog: boolean; // drifting fog banks
   daylight: boolean; // LS-2: night and day (a new sea)
+  weather: boolean; // LS-3: rain, squalls, waterspouts, snow (a new sea)
   shipBars: boolean; // a small hull bar over every ship
   shipSpeeds: boolean; // M4-6: the speed of every ship in view beside its name (Y on a computer; off by default)
   christmas: boolean; // 3l: the Christmas skin (snow, baubles, garland, wreaths); it only shows from 1 Dec to 7 Jan
@@ -164,6 +165,7 @@ export class TuningPanel {
     view.add(v, 'worldTurns').name('world turns (not the ship)').onChange((on: boolean) => callbacks.onWorldTurns(on));
     view.add(v, 'fog').name('fog');
     view.add(v, 'daylight').name('night and day (next sea)'); // LS-2
+    view.add(v, 'weather').name('weather (next sea)'); // LS-3
     view.add(v, 'shipBars').name('ship bars');
     view.add(v, 'shipSpeeds').name('ship speeds (Y)');
     view.add(v, 'christmas').name('Christmas look (1 Dec - 7 Jan)');

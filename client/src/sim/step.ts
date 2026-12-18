@@ -13,6 +13,7 @@ import { noteFights } from './convoyReward';
 import { stepLifeboats } from './lifeboat';
 import { stepHappenings } from './happenings';
 import { phaseChange } from './daylight';
+import { stepWeather, windAt } from './weather';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
@@ -184,7 +185,7 @@ export function stepWorld(
     if (!params || ship.sunk) continue; // a wreck does not sail
     const before = { x: ship.x, y: ship.y, headingRad: ship.headingRad };
     const tow = inHarbour(ship.x, ship.y, portsCached(islands)) ? DAMAGE.port.towMps : 0;
-    stepShip(ship, params, world.wind, dt, tuning, tow);
+    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow); // LS-3: a squall's gusts
     pushShip(ship, dt); // M3b: the current of the storm band at the edge of the open area (sim/storm.ts)
     if (touchesLand(ship, params, islands)) {
       ship.x = before.x;
@@ -231,6 +232,7 @@ export function stepWorld(
   }
   stepLifeboats(world, dt); // M4-5 (D84): survivors of the ships that sank in this step row away; ships take them aboard
   if (tuning.seaEvents !== false) stepHappenings(world, islands); // LS-1 (D110): flotsam, bottles, castaways
+  stepWeather(world, dt); // LS-3 (D110): rain, squalls, snow, waterspouts
   const phase = phaseChange(world); // LS-2: night falls, dawn breaks (for the log and the screen)
   if (phase) world.events.push({ type: 'daylight', phase });
   world.tick += 1;

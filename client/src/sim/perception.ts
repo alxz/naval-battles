@@ -7,6 +7,7 @@ import sightJson from '../data/sight.json';
 import { ISLANDS, SHIP_CLASSES } from './data';
 import { terrainFor, ballBlocked } from './terrain';
 import { DAYLIGHT, lanternLevel, lanternsLit, lightNow, revealFactor, visibilityAt } from './daylight';
+import { weatherVisibility } from './weather';
 import { fogBetween, fogVisibility } from './fog';
 import type { Contact, Island, ShipParams, ShipSight, ShipState, SightLevel, World } from './types';
 
@@ -119,7 +120,8 @@ export function stepPerception(world: World, islands: readonly Island[] = ISLAND
       // M4b step 5a: fog on the line between the two (or around either) shrinks every range.
       const fog = fogVisibility(fogBetween(world.fog, world.wind, watcher.x, watcher.y, target.x, target.y));
       // LS-2: the night shrinks every range, except where the target lies in a lit place (a port, a lighthouse's reach)
-      const vis = visibility * fog * (light < 1 ? visibilityAt(light, target.x, target.y) : 1);
+      const wx = world.weather ? Math.min(weatherVisibility(world, watcher.x, watcher.y), weatherVisibility(world, target.x, target.y)) : 1; // LS-3: rain, squall, snow
+      const vis = visibility * fog * wx * (light < 1 ? visibilityAt(light, target.x, target.y) : 1);
       // The watcher's own height counts too (a lookout high up sees over a longer horizon), within mastScaleMax (D69).
       const mastK = mastScale(tParams.mastHeight, p) * Math.max(1, mastScale(wParams.mastHeight, p));
       let level: 0 | SightLevel = levelForMasts(distance, mastK, vis, p);

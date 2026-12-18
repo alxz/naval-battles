@@ -123,9 +123,12 @@ import { LifeboatView } from './LifeboatView';
 import { startDaylight } from '../sim/daylight';
 import { FindsView } from './FindsView';
 import { NightView } from './NightView';
+import { WeatherView } from './WeatherView';
+import { enterMessage, weatherMessage } from '../view/weather';
 import { phaseMessage } from '../view/night';
 import { DAYLIGHT, lanternsLit, lightNow } from '../sim/daylight';
-import { findMessage, knownFinds } from '../view/finds';
+import { cellAt, spoutNear, startWeather, windAt } from '../sim/weather';
+import { findMessage, knownFinds, relativeWords } from '../view/finds';
 import { BoardingScreen } from './BoardingScreen';
 import { shownNation } from '../sim/nation';
 import { boardingOf } from '../sim/boarding';
@@ -246,6 +249,9 @@ export class SeaScene extends Phaser.Scene {
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private finds!: FindsView; // LS-1: finds at sea
   private night!: NightView; // LS-2: the night on the screen
+  private weatherView!: WeatherView; // LS-3
+  private lastWeather: string | null = null; // LS-3: the cell your ship was in last frame
+  private spoutsTold = new Set<number>(); // LS-3: waterspouts you were warned of
   private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
   private elevationDeg = 5; // what the keys ask for; sent as a command when it changes
   private rings!: RangeRings;
@@ -463,6 +469,7 @@ export class SeaScene extends Phaser.Scene {
     this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
     this.finds = new FindsView(this); // LS-1 (D110)
     this.night = new NightView(this, () => this.toggleLanterns()); // LS-2
+    this.weatherView = new WeatherView(this); // LS-3
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -723,6 +730,7 @@ export class SeaScene extends Phaser.Scene {
         worldTurns: worldTurns(),
         fog: true,
         daylight: true, // LS-2: night and day (from the next battle or arena)
+        weather: true, // LS-3: rain, squalls, waterspouts, snow in season (next sea)
         shipBars: true,
         shipSpeeds: false,
         christmas: true,
@@ -1014,6 +1022,11 @@ export class SeaScene extends Phaser.Scene {
           this.boardToast = { toast: nm, until: this.time.now + 6000 };
         }
       }
+      const wm = weatherMessage(e, this.myId); // LS-3: a split sail, a waterspout
+      if (wm) {
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...wm });
+        this.boardToast = { toast: wm, until: this.time.now + 7000 };
+      }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
@@ -1091,6 +1104,8 @@ export class SeaScene extends Phaser.Scene {
       // LS-2: the night: the veil, the lanterns of the ships you see, the town windows, the lighthouses, the sun / moon icon
       const mb = this.minimap.bounds();
       const centre = this.cameraCentre ?? { x: 0, y: 0 };
+      this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
+      this.noteWeather();
       this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 26, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
     this.boardScreen.update(this.sim.world, seconds);
@@ -1182,7 +1197,7 @@ export class SeaScene extends Phaser.Scene {
     this.panel.info.pixelScale = `x${layout.pixelScale} (${layout.width} x ${layout.height})`;
     this.panel.info.view = `${Math.round(halfW * 2)} x ${Math.round(halfH * 2)}`;
     this.panel.info.zoomNow = `x${this.zoomGoal}${this.spyglassLeft > 0 ? ' (spyglass)' : this.zoomGoal !== v.zoom ? ' (auto)' : ''}`;
-    const wind = this.sim.world.wind;
+    const wind = this.sim.world.weather ? { ...this.sim.world.wind, ...windAt(this.sim.world, myShip.x, myShip.y) } : this.sim.world.wind; // LS-3: the wind your ship feels (a squall's gusts)
     const params = SHIP_CLASSES[myShip.shipClass];
     const sailing = params ? sailingInfo(myShip, params, wind) : { twaDeg: 0, share: 0, noGoDeg: 0 };
     const target = this.nearestEnemy(myShip, known) ?? this.leftTarget();
@@ -2262,6 +2277,7 @@ export class SeaScene extends Phaser.Scene {
     this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createWorld(seed, botMode ? enemiesFor(seed, v.enemyCount) : 1));
     if (v.daylight) startDaylight(this.sim.world, seed); // LS-2: night and day
+    if (v.weather) startWeather(this.sim.world, seed, v.christmas && isChristmasNow()); // LS-3: rain, squalls, snow in season
     this.navyNation = navyNationFor(seed);
     if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
     this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
@@ -2465,6 +2481,28 @@ export class SeaScene extends Phaser.Scene {
     setUiSize(next);
     this.screenFit.apply();
     if (this.paused) this.showPauseMenu();
+  }
+
+  /** LS-3: a message when your ship sails into rain, a squall or snow, and when a waterspout comes in sight. */
+  private noteWeather(): void {
+    const me = this.arena ? undefined : this.ship(this.myId);
+    const world = this.sim.world;
+    if (!me || me.sunk || !world.weather) return;
+    const at = cellAt(world, me.x, me.y);
+    const kind = at && at.depth > 0.3 ? at.cell.kind : null;
+    if (kind && kind !== this.lastWeather) {
+      const m = enterMessage(kind);
+      this.messageLog.add({ atSeconds: world.tick / 30, ...m });
+      this.boardToast = { toast: m, until: this.time.now + 7000 };
+    }
+    this.lastWeather = kind;
+    const spout = spoutNear(world, me, 1200);
+    if (spout && !this.spoutsTold.has(spout.id)) {
+      this.spoutsTold.add(spout.id);
+      const m = { title: 'LOOKOUT', line: `A WATERSPOUT, ${relativeWords(me, spout)}, ${Math.round(Math.hypot(spout.x - me.x, spout.y - me.y) / 10) * 10} M! KEEP CLEAR`, good: false };
+      this.messageLog.add({ atSeconds: world.tick / 30, ...m });
+      this.boardToast = { toast: m, until: this.time.now + 7000 };
+    }
   }
 
   /** LS-2: light or put out your lanterns (key K, a tap on the moon). */
@@ -2773,6 +2811,7 @@ export class SeaScene extends Phaser.Scene {
     this.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     this.sim = new Simulation(createArenaWorld(seed, v.arenaBots));
     if (v.daylight) startDaylight(this.sim.world, seed); // LS-2: night and day
+    if (v.weather) startWeather(this.sim.world, seed, v.christmas && isChristmasNow()); // LS-3: rain, squalls, snow in season
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
     this.sim.tuning.speedScale = speedScaleFor(v.speedScale, true, viewJson.soloSpeedScale);
     this.sim.tuning.windDrift = v.windDrift;
