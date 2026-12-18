@@ -114,7 +114,7 @@ export class Cannonballs {
           const side = (Math.random() - 0.5) * 16;
           const x = e.x + Math.cos(back) * along - Math.sin(back) * side;
           const y = e.y + Math.sin(back) * along + Math.cos(back) * side;
-          this.addFading(k % 3 === 0 ? 'crate' : 'barrel', x, y, s, FLOTSAM_SECONDS, 1, {
+          this.addFading(k % 4 === 0 ? 'crate' : k % 4 === 2 ? (k % 8 === 2 ? 'crate-red' : 'crate-blue') : 'barrel', x, y, s, FLOTSAM_SECONDS, 1, {
             vx: Math.cos(downwind) * 0.4 * wind.strength,
             vy: Math.sin(downwind) * 0.4 * wind.strength,
             delay: k * 0.15,
@@ -195,7 +195,7 @@ export class Cannonballs {
     more: { vx?: number; vy?: number; alpha?: number; delay?: number; rotation?: number } = {},
   ): void {
     const delay = more.delay ?? 0;
-    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : key === 'flash' || key === 'muzzle' ? 4 : key === 'barrel' || key === 'crate' ? 1 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
+    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : key === 'flash' || key === 'muzzle' ? 4 : key === 'barrel' || key.startsWith('crate') ? 1 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
     if (key === 'flash' || key === 'muzzle') image.setBlendMode(Phaser.BlendModes.ADD); // fire adds light to the sea
     this.fading.push({ image, x, y, vx: more.vx ?? 0, vy: more.vy ?? 0, age: -delay, life, grow, alpha: more.alpha ?? 1 });
   }
@@ -226,15 +226,25 @@ export class Cannonballs {
     g.fillRect(0, 0, 3, 2);
     g.generateTexture('ball-shadow', 3, 2);
     g.clear();
-    // M4-3: flotsam of jettisoned cargo: a barrel (3 x 4, hoops) and a crate (4 x 4).
-    g.fillStyle(0x5a3a1c, 1).fillRect(0, 0, 3, 4);
-    g.fillStyle(0x9a6a34, 1).fillRect(1, 0, 1, 4);
-    g.fillStyle(0x2a1a0c, 1).fillRect(0, 1, 3, 1);
-    g.generateTexture('barrel', 3, 4);
+    // LS-5c (your wish 18 Dec: bigger and more colourful): flotsam of jettisoned cargo. A barrel 5 x 7 with bright hoops, three crates 7 x 7
+    // (ochre, red, blue) with dark corners, planks and a pale cross, so they show on the green sea from a good way off.
+    g.fillStyle(0x2a1a0c, 1).fillRect(0, 1, 5, 6).fillRect(1, 0, 3, 1);
+    g.fillStyle(0xa8642c, 1).fillRect(1, 1, 3, 6);
+    g.fillStyle(0xe8c070, 1).fillRect(2, 1, 1, 6);
+    g.fillStyle(0xd8d0c0, 1).fillRect(0, 2, 5, 1).fillRect(0, 5, 5, 1);
+    g.generateTexture('barrel', 5, 7);
     g.clear();
-    g.fillStyle(0x3a2412, 1).fillRect(0, 0, 4, 4);
-    g.fillStyle(0xb07a3a, 1).fillRect(1, 1, 2, 2);
-    g.generateTexture('crate', 4, 4);
+    const crate = (key: string, body: number, edge: number): void => {
+      g.clear();
+      g.fillStyle(0x24160a, 1).fillRect(0, 0, 7, 7);
+      g.fillStyle(body, 1).fillRect(1, 1, 5, 5);
+      g.fillStyle(edge, 1).fillRect(1, 1, 5, 1).fillRect(1, 3, 5, 1).fillRect(3, 1, 1, 5);
+      g.fillStyle(0xf4ecd0, 1).fillRect(1, 1, 1, 1);
+      g.generateTexture(key, 7, 7);
+    };
+    crate('crate', 0xc8883c, 0x8a5a26);
+    crate('crate-red', 0xc03a2c, 0x7a1e16);
+    crate('crate-blue', 0x3a78c0, 0x1e4678);
     g.clear();
     // M4-7 (your note 3 Dec: "I did not see the boats"): a bigger lifeboat (16 x 8), pointed at both ends, with oars and men.
     g.fillStyle(0x2a180a, 1);

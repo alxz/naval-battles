@@ -28,7 +28,7 @@ import { openWaterSpot } from '../sim/spawn';
 import { STEP_SECONDS } from '../sim/step';
 import type { Command, ShipState, SimEvent, World } from '../sim/types';
 import { battleClasses, createWorld, enemiesFor } from '../sim/world';
-import { respawnSpot, seaHeading } from '../view/respawn';
+import { easternmostPort, respawnSpot, seaHeading } from '../view/respawn';
 import { commandProblem } from './protocol';
 import type { HostMessage } from './protocol';
 
@@ -378,7 +378,7 @@ export class HostCore {
     const fresh = createWorld(this.seed, 1).ships[0]!;
     const ship: ShipState = { ...fresh, id, nation: playerNationFor(this.side, this.navyNation), team: 0 };
     world.ships.push(ship);
-    this.place(ship, fresh);
+    this.place(ship, easternmostPort(this.side, this.navyNation, PORTS) ?? fresh); // LS-5c: a new captain starts in the easternmost port of his side (the trade wind makes the way west easy)
     return id;
   }
 

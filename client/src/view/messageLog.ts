@@ -212,17 +212,21 @@ export interface MessagesWindowLayout {
   /** The cross that closes the window. */
   close: Rect;
   rows: number;
+  /** Height of a row (10 for the small letters, 20 for the large ones). */
+  rowH: number;
   chars: number;
 }
 
 /** The big window (M4d-2): nearly the whole screen, a title bar with a cross, the lines under it. */
-export function windowLayout(width: number, height: number): MessagesWindowLayout {
+export function windowLayout(width: number, height: number, px: 8 | 16 = 8): MessagesWindowLayout {
+  const rowH = px === 16 ? ROW_H * 2 : ROW_H; // LS-5c: large letters (the [a: A] switch) take double rows
+  const charW = px === 16 ? CHAR_W * 2 : CHAR_W;
   const m = 8;
   const panel: Rect = { x: m, y: m, w: width - 2 * m, h: height - 2 * m };
   const head = 26;
   const list: Rect = { x: panel.x + 14, y: panel.y + head + 6, w: panel.w - 28 - 12, h: panel.h - head - 24 }; // 12 px on the right for the scroll bar
-  const rows = Math.max(3, Math.floor(list.h / ROW_H));
+  const rows = Math.max(3, Math.floor(list.h / rowH));
   const size = Math.min(head, 20);
   const close: Rect = { x: panel.x + panel.w - size - 12, y: panel.y + 9, w: size, h: size };
-  return { panel, list, close, rows, chars: Math.max(20, Math.floor((list.w - 4) / CHAR_W)) };
+  return { panel, list, close, rows, rowH, chars: Math.max(px === 16 ? 14 : 20, Math.floor((list.w - 4) / charW)) };
 }

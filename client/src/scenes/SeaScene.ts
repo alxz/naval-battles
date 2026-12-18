@@ -29,7 +29,7 @@ import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
 import { captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
-import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
@@ -57,7 +57,7 @@ import { bearingDegToHeadingRad, headingRadToBearingDeg } from '../sim/angles';
 import { AMMO, DAMAGE, ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
 import { touchesLand } from '../sim/land';
 import { openWaterSpot } from '../sim/spawn';
-import { respawnSpot, seaHeading } from '../view/respawn';
+import { respawnSpot, soloStartSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
@@ -813,7 +813,30 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerdown', () => releaseFocus());
   }
 
-  update(_time: number, delta: number): void {
+  /**
+   * LS-5c (18 Dec: the watcher's page froze on the Brainbox arena, only the HTML LOG button still worked): Phaser stops its loop for good if a
+   * frame throws. Here a frame that throws is caught, written to the log once per kind (text + place) and the next frame goes on.
+   */
+  update(time: number, delta: number): void {
+    try {
+      this.updateFrame(time, delta);
+    } catch (e) {
+      this.frameErrors += 1;
+      const text = e instanceof Error ? `${e.message} @ ${(e.stack ?? '').split('\n').slice(1, 3).join(' | ').trim()}` : String(e);
+      const key = text.slice(0, 120);
+      if (!this.frameErrorKinds.has(key) && this.frameErrorKinds.size < 20) {
+        this.frameErrorKinds.add(key);
+        const at = this.sim ? this.sim.world.tick * STEP_SECONDS : 0;
+        this.battleLog.add(at, `FRAME ERROR: ${text.slice(0, 400)}`);
+        this.arenaLog.add(at, `FRAME ERROR: ${text.slice(0, 400)}`);
+      }
+    }
+  }
+
+  private frameErrors = 0;
+  private readonly frameErrorKinds = new Set<string>();
+
+  private updateFrame(_time: number, delta: number): void {
     const v = this.panel.values;
     const seconds = Math.min(delta / 1000, MAX_FRAME_SECONDS);
     // A touch screen held upright (M3 step 4c): ask to turn it, and hold the game until then.
@@ -1093,6 +1116,19 @@ export class SeaScene extends Phaser.Scene {
       if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
     }
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, this.sim.world.tick / 30)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive N minutes"
+    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'carry') {
+      // LS-5c: valuables / spy / VIP: aboard in the first port, landed in the second.
+      const clockS = this.sim.world.tick / 30;
+      this.goal.clockS = clockS;
+      const g = this.goal.goal;
+      const r = noteCarry(this.goal, this.ship(this.myId), clockS, PORTS);
+      if (r === 'loaded') {
+        const word = g.what === 'valuables' ? 'THE VALUABLES ARE ABOARD' : g.what === 'spy' ? 'THE SPY IS ABOARD' : 'THE VIP IS ABOARD';
+        this.messageLog.add({ atSeconds: clockS, title: 'GOAL', line: `${word}: SAIL TO ${g.toName.toUpperCase()}${g.limitMin ? ` WITHIN ${g.limitMin} MIN` : ''}`, good: true });
+        this.battleLog.add(clockS, goalLine(this.goal, (id) => who(this.sim.world, id)));
+        this.goalFlashUntil = clockS + 8;
+      } else if (r === 'done' || r === 'failed') this.goalFlashUntil = clockS + 8;
+    }
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(this.myId), PORTS)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // "reach a port"
     if (this.goal && this.goal.status !== 'open' && !this.goalLogged) {
       this.goalLogged = true;
@@ -1835,6 +1871,14 @@ export class SeaScene extends Phaser.Scene {
     this.ended = false;
     this.setPaused(false);
     this.startBattleLog(c.seed);
+    // LS-5c: an error anywhere in the page (not only in our frame) goes into the log, once per kind.
+    const seenErrors = new Set<string>();
+    window.addEventListener('error', (ev) => {
+      const t = `${ev.message} @ ${String(ev.filename).split('/').pop()}:${ev.lineno}`;
+      if (seenErrors.has(t) || seenErrors.size >= 20) return;
+      seenErrors.add(t);
+      this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `PAGE ERROR: ${t.slice(0, 300)}`);
+    });
     this.battleLog.add(0, `LAN: ${c.name} watches the host's arena (seed ${c.seed}, ${this.sim.world.ships.length} ships)`);
     this.arenaLog = new ArenaLog();
     this.arenaStartedAt = new Date().toLocaleString();
@@ -2195,6 +2239,21 @@ export class SeaScene extends Phaser.Scene {
           }
           break;
         }
+        // LS-5c: the legend sounds (your choice 18 Dec: Bell 2, Roar 2, Whirl 3).
+        case 'whirlpoolBorn':
+          this.sounds.play('whirlpool', e.x, e.y, ear, halfWidthM, 0.9, 0);
+          break;
+        case 'ghostBorn':
+          this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.9, 0);
+          break;
+        case 'krakenBorn':
+          this.sounds.play('kraken-roar', e.x, e.y, ear, halfWidthM, 1, 0);
+          break;
+        case 'krakenGrab': {
+          const t = this.sim.world.ships.find((sh) => sh.id === e.shipId);
+          if (t) this.sounds.play('kraken-roar', t.x, t.y, ear, halfWidthM, 1, -150);
+          break;
+        }
         case 'ransom':
         case 'yielded': {
           const bellId = e.type === 'ransom' ? e.targetId : e.shipId;
@@ -2322,7 +2381,7 @@ export class SeaScene extends Phaser.Scene {
     this.navyNation = navyNationFor(seed);
     if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): flags and teams by side
     this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
-    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side, PORTS, this.sim.world.villages?.length ?? 0) : null; // D77, D99
+    this.goal = botMode ? chooseGoal(seed, this.sim.world.ships, this.myId, this.side, PORTS, this.sim.world.villages?.length ?? 0, true) : null; // D77, D99 (LS-5c: carry jobs allowed in Solo)
     this.goalLogged = false;
     if (this.goal?.goal.kind === 'findTreasure') this.sim.queueCommand({ type: 'grantMap', shipId: this.myId }); // LS-4: the goal comes with a map
     if (v.fog) this.sim.world.fog = makeFog(seed); // M4b step 5a
@@ -2351,7 +2410,26 @@ export class SeaScene extends Phaser.Scene {
     if (me && sloop) {
       // Where the last duel ended, if that is open water (a ship that sank on the shore starts at the old place).
       let here: { x: number; y: number } = last ?? me;
-      if (last?.sunk && botMode) {
+      if (!last && botMode) {
+        // LS-5c: a new Solo game starts in the south-east (the friendly port nearest to the corner), a run before the trade wind.
+        const spot = soloStartSpot(this.side, this.navyNation, viewJson.soloStartM, PORTS);
+        const blocked = (x: number, y: number): boolean => touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
+        const free = blocked(spot.x, spot.y) ? openWaterSpot(world, ISLANDS, spot, 0, 400, sloop, []) : spot;
+        const at = free ?? spot;
+        this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: at.x, y: at.y, headingRad: seaHeading(at.x, at.y, blocked), shipClass: 'sloop' });
+        here = at;
+        // The goal was drawn before the ship was placed: a "reach this port" goal that names the port you now lie in is drawn again (same kind, another port).
+        const gg = this.goal?.goal;
+        if (gg?.kind === 'reachPort' && safePortIndex(at.x, at.y, PORTS) === gg.port) {
+          for (let k = 1; k <= 8 && this.goal; k++) {
+            const again = chooseGoal(seed + 6 * k, world.ships, this.myId, this.side, PORTS, world.villages?.length ?? 0, true, at);
+            if (again && !(again.goal.kind === 'reachPort' && again.goal.port === gg.port)) {
+              this.goal = again;
+              break;
+            }
+          }
+        }
+      } else if (last?.sunk && botMode) {
         // M4c-8 (your test 8 Dec): a lost ship means a new life under your side: the new ship appears in the centre of the nearest
         // port of your side (a renegade: in the open sea, out of any port's guns), not at the wreck, where the shore guns were.
         const spot = respawnSpot(this.side, this.navyNation, last, PORTS);

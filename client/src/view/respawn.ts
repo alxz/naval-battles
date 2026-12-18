@@ -67,3 +67,25 @@ export function seaHeading(x: number, y: number, blocked: (x: number, y: number)
   }
   return best;
 }
+
+/**
+ * LS-5c (your wish 18 Dec): a new Solo game starts in the south-east of the map. The trade wind blows from the north-east, so from there
+ * every voyage west is a run before the wind and the first minutes explore faster. `anchor` is the corner (data/view.json soloStartM):
+ * the start is the friendly port nearest to it (a renegade: open sea clear of the nearest port).
+ */
+export function soloStartSpot(side: PlayerSide, navyNation: string, anchor: { x: number; y: number }, ports: readonly RespawnPort[]): Respawn {
+  return respawnSpot(side, navyNation, anchor, ports);
+}
+
+/**
+ * LS-5c: where captains of a LAN game start: the port of their nation that lies farthest east (the wind reason as above). For the
+ * pirates the easternmost haven; with no port of the side, the plain respawn rule from the east edge.
+ */
+export function easternmostPort(side: PlayerSide, navyNation: string, ports: readonly RespawnPort[]): RespawnPort | null {
+  let best: RespawnPort | null = null;
+  for (const p of ports) {
+    if (!friendlyPort(side, navyNation, p)) continue;
+    if (!best || p.x > best.x) best = p;
+  }
+  return best;
+}

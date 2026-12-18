@@ -5,6 +5,8 @@ import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
 import { paint, textStyle } from './text';
 import { INK, drawScroll } from './scrollPaper';
+import { messageSize, setMessageSize } from '../view/messageSize';
+import { FONT_SMALL } from './text';
 
 const GOOD = INK.good;
 const BAD = INK.bad;
@@ -259,6 +261,9 @@ export class MessagesWindow {
   private readonly blocker: Phaser.GameObjects.Zone;
   private readonly listZone: Phaser.GameObjects.Zone;
   private readonly closeZone: Phaser.GameObjects.Zone;
+  private readonly sizeSwitch: Phaser.GameObjects.Text; // LS-5c: [a: A]
+  private readonly sizeZone: Phaser.GameObjects.Zone;
+  private px: 8 | 16 = 8;
   private shown = false;
   private offset = 0;
   private dragY: number | null = null;
@@ -277,6 +282,13 @@ export class MessagesWindow {
     this.title = scene.add.text(0, 0, 'MESSAGES', textStyle('main', '#ffe066')).setScrollFactor(0).setDepth(152);
     this.cross = scene.add.text(0, 0, 'X', textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(153);
     for (let i = 0; i < WINDOW_ROWS_MAX; i++) this.rows.push(scene.add.text(0, 0, '', textStyle('small')).setScrollFactor(0).setDepth(152).setVisible(false));
+    this.sizeSwitch = scene.add.text(0, 0, '', textStyle('main', INK.title)).setScrollFactor(0).setDepth(153).setVisible(false);
+    this.sizeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(154);
+    this.sizeZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+      e.stopPropagation();
+      setMessageSize(messageSize() === 'large' ? 'normal' : 'large');
+      this.offset = 0;
+    });
     this.listZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(151);
     this.listZone.on('pointerdown', (p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
@@ -289,9 +301,10 @@ export class MessagesWindow {
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.dragY === null || !this.shown || !p.isDown) return;
-      const steps = Math.trunc((p.y - this.dragY) / ROW_H);
+      const rowH = this.px === 16 ? ROW_H * 2 : ROW_H;
+      const steps = Math.trunc((p.y - this.dragY) / rowH);
       if (steps !== 0) {
-        this.dragY += steps * ROW_H;
+        this.dragY += steps * rowH;
         this.scroll(steps);
       }
     });
@@ -322,8 +335,8 @@ export class MessagesWindow {
   private hide(): void {
     this.shown = false;
     this.g.clear().setVisible(false);
-    for (const o of [this.title, this.cross, ...this.rows]) o.setVisible(false);
-    for (const z of [this.blocker, this.listZone, this.closeZone]) z.disableInteractive();
+    for (const o of [this.title, this.cross, this.sizeSwitch, ...this.rows]) o.setVisible(false);
+    for (const z of [this.blocker, this.listZone, this.closeZone, this.sizeZone]) z.disableInteractive();
   }
 
   private scroll(steps: number): void {
@@ -333,7 +346,13 @@ export class MessagesWindow {
   /** Draw (every frame while open: cheap, a few dozen texts that change only when scrolled). */
   update(log: MessageLog, width: number, height: number): void {
     if (!this.shown) return;
-    const l = windowLayout(width, height);
+    const px: 8 | 16 = messageSize() === 'large' ? 16 : 8;
+    const l = windowLayout(width, height, px);
+    if (px !== this.px) {
+      this.px = px;
+      for (const row of this.rows) row.setFontFamily(FONT_SMALL).setFontSize(px);
+    }
+    const rowH = l.rowH;
     if (width !== this.width || height !== this.height || this.lines.length === 0) {
       this.width = width;
       this.height = height;
@@ -351,22 +370,26 @@ export class MessagesWindow {
     const total = this.lines.length;
     const barX = l.list.x + l.list.w + 6;
     g.fillStyle(0x5a3818, 0.25);
-    g.fillRect(barX, l.list.y, 4, this.rowsShown * ROW_H);
+    g.fillRect(barX, l.list.y, 4, this.rowsShown * rowH);
     if (total > this.rowsShown) {
-      const th = Math.max(8, Math.round((this.rowsShown / total) * this.rowsShown * ROW_H));
-      const span = this.rowsShown * ROW_H - th;
+      const th = Math.max(8, Math.round((this.rowsShown / total) * this.rowsShown * rowH));
+      const span = this.rowsShown * rowH - th;
       const top = l.list.y + Math.round(span * (1 - this.offset / (total - this.rowsShown)));
       g.fillStyle(0x6a3a1a, 0.95);
       g.fillRect(barX, top, 4, th);
     }
     this.title.setPosition(l.panel.x + 12, l.panel.y + 12).setText(`MESSAGES ${log.items.length}`).setColor(INK.title).setVisible(true);
     this.cross.setPosition(l.close.x + l.close.w / 2, l.close.y + l.close.h / 2 + 1).setVisible(true);
+    const swX = l.close.x - 76;
+    paint(this.sizeSwitch, px === 16 ? 'a:[A]' : '[a]:A', INK.title).setPosition(swX, l.panel.y + 12).setVisible(true);
+    this.sizeZone.setPosition(swX - 4, l.panel.y + 6).setSize(64, 24);
+    if (!this.sizeZone.input?.enabled) this.sizeZone.setInteractive();
     const { from, to } = visibleSlice(total, this.rowsShown, this.offset);
     const shown = this.lines.slice(from, to);
     this.rows.forEach((row, i) => {
       const line = shown[i];
       if (!line || i >= this.rowsShown) return void row.setVisible(false);
-      paint(row.setVisible(true), line.text, line.first ? (line.good ? GOOD : BAD) : line.good ? GOOD_DIM : BAD_DIM).setPosition(l.list.x, l.list.y + i * ROW_H);
+      paint(row.setVisible(true), line.text, line.first ? (line.good ? GOOD : BAD) : line.good ? GOOD_DIM : BAD_DIM).setPosition(l.list.x, l.list.y + i * rowH);
     });
     this.blocker.setPosition(0, 0).setSize(width, height);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();

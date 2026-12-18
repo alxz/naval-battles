@@ -1,17 +1,16 @@
 import type Phaser from 'phaser';
 import type { RosterRow } from '../view/roster';
 import { rosterSummary } from '../view/roster';
-import { wrapWords } from '../view/boardingUi';
 import { paint, textStyle } from './text';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
 import { FADE_SECONDS } from '../view/messageLog';
 import type { CaravanMark } from '../sim/convoy';
-import { markCss, markTag } from '../view/caravanMark';
+import { markTag } from '../view/caravanMark';
+import { GoalsScroll } from './GoalsScroll';
 
 const MAX_ROWS = 16; // Squadrons 3: Solo has up to 50% more bots for the tests
 const LINE_H = 10;
-const COLOURS = { seen: '#ffffff', sunk: '#8a8a8a', unknown: '#c9d4dc' } as const;
 
 /**
  * M4b step 5d (D75): who is still in the battle. A computer: a list under the target card (the name; "?" when the
@@ -35,6 +34,7 @@ export class Roster {
   private readonly scene: Phaser.Scene;
   private readonly icon: Phaser.GameObjects.Image; // M4g-4: a computer: the closed GOALS block is a flag icon beside MESSAGES
   private box = { x: 0, y: 0, w: 0, h: 0 };
+  private readonly scroll: GoalsScroll; // LS-5c: the open block is a parchment scroll
 
   constructor(scene: Phaser.Scene, touch: boolean, dockW: number | null = null) {
     this.scene = scene;
@@ -49,6 +49,9 @@ export class Roster {
     this.goal = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
     this.goal.setShadow(1, 1, '#000000', 0, false, true);
     for (let i = 0; i < 3; i++) this.goalRows.push(scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false));
+    this.scroll = new GoalsScroll(scene, () => {
+      this.expanded = false;
+    });
     this.headZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
     this.headZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
@@ -58,6 +61,7 @@ export class Roster {
   }
 
   hide(): void {
+    this.scroll.hide();
     this.plate.clear();
     this.strike.clear();
     this.icon.setVisible(false);
@@ -79,7 +83,7 @@ export class Roster {
     if (this.expanded) {
       const p = this.scene.input.activePointer;
       const b = this.box;
-      if (!this.touch && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) this.expandedAt = this.scene.time.now; // the pointer on the block keeps it open
+      if (!this.touch && ((p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) || this.scroll.over(p.x, p.y))) this.expandedAt = this.scene.time.now; // the pointer on the block keeps it open
       else if (!this.touch && this.scene.time.now - this.expandedAt > FADE_SECONDS * 1000) this.expanded = false;
     }
     const pad = this.touch ? 2 : 4;
@@ -90,20 +94,15 @@ export class Roster {
     const isz = iconSize('flag');
     const k = icon.w >= isz.w * 2 + 4 && icon.h >= isz.h * 2 + 4 ? 2 : 1;
     const shown = this.expanded ? rows.slice(0, MAX_ROWS) : [];
-    const lines: { text: Phaser.GameObjects.Text; label: string; colour: string; indent: number }[] = [];
+    const lines: { text: Phaser.GameObjects.Text; label: string; colour: string; indent: number }[] = []; // LS-5c: the old plate is gone; the scroll shows it all
     if (this.expanded) {
-      if (goalText !== '') {
-        const chars = Math.floor((icon.dockW - 2 * pad - 2) / 5.5);
-        wrapWords(goalText, chars).slice(0, this.goalRows.length).forEach((part, i) => lines.push({ text: this.goalRows[i]!, label: part, colour: '#ffe066', indent: 0 }));
-      }
-      // (your gold is on the ship card, key I: M4c-3)
-      lines.push({ text: this.summary, label: rosterSummary(rows), colour: '#ffffff', indent: 0 });
-      shown.forEach((row, i) => {
-        const m = row.state === 'seen' ? mark(row.id) : null; // Squadrons 3: the caravan tag and colour of a ship in sight
-        const label = `${row.name}${m ? ` ${markTag(m)}` : ''}${row.state === 'unknown' ? ' ?' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`;
-        lines.push({ text: this.rows[i]!, label, colour: m ? markCss(m) : COLOURS[row.state], indent: 4 });
+      const foes = [rosterSummary(rows)];
+      shown.forEach((row) => {
+        const m = row.state === 'seen' ? mark(row.id) : null;
+        foes.push(`${row.name}${m ? ` ${markTag(m)}` : ''}${row.state === 'unknown' ? ' ?' : row.state === 'sunk' ? ' (SUNK)' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`);
       });
-    }
+      this.scroll.show(this.scene.scale.width, this.scene.scale.height, goalText, foes);
+    } else this.scroll.hide();
     for (const t of [this.summary, ...this.goalRows, ...this.rows]) t.setVisible(false);
     const detailsH = lines.length > 0 ? lines.length * LINE_H + 5 : 0;
     const px = side ? (icon.sideX ?? at.x + icon.w + 2) : at.x; // the details' left edge

@@ -23,8 +23,12 @@ export type Goal =
   | { kind: 'sinkBiggest'; targetId: number } // M4g-6: sink the heaviest enemy ship (picked at the start, by hull mass)
   | { kind: 'rescue'; count: number } // LS-1 (D110): pick up N groups of castaways (sim/happenings.ts)
   | { kind: 'findTreasure' } // LS-4 (D110): dig up a chest with the map you are handed (sim/treasure.ts)
+  | { kind: 'carry'; what: CarryWhat; fromPort: number; fromName: string; toPort: number; toName: string; limitMin?: number } // LS-5c: take a load / a person on board in one port and bring it to another
   | { kind: 'takeVillage'; count: number }; // MP-13: storm and take N villages (you storm: a village taken by a friend does not count)
+export type CarryWhat = 'valuables' | 'spy' | 'vip';
 export type GoalStatus = 'open' | 'done' | 'failed';
+/** LS-5c: the minutes a VIP gives you from his boarding to the quay at the other end. */
+export const VIP_LIMIT_MINUTES = 14;
 
 export interface GoalState {
   goal: Goal;
@@ -34,6 +38,8 @@ export interface GoalState {
   villages?: number; // MP-13: villages you took (goal "take villages")
   rescued?: number; // LS-1: groups of castaways you picked up (goal "rescue")
   dug?: number; // LS-4: chests you dug (goal "find the treasure")
+  loaded?: boolean; // LS-5c: the load / the person is on board (goal "carry")
+  loadedAtS?: number; // LS-5c: the battle clock when he came aboard (the VIP's time limit runs from here)
   status: GoalStatus;
 }
 
@@ -51,7 +57,7 @@ export const GOAL_SURVIVE_MINUTES = [6, 8, 10];
  * A kind that cannot be had (no pirate among the enemies, no port to go to) becomes "sink N ships" (N = min(3, enemies)).
  * Returns null when there are no enemy bots.
  */
-export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: number, side: PlayerSide = 'renegade', ports: readonly Port[] = PORTS, villages = 0): GoalState | null {
+export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: number, side: PlayerSide = 'renegade', ports: readonly Port[] = PORTS, villages = 0, allowCarry = false, at?: { x: number; y: number }): GoalState | null {
   const me = ships.find((s) => s.id === playerId);
   // Friends (same team) are no goal: the enemies are the bots of the other team (a renegade has only enemies).
   const bots = ships.filter((s) => s.id !== playerId && (side === 'renegade' || s.team !== me?.team));
@@ -73,9 +79,20 @@ export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: 
     return open({ kind: 'sinkBiggest', targetId: biggest.id });
   }
   if (kind === 2) return open({ kind: 'earnGold', amount: GOAL_GOLD[rest % GOAL_GOLD.length]! });
+  if (kind === 3 && me && allowCarry && rest % 4 !== 0) {
+    // LS-5c (your wish 18 Dec: carry valuables, meet spies, carry VIPs): a third of "reach a port" becomes a carry job between two ports of your side.
+    const mine = ports.map((p, i) => ({ p, i })).filter(({ p }) => (side === 'navy' ? !p.haven && p.owner === me.nation : !!p.haven));
+    if (mine.length >= 2) {
+      const what: CarryWhat = (['valuables', 'spy', 'vip'] as const)[(rest % 4) - 1]!;
+      const from = mine[Math.floor(rest / 4) % mine.length]!;
+      const others = mine.filter((m) => m.i !== from.i);
+      const to = others[Math.floor(rest / 16) % others.length]!;
+      return open({ kind: 'carry', what, fromPort: from.i, fromName: from.p.name, toPort: to.i, toName: to.p.name, ...(what === 'vip' ? { limitMin: VIP_LIMIT_MINUTES } : {}) });
+    }
+  }
   if (kind === 3 && me) {
     // The pirates' haven for a Pirate or a Renegade, a port of your own nation for the Navy; not one you already lie in.
-    const options = ports.map((p, i) => ({ p, i })).filter(({ p, i }) => (side === 'navy' ? !p.haven && p.owner === me.nation : !!p.haven) && safePortIndex(me.x, me.y, ports) !== i);
+    const options = ports.map((p, i) => ({ p, i })).filter(({ p, i }) => (side === 'navy' ? !p.haven && p.owner === me.nation : !!p.haven) && safePortIndex((at ?? me).x, (at ?? me).y, ports) !== i);
     if (options.length > 0) {
       const pick = options[rest % options.length]!;
       return open({ kind: 'reachPort', port: pick.i, name: pick.p.name });
@@ -112,6 +129,33 @@ export function noteArrived(state: GoalState, me: ShipState | undefined, ports: 
   if (safePortIndex(me.x, me.y, ports) !== g.port || isOffenderOf(me, g.port)) return null;
   state.status = 'done';
   return 'done';
+}
+
+/**
+ * LS-5c: the carry job, checked every step. In the safe water of the pick-up port (and no offender there) the load / the person comes
+ * aboard ('loaded'); in that of the destination port he is landed ('done'); a VIP who waits too long is lost ('failed').
+ */
+export function noteCarry(state: GoalState, me: ShipState | undefined, clockS: number, ports: readonly Port[] = PORTS): 'loaded' | GoalStatus | null {
+  const g = state.goal;
+  if (state.status !== 'open' || g.kind !== 'carry' || !me || me.sunk) return null;
+  const at = safePortIndex(me.x, me.y, ports);
+  if (!state.loaded) {
+    if (at === g.fromPort && !isOffenderOf(me, g.fromPort)) {
+      state.loaded = true;
+      state.loadedAtS = clockS;
+      return 'loaded';
+    }
+    return null;
+  }
+  if (g.limitMin !== undefined && clockS - (state.loadedAtS ?? clockS) > g.limitMin * 60) {
+    state.status = 'failed';
+    return 'failed';
+  }
+  if (at === g.toPort && !isOffenderOf(me, g.toPort)) {
+    state.status = 'done';
+    return 'done';
+  }
+  return null;
 }
 
 /** You took a ship as a prize (or as your new ship): done for "take a prize". */
@@ -186,7 +230,7 @@ export function noteTime(state: GoalState, clockS: number): GoalStatus | null {
 
 /** M4g-6: YOUR ship went down. Returns 'failed' once for "survive". */
 export function noteLost(state: GoalState): GoalStatus | null {
-  if (state.status !== 'open' || state.goal.kind !== 'survive') return null;
+  if (state.status !== 'open' || (state.goal.kind !== 'survive' && state.goal.kind !== 'carry')) return null; // LS-5c: the load goes down with the ship
   state.status = 'failed';
   return 'failed';
 }
@@ -207,6 +251,19 @@ export function goalLine(state: GoalState | null, nameOf: (id: number) => string
     const left = Math.max(0, Math.ceil(g.minutes * 60 - (state.clockS ?? 0)));
     const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     return state.status === 'done' ? `GOAL DONE: SURVIVED ${g.minutes} MIN` : state.status === 'failed' ? `GOAL LOST: SUNK BEFORE ${g.minutes} MIN` : `GOAL: SURVIVE ${g.minutes} MIN, ${mmss} LEFT`;
+  }
+  if (g.kind === 'carry') {
+    const noun = g.what === 'valuables' ? 'THE VALUABLES' : g.what === 'spy' ? 'THE SPY' : 'THE VIP';
+    const to = g.toName.toUpperCase();
+    if (state.status === 'done') return g.what === 'spy' ? `GOAL DONE: THE SPY'S NEWS REACHED ${to}` : `GOAL DONE: ${noun} DELIVERED TO ${to}`;
+    if (state.status === 'failed') return g.limitMin !== undefined && state.loaded ? `GOAL LOST: THE VIP WAITED TOO LONG` : `GOAL LOST: ${noun} WENT DOWN WITH YOUR SHIP`;
+    if (!state.loaded) {
+      const from = g.fromName.toUpperCase();
+      return g.what === 'valuables' ? `GOAL: LOAD THE VALUABLES AT ${from}, LAND THEM AT ${to}` : g.what === 'spy' ? `GOAL: MEET THE SPY AT ${from}, BRING HIM TO ${to}` : `GOAL: TAKE THE VIP ABOARD AT ${from}, LAND HIM AT ${to} IN ${g.limitMin} MIN`;
+    }
+    const left = g.limitMin !== undefined ? Math.max(0, Math.ceil(g.limitMin * 60 - ((state.clockS ?? 0) - (state.loadedAtS ?? 0)))) : -1;
+    const mmss = left >= 0 ? ` (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} LEFT)` : '';
+    return `GOAL: ${noun} ABOARD: SAIL TO ${to}${mmss}`;
   }
   if (g.kind === 'rescue') {
     const got = `${Math.min(state.rescued ?? 0, g.count)}/${g.count}`;
