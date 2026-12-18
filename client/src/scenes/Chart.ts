@@ -479,6 +479,11 @@ export class Chart {
           const a = (i * Math.PI) / 3;
           g.lineBetween(x - Math.cos(a) * 4, y - Math.sin(a) * 4, x + Math.cos(a) * 4, y + Math.sin(a) * 4);
         }
+      } else if (q.kind === 'isle') {
+        g.fillStyle(0x4f8a3c, 1);
+        g.fillCircle(x, y, 3);
+        g.lineStyle(1, 0x5a3d1f, 1);
+        g.lineBetween(x, y + 3, x, y - 3);
       } else if (q.kind === 'wreck') {
         g.lineStyle(1, 0x5a3d1f, 1);
         g.strokeCircle(x, y, 4);

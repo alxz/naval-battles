@@ -126,6 +126,8 @@ import { TreasureView } from './TreasureView';
 import { NightView } from './NightView';
 import { WeatherView } from './WeatherView';
 import { enterMessage, weatherMessage } from '../view/weather';
+import { legendMessage } from '../view/legendUi';
+import { LegendView } from './LegendView';
 import { clockWords, phaseMessage } from '../view/night';
 import { toastMs } from '../view/toasts';
 import { DAYLIGHT, dayClockS, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
@@ -254,6 +256,7 @@ export class SeaScene extends Phaser.Scene {
   private treasureView!: TreasureView; // LS-4: the X, the dig, the wreck, the cove
   private night!: NightView; // LS-2: the night on the screen
   private weatherView!: WeatherView; // LS-3
+  private legendView!: LegendView; // LS-5
   private lastWeather: string | null = null; // LS-3: the cell your ship was in last frame
   private spoutsTold = new Set<number>(); // LS-3: waterspouts you were warned of
   private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
@@ -475,6 +478,7 @@ export class SeaScene extends Phaser.Scene {
     this.treasureView = new TreasureView(this); // LS-4 (D110)
     this.night = new NightView(this, () => this.tellTime()); // LS-2; LS-3b: a tap on the sky dial tells the time
     this.weatherView = new WeatherView(this); // LS-3
+    this.legendView = new LegendView(this); // LS-5
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -1041,6 +1045,11 @@ export class SeaScene extends Phaser.Scene {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...wm });
         this.boardToast = { toast: wm, until: this.time.now + toastMs(7000) };
       }
+      const lm = legendMessage(e, this.myId); // LS-5: whirlpool, the Dutchman, the kraken
+      if (lm) {
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...lm });
+        this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
+      }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
@@ -1127,6 +1136,7 @@ export class SeaScene extends Phaser.Scene {
       const centre = this.cameraCentre ?? { x: 0, y: 0 };
       this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
       this.noteWeather();
+      this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll); // LS-5
       this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
     this.boardScreen.update(this.sim.world, seconds);

@@ -1,5 +1,5 @@
 // LS-4 (D110): what the screen says and shows of treasure maps, digging and secret places (sim/treasure.ts). Pure: no Phaser.
-import { digHint, digHintLine, placesOf, spotsOf } from '../sim/treasure';
+import { SANTA_SUMMER, SANTA_WINTER, digHint, digHintLine, placeNameOf, placesOf, spotsOf, winterOf } from '../sim/treasure';
 import type { BoardHint } from './boardingUi';
 import type { ShipState, SimEvent, World } from '../sim/types';
 import { relativeWords } from './finds';
@@ -39,7 +39,8 @@ export function treasureMarks(world: World, shipId: number, seeAll = false): Tre
   t.known.forEach(([sid, pl]) => {
     if (!seeAll && sid !== shipId) return;
     const q = places[pl];
-    if (q && !out.places.some((o) => o.name === q.name)) out.places.push({ kind: q.kind, name: q.name, x: q.x, y: q.y });
+    // LS-4b: in the months without snow the white cove is a wandering isle (kind 'isle')
+    if (q && !out.places.some((o) => o.name === placeNameOf(world, q))) out.places.push({ kind: q.kind === 'ice' && !winterOf(world) ? 'isle' : q.kind, name: placeNameOf(world, q), x: q.x, y: q.y });
   });
   return out;
 }
@@ -57,10 +58,10 @@ export function treasureMessage(e: SimEvent, me: ShipState | undefined): { title
   if (e.type === 'treasureDug' && e.shipId === me.id) {
     if (e.empty) return { title: 'AN EMPTY HOLE', line: e.clue ? 'SOMEBODY WAS HERE FIRST. A SCRAP OF A MAP LEFT IN THE SAND' : 'SOMEBODY WAS HERE FIRST', good: false };
     const parts = [`${e.gold} GOLD`, e.item ? `A CASK OF ${e.item.toUpperCase()} SHOT` : ''].filter((x) => x !== '');
-    return { title: e.name === "SANTA'S LOST CARGO" ? "SANTA'S LOST CARGO" : 'TREASURE!', line: `A CHEST: ${parts.join(' AND ')}${e.ambushId > 0 ? '. SAILS ON THE HORIZON: THEY HEARD THE SPADES' : ''}`, good: true };
+    return { title: e.name === SANTA_WINTER || e.name === SANTA_SUMMER ? e.name : 'TREASURE!', line: `A CHEST: ${parts.join(' AND ')}${e.ambushId > 0 ? '. SAILS ON THE HORIZON: THEY HEARD THE SPADES' : ''}`, good: true };
   }
   if (e.type === 'secretFound' && e.shipId === me.id) {
-    const what = e.kind === 'cove' ? 'A HIDDEN COVE. SMUGGLERS MEND A HULL FOR NOTHING' : e.kind === 'wreck' ? 'A WRECK UNDER THE WATER. STOP OVER IT AND DIVE' : 'A WHITE COVE: PENGUINS ON THE ICE';
+    const what = e.kind === 'cove' ? 'A HIDDEN COVE. SMUGGLERS MEND A HULL FOR NOTHING' : e.kind === 'wreck' ? 'A WRECK UNDER THE WATER. STOP OVER IT AND DIVE' : e.name === 'WANDERING ISLE OF ACKLINS' ? 'AN ISLE OF PALMS AND PARROTS ADRIFT, RUN AGROUND ON THE BEACH. A CACHE IS BURIED BEHIND IT' : 'A WHITE COVE: PENGUINS ON THE BEACH, FLOES IN THE WATER';
     return { title: e.name, line: `${what}, ${relativeWords(me, e)}`, good: true };
   }
   if (e.type === 'salvaged' && e.shipId === me.id) return { title: 'THE GALLEON', line: `THE DIVERS BRING UP ${e.gold} GOLD`, good: true };

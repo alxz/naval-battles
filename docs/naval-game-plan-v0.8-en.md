@@ -981,8 +981,8 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] LS-1 happenings frame: flotsam, bottle, castaways, goal `rescue`
 - [x] LS-2 night and day (clock, sight, lanterns, lighthouses)
 - [x] LS-3 weather (rain, squalls, waterspout, snow in season)
-- [ ] LS-4 treasure maps, digging, secret places, Ice Cove of Acklins
-- [ ] LS-5 legend: whirlpool, ghost ship, kraken
+- [x] LS-4 treasure maps, digging, secret places, Ice Cove of Acklins
+- [x] LS-5 legend: whirlpool, the Flying Dutchman, kraken (+ LS-4b)
 - [ ] LS-6 quest board in the port card
 - **Done when:** a 30-min Solo game has something to find, a night, a squall and a story to tell; arena warnings 0.
 
@@ -1013,6 +1013,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] E1-4c (15 Dec, `E1-4c`): after the logs 1526/1625: tow of a stuck bot after 45 s and 60 m from land; the trade wind (the base direction of the wind stays between bearing 20 and 140, `data/wind.json`); the one-server idea parked (`world-ideas-one-server-*`). Details: `docs/dev-log-e1-4c.md`.
 - [x] E1-5a (15 Dec, `E1-5a`): the host admin page `/admin` (bots, speed, snapshot, seed, side, new sea, restart, stop; token for other computers), host settings kept in `host-logs/host-settings.json`, one way to start: `npm run serve` / `bash scripts/run-linux.sh host`. Details: `docs/dev-log-e1-5a.md`.
 - [x] LS-4 (18 Dec, `LS-4`): treasure maps (captured ship 15%, village 20%, bottle 25%), circle on the chart, the X seen from 150 m, G digs 40 s (chest, ambush, empty hole with a clue map); secret places: smugglers' cove (hull to 60%), sunken galleon (dive once, 400-900), Ice Cove of Acklins (penguins, Santa's lost cargo); goal `findTreasure`; a pirate bot with a map digs. Details: `docs/dev-log-ls-4.md`.
+- [x] LS-4b + LS-5 (18 Dec, `LS-5`): a bot no longer shoots a struck merchant (believed flag, white flag seen from level 2); the Ice Cove chest and penguins on the beach, a Wandering Isle of palms out of the Christmas season; whirlpool (pull, swirl, core), the Flying Dutchman at night (omen to follow 90 s for a map / cursed ship worth 700-1000 gold, terror messages, glow), the kraken in the far north (tentacles to shoot, 800 gold shared by damage); bots keep clear. Details: `docs/dev-log-ls-5.md`.
 - [x] LS-3b (18 Dec, `LS-3b`): your remarks on LS-3: weather cells live 5-10 min and show on the arena chart; messages stay twice as long; 2 / 3 / 4 lanterns by class, stronger lanterns; harbour lamps and lighthouses burn by themselves (lamp at the top of the tower, poor ports dim or dark, villages none); port and village gunners see by night (a dark ship may pass), shore reach by day and night, weaker garrison at night; lantern button and sky dial. Details: `docs/dev-log-ls-3b.md`.
 - [x] LS-3 (17 Dec, `LS-3`): weather: rain and squalls drift down the wind (snow in the north in the season), less sight, damp powder, squall gusts and split sails, waterspouts; bots shorten sail and dodge spouts; rain, snow, spouts and lightning on the screen. Details: `docs/dev-log-ls-3.md`.
 - [x] LS-2 (17 Dec, `LS-2`): night and day: 12-minute day, night sight 40% (lit places 90%), lanterns seen far off, bots light or darken, key K / moon icon, night veil, lantern glows, town windows, lighthouse beams, port picture by night; village guns low enough to be hit. Details: `docs/dev-log-ls-2.md`.

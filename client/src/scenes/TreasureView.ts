@@ -8,7 +8,7 @@ import type { World } from '../sim/types';
  *   the dig     a pile of sand, two figures with spades, and a ring around the ship that fills as the work goes on
  *   the wreck   (known) a dark hull under the water, bubbles rising, a pale ring
  *   the cove    (known) a lantern on a post at the water's edge, a dinghy
- *   ice cove    (known) penguins on the ice that waddle away from a ship coming close
+ *   ice cove    (known) winter: penguins on the beach, floes; other months: a wandering isle of palms (LS-4b)
  * Pure picture: the rules are in sim/treasure.ts.
  */
 export class TreasureView {
@@ -101,17 +101,46 @@ export class TreasureView {
         g.fillCircle(x, y - 9 * k, 1.6 * k * flick);
         g.fillStyle(0x6b4526, 1);
         g.fillEllipse(x + 7 * k, y + 2 * k, 7 * k, 2.4 * k);
-      } else {
+      } else if (world.weather?.snow) {
+        // LS-4b (your test 18 Dec: they stood in the water): penguins on the beach behind the water point, floes in the water
+        const bx = (q.beachX ?? q.x) * s;
+        const by = (q.beachY ?? q.y) * s;
+        for (let i = 0; i < 3; i++) {
+          const u = Math.sin(this.clock * 0.3 + i * 2.1);
+          g.fillStyle(0xe8f2fa, 0.9);
+          g.fillEllipse(x + (i - 1) * 16 * k + u * 2 * k, y + (i % 2 === 0 ? 5 : -4) * k, (9 + i * 2) * k, 4.5 * k);
+        }
         for (let i = 0; i < 5; i++) {
           const near = world.ships.some((q2) => !q2.sunk && Math.hypot(q2.x - q.x, q2.y - q.y) < 160);
-          const fx = x + (i - 2) * 6 * k + (near ? (i % 2 === 0 ? -1 : 1) * 10 * k : 0);
-          const fy = y - 4 * k + Math.sin(this.clock * (near ? 8 : 2) + i) * 0.8 * k;
+          const fx = bx + (i - 2) * 6 * k + (near ? (i % 2 === 0 ? -1 : 1) * 10 * k : 0);
+          const fy = by + Math.sin(this.clock * (near ? 8 : 2) + i) * 0.8 * k;
           g.fillStyle(0x1c1c24, 1);
           g.fillEllipse(fx, fy, 2.6 * k, 4 * k);
           g.fillStyle(0xffffff, 1);
           g.fillEllipse(fx, fy + 0.6 * k, 1.6 * k, 2.8 * k);
           g.fillStyle(0xff9a1a, 1);
           g.fillRect(fx - 0.3 * k, fy - 1.6 * k, 0.8 * k, 0.5 * k);
+        }
+      } else {
+        // LS-4b: the other months: a wandering isle (a green raft of palms) run aground between the ship and the beach, parrots over it
+        const mx = ((q.x + (q.beachX ?? q.x)) / 2) * s;
+        const my = ((q.y + (q.beachY ?? q.y)) / 2) * s;
+        g.fillStyle(0x3f7a34, 1);
+        g.fillEllipse(mx, my, 34 * k, 15 * k);
+        g.fillStyle(0x6a9a46, 1);
+        g.fillEllipse(mx - 3 * k, my - 1 * k, 22 * k, 9 * k);
+        for (let i = 0; i < 3; i++) {
+          const px = mx + (i - 1) * 9 * k;
+          const sway = Math.sin(this.clock * 1.2 + i) * 0.8 * k;
+          g.lineStyle(Math.max(1, k * 0.7), 0x6b4526, 1);
+          g.lineBetween(px, my, px + sway, my - 9 * k);
+          g.fillStyle(0x2f8a3a, 1);
+          g.fillTriangle(px + sway, my - 10 * k, px - 5 * k + sway, my - 6 * k, px + 5 * k + sway, my - 6 * k);
+        }
+        for (let i = 0; i < 2; i++) {
+          const a = this.clock * 0.9 + i * 3;
+          g.fillStyle(i === 0 ? 0xd9362b : 0x2c9fd6, 1);
+          g.fillRect(mx + Math.cos(a) * 18 * k, my - 14 * k + Math.sin(a * 1.7) * 3 * k, 1.8 * k, 1.2 * k);
         }
       }
     });

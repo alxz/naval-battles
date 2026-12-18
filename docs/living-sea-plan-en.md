@@ -163,7 +163,8 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | LS-3 | Weather: rain, squalls (wind, wet powder, split sails), waterspout, snow in season | **done 17 Dec** (`dev-log-ls-3.md`; sounds later) |
 | LS-3b | Remarks on LS-3: longer weather and chart marks, longer messages, lanterns by class, lamps and lighthouses, night guns, lantern button, sky dial | **done 18 Dec** (`dev-log-ls-3b.md`) |
 | LS-4 | Treasure maps and digging, smugglers' cove, sunken galleon, Ice Cove of Acklins, goal `findTreasure` | **done 18 Dec** (`dev-log-ls-4.md`) |
-| LS-5 | Legend: whirlpool, ghost ship, kraken (shared boss) | planned |
+| LS-4b | Fixes from the 18 Dec logs: a bot no longer shoots a struck merchant, Ice Cove on the beach, Wandering Isle out of season | **done 18 Dec** (`dev-log-ls-5.md`) |
+| LS-5 | Legend: whirlpool, the Flying Dutchman (omen / cursed), kraken (shared boss) | **done 18 Dec** (`dev-log-ls-5.md`; the ghost is an omen to follow 90 s or a cursed ship to sink, not a wall of fog) |
 | LS-6 | Quest board in the port card (contracts) | planned |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

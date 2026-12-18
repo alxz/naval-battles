@@ -21,6 +21,7 @@ import { strikeIfHopeless } from './surrender';
 import { SEA_EVENTS, findToSeek } from './happenings';
 import { SECRETS, treasureToSeek } from './treasure';
 import { botLanternCommand } from './lanterns';
+import { legendNear } from './legends';
 import { WEATHER, inSquall, spoutNear } from './weather';
 import { boatToRescue } from './lifeboat';
 import { crewOf, crewShare, gunsManned, sailShare } from './condition';
@@ -2031,7 +2032,7 @@ function boardApproach(world: World, bot: BotState, ship: ShipState, params: Shi
 /** All bots think; returns every command in the order of the bots list. */
 export function thinkBots(world: World, islands: readonly Island[], p: BotParams = BOTS): Command[] {
   let out = world.bots.flatMap((bot) => thinkBot(world, bot, islands, p));
-  if (world.weather) out = weatherSeamanship(world, out); // LS-3: shorten sail in a squall, keep clear of a waterspout
+  if (world.weather || world.legends) out = weatherSeamanship(world, out); // LS-3: shorten sail in a squall, keep clear of a waterspout
   // LS-2: lanterns lit or dark at night, once a second (sim/lanterns.ts)
   if (world.daylight && world.tick % 30 === 0) {
     for (const bot of world.bots) {
@@ -2041,6 +2042,11 @@ export function thinkBots(world: World, islands: readonly Island[], p: BotParams
     }
   }
   return out;
+}
+
+/** LS-3 / LS-5: a waterspout, a whirlpool, a cursed Dutchman or a kraken the bot should keep clear of (null if none near). */
+function hazardNear(world: World, ship: { x: number; y: number }, p = WEATHER): { x: number; y: number } | null {
+  return spoutNear(world, ship, p.spoutAvoidM * 1.5) ?? legendNear(world, ship as ShipState);
 }
 
 /**
@@ -2060,7 +2066,7 @@ export function weatherSeamanship(world: World, commands: Command[], p = WEATHER
     }
     if (c.type === 'setRudder') {
       const ship = world.ships.find((s) => s.id === c.shipId);
-      const spout = ship ? spoutNear(world, ship, p.spoutAvoidM * 1.5) : null;
+      const spout = ship ? hazardNear(world, ship, p) : null;
       if (ship && spout) {
         const off = Math.atan2(spout.y - ship.y, spout.x - ship.x) - ship.headingRad;
         const rel = Math.atan2(Math.sin(off), Math.cos(off));
@@ -2079,7 +2085,7 @@ export function weatherSeamanship(world: World, commands: Command[], p = WEATHER
     if (!ship || ship.sunk) continue;
     if (ship.sailLevel > p.botSquallSails && inSquall(world, ship, p) && !commands.some((c) => c.type === 'setSails' && c.shipId === bot.shipId)) out.push({ type: 'setSails', shipId: ship.id, value: p.botSquallSails });
     if (steered.has(bot.shipId) || commands.some((c) => c.type === 'setRudder' && c.shipId === bot.shipId)) continue;
-    const spout = spoutNear(world, ship, p.spoutAvoidM * 1.5);
+    const spout = hazardNear(world, ship, p);
     if (!spout) continue;
     const off = Math.atan2(spout.y - ship.y, spout.x - ship.x) - ship.headingRad;
     const rel = Math.atan2(Math.sin(off), Math.cos(off));

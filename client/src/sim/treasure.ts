@@ -92,7 +92,8 @@ export function spotsOf(islands: readonly Island[] = ISLANDS, p: SecretsParams =
     out.push({ x: found.v.x, y: found.v.y, landX: found.land.x, landY: found.land.y, island: island.name, rich });
   });
   const ice = placesOf(islands, p).find((q) => q.kind === 'ice');
-  if (ice) out.push({ x: ice.x, y: ice.y, landX: ice.x, landY: ice.y, island: iceIsland ?? 'ice', rich: 2, special: 'santa' });
+  // LS-4b (your test 18 Dec: penguins and the dig stood in the water): the chest lies on the beach, the ship lies at the water point.
+  if (ice) out.push({ x: ice.beachX ?? ice.x, y: ice.beachY ?? ice.y, landX: ice.x, landY: ice.y, island: iceIsland ?? 'ice', rich: 2, special: 'santa' });
   spotCache.set(islands, out);
   return out;
 }
@@ -113,10 +114,28 @@ export function placesOf(islands: readonly Island[] = ISLANDS, p: SecretsParams 
     // the northern (or southern) most vertex, pushed out into the water
     const v = by.points.reduce((a, b) => ((q.side === 's' ? b.y > a.y : b.y < a.y) ? b : a));
     const at = pushOut(by, v, 70);
-    out.push({ kind: q.kind, name: q.name, x: at.x, y: at.y });
+    const beach = pushOut(by, v, -28); // LS-4b: the beach (dry land) behind the water point: penguins and the chest are there
+    out.push({ kind: q.kind, name: q.name, x: at.x, y: at.y, beachX: beach.x, beachY: beach.y });
   }
   placeCache.set(islands, out);
   return out;
+}
+
+/** LS-4b: the winter (Christmas season) cove is a white cove with Santa's cargo; in the other months it is a wandering isle with a castaway's cache. */
+export function winterOf(world: World): boolean {
+  return !!world.weather?.snow;
+}
+
+export const SANTA_WINTER = "SANTA'S LOST CARGO";
+export const SANTA_SUMMER = "THE CASTAWAY KING'S CACHE";
+
+export function santaName(world: World): string {
+  return winterOf(world) ? SANTA_WINTER : SANTA_SUMMER;
+}
+
+/** The name the captain reads: the ice cove changes its dress with the season. */
+export function placeNameOf(world: World, q: SecretPlace): string {
+  return q.kind === 'ice' && !winterOf(world) ? 'WANDERING ISLE OF ACKLINS' : q.name;
 }
 
 /** The state, made at the first need with its own dice. */
@@ -211,7 +230,7 @@ export function digHint(world: World, ship: ShipState, islands: readonly Island[
   if (iceIdx >= 0 && santa >= 0 && !t.dug.includes(santa) && t.known.some(([sid, pl]) => sid === ship.id && pl === iceIdx) && Math.hypot(spots[santa]!.landX - ship.x, spots[santa]!.landY - ship.y) <= p.digRangeM) {
     if (speed > maxMps) return { reason: 'fast', target: santa, what: 'dig' };
     if (enemyNear(world, ship, p.digEnemyM)) return { reason: 'enemy', target: santa, what: 'dig' };
-    return { reason: 'ok', target: santa, what: 'dig', name: "SANTA'S LOST CARGO" };
+    return { reason: 'ok', target: santa, what: 'dig', name: santaName(world) };
   }
   // the wreck: known to this captain, in reach, not yet salvaged by him
   const places = placesAll;
@@ -276,7 +295,7 @@ function openChest(world: World, ship: ShipState, spotIdx: number, islands: read
   t.maps = t.maps.filter((m) => m.spot !== spotIdx);
   const ambushId = !empty && nextRandom(t) < p.ambushChance ? ambush(world, ship, p) : 0;
   const clue = empty ? giveMap(world, ship.id, 'clue', islands, p) !== null : false;
-  world.events.push({ type: 'treasureDug', shipId: ship.id, spot: spotIdx, name: spot.special ? "SANTA'S LOST CARGO" : spot.island, gold, ...(item ? { item } : {}), empty, clue, ambushId });
+  world.events.push({ type: 'treasureDug', shipId: ship.id, spot: spotIdx, name: spot.special ? santaName(world) : spot.island, gold, ...(item ? { item } : {}), empty, clue, ambushId });
 }
 
 /** Maps and chances that follow the events of this step (a captured ship, a stormed village). */
@@ -353,7 +372,7 @@ export function stepTreasure(world: World, islands: readonly Island[] = ISLANDS,
     for (const s of watchers) {
       if (t.known.some(([a, b]) => a === s.id && b === i) || Math.hypot(s.x - q.x, s.y - q.y) > seeM) continue;
       t.known.push([s.id, i]);
-      world.events.push({ type: 'secretFound', shipId: s.id, place: i, kind: q.kind, name: q.name, x: Math.round(q.x), y: Math.round(q.y) });
+      world.events.push({ type: 'secretFound', shipId: s.id, place: i, kind: q.kind, name: placeNameOf(world, q), x: Math.round(q.x), y: Math.round(q.y) });
     }
     if (q.kind !== 'cove') return;
     // the smugglers mend a known visitor's hull up to the share, once per cooldown

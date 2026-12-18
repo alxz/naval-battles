@@ -8,6 +8,7 @@ import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { ballBlocked, terrainFor } from './terrain';
 import { frighten, hitFear, nearMiss } from './morale';
 import { damageHull } from './damage';
+import { ghostReloadFactor, strikeLegends } from './legends';
 import { ballHitsGun, strikeGun, villageHostile, villageOfOwner } from './villageGuns';
 import { ballDamage, isOffenderOf, onBallDown, onGunFired } from './law';
 import { nextGaussian, nextRandom } from './random';
@@ -154,7 +155,7 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
     world.pendingShots.push(shot);
   }
   // A short crew loads slower (plan 4.4).
-  const reload = params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
+  const reload = params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
   if (side === 'port') ship.reloadPort = reload;
   else if (side === 'starboard') ship.reloadStarboard = reload;
   else if (side === 'stern') ship.reloadStern = reload;
@@ -219,6 +220,11 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     const blocked = ballBlocked(terrain, from, { x: ball.x, y: ball.y, z: ball.z });
     const shipFirst = hit && (!blocked || Math.hypot(hit.point.x - from.x, hit.point.y - from.y) <= Math.hypot(blocked.x - from.x, blocked.y - from.y));
     // VIL-7: a village gun in the ball's way (before the land or the water takes the ball).
+    // LS-5: a cursed Dutchman or a kraken's tentacle in the ball's way (before the land or the water takes it)
+    if (!shipFirst && !blocked && strikeLegends(world, ball, from, { x: ball.x, y: ball.y, z: ball.z })) {
+      hitBalls.add(ball.id);
+      continue;
+    }
     const gun = shipFirst ? null : ballHitsGun(world, ball, from, blocked ?? { x: ball.x, y: ball.y, z: ball.z });
     if (hit && shipFirst && inTruce(world, ball.shipId, hit.ship.id)) {
       // M4f-2: just after a boarding the two ships do not hit each other: the ball flies on through.

@@ -143,6 +143,21 @@ export type SimEvent =
   | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
+  | { type: 'whirlpoolBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5: the sea turns (a warning first)
+  | { type: 'whirlpoolHit'; shipId: number; id: number; hull: number; men: number } // LS-5: a ship in the core
+  | { type: 'whirlpoolGone'; id: number } // LS-5
+  | { type: 'ghostBorn'; id: number; kind: 'omen' | 'cursed'; x: number; y: number } // LS-5: the Flying Dutchman rises out of the night
+  | { type: 'ghostCry'; shipId: number; ghostId: number; line: number } // LS-5: the crew's terror (a line of the panic list)
+  | { type: 'ghostSalvo'; ghostId: number; shipId: number; hull: number; men: number } // LS-5: the cursed one fires
+  | { type: 'ghostLeap'; shipId: number; ghostId: number } // LS-5: a man jumps overboard
+  | { type: 'ghostFaded'; id: number; shipId?: number; clue: boolean } // LS-5: an omen followed to the end leaves a map
+  | { type: 'ghostDestroyed'; id: number; shipId: number; gold: number; clue: boolean } // LS-5: the cursed one sinks, a chest floats up
+  | { type: 'ghostGone'; id: number } // LS-5: dawn or time
+  | { type: 'krakenBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5
+  | { type: 'krakenGrab'; shipId: number; krakenId: number } // LS-5: a tentacle takes a ship
+  | { type: 'krakenHit'; shipId: number; krakenId: number; tentacle: number; hp: number; cut: boolean } // LS-5: your shot struck a tentacle
+  | { type: 'krakenSlain'; id: number; shipId: number; gold: number; shares: number } // LS-5: three tentacles cut: it dives, the purse is shared
+  | { type: 'krakenGone'; id: number; slain: boolean } // LS-5
   | { type: 'daylight'; phase: 'morning' | 'day' | 'evening' | 'night' } // LS-2: night falls, dawn breaks
   | { type: 'lanterns'; shipId: number; on: boolean } // LS-2: a captain lit or put out his lanterns
   | { type: 'happeningBorn'; id: number; kind: HappeningKind; x: number; y: number } // LS-1: something to find appeared at sea
@@ -159,7 +174,7 @@ export type SimEvent =
   | { type: 'secretFound'; shipId: number; place: number; kind: SecretKind; name: string; x: number; y: number } // LS-4: a hidden place came into view
   | { type: 'salvaged'; shipId: number; place: number; gold: number } // LS-4: gold from the sunken galleon
   | { type: 'coveRepair'; shipId: number; place: number; from: number; to: number } // LS-4: the smugglers mend a hull for nothing
-  | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number } // how it sailed the moment before it sank (for the log)
+  | { type: 'sunk'; shipId: number; byShipId: number; x: number; y: number; speedBefore?: number; sailLevelBefore?: number; struck?: boolean } // how it sailed the moment before it sank (for the log)
   // Two ships ran into each other at (x, y); how many hull points each lost.
   | { type: 'collision'; shipA: number; shipB: number; damageA: number; damageB: number; x: number; y: number }
   // Port law (sim/law.ts, sim/shore.ts). `port` = index into the list of ports.
@@ -556,6 +571,8 @@ export interface World {
   happeningRng?: { rngState: number };
   /** LS-4 (D110): treasure maps, digging, secret places (sim/treasure.ts); own dice inside. */
   treasure?: TreasureState;
+  /** LS-5 (D110): whirlpools, the Flying Dutchman, the kraken (sim/legends.ts); own dice inside. */
+  legends?: LegendState;
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
@@ -1670,6 +1687,9 @@ export interface SecretPlace {
   name: string;
   x: number;
   y: number;
+  /** LS-4b: for a place on a shore (the ice cove): the beach point behind it, on dry land. */
+  beachX?: number;
+  beachY?: number;
 }
 
 export interface SecretsParams {
@@ -1696,4 +1716,78 @@ export interface SecretsParams {
   salvage: { seconds: number; rangeM: number; goldMin: number; goldMax: number };
   cove: { rangeM: number; repairShare: number; perSecond: number; cooldownS: number };
   places: { kind: SecretKind; name: string; island?: string; side?: 'n' | 's'; near?: string; dx?: number; dy?: number; seeM: number }[];
+}
+
+// ---- LS-5 (D110): light legends (sim/legends.ts, data/legends.json) ----
+
+export interface Whirlpool {
+  id: number;
+  x: number;
+  y: number;
+  /** It pulls from this tick (before it only shows: the warning). */
+  activeTick: number;
+  untilTick: number;
+}
+
+export interface Tentacle {
+  x: number;
+  y: number;
+  hp: number;
+  cut: boolean;
+  /** The ship it holds now, if any. */
+  holds?: number;
+}
+
+export interface Kraken {
+  id: number;
+  x: number;
+  y: number;
+  activeTick: number;
+  untilTick: number;
+  tentacles: Tentacle[];
+  /** Damage dealt to the tentacles by ship id (the purse is shared by it). */
+  damage: Record<number, number>;
+  /** The last tick a ship was within `lonelyM`. */
+  lastNearTick: number;
+}
+
+export interface Ghost {
+  id: number;
+  kind: 'omen' | 'cursed';
+  x: number;
+  y: number;
+  headingRad: number;
+  speed: number;
+  bornTick: number;
+  untilTick: number;
+  hull: number;
+  hullMax: number;
+  /** Seconds each ship has followed an omen within `followM` (ship id -> seconds). */
+  follow: Record<number, number>;
+  damage: Record<number, number>;
+  nextSalvoTick: number;
+  nextLeapTick: number;
+  nextCryTick: number;
+}
+
+export interface LegendState {
+  rngState: number;
+  seq: number;
+  whirlpools: Whirlpool[];
+  ghost?: Ghost;
+  kraken?: Kraken;
+  /** For the log: how many were born. */
+  born: { whirlpool: number; omen: number; cursed: number; kraken: number };
+}
+
+export interface LegendParams {
+  everyTicks: number;
+  nearMinM: number;
+  nearMaxM: number;
+  aheadDeg: number;
+  minPortM: number;
+  edgeM: number;
+  whirlpool: { perHour: number; warnSeconds: number; lifeMinS: number; lifeMaxS: number; minLandM: number; pullRadiusM: number; coreM: number; pullMps: number; swirlDegPerS: number; hullPerS: number; sailsPerS: number; manEveryS: number; avoidM: number };
+  ghost: { perHour: number; lifeMinS: number; lifeMaxS: number; minLandM: number; cursedShare: number; speedMps: number; turnDegPerS: number; seeM: number; cryRangeM: number; cryEveryS: number; fearRangeM: number; fearPerS: number; followM: number; followSeconds: number; hullMax: number; cursedRangeM: number; reloadFactor: number; leapEveryS: number; salvoEveryS: number; salvoRangeM: number; salvoHull: number; salvoMen: [number, number]; goldMin: number; goldMax: number; hitRadiusM: number; avoidM: number };
+  kraken: { perHour: number; maxY: number; minLandM: number; minPortM: number; warnSeconds: number; lifeSeconds: number; lonelyM: number; lonelySeconds: number; tentacles: number; tentacleHp: number; reachM: number; tipMps: number; seekM: number; grabM: number; hitRadiusM: number; topM: number; hullPerS: number; manEveryS: number; axePerS: number; cutToDive: number; gold: number; ammoDamage: { round: number; grape: number; chain: number }; avoidM: number };
 }

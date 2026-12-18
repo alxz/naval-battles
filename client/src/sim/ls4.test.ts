@@ -295,7 +295,7 @@ describe("LS-4: Santa's lost cargo", () => {
     expect(m.digHint(w, me).reason).toBe('nomap'); // not found yet
     w.tick = 30;
     m.stepTreasure(w);
-    expect(m.digHint(w, me)).toMatchObject({ reason: 'ok', name: "SANTA'S LOST CARGO" });
+    expect(m.digHint(w, me)).toMatchObject({ reason: 'ok', name: m.santaName(w) });
     const p = { ...m.SECRETS, emptyChance: 1, ambushChance: 0 };
     m.applyCommand(w, { type: 'dig', shipId: 1 });
     for (let i = 0; i < 40 * 30 + 2; i++) {

@@ -22,6 +22,6 @@ export function damageHull(world: World, ship: ShipState, amount: number, byShip
     ship.sailLevel = 0;
     ship.rudder = 0;
     ship.repairing = false;
-    world.events.push({ type: 'sunk', shipId: ship.id, byShipId, x: ship.x, y: ship.y, speedBefore, sailLevelBefore });
+    world.events.push({ type: 'sunk', shipId: ship.id, byShipId, x: ship.x, y: ship.y, speedBefore, sailLevelBefore, ...(ship.struck ? { struck: true } : {}) });
   }
 }

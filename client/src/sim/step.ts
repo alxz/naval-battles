@@ -16,6 +16,7 @@ import { stepHappenings } from './happenings';
 import { stepTreasure } from './treasure';
 import { phaseChange } from './daylight';
 import { stepWeather, windAt } from './weather';
+import { stepLegends } from './legends';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
@@ -235,6 +236,7 @@ export function stepWorld(
   stepLifeboats(world, dt); // M4-5 (D84): survivors of the ships that sank in this step row away; ships take them aboard
   if (tuning.seaEvents !== false) stepHappenings(world, islands); // LS-1 (D110): flotsam, bottles, castaways
   if (tuning.seaEvents !== false) stepTreasure(world, islands); // LS-4 (D110): treasure maps, digging, secret places
+  if (tuning.seaEvents !== false) stepLegends(world, islands); // LS-5 (D110): whirlpool, the Flying Dutchman, the kraken
   stepLamps(world); // LS-3b: harbour lamps and lighthouses, once a second
   stepWeather(world, dt); // LS-3 (D110): rain, squalls, snow, waterspouts
   const phase = phaseChange(world); // LS-2: night falls, dawn breaks (for the log and the screen)
