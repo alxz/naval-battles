@@ -1,6 +1,6 @@
 // LS-3 (D110): weather: cells, sight, gusts, damp powder, split sails, waterspouts, snow, bots' seamanship.
 import { describe, expect, it } from 'vitest';
-import { WEATHER, cellDepth, gustRad, inSquall, makeCell, reloadWeatherFactor, spoutNear, startWeather, stepWeather, weatherVisibility, windAt } from './weather';
+import { weatherSpeedFactor, WEATHER, cellDepth, gustRad, inSquall, makeCell, reloadWeatherFactor, spoutNear, startWeather, stepWeather, weatherVisibility, windAt } from './weather';
 import { weatherSeamanship } from './bot';
 import { SHIP_CLASSES } from './data';
 import { createWorld } from './world';
@@ -54,7 +54,7 @@ describe('LS-3: weather', () => {
     w.weather!.cells = [cell({ kind: 'rain' })];
     expect(reloadWeatherFactor(w, 0, 0)).toBeCloseTo(WEATHER.wetReload);
     w.weather!.cells = [cell({ kind: 'snow' })];
-    expect(reloadWeatherFactor(w, 0, 0)).toBe(1);
+    expect(reloadWeatherFactor(w, 0, 0)).toBeCloseTo(WEATHER.snowReload, 5); // LS-5b: ice on the guns
   });
 
   it('a gust splits the sails of a ship under too much canvas in a squall (and only then)', () => {
@@ -137,5 +137,24 @@ describe('LS-3: weather', () => {
     w.weather!.spouts = [{ id: 3, x: 100, y: 20, vx: 0, vy: 0, radiusM: 25, untilTick: 99999, touched: [] }]; // ahead, a little to starboard
     const [rudder] = weatherSeamanship(w, [{ type: 'setRudder', shipId: bot.id, value: 1 }]);
     expect(rudder).toEqual({ type: 'setRudder', shipId: bot.id, value: -1 });
+  });
+});
+
+describe('LS-5b weather: speed, ice, south rain', () => {
+  const mk = (kind: 'rain' | 'squall' | 'snow') => {
+    const w = world();
+    w.weather!.cells = [cell({ kind, radiusM: 1000 })];
+    return w;
+  };
+  it('a ship keeps less speed in rain, a squall and above all snow; none outside', () => {
+    expect(weatherSpeedFactor(mk('rain'), 0, 0)).toBeCloseTo(WEATHER.rainSpeed, 5);
+    expect(weatherSpeedFactor(mk('squall'), 0, 0)).toBeCloseTo(WEATHER.squallSpeed, 5);
+    expect(weatherSpeedFactor(mk('snow'), 0, 0)).toBeCloseTo(WEATHER.snowSpeed, 5);
+    expect(weatherSpeedFactor(mk('snow'), 5000, 0)).toBe(1);
+    expect(WEATHER.snowSpeed).toBeLessThan(WEATHER.rainSpeed);
+  });
+  it('guns reload slower in snow too', () => {
+    expect(reloadWeatherFactor(mk('snow'), 0, 0)).toBeCloseTo(WEATHER.snowReload, 5);
+    expect(reloadWeatherFactor(mk('rain'), 0, 0)).toBeCloseTo(WEATHER.wetReload, 5);
   });
 });

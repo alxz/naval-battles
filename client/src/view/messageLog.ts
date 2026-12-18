@@ -219,10 +219,10 @@ export interface MessagesWindowLayout {
 export function windowLayout(width: number, height: number): MessagesWindowLayout {
   const m = 8;
   const panel: Rect = { x: m, y: m, w: width - 2 * m, h: height - 2 * m };
-  const head = 22;
-  const list: Rect = { x: panel.x + 6, y: panel.y + head + 4, w: panel.w - 12 - 12, h: panel.h - head - 10 }; // 12 px on the right for the scroll bar
+  const head = 26;
+  const list: Rect = { x: panel.x + 14, y: panel.y + head + 6, w: panel.w - 28 - 12, h: panel.h - head - 24 }; // 12 px on the right for the scroll bar
   const rows = Math.max(3, Math.floor(list.h / ROW_H));
   const size = Math.min(head, 20);
-  const close: Rect = { x: panel.x + panel.w - size - 3, y: panel.y + 2, w: size, h: size };
+  const close: Rect = { x: panel.x + panel.w - size - 12, y: panel.y + 9, w: size, h: size };
   return { panel, list, close, rows, chars: Math.max(20, Math.floor((list.w - 4) / CHAR_W)) };
 }

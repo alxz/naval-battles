@@ -17,6 +17,10 @@ export class WeatherView {
   private readonly g: Phaser.GameObjects.Graphics;
   private clock = 0;
   private flashUntil = 0;
+  private readonly floes_: { x: number; y: number; size: number; age: number; rot: number }[] = []; // LS-5b
+  private readonly floeLast = new Map<number, number>();
+  private floeClock = 0;
+  private floeSeq = 0;
 
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(44); // above the ships, under the night's veil (45)
@@ -40,6 +44,7 @@ export class WeatherView {
       g.fillStyle(0xe8f0ff, 0.25);
       g.fillRect((view.x - view.half) * s, (view.y - view.half) * s, view.half * 2 * s, view.half * 2 * s);
     }
+    this.floes(g, world, dt, s, k, view); // LS-5b
     for (const sp of w.spouts) {
       if (Math.abs(sp.x - view.x) > view.half + 100 || Math.abs(sp.y - view.y) > view.half + 100) continue;
       const x = sp.x * s;
@@ -94,17 +99,72 @@ export class WeatherView {
     }
   }
 
+  /**
+   * LS-5b (your test 18 Dec: "more snow"): the flakes fill the whole view (not the whole cell as before, which left a few
+   * flakes on a screen), thick in the middle of the cell and thin at its edge; big and small flakes fall at different speeds.
+   */
   private snow(g: Phaser.GameObjects.Graphics, c: WeatherCell, s: number, k: number, view: { x: number; y: number; half: number }, fall: number): void {
-    const n = Math.round(220 * c.strength);
-    g.fillStyle(0xffffff, 0.85);
-    for (let i = 0; i < n; i++) {
-      const a = h01(i, c.id + 11) * Math.PI * 2;
-      const r = Math.sqrt(h01(c.id + 11, i)) * c.radiusM;
-      const t = this.clock * 0.25 + h01(i, 5) * 10;
-      const x = c.x + Math.cos(a) * r + Math.cos(fall) * ((t * 9) % 40) + Math.sin(t * 2 + i) * 3;
-      const y = c.y + Math.sin(a) * r + Math.sin(fall) * ((t * 9) % 40) + ((t * 6) % 30);
-      if (Math.abs(x - view.x) > view.half || Math.abs(y - view.y) > view.half) continue;
-      g.fillRect(x * s, y * s, 1.5 * k, 1.5 * k);
+    const n = Math.round(Math.min(2600, (view.half * view.half * 4) / 300) * c.strength);
+    const span = view.half * 2;
+    const wrap = (v: number): number => ((v % span) + span) % span - view.half;
+    for (const big of [false, true]) {
+      g.fillStyle(0xffffff, big ? 0.95 : 0.8);
+      for (let i = 0; i < n; i++) {
+        if ((h01(i, 21) > 0.8) !== big) continue;
+        const sp = 0.6 + h01(i, 9) * 0.9;
+        const bx = (h01(i, c.id + 3) * 2 - 1) * view.half + Math.cos(fall) * this.clock * 14 * sp + Math.sin(this.clock * 1.3 + i) * 3;
+        const by = (h01(c.id + 3, i) * 2 - 1) * view.half + this.clock * 22 * sp;
+        const x = view.x + wrap(bx - view.x + view.half);
+        const y = view.y + wrap(by - view.y + view.half);
+        const d = cellDepth(c, x, y);
+        if (d <= 0 || h01(i, 17) > d * 1.15) continue;
+        const size = (big ? 2.6 : 1.6) * k;
+        g.fillRect(Math.round(x * s), Math.round(y * s), size, size);
+      }
     }
+  }
+
+  /**
+   * LS-5b: ice floes. Round every ship in a snow cell small white floes lie on the water; a moving ship breaks and leaves them behind,
+   * a trail that melts away in 14 s. Pure decoration (the slowing and the cold guns are in sim/weather.ts).
+   */
+  private floes(g: Phaser.GameObjects.Graphics, world: World, dt: number, s: number, k: number, view: { x: number; y: number; half: number }): void {
+    const w = world.weather;
+    const snowCells = (w?.cells ?? []).filter((c) => c.kind === 'snow');
+    if (snowCells.length > 0) {
+      this.floeClock += dt;
+      for (const ship of world.ships) {
+        if (ship.sunk || Math.abs(ship.x - view.x) > view.half || Math.abs(ship.y - view.y) > view.half) continue;
+        let depth = 0;
+        for (const c of snowCells) depth = Math.max(depth, cellDepth(c, ship.x, ship.y));
+        if (depth < 0.15) continue;
+        const every = 0.12 / depth;
+        while (this.floeClock - (this.floeLast.get(ship.id) ?? 0) > every) {
+          this.floeLast.set(ship.id, (this.floeLast.get(ship.id) ?? this.floeClock) + every);
+          const moving = Math.abs(ship.speed) > 0.5;
+          const back = moving ? 14 + h01(this.floeSeq, 3) * 26 : 0;
+          const side = (h01(this.floeSeq, 5) * 2 - 1) * (moving ? 12 : 28);
+          const fx = ship.x - Math.cos(ship.headingRad) * back - Math.sin(ship.headingRad) * side;
+          const fy = ship.y - Math.sin(ship.headingRad) * back + Math.cos(ship.headingRad) * side;
+          if (this.floes_.length < 400) this.floes_.push({ x: fx, y: fy, size: 2 + h01(this.floeSeq, 7) * 5, age: 0, rot: h01(this.floeSeq, 9) * 3 });
+          this.floeSeq++;
+        }
+      }
+    }
+    for (let i = this.floes_.length - 1; i >= 0; i--) {
+      const f = this.floes_[i]!;
+      f.age += dt;
+      if (f.age > 14) {
+        this.floes_.splice(i, 1);
+        continue;
+      }
+      if (Math.abs(f.x - view.x) > view.half || Math.abs(f.y - view.y) > view.half) continue;
+      const a = Math.min(1, (14 - f.age) / 5);
+      g.fillStyle(0xb8d0e0, 0.7 * a);
+      g.fillEllipse(f.x * s, f.y * s, (f.size + 1.5) * 1.5 * s, (f.size + 1.5) * s, 0);
+      g.fillStyle(0xf2f9fd, 0.95 * a);
+      g.fillEllipse(f.x * s, f.y * s, f.size * 1.5 * s, f.size * s, 0);
+    }
+    void k;
   }
 }

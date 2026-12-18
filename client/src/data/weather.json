@@ -39,5 +39,12 @@
   "spoutCrewMax": 3,
   "spoutSpinDeg": 60,
   "spoutAvoidM": 150,
-  "snowNorthOfY": -1700
+  "snowNorthOfY": -1700,
+  "rainSpeed": 0.92,
+  "squallSpeed": 0.9,
+  "snowSpeed": 0.8,
+  "snowReload": 1.2,
+  "northRainSkip": 0.6,
+  "snowBirthFactor": 2.5,
+  "snowExtraCells": 2
 }

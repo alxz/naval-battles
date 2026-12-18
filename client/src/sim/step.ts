@@ -15,7 +15,7 @@ import { stepLamps } from './daylight';
 import { stepHappenings } from './happenings';
 import { stepTreasure } from './treasure';
 import { phaseChange } from './daylight';
-import { stepWeather, windAt } from './weather';
+import { stepWeather, weatherSpeedFactor, windAt } from './weather';
 import { stepLegends } from './legends';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
@@ -121,9 +121,9 @@ export function steerShare(ship: ShipState, params: ShipParams, tuning: Tuning =
  *     `minSteerShare` of the turn rate is left; from half of top speed it steers fully.
  *  3. The ship moves along its heading.
  */
-export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt: number, tuning: Tuning = DEFAULT_TUNING, towMps = 0): void {
+export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt: number, tuning: Tuning = DEFAULT_TUNING, towMps = 0, speedMul = 1): void {
   // In a harbour (M3 step 6c) the harbour boats tow a ship that has any sail set: never slower than towMps.
-  const sailing = targetSpeed(ship, params, wind, tuning);
+  const sailing = targetSpeed(ship, params, wind, tuning) * speedMul; // LS-5b: wet sails, ice
   const target = ship.sailLevel > 0.05 ? Math.max(sailing, towMps) : sailing;
   // A short-handed crew (M3 step 7a) gathers way and loses it slower.
   ship.speed += (target - ship.speed) * (1 - Math.exp(-dt / (params.speedTimeConstant * crewAccelFactor(ship))));
@@ -188,7 +188,7 @@ export function stepWorld(
     if (!params || ship.sunk) continue; // a wreck does not sail
     const before = { x: ship.x, y: ship.y, headingRad: ship.headingRad };
     const tow = inHarbour(ship.x, ship.y, portsCached(islands)) ? DAMAGE.port.towMps : 0;
-    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow); // LS-3: a squall's gusts
+    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow, world.weather ? weatherSpeedFactor(world, ship.x, ship.y) : 1); // LS-3: a squall's gusts
     pushShip(ship, dt); // M3b: the current of the storm band at the edge of the open area (sim/storm.ts)
     if (touchesLand(ship, params, islands)) {
       ship.x = before.x;

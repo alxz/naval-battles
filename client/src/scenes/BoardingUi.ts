@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
-import { flagWave, wrapWords } from '../view/boardingUi';
+import { drawScroll, INK } from './scrollPaper';
+import { messageSize, setMessageSize, toastBox } from '../view/messageSize';
+import { FONT_MAIN, FONT_SMALL } from './text';
+import { flagWave } from '../view/boardingUi';
 import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
-import { isCompact, touchButtonRects } from '../view/hudLayout';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
 
@@ -32,6 +34,10 @@ export class BoardingUi {
   private readonly noteLines: Phaser.GameObjects.Text[] = [];
   private readonly toastTitle: Phaser.GameObjects.Text;
   private readonly toastLine: Phaser.GameObjects.Text;
+  private readonly toastSwitch: Phaser.GameObjects.Text; // LS-5b: [a: A]
+  private readonly toastSwitchHit: Phaser.GameObjects.Zone;
+  private toastPx = 8;
+  private toastTitlePx = 8;
   private readonly okText: Phaser.GameObjects.Text;
   private readonly okHit: Phaser.GameObjects.Zone;
   private noteShown = false;
@@ -57,6 +63,13 @@ export class BoardingUi {
     for (let i = 0; i < 6; i++) this.noteLines.push(text('small', '#e8f2fa', 0));
     this.toastTitle = text('main', '#ffffff');
     this.toastLine = text('small', '#e8f2fa');
+    this.toastSwitch = text('main', INK.title, 0);
+    this.toastSwitchHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(128);
+    this.toastSwitchHit.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+      e?.stopPropagation?.();
+      setMessageSize(messageSize() === 'large' ? 'normal' : 'large');
+      this.drawn = '';
+    });
     this.okText = text('main', '#1b1b1b');
     this.okHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(127);
     this.okHit.on('pointerdown', () => {
@@ -139,8 +152,9 @@ export class BoardingUi {
     this.top.clear();
     this.wave = null;
     for (const flag of this.cloth) for (const col of flag) col.setVisible(false);
-    for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
+    for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, this.toastSwitch, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
     this.okHit.disableInteractive();
+    this.toastSwitchHit.disableInteractive();
     this.hintHit.disableInteractive();
     for (const z of this.hits) z.disableInteractive();
     this.drawn = '';
@@ -152,7 +166,7 @@ export class BoardingUi {
     this.noteShown = note !== null;
     this.windowShown = win !== null;
     this.waveFlags();
-    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line]);
+    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line, messageSize()]);
     if (key === this.drawn) return;
     this.drawn = key;
     this.hide();
@@ -277,26 +291,20 @@ export class BoardingUi {
     if (toast && !win && !note) {
       // M4-10 (your iPhone test 4 Dec: the message covered the goal and the foes list): on a phone it sits at the bottom,
       // between the broadside buttons, and wraps to two lines.
-      const phone = touch && isCompact(this.height);
-      const b = phone ? touchButtonRects(this.width, this.height) : null;
-      const gapL = b ? b.firePort.x + b.firePort.w + 4 : 8;
-      const gapR = b ? b.fireStarboard.x - 4 : this.width - 8;
-      const tx = Math.round((gapL + gapR) / 2);
-      const lines = phone ? wrapWords(toast.line, Math.floor((gapR - gapL - 16) / 5.5)) : [toast.line];
-      const w = Math.min(gapR - gapL, Math.max(toast.title.length * 8, ...lines.map((l) => l.length * 5.5)) + 20);
-      const h = 26 + lines.length * 10;
-      const x = tx - Math.round(w / 2);
-      const y = phone ? this.height - 4 - h : Math.max(4, Math.round(this.height / 2) - 74);
-      // LS-3b (your wish 18 Dec): a surer panel: nearly opaque, a two-pixel edge, a coloured band on top.
-      const edge = toast.good ? 0x6fd06a : 0xff8070;
-      g.fillStyle(0x000000, 0.94);
-      g.fillRoundedRect(x, y, w, h, 6);
-      g.fillStyle(edge, 0.35);
-      g.fillRect(x + 3, y + 3, w - 6, 16);
-      g.lineStyle(2, edge, 1);
-      g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 6);
-      paint(this.toastTitle, toast.title, toast.good ? '#9af09a' : '#ff9a8a').setPosition(tx, y + 6).setVisible(true);
-      paint(this.toastLine.setLineSpacing(2).setAlign('center'), lines.join('\n'), '#e8f2fa').setPosition(tx, y + 21).setVisible(true);
+      // LS-5b (your wish 18 Dec): a big scroll, up to 70% of the width and 60% of the height, with large letters and the [a: A] switch.
+      const box = toastBox(messageSize(), this.width, this.height, toast.title, toast.line);
+      const x = Math.round((this.width - box.w) / 2);
+      const y = Math.max(4, Math.round(this.height * 0.16));
+      drawScroll(g, x, y, box.w, box.h, toast.good ? 0x3c8a3a : 0xa8321f, 5);
+      const tx = x + Math.round(box.w / 2);
+      if (this.toastTitlePx !== box.titlePx) this.toastTitle.setFontFamily(FONT_MAIN).setFontSize(box.titlePx), (this.toastTitlePx = box.titlePx);
+      if (this.toastPx !== box.linePx) this.toastLine.setFontFamily(box.linePx === 16 ? FONT_SMALL : FONT_SMALL).setFontSize(box.linePx), (this.toastPx = box.linePx);
+      paint(this.toastTitle, toast.title, toast.good ? INK.good : INK.bad).setPosition(tx, y + box.titleY).setVisible(true);
+      paint(this.toastLine.setLineSpacing(box.lineSpacing).setAlign('center'), box.lines.join('\n'), INK.plain).setPosition(tx, y + box.lineY).setVisible(true);
+      const large = messageSize() === 'large';
+      paint(this.toastSwitch, large ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + 14, y + box.titleY).setVisible(true);
+      this.toastSwitchHit.setPosition(x + 14 + 20, y + box.titleY + 4).setSize(48, 18).setInteractive();
+      this.toastSwitchHit.input?.hitArea.setTo(0, 0, 48, 18);
     }
     if (note) {
       const w = Math.min(this.width - 16, 360);

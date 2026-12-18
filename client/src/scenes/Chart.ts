@@ -50,6 +50,7 @@ export class Chart {
   private villages: readonly ChartVillage[] = [];
   private finds: readonly { x: number; y: number; kind: string }[] = []; // LS-1
   private treasure: { circles: readonly { cx: number; cy: number; r: number; x?: number; y?: number }[]; places: readonly { kind: string; name: string; x: number; y: number }[] } = { circles: [], places: [] }; // LS-4
+  private legends: readonly { kind: string; x: number; y: number; active: boolean }[] = []; // LS-5b
   private weather: { cells: readonly { x: number; y: number; radiusM: number; kind: string }[]; spouts: readonly { x: number; y: number }[] } = { cells: [], spouts: [] }; // LS-3b
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly scene: Phaser.Scene;
@@ -296,6 +297,11 @@ export class Chart {
   /** LS-3b (your wish 18 Dec): the weather cells and waterspouts, drawn on the chart (the arena's watcher sees them all). */
   setWeather(cells: readonly { x: number; y: number; radiusM: number; kind: string }[], spouts: readonly { x: number; y: number }[]): void {
     this.weather = { cells, spouts };
+  }
+
+  /** LS-5b: the marks of the legends (whirlpool, kraken, the Dutchman) for the time they last. */
+  setLegends(m: readonly { kind: string; x: number; y: number; active: boolean }[]): void {
+    this.legends = m;
   }
 
   /** VIL-2: the villages as your side knows them (set before update). */
@@ -545,6 +551,44 @@ export class Chart {
       g.lineBetween(x - 4, y - 2, x + 4, y - 2);
       g.lineBetween(x - 2, y + 1, x + 2, y + 1);
       g.lineBetween(x, y + 3, x, y + 7);
+    }
+
+    // LS-5b: legends: whirlpool (a spiral), kraken (a purple head with arms), the Dutchman (a pale green ship with a glow); dashed ring while only a warning.
+    for (const m of this.legends) {
+      const c = at(m);
+      if (!insideRect(c, clip, 10)) continue;
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      if (m.kind === 'whirlpool') {
+        g.fillStyle(0x0b2a3a, m.active ? 0.8 : 0.4);
+        g.fillCircle(x, y, 7);
+        g.lineStyle(1, 0xdff4f7, 1);
+        g.beginPath();
+        g.arc(x, y, 3, 0, 4.4, false);
+        g.strokePath();
+        g.beginPath();
+        g.arc(x, y, 6, 3.1, 7.3, false);
+        g.strokePath();
+      } else if (m.kind === 'kraken') {
+        g.fillStyle(0x4a3166, m.active ? 1 : 0.5);
+        g.fillCircle(x, y, 4);
+        g.lineStyle(2, 0x6a4a8a, 1);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + 0.3;
+          g.lineBetween(x + Math.cos(a) * 4, y + Math.sin(a) * 4, x + Math.cos(a + 0.4) * 9, y + Math.sin(a + 0.4) * 9);
+        }
+        g.fillStyle(0xf2e8a0, 1);
+        g.fillRect(x - 2, y - 1, 1, 1);
+        g.fillRect(x + 1, y - 1, 1, 1);
+      } else {
+        g.fillStyle(0x7dff9a, 0.25);
+        g.fillCircle(x, y, 8);
+        g.fillStyle(0xcdeed8, 1);
+        g.fillTriangle(x - 5, y + 2, x + 5, y + 2, x + 3, y + 4);
+        g.fillRect(x - 4, y - 4, 1, 6);
+        g.fillRect(x, y - 5, 1, 7);
+        g.fillRect(x + 3, y - 4, 1, 6);
+      }
     }
 
     // VIL-2: the villages, as your side last saw them: a hut, the flag (none: no flag), ? if never seen, your garrison in green.

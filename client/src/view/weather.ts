@@ -8,9 +8,9 @@ export function weatherWord(kind: WeatherKind | null): string {
 
 /** The message when your ship comes into a cell (or out of it: null). */
 export function enterMessage(kind: WeatherKind): { title: string; line: string; good: boolean } {
-  if (kind === 'squall') return { title: 'SQUALL', line: 'GUSTS AND RAIN: SHORTEN SAIL BELOW 75% OR THE CANVAS SPLITS; POWDER DAMP', good: false };
-  if (kind === 'snow') return { title: 'SNOW', line: 'A SNOW SQUALL: YOU SEE LITTLE, YOU ARE SEEN LITTLE', good: true };
-  return { title: 'RAIN', line: 'THE POWDER IS DAMP: GUNS RELOAD SLOWER; EYES REACH LESS FAR', good: false };
+  if (kind === 'squall') return { title: 'SQUALL', line: 'GUSTS AND RAIN: SHORTEN SAIL BELOW 75% OR THE CANVAS SPLITS; WET SAILS AND POWDER: SLOWER SHIP, SLOWER GUNS', good: false };
+  if (kind === 'snow') return { title: 'SNOW', line: 'A SNOW SQUALL: ICE ON THE WATER AND THE GUNS, SLOWER SHIP, SLOWER RELOAD; YOU SEE LITTLE, YOU ARE SEEN LITTLE', good: false };
+  return { title: 'RAIN', line: 'WET SAILS AND DAMP POWDER: A LITTLE SLOWER, GUNS RELOAD SLOWER; EYES REACH LESS FAR', good: false };
 }
 
 /** A message for your MESSAGES list from a weather event about your ship, or null. */

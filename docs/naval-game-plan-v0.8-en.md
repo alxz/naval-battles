@@ -983,6 +983,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] LS-3 weather (rain, squalls, waterspout, snow in season)
 - [x] LS-4 treasure maps, digging, secret places, Ice Cove of Acklins
 - [x] LS-5 legend: whirlpool, the Flying Dutchman, kraken (+ LS-4b)
+- [x] LS-5b (18 Dec): snow / rain rework, place names, legend icons on the chart, message scrolls, sound samples, pirate census
 - [ ] LS-6 quest board in the port card
 - **Done when:** a 30-min Solo game has something to find, a night, a squall and a story to tell; arena warnings 0.
 

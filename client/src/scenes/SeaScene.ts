@@ -126,7 +126,7 @@ import { TreasureView } from './TreasureView';
 import { NightView } from './NightView';
 import { WeatherView } from './WeatherView';
 import { enterMessage, weatherMessage } from '../view/weather';
-import { legendMessage } from '../view/legendUi';
+import { legendMarks, legendMessage } from '../view/legendUi';
 import { LegendView } from './LegendView';
 import { clockWords, phaseMessage } from '../view/night';
 import { toastMs } from '../view/toasts';
@@ -1045,7 +1045,7 @@ export class SeaScene extends Phaser.Scene {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...wm });
         this.boardToast = { toast: wm, until: this.time.now + toastMs(7000) };
       }
-      const lm = legendMessage(e, this.myId); // LS-5: whirlpool, the Dutchman, the kraken
+      const lm = legendMessage(e, this.myId, this.ship(this.myId)); // LS-5: whirlpool, the Dutchman, the kraken
       if (lm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...lm });
         this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
@@ -1208,6 +1208,7 @@ export class SeaScene extends Phaser.Scene {
     this.chart.setFinds(knownFinds(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-1
     // LS-3b: the watcher of the arena sees every weather cell and waterspout on the chart; a captain does not (his eyes are the weather's first sign)
     this.chart.setTreasure(treasureMarks(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-4
+    this.chart.setLegends(legendMarks(this.sim.world, this.ship(this.myId), this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-5b
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
     this.chart.update(this.chartState, myShip, this.sim.world.wind, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), !this.arena, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));

@@ -53,6 +53,17 @@ export interface WeatherParams {
   spoutSpinDeg: number;
   spoutAvoidM: number;
   snowNorthOfY: number;
+  /** LS-5b: the speed a ship keeps inside a cell (wet sails in rain, the gale in a squall, ice in snow), full in the core. */
+  rainSpeed: number;
+  squallSpeed: number;
+  snowSpeed: number;
+  /** Reload time x this in snow (ice on the guns, cold hands). */
+  snowReload: number;
+  /** Share of the rain and squall cells that are dropped when born in the north (they belong to the south there). */
+  northRainSkip: number;
+  /** More snow births (x) and more cells allowed (+) while the captain is in the north in the snow season. */
+  snowBirthFactor: number;
+  snowExtraCells: number;
 }
 
 export const WEATHER: WeatherParams = weatherJson;
@@ -108,11 +119,19 @@ export function windAt(world: World, x: number, y: number, p: WeatherParams = WE
   return { fromRad: world.wind.fromRad + gustRad(at.cell, world.tick, p) * k, strength: Math.min(1, world.wind.strength + p.squallWindAdd * k) };
 }
 
-/** Reload time x this for a ship here (damp powder in rain and squalls, not in dry snow). */
+/** Reload time x this for a ship here (damp powder in rain and squalls; in snow ice on the guns, LS-5b). */
 export function reloadWeatherFactor(world: World, x: number, y: number, p: WeatherParams = WEATHER): number {
   const at = cellAt(world, x, y, p);
-  if (!at || at.cell.kind === 'snow') return 1;
-  return 1 + (p.wetReload - 1) * at.depth;
+  if (!at) return 1;
+  return 1 + ((at.cell.kind === 'snow' ? p.snowReload : p.wetReload) - 1) * at.depth;
+}
+
+/** LS-5b: the share of her speed a ship keeps here: wet sails in rain, a hard gale in a squall, floes and ice in snow (1 outside cells). */
+export function weatherSpeedFactor(world: World, x: number, y: number, p: WeatherParams = WEATHER): number {
+  const at = cellAt(world, x, y, p);
+  if (!at) return 1;
+  const keep = at.cell.kind === 'snow' ? p.snowSpeed : at.cell.kind === 'squall' ? p.squallSpeed : p.rainSpeed;
+  return 1 - (1 - keep) * at.depth;
 }
 
 /** Is this ship in a squall (deep enough to feel the gusts)? Bots shorten sail there. */
@@ -223,10 +242,14 @@ export function stepWeather(world: World, dt: number, p: WeatherParams = WEATHER
     }
   }
   // births
-  if (w.cells.length < p.maxCells && nextRandom(w) < (p.perHour / 3600) * seconds) {
-    const near = anchor(world, w);
+  const probe = anchor(world, w);
+  const northSnow = !!w.snow && !!probe && probe.y < p.snowNorthOfY + 2500; // LS-5b: the captain is in the snow country in the snow season
+  if (w.cells.length < p.maxCells + (northSnow ? p.snowExtraCells : 0) && nextRandom(w) < ((p.perHour * (northSnow ? p.snowBirthFactor : 1)) / 3600) * seconds) {
+    const near = probe;
     if (near) {
       const c = makeCell(world, near, p);
+      // LS-5b: rain and squalls belong to the south; in the north (out of the snow) most of them are never born
+      if (c.kind !== 'snow' && c.y < p.snowNorthOfY && nextRandom(w) < p.northRainSkip) return;
       w.cells.push(c);
       world.events.push({ type: 'weatherBorn', cellId: c.id, kind: c.kind, x: Math.round(c.x), y: Math.round(c.y), radiusM: Math.round(c.radiusM) });
       if (c.kind === 'squall' && c.strength >= p.spoutStrength && nextRandom(w) < p.spoutChance) {

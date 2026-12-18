@@ -4,11 +4,12 @@ import type { DisplayLine, MessageLog } from '../view/messageLog';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
 import { paint, textStyle } from './text';
+import { INK, drawScroll } from './scrollPaper';
 
-const GOOD = '#9af09a';
-const BAD = '#ff9a8a';
-const GOOD_DIM = '#bcd9bc';
-const BAD_DIM = '#d9b4ac';
+const GOOD = INK.good;
+const BAD = INK.bad;
+const GOOD_DIM = INK.goodDim;
+const BAD_DIM = INK.badDim;
 
 /**
  * M4d-1 (your idea 4 Dec): the MESSAGES strip. A strip with the newest message; a tap opens a list (3-10 lines),
@@ -343,25 +344,22 @@ export class MessagesWindow {
     const g = this.g.clear().setVisible(true);
     g.fillStyle(0x000000, 0.55);
     g.fillRect(0, 0, width, height);
-    g.fillStyle(0x0d2233, 0.95);
-    g.fillRoundedRect(l.panel.x, l.panel.y, l.panel.w, l.panel.h, 6);
-    g.lineStyle(1, 0xffe066, 0.8);
-    g.strokeRoundedRect(l.panel.x + 0.5, l.panel.y + 0.5, l.panel.w - 1, l.panel.h - 1, 6);
+    drawScroll(g, l.panel.x, l.panel.y, l.panel.w, l.panel.h, 0xa8321f, 7, true); // LS-5b
     g.fillStyle(0xff9d8a, 1);
     g.fillRoundedRect(l.close.x, l.close.y, l.close.w, l.close.h, 4);
     // The scroll bar on the right: the thumb shows where in the log you are (the newest at the bottom).
     const total = this.lines.length;
-    const barX = l.panel.x + l.panel.w - 10;
-    g.fillStyle(0xffffff, 0.15);
+    const barX = l.list.x + l.list.w + 6;
+    g.fillStyle(0x5a3818, 0.25);
     g.fillRect(barX, l.list.y, 4, this.rowsShown * ROW_H);
     if (total > this.rowsShown) {
       const th = Math.max(8, Math.round((this.rowsShown / total) * this.rowsShown * ROW_H));
       const span = this.rowsShown * ROW_H - th;
       const top = l.list.y + Math.round(span * (1 - this.offset / (total - this.rowsShown)));
-      g.fillStyle(0xffe066, 0.9);
+      g.fillStyle(0x6a3a1a, 0.95);
       g.fillRect(barX, top, 4, th);
     }
-    this.title.setPosition(l.panel.x + 8, l.panel.y + 7).setText(`MESSAGES ${log.items.length}`).setVisible(true);
+    this.title.setPosition(l.panel.x + 12, l.panel.y + 12).setText(`MESSAGES ${log.items.length}`).setColor(INK.title).setVisible(true);
     this.cross.setPosition(l.close.x + l.close.w / 2, l.close.y + l.close.h / 2 + 1).setVisible(true);
     const { from, to } = visibleSlice(total, this.rowsShown, this.offset);
     const shown = this.lines.slice(from, to);
