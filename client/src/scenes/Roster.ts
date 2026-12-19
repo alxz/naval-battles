@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
 import type { RosterRow } from '../view/roster';
-import { rosterSummary } from '../view/roster';
 import { paint, textStyle } from './text';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
@@ -35,6 +34,8 @@ export class Roster {
   private readonly icon: Phaser.GameObjects.Image; // M4g-4: a computer: the closed GOALS block is a flag icon beside MESSAGES
   private box = { x: 0, y: 0, w: 0, h: 0 };
   private readonly scroll: GoalsScroll; // LS-5c: the open block is a parchment scroll
+  private foeId: number | null = null; // LS-7: only the ship the goal names (none: no foes in the scroll)
+  private jobLines: readonly string[] = []; // LS-7: the quest board job (LS-6) goes into the free place
 
   constructor(scene: Phaser.Scene, touch: boolean, dockW: number | null = null) {
     this.scene = scene;
@@ -60,6 +61,12 @@ export class Roster {
     });
   }
 
+  /** LS-7 (your note 18 Dec): what the open scroll holds besides the goal: the foes only for a goal that names a ship; the job lines. */
+  setContent(foeId: number | null, jobLines: readonly string[]): void {
+    this.foeId = foeId;
+    this.jobLines = jobLines;
+  }
+
   hide(): void {
     this.scroll.hide();
     this.plate.clear();
@@ -79,7 +86,7 @@ export class Roster {
   update(rows: readonly RosterRow[], at: { x: number; y: number }, goalText = '', hat: (id: number) => boolean = () => false, flash = false, icon: { w: number; h: number; dockW: number; sideX?: number } = { w: 24, h: 18, dockW: this.dockW ?? 160 }, mark: (id: number) => CaravanMark | null = () => null): void {
     this.plate.clear();
     this.strike.clear();
-    if (rows.length === 0) return this.hide();
+    if (rows.length === 0 && goalText === '' && this.jobLines.length === 0) return this.hide();
     if (this.expanded) {
       const p = this.scene.input.activePointer;
       const b = this.box;
@@ -96,12 +103,12 @@ export class Roster {
     const shown = this.expanded ? rows.slice(0, MAX_ROWS) : [];
     const lines: { text: Phaser.GameObjects.Text; label: string; colour: string; indent: number }[] = []; // LS-5c: the old plate is gone; the scroll shows it all
     if (this.expanded) {
-      const foes = [rosterSummary(rows)];
-      shown.forEach((row) => {
+      const foes: string[] = [];
+      if (this.foeId !== null) shown.filter((row) => row.id === this.foeId).forEach((row) => {
         const m = row.state === 'seen' ? mark(row.id) : null;
         foes.push(`${row.name}${m ? ` ${markTag(m)}` : ''}${row.state === 'unknown' ? ' ?' : row.state === 'sunk' ? ' (SUNK)' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`);
       });
-      this.scroll.show(this.scene.scale.width, this.scene.scale.height, goalText, foes);
+      this.scroll.show(this.scene.scale.width, this.scene.scale.height, goalText.replace(/^GOAL: /, ''), foes, this.jobLines);
     } else this.scroll.hide();
     for (const t of [this.summary, ...this.goalRows, ...this.rows]) t.setVisible(false);
     const detailsH = lines.length > 0 ? lines.length * LINE_H + 5 : 0;

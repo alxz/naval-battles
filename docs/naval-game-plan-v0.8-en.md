@@ -986,6 +986,7 @@ Next — **step 7** (traders and bot behaviour, D52–D54):
 - [x] LS-5b (18 Dec): snow / rain rework, place names, legend icons on the chart, message scrolls, sound samples, pirate census
 - [x] LS-5c (18 Dec): watcher frame guard + error log, Solo start SE / LAN start in the easternmost port, MESSAGES / GOALS scrolls with `[a: A]`, carry goals (valuables, spy, VIP), colourful flotsam, legend sounds. Parked: a pursuer takes 10-25% of dumped cargo.
 - [x] LS-6 (18 Dec, first version): quest board, BOARD tab in the port card, 3 carry jobs a port (valuables, spy, VIP), pay from the giving port treasury.
+- [x] LS-7 (18 Dec): GOALS scroll fix + job line, the Drowned, the real Flying Dutchman (art, 3-minute clock, curse hunt, reward), legend cards with link, [a: A] and scroll (`docs/dev-log-ls-7.md`)
 - [ ] LS-6 quest board in the port card
 - **Done when:** a 30-min Solo game has something to find, a night, a squall and a story to tell; arena warnings 0.
 

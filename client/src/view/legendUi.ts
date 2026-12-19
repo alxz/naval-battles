@@ -18,7 +18,17 @@ export function legendMessage(e: SimEvent, myId: number, me?: ShipState): Legend
     case 'whirlpoolHit':
       return e.shipId === myId && e.men > 0 ? { title: 'WHIRLPOOL!', line: 'THE SEA TEARS AT THE HULL! PULL AWAY FROM THE CORE! A MAN IS LOST', good: false } : null;
     case 'ghostBorn':
-      return { title: 'A GREEN LIGHT AT SEA', line: `THE LOOKOUT CRIES: A SHIP WITHOUT A WAKE, ON FIRE WITH A PALE LIGHT, ${whereWords(me, e)}. THE DUTCHMAN!`, good: false };
+      return { title: 'A GREEN LIGHT AT SEA', line: `THE LOOKOUT CRIES: A GLOWING SHIP ON THE SEA FLOOR, WITHOUT A WAKE, ${whereWords(me, e)}. THE DROWNED!`, good: false };
+    case 'dutchmanBorn':
+      return { title: 'UNKNOWN SHIP AHEAD', line: `THE LOOKOUT CALLS: A SHIP WITH NO FLAG AND NO WAKE, BLACK SAILS IN RAGS, NOBODY ON DECK, ${whereWords(me, e)}!`, good: false };
+    case 'dutchmanMet':
+      return e.shipId === myId ? { title: 'THE FLYING DUTCHMAN!', line: `THE BOSUN FALLS TO HIS KNEES: IT IS HER! SINK HER IN ${Math.round(e.graceSeconds / 60)} MINUTES OR WE ARE ALL LOST!`, good: false } : null;
+    case 'dutchmanSunk':
+      return e.shipId === myId ? { title: 'THE DUTCHMAN SINKS!', line: `${e.fast ? 'QUICK WORK! ' : ''}A CHEST OF ${e.gold} GOLD, ${e.grape} GRAPE AND ${e.chain} CHAIN BROADSIDES${e.clue ? ', AND A TREASURE MAP' : ''} FLOAT UP. THE CURSE IS BROKEN`, good: true } : { title: 'THE DUTCHMAN SINKS', line: 'HER BLACK HULL GOES UNDER WITHOUT A SOUND', good: true };
+    case 'dutchmanCurse':
+      return e.shipId === myId ? { title: 'THE CURSE IS ON US', line: `SHE MELTS INTO THE MIST. PIRATES AND RENEGADES SCENT OUR DOOM: THEY HUNT US FOR ${e.minutes} MINUTES`, good: false } : null;
+    case 'curseEnded':
+      return e.shipId === myId && e.why === 'time' ? { title: 'THE CURSE LIFTS', line: 'THE HUNT IS OVER. THE BOSUN CROSSES HIMSELF AND SPITS TO LEEWARD', good: true } : null;
     case 'ghostCry':
       return e.shipId === myId ? { title: 'CREW', line: GHOST_CRIES[e.line % GHOST_CRIES.length] ?? GHOST_CRIES[0]!, good: false } : null;
     case 'ghostSalvo':
@@ -28,7 +38,7 @@ export function legendMessage(e: SimEvent, myId: number, me?: ShipState): Legend
     case 'ghostFaded':
       return e.shipId !== undefined ? { title: 'THE OMEN FADES', line: e.clue ? 'SHE MELTS INTO THE MIST, AND A SEALED MAP LIES ON THE DECK' : 'SHE MELTS INTO THE MIST', good: true } : null;
     case 'ghostDestroyed':
-      return e.shipId === myId ? { title: 'THE DUTCHMAN SINKS!', line: `A CHEST OF ${e.gold} GOLD FLOATS UP${e.clue ? ', AND A MAP' : ''}. THE CREW CHEERS AND CROSSES ITSELF`, good: true } : { title: 'THE DUTCHMAN SINKS', line: 'HER GREEN LIGHT GOES OUT', good: true };
+      return e.shipId === myId ? { title: 'THE DROWNED SINKS!', line: `A CHEST OF ${e.gold} GOLD FLOATS UP${e.clue ? ', AND A MAP' : ''}. THE CREW CHEERS AND CROSSES ITSELF`, good: true } : { title: 'THE DROWNED SINKS', line: 'HER GREEN LIGHT GOES OUT', good: true };
     case 'krakenBorn':
       return { title: 'THE SEA BOILS...', line: `SOMETHING HUGE RISES IN ${e.activeInSeconds} SECONDS, ${whereWords(me, e)}: THE KRAKEN!`, good: false };
     case 'krakenGrab':
@@ -41,7 +51,7 @@ export function legendMessage(e: SimEvent, myId: number, me?: ShipState): Legend
 }
 
 export interface LegendMark {
-  kind: 'whirlpool' | 'ghost' | 'kraken';
+  kind: 'whirlpool' | 'ghost' | 'kraken' | 'dutchman';
   x: number;
   y: number;
   /** false while it is only a warning (a dashed sign). */
@@ -60,5 +70,22 @@ export function legendMarks(world: World, viewer: { x: number; y: number } | und
   if (lg.kraken) out.push({ kind: 'kraken', x: lg.kraken.x, y: lg.kraken.y, active: world.tick >= lg.kraken.activeTick });
   const g = lg.ghost;
   if (g && (seeAll || (viewer && Math.hypot(viewer.x - g.x, viewer.y - g.y) <= LEGENDS.ghost.seeM))) out.push({ kind: 'ghost', x: g.x, y: g.y, active: true });
+  const d = lg.dutchman;
+  if (d && (seeAll || (viewer && Math.hypot(viewer.x - d.x, viewer.y - d.y) <= LEGENDS.dutchman.seeM))) out.push({ kind: 'dutchman', x: d.x, y: d.y, active: true });
   return out;
+}
+
+/**
+ * LS-7 (your note 18 Dec): the most told version of the legend of the Flying Dutchman and the old hands' prophecy for whoever meets her
+ * (the second card, opened by a tap on her name). The numbers are the game's own (the grace and the length of the curse).
+ */
+export function DUTCHMAN_LEGEND(graceMinutes: number, curseMinutes: number): string {
+  const g = Math.round(graceMinutes);
+  const c = Math.round(curseMinutes);
+  return (
+    'CAPTAIN VAN DER DECKEN, A DUTCHMAN, MET A HURRICANE OFF THE CAPE OF STORMS. HE SWORE TO ROUND IT IF HE HAD TO SAIL TILL THE DAY OF JUDGMENT. ' +
+    'HEAVEN TOOK HIM AT HIS WORD: HIS SHIP SAILS ON FOR EVER, BLACK, TORN AND EMPTY OF THE LIVING, AND NEVER MAKES A PORT. ' +
+    `THE OLD HANDS SAY: WHOEVER MEETS HER IS MARKED. SINK HER WITHIN ${g} MINUTES AND THE CURSE IS BROKEN: HER GRAVE GIVES UP A MAP AND A CHEST. ` +
+    `LET HER SLIP AWAY AND THE WOLVES OF THE SEA, PIRATES AND RENEGADES, SCENT YOUR DOOM AND HUNT YOU FOR ${c} MINUTES.`
+  );
 }

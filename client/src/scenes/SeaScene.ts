@@ -30,6 +30,8 @@ import { Announce } from './Announce';
 import { captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
 import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
+import { contractOf } from '../sim/contracts';
+import { goalShipId, jobLine } from '../view/jobLine';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
@@ -126,8 +128,11 @@ import { TreasureView } from './TreasureView';
 import { NightView } from './NightView';
 import { WeatherView } from './WeatherView';
 import { enterMessage, weatherMessage } from '../view/weather';
-import { legendMarks, legendMessage } from '../view/legendUi';
-import { LegendView } from './LegendView';
+import { DUTCHMAN_LEGEND, legendMarks, legendMessage } from '../view/legendUi';
+import { LEGENDS } from '../sim/legends';
+import { LegendView, loadDutchmanSheets } from './LegendView';
+import { InfoCard } from './InfoCard';
+import { directionFrame } from '../view/shipFrame';
 import { clockWords, phaseMessage } from '../view/night';
 import { toastMs } from '../view/toasts';
 import { DAYLIGHT, dayClockS, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
@@ -257,6 +262,8 @@ export class SeaScene extends Phaser.Scene {
   private night!: NightView; // LS-2: the night on the screen
   private weatherView!: WeatherView; // LS-3
   private legendView!: LegendView; // LS-5
+  private legendCard!: InfoCard; // LS-7: the Dutchman's picture with the lookout's and the bosun's words
+  private legendStory!: InfoCard; // LS-7: the legend of the Flying Dutchman, over the card (a tap on her name)
   private lastWeather: string | null = null; // LS-3: the cell your ship was in last frame
   private spoutsTold = new Set<number>(); // LS-3: waterspouts you were warned of
   private auction!: Auction; // M4-12 (D100): the sale of a prize at a port
@@ -392,6 +399,7 @@ export class SeaScene extends Phaser.Scene {
 
   preload(): void {
     loadShipSheets(this);
+    loadDutchmanSheets(this); // LS-7
     loadCannonSheets(this); // MP 18
     loadSounds(this);
     loadIslandPictures(this);
@@ -483,6 +491,8 @@ export class SeaScene extends Phaser.Scene {
     this.night = new NightView(this, () => this.tellTime()); // LS-2; LS-3b: a tap on the sky dial tells the time
     this.weatherView = new WeatherView(this); // LS-3
     this.legendView = new LegendView(this); // LS-5
+    this.legendCard = new InfoCard(this, 150);
+    this.legendStory = new InfoCard(this, 170);
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -1075,7 +1085,12 @@ export class SeaScene extends Phaser.Scene {
       const lm = legendMessage(e, this.myId, this.ship(this.myId)); // LS-5: whirlpool, the Dutchman, the kraken
       if (lm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...lm });
-        this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
+        if ((e.type === 'dutchmanBorn' || e.type === 'dutchmanMet') && !this.arena && this.textures.exists('dutchman_32_1x')) {
+          // LS-7: the lookout's call and the bosun's cry come on a card with her picture (the frame points her as she sails)
+          const d = this.sim.world.legends?.dutchman;
+          const opts = { tall: true, title: lm.title, body: lm.line, frame: d ? directionFrame(d.headingRad, 32) : 4 };
+          this.legendCard.show(this.scale.width, this.scale.height, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.legendStory.show(this.scale.width, this.scale.height, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 14, tall: true }) } : opts);
+        } else this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
       }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
@@ -1195,7 +1210,9 @@ export class SeaScene extends Phaser.Scene {
       const centre = this.cameraCentre ?? { x: 0, y: 0 };
       this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
       this.noteWeather();
-      this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll); // LS-5
+      this.legendCard.update(seconds);
+      this.legendStory.update(seconds);
+      this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
       this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
     this.boardScreen.update(this.sim.world, seconds);
@@ -1410,6 +1427,11 @@ export class SeaScene extends Phaser.Scene {
       return sh ? rosterName(sh, this.rosterMemory, people) : `SHIP ${id}`;
     };
     const goalFull = this.started ? goalLine(this.shownGoal(), nameOf) : '';
+    {
+      // LS-7: the GOALS scroll lists only the ship the goal names; the quest board job takes the free place
+      const job = this.started ? contractOf(this.sim.world, this.myId) : undefined;
+      this.roster.setContent(goalShipId(this.shownGoal()?.goal), job ? [jobLine(job, this.sim.world.tick, (i) => PORTS[i]?.name ?? '?')] : []);
+    }
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
     const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
@@ -1422,12 +1444,12 @@ export class SeaScene extends Phaser.Scene {
       const wasMessages = this.messagesWasOpen;
       if (this.roster.isExpanded() && !wasGoals) this.messages.closeList();
       else if (this.messages.isListOpen() && !wasMessages) this.roster.collapse();
-      this.roster.update(rows, { x: gb.x, y: gb.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, { w: gb.w, h: gb.h, dockW: Math.max(80, Math.min(LIST_W_PC, this.scale.width - 2 * HUD_MARGIN - sideListX(this.scale.width, this.scale.height))), sideX: sideListX(this.scale.width, this.scale.height) }, (id) => caravanMarkOf(this.sim.world, id));
+      this.roster.update(rows, { x: gb.x, y: gb.y }, goalFull, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, { w: gb.w, h: gb.h, dockW: Math.max(80, Math.min(LIST_W_PC, this.scale.width - 2 * HUD_MARGIN - sideListX(this.scale.width, this.scale.height))), sideX: sideListX(this.scale.width, this.scale.height) }, (id) => caravanMarkOf(this.sim.world, id));
       this.goalsWasOpen = this.roster.isExpanded();
       this.messagesWasOpen = this.messages.isListOpen();
     } else {
       const at = goalsIconPc();
-      this.roster.update(rows, { x: at.x, y: at.y }, goalText, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, undefined, (id) => caravanMarkOf(this.sim.world, id));
+      this.roster.update(rows, { x: at.x, y: at.y }, goalFull, (id) => this.xmas.enabled && this.xmasShips.has(id), this.sim.world.tick / 30 < this.goalFlashUntil, undefined, (id) => caravanMarkOf(this.sim.world, id));
     }
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
@@ -1453,6 +1475,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
+    if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
     this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
@@ -2268,6 +2291,9 @@ export class SeaScene extends Phaser.Scene {
           break;
         case 'ghostBorn':
           this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.9, 0);
+          break;
+        case 'dutchmanBorn':
+          this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.9, -250); // LS-7: a lower bell
           break;
         case 'krakenBorn':
           this.sounds.play('kraken-roar', e.x, e.y, ear, halfWidthM, 1, 0);

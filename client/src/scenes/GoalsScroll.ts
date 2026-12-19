@@ -40,10 +40,14 @@ export class GoalsScroll {
       e.stopPropagation();
       this.dragY = p.y;
       this.moved = false;
+      this.downHere = true;
     });
     this.blocker.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
-      if (!this.moved) this.close();
+      // LS-7 (your note 18 Dec): the tap that OPENED the scroll ends on the new blocker: only a tap that began on it closes it
+      const own = this.downHere;
+      this.downHere = false;
+      if (own && !this.moved && performance.now() - this.openedAt > 250) this.close();
     });
     this.switchZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(143);
     this.switchZone.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
@@ -69,6 +73,8 @@ export class GoalsScroll {
   }
 
   private moved = false;
+  private downHere = false; // LS-7: the press began on the scroll's own blocker
+  private openedAt = 0; // ms
 
   private scroll(steps: number): void {
     this.offset = Math.max(0, Math.min(Math.max(0, this.total - this.fit), this.offset + steps));
@@ -98,16 +104,21 @@ export class GoalsScroll {
     this.switchZone.disableInteractive();
   }
 
-  /** `goal`: the goal in words; `foes`: the foes line by line (the first is the summary, `FOES 3/8`). */
-  show(width: number, height: number, goal: string, foes: readonly string[]): void {
+  /**
+   * `goal`: the goal in words; `jobs`: the lines of the quest board job you carry (LS-6); `foes`: the foes line by line (the first is the
+   * summary, `FOES 3/8`; empty unless the goal names a ship to sink, LS-7).
+   */
+  show(width: number, height: number, goal: string, foes: readonly string[], jobs: readonly string[] = []): void {
     const large = messageSize() === 'large';
     const px = large ? 16 : 8;
     const cw = charWidth(px);
-    this.rowH = px === 16 ? 20 : 10;
+    this.rowH = px === 16 ? 22 : 11;
     const maxW = Math.floor(width * MAX_W_SHARE);
     const maxH = Math.floor(height * MAX_H_SHARE);
     const inner = Math.max(10, Math.floor((maxW - 44) / cw));
-    const goalLines = goal === '' ? [] : wrapWords(goal, inner);
+    const goalLines: string[] = [];
+    if (goal !== '') goalLines.push(...wrapWords(goal, inner));
+    for (const j of jobs) goalLines.push(...(goalLines.length > 0 ? [''] : []), ...wrapWords(j, inner));
     const foeLines: string[] = [];
     for (const f of foes) foeLines.push(...wrapWords(f, inner));
     const lines = [...goalLines, ...(goalLines.length > 0 && foeLines.length > 0 ? [''] : []), ...foeLines];
@@ -126,6 +137,7 @@ export class GoalsScroll {
       this.goalText.setFontFamily(FONT_SMALL).setFontSize(px);
       this.foeText.setFontFamily(FONT_SMALL).setFontSize(px);
     }
+    if (!this.shown) this.openedAt = performance.now();
     this.shown = true;
     const g = this.g.clear().setVisible(true);
     g.fillStyle(0x000000, 0.35);

@@ -35,7 +35,7 @@ export function canCome(world: World, f: ShipState, me: ShipState, p: FriendPara
 }
 
 /** Tell one friend about the enemy: its target, and the place you saw it at when it cannot see it itself. */
-function tellFriend(world: World, bot: { enemyId: number }, shipId: number, foe: ShipState): boolean {
+export function tellFriend(world: World, bot: { enemyId: number }, shipId: number, foe: ShipState): boolean {
   const sight = sightOf(world, shipId);
   if (!sight) return false;
   bot.enemyId = foe.id;

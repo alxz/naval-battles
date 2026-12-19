@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { drawScroll, INK } from './scrollPaper';
-import { messageSize, setMessageSize, toastBox } from '../view/messageSize';
+import { MAX_H_SHARE, messageSize, setMessageSize, toastBox } from '../view/messageSize';
+import { scrolled } from '../view/infoCardLayout';
 import { FONT_MAIN, FONT_SMALL } from './text';
 import { flagWave } from '../view/boardingUi';
 import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
@@ -36,6 +37,16 @@ export class BoardingUi {
   private readonly toastLine: Phaser.GameObjects.Text;
   private readonly toastSwitch: Phaser.GameObjects.Text; // LS-5b: [a: A]
   private readonly toastSwitchHit: Phaser.GameObjects.Zone;
+  private readonly toastZone: Phaser.GameObjects.Zone; // LS-7: a long message scrolls (wheel, finger drag)
+  private toastOffset = 0;
+  private toastLines = 0;
+  private toastFit = 0;
+  private toastRowH = 10;
+  private toastRect = { x: 0, y: 0, w: 0, h: 0 };
+  private toastDragY: number | null = null;
+  private toastTextKey = '';
+  /** LS-7: set by a touch, a drag or the wheel on the message; the scene keeps the message up while it is read (read it with takeToastTouch). */
+  private toastTouch = false;
   private toastPx = 8;
   private toastTitlePx = 8;
   private readonly okText: Phaser.GameObjects.Text;
@@ -69,6 +80,26 @@ export class BoardingUi {
       e?.stopPropagation?.();
       setMessageSize(messageSize() === 'large' ? 'normal' : 'large');
       this.drawn = '';
+    });
+    this.toastZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(127);
+    this.toastZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.toastDragY = p.y;
+      this.toastTouch = true;
+    });
+    scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.toastDragY === null || !p.isDown || this.toastLines <= this.toastFit) return;
+      const steps = -Math.trunc((p.y - this.toastDragY) / this.toastRowH);
+      if (steps !== 0) {
+        this.toastDragY -= steps * this.toastRowH;
+        this.scrollToast(steps);
+      }
+    });
+    scene.input.on('pointerup', () => {
+      this.toastDragY = null;
+    });
+    scene.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      const r = this.toastRect;
+      if (this.toastLines > this.toastFit && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) this.scrollToast(Math.sign(dy) * 2);
     });
     this.okText = text('main', '#1b1b1b');
     this.okHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(127);
@@ -155,9 +186,25 @@ export class BoardingUi {
     for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, this.toastSwitch, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
     this.okHit.disableInteractive();
     this.toastSwitchHit.disableInteractive();
+    this.toastZone.disableInteractive();
+    this.toastLines = 0;
+    this.toastFit = 0;
     this.hintHit.disableInteractive();
     for (const z of this.hits) z.disableInteractive();
     this.drawn = '';
+  }
+
+  private scrollToast(steps: number): void {
+    this.toastOffset = scrolled(this.toastOffset, steps, this.toastLines, this.toastFit);
+    this.toastTouch = true;
+    this.drawn = '';
+  }
+
+  /** LS-7: was the message touched, dragged or scrolled since the last call? (the scene then keeps it on the screen a while longer) */
+  takeToastTouch(): boolean {
+    const t = this.toastTouch;
+    this.toastTouch = false;
+    return t;
   }
 
   /** Every frame: what to show now (any of them may be null). */
@@ -166,7 +213,7 @@ export class BoardingUi {
     this.noteShown = note !== null;
     this.windowShown = win !== null;
     this.waveFlags();
-    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line, messageSize()]);
+    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line, messageSize(), this.toastOffset]);
     if (key === this.drawn) return;
     this.drawn = key;
     this.hide();
@@ -293,9 +340,37 @@ export class BoardingUi {
       // between the broadside buttons, and wraps to two lines.
       // LS-5b (your wish 18 Dec): a big scroll, up to 70% of the width and 60% of the height, with large letters and the [a: A] switch.
       const box = toastBox(messageSize(), this.width, this.height, toast.title, toast.line);
+      // LS-7 (your note 18 Dec): a message that does not fit scrolls (wheel or a finger drag); touching it keeps it on the screen
+      const textKey = `${toast.title}|${toast.line}`;
+      if (textKey !== this.toastTextKey) {
+        this.toastTextKey = textKey;
+        this.toastOffset = 0;
+      }
+      const rowH = box.linePx + box.lineSpacing + (box.linePx === 16 ? 2 : 1);
+      const headH = 22 + box.titlePx + 6 + 4;
+      const fit = Math.max(2, Math.min(box.lines.length, Math.floor((Math.floor(this.height * MAX_H_SHARE) - headH) / rowH)));
+      this.toastLines = box.lines.length;
+      this.toastFit = fit;
+      this.toastRowH = rowH;
+      this.toastOffset = scrolled(this.toastOffset, 0, box.lines.length, fit);
+      if (box.lines.length > fit) {
+        box.lines = box.lines.slice(this.toastOffset, this.toastOffset + fit);
+        box.h = headH + fit * rowH;
+        box.w = Math.min(Math.floor(this.width * 0.7), box.w + 10);
+      }
       const x = Math.round((this.width - box.w) / 2);
       const y = Math.max(4, Math.round(this.height * 0.16));
+      this.toastRect = { x, y, w: box.w, h: box.h };
       drawScroll(g, x, y, box.w, box.h, toast.good ? 0x3c8a3a : 0xa8321f, 5);
+      if (this.toastLines > fit) {
+        const tr = fit * rowH;
+        const th = Math.max(8, Math.round((fit / this.toastLines) * tr));
+        const top = y + box.lineY;
+        g.fillStyle(0x5a3818, 0.25).fillRect(x + box.w - 16, top, 4, tr);
+        g.fillStyle(0x6a3a1a, 0.95).fillRect(x + box.w - 16, top + Math.round((tr - th) * (this.toastOffset / (this.toastLines - fit))), 4, th);
+      }
+      this.toastZone.setPosition(x, y).setSize(box.w, box.h).setInteractive();
+      this.toastZone.input?.hitArea.setTo(0, 0, box.w, box.h);
       const tx = x + Math.round(box.w / 2);
       if (this.toastTitlePx !== box.titlePx) this.toastTitle.setFontFamily(FONT_MAIN).setFontSize(box.titlePx), (this.toastTitlePx = box.titlePx);
       if (this.toastPx !== box.linePx) this.toastLine.setFontFamily(box.linePx === 16 ? FONT_SMALL : FONT_SMALL).setFontSize(box.linePx), (this.toastPx = box.linePx);

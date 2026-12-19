@@ -48,6 +48,27 @@
     "hitRadiusM": 22,
     "avoidM": 450
   },
+  "dutchman": {
+    "perHour": 1.2,
+    "lifeS": 900,
+    "seeM": 900,
+    "speedMps": 4.2,
+    "turnDegPerS": 0.8,
+    "minLandM": 400,
+    "hitRadiusM": 26,
+    "hullMax": 180,
+    "graceS": 180,
+    "fastS": 60,
+    "fadeS": 20,
+    "curseS": 600,
+    "huntRangeM": 8000,
+    "tellEveryS": 5,
+    "goldMin": 300,
+    "goldMax": 500,
+    "fastGoldFactor": 2,
+    "grapeNorms": 2,
+    "chainNorms": 1
+  },
   "kraken": {
     "perHour": 1,
     "maxY": -1800,

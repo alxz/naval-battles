@@ -1,3 +1,4 @@
+// LS-7: the pale ghost of LS-5 is now called THE DROWNED in the texts (the code keeps `ghost`); the real Flying Dutchman is `dutchman`.
 // LS-5 (D110, docs/living-sea-plan-en.md section 6): the light legends. A historical sea with a little of the old sailors' tales.
 //   whirlpool       the sea turns in deep open water: a pull toward the core, a swirl, hull / sails / men lost in the core.
 //                   Announced 20 s before it pulls. Bots keep away (weatherSeamanship in sim/bot.ts).
@@ -19,14 +20,17 @@ import { distanceToLand } from './land';
 import { PORTS } from './port';
 import { nextRandom } from './random';
 import { giveMap } from './treasure';
-import type { Ball, Ghost, Island, Kraken, LegendParams, LegendState, ShipState, Whirlpool, World } from './types';
+import { tellFriend } from './friends';
+import { isOutlaw } from './payouts';
+import { AMMO } from './data';
+import type { Ball, Curse, Dutchman, Ghost, Island, Kraken, LegendParams, LegendState, ShipState, Whirlpool, World } from './types';
 
 export const LEGENDS: LegendParams = legendsJson as unknown as LegendParams;
 const TPS = 30;
 
 /** The state, made at the first need with its own dice. */
 export function legendsOf(world: World): LegendState {
-  return (world.legends ??= { rngState: (world.rngState ^ 0x51ed270b) | 0, seq: 0, whirlpools: [], born: { whirlpool: 0, omen: 0, cursed: 0, kraken: 0 } });
+  return (world.legends ??= { rngState: (world.rngState ^ 0x51ed270b) | 0, seq: 0, whirlpools: [], born: { whirlpool: 0, omen: 0, cursed: 0, kraken: 0, dutchman: 0 } });
 }
 
 function between(r: { rngState: number }, min: number, max: number): number {
@@ -150,7 +154,7 @@ function stepWhirlpools(world: World, p: LegendParams): void {
 // ---------- the Flying Dutchman ----------
 
 export const GHOST_CRIES: readonly string[] = [
-  'GOD HAVE MERCY: THE DUTCHMAN!',
+  'GOD HAVE MERCY: THE DROWNED!',
   'THE BOSUN FALLS ON HIS KNEES AND PRAYS',
   'MEN CROSS THEMSELVES: A GREEN LIGHT ON HER MASTS',
   'I SEE MY DEAD BROTHER ON HER DECK!',
@@ -309,6 +313,164 @@ function hurtGhost(world: World, ball: Ball, p: LegendParams): void {
   world.events.push({ type: 'ghostGone', id: g.id });
 }
 
+
+// ---------- the real Flying Dutchman (LS-7) ----------
+// An EMPTY black ship under torn sails crosses the open sea ahead of a captain. She is a harbinger. From the tick a lookout sees her
+// (`dutchmanMet`) the captain has `graceS` seconds to sink her. Sunk in time: a treasure map, two norms of grape shot, a norm of chain
+// shot and a chest (twice as much when it took no more than `fastS` seconds). Not sunk in time: she melts away and for `curseS` seconds
+// the pirates and renegades are told where you are every `tellEveryS` seconds (they come from `huntRangeM` away).
+
+function makeDutchman(world: World, anchor: ShipState, p: LegendParams, islands: readonly Island[]): void {
+  const lg = legendsOf(world);
+  const dp = p.dutchman;
+  const at = placeNear(world, anchor, dp.minLandM, p, islands);
+  if (!at) return;
+  lg.seq += 1;
+  // she sails ACROSS the captain's way: aimed at a point ahead of his bow, a little to one side
+  const side = nextRandom(lg) < 0.5 ? -1 : 1;
+  const ahead = { x: anchor.x + Math.cos(anchor.headingRad) * 900 - Math.sin(anchor.headingRad) * 500 * side, y: anchor.y + Math.sin(anchor.headingRad) * 900 + Math.cos(anchor.headingRad) * 500 * side };
+  const d: Dutchman = {
+    id: lg.seq,
+    x: at.x,
+    y: at.y,
+    headingRad: Math.atan2(ahead.y - at.y, ahead.x - at.x),
+    speed: dp.speedMps,
+    bornTick: world.tick,
+    untilTick: world.tick + dp.lifeS * TPS,
+    hull: dp.hullMax,
+    hullMax: dp.hullMax,
+    damage: {},
+  };
+  lg.dutchman = d;
+  lg.born.dutchman = (lg.born.dutchman ?? 0) + 1;
+  world.events.push({ type: 'dutchmanBorn', id: d.id, x: Math.round(at.x), y: Math.round(at.y) });
+}
+
+function endDutchman(world: World, cursed: boolean, shipId?: number): void {
+  const lg = legendsOf(world);
+  const d = lg.dutchman;
+  if (!d) return;
+  delete lg.dutchman;
+  world.events.push({ type: 'dutchmanGone', id: d.id, cursed, ...(shipId !== undefined ? { shipId } : {}) });
+}
+
+/** The ships a Dutchman-cursed captain is hunted by: outlaw warships of the other team within the hunting range. */
+function hunters(world: World, target: ShipState, p: LegendParams): ShipState[] {
+  const out: ShipState[] = [];
+  for (const s of world.ships) {
+    if (s.sunk || s.id === target.id || s.prizeOf || s.team === target.team) continue;
+    const params = SHIP_CLASSES[s.shipClass];
+    if (!params || params.trader || !isOutlaw(world, s)) continue;
+    if (Math.hypot(s.x - target.x, s.y - target.y) > p.dutchman.huntRangeM) continue;
+    out.push(s);
+  }
+  return out;
+}
+
+/** The curse is on this ship now. */
+export function cursedBy(world: World, shipId: number): boolean {
+  return !!world.legends?.curses?.some((c) => c.shipId === shipId);
+}
+
+function stepCurses(world: World, p: LegendParams): void {
+  const curses = world.legends?.curses;
+  if (!curses || curses.length === 0) return;
+  const keep: Curse[] = [];
+  for (const c of curses) {
+    const ship = world.ships.find((s) => s.id === c.shipId);
+    if (!ship || ship.sunk) {
+      world.events.push({ type: 'curseEnded', shipId: c.shipId, why: 'sunk' });
+      continue;
+    }
+    if (world.tick >= c.untilTick) {
+      world.events.push({ type: 'curseEnded', shipId: c.shipId, why: 'time' });
+      continue;
+    }
+    if (world.tick >= c.nextTellTick) {
+      c.nextTellTick = world.tick + p.dutchman.tellEveryS * TPS;
+      for (const h of hunters(world, ship, p)) {
+        const bot = world.bots.find((b) => b.shipId === h.id);
+        if (bot && !h.struck) tellFriend(world, bot, h.id, ship);
+      }
+    }
+    keep.push(c);
+  }
+  world.legends!.curses = keep;
+}
+
+function stepDutchman(world: World, p: LegendParams, islands: readonly Island[]): void {
+  const lg = legendsOf(world);
+  const d = lg.dutchman;
+  const dp = p.dutchman;
+  if (!d) return;
+  const dt = 1 / TPS;
+  // she sails on, a slow wander, and turns away from land and from the edge
+  d.headingRad += ((dp.turnDegPerS * Math.PI) / 180) * Math.sin((world.tick + d.id * 131) / 500) * dt;
+  const nx = d.x + Math.cos(d.headingRad) * d.speed * dt;
+  const ny = d.y + Math.sin(d.headingRad) * d.speed * dt;
+  if (distanceToLand(nx, ny, islands).distance < 250 || !goodWater(nx, ny, p)) d.headingRad += Math.PI * 0.5 * dt * 3;
+  else {
+    d.x = nx;
+    d.y = ny;
+  }
+  if (world.tick % TPS !== 0) return;
+  if (d.metTick === undefined) {
+    // the first captain (a human) whose lookout sees her starts the clock
+    for (const id of humanIds(world)) {
+      const ship = world.ships.find((s) => s.id === id);
+      if (!ship || ship.sunk || Math.hypot(ship.x - d.x, ship.y - d.y) > dp.seeM) continue;
+      d.metTick = world.tick;
+      d.metBy = ship.id;
+      d.untilTick = world.tick + (dp.graceS + dp.fadeS) * TPS;
+      world.events.push({ type: 'dutchmanMet', id: d.id, shipId: ship.id, graceSeconds: dp.graceS });
+      break;
+    }
+    if (d.metTick === undefined && world.tick >= d.untilTick) endDutchman(world, false); // nobody came: she melts into the mist
+    return;
+  }
+  if (world.tick >= d.metTick + dp.graceS * TPS) {
+    // the time is lost: she melts away and the hunt begins on the one who met her
+    const target = world.ships.find((s) => s.id === d.metBy);
+    const shipId = d.metBy;
+    endDutchman(world, true, shipId);
+    if (target && !target.sunk) {
+      (lg.curses ??= []).push({ shipId: target.id, untilTick: world.tick + dp.curseS * TPS, nextTellTick: world.tick });
+      world.events.push({ type: 'dutchmanCurse', shipId: target.id, minutes: Math.round(dp.curseS / 60), hunters: hunters(world, target, p).length });
+    }
+  }
+}
+
+/** A ball strikes the Dutchman: damage by ball; at 0 she sinks and the prize goes to the one who hurt her most (in time, always: she is gone after). */
+function hurtDutchman(world: World, ball: Ball, p: LegendParams): void {
+  const lg = legendsOf(world);
+  const d = lg.dutchman!;
+  const dp = p.dutchman;
+  const base = ball.damage ?? 27;
+  const dmg = (ball.ammo ?? 'round') === 'round' ? base : base * 0.3;
+  d.hull = Math.max(0, d.hull - dmg);
+  d.damage[ball.shipId] = (d.damage[ball.shipId] ?? 0) + dmg;
+  if (d.hull > 0) return;
+  const top = Object.entries(d.damage).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0];
+  const shipId = top ? Number(top[0]) : ball.shipId;
+  const winner = world.ships.find((s) => s.id === shipId);
+  const fast = d.metTick !== undefined && world.tick - d.metTick <= dp.fastS * TPS;
+  const gold = Math.round(between(lg, dp.goldMin, dp.goldMax) * (fast ? dp.fastGoldFactor : 1));
+  let grape = 0;
+  let chain = 0;
+  let clue = false;
+  if (winner && !winner.sunk) {
+    winner.gold = (winner.gold ?? 0) + gold;
+    const left = (winner.ammoLeft ??= { chain: AMMO.startBroadsides.chain, grape: AMMO.startBroadsides.grape });
+    grape = Math.round(AMMO.startBroadsides.grape * dp.grapeNorms);
+    chain = Math.round(AMMO.startBroadsides.chain * dp.chainNorms);
+    left.grape += grape;
+    left.chain += chain;
+    clue = !!giveMap(world, shipId, 'clue');
+  }
+  delete lg.dutchman;
+  world.events.push({ type: 'dutchmanSunk', id: d.id, shipId, fast, gold, clue, grape, chain });
+}
+
 // ---------- kraken ----------
 
 function makeKraken(world: World, anchor: ShipState, p: LegendParams, islands: readonly Island[]): void {
@@ -438,6 +600,11 @@ export function strikeLegends(world: World, ball: Ball, from: { x: number; y: nu
     hurtGhost(world, ball, p);
     return true;
   }
+  const dm = lg.dutchman;
+  if (dm && near(dm.x, dm.y, p.dutchman.hitRadiusM) && from.z <= 25) {
+    hurtDutchman(world, ball, p);
+    return true;
+  }
   const k = lg.kraken;
   if (k && world.tick >= k.activeTick) {
     for (const [i, t] of k.tentacles.entries()) {
@@ -463,6 +630,8 @@ export function stepLegends(world: World, islands: readonly Island[] = ISLANDS, 
   const lg = legendsOf(world);
   stepWhirlpools(world, p);
   stepGhost(world, p, islands);
+  stepDutchman(world, p, islands);
+  stepCurses(world, p);
   stepKraken(world, p);
   if (world.tick % p.everyTicks !== 0) return;
   const seconds = p.everyTicks / TPS;
@@ -481,6 +650,10 @@ export function stepLegends(world: World, islands: readonly Island[] = ISLANDS, 
   if (!lg.ghost && ghostWeather(world, p) && chance(p.ghost.perHour)) {
     const anchor = anchorShip(world);
     if (anchor) makeGhost(world, anchor, p, islands);
+  }
+  if (!lg.dutchman && humanIds(world).length > 0 && chance(p.dutchman.perHour)) {
+    const anchor = anchorShip(world);
+    if (anchor) makeDutchman(world, anchor, p, islands);
   }
   if (!lg.kraken && chance(p.kraken.perHour)) {
     const anchor = anchorShip(world);

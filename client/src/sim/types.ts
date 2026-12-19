@@ -156,6 +156,12 @@ export type SimEvent =
   | { type: 'ghostFaded'; id: number; shipId?: number; clue: boolean } // LS-5: an omen followed to the end leaves a map
   | { type: 'ghostDestroyed'; id: number; shipId: number; gold: number; clue: boolean } // LS-5: the cursed one sinks, a chest floats up
   | { type: 'ghostGone'; id: number } // LS-5: dawn or time
+  | { type: 'dutchmanBorn'; id: number; x: number; y: number } // LS-7: the real Flying Dutchman, an empty black ship under torn sails
+  | { type: 'dutchmanMet'; id: number; shipId: number; graceSeconds: number } // LS-7: a captain's lookout sees her: the clock starts
+  | { type: 'dutchmanSunk'; id: number; shipId: number; fast: boolean; gold: number; clue: boolean; grape: number; chain: number } // LS-7: sunk in time
+  | { type: 'dutchmanGone'; id: number; shipId?: number; cursed: boolean } // LS-7: she melts away (cursed: the time was lost, the hunt begins)
+  | { type: 'dutchmanCurse'; shipId: number; minutes: number; hunters: number } // LS-7: pirates and renegades are told where you are
+  | { type: 'curseEnded'; shipId: number; why: 'time' | 'sunk' } // LS-7
   | { type: 'krakenBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5
   | { type: 'krakenGrab'; shipId: number; krakenId: number } // LS-5: a tentacle takes a ship
   | { type: 'krakenHit'; shipId: number; krakenId: number; tentacle: number; hp: number; cut: boolean } // LS-5: your shot struck a tentacle
@@ -1798,14 +1804,42 @@ export interface Ghost {
   nextCryTick: number;
 }
 
+/** LS-7 (your note 18 Dec): the real Flying Dutchman: an empty black ship under torn sails that sails the open sea. */
+export interface Dutchman {
+  id: number;
+  x: number;
+  y: number;
+  headingRad: number;
+  speed: number;
+  bornTick: number;
+  /** She melts away unmet at this tick. */
+  untilTick: number;
+  hull: number;
+  hullMax: number;
+  /** Damage dealt by ship id. */
+  damage: Record<number, number>;
+  /** When a captain's lookout first saw her, and whose. The clock of the curse runs from it. */
+  metTick?: number;
+  metBy?: number;
+}
+
+/** LS-7: the hunt on a ship that met the Dutchman and did not sink her in time. */
+export interface Curse {
+  shipId: number;
+  untilTick: number;
+  nextTellTick: number;
+}
+
 export interface LegendState {
   rngState: number;
   seq: number;
   whirlpools: Whirlpool[];
   ghost?: Ghost;
+  dutchman?: Dutchman;
+  curses?: Curse[];
   kraken?: Kraken;
   /** For the log: how many were born. */
-  born: { whirlpool: number; omen: number; cursed: number; kraken: number };
+  born: { whirlpool: number; omen: number; cursed: number; kraken: number; dutchman?: number };
 }
 
 export interface LegendParams {
@@ -1817,5 +1851,6 @@ export interface LegendParams {
   edgeM: number;
   whirlpool: { perHour: number; warnSeconds: number; lifeMinS: number; lifeMaxS: number; minLandM: number; pullRadiusM: number; coreM: number; pullMps: number; swirlDegPerS: number; hullPerS: number; sailsPerS: number; manEveryS: number; avoidM: number };
   ghost: { perHour: number; lifeMinS: number; lifeMaxS: number; minLandM: number; cursedShare: number; speedMps: number; turnDegPerS: number; seeM: number; cryRangeM: number; cryEveryS: number; fearRangeM: number; fearPerS: number; followM: number; followSeconds: number; hullMax: number; cursedRangeM: number; reloadFactor: number; leapEveryS: number; salvoEveryS: number; salvoRangeM: number; salvoHull: number; salvoMen: [number, number]; goldMin: number; goldMax: number; hitRadiusM: number; avoidM: number };
+  dutchman: { perHour: number; lifeS: number; seeM: number; speedMps: number; turnDegPerS: number; minLandM: number; hitRadiusM: number; hullMax: number; graceS: number; fastS: number; fadeS: number; curseS: number; huntRangeM: number; tellEveryS: number; goldMin: number; goldMax: number; fastGoldFactor: number; grapeNorms: number; chainNorms: number };
   kraken: { perHour: number; maxY: number; minLandM: number; minPortM: number; warnSeconds: number; lifeSeconds: number; lonelyM: number; lonelySeconds: number; tentacles: number; tentacleHp: number; reachM: number; tipMps: number; seekM: number; grabM: number; hitRadiusM: number; topM: number; hullPerS: number; manEveryS: number; axePerS: number; cutToDive: number; gold: number; ammoDamage: { round: number; grape: number; chain: number }; avoidM: number };
 }

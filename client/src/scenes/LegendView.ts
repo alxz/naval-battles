@@ -1,11 +1,20 @@
 import Phaser from 'phaser';
+import { assetUrl } from '../assets';
+import artJson from '../data/shipArt.json';
 import { LEGENDS } from '../sim/legends';
+import { directionFrame } from '../view/shipFrame';
 import type { ShipState, World } from '../sim/types';
+
+/** LS-7: the sheets of the Flying Dutchman (tools/make_dutchman.py: the frigate's frame, 32 directions). Call from preload(). */
+export function loadDutchmanSheets(scene: Phaser.Scene): void {
+  for (const detail of [1, 2]) scene.load.spritesheet(`dutchman_32_${detail}x`, assetUrl(`assets/ships/dutchman_32_${detail}x.png`), { frameWidth: 136 * detail, frameHeight: 136 * detail });
+}
 
 /**
  * LS-5 (D110): the light legends on the screen, drawn by code each frame and only what is near the view.
  *   whirlpool  turning rings of foam round a dark core (a faint pre-ring while it is only a warning)
- *   Dutchman   a pale green frigate with torn sails and a glow that breathes; seen only inside her `seeM` (the arena sees all)
+ *   the Drowned   (was "the Dutchman" in LS-5) a pale green ghost of a sunk ship that wanders at night; seen only inside her `seeM`
+ *   Dutchman   LS-7: the real one: a black empty frigate under torn black sails, a green glow, 32 pictures; seen inside her `seeM`
  *   kraken     a boiling ring of bubbles, a dark body, tentacles of segments that sway; a cut arm sinks as a stump
  * The rules are in sim/legends.ts.
  */
@@ -13,17 +22,22 @@ export class LegendView {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly glow: Phaser.GameObjects.Graphics;
   private clock = 0;
+  private readonly textures: Phaser.Textures.TextureManager;
+  private readonly dutch: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene) {
+    this.textures = scene.textures;
     this.g = scene.add.graphics().setDepth(43);
     this.glow = scene.add.graphics().setDepth(46); // over the night's veil (45): her light is her own
+    this.dutch = scene.add.image(0, 0, 'dutchman_32_1x', 0).setDepth(43.5).setVisible(false);
   }
 
-  update(world: World, s: number, dt: number, view: { x: number; y: number; half: number }, viewer: ShipState | undefined, seeAll: boolean): void {
+  update(world: World, s: number, dt: number, view: { x: number; y: number; half: number }, viewer: ShipState | undefined, seeAll: boolean, turnRad = 0): void {
     this.clock += dt;
     const g = this.g.clear();
     const glow = this.glow.clear();
     const lg = world.legends;
+    this.dutch.setVisible(false);
     if (!lg) return;
     const inView = (x: number, y: number, r: number): boolean => Math.abs(x - view.x) <= view.half + r && Math.abs(y - view.y) <= view.half + r;
     const k = Math.max(1, s);
@@ -33,8 +47,29 @@ export class LegendView {
     }
     const gh = lg.ghost;
     if (gh && inView(gh.x, gh.y, 200) && (seeAll || (viewer && Math.hypot(viewer.x - gh.x, viewer.y - gh.y) <= LEGENDS.ghost.seeM))) this.ghost(g, glow, gh.x * s, gh.y * s, gh.headingRad, s, k, gh.kind === 'cursed' ? 0x7dff9a : 0x9fe8ff, gh.hull / gh.hullMax);
+    const dm = lg.dutchman;
+    if (dm && this.textures.exists('dutchman_32_1x') && inView(dm.x, dm.y, 120) && (seeAll || (viewer && Math.hypot(viewer.x - dm.x, viewer.y - dm.y) <= LEGENDS.dutchman.seeM))) this.dutchman(glow, dm.x, dm.y, dm.headingRad, s, k, turnRad, dm.hull / dm.hullMax);
     const kr = lg.kraken;
     if (kr && inView(kr.x, kr.y, LEGENDS.kraken.reachM + 100)) this.kraken(g, kr, world.tick, s, k);
+  }
+
+  /** LS-7: the black empty frigate: her picture by the heading seen on the screen, a green glow that breathes, a wake of mist. */
+  private dutchman(glow: Phaser.GameObjects.Graphics, x: number, y: number, heading: number, s: number, k: number, turnRad: number, health: number): void {
+    const px = x * s;
+    const py = y * s;
+    const pulse = 0.65 + 0.35 * Math.sin(this.clock * 1.9);
+    for (let i = 3; i >= 1; i--) {
+      glow.fillStyle(0x59ffc4, 0.05 * pulse * (4 - i));
+      glow.fillEllipse(px, py, (40 + i * 26) * s, (16 + i * 18) * s);
+    }
+    glow.fillStyle(0xcdeed8, 0.14);
+    for (let i = 0; i < 5; i++) glow.fillCircle(px - Math.cos(heading) * (46 + i * 14) * s + Math.sin(this.clock + i) * 3 * s, py - Math.sin(heading) * (46 + i * 14) * s, (6 + i * 2) * s);
+    const detail = s >= 1.5 ? 2 : 1;
+    const key = `dutchman_32_${detail}x`;
+    const frame = directionFrame(heading + turnRad, 32);
+    if (this.dutch.texture.key !== key || this.dutch.frame.name !== String(frame)) this.dutch.setTexture(key, frame);
+    this.dutch.setOrigin(artJson.anchorX, artJson.anchorY).setRotation(-turnRad).setScale(s / detail).setPosition(px, py).setAlpha(0.7 + 0.3 * health).setVisible(true);
+    void k;
   }
 
   private whirlpool(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, power: number, k: number): void {

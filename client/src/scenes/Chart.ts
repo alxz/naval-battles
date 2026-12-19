@@ -580,6 +580,16 @@ export class Chart {
         g.fillStyle(0xf2e8a0, 1);
         g.fillRect(x - 2, y - 1, 1, 1);
         g.fillRect(x + 1, y - 1, 1, 1);
+      } else if (m.kind === 'dutchman') {
+        g.fillStyle(0x59ffc4, 0.3);
+        g.fillCircle(x, y, 9);
+        g.fillStyle(0x0a1014, 1);
+        g.fillTriangle(x - 6, y + 2, x + 6, y + 2, x + 4, y + 5);
+        g.fillRect(x - 4, y - 5, 1, 7);
+        g.fillRect(x, y - 6, 1, 8);
+        g.fillRect(x + 3, y - 5, 1, 7);
+        g.lineStyle(1, 0x59ffc4, 1);
+        g.strokeCircle(x, y, 8);
       } else {
         g.fillStyle(0x7dff9a, 0.25);
         g.fillCircle(x, y, 8);
