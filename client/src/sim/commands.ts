@@ -13,6 +13,7 @@ import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD, BOTS } from './dat
 import { newBot } from './bot';
 import { rollSkills } from './skills';
 import { orderBroadside } from './guns';
+import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
 import { clamp } from './math';
 import { nearestOpenWater } from './spawn';
@@ -188,6 +189,11 @@ export function applyCommand(world: World, command: Command): void {
       if (ship.struck || boardingOf(world, ship.id)) break; // M4-1: a struck ship fires no more; M4-2: nor a ship locked in a boarding
       // Port law (D40): firing in a port's safe water is allowed, but it has its price (sim/law.ts).
       if (orderBroadside(world, ship, command.side, STEP_SECONDS, undefined, command.trainDeg ?? 0)) onBroadsideFired(world, ship);
+      break;
+    case 'fireAt':
+      if (ship.struck || boardingOf(world, ship.id)) break; // as for `fire`
+      if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) break; // a LAN client may send anything
+      if (orderAimedFire(world, ship, command.x, command.y, { targetId: command.targetId, volley: command.volley }, STEP_SECONDS).guns.length > 0) onBroadsideFired(world, ship); // port law (D40), as for a broadside
       break;
     case 'callHelp': // 13c: friends you see come to your fight
       world.events.push(callForHelp(world, ship));

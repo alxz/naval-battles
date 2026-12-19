@@ -22,6 +22,7 @@ import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../
 import { onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
+import { planAimedFire } from '../sim/aim';
 import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
@@ -168,7 +169,7 @@ import { isPortraitTouch } from '../view/pixelLayout';
 import { arenaResults } from '../view/arenaResults';
 import { ARENA, createArenaWorld } from '../sim/arena';
 import { ArenaLog, clock, headerLines, placeText, setLogYou, who } from '../view/arenaLog';
-import { textStyle } from './text';
+import { paint, textStyle } from './text';
 import { prizeWindowOf } from '../sim/captains';
 
 /** MP-1 (D107): the ship of the captain at this screen in Solo (the LAN client gets its own from the host in MP-3). */
@@ -305,6 +306,10 @@ export class SeaScene extends Phaser.Scene {
   private boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
+  private fireMode: 'aimed' | 'broadside' = 'aimed'; // GN-1: AIMED (a click aims the guns, the default) or BROADSIDE (the old way: a whole side at once)
+  private tabKey: Phaser.Input.Keyboard.Key | null = null;
+  private aimNote!: Phaser.GameObjects.Text; // GN-1: a short word under the icon row: OUT OF ARC, RELOADING, AIMED FIRE ...
+  private aimNoteUntil = 0;
   private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
   private aimLogged = 0; // VIL 3: how many LAN shots wrote an AIM line
   private aimShowUntil = 0; // UI 4: until when the side aim crosses show after a double tap on the sea (scene clock, ms)
@@ -506,6 +511,7 @@ export class SeaScene extends Phaser.Scene {
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
     this.choiceKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE, Phaser.Input.Keyboard.KeyCodes.FOUR].map((code) => keyboard.addKey(code)); // M4-4: the plunder window
     this.backspaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
+    this.tabKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
     this.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.escKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     keyboard.on('keydown-PAGEUP', () => this.hud.scrollDebug(-this.hud.debugPage())); // Squadrons 3: the help list (H) scrolls by pages
@@ -587,7 +593,14 @@ export class SeaScene extends Phaser.Scene {
       if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
       if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
-      if (this.doubleTap.tap(this.time.now / 1000, p.x, p.y)) this.fireAt(p.x, p.y);
+      const second = this.doubleTap.tap(this.time.now / 1000, p.x, p.y);
+      // GN-1: the default fire mode is AIMED: a click trains the guns of the side that faces it on the point; a second click calls the volley.
+      if (this.fireMode === 'aimed') {
+        if (second) this.doubleTap.reset();
+        this.fireAimed(p.x, p.y, second);
+        return;
+      }
+      if (second) this.fireAt(p.x, p.y);
     });
     // UI-6: a tap (press and release in one place) on the inner ring of a port opens its card.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -647,6 +660,8 @@ export class SeaScene extends Phaser.Scene {
       (index) => this.openPortCard(index), // UI-7: the arena's chart: a tap on a town opens its card
     );
     this.helmNotes = new HelmNotes(this);
+    this.aimNote = this.add.text(0, 0, '', textStyle('main', '#ffd27a')).setScrollFactor(0).setDepth(104).setOrigin(0.5, 0).setAlign('center').setVisible(false); // GN-1
+    this.aimNote.setShadow(1, 1, '#000000', 0, false, true);
     this.minimap = new Minimap(this, isTouch, (sea) => {
       // M3 step 7c: in the arena a click on the minimap moves the view there (M still opens the chart).
       if (this.arena && !this.chart.isOpen()) this.freeView = sea;
@@ -725,7 +740,10 @@ export class SeaScene extends Phaser.Scene {
       () => this.downloadLog(),
       () => this.endGame(),
       () => this.toggleTextSize(),
-      () => undefined,
+      () => {
+        this.toggleFireMode(); // GN-1: the FIRE button of the pause window
+        if (this.paused) this.showPauseMenu();
+      },
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -1194,10 +1212,11 @@ export class SeaScene extends Phaser.Scene {
     this.rings.labelsVisible = this.touch === null;
     // M4d-7: the fire buttons come back while a visible enemy is within 700 m (and for 4 s after).
     this.restoreElevationWhenFired();
+    this.aimNote.setVisible(this.time.now < this.aimNoteUntil).setPosition(Math.round(this.scale.width / 2), Math.round(this.scale.height * (this.touch ? 0.34 : 0.2)));
     this.touch?.setAmmoText(ammoLabel(myShip, true));
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.contactUntil = Math.max(this.contactUntil, this.time.now + 4000);
-    this.touch?.setFireShown(this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil); // B7: a tablet has the room: always
+    this.touch?.setFireShown(this.fireMode === 'broadside' && (this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil)); // GN-1: AIMED hides the L/R/B/S buttons // B7: a tablet has the room: always
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
     this.stepSales(seconds);
@@ -1225,7 +1244,7 @@ export class SeaScene extends Phaser.Scene {
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
       const shown = (['bow', 'stern'] as const).filter((side) => foeInChaserArc(myShip, hostile, side, viewJson.chaserMarkerArcDeg, viewJson.chaserMarkerRangeM));
-      this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds, 0, shown, this.time.now < this.aimShowUntil || hostile.some((sh) => !sh.sunk && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= viewJson.sideMarkerRangeM));
+      this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds, 0, shown, this.time.now < this.aimShowUntil || hostile.some((sh) => !sh.sunk && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= viewJson.sideMarkerRangeM), this.fireMode === 'aimed');
     }
 
     // 4. The camera (M3 step 8, replaces the camera circle of D43): your ship (or the watched bot) stays in the
@@ -1674,6 +1693,7 @@ export class SeaScene extends Phaser.Scene {
 
     // H shows or hides the debug text (keys and all the numbers).
     if (Phaser.Input.Keyboard.JustDown(this.keys.H)) this.panel.toggleDebugText();
+    if (this.tabKey && Phaser.Input.Keyboard.JustDown(this.tabKey)) this.toggleFireMode();
     if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.toggleConsole();
     // L saves the battle log (M3 step 7d), as in the arena.
     if (Phaser.Input.Keyboard.JustDown(this.keys.L)) this.downloadLog();
@@ -2201,6 +2221,41 @@ export class SeaScene extends Phaser.Scene {
     if (this.elevationDeg !== r.aimDeg) return; // you moved the guns yourself meanwhile: keep that
     this.elevationDeg = r.manualDeg;
     this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: r.manualDeg });
+  }
+
+  /** GN-1: TAB (and the pause menu) switch between the aimed fire and the old whole-side broadside. */
+  private toggleFireMode(): void {
+    this.fireMode = this.fireMode === 'aimed' ? 'broadside' : 'aimed';
+    this.say(this.fireMode === 'aimed' ? (this.touch ? 'AIMED FIRE: TAP THE SEA' : 'AIMED FIRE: CLICK THE SEA') : this.touch ? 'BROADSIDE: FIRE BUTTONS' : 'BROADSIDE: Q / E / SPACE', true, 2500);
+  }
+
+  /** GN-1: a short word under the icon row. */
+  private say(words: string, good: boolean, ms: number): void {
+    paint(this.aimNote, words, good ? '#9fe870' : '#ff9a7a');
+    this.aimNoteUntil = this.time.now + ms;
+  }
+
+  /** GN-1: a click (or tap) at screen (x, y): every gun of the side that faces it trains on that point and fires when loaded. */
+  private fireAimed(x: number, y: number, volley: boolean): void {
+    const me = this.ship(this.myId);
+    const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
+    if (!me || !params || me.sunk || !this.started) return;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const at = this.toWorld(x, y, s);
+    const foes = this.sim.world.ships
+      .filter((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
+      .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
+    const id = shipUnder(x, y, foes);
+    const target = id === null ? undefined : this.ship(id);
+    // A click right on a port (its mark) opens the port card (tapPortRing): it does not fire, unless an enemy ship is under it.
+    if (!target && portNear(PORTS, at.x, at.y, 22 / s) >= 0) return;
+    const plan = planAimedFire(me, target ? target.x : at.x, target ? target.y : at.y, target);
+    if (plan.reason !== 'ok') {
+      this.say(plan.reason === 'arc' ? 'OUT OF ARC: TURN THE SHIP' : plan.reason === 'range' ? 'OUT OF RANGE' : plan.reason === 'crew' ? 'NO GUNNERS ON THAT SIDE' : 'RELOADING', false, 1200);
+      return;
+    }
+    this.sim.queueCommand({ type: 'fireAt', shipId: this.myId, x: target ? target.x : at.x, y: target ? target.y : at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}) });
+    this.markers2.addGhost(target ? target.x : at.x, target ? target.y : at.y, Math.max(...plan.guns.map((gun) => gun.seconds)) + 0.8);
   }
 
   private firePlayer(side: Side): void {
@@ -2753,7 +2808,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   private showPauseMenu(): void {
-    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '');
+    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '', this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE');
   }
 
   private textSizeLabel(): string {

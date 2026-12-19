@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
+import { arcDegOf, maxRangeM, readyGuns } from '../sim/aim';
+import { GUNS } from '../sim/data';
 import { gunsOn, landingSpread, predictLanding, reloadLeft, sideAngleRad } from '../sim/guns';
 import { turnAbout } from '../view/chaserAim';
 import { STEP_SECONDS } from '../sim/step';
@@ -35,7 +37,7 @@ export class LandingMarkers {
     this.ghosts.push({ x, y, age: 0, life: seconds });
   }
 
-  update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern'], broadsidesShown = true): void {
+  update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern'], broadsidesShown = true, aimed = false): void {
     const g = this.g;
     g.clear();
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -52,9 +54,10 @@ export class LandingMarkers {
       g.lineBetween(x - r, y - r, x + r, y + r);
       g.lineBetween(x - r, y + r, x + r, y - r);
     }
+    if (aimed) this.drawArcs(ship, params, s);
     // M3 step 7c: the chasers: a small diamond where the ball would land (M4-6: the stern too, for a trader you took).
     for (const chaser of ['bow', 'stern'] as Side[]) {
-      if (gunsOn(params, chaser) <= 0 || !chasersShown.includes(chaser)) continue;
+      if (aimed || gunsOn(params, chaser) <= 0 || !chasersShown.includes(chaser)) continue;
       const p = turnAbout(ship, predictLanding(ship, params, chaser, STEP_SECONDS), chaser === 'bow' ? bowTrainDeg : 0);
       const ready = reloadLeft(ship, chaser) <= 0;
       const x = p.x * s;
@@ -63,7 +66,7 @@ export class LandingMarkers {
       g.lineStyle(2, ready ? 0xffe066 : 0x9aa5ad, ready ? 0.9 : 0.5);
       g.strokePoints([new Phaser.Math.Vector2(x, y - r), new Phaser.Math.Vector2(x + r, y), new Phaser.Math.Vector2(x, y + r), new Phaser.Math.Vector2(x - r, y)], true);
     }
-    if (!broadsidesShown) return; // UI 4: the side crosses show only near a foe or after a double tap on the sea
+    if (aimed || !broadsidesShown) return; // UI 4: the side crosses show only near a foe or after a double tap on the sea
     for (const side of ['port', 'starboard'] as Side[]) {
       const p = predictLanding(ship, params, side, STEP_SECONDS);
       const ready = reloadLeft(ship, side) <= 0;
@@ -92,6 +95,26 @@ export class LandingMarkers {
       }
       g.lineStyle(1, colour, ready ? 0.7 : 0.35);
       g.strokePoints(points, true);
+    }
+  }
+
+  /** GN-1: the firing arcs of the guns that carry (a wedge for each side, bright while a gun of it is loaded, dim while all reload). */
+  private drawArcs(ship: ShipState, params: ShipParams, s: number): void {
+    const g = this.g;
+    const reach = maxRangeM(GUNS) * 0.5 * s; // half the longest shot: the picture stays readable
+    for (const side of ['port', 'starboard', 'bow', 'stern'] as Side[]) {
+      if (gunsOn(params, side) <= 0) continue;
+      const half = (arcDegOf(ship, side, GUNS) * Math.PI) / 180;
+      const mid = sideAngleRad(ship.headingRad, side);
+      const ready = readyGuns(ship, params, side) > 0;
+      g.lineStyle(1, ready ? 0xffe066 : 0x9aa5ad, ready ? 0.45 : 0.2);
+      const x0 = ship.x * s;
+      const y0 = ship.y * s;
+      g.lineBetween(x0, y0, x0 + Math.cos(mid - half) * reach, y0 + Math.sin(mid - half) * reach);
+      g.lineBetween(x0, y0, x0 + Math.cos(mid + half) * reach, y0 + Math.sin(mid + half) * reach);
+      g.beginPath();
+      g.arc(x0, y0, reach, mid - half, mid + half, false);
+      g.strokePath();
     }
   }
 }

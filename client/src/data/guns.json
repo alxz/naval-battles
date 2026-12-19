@@ -13,5 +13,13 @@
   "sailDamage": 15,
   "crewKill": 2,
   "crewPerGun": 4,
-  "maxReloadFactor": 2.5
+  "maxReloadFactor": 2.5,
+  "arcBroadsideDeg": 30,
+  "arcChaserDeg": 20,
+  "arcBroadsidePerBattleDeg": 1,
+  "arcChaserPerBattleDeg": 0.75,
+  "leadBase": 0.5,
+  "leadPerBattle": 0.05,
+  "leadMax": 0.9,
+  "reloadJitter": 0.1
 }

@@ -77,7 +77,7 @@ describe('finishing attack in safe water (M3 step 5)', () => {
     const { events, commands } = run(world, 60, ISLANDS, { ...BOTS, finishChance: 1 });
     const decision = events.find((e) => e.type === 'finishDecision');
     expect(decision).toMatchObject({ go: true, canFinish: true });
-    expect(commands.some((c) => c.type === 'fire')).toBe(true);
+    expect(commands.some((c) => c.type === 'fire' || c.type === 'fireAt')).toBe(true);
     expect(events.some((e) => e.type === 'offender' && e.shipId === 2)).toBe(true);
     const me = world.ships[0]!;
     // Either it sank you, or the attack ran out: then it runs from the shore guns.
@@ -88,7 +88,7 @@ describe('finishing attack in safe water (M3 step 5)', () => {
     const world = setUp(30);
     const { events, commands } = run(world, 25, ISLANDS, { ...BOTS, finishChance: 0, finishRecklessChance: 0 });
     expect(events.filter((e) => e.type === 'finishDecision')).toHaveLength(1);
-    expect(commands.some((c) => c.type === 'fire')).toBe(false);
+    expect(commands.some((c) => c.type === 'fire' || c.type === 'fireAt')).toBe(false);
     expect(world.bots[0]!.mode).toBe('idle');
   });
 

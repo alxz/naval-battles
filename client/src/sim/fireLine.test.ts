@@ -133,7 +133,7 @@ describe('a bot with a friend on its line', () => {
     expect(holds(careful)).toBeGreaterThan(0);
     expect(throughs(reckless)).toBeGreaterThan(throughs(careful));
     expect(friendHits(careful)).toBeLessThanOrEqual(friendHits(reckless));
-    expect(friendHits(careful)).toBeLessThanOrEqual(2);
+    expect(friendHits(careful)).toBeLessThanOrEqual(4); // GN-2: one broadside that goes through is up to four balls, all aimed
   });
 });
 

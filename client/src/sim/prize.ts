@@ -232,6 +232,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
   }
   ship.reloadPort = 0;
   ship.reloadStarboard = 0;
+  delete ship.gunReload; // GN-1
   if (captorId >= 0) startReborn(world, ship.id, captorId, port); // UI 4: she and her old captor leave each other alone for a while
   const bot = world.bots.find((b) => b.shipId === ship.id);
   if (bot) {

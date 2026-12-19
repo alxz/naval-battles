@@ -53,6 +53,15 @@ export interface GunParams {
   crewKill: number; // sailors one ball kills at crew share 1.0 (round shot) when it hits the hull
   crewPerGun: number; // a gun needs this many sailors; with fewer, fewer guns fire (plan 4.4)
   maxReloadFactor: number; // a short crew reloads slower: reload x min(this, full crew / crew)
+  // GN-1 (aimed fire): the firing arcs, the lead of the gunners and the spread of the reload of single guns
+  arcBroadsideDeg: number; // a broadside gun trains this far either side of abeam
+  arcChaserDeg: number; // a bow or stern gun trains this far either side of the centre line
+  arcBroadsidePerBattleDeg: number; // the broadside arc grows with the captain's Battle skill by this much per level
+  arcChaserPerBattleDeg: number; // the same for the chasers
+  leadBase: number; // share of the target's own motion the gunners lead at Battle 0
+  leadPerBattle: number; // added per Battle level
+  leadMax: number; // never more than this share
+  reloadJitter: number; // each gun reloads reloadSeconds x (1 +- this), seeded, so the guns drift apart
 }
 
 /** The three kinds of ammunition (plan 4.5). A plain string, no enum. */
@@ -103,6 +112,8 @@ export interface PendingShot {
   salvoErrorDeg: number; // the roll error of this broadside: the same for every gun in it
   ammo: AmmoType; // what the broadside was loaded with when it was ordered
   trainDeg?: number; // M3 step 7b/7c: the chasers trained this far off the centre line (+ = clockwise)
+  aimDirRad?: number; // GN-1: the gun was trained on a point: the ball leaves in this direction (world radians) ...
+  aimElevDeg?: number; // ... and at this elevation (the ship's own elevation is not used)
 }
 
 /** Things that happened during one step, for the screen (sounds, splashes, flashes). */
@@ -310,6 +321,8 @@ export interface ShipState {
   crew?: number; // sailors left (0 .. the class's crew)
   cargo?: number; // M3 step 7a: how full the hold is, 0..1 (traders only; absent = empty)
   ammo?: AmmoType; // what the next broadside is loaded with
+  gunReload?: Partial<Record<Side, number[]>>; // GN-1: seconds until each gun of a battery is loaded again (absent = all loaded)
+  ammoCarry?: number; // GN-1: guns fired by aimed fire not yet paid for in a whole broadside of chain or grape
   ammoLeft?: { chain: number; grape: number }; // broadsides of each left; round shot is not counted yet (bought in port in M5)
   /** M4-1 (D92): it has struck its colours to `byShipId`: sails down, no fire, a white flag. `aloneSeconds`: how long the captor has been away (re-hoists at rehoistSeconds). */
   struck?: { byShipId: number; seconds: number; aloneSeconds: number };
@@ -1152,6 +1165,7 @@ export type Command =
   | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
   | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
   | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
+  | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean } // GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in

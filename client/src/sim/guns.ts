@@ -82,9 +82,10 @@ export const NO_ERROR: ShotError = { elevationDeg: 0, directionDeg: 0 };
  * `error` turns the gun a little (accuracy, step 3); without it the ball flies exactly as aimed.
  * By default the gun numbers of the ammunition the ship has loaded (chain and grape fly slower).
  */
-export function launchBall(ship: ShipState, side: Side, from: { x: number; y: number }, g: GunParams = ammoGuns(batteryAmmo(ship, side)), error: ShotError = NO_ERROR): Ball {
-  const out = sideAngleRad(ship.headingRad, side) + degToRad(error.directionDeg);
-  const elev = degToRad(ship.elevationDeg + error.elevationDeg);
+export function launchBall(ship: ShipState, side: Side, from: { x: number; y: number }, g: GunParams = ammoGuns(batteryAmmo(ship, side)), error: ShotError = NO_ERROR, aim?: { dirRad: number; elevDeg: number }): Ball {
+  // GN-1: a gun trained on a point (aim) fires where it was laid; otherwise straight abeam at the ship's own elevation.
+  const out = (aim ? aim.dirRad : sideAngleRad(ship.headingRad, side)) + degToRad(error.directionDeg);
+  const elev = degToRad((aim ? aim.elevDeg : ship.elevationDeg) + error.elevationDeg);
   const horizontal = g.muzzleSpeed * Math.cos(elev);
   return {
     id: 0,
@@ -155,12 +156,20 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
     world.pendingShots.push(shot);
   }
   // A short crew loads slower (plan 4.4).
-  const reload = params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
+  const reload = batteryReloadSeconds(world, ship, params, g);
+  // GN-1: every gun of the battery starts loading (a broadside fires them all); the aimed-fire mode reads these timers.
+  if (!ship.gunReload) ship.gunReload = {};
+  ship.gunReload[side] = new Array<number>(n).fill(reload);
   if (side === 'port') ship.reloadPort = reload;
   else if (side === 'starboard') ship.reloadStarboard = reload;
   else if (side === 'stern') ship.reloadStern = reload;
   else ship.reloadBow = reload;
   return true;
+}
+
+/** Seconds one gun takes to load again: a short crew loads slower, skilled gunners faster, damp powder (LS-3) and the ghost (LS-5) slower. */
+export function batteryReloadSeconds(world: World, ship: ShipState, params: ShipParams, g: GunParams = GUNS): number {
+  return params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
 }
 
 /** The reload time this ship would get now (the HUD draws the pie against it). */
@@ -171,6 +180,22 @@ export function reloadSecondsOf(ship: ShipState, g: GunParams = GUNS): number {
 /** Fire the guns whose time has come, move every ball, and make splashes. */
 export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, islands: readonly Island[] = ISLANDS): void {
   for (const ship of world.ships) {
+    if (ship.gunReload) {
+      // GN-1: single guns load on their own; the entry goes when every gun is loaded (absent = all loaded, as before).
+      let any = false;
+      for (const side of Object.keys(ship.gunReload) as Side[]) {
+        const timers = ship.gunReload[side];
+        if (!timers) continue;
+        let left = false;
+        for (let i = 0; i < timers.length; i++) {
+          timers[i] = Math.max(0, timers[i]! - dt);
+          if (timers[i]! > 0) left = true;
+        }
+        if (left) any = true;
+        else delete ship.gunReload[side];
+      }
+      if (!any) delete ship.gunReload;
+    }
     ship.reloadPort = Math.max(0, ship.reloadPort - dt);
     ship.reloadStarboard = Math.max(0, ship.reloadStarboard - dt);
     if (ship.reloadStern !== undefined) {
@@ -202,7 +227,7 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
         elevationDeg: shot.salvoErrorDeg + nextGaussian(world) * sigma,
         directionDeg: nextGaussian(world) * sigma + (shot.trainDeg ?? 0),
       };
-      const ball = launchBall(ship, shot.side, from, ammoG, error);
+      const ball = launchBall(ship, shot.side, from, ammoG, error, shot.aimDirRad !== undefined ? { dirRad: shot.aimDirRad, elevDeg: shot.aimElevDeg ?? ship.elevationDeg } : undefined);
       ball.id = world.nextBallId++;
       if (ammo !== 'round') ball.ammo = ammo;
       world.balls.push(ball);

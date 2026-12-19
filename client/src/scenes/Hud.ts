@@ -762,8 +762,8 @@ export function debugLines(info: {
   return [
     `version ${VERSION}`,
     'A / D rudder     W / S sails',
-    'Q / E fire port / starboard',
-    'SPACE bow  BACKSPACE stern chasers',
+    'CLICK the sea: aimed fire, 2x = volley',
+    'TAB aimed / whole side (Q E SPACE BS)',
     '1 2 3 ammo   + / - guns up / down',
     'G board (close, slow)  window: 1-4',
     'Shift + / - or wheel: zoom',

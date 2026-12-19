@@ -40,6 +40,7 @@ import { CONVOY, escortSpares, recallEscort, escortNear as hasEscortNear, inCara
 import { BOTS, DAMAGE, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
+import { planAimedFire } from './aim';
 import { touchesLand } from './land';
 import { clamp } from './math';
 import { nextGaussian } from './random';
@@ -312,6 +313,11 @@ export function aimPoint(ship: ShipState, enemy: ShipState, flightSeconds: numbe
   const rvy = enemy.speed * Math.sin(enemy.headingRad) - ship.speed * Math.sin(ship.headingRad);
   return { x: enemy.x + rvx * flightSeconds, y: enemy.y + rvy * flightSeconds };
 }
+
+/** GN-2: metres of range one degree of elevation error is worth at about 150 m (the old aimErrorDeg is turned into a range error). */
+const BOT_METRES_PER_DEG = 24;
+/** GN-2: a bot fires when this share of the guns that bear are loaded (a salvo, not a dribble). */
+const BOT_READY_SHARE = 0.75;
 
 /** Room the bot keeps between its hull and the shore, metres. */
 const LAND_CLEARANCE_M = 15;
@@ -1313,52 +1319,52 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // the law-abiding ships around it and became offenders in turn. Hold the fire while a protected ship is near the aim point.
   if (!goIn && bystanderNear(world, ship.id, enemy.id, target, ports, p.bystanderClearM)) return commands;
   if (inTruce(world, ship.id, enemy.id)) return commands; // M4f-2: no fire at the ship it has just parted from in a boarding
+  // GN-2: the bot shoots as the player does (the `fireAt` command): it points at the enemy, its gunners lead by their skill,
+  // and every gun that bears fires when it is loaded. The old elevation commands and the "abeam only" rule are gone.
   const aimDistance = Math.hypot(target.x - ship.x, target.y - ship.y);
-  const maxDeg = GUNS.maxElevationDeg;
-  const longest = predictLanding({ ...ship, speed: 0, elevationDeg: maxDeg }, params, side, STEP_SECONDS);
+  const longest = predictLanding({ ...ship, speed: 0, elevationDeg: GUNS.maxElevationDeg }, params, side, STEP_SECONDS);
   const inRange = aimDistance <= Math.hypot(longest.x - ship.x, longest.y - ship.y) * p.fireRangeShare;
-  const wanted = inRange ? aimElevation(ship, params, side, aimDistance, maxDeg) : null;
-  if (wanted !== null) {
-    const goalDeg = clamp(wanted + bot.aimErrorDeg, 0, maxDeg);
-    const stepDeg = p.elevationDegPerSecond * thinkSeconds;
-    const next = ship.elevationDeg + clamp(goalDeg - ship.elevationDeg, -stepDeg, stepDeg);
-    if (Math.abs(next - ship.elevationDeg) > 1e-6) commands.push({ type: 'setElevation', shipId: id, valueDeg: next });
-    // The guns fire straight abeam, so fire only when the aim point lies close to that line.
-    const offBeam = normalizeAngle(Math.atan2(target.y - ship.y, target.x - ship.x) - sideAngleRad(ship.headingRad, side));
-    const ready = reloadLeft(ship, side) <= 0;
-    // M3 step 7f: the chasers are not trained any more; like a broadside they fire only when the aim point lies on their line.
-    const inArc = Math.abs(Math.sin(offBeam)) * aimDistance <= p.fireOffsetM && Math.cos(offBeam) > 0;
-    const onElevation = Math.abs(next - goalDeg) <= p.aimToleranceDeg;
-    // M3 step 7b: no shot into a hill or a cliff (the balls would stick in the land).
-    const clear = ready && inArc && onElevation ? shotClear(ship, target, next, islands) : true;
-    // MP-11: look before firing. A friend (same team, a human too) on the flight path takes the ball: hold the fire, unless this
-    // bot is bold and careless enough to fire all the same (a fresh roll every few seconds). Meanwhile it keeps its course, and after a
-    // while turns a little away from the friend, so that the line opens (or it boards or rams by its own rule).
-    const friend = ready && inArc && onElevation && clear ? friendOnLine(world, ship, enemy.id, target, FRIEND_FIRE) : null;
-    if (friend) {
-      const through = firesThrough(world, bot, ship, friend, FRIEND_FIRE);
-      if (through) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through });
-      if (!through) {
-        const before = bot.blockedSeconds ?? 0;
-        bot.blockedSeconds = before + thinkSeconds;
-        if (Math.floor(bot.blockedSeconds) !== Math.floor(before)) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through }); // (one a second, not one a think)
-        if (bot.blockedSeconds >= FRIEND_FIRE.blockedNudgeSeconds) {
-          const away = Math.sign(Math.sin(normalizeAngle(Math.atan2(friend.y - ship.y, friend.x - ship.x) - ship.headingRad))) || 1;
-          const set = commands.filter((c) => c.type === 'setRudder');
-          const last = set.length > 0 ? (set[set.length - 1] as { value: number }).value : ship.rudder;
-          commands.push({ type: 'setRudder', shipId: id, value: clamp(last - away * FRIEND_FIRE.nudgeRad, -1, 1) });
-        }
-        return commands;
+  if (!inRange) return commands;
+  // Its own misjudgement of the range (the old aimErrorDeg of the elevation, about 24 m a degree) moves the point it aims at.
+  const toEnemy = Math.atan2(enemy.y - ship.y, enemy.x - ship.x);
+  const rangeErrM = bot.aimErrorDeg * BOT_METRES_PER_DEG;
+  const aimX = enemy.x + Math.cos(toEnemy) * rangeErrM;
+  const aimY = enemy.y + Math.sin(toEnemy) * rangeErrM;
+  const plan = planAimedFire(ship, aimX, aimY, enemy);
+  // A salvo, not a dribble: wait until most of the guns that bear are loaded (the manned ones, at least one).
+  const bearingGuns = plan.side ? gunsOn(params, plan.side) : 0;
+  const wantReady = Math.max(1, Math.ceil(Math.min(bearingGuns, Math.floor(crewOf(ship) / GUNS.crewPerGun)) * BOT_READY_SHARE));
+  const ready = plan.reason === 'ok' && plan.guns.length >= wantReady;
+  // M3 step 7b: no shot into a hill or a cliff (the balls would stick in the land).
+  const first = plan.guns[0];
+  const lineClear = ready && first ? shotClear(ship, target, first.elevDeg, islands) : true;
+  // MP-11: look before firing. A friend (same team, a human too) on the flight path takes the ball: hold the fire, unless this
+  // bot is bold and careless enough to fire all the same (a fresh roll every few seconds). Meanwhile it keeps its course, and after a
+  // while turns a little away from the friend, so that the line opens (or it boards or rams by its own rule).
+  const friend = ready && lineClear ? friendOnLine(world, ship, enemy.id, target, FRIEND_FIRE) : null;
+  if (friend) {
+    const through = firesThrough(world, bot, ship, friend, FRIEND_FIRE);
+    if (through) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through });
+    if (!through) {
+      const before = bot.blockedSeconds ?? 0;
+      bot.blockedSeconds = before + thinkSeconds;
+      if (Math.floor(bot.blockedSeconds) !== Math.floor(before)) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through }); // (one a second, not one a think)
+      if (bot.blockedSeconds >= FRIEND_FIRE.blockedNudgeSeconds) {
+        const away = Math.sign(Math.sin(normalizeAngle(Math.atan2(friend.y - ship.y, friend.x - ship.x) - ship.headingRad))) || 1;
+        const set = commands.filter((c) => c.type === 'setRudder');
+        const last = set.length > 0 ? (set[set.length - 1] as { value: number }).value : ship.rudder;
+        commands.push({ type: 'setRudder', shipId: id, value: clamp(last - away * FRIEND_FIRE.nudgeRad, -1, 1) });
       }
-    } else if (ready && inArc && onElevation && clear) {
-      delete bot.blockedSeconds;
+      return commands;
     }
-    if (ready && inArc && onElevation && clear) {
-      delete bot.blockedSeconds;
-      commands.push({ type: 'fire', shipId: id, side });
-      bot.quietSeconds = 0;
-      bot.aimErrorDeg = nextGaussian(world) * bot.personality.aimErrorSigmaDeg; // a new misjudgement for the next broadside
-    }
+  } else if (ready && lineClear) {
+    delete bot.blockedSeconds;
+  }
+  if (ready && lineClear) {
+    delete bot.blockedSeconds;
+    commands.push({ type: 'fireAt', shipId: id, x: aimX, y: aimY, targetId: enemy.id });
+    bot.quietSeconds = 0;
+    bot.aimErrorDeg = nextGaussian(world) * bot.personality.aimErrorSigmaDeg; // a new misjudgement for the next broadside
   }
   return commands;
 }

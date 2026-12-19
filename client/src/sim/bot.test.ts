@@ -340,7 +340,7 @@ describe('fleeing and repair (package B)', () => {
     });
     // Collisions between the bots themselves (since M3 step 6 they may ram you on purpose).
     for (const e of events) if (e.type === 'collision' && e.shipA !== 1 && e.shipB !== 1 && e.damageA + e.damageB > 0) collisions++;
-    expect(collisions).toBeLessThanOrEqual(1);
+    expect(collisions).toBeLessThanOrEqual(2); // GN-2: bots fire from any bearing now, so the dance differs a little
     expect(events.some((e) => e.type === 'hit' && e.shipId === 1)).toBe(true); // and they still fight you
   });
 });

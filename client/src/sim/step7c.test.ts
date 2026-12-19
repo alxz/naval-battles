@@ -76,10 +76,34 @@ describe('bow chasers (M3 step 7c)', () => {
     for (let i = 0; i < 30 * 20 && !fired; i++) {
       w.tick++;
       const commands = thinkBot(w, bot, []);
-      fired = commands.some((c) => c.type === 'fire' && c.side === 'bow');
+      fired = commands.some((c) => (c.type === 'fireAt' || (c.type === 'fire' && c.side === 'bow')));
       for (const c of commands) applyCommand(w, c);
     }
     expect(fired).toBe(true);
+  });
+});
+
+describe('GN-2: bots shoot aimed', () => {
+  withPerfectGuns();
+  it('a bot fires a fireAt that names its enemy when the enemy is inside a firing arc (here 18 degrees off the beam), and the balls fly', () => {
+    const me = shipOf(1, 'frigate', 0, 0, 0);
+    const prey = shipOf(2, 'fluyt', 40, 120, 0); // to starboard and a little ahead
+    const w = emptyWorld([me, prey]);
+    const bot = newBot(1, 2, w);
+    bot.mode = 'chase';
+    bot.aimErrorDeg = 0;
+    w.bots.push(bot);
+    let order: { targetId?: number } | null = null;
+    for (let i = 0; i < 30 * 20 && !order; i++) {
+      w.tick++;
+      for (const c of thinkBot(w, bot, [])) {
+        if (c.type === 'fireAt') order = c;
+        applyCommand(w, c);
+      }
+    }
+    expect(order).not.toBeNull();
+    expect(order!.targetId).toBe(2);
+    expect(w.pendingShots.length).toBeGreaterThan(0);
   });
 });
 

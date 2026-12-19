@@ -39,6 +39,7 @@ const CLIENT_COMMANDS: ReadonlySet<string> = new Set([
   'setElevation',
   'setAmmo',
   'fire',
+  'fireAt', // GN-1
   'jettison', 'acceptContract', 'abandonContract', // LS-6
   'setRoute',
   'clearRoute',

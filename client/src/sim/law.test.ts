@@ -202,7 +202,7 @@ describe('port law in the real sea', () => {
     world.bots = [newBot(botShip!.id, me!.id, world)];
     for (let i = 0; i < 30 * 20; i++) {
       for (const c of thinkBots(world, ISLANDS)) {
-        if (c.type === 'fire') expect(safePortIndex(botShip!.x, botShip!.y)).toBe(-1);
+        if (c.type === 'fire' || c.type === 'fireAt') expect(safePortIndex(botShip!.x, botShip!.y)).toBe(-1);
         applyCommand(world, c);
       }
       stepWorld(world);
@@ -220,7 +220,7 @@ describe('port law in the real sea', () => {
     let fired = 0;
     for (let i = 0; i < 30 * 60; i++) {
       for (const c of thinkBots(world, ISLANDS)) {
-        if (c.type === 'fire') fired++;
+        if (c.type === 'fire' || c.type === 'fireAt') fired++;
         applyCommand(world, c);
       }
       stepWorld(world);
