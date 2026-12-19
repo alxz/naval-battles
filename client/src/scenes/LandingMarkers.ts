@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
-import { arcDegOf, maxRangeM, readyGuns } from '../sim/aim';
+import { arcDegOf, maxRangeM } from '../sim/aim';
 import { GUNS } from '../sim/data';
 import { gunsOn, landingSpread, predictLanding, reloadLeft, sideAngleRad } from '../sim/guns';
 import { turnAbout } from '../view/chaserAim';
@@ -19,6 +19,10 @@ const ELLIPSE_POINTS = 32;
 export class LandingMarkers {
   private readonly g: Phaser.GameObjects.Graphics;
   /** Ghost crosses: where a broadside was aimed when it was fired. They fade while the balls fly. */
+  /** GN-1b: red crosses where a click was refused. */
+  private readonly refusals: { x: number; y: number; age: number; life: number }[] = [];
+  /** GN-2: the aim shown while SHIFT is held (PC) or for 5 s after a tap (touch). */
+  private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; radiusM: number; dirRad: number } | null = null;
   private readonly ghosts: { x: number; y: number; age: number; life: number }[] = [];
 
   constructor(scene: Phaser.Scene) {
@@ -30,6 +34,14 @@ export class LandingMarkers {
   /** How many ghost crosses are alive now (for the log). */
   ghostCount(): number {
     return this.ghosts.length;
+  }
+
+  addRefusal(x: number, y: number, seconds: number): void {
+    this.refusals.push({ x, y, age: 0, life: seconds });
+  }
+
+  setAim(a: { x: number; y: number; side: Side | null; ok: boolean; settle: number; radiusM: number; dirRad: number } | null): void {
+    this.aim = a;
   }
 
   /** Leave a ghost cross at (x, y) metres for `seconds` (the flight time plus a moment). */
@@ -54,7 +66,19 @@ export class LandingMarkers {
       g.lineBetween(x - r, y - r, x + r, y + r);
       g.lineBetween(x - r, y + r, x + r, y - r);
     }
-    if (aimed) this.drawArcs(ship, params, s);
+    for (let i = this.refusals.length - 1; i >= 0; i--) {
+      const f = this.refusals[i]!;
+      f.age += dt;
+      if (f.age >= f.life) {
+        this.refusals.splice(i, 1);
+        continue;
+      }
+      const r = 4 + 2 * s;
+      g.lineStyle(2, 0xff5a4a, 0.9 * (1 - f.age / f.life));
+      g.lineBetween(f.x * s - r, f.y * s - r, f.x * s + r, f.y * s + r);
+      g.lineBetween(f.x * s - r, f.y * s + r, f.x * s + r, f.y * s - r);
+    }
+    if (aimed && this.aim) this.drawAim(ship, params, s, this.aim);
     // M3 step 7c: the chasers: a small diamond where the ball would land (M4-6: the stern too, for a trader you took).
     for (const chaser of ['bow', 'stern'] as Side[]) {
       if (aimed || gunsOn(params, chaser) <= 0 || !chasersShown.includes(chaser)) continue;
@@ -98,23 +122,42 @@ export class LandingMarkers {
     }
   }
 
-  /** GN-1: the firing arcs of the guns that carry (a wedge for each side, bright while a gun of it is loaded, dim while all reload). */
-  private drawArcs(ship: ShipState, params: ShipParams, s: number): void {
+  /** GN-2: the arc of the side that serves the aim (full range), the cross and the scatter circle, which shrinks as the guns settle. */
+  private drawAim(ship: ShipState, params: ShipParams, s: number, aim: NonNullable<LandingMarkers['aim']>): void {
     const g = this.g;
-    const reach = maxRangeM(GUNS) * 0.5 * s; // half the longest shot: the picture stays readable
-    for (const side of ['port', 'starboard', 'bow', 'stern'] as Side[]) {
-      if (gunsOn(params, side) <= 0) continue;
-      const half = (arcDegOf(ship, side, GUNS) * Math.PI) / 180;
-      const mid = sideAngleRad(ship.headingRad, side);
-      const ready = readyGuns(ship, params, side) > 0;
-      g.lineStyle(1, ready ? 0xffe066 : 0x9aa5ad, ready ? 0.45 : 0.2);
+    if (aim.side && gunsOn(params, aim.side) > 0) {
+      const half = (arcDegOf(ship, aim.side, GUNS) * Math.PI) / 180;
+      const mid = sideAngleRad(ship.headingRad, aim.side);
+      const reach = maxRangeM(GUNS) * s;
       const x0 = ship.x * s;
       const y0 = ship.y * s;
+      g.lineStyle(1, 0xffe066, 0.4);
       g.lineBetween(x0, y0, x0 + Math.cos(mid - half) * reach, y0 + Math.sin(mid - half) * reach);
       g.lineBetween(x0, y0, x0 + Math.cos(mid + half) * reach, y0 + Math.sin(mid + half) * reach);
       g.beginPath();
       g.arc(x0, y0, reach, mid - half, mid + half, false);
       g.strokePath();
     }
+    const colour = !aim.ok ? 0xff5a4a : aim.settle >= 1 ? 0x9fe870 : 0xffe066;
+    const x = aim.x * s;
+    const y = aim.y * s;
+    const r = 4 + 2 * s;
+    g.lineStyle(2, colour, 0.95);
+    g.lineBetween(x - r, y, x + r, y);
+    g.lineBetween(x, y - r, x, y + r);
+    // The scatter: a long axis along the line of fire (elevation error), a short one across it.
+    const a = Math.max(3, aim.radiusM * s * 1.6);
+    const b = Math.max(2, aim.radiusM * s);
+    const cos = Math.cos(aim.dirRad);
+    const sin = Math.sin(aim.dirRad);
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < ELLIPSE_POINTS; i++) {
+      const t = (i / ELLIPSE_POINTS) * Math.PI * 2;
+      const u = Math.cos(t) * a;
+      const v = Math.sin(t) * b;
+      pts.push(new Phaser.Math.Vector2(x + u * cos - v * sin, y + u * sin + v * cos));
+    }
+    g.lineStyle(1, colour, 0.8);
+    g.strokePoints(pts, true);
   }
 }

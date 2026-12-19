@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
-import { arcDegOf, elevationFor, flightTable, gunReloadLeft, leadShareOf, maxRangeM, orderAimedFire, planAimedFire, readyGuns } from './aim';
+import { arcDegOf, elevationFor, flightTable, gunReloadLeft, leadShareOf, maxRangeM, orderAimedFire, planAimedFire, readyGuns , scatterMulOf, settleSecondsOf } from './aim';
 import { GUNS, SHIP_CLASSES } from './data';
 import { STEP_SECONDS, stepWorld } from './step';
 import { withPerfectGuns } from './testing';
@@ -65,14 +65,15 @@ describe('arcs and lead', () => {
 });
 
 describe('planAimedFire: who can fire at a point', () => {
-  it('a point abeam to starboard: only the starboard guns bear, all of them, laid on one point', () => {
+  it('a point abeam to starboard: only the starboard guns bear, all of them, firing parallel (GN-2)', () => {
     const plan = planAimedFire(ship(), 0, 120);
     expect(plan.side).toBe('starboard');
     expect(plan.reason).toBe('ok');
     expect(plan.guns.length).toBe(sloop.gunsPerSide);
-    // Every gun is laid to land on the same point: the directions converge on it.
+    // GN-2: parallel fire: one direction and one elevation for every gun of the side.
     const dirs = plan.guns.map((a) => a.dirRad);
-    expect(Math.max(...dirs) - Math.min(...dirs)).toBeGreaterThan(0.001);
+    expect(Math.max(...dirs) - Math.min(...dirs)).toBeLessThan(1e-9);
+    expect(new Set(plan.guns.map((a) => a.elevDeg)).size).toBe(1);
   });
   it('a point to port never uses the starboard guns, and vice versa', () => {
     expect(planAimedFire(ship(), 0, -120).side).toBe('port');
@@ -195,15 +196,20 @@ describe('orderAimedFire: per-gun reload and the shots', () => {
 
 describe('the shots really land on the point', () => {
   withPerfectGuns();
-  it('perfect guns: every ball of a clicked salvo comes down on the clicked point, even while sailing', () => {
+  it('perfect guns: the balls of a clicked salvo fall in a strip along the ship, centred on the clicked point, even while sailing (GN-2)', () => {
     for (const speed of [0, 8]) {
       const me = ship({ speed });
       const w = worldWith(me);
       orderAimedFire(w, me, 20, 110, { volley: true });
       const splashes = run(w, 4).filter((e) => e.type === 'splash') as { type: 'splash'; x: number; y: number }[];
       expect(splashes.length).toBe(sloop.gunsPerSide);
-      for (const s of splashes) {
-        expect(Math.hypot(s.x - 20, s.y - 110)).toBeLessThan(speed === 0 ? 3 : 6);
+      const mx = splashes.reduce((a, s) => a + s.x, 0) / splashes.length;
+      const my = splashes.reduce((a, s) => a + s.y, 0) / splashes.length;
+      expect(Math.hypot(mx - 20, my - 110)).toBeLessThan(speed === 0 ? 4 : 8);
+      for (const sp of splashes) {
+        // The strip lies along the ship (here the x axis, the ship heads east): across it every ball is on the line of fire.
+        expect(Math.abs(sp.y - my)).toBeLessThan(2.5);
+        expect(Math.abs(sp.x - mx)).toBeLessThan(sloop.length);
       }
     }
   });
@@ -228,5 +234,37 @@ describe('GN-1: a bad fireAt is ignored', () => {
     applyCommand(w, { type: 'fireAt', shipId: 1, x: 'a' as unknown as number, y: 100 });
     expect(w.pendingShots).toHaveLength(0);
     expect(Number.isFinite(w.ships[0]!.reloadStarboard)).toBe(true);
+  });
+});
+
+describe('GN-2: hasty shots', () => {
+  it('a hasty shot scatters wider than a settled one (GN-2)', () => {
+    const spread = (settle: number): number => {
+      let sum = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const me = ship();
+        const w = worldWith(me);
+        w.rngState = seed * 977;
+        orderAimedFire(w, me, 0, 120, { volley: true, settle });
+        const sp = run(w, 4).filter((e) => e.type === 'splash') as { type: 'splash'; x: number; y: number }[];
+        const cx = sp.reduce((a, q) => a + q.x, 0) / sp.length;
+        const cy = sp.reduce((a, q) => a + q.y, 0) / sp.length;
+        sum += sp.reduce((t, q) => t + Math.hypot(q.x - cx, q.y - cy - 0), 0) / sp.length + Math.hypot(cx, cy - 120);
+      }
+      return sum / 40;
+    };
+    expect(spread(0)).toBeGreaterThan(spread(1) * 1.2);
+  });
+});
+
+describe('GN-2: settle time and hasty scatter', () => {
+  it('more Battle skill settles faster, never below the minimum; hasty scatters wider', () => {
+    const slow = settleSecondsOf(ship({ battleSkill: 0 }));
+    const quick = settleSecondsOf(ship({ battleSkill: 8 }));
+    expect(quick).toBeLessThan(slow);
+    expect(quick).toBeGreaterThanOrEqual(0.5);
+    expect(scatterMulOf(1)).toBe(1);
+    expect(scatterMulOf(0)).toBeGreaterThan(1.5);
+    expect(scatterMulOf(Number.NaN)).toBe(1);
   });
 });

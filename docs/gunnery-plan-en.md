@@ -35,7 +35,7 @@ This replaces D63 ("bow and stern chasers are not trained") and extends M4d-6 (a
 | Step | Content | State |
 |---|---|---|
 | GN-1 | Core (`aim.ts`, `gunReload`, `fireAt`), AIMED mode for computer and touch, bots on `fireAt`, notes, pause switch | **delivered 19 Dec** |
-| GN-2 | Tuning from the developer's tests; cursor aim preview (cross + scatter ellipse under the pointer); ready-gun dots on the HUD | open |
+| GN-1b / GN-2 | Dead click zone fixed, SHIFT / tap aim with settling, hasty shot, parallel fire, per-gun circles, bots settle (dev-log-gn-2) | **delivered 19 Dec** |
 | GN-3 | Touch polish (tap targets, an on-screen hint for the arcs), iPad / phone remarks | open |
 
 ## 6. Tests (computer, phone 844 x 390, iPad 1024 x 768)

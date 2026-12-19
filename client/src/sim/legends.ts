@@ -449,6 +449,7 @@ function hurtDutchman(world: World, ball: Ball, p: LegendParams): void {
   const dmg = (ball.ammo ?? 'round') === 'round' ? base : base * 0.3;
   d.hull = Math.max(0, d.hull - dmg);
   d.damage[ball.shipId] = (d.damage[ball.shipId] ?? 0) + dmg;
+  world.events.push({ type: 'dutchmanHit', id: d.id, x: Math.round(d.x), y: Math.round(d.y), shipId: ball.shipId });
   if (d.hull > 0) return;
   const top = Object.entries(d.damage).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0];
   const shipId = top ? Number(top[0]) : ball.shipId;
@@ -468,7 +469,7 @@ function hurtDutchman(world: World, ball: Ball, p: LegendParams): void {
     clue = !!giveMap(world, shipId, 'clue');
   }
   delete lg.dutchman;
-  world.events.push({ type: 'dutchmanSunk', id: d.id, shipId, fast, gold, clue, grape, chain });
+  world.events.push({ type: 'dutchmanSunk', id: d.id, x: Math.round(d.x), y: Math.round(d.y), shipId, fast, gold, clue, grape, chain });
 }
 
 // ---------- kraken ----------

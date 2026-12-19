@@ -26,7 +26,7 @@ export function legendMessage(e: SimEvent, myId: number, me?: ShipState): Legend
     case 'dutchmanSunk':
       return e.shipId === myId ? { title: 'THE DUTCHMAN SINKS!', line: `${e.fast ? 'QUICK WORK! ' : ''}A CHEST OF ${e.gold} GOLD, ${e.grape} GRAPE AND ${e.chain} CHAIN BROADSIDES${e.clue ? ', AND A TREASURE MAP' : ''} FLOAT UP. THE CURSE IS BROKEN`, good: true } : { title: 'THE DUTCHMAN SINKS', line: 'HER BLACK HULL GOES UNDER WITHOUT A SOUND', good: true };
     case 'dutchmanCurse':
-      return e.shipId === myId ? { title: 'THE CURSE IS ON US', line: `SHE MELTS INTO THE MIST. PIRATES AND RENEGADES SCENT OUR DOOM: THEY HUNT US FOR ${e.minutes} MINUTES`, good: false } : null;
+      return e.shipId === myId ? { title: 'THE CURSE IS ON US', line: `SHE MELTS INTO THE MIST. EVERY PIRATE AND RENEGADE AT SEA SCENTS OUR DOOM: THEY HUNT US FOR ${e.minutes} MINUTES. SINK, RUN OR HIDE IN PORT`, good: false } : null;
     case 'curseEnded':
       return e.shipId === myId && e.why === 'time' ? { title: 'THE CURSE LIFTS', line: 'THE HUNT IS OVER. THE BOSUN CROSSES HIMSELF AND SPITS TO LEEWARD', good: true } : null;
     case 'ghostCry':

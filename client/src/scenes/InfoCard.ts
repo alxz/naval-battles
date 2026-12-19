@@ -50,11 +50,15 @@ export class InfoCard {
   private downHere = false;
   private moved = false;
   private px = 0;
+  private readonly glow: Phaser.GameObjects.Graphics; // LS-7b: a pulsing neon halo behind the picture (the black ship was too dark)
+  private glowAt: { x: number; y: number; r: number } | null = null;
+  private glowT = 0;
   private titlePx = 0;
 
   constructor(scene: Phaser.Scene, depth = 150) {
     this.scene = scene;
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(depth).setVisible(false);
+    this.glow = scene.add.graphics().setScrollFactor(0).setDepth(depth + 0.05).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.pic = scene.add.image(0, 0, 'dutchman_32_1x', 4).setScrollFactor(0).setDepth(depth + 0.1).setVisible(false);
     const text = (kind: 'main' | 'small', colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(depth + 0.1).setVisible(false);
     this.title = text('main', INK_TITLE);
@@ -125,6 +129,8 @@ export class InfoCard {
   hide(): void {
     this.left = 0;
     this.g.clear().setVisible(false);
+    this.glow.clear().setVisible(false);
+    this.glowAt = null;
     for (const o of [this.pic, this.title, this.body, this.foot, this.sw]) o.setVisible(false);
     for (const z of [this.zone, this.titleZone, this.switchZone]) z.disableInteractive();
   }
@@ -154,8 +160,14 @@ export class InfoCard {
     this.rect = { x, y, w: box.w, h: box.h };
     const g = this.g.clear().setVisible(true);
     drawScroll(g, x, y, box.w, box.h, -1, 6, false, 'ghost'); // LS-7: a scroll like the other messages, black paper with a neon green edge (your choice 18 Dec)
-    if (o.frame !== undefined) this.pic.setTexture('dutchman_32_1x', o.frame).setScale(k).setPosition(x + 20 + pic / 2, y + box.h / 2).setVisible(true);
-    else this.pic.setVisible(false);
+    if (o.frame !== undefined) {
+      this.pic.setTexture('dutchman_32_1x', o.frame).setScale(k).setPosition(x + 20 + pic / 2, y + box.h / 2).setVisible(true);
+      this.glowAt = { x: x + 20 + pic / 2, y: y + box.h / 2, r: pic / 2 };
+    } else {
+      this.pic.setVisible(false);
+      this.glowAt = null;
+      this.glow.clear().setVisible(false);
+    }
     const tx = x + 24 + pic + (pic > 0 ? 6 : 0);
     if (this.titlePx !== box.titlePx) {
       this.titlePx = box.titlePx;
@@ -199,6 +211,19 @@ export class InfoCard {
     const p = this.scene.input.activePointer;
     if (!p.wasTouch && this.over(p.x, p.y)) this.left = this.seconds;
     this.left -= dt;
+    if (this.glowAt) {
+      // LS-7b: concentric green rings that breathe (additive, so they light the black hull and the paper round it)
+      this.glowT += dt;
+      const pulse = 0.5 + 0.5 * Math.sin(this.glowT * 3.2);
+      const { x, y, r } = this.glowAt;
+      const gl = this.glow.clear().setVisible(true);
+      for (let i = 6; i >= 1; i--) {
+        gl.fillStyle(0x2cff9a, (0.035 + 0.04 * pulse) * (7 - i) / 6);
+        gl.fillCircle(x, y, r * (0.55 + i * 0.13));
+      }
+      gl.lineStyle(2, 0x59ffc4, 0.5 + 0.4 * pulse);
+      gl.strokeCircle(x, y, r * 1.05);
+    }
     if (this.left <= 0) this.hide();
   }
 }

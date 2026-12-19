@@ -62,6 +62,10 @@ export interface GunParams {
   leadPerBattle: number; // added per Battle level
   leadMax: number; // never more than this share
   reloadJitter: number; // each gun reloads reloadSeconds x (1 +- this), seeded, so the guns drift apart
+  settleBaseSeconds: number; // GN-2: seconds the guns need to settle on a point (a captain without Battle skill)
+  settlePerBattleSeconds: number; // GN-2: faster by this much per Battle level
+  settleMinSeconds: number;
+  hastyScatter: number; // GN-2: a shot fired before the guns settled scatters this many times wider (1 = settled)
 }
 
 /** The three kinds of ammunition (plan 4.5). A plain string, no enum. */
@@ -114,6 +118,7 @@ export interface PendingShot {
   trainDeg?: number; // M3 step 7b/7c: the chasers trained this far off the centre line (+ = clockwise)
   aimDirRad?: number; // GN-1: the gun was trained on a point: the ball leaves in this direction (world radians) ...
   aimElevDeg?: number; // ... and at this elevation (the ship's own elevation is not used)
+  scatterMul?: number; // GN-2: a hasty aimed shot scatters wider (1 = settled)
 }
 
 /** Things that happened during one step, for the screen (sounds, splashes, flashes). */
@@ -169,7 +174,8 @@ export type SimEvent =
   | { type: 'ghostGone'; id: number } // LS-5: dawn or time
   | { type: 'dutchmanBorn'; id: number; x: number; y: number } // LS-7: the real Flying Dutchman, an empty black ship under torn sails
   | { type: 'dutchmanMet'; id: number; shipId: number; graceSeconds: number } // LS-7: a captain's lookout sees her: the clock starts
-  | { type: 'dutchmanSunk'; id: number; shipId: number; fast: boolean; gold: number; clue: boolean; grape: number; chain: number } // LS-7: sunk in time
+  | { type: 'dutchmanHit'; id: number; x: number; y: number; shipId: number } // LS-7b: a ball strikes her (sparks)
+  | { type: 'dutchmanSunk'; id: number; x: number; y: number; shipId: number; fast: boolean; gold: number; clue: boolean; grape: number; chain: number } // LS-7: sunk in time
   | { type: 'dutchmanGone'; id: number; shipId?: number; cursed: boolean } // LS-7: she melts away (cursed: the time was lost, the hunt begins)
   | { type: 'dutchmanCurse'; shipId: number; minutes: number; hunters: number } // LS-7: pirates and renegades are told where you are
   | { type: 'curseEnded'; shipId: number; why: 'time' | 'sunk' } // LS-7
@@ -928,6 +934,7 @@ export interface BotPersonality {
  */
 export interface BotState {
   shipId: number;
+  aimSettleS?: number; // GN-2: seconds the enemy has been inside a firing arc (the guns need settleSecondsOf to settle)
   escortOf?: number; // Squadrons: the leading trader of the caravan this warship guards (sim/convoy.ts)
   caravanOf?: number; // Squadrons 2: the leading trader of the caravan this trader sails with (absent: a leader or a lone trader)
   wait?: { seconds: number }; // Squadrons 2: a trader lying in port for an escort (up to waitS)
@@ -1165,7 +1172,7 @@ export type Command =
   | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
   | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
   | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
-  | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean } // GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
+  | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean; settle?: number } // GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in

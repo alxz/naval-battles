@@ -157,3 +157,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 - Deliver larger changes as a zip unpacked into the repo root; the developer runs `npm test`, `npm run dev`, then commits (explicit `git add` paths after `pwd` and `git rev-parse --show-toplevel`; `mkdir -p` for new folders).
 - Test every change before delivery: Vitest, build, `build:test`, headless arena: **rebuild the bundle first** (`npx vite build --config vite.headless.config.ts`), then `node .headless/arena.js --minutes 90 --runs 1 --seed 5150 --port 0 --dir <dir>` in the background (an old bundle silently runs old code). Headless Chrome with SwiftShader renders the game for layout screenshots; the developer still checks the look on real devices.
 - Update plan (EN+RU), dev log (EN+RU) and this summary after each step.
+
+
+## GN-1b / GN-2 / LS-7b (19 Dec)
+Dead click zone fixed (`onAimSea`); parallel fire; SHIFT / 5 s tap aim with settling (`settleSecondsOf`, `scatterMulOf`), hasty shot x1.7; per-gun circles on the gun panel; bots settle; Dutchman neon card, sounds, sparks, burst; curse 15 min, all outlaw warships; centre cards for jobs. See `dev-log-gn-2.md`.

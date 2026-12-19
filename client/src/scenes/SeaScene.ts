@@ -19,10 +19,11 @@ import type { ShipLabel } from './ShipBars';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../view/roster';
-import { onSea, PinchTracker } from '../view/pinch';
+import { onAimSea, onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
-import { planAimedFire } from '../sim/aim';
+import { accuracyInputs, gunSigmaDeg } from '../sim/accuracy';
+import { batteryOrigin, planAimedFire, scatterMulOf, settleSecondsOf } from '../sim/aim';
 import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
@@ -132,6 +133,7 @@ import { enterMessage, weatherMessage } from '../view/weather';
 import { DUTCHMAN_LEGEND, legendMarks, legendMessage } from '../view/legendUi';
 import { LEGENDS } from '../sim/legends';
 import { LegendView, loadDutchmanSheets } from './LegendView';
+import { NeonFx } from './NeonFx';
 import { InfoCard } from './InfoCard';
 import { directionFrame } from '../view/shipFrame';
 import { clockWords, phaseMessage } from '../view/night';
@@ -187,6 +189,9 @@ const ARENA_LOG_KEY = 'naval-arena-log';
 const BATTLE_LOG_KEY = 'naval-battle-log';
 /** The arena: the pointer must move this far (logical px) before the view leaves the ships. */
 const DRAG_START_PX = 8;
+const AIM_TOUCH_MS = 5000; // GN-2: a tapped aim stays this long
+const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
+const AIM_REST_PX = 10; // GN-2: the mouse moved more than this = the guns start settling again
 /** UI-6: what the card knows of each town's picture (data/mapPicture.json). */
 const TOWN_INFO = new Map<string, { size: string; fort: boolean; tower: boolean; houses: number }>(
   (mapPicture.towns ?? []).filter((t) => !t.village).map((t) => [t.port, { size: t.size, fort: !!(t as { fort?: unknown }).fort, tower: !!(t as { tower?: unknown }).tower, houses: t.houses.length }]),
@@ -257,6 +262,8 @@ export class SeaScene extends Phaser.Scene {
   private islands!: Islands;
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
+  private neon!: NeonFx; // LS-7b: neon sparks and bursts of the Flying Dutchman
+  private jobCard!: InfoCard; // LS-7b: a card in the middle: job taken / done / lost, the curse
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private finds!: FindsView; // LS-1: finds at sea
   private treasureView!: TreasureView; // LS-4: the X, the dig, the wreck, the cove
@@ -310,6 +317,9 @@ export class SeaScene extends Phaser.Scene {
   private tabKey: Phaser.Input.Keyboard.Key | null = null;
   private aimNote!: Phaser.GameObjects.Text; // GN-1: a short word under the icon row: OUT OF ARC, RELOADING, AIMED FIRE ...
   private aimNoteUntil = 0;
+  // GN-2: the aim. PC: while SHIFT is held the cross follows the mouse; touch: a first tap sets it for AIM_TOUCH_MS, a second tap on it fires.
+  private aimTouch: { wx: number; wy: number; targetId: number | null; since: number; until: number } | null = null;
+  private aimAnchor = { x: -1, y: -1, since: 0 }; // PC: where the mouse rested, since when (ms)
   private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
   private aimLogged = 0; // VIL 3: how many LAN shots wrote an AIM line
   private aimShowUntil = 0; // UI 4: until when the side aim crosses show after a double tap on the sea (scene clock, ms)
@@ -488,6 +498,7 @@ export class SeaScene extends Phaser.Scene {
     this.xmas = new Christmas(this);
     this.rings = new RangeRings(this);
     this.markers2 = new LandingMarkers(this);
+    this.neon = new NeonFx(this);
     this.auction = new Auction(this);
     this.cannonballs = new Cannonballs(this);
     this.lifeboats = new LifeboatView(this); // after Cannonballs: it makes the boat picture
@@ -498,6 +509,7 @@ export class SeaScene extends Phaser.Scene {
     this.legendView = new LegendView(this); // LS-5
     this.legendCard = new InfoCard(this, 150);
     this.legendStory = new InfoCard(this, 170);
+    this.jobCard = new InfoCard(this, 155);
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -591,13 +603,16 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.announce?.press(p.x, p.y)) return; // MP-13: the X of the goal message
       if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
-      if (!onSea(p.x, p.y, this.scale.width, this.scale.height)) return;
+      const sea = this.fireMode === 'aimed' ? onAimSea(p.x, p.y, this.scale.width, this.scale.height) && !this.minimapHit(p.x, p.y) : onSea(p.x, p.y, this.scale.width, this.scale.height);
+      if (!sea) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
       const second = this.doubleTap.tap(this.time.now / 1000, p.x, p.y);
       // GN-1: the default fire mode is AIMED: a click trains the guns of the side that faces it on the point; a second click calls the volley.
+      // GN-2: PC: SHIFT held = a settled shot, no SHIFT = a hasty shot. Touch: tap = aim, tap on the aim = fire.
       if (this.fireMode === 'aimed') {
         if (second) this.doubleTap.reset();
-        this.fireAimed(p.x, p.y, second);
+        if (this.touch) this.touchAimTap(p.x, p.y, second);
+        else this.fireAimed(p.x, p.y, second, this.keys.SHIFT.isDown ? this.aimSettle(this.aimAnchor.since) : 0);
         return;
       }
       if (second) this.fireAt(p.x, p.y);
@@ -1108,6 +1123,9 @@ export class SeaScene extends Phaser.Scene {
           const d = this.sim.world.legends?.dutchman;
           const opts = { tall: true, title: lm.title, body: lm.line, frame: d ? directionFrame(d.headingRad, 32) : 4 };
           this.legendCard.show(this.scale.width, this.scale.height, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.legendStory.show(this.scale.width, this.scale.height, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 14, tall: true }) } : opts);
+        } else if ((e.type === 'dutchmanCurse' || e.type === 'dutchmanSunk' || e.type === 'curseEnded') && !this.arena) {
+          // LS-7b: the curse, the victory and the end of the curse come in the middle of the screen too
+          this.jobCard.show(this.scale.width, this.scale.height, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
         } else this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
       }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
@@ -1165,6 +1183,19 @@ export class SeaScene extends Phaser.Scene {
         }
         this.messageLog.add({ atSeconds: t, title, line, good });
         this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
+        // LS-7b (your test 19 Dec): a card in the middle of the screen, not only a line in the messages
+        if (!this.arena) {
+          const pay = e.type === 'contractAccepted' ? e.pay : e.type === 'contractDone' ? e.gold : 0;
+          const card =
+            e.type === 'contractAccepted'
+              ? { title: 'JOB TAKEN', body: `${line}. DELIVER IT SAFE: IF YOUR SHIP SINKS OR THE TIME RUNS OUT, THE JOB IS LOST.`, seconds: 7 }
+              : e.type === 'contractDone'
+                ? { title: 'JOB DONE! WELL SAILED, CAPTAIN!', body: `${line}. ${pay} GOLD IS IN YOUR CHEST. THE PORT REMEMBERS A CAPTAIN WHO KEEPS HIS WORD.`, seconds: 9 }
+                : { title: title, body: line, seconds: 7 };
+          this.jobCard.show(this.scale.width, this.scale.height, card);
+          const mine = this.ship(this.myId);
+          if (mine && e.type === 'contractDone') this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 300);
+        }
       }
       if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
       if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // MP-13: "take villages"
@@ -1231,6 +1262,7 @@ export class SeaScene extends Phaser.Scene {
       this.noteWeather();
       this.legendCard.update(seconds);
       this.legendStory.update(seconds);
+      this.jobCard.update(seconds);
       this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
       this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
@@ -1241,6 +1273,8 @@ export class SeaScene extends Phaser.Scene {
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
+      this.updateAimView(myShip, myParams);
+      this.neon.update(seconds, s);
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
       const shown = (['bow', 'stern'] as const).filter((side) => foeInChaserArc(myShip, hostile, side, viewJson.chaserMarkerArcDeg, viewJson.chaserMarkerRangeM));
@@ -1343,6 +1377,7 @@ export class SeaScene extends Phaser.Scene {
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,
+      autoElevation: this.fireMode === 'aimed',
       autoZoomOn: v.autoZoom,
       spyglassOn: this.spyglassLeft > 0,
       minimapOn: v.minimap,
@@ -2235,8 +2270,83 @@ export class SeaScene extends Phaser.Scene {
     this.aimNoteUntil = this.time.now + ms;
   }
 
+  private minimapHit(x: number, y: number): boolean {
+    const b = this.minimap.bounds();
+    return !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  }
+
+  /** GN-2: how far (0..1) the guns have settled on a point they have been held on since `sinceMs`. */
+  private aimSettle(sinceMs: number): number {
+    const me = this.ship(this.myId);
+    if (!me) return 0;
+    return Math.min(1, Math.max(0, (this.time.now - sinceMs) / 1000 / settleSecondsOf(me)));
+  }
+
+  /** GN-2 (touch): the first tap sets the aim (5 s); a tap on the aim fires; a tap elsewhere moves it. */
+  private touchAimTap(x: number, y: number, second: boolean): void {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk || !this.started) return;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const live = this.aimTouch && this.time.now < this.aimTouch.until ? this.aimTouch : null;
+    if (live) {
+      const at = this.aimTouchWorld(live);
+      const sc = this.toScreen(at.x, at.y, s);
+      if (second || Math.hypot(sc.x - x, sc.y - y) <= AIM_HIT_PX) {
+        this.fireAimed(sc.x, sc.y, second, this.aimSettle(live.since), live.targetId);
+        this.aimTouch = null;
+        return;
+      }
+    }
+    const at = this.toWorld(x, y, s);
+    const foes = this.sim.world.ships
+      .filter((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
+      .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
+    const id = shipUnder(x, y, foes);
+    if (id === null && portNear(PORTS, at.x, at.y, 22 / s) >= 0) return; // the port ring has its own tap
+    this.aimTouch = { wx: at.x, wy: at.y, targetId: id, since: this.time.now, until: this.time.now + AIM_TOUCH_MS };
+  }
+
+  /** Where the touch aim is now (it follows a locked ship). */
+  private aimTouchWorld(a: { wx: number; wy: number; targetId: number | null }): { x: number; y: number } {
+    const t = a.targetId === null ? undefined : this.ship(a.targetId);
+    return t && !t.sunk ? { x: t.x, y: t.y } : { x: a.wx, y: a.wy };
+  }
+
+  /** GN-2: each frame: the cross, the arc of the side that serves it, and the scatter circle (only while aiming). */
+  private updateAimView(me: ShipState, params: ShipParams): void {
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    let screen: { x: number; y: number } | null = null;
+    let settle = 0;
+    let locked: number | null = null;
+    if (this.fireMode === 'aimed' && !this.arena && !me.sunk) {
+      if (this.touch) {
+        if (this.aimTouch && this.time.now >= this.aimTouch.until) this.aimTouch = null;
+        if (this.aimTouch) {
+          const w = this.aimTouchWorld(this.aimTouch);
+          screen = this.toScreen(w.x, w.y, s);
+          settle = this.aimSettle(this.aimTouch.since);
+          locked = this.aimTouch.targetId;
+        }
+      } else if (this.keys.SHIFT.isDown) {
+        const ptr = this.input.activePointer;
+        if (Math.hypot(ptr.x - this.aimAnchor.x, ptr.y - this.aimAnchor.y) > AIM_REST_PX || this.aimAnchor.since === 0) this.aimAnchor = { x: ptr.x, y: ptr.y, since: this.time.now };
+        screen = { x: ptr.x, y: ptr.y };
+        settle = this.aimSettle(this.aimAnchor.since);
+      } else this.aimAnchor.since = 0;
+    }
+    if (!screen) return void this.markers2.setAim(null);
+    const at = this.toWorld(screen.x, screen.y, s);
+    const target = locked === null ? undefined : this.ship(locked);
+    const plan = planAimedFire(me, at.x, at.y, target);
+    const sigma = gunSigmaDeg(accuracyInputs(me, this.sim.world.wind.strength), GUNS);
+    const mul = scatterMulOf(settle, GUNS);
+    const origin = plan.side ? batteryOrigin(me, params, plan.side) : { x: me.x, y: me.y };
+    const dist = Math.hypot(at.x - origin.x, at.y - origin.y);
+    this.markers2.setAim({ x: at.x, y: at.y, side: plan.side, ok: plan.reason === 'ok', settle, radiusM: Math.max(1.5, dist * Math.tan((sigma * mul * Math.PI) / 180) * 1.5), dirRad: Math.atan2(at.y - origin.y, at.x - origin.x) });
+  }
+
   /** GN-1: a click (or tap) at screen (x, y): every gun of the side that faces it trains on that point and fires when loaded. */
-  private fireAimed(x: number, y: number, volley: boolean): void {
+  private fireAimed(x: number, y: number, volley: boolean, settle = 1, lockedId: number | null = null): void {
     const me = this.ship(this.myId);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
     if (!me || !params || me.sunk || !this.started) return;
@@ -2245,16 +2355,22 @@ export class SeaScene extends Phaser.Scene {
     const foes = this.sim.world.ships
       .filter((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
       .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
-    const id = shipUnder(x, y, foes);
+    const id = lockedId ?? shipUnder(x, y, foes);
     const target = id === null ? undefined : this.ship(id);
     // A click right on a port (its mark) opens the port card (tapPortRing): it does not fire, unless an enemy ship is under it.
     if (!target && portNear(PORTS, at.x, at.y, 22 / s) >= 0) return;
     const plan = planAimedFire(me, target ? target.x : at.x, target ? target.y : at.y, target);
     if (plan.reason !== 'ok') {
-      this.say(plan.reason === 'arc' ? 'OUT OF ARC: TURN THE SHIP' : plan.reason === 'range' ? 'OUT OF RANGE' : plan.reason === 'crew' ? 'NO GUNNERS ON THAT SIDE' : 'RELOADING', false, 1200);
+      const why = plan.reason === 'arc' ? 'OUT OF ARC: TURN THE SHIP' : plan.reason === 'range' ? 'OUT OF RANGE' : plan.reason === 'crew' ? 'NO GUNNERS ON THAT SIDE' : 'RELOADING';
+      this.say(why, false, 1200);
+      this.markers2.addRefusal(at.x, at.y, 0.9); // GN-1b: a red cross where you clicked, so a refusal is never silent
+      if (this.aimLogged < 60) {
+        this.aimLogged++;
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `AIM REFUSED: ${plan.reason} at (${Math.round(at.x)}, ${Math.round(at.y)}), ${Math.round(Math.hypot(at.x - me.x, at.y - me.y))} m from ship ${me.id}, side ${plan.side ?? 'none'}`);
+      }
       return;
     }
-    this.sim.queueCommand({ type: 'fireAt', shipId: this.myId, x: target ? target.x : at.x, y: target ? target.y : at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}) });
+    this.sim.queueCommand({ type: 'fireAt', shipId: this.myId, x: target ? target.x : at.x, y: target ? target.y : at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}), settle });
     this.markers2.addGhost(target ? target.x : at.x, target ? target.y : at.y, Math.max(...plan.guns.map((gun) => gun.seconds)) + 0.8);
   }
 
@@ -2349,6 +2465,24 @@ export class SeaScene extends Phaser.Scene {
           break;
         case 'dutchmanBorn':
           this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.9, -250); // LS-7: a lower bell
+          if (!this.arena) this.sounds.play('ghost-bell', ear.x, ear.y, ear, halfWidthM, 0.8, -250); // LS-7b: and once in your own ear (you heard none of them)
+          break;
+        case 'dutchmanMet':
+          if (e.shipId === myId) {
+            this.sounds.play('ghost-bell', ear.x, ear.y, ear, halfWidthM, 1, -450);
+            this.time.delayedCall(700, () => this.sounds.play('whirlpool', ear.x, ear.y, ear, halfWidthM, 0.7, -300));
+          }
+          break;
+        case 'dutchmanHit':
+          this.neon.hit(e.x, e.y); // LS-7b: neon sparks and a ghostly chime on every hit
+          this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.55, 700);
+          break;
+        case 'dutchmanSunk':
+          this.neon.burst(e.x, e.y);
+          this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 1, -600);
+          this.sounds.play('kraken-roar', e.x, e.y, ear, halfWidthM, 0.9, 400);
+          this.sounds.play('sink', e.x, e.y, ear, halfWidthM, 0.8, -300);
+          shake(SHAKE_SINK);
           break;
         case 'krakenBorn':
           this.sounds.play('kraken-roar', e.x, e.y, ear, halfWidthM, 1, 0);

@@ -35,3 +35,16 @@ export class PinchTracker {
 export function onSea(x: number, y: number, width: number, height: number): boolean {
   return x > width * 0.12 && x < width * 0.88 && y > height * 0.15 && y < height * 0.7;
 }
+
+/**
+ * GN-1b: a click for the aimed fire. The old `onSea` box threw away every click in the lower 30% of the screen (the ship sits near the middle,
+ * so the guns on the lower side "did not fire"). Now only the real panels are left out: the icon row, the roster, the three bottom panels
+ * and a thin edge for the touch strips.
+ */
+export function onAimSea(x: number, y: number, width: number, height: number): boolean {
+  if (x < width * 0.04 || x > width * 0.96 || y < height * 0.08) return false;
+  if (x > width * 0.7 && y < height * 0.2) return false; // the roster, top right
+  if (y > height * 0.78 && (x < width * 0.22 || (x > width * 0.33 && x < width * 0.67) || x > width * 0.78)) return false; // compass, gun panel, minimap
+  if (y > height * 0.93) return false;
+  return true;
+}

@@ -21,5 +21,9 @@
   "leadBase": 0.5,
   "leadPerBattle": 0.05,
   "leadMax": 0.9,
-  "reloadJitter": 0.1
+  "reloadJitter": 0.1,
+  "settleBaseSeconds": 1.4,
+  "settlePerBattleSeconds": 0.1,
+  "settleMinSeconds": 0.5,
+  "hastyScatter": 1.7
 }

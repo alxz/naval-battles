@@ -108,9 +108,35 @@ export function readyGuns(ship: ShipState, params: ShipParams, side: Side): numb
   return n;
 }
 
+/** GN-2: seconds the guns need to settle on a point (the captain's Battle skill shortens it). */
+export function settleSecondsOf(ship: ShipState, g: GunParams = GUNS): number {
+  return Math.max(g.settleMinSeconds, g.settleBaseSeconds - g.settlePerBattleSeconds * Math.max(0, ship.battleSkill));
+}
+
+/** GN-2: how much wider a shot scatters when the guns had settled only `settle` (0..1) of the way: 1 = settled, `hastyScatter` = not at all. */
+export function scatterMulOf(settle: number, g: GunParams = GUNS): number {
+  const k = Math.max(0, Math.min(1, Number.isFinite(settle) ? settle : 1));
+  return 1 + (g.hastyScatter - 1) * (1 - k);
+}
+
+/** GN-2: the middle of a battery: where the line of fire starts (the broadside's guns lie along the ship, the chasers side by side). */
+export function batteryOrigin(ship: ShipState, params: ShipParams, side: Side, g: GunParams = GUNS): { x: number; y: number } {
+  const n = gunsOn(params, side);
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    const p = gunPosition(ship, params, side, i, g);
+    x += p.x;
+    y += p.y;
+  }
+  return n > 0 ? { x: x / n, y: y / n } : { x: ship.x, y: ship.y };
+}
+
 /**
- * Lay the guns on the point (x, y). The ball keeps the ship's speed, so the aim point is moved against it; a target
- * ship's own motion is led by the gunners' share. Guns that do not bear (arc), or cannot reach, are left out.
+ * Lay the battery on the point (x, y). GN-2 (your idea 19 Dec): the guns of a side fire PARALLEL, all in the direction from the middle of the
+ * battery to the point, all at the elevation for that range, so the balls fall in a strip along the ship, as the old broadside did, but where
+ * you aimed. A point is served by the side whose arc holds its bearing from the middle of the battery. The ball keeps the ship's speed, so the
+ * aim point is moved against it; a target ship's own motion is led by the gunners' share.
  * `target`: the ship the point is on, if any (gives the lead).
  */
 export function planAimedFire(
@@ -130,47 +156,40 @@ export function planAimedFire(
   const tvy = target ? Math.sin(target.headingRad) * target.speed * lead : 0;
   const manned = Math.floor(crewOf(ship) / g.crewPerGun);
 
-  let best: { side: Side; bearing: AimedGun[]; inArc: number; reach: number; ready: AimedGun[]; arc: number; line: number } | null = null;
+  let best: { side: Side; off: number; arc: number; origin: { x: number; y: number } } | null = null;
   for (const side of SIDES) {
-    const n = gunsOn(params, side);
-    if (n <= 0) continue;
-    const ag = ammoGuns(batteryAmmo(ship, side), g);
+    if (gunsOn(params, side) <= 0) continue;
+    const origin = batteryOrigin(ship, params, side, g);
     const arc = arcDegOf(ship, side, g);
-    const line = sideAngleRad(ship.headingRad, side);
-    let inArc = 0;
-    let reach = 0;
-    const ready: AimedGun[] = [];
-    for (let i = 0; i < n; i++) {
-      const from = gunPosition(ship, params, side, i, g);
-      const toPoint = Math.atan2(y - from.y, x - from.x);
-      if (Math.abs(normalizeAngle(toPoint - line)) > degToRad(arc)) continue;
-      inArc++;
-      // Iterate: the flight time depends on the range, the lead on the flight time.
-      let qx = x;
-      let qy = y;
-      let sol: { elevDeg: number; seconds: number } | null = null;
-      for (let k = 0; k < 4; k++) {
-        const d = Math.hypot(qx - from.x, qy - from.y);
-        sol = elevationFor(d, ag);
-        if (!sol) break;
-        qx = x + (tvx - svx) * sol.seconds;
-        qy = y + (tvy - svy) * sol.seconds;
-      }
-      if (!sol) continue;
-      reach++;
-      if (gunReloadLeft(ship, side, i) > 0) continue;
-      ready.push({ gun: i, dirRad: Math.atan2(qy - from.y, qx - from.x), elevDeg: sol.elevDeg, seconds: sol.seconds, distanceM: Math.hypot(qx - from.x, qy - from.y) });
-    }
-    if (inArc === 0) continue;
-    const better = !best || inArc > best.inArc || (inArc === best.inArc && Math.abs(normalizeAngle(Math.atan2(y - ship.y, x - ship.x) - line)) < best.line);
-    if (better) best = { side, bearing: [], inArc, reach, ready, arc, line: Math.abs(normalizeAngle(Math.atan2(y - ship.y, x - ship.x) - line)) };
+    const off = Math.abs(normalizeAngle(Math.atan2(y - origin.y, x - origin.x) - sideAngleRad(ship.headingRad, side)));
+    if (off > degToRad(arc)) continue;
+    if (!best || off < best.off) best = { side, off, arc, origin };
   }
   if (!best) return none;
-  if (best.reach === 0) return { side: best.side, guns: [], reason: 'range', arcDeg: best.arc };
-  const fit = best.ready.slice(0, Math.max(0, manned));
-  if (best.ready.length === 0) return { side: best.side, guns: [], reason: 'reload', arcDeg: best.arc };
-  if (fit.length === 0) return { side: best.side, guns: [], reason: 'crew', arcDeg: best.arc };
-  return { side: best.side, guns: fit, reason: 'ok', arcDeg: best.arc };
+  const { side, arc, origin } = best;
+  const ag = ammoGuns(batteryAmmo(ship, side), g);
+  // Iterate: the flight time depends on the range, the lead on the flight time.
+  let qx = x;
+  let qy = y;
+  let sol: { elevDeg: number; seconds: number } | null = null;
+  for (let k = 0; k < 4; k++) {
+    sol = elevationFor(Math.hypot(qx - origin.x, qy - origin.y), ag);
+    if (!sol) break;
+    qx = x + (tvx - svx) * sol.seconds;
+    qy = y + (tvy - svy) * sol.seconds;
+  }
+  if (!sol) return { side, guns: [], reason: 'range', arcDeg: arc };
+  const dirRad = Math.atan2(qy - origin.y, qx - origin.x);
+  const distanceM = Math.hypot(qx - origin.x, qy - origin.y);
+  const ready: AimedGun[] = [];
+  for (let i = 0; i < gunsOn(params, side); i++) {
+    if (gunReloadLeft(ship, side, i) > 0) continue;
+    ready.push({ gun: i, dirRad, elevDeg: sol.elevDeg, seconds: sol.seconds, distanceM });
+  }
+  if (ready.length === 0) return { side, guns: [], reason: 'reload', arcDeg: arc };
+  const fit = ready.slice(0, Math.max(0, manned));
+  if (fit.length === 0) return { side, guns: [], reason: 'crew', arcDeg: arc };
+  return { side, guns: fit, reason: 'ok', arcDeg: arc };
 }
 
 /**
@@ -184,7 +203,7 @@ export function orderAimedFire(
   ship: ShipState,
   x: number,
   y: number,
-  opts: { targetId?: number; volley?: boolean } = {},
+  opts: { targetId?: number; volley?: boolean; settle?: number } = {},
   stepSeconds = 1 / 30,
   g: GunParams = GUNS,
 ): AimPlan {
@@ -213,7 +232,7 @@ export function orderAimedFire(
     const delay = !opts.volley && plan.guns.length > 1 ? (k / (plan.guns.length - 1)) * g.rippleSeconds : 0;
     const shot: PendingShot = {
       shipId: ship.id, side, gun: a.gun, tick: world.tick + Math.round(delay / stepSeconds), salvoErrorDeg, ammo,
-      aimDirRad: a.dirRad, aimElevDeg: a.elevDeg,
+      aimDirRad: a.dirRad, aimElevDeg: a.elevDeg, scatterMul: scatterMulOf(opts.settle ?? 1, g),
     };
     world.pendingShots.push(shot);
     timers[a.gun] = reload * (1 + g.reloadJitter * (nextRandom(world) * 2 - 1));

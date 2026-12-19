@@ -224,8 +224,8 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     const sigma = gunSigmaDeg({ ...accuracyInputs(ship, world.wind.strength), ammoSpread: kind.spread }, g);
     for (let k = 0; k < kind.pellets; k++) {
       const error: ShotError = {
-        elevationDeg: shot.salvoErrorDeg + nextGaussian(world) * sigma,
-        directionDeg: nextGaussian(world) * sigma + (shot.trainDeg ?? 0),
+        elevationDeg: (shot.salvoErrorDeg + nextGaussian(world) * sigma) * (shot.scatterMul ?? 1),
+        directionDeg: nextGaussian(world) * sigma * (shot.scatterMul ?? 1) + (shot.trainDeg ?? 0),
       };
       const ball = launchBall(ship, shot.side, from, ammoG, error, shot.aimDirRad !== undefined ? { dirRad: shot.aimDirRad, elevDeg: shot.aimElevDeg ?? ship.elevationDeg } : undefined);
       ball.id = world.nextBallId++;

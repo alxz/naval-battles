@@ -1,6 +1,9 @@
 import type { FlagKey } from '../view/flags';
 import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
+import { crewOf } from '../sim/condition';
+import { gunReloadLeft } from '../sim/aim';
+import { gunDotLayout } from '../view/gunDots';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
 import Phaser from 'phaser';
 import { compassPoint, headingRadToBearingDeg } from '../sim/angles';
@@ -52,6 +55,7 @@ export interface TargetInfo {
 export interface HudData {
   turnRad?: number; // M4f-1: the camera's turn (world-turns mode); the compass rose turns with it
   ship: ShipState;
+  autoElevation?: boolean; // GN-1b: AIMED fire sets the elevation itself: the angle reads AUTO
   hullMax: number;
   sailShare: number; // my sails 0..1 (M3 step 4)
   crewShare: number; // my crew 0..1
@@ -471,6 +475,7 @@ export class Hud {
     if (!this.touch) {
       this.side(gg, 'port', gn.x + 20, gn.y + gn.h / 2, ship.reloadPort, d);
       this.side(gg, 'starboard', gn.x + gn.w - 20, gn.y + gn.h / 2, ship.reloadStarboard, d);
+      this.gunDots(gg, ship, gn);
       this.gauge(gg, gn.x + 46, gn.y + gn.h - 9, 26, ship.elevationDeg);
       // The chasers' reload bars at the top of the panel (no gun, no bar).
       const cls = SHIP_CLASSES[ship.shipClass];
@@ -483,7 +488,7 @@ export class Hud {
         gg.fillRect(bar.fill.x, bar.fill.y, bar.fill.w, bar.fill.h);
       }
     }
-    this.elevation.setText(`${ship.elevationDeg.toFixed(1)}°`);
+    this.elevation.setText(d.autoElevation ? 'AUTO' : `${ship.elevationDeg.toFixed(1)}°`);
     if (!this.touch) this.ammoRow(gg, gn, d.ammoSlots);
     this.range.setText(`${Math.round(d.rangeM)} m`);
 
@@ -707,6 +712,43 @@ export class Hud {
     g.lineStyle(1, 0x9aa5ad, 1);
     g.strokeCircle(x, y, r);
     paint(text, String(Math.ceil(left)), '#ffffff');
+  }
+
+  /**
+   * GN-2 (your idea 19 Dec): a small circle for every gun of a side, between the key disc and the angle text. It fills as that gun
+   * reloads (green = loaded, grey = no gunner for it). A thick ring round the key disc turns green when the whole side is ready.
+   */
+  private gunDots(g: Phaser.GameObjects.Graphics, ship: ShipState, gn: Rect): void {
+    const cls = SHIP_CLASSES[ship.shipClass];
+    if (!cls) return;
+    const manned = Math.floor(crewOf(ship) / GUNS.crewPerGun);
+    const total = reloadSecondsOf(ship);
+    for (const side of ['port', 'starboard'] as const) {
+      const n = gunsOn(cls, side);
+      const cy = gn.y + gn.h / 2;
+      const cx = side === 'port' ? gn.x + 20 : gn.x + gn.w - 20;
+      let allReady = n > 0;
+      for (let i = 0; i < n; i++) if (gunReloadLeft(ship, side, i) > 0) allReady = false;
+      g.lineStyle(3, allReady ? 0x9fe870 : 0x6b747a, 1);
+      g.strokeCircle(cx, cy, 14);
+      const dots = gunDotLayout(n, side === 'port' ? 1 : -1);
+      dots.forEach((d, i) => {
+        const x = cx + 14 + 6 + d.dx;
+        const y = cy + d.dy;
+        const sx = side === 'port' ? x : cx - (x - cx);
+        const left = gunReloadLeft(ship, side, i);
+        const crewless = i >= manned;
+        g.fillStyle(0x000000, 0.6);
+        g.fillCircle(sx, y, 3);
+        if (crewless) g.fillStyle(0x4a5258, 1);
+        else if (left <= 0) g.fillStyle(0x9fe870, 1);
+        else g.fillStyle(0xffe066, 1);
+        const f = crewless ? 1 : left <= 0 ? 1 : Math.max(0.15, 1 - left / Math.max(total, left));
+        g.fillCircle(sx, y, 3 * Math.sqrt(f));
+        g.lineStyle(1, crewless ? 0x4a5258 : 0xffffff, 0.8);
+        g.strokeCircle(sx, y, 3);
+      });
+    }
   }
 
   /** Elevation gauge: a wedge (0-10 degrees drawn 6x wider) with ticks at 0, 5, 10 degrees and a needle. */

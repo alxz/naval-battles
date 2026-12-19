@@ -147,7 +147,7 @@ describe('LS-7: the Flying Dutchman', () => {
     expect(bot.enemyId).toBe(1);
     // far away: not told
     bot.enemyId = -1;
-    hunter.x = me.x + 20000;
+    hunter.x = me.x + 60000;
     for (let i = 0; i < 6 * 30; i++) m.stepWorld(w);
     expect(bot.enemyId).toBe(-1);
     // the end: by time
