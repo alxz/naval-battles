@@ -31,5 +31,5 @@ describe('Solo with caravans (Squadrons 3)', () => {
     }
     for (const s of world.ships) expect([0, 1]).toContain(s.team);
     expect(notes).toBeGreaterThanOrEqual(0); // caravans are rare in a Solo start (the bots hunt you); the rule is only that nothing breaks
-  });
+  }, 120000); // LS-6: 6 s alone, but over 20 s when 200 test files run at once on a busy machine
 });
