@@ -13,6 +13,7 @@ import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD, BOTS } from './dat
 import { newBot } from './bot';
 import { rollSkills } from './skills';
 import { orderBroadside } from './guns';
+import { abandonContract, acceptContract } from './contracts';
 import { clamp } from './math';
 import { nearestOpenWater } from './spawn';
 import { STEP_SECONDS } from './step';
@@ -211,6 +212,12 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageLeave':
       leaveVillage(world, ship);
+      break;
+    case 'acceptContract':
+      acceptContract(world, ship, command.offer);
+      break;
+    case 'abandonContract':
+      abandonContract(world, ship.id);
       break;
     case 'jettison':
       // M3 step 7b: a trader throws its cargo over the side to run faster (the hold is empty afterwards).

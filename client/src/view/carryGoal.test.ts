@@ -31,7 +31,7 @@ describe('LS-5c: carry goals in Solo', () => {
     const [v, s, vip] = [1, 2, 3].map((w) => chooseGoal(seedFor(w), fleet, 1, 'navy', PORTS, 0, true)!.goal);
     expect(v).not.toHaveProperty('limitMin');
     expect(s).not.toHaveProperty('limitMin');
-    expect(vip).toMatchObject({ limitMin: VIP_LIMIT_MINUTES });
+    expect((vip as { limitMin?: number }).limitMin).toBeGreaterThanOrEqual(VIP_LIMIT_MINUTES);
   });
   it('a pirate carries between the two havens', () => {
     const g = chooseGoal(seedFor(1), [ship(1, 'pirates', 0), ship(2, 'spain', 400)], 1, 'pirate', PORTS, 0, true)!.goal;
@@ -63,7 +63,7 @@ describe('LS-5c: carry goals in Solo', () => {
     const g = st.goal;
     if (g.kind !== 'carry') throw new Error('no carry goal');
     expect(noteCarry(st, ship(1, 'spain', PORTS[g.fromPort]!.x), 100, PORTS)).toBe('loaded');
-    expect(noteCarry(st, ship(1, 'spain', 2500), 100 + VIP_LIMIT_MINUTES * 60 + 1, PORTS)).toBe('failed');
+    expect(noteCarry(st, ship(1, 'spain', 2500), 100 + ((g as { limitMin?: number }).limitMin ?? VIP_LIMIT_MINUTES) * 60 + 1, PORTS)).toBe('failed');
     expect(st.status).toBe('failed');
     expect(goalLine(st, names)).toContain('WAITED TOO LONG');
   });

@@ -19,6 +19,8 @@ export interface PortCardHooks {
   /** What the picture needs: the town's size for a port. */
   size: (index: number) => string;
   onClose?: () => void;
+  /** LS-6: a button of the BOARD tab was pressed (`accept:N` / `abandon`). */
+  act?: (id: string, index: number) => void;
 }
 
 export class PortCard {
@@ -203,7 +205,7 @@ export class PortCard {
       this.paintPicture(view);
     }
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.tab, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows]);
+    const key = JSON.stringify([this.tab, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     const tabScroll = this.tabs.scrollLeft;
@@ -222,6 +224,7 @@ export class PortCard {
         return b;
       }),
     );
+    this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => { this.hooks.act?.(a.id, this.index); this.lastKey = ''; this.lastMade = -1e9; this.touch(); } })) : []);
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const rows = view.tabs.find((t) => t.id === this.tab)?.rows ?? [];

@@ -87,7 +87,7 @@ export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: 
       const from = mine[Math.floor(rest / 4) % mine.length]!;
       const others = mine.filter((m) => m.i !== from.i);
       const to = others[Math.floor(rest / 16) % others.length]!;
-      return open({ kind: 'carry', what, fromPort: from.i, fromName: from.p.name, toPort: to.i, toName: to.p.name, ...(what === 'vip' ? { limitMin: VIP_LIMIT_MINUTES } : {}) });
+      return open({ kind: 'carry', what, fromPort: from.i, fromName: from.p.name, toPort: to.i, toName: to.p.name, ...(what === 'vip' ? { limitMin: Math.max(VIP_LIMIT_MINUTES, Math.ceil((Math.hypot(from.p.x - to.p.x, from.p.y - to.p.y) / 5) * 1.25 / 60)) } : {}) });
     }
   }
   if (kind === 3 && me) {

@@ -143,6 +143,9 @@ export type SimEvent =
   | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
+  | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number } // LS-6
+  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number } // LS-6
+  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' } // LS-6
   | { type: 'whirlpoolBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5: the sea turns (a warning first)
   | { type: 'whirlpoolHit'; shipId: number; id: number; hull: number; men: number } // LS-5: a ship in the core
   | { type: 'whirlpoolGone'; id: number } // LS-5
@@ -601,6 +604,8 @@ export interface World {
   captainSide?: 'pirate' | 'navy' | 'renegade';
   /** MP-13: the goals of the captains of a LAN game, by name (sim/captainGoals.ts); absent in Solo and the arena. */
   goals?: Record<string, CaptainGoal>;
+  /** LS-6: the carry contracts taken from a port's board (one a ship). */
+  contracts?: Contract[];
   goalSeed?: number; // MP-13: mixed into the goal seeds (the host's seed)
   /** MP-12: who hurt which ship (damage ledger, enemies only), the winning points of every ship and the sinkings credited (sim/credit.ts). */
   credit?: { damage: Record<number, Record<number, number>>; points: Record<number, number>; sinks: Record<number, number> };
@@ -1143,6 +1148,8 @@ export type Command =
   | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
+  | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in
+  | { type: 'abandonContract'; shipId: number } // LS-6
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
   | { type: 'setAmmo'; shipId: number; ammo: AmmoType }
   // Test setup (lil-gui): let the computer steer this ship against `enemyId`, or stop (null).
@@ -1530,6 +1537,27 @@ export interface WaveParams {
 export type HappeningKind = 'flotsam' | 'bottle' | 'castaways';
 
 /** LS-1: something to find at sea (data/seaEvents.json). Plain data in the world. */
+export type ContractKind = 'valuables' | 'spy' | 'vip';
+/** LS-6: an offer on a port's board (drawn from the slot, not stored). */
+export interface ContractOffer {
+  index: number;
+  kind: ContractKind;
+  toPort: number;
+  toName: string;
+  pay: number;
+  limitMin?: number;
+}
+/** LS-6: a contract a ship has taken. */
+export interface Contract {
+  shipId: number;
+  kind: ContractKind;
+  fromPort: number;
+  toPort: number;
+  pay: number;
+  acceptedTick: number;
+  deadlineTick?: number;
+}
+
 export interface Happening {
   id: number;
   kind: HappeningKind;

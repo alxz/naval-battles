@@ -463,7 +463,11 @@ export class SeaScene extends Phaser.Scene {
     this.shipBars = new ShipBars(this);
     this.economyWindow = new EconomyWindow(this);
     this.portTowns = new PortTowns(this, (name) => this.openPortCard(PORTS.findIndex((p) => p.name === name))); // after ShipBars: it uses the flag pictures made there
-    this.portCard = new PortCard({ view: (i) => this.portCardFor(i), size: (i) => TOWN_INFO.get(PORTS[i]?.name ?? '')?.size ?? 'small' });
+    this.portCard = new PortCard({
+      view: (i) => this.portCardFor(i),
+      size: (i) => TOWN_INFO.get(PORTS[i]?.name ?? '')?.size ?? 'small',
+      act: (id) => this.boardAct(id), // LS-6: the quest board's buttons
+    });
     this.portCard.setInfoButton(false, () => this.openPortCard(this.infoPort));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.portCard.destroy());
     this.lighthouses = new Lighthouses(this);
@@ -1110,6 +1114,25 @@ export class SeaScene extends Phaser.Scene {
         if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
+      if ((e.type === 'contractAccepted' || e.type === 'contractDone' || e.type === 'contractFailed') && e.shipId === this.myId) {
+        // LS-6: the quest board's jobs
+        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP' }[e.kind];
+        const t = this.sim.world.tick / 30;
+        let title = 'JOB';
+        let line = '';
+        let good = true;
+        if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()} FOR ${e.pay} GOLD`;
+        else if (e.type === 'contractDone') {
+          title = 'JOB DONE';
+          line = `${KIND} LANDED AT ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()}: ${e.gold} GOLD PAID`;
+        } else {
+          title = 'JOB LOST';
+          good = false;
+          line = e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
+        }
+        this.messageLog.add({ atSeconds: t, title, line, good });
+        this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
+      }
       if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
       if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // MP-13: "take villages"
       if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === this.myId && this.goal && noteRescue(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // LS-1: "rescue castaways"
@@ -2658,6 +2681,13 @@ export class SeaScene extends Phaser.Scene {
     const index = portInView(PORTS, at, { w: half ?? this.scale.width / 2 / s, h: half ?? this.scale.height / 2 / s });
     if (index < 0) return this.portCard.hint('NO PORT IN SIGHT');
     this.openPortCard(index);
+  }
+
+  /** LS-6: a button of the BOARD tab: take a job of the port you lie in, or give it up. */
+  private boardAct(id: string): void {
+    if (this.arena) return;
+    if (id === 'abandon') this.sim.queueCommand({ type: 'abandonContract', shipId: this.myId });
+    else if (id.startsWith('accept:')) this.sim.queueCommand({ type: 'acceptContract', shipId: this.myId, offer: Number(id.slice(7)) });
   }
 
   /** UI-6: may this screen show the money of a port? The arena's watcher, the debug switch, or a host that left the money in. */

@@ -8,6 +8,8 @@ import { ECONOMY, crownNationOf, crownOf } from '../sim/economy';
 import { lawRange } from '../sim/law';
 import { RELATIONS, feeFor, relationOf, serves } from '../sim/relations';
 import { goodsOf } from '../sim/trade';
+import { contractOf, offersAt } from '../sim/contracts';
+import { isOffenderOf, safePortIndex } from '../sim/law';
 import type { Relation } from '../sim/relations';
 import type { Port } from '../sim/port';
 import type { PortCount } from './portStats';
@@ -16,7 +18,7 @@ import type { PortMoney, ShipState, World } from '../sim/types';
 /** The card stays on the screen this long after the last touch (your wish), milliseconds. */
 export const PORT_CARD_MS = 30000;
 
-export type CardTab = 'overview' | 'services' | 'trade' | 'dev';
+export type CardTab = 'overview' | 'services' | 'trade' | 'board' | 'dev';
 
 export interface CardRow {
   label: string;
@@ -62,6 +64,8 @@ export interface CardView {
   ownerName: string;
   caption: string; // one line about the place, under the flag
   tabs: CardTabView[];
+  /** LS-6: the buttons of the BOARD tab (ACCEPT 1..3, ABANDON); `id` goes back to the scene. */
+  boardActions?: { id: string; label: string; enabled: boolean }[];
   /** LS-2: how dark it is (0 day .. 1 night): the picture follows the world clock. */
   dark?: number;
 }
@@ -171,6 +175,35 @@ export function portCardView(input: CardInput): CardView {
   trade.push({ label: 'Prizes', value: port.haven ? `fences pay ${Math.round((ECONOMY.fenceShare ?? 0) * 100)}%` : 'bought for gold, if the port is rich' });
   tabs.push({ id: 'trade', label: 'Trade', rows: trade });
 
+  // ---- board (LS-6): the jobs of this port, for a captain with a ship (not for the arena's watcher)
+  let boardActions: { id: string; label: string; enabled: boolean }[] | undefined;
+  if (viewer && !world.arena) {
+    const board: CardRow[] = [];
+    const mine = contractOf(world, viewer.id);
+    const here = safePortIndex(viewer.x, viewer.y, ports) === index && !isOffenderOf(viewer, index);
+    const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP' };
+    if (mine) {
+      board.push({ label: 'Your job', value: '', head: true });
+      board.push({ label: KIND[mine.kind] ?? mine.kind, value: `to ${ports[mine.toPort]?.name ?? '?'}` });
+      board.push({ label: 'Pay', value: `${mine.pay} gold` });
+      if (mine.deadlineTick !== undefined) {
+        const left = Math.max(0, Math.ceil((mine.deadlineTick - world.tick) / 30));
+        board.push({ label: 'Time left', value: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tone: left < 120 ? 'bad' : undefined });
+      }
+      boardActions = [{ id: 'abandon', label: 'ABANDON', enabled: true }];
+    } else {
+      const offers = offersAt(world, index, ports);
+      board.push({ label: 'On the board', value: here ? '' : 'sail into the port to take a job', head: true });
+      if (offers.length === 0) board.push({ label: 'Nothing today', value: 'the port has no work (or no money)' });
+      boardActions = [];
+      for (const o of offers) {
+        board.push({ label: `${o.index + 1}. ${KIND[o.kind] ?? o.kind} to ${o.toName}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}` });
+        boardActions.push({ id: `accept:${o.index}`, label: `TAKE ${o.index + 1}`, enabled: here });
+      }
+    }
+    tabs.push({ id: 'board', label: 'Board', rows: board });
+  }
+
   // ---- dev: everything, in sections (the developer's and tester's tab)
   if (input.dev) {
     const c = count;
@@ -205,7 +238,7 @@ export function portCardView(input: CardInput): CardView {
     tabs.push({ id: 'dev', label: 'Dev', rows: dev });
   }
 
-  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0 };
+  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, ...(boardActions ? { boardActions } : {}) };
 }
 
 function financeRows(world: World, port: Port, m: PortMoney): CardRow[] {
