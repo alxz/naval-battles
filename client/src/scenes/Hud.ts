@@ -3,7 +3,7 @@ import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
 import { crewOf } from '../sim/condition';
 import { gunReloadLeft } from '../sim/aim';
-import { gunDotLayout } from '../view/gunDots';
+import { GUN_DISC_INSET, gunRing } from '../view/gunDots';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
 import Phaser from 'phaser';
 import { compassPoint, headingRadToBearingDeg } from '../sim/angles';
@@ -273,6 +273,13 @@ export class Hud {
   }
 
   /** The screen got a new logical size: move the panels. */
+  /** GN-2b: the rectangles of the panels on the screen now: a click inside one is the panel's, not the sea's. */
+  panelRects(): Rect[] {
+    const l = this.base === this.layoutNow ? this.base : (this.layoutNow as unknown as HudLayout);
+    const list: (Rect | undefined)[] = [l.ship, this.touch ? undefined : l.guns, l.minimap, l.sound, l.chart, l.clock, l.shipCard, l.lantern, l.spyglass, l.autoZoom];
+    return list.filter((r): r is Rect => !!r && r.w > 0 && r.h > 0);
+  }
+
   layout(width: number, height: number): void {
     this.lastSize = { w: width, h: height };
     const l = hudLayout(width, height, this.touch, this.shipOpen);
@@ -299,8 +306,8 @@ export class Hud {
     if (this.touch) this.targetText.setStyle(textStyle('small')).setPosition(t.x + 6, t.y + 3);
     else this.targetText.setPosition(t.x + 8, t.y + 6);
     const gn = l.guns;
-    this.sideText.port.setPosition(gn.x + 20, gn.y + gn.h / 2).setVisible(!this.touch);
-    this.sideText.starboard.setPosition(gn.x + gn.w - 20, gn.y + gn.h / 2).setVisible(!this.touch);
+    this.sideText.port.setPosition(gn.x + GUN_DISC_INSET, gn.y + gn.h / 2).setVisible(!this.touch);
+    this.sideText.starboard.setPosition(gn.x + gn.w - GUN_DISC_INSET, gn.y + gn.h / 2).setVisible(!this.touch);
     if (this.touch) {
       // M4e-5c (your test 6 Dec): no angle and range panel on a touch screen: the gun strip shows the range.
       this.elevation.setVisible(false);
@@ -473,8 +480,8 @@ export class Hud {
     const gn = l.guns;
     const gg = this.gfx.guns;
     if (!this.touch) {
-      this.side(gg, 'port', gn.x + 20, gn.y + gn.h / 2, ship.reloadPort, d);
-      this.side(gg, 'starboard', gn.x + gn.w - 20, gn.y + gn.h / 2, ship.reloadStarboard, d);
+      this.side(gg, 'port', gn.x + GUN_DISC_INSET, gn.y + gn.h / 2, ship.reloadPort, d);
+      this.side(gg, 'starboard', gn.x + gn.w - GUN_DISC_INSET, gn.y + gn.h / 2, ship.reloadStarboard, d);
       this.gunDots(gg, ship, gn);
       this.gauge(gg, gn.x + 46, gn.y + gn.h - 9, 26, ship.elevationDeg);
       // The chasers' reload bars at the top of the panel (no gun, no bar).
@@ -715,8 +722,8 @@ export class Hud {
   }
 
   /**
-   * GN-2 (your idea 19 Dec): a small circle for every gun of a side, between the key disc and the angle text. It fills as that gun
-   * reloads (green = loaded, grey = no gunner for it). A thick ring round the key disc turns green when the whole side is ready.
+   * GN-2b (your design 19 Dec, GunFire_DashProposed.png): the key disc keeps its letter, a small circle for every gun sits on a ring round it.
+   * A dot fills as its gun reloads: green = loaded, yellow = reloading (grows), dark grey = no gunner for that gun. No extra outline.
    */
   private gunDots(g: Phaser.GameObjects.Graphics, ship: ShipState, gn: Rect): void {
     const cls = SHIP_CLASSES[ship.shipClass];
@@ -725,28 +732,20 @@ export class Hud {
     const total = reloadSecondsOf(ship);
     for (const side of ['port', 'starboard'] as const) {
       const n = gunsOn(cls, side);
+      const cx = side === 'port' ? gn.x + GUN_DISC_INSET : gn.x + gn.w - GUN_DISC_INSET;
       const cy = gn.y + gn.h / 2;
-      const cx = side === 'port' ? gn.x + 20 : gn.x + gn.w - 20;
-      let allReady = n > 0;
-      for (let i = 0; i < n; i++) if (gunReloadLeft(ship, side, i) > 0) allReady = false;
-      g.lineStyle(3, allReady ? 0x9fe870 : 0x6b747a, 1);
-      g.strokeCircle(cx, cy, 14);
-      const dots = gunDotLayout(n, side === 'port' ? 1 : -1);
-      dots.forEach((d, i) => {
-        const x = cx + 14 + 6 + d.dx;
+      gunRing(n).forEach((d, i) => {
+        const x = cx + d.dx;
         const y = cy + d.dy;
-        const sx = side === 'port' ? x : cx - (x - cx);
         const left = gunReloadLeft(ship, side, i);
         const crewless = i >= manned;
-        g.fillStyle(0x000000, 0.6);
-        g.fillCircle(sx, y, 3);
+        g.fillStyle(0x000000, 0.7);
+        g.fillCircle(x, y, 3.5);
         if (crewless) g.fillStyle(0x4a5258, 1);
-        else if (left <= 0) g.fillStyle(0x9fe870, 1);
+        else if (left <= 0) g.fillStyle(READY, 1);
         else g.fillStyle(0xffe066, 1);
-        const f = crewless ? 1 : left <= 0 ? 1 : Math.max(0.15, 1 - left / Math.max(total, left));
-        g.fillCircle(sx, y, 3 * Math.sqrt(f));
-        g.lineStyle(1, crewless ? 0x4a5258 : 0xffffff, 0.8);
-        g.strokeCircle(sx, y, 3);
+        const f = crewless || left <= 0 ? 1 : Math.max(0.2, 1 - left / Math.max(total, left));
+        g.fillCircle(x, y, 3.5 * Math.sqrt(f));
       });
     }
   }

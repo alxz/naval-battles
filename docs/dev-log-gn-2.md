@@ -19,3 +19,10 @@ sim: `aim.ts` (parallel fire, `settleSecondsOf`, `scatterMulOf`, `batteryOrigin`
 * No HUD timer of the curse yet.
 * "Pirates not busy fighting" is not tested: all outlaw warships of the map are told.
 * Arcs per ship class, target lock for PC, port and village aimed guns: parked.
+
+## GN-2b (19 Dec, 18:31): your second test
+1. **Far side below the ship was dead.** Cause: GN-1b blocked clicks inside fixed boxes round the bottom panels; with the ship in the middle a target 100+ m below stands behind the gun panel. Now a click is the sea's unless a real interface button or zone is under the pointer (`uiUnder`: `hitTestPointer`); on touch only a thin edge is kept. Tested: a target 150 m below the ship (screen y 660, behind the gun panel) is fired at.
+2. **Gun panel.** Your drawing (GunFire_DashProposed.png): no extra outline; the gun circles sit on a ring round the Q / E disc (first at the top, clockwise), the letter stays in the middle (the seconds while reloading). `GUN_DISC_INSET`, `gunRing`.
+3. **Legend link.** It worked in my tests (title tap), so I think you tapped the footer line. The footer ([ TAP HERE: READ THE LEGEND ]) is a link now too, the story stays 40 s; every card has a time strip at its foot. The text size follows the messages setting (`a:[A]`), the scroll bar is there.
+4. **Dutchman.** The bell is gone from hits: a new sound `neon-zap` (crackle + falling chirp) on every hit and `neon-boom` at her end (`tools/make_sounds.py --neon`). Hit: a bright flash, ring and 45 sparks; her end: a screen flash, a big burst. The bell stays for her birth and the meeting.
+Limits: no arena run (sim unchanged).

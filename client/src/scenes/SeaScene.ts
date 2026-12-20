@@ -603,7 +603,7 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.announce?.press(p.x, p.y)) return; // MP-13: the X of the goal message
       if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
-      const sea = this.fireMode === 'aimed' ? onAimSea(p.x, p.y, this.scale.width, this.scale.height) && !this.minimapHit(p.x, p.y) : onSea(p.x, p.y, this.scale.width, this.scale.height);
+      const sea = this.fireMode === 'aimed' ? onAimSea(p.x, p.y, this.scale.width, this.scale.height, [], !!this.touch) && !this.minimapHit(p.x, p.y) && !this.uiUnder(p) : onSea(p.x, p.y, this.scale.width, this.scale.height);
       if (!sea) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
       const second = this.doubleTap.tap(this.time.now / 1000, p.x, p.y);
@@ -1122,7 +1122,7 @@ export class SeaScene extends Phaser.Scene {
           // LS-7: the lookout's call and the bosun's cry come on a card with her picture (the frame points her as she sails)
           const d = this.sim.world.legends?.dutchman;
           const opts = { tall: true, title: lm.title, body: lm.line, frame: d ? directionFrame(d.headingRad, 32) : 4 };
-          this.legendCard.show(this.scale.width, this.scale.height, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.legendStory.show(this.scale.width, this.scale.height, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 14, tall: true }) } : opts);
+          this.legendCard.show(this.scale.width, this.scale.height, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.legendStory.show(this.scale.width, this.scale.height, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 40, tall: true }) } : opts);
         } else if ((e.type === 'dutchmanCurse' || e.type === 'dutchmanSunk' || e.type === 'curseEnded') && !this.arena) {
           // LS-7b: the curse, the victory and the end of the curse come in the middle of the screen too
           this.jobCard.show(this.scale.width, this.scale.height, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
@@ -2270,6 +2270,14 @@ export class SeaScene extends Phaser.Scene {
     this.aimNoteUntil = this.time.now + ms;
   }
 
+  /**
+   * GN-2b: is a real button / zone of the interface under the pointer? Only THEN is the click not the sea's. The gun panel, for instance, is mostly
+   * empty plate: a target 150 m below the ship stands behind it, and the click must reach the guns (your test 19 Dec).
+   */
+  private uiUnder(p: Phaser.Input.Pointer): boolean {
+    return this.input.hitTestPointer(p).length > 0;
+  }
+
   private minimapHit(x: number, y: number): boolean {
     const b = this.minimap.bounds();
     return !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -2475,13 +2483,13 @@ export class SeaScene extends Phaser.Scene {
           break;
         case 'dutchmanHit':
           this.neon.hit(e.x, e.y); // LS-7b: neon sparks and a ghostly chime on every hit
-          this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.55, 700);
+          this.sounds.play('neon-zap', e.x, e.y, ear, halfWidthM, 0.9, 0); // GN-2b: sparks, not a bell
           break;
         case 'dutchmanSunk':
           this.neon.burst(e.x, e.y);
-          this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 1, -600);
-          this.sounds.play('kraken-roar', e.x, e.y, ear, halfWidthM, 0.9, 400);
-          this.sounds.play('sink', e.x, e.y, ear, halfWidthM, 0.8, -300);
+          this.sounds.play('neon-boom', e.x, e.y, ear, halfWidthM, 1, 0);
+          this.sounds.play('sink', e.x, e.y, ear, halfWidthM, 0.6, -300);
+          this.cameras.main.flash(350, 120, 255, 200); // GN-2b: a flash of the whole screen
           shake(SHAKE_SINK);
           break;
         case 'krakenBorn':

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { gunDotLayout } from './gunDots';
+import { GUN_DISC_INSET, GUN_RING_R, gunRing } from './gunDots';
 
-describe('GN-2: gun dots layout', () => {
-  it('a sloop has one row of 4, a frigate two rows of 6', () => {
-    const sloop = gunDotLayout(4, 1);
-    expect(new Set(sloop.map((d) => d.dy)).size).toBe(1);
-    const frigate = gunDotLayout(12, 1);
-    expect(new Set(frigate.map((d) => d.dy)).size).toBe(2);
-    expect(Math.max(...frigate.map((d) => d.dx))).toBeLessThanOrEqual(35);
+describe('GN-2b: the ring of gun circles', () => {
+  it('the first gun is at the top, all lie on the ring, none overlap even with 12 guns', () => {
+    for (const n of [1, 4, 6, 12]) {
+      const r = gunRing(n);
+      expect(r.length).toBe(n);
+      expect(r[0]!.dy).toBeCloseTo(-GUN_RING_R);
+      for (const d of r) expect(Math.hypot(d.dx, d.dy)).toBeCloseTo(GUN_RING_R);
+    }
+    const r12 = gunRing(12);
+    expect(Math.hypot(r12[0]!.dx - r12[1]!.dx, r12[0]!.dy - r12[1]!.dy)).toBeGreaterThan(7);
   });
-  it('no guns: nothing', () => expect(gunDotLayout(0, 1)).toEqual([]));
+  it('the ring fits inside the panel edge', () => expect(GUN_DISC_INSET - GUN_RING_R - 3.5).toBeGreaterThan(0));
+  it('no guns: nothing', () => expect(gunRing(0)).toEqual([]));
 });

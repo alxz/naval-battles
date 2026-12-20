@@ -37,14 +37,13 @@ export function onSea(x: number, y: number, width: number, height: number): bool
 }
 
 /**
- * GN-1b: a click for the aimed fire. The old `onSea` box threw away every click in the lower 30% of the screen (the ship sits near the middle,
- * so the guns on the lower side "did not fire"). Now only the real panels are left out: the icon row, the roster, the three bottom panels
- * and a thin edge for the touch strips.
+ * GN-1b / GN-2b: may a click at (x, y) fire in AIMED mode? The first version cut fixed boxes round the screen (the whole bottom band of the
+ * gun panel, the compass and the minimap columns), so a target 100 m or more on the lower side of the ship sat "under" the gun panel and the
+ * click was thrown away. Now only the REAL rectangles of the panels (`panels`) block a click; on touch screens also a thin edge for the strips.
  */
-export function onAimSea(x: number, y: number, width: number, height: number): boolean {
-  if (x < width * 0.04 || x > width * 0.96 || y < height * 0.08) return false;
-  if (x > width * 0.7 && y < height * 0.2) return false; // the roster, top right
-  if (y > height * 0.78 && (x < width * 0.22 || (x > width * 0.33 && x < width * 0.67) || x > width * 0.78)) return false; // compass, gun panel, minimap
-  if (y > height * 0.93) return false;
+export function onAimSea(x: number, y: number, width: number, height: number, panels: readonly { x: number; y: number; w: number; h: number }[] = [], touch = false): boolean {
+  const edge = touch ? 0.08 : 0.01;
+  if (x < width * edge || x > width * (1 - edge) || y < height * 0.01) return false;
+  for (const r of panels) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return false;
   return true;
 }

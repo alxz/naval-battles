@@ -14,6 +14,7 @@ including Safari on the iPhone. Change a number, run it again, reload the game.
 The same seed gives the same files.
 """
 
+import sys
 import wave
 from pathlib import Path
 
@@ -166,6 +167,33 @@ def roar() -> np.ndarray:
     return fade_out(normalise((vowel + breath) * swell, 0.55), 0.2)
 
 
+def neon_zap() -> np.ndarray:
+    """LS-7b: a ball strikes the Flying Dutchman: a crackle of green sparks and a quick falling electric chirp (not a bell)."""
+    length = int(RATE * 0.5)
+    t = seconds(0.5)
+    chirp_hz = 2600 * np.exp(-t * 7.0) + 260
+    chirp = np.sin(2 * np.pi * np.cumsum(chirp_hz) / RATE) * np.exp(-t * 7.5)
+    gate = (np.sin(2 * np.pi * 47 * t) > 0.2).astype(float)  # the crackle: noise chopped fast
+    crackle = band(noise(0.5), 2500, 9000) * gate * np.exp(-t * 6.0)
+    thud = thump(t, 140, 60, 18) * 0.5
+    return fade_out(normalise(chirp * 0.7 + crackle * 0.9 + thud, 0.6), 0.08)
+
+
+def neon_boom() -> np.ndarray:
+    """LS-7b: the Flying Dutchman goes down: a deep boom, a swelling rush of sparks and a shimmer rising like a released soul."""
+    length = int(RATE * 2.6)
+    t = seconds(2.6)
+    boom = thump(t, 110, 26, 2.2) * np.exp(-t * 1.6)
+    rush = band(noise(2.6), 600, 7000) * np.clip(t / 0.15, 0, 1) * np.exp(-np.maximum(t - 0.2, 0) / 0.8)
+    shimmer = np.zeros(length)
+    for i, hz in enumerate([440, 554, 659, 880, 1109, 1318]):
+        start = 0.25 + i * 0.16
+        env = np.clip((t - start) / 0.02, 0, 1) * np.exp(-np.maximum(t - start, 0) / 0.7)
+        shimmer += np.sin(2 * np.pi * hz * t) * env * 0.25
+    zap = band(noise(2.6), 3000, 9000) * (np.sin(2 * np.pi * 31 * t) > 0.3) * np.exp(-t * 2.5) * 0.5
+    return fade_out(normalise(boom * 1.1 + rush * 0.8 + shimmer + zap, 0.7), 0.4)
+
+
 def write(name: str, signal: np.ndarray) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     data = (np.clip(signal, -1, 1) * 32767).astype("<i2")
@@ -178,6 +206,10 @@ def write(name: str, signal: np.ndarray) -> None:
 
 
 def main() -> None:
+    if "--neon" in sys.argv:  # LS-7b: only the two neon sounds, the other files stay as they are
+        write("neon-zap", neon_zap())
+        write("neon-boom", neon_boom())
+        return
     # The boarding sounds come last, so the older ones keep their random numbers (the same files as before).
     for name, make in [("cannon", cannon), ("splash", splash), ("hit_wood", hit_wood), ("hit_canvas", hit_canvas), ("sink", sink), ("musket", musket), ("steel", steel), ("roar", roar)]:
         write(name, make())

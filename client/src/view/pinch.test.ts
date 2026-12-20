@@ -19,16 +19,24 @@ describe('pinch zoom', () => {
   });
 });
 
-describe('GN-1b: onAimSea', () => {
-  it('the lower half of the sea is a valid click (the old box lost it)', () => {
-    expect(onAimSea(640, 480, 1280, 720)).toBe(true); // 67% of the height: below the old limit of 70%? still inside
-    expect(onAimSea(640, 520, 1280, 720)).toBe(true); // 72%
-    expect(onAimSea(300, 560, 1280, 720)).toBe(true); // 78%, between compass and gun panel
+describe('GN-2b: onAimSea', () => {
+  const panels = [
+    { x: 430, y: 600, w: 420, h: 100 }, // gun panel
+    { x: 16, y: 600, w: 240, h: 100 }, // my ship
+    { x: 1030, y: 590, w: 240, h: 110 }, // minimap
+  ];
+  it('the sea behind and beside the panels is a valid click (a far target on the lower side)', () => {
+    expect(onAimSea(640, 560, 1280, 720, panels)).toBe(true);
+    expect(onAimSea(300, 650, 1280, 720, panels)).toBe(true); // between my ship panel and the gun panel
+    expect(onAimSea(900, 650, 1280, 720, panels)).toBe(true);
   });
-  it('panels are left out', () => {
-    expect(onAimSea(640, 650, 1280, 720)).toBe(false); // gun panel
-    expect(onAimSea(100, 650, 1280, 720)).toBe(false); // compass
-    expect(onAimSea(1200, 40, 1280, 720)).toBe(false); // roster
-    expect(onAimSea(640, 20, 1280, 720)).toBe(false); // icon row
+  it('only the real panels block', () => {
+    expect(onAimSea(640, 650, 1280, 720, panels)).toBe(false);
+    expect(onAimSea(100, 650, 1280, 720, panels)).toBe(false);
+    expect(onAimSea(1100, 650, 1280, 720, panels)).toBe(false);
+  });
+  it('touch keeps a wider edge for the strips', () => {
+    expect(onAimSea(30, 200, 844, 390, [], true)).toBe(false);
+    expect(onAimSea(30, 200, 1280, 720, [], false)).toBe(true);
   });
 });
