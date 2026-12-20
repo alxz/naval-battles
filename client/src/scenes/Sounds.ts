@@ -5,7 +5,7 @@ import { assetUrl } from '../assets';
 /** The same sound is not started again within this many milliseconds. */
 const SAME_SOUND_GAP_MS = 30;
 
-export const SOUND_KEYS = ['cannon', 'splash', 'hit_wood', 'hit_canvas', 'sink', 'bell', 'musket', 'steel', 'roar', 'ghost-bell', 'kraken-roar', 'whirlpool', 'neon-zap', 'neon-boom'] as const; // LS-5c: the three legend sounds you chose (Bell 2, Roar 2, Whirl 3) // M4e-5c: musket, steel, roar for the boarding screen
+export const SOUND_KEYS = ['cannon', 'splash', 'hit_wood', 'hit_canvas', 'sink', 'bell', 'musket', 'steel', 'roar', 'ghost-bell', 'kraken-roar', 'whirlpool', 'neon-zap', 'neon-boom', 'dutchman-laugh'] as const; // LS-5c: the three legend sounds you chose (Bell 2, Roar 2, Whirl 3) // M4e-5c: musket, steel, roar for the boarding screen
 export type SoundKey = (typeof SOUND_KEYS)[number];
 
 /** Half the loudness at this distance from the listener (metres). */

@@ -35,6 +35,7 @@
   "spoutSeeM": 1500,
   "spoutSails": 0.25,
   "spoutHull": 0.04,
+  "harbourShelter": 0,
   "spoutCrewMin": 1,
   "spoutCrewMax": 3,
   "spoutSpinDeg": 60,

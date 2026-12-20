@@ -135,6 +135,7 @@ import { LEGENDS } from '../sim/legends';
 import { LegendView, loadDutchmanSheets } from './LegendView';
 import { NeonFx } from './NeonFx';
 import { InfoCard } from './InfoCard';
+import type { InfoCardOptions } from './InfoCard';
 import { directionFrame } from '../view/shipFrame';
 import { clockWords, phaseMessage } from '../view/night';
 import { toastMs } from '../view/toasts';
@@ -189,6 +190,7 @@ const ARENA_LOG_KEY = 'naval-arena-log';
 const BATTLE_LOG_KEY = 'naval-battle-log';
 /** The arena: the pointer must move this far (logical px) before the view leaves the ships. */
 const DRAG_START_PX = 8;
+const MYSTIC_EVENTS: ReadonlySet<string> = new Set(['dutchmanBorn', 'dutchmanMet', 'dutchmanSunk', 'dutchmanCurse', 'curseEnded', 'ghostBorn', 'ghostDestroyed', 'krakenBorn', 'krakenGrab', 'krakenSlain']); // LS-8
 const AIM_TOUCH_MS = 5000; // GN-2: a tapped aim stays this long
 const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
 const AIM_REST_PX = 10; // GN-2: the mouse moved more than this = the guns start settling again
@@ -263,6 +265,7 @@ export class SeaScene extends Phaser.Scene {
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
   private neon!: NeonFx; // LS-7b: neon sparks and bursts of the Flying Dutchman
+  private mysticCard!: InfoCard; // LS-8: the Dutchman's curse, the Drowned, the kraken: neon cards
   private jobCard!: InfoCard; // LS-7b: a card in the middle: job taken / done / lost, the curse
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private finds!: FindsView; // LS-1: finds at sea
@@ -510,6 +513,7 @@ export class SeaScene extends Phaser.Scene {
     this.legendCard = new InfoCard(this, 150);
     this.legendStory = new InfoCard(this, 170);
     this.jobCard = new InfoCard(this, 155);
+    this.mysticCard = new InfoCard(this, 152);
     this.markers = new EdgeMarkers(this);
 
     const keyboard = this.input.keyboard;
@@ -1122,10 +1126,10 @@ export class SeaScene extends Phaser.Scene {
           // LS-7: the lookout's call and the bosun's cry come on a card with her picture (the frame points her as she sails)
           const d = this.sim.world.legends?.dutchman;
           const opts = { tall: true, title: lm.title, body: lm.line, frame: d ? directionFrame(d.headingRad, 32) : 4 };
-          this.legendCard.show(this.scale.width, this.scale.height, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.legendStory.show(this.scale.width, this.scale.height, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 40, tall: true }) } : opts);
-        } else if ((e.type === 'dutchmanCurse' || e.type === 'dutchmanSunk' || e.type === 'curseEnded') && !this.arena) {
-          // LS-7b: the curse, the victory and the end of the curse come in the middle of the screen too
-          this.jobCard.show(this.scale.width, this.scale.height, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
+          this.openCard(this.legendCard, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.openLegendStory() } : opts);
+        } else if (MYSTIC_EVENTS.has(e.type) && !this.arena) {
+          // LS-7b / LS-8: the curse, the victory, the Drowned, the kraken: every mystic message is a neon card in the middle of the screen
+          this.openCard(this.mysticCard, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
         } else this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
       }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
@@ -1192,7 +1196,7 @@ export class SeaScene extends Phaser.Scene {
               : e.type === 'contractDone'
                 ? { title: 'JOB DONE! WELL SAILED, CAPTAIN!', body: `${line}. ${pay} GOLD IS IN YOUR CHEST. THE PORT REMEMBERS A CAPTAIN WHO KEEPS HIS WORD.`, seconds: 9 }
                 : { title: title, body: line, seconds: 7 };
-          this.jobCard.show(this.scale.width, this.scale.height, card);
+          this.openCard(this.jobCard, card);
           const mine = this.ship(this.myId);
           if (mine && e.type === 'contractDone') this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 300);
         }
@@ -1263,6 +1267,7 @@ export class SeaScene extends Phaser.Scene {
       this.legendCard.update(seconds);
       this.legendStory.update(seconds);
       this.jobCard.update(seconds);
+      this.mysticCard.update(seconds);
       this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
       this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
@@ -1529,8 +1534,9 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
+    if (this.boardingUi.takeToastClose()) this.boardToast = null; // LS-8: the X
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now ? this.boardToast.toast : null);
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() ? this.boardToast.toast : null); // LS-8: a card on the screen hides the little message under it
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -2276,6 +2282,24 @@ export class SeaScene extends Phaser.Scene {
    */
   private uiUnder(p: Phaser.Input.Pointer): boolean {
     return this.input.hitTestPointer(p).length > 0;
+  }
+
+  private anyCardOpen(): boolean {
+    return this.legendCard.isOpen() || this.legendStory.isOpen() || this.jobCard.isOpen() || this.mysticCard.isOpen();
+  }
+
+  /** LS-8 (your test 19 Dec: the windows covered each other): one card at a time; a new one replaces the old (every message is also in the MESSAGES list). */
+  private openCard(card: InfoCard, o: InfoCardOptions): void {
+    for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) if (c !== card) c.hide();
+    this.boardToast = null;
+    card.show(this.scale.width, this.scale.height, o);
+  }
+
+  /** The whole legend of the Flying Dutchman, with the picture of her captain; he laughs when it opens. */
+  private openLegendStory(): void {
+    this.openCard(this.legendStory, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 60, tall: true, art: this.textures.exists('dutchman_legend') ? 'dutchman_legend' : undefined });
+    const me = this.ship(this.myId);
+    if (me) this.sounds.play('dutchman-laugh', me.x, me.y, me, 400, 0.9, 0);
   }
 
   private minimapHit(x: number, y: number): boolean {

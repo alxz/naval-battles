@@ -161,3 +161,6 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 
 ## GN-1b / GN-2 / LS-7b (19 Dec)
 Dead click zone fixed (`onAimSea`); parallel fire; SHIFT / 5 s tap aim with settling (`settleSecondsOf`, `scatterMulOf`), hasty shot x1.7; per-gun circles on the gun panel; bots settle; Dutchman neon card, sounds, sparks, burst; curse 15 min, all outlaw warships; centre cards for jobs. See `dev-log-gn-2.md`.
+
+## LS-8 (19 Dec 2026)
+X on every message window, one card at a time, mystic messages as neon cards, the Dutchman legend card with her captain's picture and a laugh, stronger hit flashes, harbours shelter from waterspouts, lamps on poles outside the hull. Reefs parked (`world-ideas-reefs-*.md`). Decision D113.

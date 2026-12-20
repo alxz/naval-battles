@@ -47,6 +47,9 @@ export class BoardingUi {
   private toastTextKey = '';
   /** LS-7: set by a touch, a drag or the wheel on the message; the scene keeps the message up while it is read (read it with takeToastTouch). */
   private toastTouch = false;
+  private readonly toastCloseText: Phaser.GameObjects.Text; // LS-8: the X of a message
+  private readonly toastCloseHit: Phaser.GameObjects.Zone;
+  private toastClosed = false;
   private toastPx = 8;
   private toastTitlePx = 8;
   private readonly okText: Phaser.GameObjects.Text;
@@ -80,6 +83,12 @@ export class BoardingUi {
       e?.stopPropagation?.();
       setMessageSize(messageSize() === 'large' ? 'normal' : 'large');
       this.drawn = '';
+    });
+    this.toastCloseText = text('main', '#ffffff', 0);
+    this.toastCloseHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(129);
+    this.toastCloseHit.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+      e?.stopPropagation?.();
+      this.toastClosed = true;
     });
     this.toastZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(127);
     this.toastZone.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -186,6 +195,8 @@ export class BoardingUi {
     for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, this.toastSwitch, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
     this.okHit.disableInteractive();
     this.toastSwitchHit.disableInteractive();
+    this.toastCloseHit.disableInteractive();
+    this.toastCloseText.setVisible(false);
     this.toastZone.disableInteractive();
     this.toastLines = 0;
     this.toastFit = 0;
@@ -201,6 +212,12 @@ export class BoardingUi {
   }
 
   /** LS-7: was the message touched, dragged or scrolled since the last call? (the scene then keeps it on the screen a while longer) */
+  takeToastClose(): boolean {
+    const c = this.toastClosed;
+    this.toastClosed = false;
+    return c;
+  }
+
   takeToastTouch(): boolean {
     const t = this.toastTouch;
     this.toastTouch = false;
@@ -380,6 +397,15 @@ export class BoardingUi {
       paint(this.toastSwitch, large ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + 14, y + box.titleY).setVisible(true);
       this.toastSwitchHit.setPosition(x + 14 + 20, y + box.titleY + 4).setSize(48, 18).setInteractive();
       this.toastSwitchHit.input?.hitArea.setTo(0, 0, 48, 18);
+      // LS-8 (your test 19 Dec): every message has an X; a tap on it closes the message (it stays in the MESSAGES list)
+      const cs = 20;
+      const cxx = x + box.w - cs - 8;
+      const cyy = y + 5;
+      g.fillStyle(0x5a1d12, 0.9).fillRoundedRect(cxx, cyy, cs, cs, 4);
+      g.lineStyle(1, 0xffe0b0, 0.9).strokeRoundedRect(cxx + 0.5, cyy + 0.5, cs - 1, cs - 1, 4);
+      paint(this.toastCloseText, 'X', '#ffe0b0').setPosition(cxx + cs / 2, cyy + 4).setVisible(true);
+      this.toastCloseHit.setPosition(cxx - 6, cyy - 4).setSize(cs + 12, cs + 8).setInteractive();
+      this.toastCloseHit.input?.hitArea.setTo(0, 0, cs + 12, cs + 8);
     }
     if (note) {
       const w = Math.min(this.width - 16, 360);

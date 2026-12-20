@@ -7,6 +7,7 @@ import type { ShipState, World } from '../sim/types';
 
 /** LS-7: the sheets of the Flying Dutchman (tools/make_dutchman.py: the frigate's frame, 32 directions). Call from preload(). */
 export function loadDutchmanSheets(scene: Phaser.Scene): void {
+  scene.load.image('dutchman_legend', assetUrl('assets/dutchman_legend.png')); // LS-8: the picture on the legend card
   for (const detail of [1, 2]) scene.load.spritesheet(`dutchman_32_${detail}x`, assetUrl(`assets/ships/dutchman_32_${detail}x.png`), { frameWidth: 136 * detail, frameHeight: 136 * detail });
 }
 

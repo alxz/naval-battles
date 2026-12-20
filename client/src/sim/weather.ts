@@ -6,7 +6,8 @@
 import weatherJson from '../data/weather.json';
 import { humanIds } from './captains';
 import { crewOf } from './condition';
-import { SHIP_CLASSES, WORLD } from './data';
+import { DAMAGE, SHIP_CLASSES, WORLD } from './data';
+import { PORTS } from './port';
 import { boatGap } from './lifeboat';
 import { nextRandom } from './random';
 import type { ShipState, WeatherCell, WeatherState, Waterspout, WindNow, World } from './types';
@@ -48,6 +49,8 @@ export interface WeatherParams {
   spoutSeeM: number;
   spoutSails: number;
   spoutHull: number;
+  /** LS-8: the share of a spout's damage that reaches a ship in a port's safe water (0 = none: a harbour is shelter). */
+  harbourShelter: number;
   spoutCrewMin: number;
   spoutCrewMax: number;
   spoutSpinDeg: number;
@@ -170,6 +173,11 @@ export function makeCell(world: World, near: { x: number; y: number }, p: Weathe
   };
 }
 
+/** LS-8 (your test 19 Dec): a ship in a port's safe water (the harbour) is sheltered from the weather: 1 outside, `harbourShelter` inside. */
+export function shelterFactor(ship: ShipState, p: WeatherParams): number {
+  return PORTS.some((port) => Math.hypot(port.x - ship.x, port.y - ship.y) <= DAMAGE.port.safeRange) ? p.harbourShelter : 1;
+}
+
 function hit(world: World, ship: ShipState, spout: Waterspout, p: WeatherParams): void {
   const params = SHIP_CLASSES[ship.shipClass];
   if (!params) return;
@@ -206,7 +214,7 @@ export function stepWeather(world: World, dt: number, p: WeatherParams = WEATHER
     for (const ship of world.ships) {
       if (ship.sunk || s.touched.includes(ship.id)) continue;
       if (Math.abs(ship.x - s.x) > 120 || Math.abs(ship.y - s.y) > 120) continue;
-      if (boatGap(ship, s.x, s.y) <= s.radiusM) hit(world, ship, s, p);
+      if (boatGap(ship, s.x, s.y) <= s.radiusM && shelterFactor(ship, p) > 0) hit(world, ship, s, p);
     }
   }
   if (world.tick % p.everyTicks !== 0) return;

@@ -4,6 +4,7 @@ import { weatherSpeedFactor, WEATHER, cellDepth, gustRad, inSquall, makeCell, re
 import { weatherSeamanship } from './bot';
 import { SHIP_CLASSES } from './data';
 import { createWorld } from './world';
+import { PORTS } from './port';
 import type { WeatherCell, World } from './types';
 
 function world(): World {
@@ -80,6 +81,22 @@ describe('LS-3: weather', () => {
       stepWeather(w, 1 / 30);
     }
     expect(me.sails).toBe(before);
+  });
+
+  it('LS-8: a ship in a port harbour is sheltered from a waterspout', () => {
+    const w = world();
+    const me = w.ships[0]!;
+    const port = PORTS[0]!;
+    Object.assign(me, { x: port.x, y: port.y });
+    const hull = me.hull;
+    w.weather!.spouts = [{ id: 7, x: port.x + 5, y: port.y, vx: 0, vy: 0, radiusM: 25, untilTick: 99999, touched: [] }];
+    stepWeather(w, 1 / 30);
+    expect(me.hull).toBe(hull);
+    expect(w.events.some((e) => e.type === 'spoutHit')).toBe(false);
+    Object.assign(me, { x: port.x + 5000, y: port.y });
+    w.weather!.spouts = [{ id: 8, x: me.x + 5, y: me.y, vx: 0, vy: 0, radiusM: 25, untilTick: 99999, touched: [] }];
+    stepWeather(w, 1 / 30);
+    expect(me.hull).toBeLessThan(hull);
   });
 
   it('a waterspout mauls a ship it touches, once', () => {

@@ -167,6 +167,31 @@ def roar() -> np.ndarray:
     return fade_out(normalise((vowel + breath) * swell, 0.55), 0.2)
 
 
+def dutchman_laugh() -> np.ndarray:
+    """LS-8: the captain of the Flying Dutchman laughs: "ha ha ha HAAA", low and rasping, with an echo under it."""
+    total = 3.0
+    out = np.zeros(int(RATE * total))
+    t_all = seconds(total)
+    for i, (start, dur, hz) in enumerate([(0.05, 0.22, 118), (0.38, 0.22, 112), (0.71, 0.24, 104), (1.1, 1.3, 92)]):
+        n = int(RATE * dur)
+        t = np.arange(n) / RATE
+        vib = 1 + 0.03 * np.sin(2 * np.pi * (6 + 2 * i) * t)
+        phase = 2 * np.pi * np.cumsum(hz * vib * (1 - 0.18 * t / dur)) / RATE
+        saw = 2 * ((phase / (2 * np.pi)) % 1) - 1
+        voice = np.tanh(2.6 * saw)
+        # two formants (an open "a")
+        v = band(voice, 650, 950) * 1.2 + band(voice, 1100, 1500) * 0.7 + 0.25 * band(noise(dur), 2000, 5000)
+        env = np.clip(t / 0.02, 0, 1) * np.exp(-t / (dur * (0.5 if i < 3 else 0.7)))
+        out[int(RATE * start): int(RATE * start) + n] += v[:n] * env
+    echo = np.zeros_like(out)
+    for k, (delay, gain) in enumerate([(0.17, 0.45), (0.34, 0.3), (0.55, 0.2)]):
+        d = int(RATE * delay)
+        echo[d:] += out[:-d] * gain
+    mix = out + echo
+    mix *= np.exp(-np.maximum(t_all - 2.0, 0) / 0.5)
+    return fade_out(normalise(mix, 0.8), 0.3)
+
+
 def neon_zap() -> np.ndarray:
     """LS-7b: a ball strikes the Flying Dutchman: a crackle of green sparks and a quick falling electric chirp (not a bell)."""
     length = int(RATE * 0.5)
@@ -209,6 +234,7 @@ def main() -> None:
     if "--neon" in sys.argv:  # LS-7b: only the two neon sounds, the other files stay as they are
         write("neon-zap", neon_zap())
         write("neon-boom", neon_boom())
+        write("dutchman-laugh", dutchman_laugh())
         return
     # The boarding sounds come last, so the older ones keep their random numbers (the same files as before).
     for name, make in [("cannon", cannon), ("splash", splash), ("hit_wood", hit_wood), ("hit_canvas", hit_canvas), ("sink", sink), ("musket", musket), ("steel", steel), ("roar", roar)]:

@@ -16,6 +16,10 @@ export interface InfoCardOptions {
   body: string;
   /** Frame (0 = east, clockwise, 32 directions) of the Dutchman sheet, or undefined for no picture. */
   frame?: number;
+  /** LS-8: the picture of the legend (a 128 px square texture) instead of a Dutchman frame; it shimmers. */
+  art?: string;
+  /** LS-8: called when the card is closed by its X. */
+  onClose?: () => void;
   /** A tap on the title does this (the title then wears a marker and the footer says so). */
   onTitle?: () => void;
   footer?: string;
@@ -41,6 +45,8 @@ export class InfoCard {
   readonly footZone: Phaser.GameObjects.Zone; // GN-2b: the footer line is a link too (you tapped it, not the name)
   private readonly bar: Phaser.GameObjects.Graphics; // GN-2b: the time left, a thin strip at the foot of the card
   private readonly switchZone: Phaser.GameObjects.Zone;
+  private readonly closeText: Phaser.GameObjects.Text; // LS-8: the X in the corner
+  private readonly closeZone: Phaser.GameObjects.Zone;
   private opts: InfoCardOptions | null = null;
   private box: InfoCardBox | null = null;
   private rect = { x: 0, y: 0, w: 0, h: 0 };
@@ -55,18 +61,28 @@ export class InfoCard {
   private readonly glow: Phaser.GameObjects.Graphics; // LS-7b: a pulsing neon halo behind the picture (the black ship was too dark)
   private glowAt: { x: number; y: number; r: number } | null = null;
   private glowT = 0;
+  private edgeT = 0;
+  private readonly edge: Phaser.GameObjects.Graphics; // LS-8: a soft neon glow round the card
   private titlePx = 0;
 
   constructor(scene: Phaser.Scene, depth = 150) {
     this.scene = scene;
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(depth).setVisible(false);
     this.glow = scene.add.graphics().setScrollFactor(0).setDepth(depth + 0.05).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    this.edge = scene.add.graphics().setScrollFactor(0).setDepth(depth - 0.05).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.pic = scene.add.image(0, 0, 'dutchman_32_1x', 4).setScrollFactor(0).setDepth(depth + 0.1).setVisible(false);
     const text = (kind: 'main' | 'small', colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(depth + 0.1).setVisible(false);
     this.title = text('main', INK_TITLE);
     this.body = text('small', INK_BODY);
     this.foot = text('small', INK_DIM);
     this.sw = text('main', INK_DIM);
+    this.closeText = text('main', '#ffffff');
+    this.closeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 0.4);
+    this.closeZone.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+      e.stopPropagation();
+      this.hide();
+      this.opts?.onClose?.();
+    });
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 0.2);
     this.titleZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 0.3);
     this.footZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 0.3);
@@ -140,9 +156,11 @@ export class InfoCard {
     this.g.clear().setVisible(false);
     this.glow.clear().setVisible(false);
     this.glowAt = null;
-    for (const o of [this.pic, this.title, this.body, this.foot, this.sw]) o.setVisible(false);
-    for (const z of [this.zone, this.titleZone, this.footZone, this.switchZone]) z.disableInteractive();
+    for (const o of [this.pic, this.title, this.body, this.foot, this.sw, this.closeText]) o.setVisible(false);
+    for (const z of [this.zone, this.titleZone, this.footZone, this.switchZone, this.closeZone]) z.disableInteractive();
     this.bar.clear().setVisible(false);
+    this.edge.clear().setVisible(false);
+    this.rect = { x: 0, y: 0, w: 0, h: 0 };
   }
 
   show(width: number, height: number, opts: InfoCardOptions): void {
@@ -160,7 +178,8 @@ export class InfoCard {
     if (!o) return;
     const small = this.screen.h < 420;
     const k = small ? 0.5 : 1; // half the picture (68 px) on a phone and a small window: clean pixels
-    const pic = o.frame === undefined ? 0 : Math.round(136 * k);
+    const hasPic = o.frame !== undefined || o.art !== undefined;
+    const pic = hasPic ? Math.round((o.art ? 176 : 136) * k) : 0;
     const footer = o.onTitle ? (o.footer ?? '[ TAP HERE: READ THE LEGEND ]') : (o.footer ?? '');
     const box = infoCardBox(messageSize(), this.screen.w, this.screen.h, o.title, o.body, pic, footer !== '', o.tall ? 0.85 : 0.6);
     this.box = box;
@@ -170,8 +189,10 @@ export class InfoCard {
     this.rect = { x, y, w: box.w, h: box.h };
     const g = this.g.clear().setVisible(true);
     drawScroll(g, x, y, box.w, box.h, -1, 6, false, 'ghost'); // LS-7: a scroll like the other messages, black paper with a neon green edge (your choice 18 Dec)
-    if (o.frame !== undefined) {
-      this.pic.setTexture('dutchman_32_1x', o.frame).setScale(k).setPosition(x + 20 + pic / 2, y + box.h / 2).setVisible(true);
+    if (hasPic) {
+      if (o.art) this.pic.setTexture(o.art);
+      else this.pic.setTexture('dutchman_32_1x', o.frame);
+      this.pic.setScale(o.art ? pic / 128 : k).setPosition(x + 20 + pic / 2, y + box.h / 2).setVisible(true);
       this.glowAt = { x: x + 20 + pic / 2, y: y + box.h / 2, r: pic / 2 };
     } else {
       this.pic.setVisible(false);
@@ -203,10 +224,17 @@ export class InfoCard {
     else this.foot.setVisible(false);
     const large = messageSize() === 'large';
     const swW = 5 * 8 + 8;
-    paint(this.sw, large ? 'a:[A]' : '[a]:A', INK_DIM).setPosition(x + box.w - 26 - 5 * 8, y + 16).setVisible(true);
+    paint(this.sw, large ? 'a:[A]' : '[a]:A', INK_DIM).setPosition(x + box.w - 52 - 5 * 8, y + 16).setVisible(true);
+    // LS-8: the X in the top right corner closes the card
+    const cs = 20;
+    g.fillStyle(0x0b3a2a, 0.95).fillRoundedRect(x + box.w - cs - 12, y + 9, cs, cs, 3);
+    g.lineStyle(1, 0x59ffc4, 0.95).strokeRoundedRect(x + box.w - cs - 12 + 0.5, y + 9.5, cs - 1, cs - 1, 3);
+    paint(this.closeText, 'X', '#d8ffe8').setPosition(x + box.w - cs - 12 + cs / 2, y + 13).setVisible(true);
+    this.closeZone.setPosition(x + box.w - cs - 18, y + 5).setSize(cs + 12, cs + 8).setInteractive();
+    this.closeZone.input?.hitArea.setTo(0, 0, cs + 12, cs + 8);
     this.zone.setPosition(x, y).setSize(box.w, box.h).setInteractive();
     this.zone.input?.hitArea.setTo(0, 0, box.w, box.h);
-    this.switchZone.setPosition(x + box.w - 30 - 5 * 8, y + 10).setSize(swW, 24).setInteractive();
+    this.switchZone.setPosition(x + box.w - 56 - 5 * 8, y + 10).setSize(swW, 24).setInteractive();
     this.switchZone.input?.hitArea.setTo(0, 0, swW, 24);
     if (o.onTitle) {
       const tw = Math.round((o.title.length + 4) * (box.titlePx === 16 ? 16 : 8));
@@ -237,6 +265,17 @@ export class InfoCard {
       this.bar.fillStyle(0x59ffc4, 1);
       this.bar.fillRect(r.x + 12, r.y + r.h - 9, Math.round((r.w - 24) * share), 3);
     }
+    if (this.rect.w > 0) {
+      // LS-8: the neon edge breathes (all the neon cards, mystic ones included)
+      this.edgeT += dt;
+      const r = this.rect;
+      const pulse = 0.5 + 0.5 * Math.sin(this.edgeT * 2.4);
+      this.edge.clear().setVisible(true);
+      for (let i = 0; i < 3; i++) {
+        this.edge.lineStyle(2, 0x2cff9a, (0.16 + 0.16 * pulse) / (i + 1));
+        this.edge.strokeRoundedRect(r.x - 2 - i * 2, r.y - 2 - i * 2, r.w + 4 + i * 4, r.h + 4 + i * 4, 8);
+      }
+    }
     if (this.glowAt) {
       // LS-7b: concentric green rings that breathe (additive, so they light the black hull and the paper round it)
       this.glowT += dt;
@@ -248,7 +287,16 @@ export class InfoCard {
         gl.fillCircle(x, y, r * (0.55 + i * 0.13));
       }
       gl.lineStyle(2, 0x59ffc4, 0.5 + 0.4 * pulse);
-      gl.strokeCircle(x, y, r * 1.05);
+      if (!this.opts?.art) gl.strokeCircle(x, y, r * 1.05);
+      else gl.strokeRect(x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4);
+      if (this.opts?.art) {
+        // the picture of the legend: it flickers, and now and then the lightning flashes
+        const flick = 0.82 + 0.18 * Math.sin(this.glowT * 9) * Math.sin(this.glowT * 2.3);
+        this.pic.setAlpha(flick);
+        const bolt = Math.max(0, Math.sin(this.glowT * 1.7) * Math.sin(this.glowT * 5.9) - 0.55) * 2;
+        gl.fillStyle(0xcffff0, Math.min(0.55, bolt * 0.5));
+        gl.fillRect(x - r, y - r, r * 2, r * 2);
+      } else this.pic.setAlpha(1);
     }
     if (this.left <= 0) this.hide();
   }

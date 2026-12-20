@@ -89,8 +89,11 @@ export class NightView {
         const cy = Math.sin(ship.headingRad);
         const flick = 0.85 + 0.15 * Math.sin(this.clock * 9 + ship.id);
         for (const spot of lanternSpots(lanternCount(ship.shipClass))) {
-          const x = (ship.x + cx * len * spot.f - cy * beam * spot.side) * s;
-          const y = (ship.y + cy * len * spot.f + cx * beam * spot.side) * s;
+          // LS-8: the lamp hangs on a short pole outside the hull (the bow and stern lamps past the tips, the side lamps past the rails)
+          const f = spot.side === 0 ? spot.f * 1.18 : spot.f * 1.05;
+          const sd = spot.side * 1.45;
+          const x = (ship.x + cx * len * f - cy * beam * sd) * s;
+          const y = (ship.y + cy * len * f + cx * beam * sd) * s;
           g.fillStyle(0xffa030, 0.26 * shade * flick * 1.7);
           g.fillCircle(x, y, 10 * k);
           g.fillStyle(0xffc860, 0.5 * shade * flick * 1.7);

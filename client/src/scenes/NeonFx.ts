@@ -43,9 +43,12 @@ export class NeonFx {
   }
 
   hit(x: number, y: number): void {
-    this.flashes.push({ x, y, age: 0, life: 0.45, maxM: 15 });
-    this.rings.push({ x, y, age: 0, life: 0.8, maxM: 28 });
-    this.fountain(x, y, 45, 48, 1.2);
+    // LS-8 (your test: the hit flashes were not clear): a big white-green flash, a second one a moment later, wider rings, more sparks
+    this.flashes.push({ x, y, age: 0, life: 0.6, maxM: 40 });
+    this.flashes.push({ x, y, age: -0.12, life: 0.5, maxM: 26 });
+    this.rings.push({ x, y, age: 0, life: 0.9, maxM: 48 });
+    this.rings.push({ x, y, age: -0.15, life: 0.9, maxM: 34 });
+    this.fountain(x, y, 90, 70, 1.4);
   }
 
   burst(x: number, y: number): void {
