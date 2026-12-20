@@ -134,11 +134,14 @@ import { LEGENDS } from '../sim/legends';
 import { LegendView, loadDutchmanSheets } from './LegendView';
 import { NeonFx } from './NeonFx';
 import { InfoCard } from './InfoCard';
+import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
 import type { InfoCardOptions } from './InfoCard';
 import { directionFrame } from '../view/shipFrame';
 import { clockWords, phaseMessage } from '../view/night';
 import { toastMs } from '../view/toasts';
-import { DAYLIGHT, dayClockS, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
+import { DAYLIGHT, dayClockS, dayNumber, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
+import { gazette } from '../view/gazette';
+import type { Gazette } from '../view/gazette';
 import { cellAt, spoutNear, startWeather, windAt } from '../sim/weather';
 import { findMessage, knownFinds, relativeWords } from '../view/finds';
 import { digBoardHint, treasureMarks, treasureMessage } from '../view/treasureUi';
@@ -170,7 +173,8 @@ import { TurnDevice } from './TurnDevice';
 import { isPortraitTouch } from '../view/pixelLayout';
 import { arenaResults } from '../view/arenaResults';
 import { ARENA, createArenaWorld } from '../sim/arena';
-import { ArenaLog, clock, headerLines, placeText, setLogYou, who } from '../view/arenaLog';
+import { ArenaLog, calledShip, clock, headerLines, placeText, setLogYou, who } from '../view/arenaLog';
+import type { PortStats } from '../view/portStats';
 import { paint, textStyle } from './text';
 import { prizeWindowOf } from '../sim/captains';
 
@@ -322,6 +326,7 @@ export class SeaScene extends Phaser.Scene {
   private aimTouch: { wx: number; wy: number; targetId: number | null; since: number; until: number } | null = null;
   /** GN-3: the guns settling on the current aim (PC: SHIFT held; touch: the tapped aim): 0..1 by `settleStep`, and the aim's last bearing from the bow. */
   private aimK = 0;
+  private shipPress: { x: number; y: number; at: number } | null = null; // GN-2d: a finger held on your own ship (the shot menu)
   private aimRel: number | null = null;
   private aimLockPc: number | null = null; // GN-3: PC: the enemy ship under the cursor while SHIFT is held (the aim follows it)
   private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
@@ -604,10 +609,12 @@ export class SeaScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', () => this.pinch.end());
+    this.input.mouse?.disableContextMenu(); // GN-2d: the right button fires one gun, so no browser menu over the sea
     // M4d-6 (your idea 4 Dec): a double tap / double click on an enemy ship fires the side that points at it, at the right elevation.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.announce?.press(p.x, p.y)) return; // MP-13: the X of the goal message
-      if (p.button !== 0 || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+      const single = p.button === 2 && this.fireMode === 'aimed' && !this.touch; // GN-2d: PC right click = one gun
+      if ((p.button !== 0 && !single) || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
       const sea = this.fireMode === 'aimed' ? onAimSea(p.x, p.y, this.scale.width, this.scale.height, [], !!this.touch) && !this.minimapHit(p.x, p.y) && !this.uiUnder(p) : onSea(p.x, p.y, this.scale.width, this.scale.height);
       if (!sea) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
@@ -616,8 +623,14 @@ export class SeaScene extends Phaser.Scene {
       // GN-2: PC: SHIFT held = a settled shot, no SHIFT = a hasty shot. Touch: tap = aim, tap on the aim = fire.
       if (this.fireMode === 'aimed') {
         if (second) this.doubleTap.reset();
+        // GN-2d (your wish 20 Dec): on a phone the shot menu opens from your own ship: a double tap on her, or a long press (update)
+        if (this.touch && this.onMyShip(p.x, p.y)) {
+          if (second) this.openShipAmmoMenu();
+          else this.shipPress = { x: p.x, y: p.y, at: this.time.now };
+          return;
+        }
         if (this.touch) this.touchAimTap(p.x, p.y, second);
-        else this.fireAimed(p.x, p.y, second, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null);
+        else this.fireAimed(p.x, p.y, second && !single, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null, { single, deliberate: this.keys.SHIFT.isDown });
         return;
       }
       if (second) this.fireAt(p.x, p.y);
@@ -1521,6 +1534,7 @@ export class SeaScene extends Phaser.Scene {
       if (key !== this.notchCache.key) this.notchCache = { key, notches: gunNotches((deg) => gunRange({ ...myShip, elevationDeg: deg }, shipParams), GUNS.maxElevationDeg) };
       this.strips.update(this.scale.width, this.scale.height, myShip.sailLevel, myShip.elevationDeg / GUNS.maxElevationDeg, this.notchCache.notches);
     }
+    if (this.touch) this.watchShipPress();
     this.ammoMenu?.update(myShip, this.scale.width, this.scale.height);
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, this.myId);
@@ -2285,6 +2299,31 @@ export class SeaScene extends Phaser.Scene {
     return this.input.hitTestPointer(p).length > 0;
   }
 
+  /** GN-2d: is this screen point on your own ship (a finger's width)? */
+  private onMyShip(x: number, y: number): boolean {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk) return false;
+    const sc = this.toScreen(me.x, me.y, this.panel.values.pixelsPerMetre * this.shownZoom);
+    return Math.hypot(sc.x - x, sc.y - y) <= 22;
+  }
+
+  private openShipAmmoMenu(): void {
+    const me = this.ship(this.myId);
+    if (!me || !this.ammoMenu) return;
+    const sc = this.toScreen(me.x, me.y, this.panel.values.pixelsPerMetre * this.shownZoom);
+    this.shipPress = null;
+    this.ammoMenu.open({ x: sc.x - 24, y: sc.y - 12, w: 48, h: 48 }, true); // beside the ship, about level with her
+  }
+
+  /** GN-2d: each frame: a finger held still on your ship for a long press opens the shot menu. */
+  private watchShipPress(): void {
+    const sp = this.shipPress;
+    if (!sp) return;
+    const p = this.input.activePointer;
+    if (!p.isDown || Math.hypot(p.x - sp.x, p.y - sp.y) > 10) return void (this.shipPress = null);
+    if (this.time.now - sp.at >= LONG_PRESS_SECONDS * 1000) this.openShipAmmoMenu();
+  }
+
   private anyCardOpen(): boolean {
     return this.legendCard.isOpen() || this.legendStory.isOpen() || this.jobCard.isOpen() || this.mysticCard.isOpen();
   }
@@ -2318,8 +2357,7 @@ export class SeaScene extends Phaser.Scene {
       const at = this.aimTouchWorld(live);
       const sc = this.toScreen(at.x, at.y, s);
       if (second || Math.hypot(sc.x - x, sc.y - y) <= AIM_HIT_PX) {
-        this.fireAimed(sc.x, sc.y, second, this.aimK, live.targetId);
-        this.aimTouch = null;
+        if (this.fireAimed(sc.x, sc.y, second, this.aimK, live.targetId, { deliberate: second })) this.aimTouch = null;
         return;
       }
     }
@@ -2400,19 +2438,27 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** GN-1: a click (or tap) at screen (x, y): every gun of the side that faces it trains on that point and fires when loaded. */
-  private fireAimed(x: number, y: number, volley: boolean, settle = 1, lockedId: number | null = null): void {
+  /** Returns false when the shot was held back in port water (a plain click there never fires). */
+  private fireAimed(x: number, y: number, volley: boolean, settle = 1, lockedId: number | null = null, opts: { single?: boolean; deliberate?: boolean } = {}): boolean {
     const me = this.ship(this.myId);
     const params = me ? SHIP_CLASSES[me.shipClass] : undefined;
-    if (!me || !params || me.sunk || !this.started) return;
+    if (!me || !params || me.sunk || !this.started) return true;
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
     const at = this.toWorld(x, y, s);
+    // GN-2d (your test 20 Dec: a click on the port ring fired and the port punished you): in port water, yours or the point's, a plain
+    // click or tap does not fire. PC: SHIFT + click (or Q / E / Space) fires; touch: a double tap.
+    const portWater = (px: number, py: number): boolean => PORTS.some((port) => Math.hypot(port.x - px, port.y - py) <= DAMAGE.port.safeRange);
+    if (!opts.deliberate && (portWater(me.x, me.y) || portWater(at.x, at.y))) {
+      this.say(this.touch ? 'PORT WATER: DOUBLE TAP TO FIRE' : 'PORT WATER: SHIFT + CLICK TO FIRE', false, 1600);
+      return false;
+    }
     const foes = this.sim.world.ships
       .filter((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
       .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
     const id = lockedId ?? shipUnder(x, y, foes);
     const target = id === null ? undefined : this.ship(id);
     // A click right on a port (its mark) opens the port card (tapPortRing): it does not fire, unless an enemy ship is under it.
-    if (!target && portNear(PORTS, at.x, at.y, 22 / s) >= 0) return;
+    if (!target && portNear(PORTS, at.x, at.y, 22 / s) >= 0) return true;
     const plan = planAimedFire(me, target ? target.x : at.x, target ? target.y : at.y, target);
     if (plan.reason !== 'ok') {
       const why = plan.reason === 'arc' ? 'OUT OF ARC: TURN THE SHIP' : plan.reason === 'range' ? 'OUT OF RANGE' : plan.reason === 'crew' ? 'NO GUNNERS ON THAT SIDE' : 'RELOADING';
@@ -2422,10 +2468,11 @@ export class SeaScene extends Phaser.Scene {
         this.aimLogged++;
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `AIM REFUSED: ${plan.reason} at (${Math.round(at.x)}, ${Math.round(at.y)}), ${Math.round(Math.hypot(at.x - me.x, at.y - me.y))} m from ship ${me.id}, side ${plan.side ?? 'none'}`);
       }
-      return;
+      return true;
     }
-    this.sim.queueCommand({ type: 'fireAt', shipId: this.myId, x: target ? target.x : at.x, y: target ? target.y : at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}), settle });
+    this.sim.queueCommand({ type: 'fireAt', ...(opts.single ? { single: true } : {}), shipId: this.myId, x: target ? target.x : at.x, y: target ? target.y : at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}), settle });
     this.markers2.addGhost(target ? target.x : at.x, target ? target.y : at.y, Math.max(...plan.guns.map((gun) => gun.seconds)) + 0.8);
+    return true;
   }
 
   private firePlayer(side: Side): void {
@@ -2969,7 +3016,26 @@ export class SeaScene extends Phaser.Scene {
     if (!port) return null;
     const me = this.arena ? undefined : this.ship(this.myId);
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
-    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight) });
+    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
+  }
+
+  /** GN-2d: the town gazette of a port, from what this page saw (the log's port visits and news) and the world. */
+  private gazetteFor(index: number, stats: PortStats): Gazette | undefined {
+    const port = PORTS[index];
+    if (!port) return undefined;
+    const world = this.sim.world;
+    const day = dayNumber(world);
+    return gazette({
+      portName: port.name,
+      portIndex: index,
+      day,
+      timeWord: phaseAt(dayClockS(world)),
+      wind: world.wind,
+      cells: (world.weather?.cells ?? []).map((c) => ({ kind: c.kind, dx: c.x - port.x, dy: c.y - port.y })),
+      visitors: stats.visitorsOn(index, day),
+      news: stats.news,
+      wanted: world.ships.filter((sh) => !sh.sunk && (sh.bounty ?? 0) > 0).map((sh) => ({ name: calledShip(world, sh.id).replace(/^./, (c) => c.toUpperCase()), price: sh.bounty ?? 0 })),
+    });
   }
 
   /** UI-6: every frame: the card's numbers, the (i) button in a port's water, a tap on a port's ring. */

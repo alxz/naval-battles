@@ -155,7 +155,7 @@ export class GoalsScroll {
     const spacing = px === 16 ? 4 : 2;
     paint(this.title, 'GOALS', INK.title).setPosition(x + 22, y + 14).setVisible(true);
     paint(this.switchText, large ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + w - 22 - 5 * 8, y + 14).setVisible(true);
-    this.switchZone.setPosition(x + w - 22 - 5 * 8 - 4, y + 8).setSize(5 * 8 + 8, 22).setInteractive();
+    this.switchZone.setPosition(x + w - 22 - 5 * 8 - 4, y + 8).setSize(5 * 8 + 8, 22).setInteractive({ useHandCursor: true });
     paint(this.goalText.setLineSpacing(spacing), slice.slice(0, gEnd).join('\n'), INK.bad).setPosition(x + 22, y + head + 6).setVisible(gEnd > 0);
     paint(this.foeText.setLineSpacing(spacing), slice.slice(gEnd).join('\n'), INK.plain).setPosition(x + 22, y + head + 6 + gEnd * this.rowH).setVisible(slice.length > gEnd);
     this.blocker.setPosition(0, 0).setSize(width, height).setInteractive();

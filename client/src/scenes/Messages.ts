@@ -383,7 +383,7 @@ export class MessagesWindow {
     const swX = l.close.x - 76;
     paint(this.sizeSwitch, px === 16 ? 'a:[A]' : '[a]:A', INK.title).setPosition(swX, l.panel.y + 12).setVisible(true);
     this.sizeZone.setPosition(swX - 4, l.panel.y + 6).setSize(64, 24);
-    if (!this.sizeZone.input?.enabled) this.sizeZone.setInteractive();
+    if (!this.sizeZone.input?.enabled) this.sizeZone.setInteractive({ useHandCursor: true });
     const { from, to } = visibleSlice(total, this.rowsShown, this.offset);
     const shown = this.lines.slice(from, to);
     this.rows.forEach((row, i) => {
@@ -397,6 +397,6 @@ export class MessagesWindow {
     this.listZone.setPosition(l.list.x, l.list.y).setSize(l.list.w, l.list.h);
     if (!this.listZone.input?.enabled) this.listZone.setInteractive();
     this.closeZone.setPosition(l.close.x - 4, l.close.y - 4).setSize(l.close.w + 8, l.close.h + 8);
-    if (!this.closeZone.input?.enabled) this.closeZone.setInteractive();
+    if (!this.closeZone.input?.enabled) this.closeZone.setInteractive({ useHandCursor: true });
   }
 }

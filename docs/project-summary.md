@@ -167,3 +167,6 @@ X on every message window, one card at a time, mystic messages as neon cards, th
 
 ## GN-2c (19 Dec 2026)
 Review of the gunnery: one settling rule for player and bots (`settleStep`), SHIFT locks on a ship, honest aim ellipse (`aimSpread`), chain/grape owed by share, pause no longer settles, fall dot. Decision D114.
+
+## GN-2d (20 Dec 2026)
+Message X fixed (click box was off), half range error (`gunElevShare` 0.5), right click = one gun, no plain-click fire in port water, phone shot menu from your ship, build number centred; port card: text size, jobs by tap with YES / NO and doubloons (`view/rewardPicture.ts`), GAZETTE tab (`view/gazette.ts`, `data/gazette.json`). Decision D115.

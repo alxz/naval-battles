@@ -85,7 +85,7 @@ export class BoardingUi {
       this.drawn = '';
     });
     this.toastCloseText = text('main', '#ffffff', 0);
-    this.toastCloseHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(129);
+    this.toastCloseHit = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(129); // GN-2d: origin 0: the zone sat half a size up-left of the X and missed it
     this.toastCloseHit.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
       e?.stopPropagation?.();
       this.toastClosed = true;
@@ -395,16 +395,19 @@ export class BoardingUi {
       paint(this.toastLine.setLineSpacing(box.lineSpacing).setAlign('center'), box.lines.join('\n'), INK.plain).setPosition(tx, y + box.lineY).setVisible(true);
       const large = messageSize() === 'large';
       paint(this.toastSwitch, large ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + 14, y + box.titleY).setVisible(true);
-      this.toastSwitchHit.setPosition(x + 14 + 20, y + box.titleY + 4).setSize(48, 18).setInteractive();
+      this.toastSwitchHit.setPosition(x + 14 + 20, y + box.titleY + 4).setSize(48, 18).setInteractive({ useHandCursor: true });
       this.toastSwitchHit.input?.hitArea.setTo(0, 0, 48, 18);
       // LS-8 (your test 19 Dec): every message has an X; a tap on it closes the message (it stays in the MESSAGES list)
       const cs = 20;
       const cxx = x + box.w - cs - 8;
       const cyy = y + 5;
-      g.fillStyle(0x5a1d12, 0.9).fillRoundedRect(cxx, cyy, cs, cs, 4);
-      g.lineStyle(1, 0xffe0b0, 0.9).strokeRoundedRect(cxx + 0.5, cyy + 0.5, cs - 1, cs - 1, 4);
-      paint(this.toastCloseText, 'X', '#ffe0b0').setPosition(cxx + cs / 2, cyy + 4).setVisible(true);
-      this.toastCloseHit.setPosition(cxx - 6, cyy - 4).setSize(cs + 12, cs + 8).setInteractive();
+      // GN-2d: the port card's X: gold with a dark edge and dark letter, the hand cursor over it
+      g.fillStyle(0x8a6a34, 1).fillRoundedRect(cxx + 1, cyy + 2, cs, cs, 3);
+      g.fillStyle(0xd8b44c, 1).fillRoundedRect(cxx, cyy, cs, cs, 3);
+      g.fillStyle(0xeccf72, 1).fillRect(cxx + 2, cyy + 2, cs - 4, 4);
+      g.lineStyle(2, 0x2a190c, 1).strokeRoundedRect(cxx, cyy, cs, cs, 3);
+      paint(this.toastCloseText, 'X', '#2a190c').setPosition(cxx + cs / 2, cyy + 4).setVisible(true);
+      this.toastCloseHit.setPosition(cxx - 6, cyy - 4).setSize(cs + 12, cs + 8).setInteractive({ useHandCursor: true });
       this.toastCloseHit.input?.hitArea.setTo(0, 0, cs + 12, cs + 8);
     }
     if (note) {

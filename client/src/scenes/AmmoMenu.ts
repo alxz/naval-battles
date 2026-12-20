@@ -22,9 +22,13 @@ export class AmmoMenu {
   private fresh = false; // opened by a press that is still down: lifting over a row chooses it
   private key = '';
   private readonly onPick: (type: AmmoType) => void;
+  private readonly scene: Phaser.Scene;
+  private soft = false; // GN-2d: opened from your ship: see-through, no dark veil, closes by itself
+  private untilMs = 0;
 
   constructor(scene: Phaser.Scene, onPick: (type: AmmoType) => void) {
     this.onPick = onPick;
+    this.scene = scene;
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(161);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(160);
     this.blocker.on('pointerdown', (p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
@@ -50,10 +54,13 @@ export class AmmoMenu {
   }
 
   /** Open next to the pressed button (`anchor`, screen rectangle). */
-  open(anchor: Rect): void {
+  open(anchor: Rect, soft = false): void {
     this.anchor = anchor;
-    this.fresh = true;
+    this.fresh = !soft;
     this.key = '';
+    this.soft = soft;
+    // GN-2d (your wish 20 Dec): opened by a long press / double tap on your ship it closes by itself after 3 s
+    this.untilMs = soft ? this.scene.time.now + 3000 : 0;
   }
 
   hide(): void {
@@ -77,7 +84,7 @@ export class AmmoMenu {
   private emptyRows = new Set<AmmoType>();
 
   update(ship: ShipState | undefined, width: number, height: number): void {
-    if (!this.anchor || !ship || ship.sunk) {
+    if (!this.anchor || !ship || ship.sunk || (this.untilMs > 0 && this.scene.time.now >= this.untilMs)) {
       if (this.layout || this.anchor) this.hide();
       return;
     }
@@ -89,9 +96,11 @@ export class AmmoMenu {
     const layout = ammoMenuLayout(this.anchor, width, height);
     this.layout = layout;
     const g = this.g.clear();
-    g.fillStyle(0x000000, 0.35);
-    g.fillRect(0, 0, width, height);
-    g.fillStyle(0x0d2233, 0.95);
+    if (!this.soft) {
+      g.fillStyle(0x000000, 0.35);
+      g.fillRect(0, 0, width, height);
+    }
+    g.fillStyle(0x0d2233, this.soft ? 0.72 : 0.95);
     g.fillRoundedRect(layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h, 4);
     g.lineStyle(1, 0xffe066, 0.8);
     g.strokeRoundedRect(layout.panel.x + 0.5, layout.panel.y + 0.5, layout.panel.w - 1, layout.panel.h - 1, 4);

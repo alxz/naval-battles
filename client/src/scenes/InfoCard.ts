@@ -230,18 +230,18 @@ export class InfoCard {
     g.fillStyle(0x0b3a2a, 0.95).fillRoundedRect(x + box.w - cs - 12, y + 9, cs, cs, 3);
     g.lineStyle(1, 0x59ffc4, 0.95).strokeRoundedRect(x + box.w - cs - 12 + 0.5, y + 9.5, cs - 1, cs - 1, 3);
     paint(this.closeText, 'X', '#d8ffe8').setPosition(x + box.w - cs - 12 + cs / 2, y + 13).setVisible(true);
-    this.closeZone.setPosition(x + box.w - cs - 18, y + 5).setSize(cs + 12, cs + 8).setInteractive();
+    this.closeZone.setPosition(x + box.w - cs - 18, y + 5).setSize(cs + 12, cs + 8).setInteractive({ useHandCursor: true });
     this.closeZone.input?.hitArea.setTo(0, 0, cs + 12, cs + 8);
     this.zone.setPosition(x, y).setSize(box.w, box.h).setInteractive();
     this.zone.input?.hitArea.setTo(0, 0, box.w, box.h);
-    this.switchZone.setPosition(x + box.w - 56 - 5 * 8, y + 10).setSize(swW, 24).setInteractive();
+    this.switchZone.setPosition(x + box.w - 56 - 5 * 8, y + 10).setSize(swW, 24).setInteractive({ useHandCursor: true });
     this.switchZone.input?.hitArea.setTo(0, 0, swW, 24);
     if (o.onTitle) {
       const tw = Math.round((o.title.length + 4) * (box.titlePx === 16 ? 16 : 8));
-      this.titleZone.setPosition(tx - 2, y + 10).setSize(tw, box.titlePx + 12).setInteractive();
+      this.titleZone.setPosition(tx - 2, y + 10).setSize(tw, box.titlePx + 12).setInteractive({ useHandCursor: true });
       this.titleZone.input?.hitArea.setTo(0, 0, tw, box.titlePx + 12);
       const fh = 28;
-      this.footZone.setPosition(x + 10, y + box.h - fh - 6).setSize(box.w - 20, fh).setInteractive();
+      this.footZone.setPosition(x + 10, y + box.h - fh - 6).setSize(box.w - 20, fh).setInteractive({ useHandCursor: true });
       this.footZone.input?.hitArea.setTo(0, 0, box.w - 20, fh);
     } else {
       this.titleZone.disableInteractive();

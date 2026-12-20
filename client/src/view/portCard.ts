@@ -2,6 +2,7 @@
 // (overview, traffic, services, defence, trade and, where it may be seen, finance); scenes/PortCard.ts shows them in a window.
 // The counters that used to hang under every port name on the field now live here.
 
+import type { Gazette } from './gazette';
 import { DAMAGE, SHIP_CLASSES } from '../sim/data';
 import { styleOf } from './portPicture';
 import { ECONOMY, crownNationOf, crownOf } from '../sim/economy';
@@ -18,7 +19,7 @@ import type { PortMoney, ShipState, World } from '../sim/types';
 /** The card stays on the screen this long after the last touch (your wish), milliseconds. */
 export const PORT_CARD_MS = 30000;
 
-export type CardTab = 'overview' | 'services' | 'trade' | 'board' | 'dev';
+export type CardTab = 'overview' | 'services' | 'trade' | 'board' | 'news' | 'dev';
 
 export interface CardRow {
   label: string;
@@ -26,6 +27,10 @@ export interface CardRow {
   tone?: 'good' | 'bad' | 'warn';
   /** UI-7: a heading line of the developer's tab (no value). */
   head?: boolean;
+  /** GN-2d: a job of the board: a tap on the row asks YES / NO, then sends this id (`accept:N`). */
+  act?: string;
+  /** GN-2d: the job's pay (the pile of doubloons). */
+  pay?: number;
 }
 
 export interface CardTabView {
@@ -56,6 +61,8 @@ export interface CardInput {
   dev?: boolean;
   /** LS-2: how dark it is now (0 day .. 1 night). */
   dark?: number;
+  /** GN-2d: the town gazette (made by the scene from what it saw). */
+  gazette?: Gazette;
 }
 
 export interface CardView {
@@ -68,6 +75,8 @@ export interface CardView {
   boardActions?: { id: string; label: string; enabled: boolean }[];
   /** LS-2: how dark it is (0 day .. 1 night): the picture follows the world clock. */
   dark?: number;
+  /** GN-2d: the GAZETTE tab. */
+  gazette?: Gazette;
 }
 
 const NATION_NAMES: Record<string, string> = { spain: 'Spain', france: 'France', england: 'England', netherlands: 'The Netherlands', pirates: 'The Brethren of the Coast' };
@@ -197,12 +206,13 @@ export function portCardView(input: CardInput): CardView {
       if (offers.length === 0) board.push({ label: 'Nothing today', value: 'the port has no work (or no money)' });
       boardActions = [];
       for (const o of offers) {
-        board.push({ label: `${o.index + 1}. ${KIND[o.kind] ?? o.kind} to ${o.toName}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}` });
-        boardActions.push({ id: `accept:${o.index}`, label: `TAKE ${o.index + 1}`, enabled: here });
+        // GN-2d (your test 20 Dec): a tap on the job itself takes it (the card asks YES / NO); no more TAKE buttons under the list
+        board.push({ label: `${o.index + 1}. ${KIND[o.kind] ?? o.kind} to ${o.toName}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
       }
     }
     tabs.push({ id: 'board', label: 'Board', rows: board });
   }
+  if (input.gazette) tabs.push({ id: 'news', label: 'Gazette', rows: [] });
 
   // ---- dev: everything, in sections (the developer's and tester's tab)
   if (input.dev) {
@@ -238,7 +248,7 @@ export function portCardView(input: CardInput): CardView {
     tabs.push({ id: 'dev', label: 'Dev', rows: dev });
   }
 
-  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, ...(boardActions ? { boardActions } : {}) };
+  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, ...(boardActions ? { boardActions } : {}), ...(input.gazette ? { gazette: input.gazette } : {}) };
 }
 
 function financeRows(world: World, port: Port, m: PortMoney): CardRow[] {

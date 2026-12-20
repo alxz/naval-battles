@@ -193,7 +193,7 @@ export function applyCommand(world: World, command: Command): void {
     case 'fireAt':
       if (ship.struck || boardingOf(world, ship.id)) break; // as for `fire`
       if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) break; // a LAN client may send anything
-      if (orderAimedFire(world, ship, command.x, command.y, { targetId: command.targetId, volley: command.volley, settle: command.settle }, STEP_SECONDS).guns.length > 0) onBroadsideFired(world, ship); // port law (D40), as for a broadside
+      if (orderAimedFire(world, ship, command.x, command.y, { targetId: command.targetId, volley: command.volley, settle: command.settle, single: command.single === true }, STEP_SECONDS).guns.length > 0) onBroadsideFired(world, ship); // port law (D40), as for a broadside
       break;
     case 'callHelp': // 13c: friends you see come to your fight
       world.events.push(callForHelp(world, ship));

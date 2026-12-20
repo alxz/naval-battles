@@ -208,6 +208,25 @@ describe('orderAimedFire: per-gun reload and the shots', () => {
   });
 });
 
+describe('GN-2d: one gun, and less range error', () => {
+  it('single fires only one gun, the one nearest the point', () => {
+    const me = ship();
+    const w = worldWith(me);
+    const plan = orderAimedFire(w, me, 0, 120, { single: true });
+    expect(plan.guns.length).toBe(1);
+    expect(w.pendingShots.filter((p) => p.shipId === me.id).length).toBe(1);
+    const all = planAimedFire(ship(), 0, 120);
+    expect(plan.guns[0]!.seconds).toBe(Math.min(...all.guns.map((g) => g.seconds)));
+  });
+  it('only gunElevShare of a gun error goes into range, so the range spread shrinks', () => {
+    const me = ship({ battleSkill: 4 });
+    const half = aimSpread(me, 150, 1, 0.5);
+    const full = aimSpread(me, 150, 1, 0.5, { ...GUNS, gunElevShare: 1 });
+    expect(half.alongM).toBeLessThan(full.alongM * 0.8);
+    expect(half.acrossM).toBeCloseTo(full.acrossM);
+  });
+});
+
 describe('GN-3: settling and the honest scatter', () => {
   it('the guns settle in settleSecondsOf and the settling never leaves 0..1', () => {
     const me = ship({ battleSkill: 4 });

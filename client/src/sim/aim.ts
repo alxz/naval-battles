@@ -144,7 +144,7 @@ export function aimSpread(ship: ShipState, distanceM: number, settle: number, wi
   const inputs = accuracyInputs(ship, windStrength);
   const mul = scatterMulOf(settle, g);
   const gunSigma = gunSigmaDeg(inputs, g) * mul;
-  const elevSigma = Math.hypot(gunSigma, salvoSigmaDeg(inputs, g) * mul);
+  const elevSigma = Math.hypot(gunSigma * g.gunElevShare, salvoSigmaDeg(inputs, g) * mul);
   const t = flightTable(g);
   const n = TABLE_STEPS;
   const rangeAt = (deg: number): number => {
@@ -249,7 +249,7 @@ export function orderAimedFire(
   ship: ShipState,
   x: number,
   y: number,
-  opts: { targetId?: number; volley?: boolean; settle?: number } = {},
+  opts: { targetId?: number; volley?: boolean; settle?: number; single?: boolean } = {},
   stepSeconds = 1 / 30,
   g: GunParams = GUNS,
 ): AimPlan {
@@ -259,6 +259,8 @@ export function orderAimedFire(
   if (opts.volley) for (const w of world.pendingShots) if (w.shipId === ship.id && w.aimDirRad !== undefined && w.tick > world.tick) w.tick = world.tick;
   const plan = planAimedFire(ship, x, y, target, g);
   if (!params || !plan.side || plan.guns.length === 0) return plan;
+  // GN-2d (your question 20 Dec: can I fire one gun?): `single` fires only the loaded gun nearest the point (the shortest flight)
+  if (opts.single && plan.guns.length > 1) plan.guns = [plan.guns.reduce((a, b) => (b.seconds < a.seconds ? b : a))];
   const side = plan.side;
   const ammo = batteryAmmo(ship, side);
   // Chain and grape are counted in broadsides: a click that fires only a few guns pays for them in parts.

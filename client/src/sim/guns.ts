@@ -224,7 +224,7 @@ export function stepGunsAndBalls(world: World, dt: number, g: GunParams = GUNS, 
     const sigma = gunSigmaDeg({ ...accuracyInputs(ship, world.wind.strength), ammoSpread: kind.spread }, g);
     for (let k = 0; k < kind.pellets; k++) {
       const error: ShotError = {
-        elevationDeg: (shot.salvoErrorDeg + nextGaussian(world) * sigma) * (shot.scatterMul ?? 1),
+        elevationDeg: (shot.salvoErrorDeg + nextGaussian(world) * sigma * g.gunElevShare) * (shot.scatterMul ?? 1),
         directionDeg: nextGaussian(world) * sigma * (shot.scatterMul ?? 1) + (shot.trainDeg ?? 0),
       };
       const ball = launchBall(ship, shot.side, from, ammoG, error, shot.aimDirRad !== undefined ? { dirRad: shot.aimDirRad, elevDeg: shot.aimElevDeg ?? ship.elevationDeg } : undefined);
@@ -348,8 +348,8 @@ export function landingSpread(ship: ShipState, params: ShipParams, side: Side, w
   const inputs = accuracyInputs(ship, windStrength);
   const gunSigma = gunSigmaDeg(inputs, g);
   const salvoSigma = salvoSigmaDeg(inputs, g);
-  // Two independent errors add like the sides of a right triangle.
-  const elevSigma = Math.hypot(gunSigma, salvoSigma);
+  // Two independent errors add like the sides of a right triangle (GN-2d: only `gunElevShare` of the gun's error goes up / down).
+  const elevSigma = Math.hypot(gunSigma * g.gunElevShare, salvoSigma);
   const at = (deltaDeg: number): { x: number; y: number } => predictLanding({ ...ship, elevationDeg: ship.elevationDeg + deltaDeg }, params, side, dt, g);
   const far = at(elevSigma);
   const near = at(-elevSigma);

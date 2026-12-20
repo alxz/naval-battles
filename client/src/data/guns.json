@@ -26,5 +26,6 @@
   "settlePerBattleSeconds": 0.1,
   "settleMinSeconds": 0.5,
   "hastyScatter": 1.7,
-  "settleLossPerDeg": 0.06
+  "settleLossPerDeg": 0.06,
+  "gunElevShare": 0.5
 }

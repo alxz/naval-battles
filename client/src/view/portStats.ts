@@ -20,15 +20,36 @@ export function emptyCount(): PortCount {
 
 export class PortStats {
   readonly counts: PortCount[];
+  /** GN-2d: the town gazette: who came into each port, by game day (newest last, 12 kept). */
+  readonly visitors: { name: string; day: number }[][];
+  /** GN-2d: the latest news of the sea for the gazette (newest last, 12 kept). */
+  readonly news: string[] = [];
 
   constructor(ports: number) {
     this.counts = Array.from({ length: ports }, emptyCount);
+    this.visitors = Array.from({ length: ports }, () => []);
   }
 
-  /** A ship came into the safe water of port `index`. */
-  enter(ship: ShipState, index: number): void {
+  /** GN-2d: the names seen in port `index` on `day`. */
+  visitorsOn(index: number, day: number): string[] {
+    return (this.visitors[index] ?? []).filter((v) => v.day === day).map((v) => v.name);
+  }
+
+  /** GN-2d: a line of news for the gazettes. */
+  addNews(text: string): void {
+    this.news.push(text);
+    if (this.news.length > 12) this.news.shift();
+  }
+
+  /** A ship came into the safe water of port `index` (GN-2d: `name` and `day` for the gazette). */
+  enter(ship: ShipState, index: number, name?: string, day = 0): void {
     const c = this.counts[index];
     if (!c) return;
+    if (name) {
+      const v = this.visitors[index]!;
+      v.push({ name, day });
+      if (v.length > 12) v.shift();
+    }
     if (SHIP_CLASSES[ship.shipClass]?.trader) {
       c.traders++;
       if ((ship.cargo ?? 0) > LOADED_SHARE) c.loaded++;

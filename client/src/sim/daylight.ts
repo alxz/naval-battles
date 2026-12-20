@@ -60,6 +60,12 @@ export function dayClockS(world: World, p: DaylightParams = DAYLIGHT): number {
   return ((s % p.dayLengthS) + p.dayLengthS) % p.dayLengthS;
 }
 
+/** GN-2d: which day it is (0 = the day the game began), for the town gazette. */
+export function dayNumber(world: World, p: DaylightParams = DAYLIGHT): number {
+  const s = (world.daylight?.startS ?? 0) + world.tick / 30;
+  return Math.max(0, Math.floor(s / p.dayLengthS));
+}
+
 /** The part of the day at this clock (seconds into the day). */
 export function phaseAt(clockS: number, p: DaylightParams = DAYLIGHT): DayPhase {
   const f = clockS / p.dayLengthS;

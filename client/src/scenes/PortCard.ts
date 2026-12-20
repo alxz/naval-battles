@@ -9,7 +9,21 @@ import type { FlagKey } from '../view/flags';
 import { PICTURE_H, PICTURE_W, portPicture } from '../view/portPicture';
 import { PORT_CARD_MS, cardTimeLeft, cardUntil } from '../view/portCard';
 import { nightPicture } from '../view/night';
-import type { CardTab, CardView } from '../view/portCard';
+import type { CardRow, CardTab, CardView } from '../view/portCard';
+import { rewardPicture } from '../view/rewardPicture';
+import type { Gazette } from '../view/gazette';
+
+// GN-2d (your test 20 Dec): three text sizes for the card, kept in the browser
+const FONT_STEPS = [0.85, 1, 1.25] as const;
+const FONT_KEY = 'csg.portCardFont';
+function loadFontStep(): number {
+  try {
+    const v = Number(window.localStorage.getItem(FONT_KEY));
+    return v >= 0 && v < FONT_STEPS.length ? Math.floor(v) : 1;
+  } catch {
+    return 1;
+  }
+}
 
 const REFRESH_MS = 330; // the numbers are made again this often
 
@@ -39,6 +53,10 @@ export class PortCard {
   private readonly bar: HTMLDivElement;
   private readonly infoButton: HTMLButtonElement;
   private readonly toast: HTMLDivElement;
+  private readonly fontButton: HTMLButtonElement;
+  private readonly ask: HTMLDivElement;
+  private fontStep = loadFontStep();
+  private dark = 0;
   private toastTimer = 0;
   private index = -1;
   private tab: CardTab = 'overview';
@@ -61,6 +79,8 @@ export class PortCard {
     root.innerHTML = `
       <div class="pc-card">
         <button class="pc-x" aria-label="close">X</button>
+        <button class="pc-fs" aria-label="text size"></button>
+        <div class="pc-ask" style="display:none"></div>
         <div class="pc-left">
           <div class="pc-frame"><canvas class="pc-pic" width="${PICTURE_W}" height="${PICTURE_H}"></canvas></div>
           <div class="pc-title"></div>
@@ -92,6 +112,20 @@ export class PortCard {
       e.stopPropagation();
       this.close();
     });
+    this.ask = root.querySelector('.pc-ask') as HTMLDivElement;
+    this.fontButton = root.querySelector('.pc-fs') as HTMLButtonElement;
+    this.fontButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.fontStep = (this.fontStep + 1) % FONT_STEPS.length;
+      try {
+        window.localStorage.setItem(FONT_KEY, String(this.fontStep));
+      } catch {
+        // private mode: the size lasts until the page reloads
+      }
+      this.applyFont();
+      this.touch();
+    });
+    this.applyFont();
     // The card keeps every touch to itself (the sea behind it must not get a tap) and a touch starts the 30 s again.
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'touchstart', 'mousedown', 'click']) {
       this.card.addEventListener(type, (e) => {
@@ -160,6 +194,7 @@ export class PortCard {
   close(): void {
     if (!this.open_) return;
     this.open_ = false;
+    this.ask.style.display = 'none';
     this.root.style.display = 'none';
     this.hooks.onClose?.();
   }
@@ -204,8 +239,9 @@ export class PortCard {
       this.shownDark = darkKey;
       this.paintPicture(view);
     }
+    this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.tab, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null]);
+    const key = JSON.stringify([this.tab, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     const tabScroll = this.tabs.scrollLeft;
@@ -229,22 +265,120 @@ export class PortCard {
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const rows = view.tabs.find((t) => t.id === this.tab)?.rows ?? [];
     const scroll = this.body.scrollTop;
-    this.body.replaceChildren(
+    if (this.tab === 'news' && view.gazette) this.body.replaceChildren(this.gazetteEl(view.gazette));
+    else this.body.replaceChildren(
       ...rows.map((r) => {
         const row = document.createElement('div');
-        row.className = r.head ? 'pc-row pc-head' : 'pc-row';
+        row.className = r.head ? 'pc-row pc-head' : r.act ? 'pc-row pc-job' : 'pc-row';
         const a = document.createElement('div');
         a.className = 'pc-label';
-        a.textContent = r.label;
+        if (r.pay !== undefined) a.append(this.pileCanvas(r.pay, false, 2)); // GN-2d: the doubloons of each job
+        a.append(document.createTextNode(r.label));
         const b = document.createElement('div');
         b.className = r.tone ? `pc-value ${r.tone}` : 'pc-value';
         b.textContent = r.value;
         row.append(a, b);
+        if (r.act) {
+          row.title = 'Take this job';
+          row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.askJob(r);
+          });
+        }
         return row;
       }),
     );
     this.body.scrollTop = scroll;
     this.markMore();
+  }
+
+  /** GN-2d: the text size of the card (S / M / L): the button shows which is on. */
+  private applyFont(): void {
+    this.card.style.setProperty('--pcf', String(FONT_STEPS[this.fontStep] ?? 1));
+    this.fontButton.innerHTML = ['a', 'A', 'A'].map((t, i) => (i === this.fontStep ? `<b>${t}</b>` : `<i>${t}</i>`)).join('');
+  }
+
+  /** GN-2d: the reward as a canvas (pixel art scaled by whole pixels). */
+  private pileCanvas(gold: number, props: boolean, scale: number): HTMLCanvasElement {
+    const pic = rewardPicture(gold, this.dark, props);
+    const c = document.createElement('canvas');
+    c.width = pic.width;
+    c.height = pic.height;
+    c.className = props ? 'pc-reward' : 'pc-pile';
+    c.style.width = `${pic.width * scale}px`;
+    c.style.height = `${pic.height * scale}px`;
+    c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(pic.rgba), pic.width, pic.height), 0, 0);
+    return c;
+  }
+
+  /** GN-2d (your test 20 Dec): a tap on a job asks first: TAKE THIS JOB? with the pile of doubloons it pays. */
+  private askJob(r: CardRow): void {
+    const box = document.createElement('div');
+    box.className = 'pc-ask-box';
+    const h = document.createElement('div');
+    h.className = 'pc-ask-q';
+    h.textContent = 'TAKE THIS JOB?';
+    const what = document.createElement('div');
+    what.className = 'pc-ask-what';
+    what.textContent = `${r.label.replace(/^\d+\.\s*/, '')}: ${r.value}`;
+    const buttons = document.createElement('div');
+    buttons.className = 'pc-ask-buttons';
+    const yes = document.createElement('button');
+    yes.className = 'pc-act';
+    yes.textContent = 'YES';
+    const no = document.createElement('button');
+    no.className = 'pc-act';
+    no.textContent = 'NO';
+    yes.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.ask.style.display = 'none';
+      if (r.act) this.hooks.act?.(r.act, this.index);
+      this.lastKey = '';
+      this.lastMade = -1e9;
+      this.touch();
+    });
+    no.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.ask.style.display = 'none';
+      this.touch();
+    });
+    buttons.append(yes, no);
+    box.append(h, this.pileCanvas(r.pay ?? 0, true, 3), what, buttons);
+    this.ask.replaceChildren(box);
+    this.ask.style.display = 'flex';
+    this.touch();
+  }
+
+  /** GN-2d (your wish 20 Dec): the town gazette: a masthead and two columns, each with its heading. */
+  private gazetteEl(g: Gazette): HTMLDivElement {
+    const root = document.createElement('div');
+    root.className = 'pc-gz';
+    const mast = document.createElement('div');
+    mast.className = 'pc-gz-mast';
+    mast.textContent = g.masthead;
+    const date = document.createElement('div');
+    date.className = 'pc-gz-date';
+    date.textContent = g.dateline;
+    const cols = document.createElement('div');
+    cols.className = 'pc-gz-cols';
+    for (const c of g.columns) {
+      const col = document.createElement('div');
+      col.className = 'pc-gz-col';
+      const head = document.createElement('div');
+      head.className = 'pc-gz-head';
+      head.textContent = c.head;
+      col.append(head);
+      for (const it of c.items) {
+        const p = document.createElement('p');
+        const t = document.createElement('b');
+        t.textContent = `${it.title}. `;
+        p.append(t, document.createTextNode(it.text));
+        col.append(p);
+      }
+      cols.append(col);
+    }
+    root.append(mast, date, cols);
+    return root;
   }
 
   /** A MORE shadow shows that the list goes on below (a phone has no mouse wheel). */
@@ -368,4 +502,27 @@ const CSS = `
 .pc-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:26;padding:8px 14px;font:16px Silkscreen,monospace;color:#ffe9b0;background:rgba(42,25,12,.88);border:2px solid #c9a24a;pointer-events:none;}
 .pc-info{position:fixed;left:8px;top:38%;width:44px;height:44px;border-radius:50%;z-index:24;font:bold 20px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);border:3px solid #2a190c;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;padding:0;opacity:.82;}
 @media (pointer:coarse){.pc-info{left:calc(50% + 150px);top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));}}
+.pc-fs{position:absolute;right:38px;top:-10px;height:32px;padding:0 8px;font:14px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);border:2px solid #2a190c;border-radius:6px;cursor:pointer;z-index:3;display:flex;align-items:flex-end;gap:4px;}
+.pc-fs i{font-style:normal;opacity:.45;}.pc-fs i:first-child,.pc-fs b:first-child{font-size:10px;}.pc-fs b:last-child,.pc-fs i:last-child{font-size:18px;}
+.pc-fs b{text-decoration:underline;}
+.pc-card .pc-row,.pc-card .pc-head{font-size:calc(16px * var(--pcf,1));}
+.pc-big .pc-row,.pc-big .pc-head{font-size:calc(20px * var(--pcf,1));}
+.pc-card .pc-tab{font-size:calc(16px * var(--pcf,1));}.pc-big .pc-tab{font-size:calc(19px * var(--pcf,1));}.pc-small .pc-tab{font-size:calc(14px * var(--pcf,1));}
+.pc-job{cursor:pointer;}.pc-job:hover{background:rgba(201,162,74,.35);}.pc-job .pc-label{color:#3a2a10;font-weight:bold;}
+.pc-pile{image-rendering:pixelated;vertical-align:middle;margin-right:8px;}
+.pc-ask{position:absolute;inset:0;z-index:4;align-items:center;justify-content:center;background:rgba(20,10,4,.55);}
+.pc-ask-box{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 22px;background:#ead8a6;border:3px solid #2a190c;box-shadow:0 0 0 2px #c9a24a,0 8px 20px rgba(0,0,0,.5);max-width:80%;}
+.pc-ask-q{font:16px "Press Start 2P",monospace;color:#2a190c;}
+.pc-ask-what{font-size:calc(16px * var(--pcf,1));color:#3a2a10;text-align:center;}
+.pc-ask-buttons{display:flex;gap:16px;}
+.pc-reward{image-rendering:pixelated;background:#5a3a1f;border:2px solid #2a190c;}
+.pc-gz{font-family:Georgia,"Times New Roman",serif;color:#24170a;}
+.pc-gz-mast{font:bold calc(22px * var(--pcf,1)) "Press Start 2P",monospace;text-align:center;letter-spacing:1px;border-bottom:3px double #5a3a10;padding:6px 0;}
+.pc-gz-date{text-align:center;font-style:italic;font-size:calc(14px * var(--pcf,1));padding:4px 0 8px;border-bottom:1px solid #8a6a34;}
+.pc-gz-cols{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+.pc-gz-col{padding:6px 12px;}.pc-gz-col+.pc-gz-col{border-left:1px solid #8a6a34;}
+.pc-gz-head{font:bold calc(14px * var(--pcf,1)) Silkscreen,monospace;text-align:center;border-bottom:2px solid #5a3a10;margin-bottom:6px;padding-bottom:3px;}
+.pc-gz p{margin:0 0 10px;font-size:calc(16px * var(--pcf,1));line-height:1.35;text-align:justify;}
+.pc-gz p b{font-family:Silkscreen,monospace;font-weight:bold;}
+.pc-small .pc-gz p{font-size:calc(13px * var(--pcf,1));}.pc-small .pc-gz-mast{font-size:calc(14px * var(--pcf,1));}
 `;

@@ -66,7 +66,8 @@ export interface GunParams {
   settlePerBattleSeconds: number; // GN-2: faster by this much per Battle level
   settleMinSeconds: number;
   hastyScatter: number; // GN-2: a shot fired before the guns settled scatters this many times wider (1 = settled)
-  settleLossPerDeg: number; // GN-3: the guns lose this share of their settling for every degree they must be trained round (the aim swept, the ship turned)
+  settleLossPerDeg: number;
+  gunElevShare: number; // GN-2d (your choice 20 Dec): the share of one gun's own error that goes up / down (range); sideways keeps all of it // GN-3: the guns lose this share of their settling for every degree they must be trained round (the aim swept, the ship turned)
 }
 
 /** The three kinds of ammunition (plan 4.5). A plain string, no enum. */
@@ -1174,7 +1175,7 @@ export type Command =
   | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
   | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
   | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
-  | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean; settle?: number } // GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
+  | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean; settle?: number; single?: boolean } // GN-2d: single = one gun only. GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in
