@@ -22,7 +22,7 @@ export class LandingMarkers {
   /** GN-1b: red crosses where a click was refused. */
   private readonly refusals: { x: number; y: number; age: number; life: number }[] = [];
   /** GN-2: the aim shown while SHIFT is held (PC) or for 5 s after a tap (touch). */
-  private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; radiusM: number; dirRad: number } | null = null;
+  private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number } } | null = null;
   private readonly ghosts: { x: number; y: number; age: number; life: number }[] = [];
 
   constructor(scene: Phaser.Scene) {
@@ -40,7 +40,7 @@ export class LandingMarkers {
     this.refusals.push({ x, y, age: 0, life: seconds });
   }
 
-  setAim(a: { x: number; y: number; side: Side | null; ok: boolean; settle: number; radiusM: number; dirRad: number } | null): void {
+  setAim(a: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number } } | null): void {
     this.aim = a;
   }
 
@@ -145,9 +145,9 @@ export class LandingMarkers {
     g.lineStyle(2, colour, 0.95);
     g.lineBetween(x - r, y, x + r, y);
     g.lineBetween(x, y - r, x, y + r);
-    // The scatter: a long axis along the line of fire (elevation error), a short one across it.
-    const a = Math.max(3, aim.radiusM * s * 1.6);
-    const b = Math.max(2, aim.radiusM * s);
+    // The scatter: a long axis along the line of fire (elevation error), a short one across it (GN-3: both from sim aimSpread).
+    const a = Math.max(3, aim.alongM * s);
+    const b = Math.max(2, aim.acrossM * s);
     const cos = Math.cos(aim.dirRad);
     const sin = Math.sin(aim.dirRad);
     const pts: Phaser.Math.Vector2[] = [];
@@ -159,5 +159,14 @@ export class LandingMarkers {
     }
     g.lineStyle(1, colour, 0.8);
     g.strokePoints(pts, true);
+    if (aim.fall) {
+      // GN-2c: a locked ship: where the balls will come down (the gunners lead her only by their skill), so you see the lead fall short
+      const fx = aim.fall.x * s;
+      const fy = aim.fall.y * s;
+      g.lineStyle(1, colour, 0.5);
+      g.lineBetween(x, y, fx, fy);
+      g.fillStyle(colour, 0.9);
+      g.fillRect(fx - 2, fy - 2, 4, 4);
+    }
   }
 }

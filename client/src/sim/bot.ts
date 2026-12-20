@@ -40,7 +40,7 @@ import { CONVOY, escortSpares, recallEscort, escortNear as hasEscortNear, inCara
 import { BOTS, DAMAGE, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
-import { planAimedFire, settleSecondsOf } from './aim';
+import { aimBearingRel, batteryOrigin, planAimedFire, settleStep } from './aim';
 import { touchesLand } from './land';
 import { clamp } from './math';
 import { nextGaussian } from './random';
@@ -1332,9 +1332,16 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const aimY = enemy.y + Math.sin(toEnemy) * rangeErrM;
   const plan = planAimedFire(ship, aimX, aimY, enemy);
   // GN-2: the guns need time to settle on a target that stays in the arc, as the player's do with SHIFT held. Out of the arc: start again.
-  if (plan.reason === 'arc' || plan.reason === 'range') bot.aimSettleS = 0;
-  else bot.aimSettleS = (bot.aimSettleS ?? 0) + thinkSeconds;
-  const settled = (bot.aimSettleS ?? 0) >= settleSecondsOf(ship);
+  // GN-3: by the player's rule (settleStep): a target that sweeps across the arc, or a turn of the ship, unsettles the guns.
+  if (plan.reason === 'arc' || plan.reason === 'range' || !plan.side) {
+    bot.aimSettle = 0;
+    delete bot.aimRelRad;
+  } else {
+    const rel = aimBearingRel(ship, batteryOrigin(ship, params, plan.side), aimX, aimY);
+    bot.aimSettle = settleStep(bot.aimSettle ?? 0, thinkSeconds, bot.aimRelRad === undefined ? 0 : rel - bot.aimRelRad, ship);
+    bot.aimRelRad = rel;
+  }
+  const settled = (bot.aimSettle ?? 0) >= 1;
   // A salvo, not a dribble: wait until most of the guns that bear are loaded (the manned ones, at least one).
   const bearingGuns = plan.side ? gunsOn(params, plan.side) : 0;
   const wantReady = Math.max(1, Math.ceil(Math.min(bearingGuns, Math.floor(crewOf(ship) / GUNS.crewPerGun)) * BOT_READY_SHARE));

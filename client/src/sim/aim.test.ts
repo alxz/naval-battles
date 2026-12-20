@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
-import { arcDegOf, elevationFor, flightTable, gunReloadLeft, leadShareOf, maxRangeM, orderAimedFire, planAimedFire, readyGuns , scatterMulOf, settleSecondsOf } from './aim';
+import { aimBearingRel, aimSpread, arcDegOf, elevationFor, settleStep, flightTable, gunReloadLeft, leadShareOf, maxRangeM, orderAimedFire, planAimedFire, readyGuns , scatterMulOf, settleSecondsOf } from './aim';
+import { ammoLeftOf } from './ammo';
 import { GUNS, SHIP_CLASSES } from './data';
 import { STEP_SECONDS, stepWorld } from './step';
 import { withPerfectGuns } from './testing';
@@ -190,7 +191,82 @@ describe('orderAimedFire: per-gun reload and the shots', () => {
     const w = worldWith(me);
     orderAimedFire(w, me, 0, 120);
     expect(me.ammoLeft).toBeUndefined(); // 1 gun of 4: not yet a whole broadside
-    expect(me.ammoCarry).toBe(1);
+    expect(me.ammoCarry).toBeCloseTo(1 / SHIP_CLASSES.sloop!.gunsPerSide);
+  });
+  it('GN-3: round shot adds nothing to the chain owed, and a share is of the battery that fired', () => {
+    const me = ship({ ammo: 'round' });
+    const w = worldWith(me);
+    orderAimedFire(w, me, 0, 120);
+    expect(me.ammoCarry).toBeUndefined();
+    me.ammo = 'chain';
+    delete me.gunReload;
+    const before = ammoLeftOf(me, 'chain');
+    const fired = orderAimedFire(w, me, 0, 120).guns.length;
+    expect(fired).toBe(SHIP_CLASSES.sloop!.gunsPerSide); // a whole broadside of chain: exactly one charge, nothing owed
+    expect(ammoLeftOf(me, 'chain')).toBe(before - 1);
+    expect(me.ammoCarry).toBeUndefined();
+  });
+});
+
+describe('GN-3: settling and the honest scatter', () => {
+  it('the guns settle in settleSecondsOf and the settling never leaves 0..1', () => {
+    const me = ship({ battleSkill: 4 });
+    const t = settleSecondsOf(me);
+    expect(settleStep(0, t / 2, 0, me)).toBeCloseTo(0.5);
+    expect(settleStep(0.9, t, 0, me)).toBe(1);
+    expect(settleStep(0.1, 0, Math.PI / 2, me)).toBe(0);
+    expect(settleStep(Number.NaN, t, 0, me)).toBe(1);
+  });
+  it('a swing of the aim costs settleLossPerDeg a degree: a slow drift little, a sweep everything', () => {
+    const me = ship();
+    expect(settleStep(1, 0, (1 * Math.PI) / 180, me)).toBeCloseTo(1 - GUNS.settleLossPerDeg);
+    expect(settleStep(1, 0, (40 * Math.PI) / 180, me)).toBe(0);
+    expect(settleStep(1, 0, -(1 * Math.PI) / 180, me)).toBeCloseTo(1 - GUNS.settleLossPerDeg); // either way
+  });
+  it('the bearing is measured from the bow, so a turn of the ship swings the guns', () => {
+    const me = ship({ headingRad: 0 });
+    const a = aimBearingRel(me, { x: 0, y: 0 }, 0, 100);
+    me.headingRad = 0.2;
+    expect(a - aimBearingRel(me, { x: 0, y: 0 }, 0, 100)).toBeCloseTo(0.2);
+  });
+  it('the scatter is long along the line of fire (range) and short across, and a hasty shot widens both', () => {
+    const me = ship({ battleSkill: 0 });
+    const settled = aimSpread(me, 150, 1, 0.5);
+    const hasty = aimSpread(me, 150, 0, 0.5);
+    expect(settled.alongM).toBeGreaterThan(settled.acrossM * 3);
+    expect(hasty.alongM).toBeGreaterThan(settled.alongM * 1.5);
+    expect(hasty.acrossM).toBeCloseTo(settled.acrossM * GUNS.hastyScatter, 0);
+    expect(aimSpread(ship({ battleSkill: 8 }), 150, 1, 0.5).alongM).toBeLessThan(settled.alongM);
+    expect(aimSpread(me, 40, 0, 0.5).alongM).toBeLessThanOrEqual(20); // point-blank: never back over the shooter
+  });
+  it('the shown scatter matches the balls: perfect-seed free, the spread of 400 landings is about the one sigma it shows', () => {
+    const me = ship({ battleSkill: 0, crew: 200 });
+    const along = aimSpread(me, 150, 1, 0).alongM;
+    const w = worldWith(me);
+    const ranges: number[] = [];
+    for (let i = 0; i < 400; i++) {
+      w.balls = [];
+      w.pendingShots = [];
+      delete me.gunReload;
+      orderAimedFire(w, me, 0, 150, { volley: true });
+      // fly the first gun's ball only
+      stepWorld(w);
+      const b = w.balls[0];
+      if (!b) continue;
+      const ball = { ...b };
+      while (ball.z > 0) {
+        ball.vz -= GUNS.gravity * STEP_SECONDS;
+        ball.x += ball.vx * STEP_SECONDS;
+        ball.y += ball.vy * STEP_SECONDS;
+        ball.z += ball.vz * STEP_SECONDS;
+      }
+      ranges.push(ball.y);
+    }
+    const mean = ranges.reduce((a, b) => a + b, 0) / ranges.length;
+    const sd = Math.sqrt(ranges.reduce((a, b) => a + (b - mean) ** 2, 0) / ranges.length);
+    expect(ranges.length).toBeGreaterThan(300);
+    expect(sd).toBeGreaterThan(along * 0.7);
+    expect(sd).toBeLessThan(along * 1.3);
   });
 });
 

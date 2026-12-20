@@ -66,6 +66,7 @@ export interface GunParams {
   settlePerBattleSeconds: number; // GN-2: faster by this much per Battle level
   settleMinSeconds: number;
   hastyScatter: number; // GN-2: a shot fired before the guns settled scatters this many times wider (1 = settled)
+  settleLossPerDeg: number; // GN-3: the guns lose this share of their settling for every degree they must be trained round (the aim swept, the ship turned)
 }
 
 /** The three kinds of ammunition (plan 4.5). A plain string, no enum. */
@@ -328,7 +329,7 @@ export interface ShipState {
   cargo?: number; // M3 step 7a: how full the hold is, 0..1 (traders only; absent = empty)
   ammo?: AmmoType; // what the next broadside is loaded with
   gunReload?: Partial<Record<Side, number[]>>; // GN-1: seconds until each gun of a battery is loaded again (absent = all loaded)
-  ammoCarry?: number; // GN-1: guns fired by aimed fire not yet paid for in a whole broadside of chain or grape
+  ammoCarry?: number; // GN-1 / GN-3: the share (0..1) of a broadside of chain or grape fired by aimed fire and not yet paid for
   ammoLeft?: { chain: number; grape: number }; // broadsides of each left; round shot is not counted yet (bought in port in M5)
   /** M4-1 (D92): it has struck its colours to `byShipId`: sails down, no fire, a white flag. `aloneSeconds`: how long the captor has been away (re-hoists at rehoistSeconds). */
   struck?: { byShipId: number; seconds: number; aloneSeconds: number };
@@ -934,7 +935,8 @@ export interface BotPersonality {
  */
 export interface BotState {
   shipId: number;
-  aimSettleS?: number; // GN-2: seconds the enemy has been inside a firing arc (the guns need settleSecondsOf to settle)
+  aimSettle?: number; // GN-3: how far (0..1) its guns have settled on the enemy (settleStep)
+  aimRelRad?: number; // GN-3: the bearing of its aim point from the bow when it last thought
   escortOf?: number; // Squadrons: the leading trader of the caravan this warship guards (sim/convoy.ts)
   caravanOf?: number; // Squadrons 2: the leading trader of the caravan this trader sails with (absent: a leader or a lone trader)
   wait?: { seconds: number }; // Squadrons 2: a trader lying in port for an escort (up to waitS)

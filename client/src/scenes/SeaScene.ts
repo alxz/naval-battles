@@ -22,8 +22,7 @@ import { newRosterMemory, rosterName, rosterRows, updateRosterMemory } from '../
 import { onAimSea, onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
-import { accuracyInputs, gunSigmaDeg } from '../sim/accuracy';
-import { batteryOrigin, planAimedFire, scatterMulOf, settleSecondsOf } from '../sim/aim';
+import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, planAimedFire, settleStep } from '../sim/aim';
 import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
@@ -83,7 +82,7 @@ import { circleRudder } from '../sim/circle';
 import type { Circle } from '../sim/circle';
 import { STEP_SECONDS, sailingInfo } from '../sim/step';
 import { GUNS } from '../sim/data';
-import { gunsOn, predictLanding, reloadLeft } from '../sim/guns';
+import { gunPosition, gunsOn, predictLanding, reloadLeft } from '../sim/guns';
 import { foeInChaserArc, turnAbout } from '../view/chaserAim';
 import type { ShipParams, ShipState, Side, SimEvent } from '../sim/types';
 import { battleClasses, createWorld, enemiesFor } from '../sim/world';
@@ -193,7 +192,6 @@ const DRAG_START_PX = 8;
 const MYSTIC_EVENTS: ReadonlySet<string> = new Set(['dutchmanBorn', 'dutchmanMet', 'dutchmanSunk', 'dutchmanCurse', 'curseEnded', 'ghostBorn', 'ghostDestroyed', 'krakenBorn', 'krakenGrab', 'krakenSlain']); // LS-8
 const AIM_TOUCH_MS = 5000; // GN-2: a tapped aim stays this long
 const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
-const AIM_REST_PX = 10; // GN-2: the mouse moved more than this = the guns start settling again
 /** UI-6: what the card knows of each town's picture (data/mapPicture.json). */
 const TOWN_INFO = new Map<string, { size: string; fort: boolean; tower: boolean; houses: number }>(
   (mapPicture.towns ?? []).filter((t) => !t.village).map((t) => [t.port, { size: t.size, fort: !!(t as { fort?: unknown }).fort, tower: !!(t as { tower?: unknown }).tower, houses: t.houses.length }]),
@@ -322,7 +320,10 @@ export class SeaScene extends Phaser.Scene {
   private aimNoteUntil = 0;
   // GN-2: the aim. PC: while SHIFT is held the cross follows the mouse; touch: a first tap sets it for AIM_TOUCH_MS, a second tap on it fires.
   private aimTouch: { wx: number; wy: number; targetId: number | null; since: number; until: number } | null = null;
-  private aimAnchor = { x: -1, y: -1, since: 0 }; // PC: where the mouse rested, since when (ms)
+  /** GN-3: the guns settling on the current aim (PC: SHIFT held; touch: the tapped aim): 0..1 by `settleStep`, and the aim's last bearing from the bow. */
+  private aimK = 0;
+  private aimRel: number | null = null;
+  private aimLockPc: number | null = null; // GN-3: PC: the enemy ship under the cursor while SHIFT is held (the aim follows it)
   private restoreElevation: { manualDeg: number; aimDeg: number; tick: number } | null = null; // M4d-8 (A2)
   private aimLogged = 0; // VIL 3: how many LAN shots wrote an AIM line
   private aimShowUntil = 0; // UI 4: until when the side aim crosses show after a double tap on the sea (scene clock, ms)
@@ -616,7 +617,7 @@ export class SeaScene extends Phaser.Scene {
       if (this.fireMode === 'aimed') {
         if (second) this.doubleTap.reset();
         if (this.touch) this.touchAimTap(p.x, p.y, second);
-        else this.fireAimed(p.x, p.y, second, this.keys.SHIFT.isDown ? this.aimSettle(this.aimAnchor.since) : 0);
+        else this.fireAimed(p.x, p.y, second, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null);
         return;
       }
       if (second) this.fireAt(p.x, p.y);
@@ -1278,7 +1279,7 @@ export class SeaScene extends Phaser.Scene {
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
-      this.updateAimView(myShip, myParams);
+      this.updateAimView(myShip, myParams, seconds);
       this.neon.update(seconds, s);
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
@@ -2307,13 +2308,6 @@ export class SeaScene extends Phaser.Scene {
     return !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   }
 
-  /** GN-2: how far (0..1) the guns have settled on a point they have been held on since `sinceMs`. */
-  private aimSettle(sinceMs: number): number {
-    const me = this.ship(this.myId);
-    if (!me) return 0;
-    return Math.min(1, Math.max(0, (this.time.now - sinceMs) / 1000 / settleSecondsOf(me)));
-  }
-
   /** GN-2 (touch): the first tap sets the aim (5 s); a tap on the aim fires; a tap elsewhere moves it. */
   private touchAimTap(x: number, y: number, second: boolean): void {
     const me = this.ship(this.myId);
@@ -2324,7 +2318,7 @@ export class SeaScene extends Phaser.Scene {
       const at = this.aimTouchWorld(live);
       const sc = this.toScreen(at.x, at.y, s);
       if (second || Math.hypot(sc.x - x, sc.y - y) <= AIM_HIT_PX) {
-        this.fireAimed(sc.x, sc.y, second, this.aimSettle(live.since), live.targetId);
+        this.fireAimed(sc.x, sc.y, second, this.aimK, live.targetId);
         this.aimTouch = null;
         return;
       }
@@ -2335,6 +2329,7 @@ export class SeaScene extends Phaser.Scene {
       .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
     const id = shipUnder(x, y, foes);
     if (id === null && portNear(PORTS, at.x, at.y, 22 / s) >= 0) return; // the port ring has its own tap
+    // GN-3: a new aim keeps what the guns had settled, less the swing to the new point (settleStep in updateAimView)
     this.aimTouch = { wx: at.x, wy: at.y, targetId: id, since: this.time.now, until: this.time.now + AIM_TOUCH_MS };
   }
 
@@ -2344,37 +2339,64 @@ export class SeaScene extends Phaser.Scene {
     return t && !t.sunk ? { x: t.x, y: t.y } : { x: a.wx, y: a.wy };
   }
 
-  /** GN-2: each frame: the cross, the arc of the side that serves it, and the scatter circle (only while aiming). */
-  private updateAimView(me: ShipState, params: ShipParams): void {
+  /** GN-2 / GN-3: each frame: the cross, the arc of the side that serves it, and the scatter ellipse (only while aiming); the guns settle. */
+  private updateAimView(me: ShipState, params: ShipParams, dtS: number): void {
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
-    let screen: { x: number; y: number } | null = null;
-    let settle = 0;
+    let world: { x: number; y: number } | null = null;
     let locked: number | null = null;
     if (this.fireMode === 'aimed' && !this.arena && !me.sunk) {
       if (this.touch) {
         if (this.aimTouch && this.time.now >= this.aimTouch.until) this.aimTouch = null;
         if (this.aimTouch) {
-          const w = this.aimTouchWorld(this.aimTouch);
-          screen = this.toScreen(w.x, w.y, s);
-          settle = this.aimSettle(this.aimTouch.since);
+          world = this.aimTouchWorld(this.aimTouch);
           locked = this.aimTouch.targetId;
         }
       } else if (this.keys.SHIFT.isDown) {
+        // GN-3 (review 19 Dec): the cursor over an enemy locks the aim on her, so tracking a moving ship no longer starts the settling again
         const ptr = this.input.activePointer;
-        if (Math.hypot(ptr.x - this.aimAnchor.x, ptr.y - this.aimAnchor.y) > AIM_REST_PX || this.aimAnchor.since === 0) this.aimAnchor = { x: ptr.x, y: ptr.y, since: this.time.now };
-        screen = { x: ptr.x, y: ptr.y };
-        settle = this.aimSettle(this.aimAnchor.since);
-      } else this.aimAnchor.since = 0;
+        const foes = this.sim.world.ships
+          .filter((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== me.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false))
+          .map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) }));
+        locked = shipUnder(ptr.x, ptr.y, foes);
+        const t = locked === null ? undefined : this.ship(locked);
+        world = t ? { x: t.x, y: t.y } : this.toWorld(ptr.x, ptr.y, s);
+      }
     }
-    if (!screen) return void this.markers2.setAim(null);
-    const at = this.toWorld(screen.x, screen.y, s);
+    this.aimLockPc = this.touch ? null : locked;
+    if (!world) {
+      this.aimK = 0;
+      this.aimRel = null;
+      return void this.markers2.setAim(null);
+    }
     const target = locked === null ? undefined : this.ship(locked);
-    const plan = planAimedFire(me, at.x, at.y, target);
-    const sigma = gunSigmaDeg(accuracyInputs(me, this.sim.world.wind.strength), GUNS);
-    const mul = scatterMulOf(settle, GUNS);
+    const plan = planAimedFire(me, world.x, world.y, target);
     const origin = plan.side ? batteryOrigin(me, params, plan.side) : { x: me.x, y: me.y };
-    const dist = Math.hypot(at.x - origin.x, at.y - origin.y);
-    this.markers2.setAim({ x: at.x, y: at.y, side: plan.side, ok: plan.reason === 'ok', settle, radiusM: Math.max(1.5, dist * Math.tan((sigma * mul * Math.PI) / 180) * 1.5), dirRad: Math.atan2(at.y - origin.y, at.x - origin.x) });
+    // GN-3: the guns settle by the sim's rule, on the game's time (a pause no longer settles them), and lose it when the aim swings round
+    if (plan.side && (plan.reason === 'ok' || plan.reason === 'reload' || plan.reason === 'crew')) {
+      const rel = aimBearingRel(me, origin, world.x, world.y);
+      this.aimK = settleStep(this.aimK, this.paused ? 0 : dtS, this.aimRel === null ? 0 : rel - this.aimRel, me);
+      this.aimRel = rel;
+    } else {
+      this.aimK = 0;
+      this.aimRel = null;
+    }
+    const dist = Math.hypot(world.x - origin.x, world.y - origin.y);
+    const spread = aimSpread(me, dist, this.aimK, this.sim.world.wind.strength);
+    const k = viewJson.landingEllipseSigmas;
+    // The guns of a side fire parallel: the strip is as wide as the battery seen from the line of fire (a broadside abeam: the length of its guns).
+    const dirRad = Math.atan2(world.y - origin.y, world.x - origin.x);
+    let halfStrip = 0;
+    let halfDepth = 0;
+    if (plan.side && gunsOn(params, plan.side) > 1) {
+      const p0 = gunPosition(me, params, plan.side, 0);
+      const p1 = gunPosition(me, params, plan.side, gunsOn(params, plan.side) - 1);
+      halfStrip = Math.abs((p1.x - p0.x) * Math.sin(dirRad) - (p1.y - p0.y) * Math.cos(dirRad)) / 2;
+      halfDepth = Math.abs((p1.x - p0.x) * Math.cos(dirRad) + (p1.y - p0.y) * Math.sin(dirRad)) / 2;
+    }
+    // GN-2c: on a locked ship, the point the balls fall on (her course x the gunners' share of the lead x the flight time)
+    const flight = plan.guns[0]?.seconds;
+    const fall = target && flight !== undefined ? { x: world.x + Math.cos(target.headingRad) * target.speed * leadShareOf(me) * flight, y: world.y + Math.sin(target.headingRad) * target.speed * leadShareOf(me) * flight } : undefined;
+    this.markers2.setAim({ fall, x: world.x, y: world.y, side: plan.side, ok: plan.reason === 'ok', settle: this.aimK, alongM: Math.max(1.5, halfDepth + spread.alongM * k), acrossM: Math.max(1.5, halfStrip + spread.acrossM * k), dirRad });
   }
 
   /** GN-1: a click (or tap) at screen (x, y): every gun of the side that faces it trains on that point and fires when loaded. */

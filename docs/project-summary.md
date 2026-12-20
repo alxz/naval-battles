@@ -164,3 +164,6 @@ Dead click zone fixed (`onAimSea`); parallel fire; SHIFT / 5 s tap aim with sett
 
 ## LS-8 (19 Dec 2026)
 X on every message window, one card at a time, mystic messages as neon cards, the Dutchman legend card with her captain's picture and a laugh, stronger hit flashes, harbours shelter from waterspouts, lamps on poles outside the hull. Reefs parked (`world-ideas-reefs-*.md`). Decision D113.
+
+## GN-2c (19 Dec 2026)
+Review of the gunnery: one settling rule for player and bots (`settleStep`), SHIFT locks on a ship, honest aim ellipse (`aimSpread`), chain/grape owed by share, pause no longer settles, fall dot. Decision D114.

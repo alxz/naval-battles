@@ -3,8 +3,8 @@
 // (direction and elevation); `orderAimedFire` in guns.ts turns that plan into shots. The screen uses the same plan to
 // show "OUT OF ARC" and the scatter ellipse, so the picture and the shot always agree.
 
-import { accuracyInputs, salvoSigmaDeg } from './accuracy';
-import { ammoGuns, spendAmmo } from './ammo';
+import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
+import { ammoGuns, loadableAmmo, spendAmmo } from './ammo';
 import { nextGaussian, nextRandom } from './random';
 import { degToRad } from './angles';
 import { normalizeAngle } from './angles';
@@ -119,6 +119,52 @@ export function scatterMulOf(settle: number, g: GunParams = GUNS): number {
   return 1 + (g.hastyScatter - 1) * (1 - k);
 }
 
+/** GN-3: the bearing (radians) of a point from the middle of a battery, measured from the bow: the angle the guns are trained to. */
+export function aimBearingRel(ship: ShipState, origin: { x: number; y: number }, x: number, y: number): number {
+  return normalizeAngle(Math.atan2(y - origin.y, x - origin.x) - ship.headingRad);
+}
+
+/**
+ * GN-3 (review 19 Dec): one step of the guns settling on an aim. They settle by `dtS / settleSecondsOf` and lose `settleLossPerDeg` for every
+ * degree they must be trained round (`swingRad`: the aim swept or the ship turned). A slow drift of a target costs almost nothing, a fast turn
+ * of the ship or a sweep of the aim costs a lot: the player and the bots use the same rule. Returns 0..1.
+ */
+export function settleStep(settle: number, dtS: number, swingRad: number, ship: ShipState, g: GunParams = GUNS): number {
+  const k = Number.isFinite(settle) ? settle : 0;
+  const swingDeg = Math.abs(Number.isFinite(swingRad) ? normalizeAngle(swingRad) : 0) * (180 / Math.PI);
+  return Math.max(0, Math.min(1, k + Math.max(0, dtS) / settleSecondsOf(ship, g) - swingDeg * g.settleLossPerDeg));
+}
+
+/**
+ * GN-3 (review 19 Dec: the aim ellipse showed about a quarter of the real spread along the line of fire): the scatter of an aimed salvo at
+ * `distanceM`, one sigma, metres. Along the line: the elevation errors (the gun's and the roll's, both widened by a hasty shot) turned into
+ * range by the flight table; across: the gun's direction error. The same numbers `stepGunsAndBalls` rolls, so the picture tells the truth.
+ */
+export function aimSpread(ship: ShipState, distanceM: number, settle: number, windStrength: number, g: GunParams = ammoGuns(loadableAmmo(ship))): { alongM: number; acrossM: number } {
+  const inputs = accuracyInputs(ship, windStrength);
+  const mul = scatterMulOf(settle, g);
+  const gunSigma = gunSigmaDeg(inputs, g) * mul;
+  const elevSigma = Math.hypot(gunSigma, salvoSigmaDeg(inputs, g) * mul);
+  const t = flightTable(g);
+  const n = TABLE_STEPS;
+  const rangeAt = (deg: number): number => {
+    const f = Math.max(0, Math.min(n, (deg / t.maxDeg) * n));
+    const i = Math.min(n - 1, Math.floor(f));
+    return t.range[i]! + (f - i) * (t.range[i + 1]! - t.range[i]!);
+  };
+  // Past the highest elevation the slope of the table goes on as at its end (the guns can be laid no higher, the error can still throw a ball long).
+  const slope = (t.range[n]! - t.range[n - 1]!) / (t.maxDeg / n);
+  const rangeOf = (deg: number): number => (deg <= t.maxDeg ? (deg >= 0 ? rangeAt(deg) : t.range[0]! + deg * ((t.range[1]! - t.range[0]!) / (t.maxDeg / n))) : t.range[n]! + (deg - t.maxDeg) * slope);
+  const e = elevationFor(distanceM, g)?.elevDeg ?? t.maxDeg;
+  // Inside point-blank range (the ball laid level still flies past the point) a ball meets a hull in flight, low over the water: the
+  // range error hardly matters, so the shown spread is held to half the distance (it no longer reaches back over your own ship).
+  const along = Math.max(0, (rangeOf(e + elevSigma) - rangeOf(e - elevSigma)) / 2);
+  return {
+    alongM: distanceM < t.range[0]! ? Math.min(along, Math.max(0, distanceM) * 0.5) : along,
+    acrossM: Math.max(0, distanceM) * Math.tan(degToRad(gunSigma)),
+  };
+}
+
 /** GN-2: the middle of a battery: where the line of fire starts (the broadside's guns lie along the ship, the chasers side by side). */
 export function batteryOrigin(ship: ShipState, params: ShipParams, side: Side, g: GunParams = GUNS): { x: number; y: number } {
   const n = gunsOn(params, side);
@@ -216,13 +262,17 @@ export function orderAimedFire(
   const side = plan.side;
   const ammo = batteryAmmo(ship, side);
   // Chain and grape are counted in broadsides: a click that fires only a few guns pays for them in parts.
+  // GN-3 (review 19 Dec): the part is a SHARE of this battery's broadside, and only chain and grape count. It used to count guns of any side and
+  // any ammunition: 7 round shot from a broadside then one chain shot from a 2-gun chaser paid 4 whole broadsides of chain.
   const n = gunsOn(params, side);
-  ship.ammoCarry = (ship.ammoCarry ?? 0) + plan.guns.length;
-  while (ship.ammoCarry >= n) {
-    spendAmmo(ship, ammo);
-    ship.ammoCarry -= n;
+  if (ammo !== 'round') {
+    ship.ammoCarry = (ship.ammoCarry ?? 0) + plan.guns.length / n;
+    while (ship.ammoCarry >= 1 - 1e-9) {
+      spendAmmo(ship, ammo);
+      ship.ammoCarry -= 1;
+    }
+    if (ship.ammoCarry < 1e-9) delete ship.ammoCarry;
   }
-  if (ship.ammoCarry === 0) delete ship.ammoCarry;
   const salvoErrorDeg = nextGaussian(world) * salvoSigmaDeg(accuracyInputs(ship, world.wind.strength), g);
   const reload = batteryReloadSeconds(world, ship, params, g);
   if (!ship.gunReload) ship.gunReload = {};
