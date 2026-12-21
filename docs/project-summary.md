@@ -173,3 +173,6 @@ Message X fixed (click box was off), half range error (`gunElevShare` 0.5), righ
 
 ## HC-1 + HC-2 (20 Dec 2026)
 Helm by a click (D116): `setCourse` command, `route.course` held by the autopilot's helmsman (tacks upwind, sails untouched); click on a target fires or closes in, friends never fired at, double click fires; cursor crosshair / wheel; dashed course line, `COURSE nnn` note; pause CLICK: COURSE / FIRE (`view/clickIntent.ts`); phone: tap sea = course, tap target = aim, round see-through fire buttons fire at the aim.
+
+## HC-3 (21 Dec 2026)
+Chart route vs click course (D117): pending click dropped while the chart is open, ring cleared when the route has no `course`, usual cursor with any window open, faint dashed route line in the game window (`view/routePath.ts`, `LandingMarkers.setRoute`). No `sim/` change. Guide updated to HC-3 (all of LS-5 .. HC-3). Details: `docs/dev-log-hc-3.md`.

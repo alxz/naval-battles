@@ -27,6 +27,8 @@ export class LandingMarkers {
   /** HC-1: the course set by a click: a dashed line ahead along it, and a ring where you clicked (fades). */
   private course: { x: number; y: number; headingRad: number } | null = null;
   private courseMark: { x: number; y: number; age: number } | null = null;
+  /** HC-3: the route from the chart: a faint dashed line along the way the helmsman takes (metres, the ship first). */
+  private route: { x: number; y: number }[] = [];
 
   constructor(scene: Phaser.Scene) {
     // Depth 1.2: after the range rings, before the ships, with no text in between
@@ -42,6 +44,16 @@ export class LandingMarkers {
   /** HC-1: the ship's course by a click (null: none). */
   setCourse(c: { x: number; y: number; headingRad: number } | null): void {
     this.course = c;
+  }
+
+  /** HC-3: the way along the chart route (empty: none). */
+  setRoute(line: readonly { x: number; y: number }[]): void {
+    this.route = line.map((p) => ({ x: p.x, y: p.y }));
+  }
+
+  /** HC-3: forget the ring of an old course (a route from the chart took its place). */
+  clearCourseMark(): void {
+    this.courseMark = null;
   }
 
   /** HC-1: a ring where the click set the course. */
@@ -65,6 +77,29 @@ export class LandingMarkers {
   update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern'], broadsidesShown = true, aimed = false): void {
     const g = this.g;
     g.clear();
+    if (this.route.length >= 2) {
+      // HC-3: a faint dashed line along the chart route, dash after dash without a break at the corners; a ring on the last point
+      g.lineStyle(2, 0xbfe8ff, 0.32);
+      const DASH = 10;
+      const GAP = 10;
+      let phase = 0; // metres into the dash+gap pattern
+      for (let i = 1; i < this.route.length; i++) {
+        const a = this.route[i - 1]!;
+        const b = this.route[i]!;
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 0.01) continue;
+        const ux = (b.x - a.x) / len;
+        const uy = (b.y - a.y) / len;
+        let d = 0;
+        while (d < len) {
+          const inDash = phase < DASH;
+          const run = Math.min(len - d, inDash ? DASH - phase : DASH + GAP - phase);
+          if (inDash) g.lineBetween((a.x + ux * d) * s, (a.y + uy * d) * s, (a.x + ux * (d + run)) * s, (a.y + uy * (d + run)) * s);
+          d += run;
+          phase = (phase + run) % (DASH + GAP);
+        }
+      }
+    }
     if (this.course) {
       // HC-1: dashes ahead of the bow along the course, so you see where the helmsman is taking her
       const c = this.course;

@@ -50,6 +50,7 @@ import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from '../view/soloSpeed';
 import { routeOf, routeTacking, withPoint } from '../sim/autopilot';
+import { clipPolyline, routePolyline } from '../view/routePath';
 import { nationFor } from '../view/flags';
 import { PerfMeter } from '../view/perfMeter';
 import type { FlagKey, Nation } from '../view/flags';
@@ -2411,12 +2412,19 @@ export class SeaScene extends Phaser.Scene {
       this.markers2.markCourse(pc.x, pc.y);
       if (me.speed < 0.3 && me.sailLevel < 0.05) this.say('NO WAY ON: SET SAIL', false, 1800);
     }
+    // HC-3 (your wish 21 Dec): the chart owns the helm while it is open: a click not yet sent is dropped, and a route from the chart wipes the old course (line and ring)
+    if (this.chart.isOpen() && this.pendingCourse) this.pendingCourse = null;
     const route = routeOf(this.sim.world, this.myId);
-    this.markers2.setCourse(route?.course !== undefined && !me.sunk ? { x: me.x, y: me.y, headingRad: route.course } : null);
+    const hasCourse = route?.course !== undefined && !me.sunk;
+    if (!hasCourse) this.markers2.clearCourseMark();
+    this.markers2.setCourse(hasCourse ? { x: me.x, y: me.y, headingRad: route!.course! } : null);
+    const sc = this.panel.values.pixelsPerMetre * this.shownZoom;
+    this.markers2.setRoute(me.sunk || this.arena ? [] : clipPolyline(routePolyline(me, route), Math.hypot(this.scale.width, this.scale.height) / Math.max(sc, 0.01)));
     if (this.touch || this.arena) return;
     // the cursor tells what a click will do: a crosshair = fire, the wheel = a course
     let cursor = 'default';
-    if (this.fireMode === 'aimed' && this.started && !this.paused && !me.sunk) {
+    const windowOpen = this.chart.isOpen() || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.messages.windowOpen() || this.anyCardOpen();
+    if (this.fireMode === 'aimed' && this.started && !this.paused && !me.sunk && !windowOpen) { // HC-3: an open chart or window: the usual arrow
       const p = this.input.activePointer;
       if (this.keys.SHIFT.isDown || this.clickMode === 'fire') cursor = 'crosshair';
       else cursor = this.clickPlan(p.x, p.y).intent === 'fire' ? 'crosshair' : COURSE_CURSOR;
