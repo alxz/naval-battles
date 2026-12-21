@@ -43,6 +43,7 @@ export class BoardingUi {
   private toastFit = 0;
   private toastRowH = 10;
   private toastRect = { x: 0, y: 0, w: 0, h: 0 };
+  private toastSlot: 'top' | 'bottom' = 'top'; // HC-5
   private toastDragY: number | null = null;
   private toastTextKey = '';
   /** LS-7: set by a touch, a drag or the wheel on the message; the scene keeps the message up while it is read (read it with takeToastTouch). */
@@ -216,6 +217,21 @@ export class BoardingUi {
     const c = this.toastClosed;
     this.toastClosed = false;
     return c;
+  }
+
+  /** HC-5: the message stands near the top or near the bottom of the screen. */
+  setToastSlot(slot: 'top' | 'bottom'): void {
+    if (slot === this.toastSlot) return;
+    this.toastSlot = slot;
+    this.drawn = ''; // draw again
+  }
+
+  /** HC-5: where the message would stand in a slot (its size is the same in both). */
+  toastRectIn(slot: 'top' | 'bottom'): { x: number; y: number; w: number; h: number } | null {
+    const r = this.toastRect;
+    if (!r || !this.toastLines) return null;
+    const y = slot === 'bottom' ? Math.max(4, this.height - r.h - Math.round(this.height * 0.2)) : Math.max(4, Math.round(this.height * 0.16));
+    return { x: r.x, y, w: r.w, h: r.h };
   }
 
   /** HC-4: the message's transparency (1 = solid). */
@@ -392,7 +408,7 @@ export class BoardingUi {
         box.w = Math.min(Math.floor(this.width * 0.7), box.w + 10);
       }
       const x = Math.round((this.width - box.w) / 2);
-      const y = Math.max(4, Math.round(this.height * 0.16));
+      const y = this.toastSlot === 'bottom' ? Math.max(4, this.height - box.h - Math.round(this.height * 0.2)) : Math.max(4, Math.round(this.height * 0.16));
       drawScroll(g, x, y, box.w, box.h, toast.good ? 0x3c8a3a : 0xa8321f, 5);
       if (this.toastLines > fit) {
         const tr = fit * rowH;

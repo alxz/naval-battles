@@ -180,3 +180,6 @@ Chart route vs click course (D117): pending click dropped while the chart is ope
 
 ## HC-4 (22 Dec 2026)
 Interface shield (D118): `pressOnUi` (pre-handler `currentlyOver`, window rectangles, 0.3 s lock after a window closes), wheel over cards does not zoom, plain click goes through game messages; port card only on buoy / town / name (`view/portHit.ts`); on a computer a course needs CTRL + click, a plain click on empty sea does nothing; cursor wheel only with CTRL. Parked: message placement, gun panel (separate chat), CHASE, `BOARD REFUSED` lines.
+
+## HC-5 (22 Dec 2026)
+Frame error fixed (floes drawn with fillEllipse smoothness 0 broke the frame in snow); CTRL / Command + click is a route point, + SHIFT adds; CHASE of a far enemy by client `setCourse` commands; ESC / X melt cards and messages (`InfoCard.dismiss`, `closeToast`); message slots top / bottom by `targetsIn`, fade over a target. Parked: gun panel redesign (proposal), cards of legends in slots, one-gun gesture.

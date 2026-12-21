@@ -32,7 +32,10 @@ const INK_TITLE = '#ffe066';
 const INK_BODY = '#d8ffe8';
 const INK_DIM = '#59ffc4';
 
+const MELT_S = 0.3; // HC-5
+
 export class InfoCard {
+  private melt = 0; // HC-5: seconds of melting left (0 = not melting)
   private readonly scene: Phaser.Scene;
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly pic: Phaser.GameObjects.Image;
@@ -80,7 +83,7 @@ export class InfoCard {
     this.closeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 0.4);
     this.closeZone.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
-      this.hide();
+      this.dismiss();
       this.opts?.onClose?.();
     });
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 0.2);
@@ -99,7 +102,7 @@ export class InfoCard {
       e.stopPropagation();
       const own = this.downHere;
       this.downHere = false;
-      if (own && !this.moved) this.hide();
+      if (own && !this.moved) this.dismiss();
     });
     this.titleZone.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
@@ -156,7 +159,16 @@ export class InfoCard {
     this.render();
   }
 
+  /** HC-5 (your wish 21 Dec): ESC or the X: the card melts away in 0.3 s (click-through at once) instead of vanishing. */
+  dismiss(): void {
+    if (this.left <= 0 || this.melt > 0) return;
+    this.melt = MELT_S;
+    for (const z of [this.zone, this.titleZone, this.footZone, this.switchZone, this.closeZone]) z.disableInteractive();
+  }
+
   hide(): void {
+    this.melt = 0;
+    for (const o of [this.g, this.glow, this.edge, this.pic, this.title, this.body, this.foot, this.sw, this.closeText, this.bar]) o.setAlpha(1);
     this.left = 0;
     this.g.clear().setVisible(false);
     this.glow.clear().setVisible(false);
@@ -257,6 +269,7 @@ export class InfoCard {
   /** Count down; call once a frame with the seconds passed. A mouse resting on the card keeps it open. */
   update(dt: number): void {
     if (this.left <= 0) return;
+    if (this.melt > 0) this.left = Math.max(this.left, 1); // the card stays while it melts
     const p = this.scene.input.activePointer;
     if (!p.wasTouch && this.over(p.x, p.y)) this.left = this.seconds;
     this.left -= dt;
@@ -302,6 +315,13 @@ export class InfoCard {
         gl.fillStyle(0xcffff0, Math.min(0.55, bolt * 0.5));
         gl.fillRect(x - r, y - r, r * 2, r * 2);
       } else this.pic.setAlpha(1);
+    }
+    if (this.melt > 0) {
+      this.melt -= dt;
+      const a = Math.max(0, this.melt / MELT_S);
+      for (const o of [this.g, this.glow, this.edge, this.pic, this.title, this.body, this.foot, this.sw, this.closeText, this.bar]) o.setAlpha(a);
+      if (this.melt <= 0) this.hide();
+      return;
     }
     if (this.left <= 0) this.hide();
   }

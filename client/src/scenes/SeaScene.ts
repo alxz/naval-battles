@@ -308,6 +308,11 @@ export class SeaScene extends Phaser.Scene {
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
   private portCard!: PortCard; // UI-6: the port card (a tap on a name or a ring, the (i) button, U)
+  private weatherFailed = false; // HC-5
+  private toastSlot: 'top' | 'bottom' = 'top'; // HC-5
+  private slotHoldUntil = 0;
+  private toastFading: { toast: ShipToast; left: number } | null = null; // HC-5: a closed message melts for 0.3 s
+  private chase: { id: number; sentAt: number; lastAt: number } | null = null; // HC-5: following an enemy ship (client side: a new course every half second)
   private modHeld = false; // HC-4: CTRL or, on a Mac, the Command key is held (a course by click)
   private toastFade = 1; // HC-4: 1 = the message is solid, less = something to shoot at stands under it
   private uiLockUntil = 0; // HC-4
@@ -655,7 +660,7 @@ export class SeaScene extends Phaser.Scene {
           else this.shipPress = { x: p.x, y: p.y, at: this.time.now };
           return;
         }
-        if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown)) return void this.courseClick(p.x, p.y, second, this.touch === null && this.modClick(p));
+        if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown && !this.modClick(p))) return void this.courseClick(p.x, p.y, second, this.touch === null && this.modClick(p));
         if (this.touch) this.touchAimTap(p.x, p.y, second);
         else this.fireAimed(p.x, p.y, second && !single, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null, { single, deliberate: this.keys.SHIFT.isDown });
         return;
@@ -1310,7 +1315,12 @@ export class SeaScene extends Phaser.Scene {
       // LS-2: the night: the veil, the lanterns of the ships you see, the town windows, the lighthouses, the sun / moon icon
       const mb = this.minimap.bounds();
       const centre = this.cameraCentre ?? { x: 0, y: 0 };
-      this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
+      try {
+        this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
+      } catch (e) {
+        if (!this.weatherFailed) this.battleLog.add(this.sim.world.tick / 30, `WEATHER VIEW ERROR: ${String(e).slice(0, 200)}`); // HC-5: a broken picture of the weather must not stop the frame (the camera, the keys)
+        this.weatherFailed = true;
+      }
       this.noteWeather();
       this.legendCard.update(seconds);
       this.legendStory.update(seconds);
@@ -1586,9 +1596,9 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    if (this.boardingUi.takeToastClose()) this.boardToast = null; // LS-8: the X
+    if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() ? this.boardToast.toast : null); // LS-8: a card on the screen hides the little message under it
+    this.boardingUi.update(boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? (this.chart.isOpen() ? null : villageHint(world, myShip, this.touch !== null)) ?? boatHint(world, myShip), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null); // LS-8: a card on the screen hides the little message under it
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
         const ia = world.ships.findIndex((sh) => sh.id === b.attackerId);
@@ -2368,8 +2378,13 @@ export class SeaScene extends Phaser.Scene {
 
   /** HC-4 (your wish 21 Dec): is a live target (a ship, a monster, a gun of a port or village) on the screen inside this rectangle? */
   private targetUnder(r: { x: number; y: number; w: number; h: number }): boolean {
+    return this.targetsIn(r) > 0;
+  }
+
+  /** HC-5: how many live targets stand in (or within 24 px of) a screen rectangle. */
+  private targetsIn(r: { x: number; y: number; w: number; h: number }): number {
     const me = this.ship(this.myId);
-    if (!me) return false;
+    if (!me) return 0;
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
     const world = this.sim.world;
     const pts: { x: number; y: number }[] = world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.knownIds.get(sh.id) ?? false));
@@ -2380,15 +2395,35 @@ export class SeaScene extends Phaser.Scene {
     for (const port of PORTS) if (Math.abs(port.x - me.x) < 1500 && Math.abs(port.y - me.y) < 1500) for (const gun of port.guns ?? []) pts.push(gun);
     for (const v of world.villages ?? []) if (Math.abs(v.x - me.x) < 1500 && Math.abs(v.y - me.y) < 1500 && villageGunCount(v) > 0) pts.push(...villageGunSpots(v));
     const m = 24;
-    return pts.some((q) => {
+    const mine = this.toScreen(me.x, me.y, s); // your own ship counts too: a message must not hide her
+    pts.push({ x: me.x, y: me.y });
+    void mine;
+    return pts.filter((q) => {
       const sc = this.toScreen(q.x, q.y, s);
       return sc.x >= r.x - m && sc.x <= r.x + r.w + m && sc.y >= r.y - m && sc.y <= r.y + r.h + m;
-    });
+    }).length;
   }
 
   /** HC-4: the game message turns transparent while a target stands under it (and solid again after). */
   private stepToastFade(): void {
     const r = this.boardingUi.toastBounds();
+    if (this.toastFading) {
+      this.toastFading.left -= this.game.loop.delta / 1000;
+      if (this.toastFading.left <= 0) this.toastFading = null;
+      else return void this.boardingUi.setToastAlpha(this.toastFading.left / 0.3);
+    }
+    // HC-5 (your question 21 Dec: where is the fight?): the "active" objects are the live targets and your own ship on the screen. A message moves to the other
+    // edge (top / bottom) when something stands in its place and the other place is empty, and stays there at least 1.5 s so it does not jump.
+    if (r && this.time.now >= this.slotHoldUntil) {
+      const here = this.toastSlot;
+      const other = here === 'top' ? 'bottom' : 'top';
+      const o = this.boardingUi.toastRectIn(other);
+      if (this.targetsIn(r) > 0 && o && this.targetsIn(o) === 0) {
+        this.toastSlot = other;
+        this.slotHoldUntil = this.time.now + 1500;
+        this.boardingUi.setToastSlot(other);
+      }
+    }
     const goal = r && this.targetUnder(r) ? 0.3 : 1;
     this.toastFade += Math.sign(goal - this.toastFade) * Math.min(Math.abs(goal - this.toastFade), 0.1);
     this.boardingUi.setToastAlpha(r ? this.toastFade : 1);
@@ -2477,15 +2512,69 @@ export class SeaScene extends Phaser.Scene {
     }
     const { target, intent } = this.clickPlan(x, y);
     // HC-4 (your wish 21 Dec): on a computer a course needs CTRL + click; a plain click only fires at what the guns reach (a double click, SHIFT, the right button as before)
+    const chaseIt = target?.kind === 'foe' && (intent === 'courseToTarget' || (ctrl && intent === 'fire')); // HC-5: a click on an enemy the guns do not reach (or CTRL + click on any enemy) is a CHASE
+    if (chaseIt && target?.kind === 'foe') return void this.startChase(target.id);
     if (!this.touch && !ctrl && intent !== 'fire') return;
     if (intent === 'fire' && (this.touch || !ctrl)) {
       if (this.touch) this.touchAimTap(x, y, false); // the phone: the first tap on a target aims (the cross follows her), the second fires
       else this.fireAimed(x, y, false, 0, target && target.kind === 'foe' ? target.id : null);
       return;
     }
+    if (!this.touch && ctrl && !target) {
+      // HC-5 (your wish 21 Dec): CTRL + click sets a route point, the helmsman goes round land; CTRL + SHIFT + click adds a point (up to four, a fifth wipes the oldest)
+      this.chase = null;
+      const old = routeOf(this.sim.world, this.myId);
+      const points = this.keys.SHIFT.isDown && old && old.points.length > 0 ? withPoint(old.points, at) : [{ x: at.x, y: at.y }];
+      this.pendingCourse = null;
+      this.sim.queueCommand({ type: 'setRoute', shipId: this.myId, points, known: [...this.chartState.known] });
+      this.markers2.clearCourseMark();
+      if (me.speed < 0.3 && me.sailLevel < 0.05) this.say('NO WAY ON: SET SAIL', false, 1800);
+      return;
+    }
     const goal = (intent === 'courseToTarget' || (ctrl && intent === 'fire')) && target ? target : at;
     const headingRad = Math.atan2(goal.y - me.y, goal.x - me.x);
     this.pendingCourse = { at: this.time.now + (this.touch ? DOUBLE_TAP_SECONDS * 1000 : 0), headingRad, x: goal.x, y: goal.y }; // a computer: CTRL + click goes at once (no double click to wait for)
+  }
+
+  /** HC-5 (your wish 21 Dec): CHASE: the helmsman follows an enemy ship, aiming a little ahead of her. Only `setCourse` commands, nothing in the sim. */
+  /** HC-5: close the game message with a melt (the X or ESC). */
+  private closeToast(): void {
+    if (this.boardToast) this.toastFading = { toast: this.boardToast.toast, left: 0.3 };
+    this.boardToast = null;
+  }
+
+  private startChase(id: number): void {
+    const foe = this.ship(id);
+    if (!foe || foe.sunk) return;
+    this.pendingCourse = null;
+    this.chase = { id, sentAt: this.time.now, lastAt: -1e9 };
+    this.say(`CHASE ${foe.id}: A OR D STOPS`, false, 2200);
+    this.stepChase();
+  }
+
+  private stepChase(): void {
+    const c = this.chase;
+    const me = this.ship(this.myId);
+    if (!c || !me) return;
+    const foe = this.ship(c.id);
+    const route = routeOf(this.sim.world, this.myId);
+    if (me.sunk || !foe || foe.sunk || !(this.knownIds.get(foe.id) ?? false)) {
+      this.chase = null;
+      if (!me.sunk) this.say('CHASE ENDED', false, 1500);
+      return;
+    }
+    if (this.time.now - c.sentAt > 600 && route?.course === undefined) return void (this.chase = null); // the rudder, the chart or a route took the helm back
+    if (this.time.now - c.lastAt < 500) return;
+    c.lastAt = this.time.now;
+    const dist = Math.hypot(foe.x - me.x, foe.y - me.y);
+    const lead = Math.min(dist / Math.max(4, me.speed), 10) * 0.7; // seconds ahead
+    const gx = foe.x + Math.cos(foe.headingRad) * foe.speed * lead;
+    const gy = foe.y + Math.sin(foe.headingRad) * foe.speed * lead;
+    const heading = Math.atan2(gy - me.y, gx - me.x);
+    const cur = route?.course;
+    if (cur !== undefined && Math.abs(Math.atan2(Math.sin(heading - cur), Math.cos(heading - cur))) < 0.04) return;
+    this.sim.queueCommand({ type: 'setCourse', shipId: this.myId, headingRad: heading });
+    c.sentAt = this.time.now;
   }
 
   /** HC-1: each frame: a course whose double-click wait is over goes to the helmsman; the course line and the cursor. */
@@ -2499,6 +2588,8 @@ export class SeaScene extends Phaser.Scene {
     }
     // HC-3 (your wish 21 Dec): the chart owns the helm while it is open: a click not yet sent is dropped, and a route from the chart wipes the old course (line and ring)
     if (this.chart.isOpen() && this.pendingCourse) this.pendingCourse = null;
+    if (this.chart.isOpen()) this.chase = null;
+    this.stepChase();
     const route = routeOf(this.sim.world, this.myId);
     const hasCourse = route?.course !== undefined && !me.sunk;
     if (!hasCourse) this.markers2.clearCourseMark();
@@ -3148,7 +3239,9 @@ export class SeaScene extends Phaser.Scene {
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
   private onPauseKey(): void {
-    if (this.portCard.isOpen()) this.portCard.close();
+    if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
+    else if (this.boardToast && this.boardToast.until > this.time.now) this.closeToast(); // HC-5: ... and a game message
+    else if (this.portCard.isOpen()) this.portCard.close();
     else if (this.shipConsole.isShown()) this.toggleConsole();
     else if (this.messages.windowOpen()) this.messages.closeWindow();
     else if (this.chart.isOpen()) this.chart.setOpen(false);

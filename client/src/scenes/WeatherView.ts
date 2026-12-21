@@ -132,7 +132,7 @@ export class WeatherView {
     const w = world.weather;
     const snowCells = (w?.cells ?? []).filter((c) => c.kind === 'snow');
     if (snowCells.length > 0) {
-      this.floeClock += dt;
+      this.floeClock += Math.min(dt, 0.25); // a page that woke after a long pause must not spawn a flood of floes
       for (const ship of world.ships) {
         if (ship.sunk || Math.abs(ship.x - view.x) > view.half || Math.abs(ship.y - view.y) > view.half) continue;
         let depth = 0;
@@ -161,9 +161,9 @@ export class WeatherView {
       if (Math.abs(f.x - view.x) > view.half || Math.abs(f.y - view.y) > view.half) continue;
       const a = Math.min(1, (14 - f.age) / 5);
       g.fillStyle(0xb8d0e0, 0.7 * a);
-      g.fillEllipse(f.x * s, f.y * s, (f.size + 1.5) * 1.5 * s, (f.size + 1.5) * s, 0);
+      g.fillEllipse(f.x * s, f.y * s, (f.size + 1.5) * 1.5 * s, (f.size + 1.5) * s, 12);
       g.fillStyle(0xf2f9fd, 0.95 * a);
-      g.fillEllipse(f.x * s, f.y * s, f.size * 1.5 * s, f.size * s, 0);
+      g.fillEllipse(f.x * s, f.y * s, f.size * 1.5 * s, f.size * s, 10);
     }
     void k;
   }

@@ -41,6 +41,7 @@ This replaces D63 ("bow and stern chasers are not trained") and extends M4d-6 (a
 | HC-1 / HC-2 | Helm by a click (D116): click / tap = course, click on a target = fire or close in, round fire buttons on the phone (dev-log-hc-1) | **delivered 20 Dec** |
 | HC-3 | Chart route vs click course, cursor on the chart, dashed route line in the game window (D117, dev-log-hc-3) | **delivered 21 Dec** |
 | HC-4 | Interface shield, port card hot zones, CTRL course (D118, dev-log-hc-4) | **delivered 22 Dec** |
+| HC-5 | Chase, route by CTRL, ESC melt, message slots, floe frame-error fix (D119, dev-log-hc-5) | **delivered 22 Dec** |
 | GN-3 | Touch polish (tap targets, an on-screen hint for the arcs), iPad / phone remarks | open |
 
 ## 6. Tests (computer, phone 844 x 390, iPad 1024 x 768)
