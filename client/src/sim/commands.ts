@@ -79,6 +79,14 @@ export function applyCommand(world: World, command: Command): void {
       if (points.length > 0) world.routes.push({ shipId: ship.id, points, tack: 0, tackSeconds: 0, known });
       break;
     }
+    case 'setCourse': {
+      // HC-1 (your idea 20 Dec): a click on the sea sets a course; it replaces a route, keeps what the helmsman knew, leaves the sails to you
+      if (!Number.isFinite(command.headingRad)) break;
+      const old = world.routes?.find((r) => r.shipId === ship.id);
+      world.routes = (world.routes ?? []).filter((r) => r.shipId !== ship.id);
+      world.routes.push({ shipId: ship.id, points: [], tack: 0, tackSeconds: 0, handSails: true, course: normalizeAngle(command.headingRad), known: old?.known ?? [] });
+      break;
+    }
     case 'clearRoute':
       if (world.routes) world.routes = world.routes.filter((r) => r.shipId !== ship.id);
       break;

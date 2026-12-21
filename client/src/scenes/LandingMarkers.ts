@@ -24,6 +24,9 @@ export class LandingMarkers {
   /** GN-2: the aim shown while SHIFT is held (PC) or for 5 s after a tap (touch). */
   private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number } } | null = null;
   private readonly ghosts: { x: number; y: number; age: number; life: number }[] = [];
+  /** HC-1: the course set by a click: a dashed line ahead along it, and a ring where you clicked (fades). */
+  private course: { x: number; y: number; headingRad: number } | null = null;
+  private courseMark: { x: number; y: number; age: number } | null = null;
 
   constructor(scene: Phaser.Scene) {
     // Depth 1.2: after the range rings, before the ships, with no text in between
@@ -34,6 +37,16 @@ export class LandingMarkers {
   /** How many ghost crosses are alive now (for the log). */
   ghostCount(): number {
     return this.ghosts.length;
+  }
+
+  /** HC-1: the ship's course by a click (null: none). */
+  setCourse(c: { x: number; y: number; headingRad: number } | null): void {
+    this.course = c;
+  }
+
+  /** HC-1: a ring where the click set the course. */
+  markCourse(x: number, y: number): void {
+    this.courseMark = { x, y, age: 0 };
   }
 
   addRefusal(x: number, y: number, seconds: number): void {
@@ -52,6 +65,27 @@ export class LandingMarkers {
   update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern'], broadsidesShown = true, aimed = false): void {
     const g = this.g;
     g.clear();
+    if (this.course) {
+      // HC-1: dashes ahead of the bow along the course, so you see where the helmsman is taking her
+      const c = this.course;
+      const cos = Math.cos(c.headingRad);
+      const sin = Math.sin(c.headingRad);
+      g.lineStyle(2, 0xbfe8ff, 0.7);
+      for (let d = 40; d < 200; d += 18) g.lineBetween((c.x + cos * d) * s, (c.y + sin * d) * s, (c.x + cos * (d + 9)) * s, (c.y + sin * (d + 9)) * s);
+      const tip = { x: (c.x + cos * 206) * s, y: (c.y + sin * 206) * s };
+      g.fillStyle(0xbfe8ff, 0.8);
+      g.fillTriangle(tip.x + cos * 8, tip.y + sin * 8, tip.x - sin * 5, tip.y + cos * 5, tip.x + sin * 5, tip.y - cos * 5);
+    }
+    if (this.courseMark) {
+      const m = this.courseMark;
+      m.age += dt;
+      if (m.age >= 1.2) this.courseMark = null;
+      else {
+        const k = m.age / 1.2;
+        g.lineStyle(2, 0xbfe8ff, 0.9 * (1 - k));
+        g.strokeCircle(m.x * s, m.y * s, 6 + 14 * k);
+      }
+    }
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const ghost = this.ghosts[i]!;
       ghost.age += dt;

@@ -1187,6 +1187,7 @@ export type Command =
   // D73: the ship's route (up to maxPoints, the next point first), or none.
   | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[]; known?: string[] } // M4g: `known` = the islands on your chart
   | { type: 'clearRoute'; shipId: number }
+  | { type: 'setCourse'; shipId: number; headingRad: number } // HC-1: a click on the sea: the helmsman holds this heading (beats to windward along it); your hand on the helm ends it
   // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
   | { type: 'villageLand'; shipId: number; villageId: number }
   | { type: 'dig'; shipId: number } // LS-4: dig up the chest of the map at hand (or dive on the wreck at hand)
@@ -1214,6 +1215,7 @@ export interface AutoRoute {
   groundings?: number; // times aground on this route
   wasAground?: boolean; // aground at the last think
   nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the ship then sails slower, F13)
+  course?: number; // HC-1: a course by a click (radians): no points, no plan round the land, the sails stay yours
 }
 
 /** M4g (D106): the helmsman's numbers (data/autopilot.json "helm"). */

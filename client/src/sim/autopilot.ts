@@ -43,6 +43,19 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       route.tackSeconds = 0;
       world.events.push({ type: 'routePoint', shipId: ship.id, left: route.points.length });
     }
+    // HC-1: a course by a click: hold the heading, beat to windward along it when it lies in the wind's eye; aground ends it
+    if (route.course !== undefined) {
+      if (ship.aground) {
+        world.events.push({ type: 'helm', shipId: ship.id, what: 'aground' });
+        commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });
+        continue;
+      }
+      route.tackSeconds += thinkSeconds;
+      const heading = steerWithTacks(route.course, params, world.wind, route, bp);
+      commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
+      keep.push(route);
+      continue;
+    }
     const next = route.points[0];
     if (!next) {
       commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true }); // the last point: it holds its course

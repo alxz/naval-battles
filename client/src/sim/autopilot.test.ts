@@ -112,3 +112,42 @@ describe('the helmsman sets the sails (M4b step 5b-2)', () => {
     expect(s.world.ships[0]!.sailLevel).toBeCloseTo(AUTOPILOT.sails, 5);
   });
 });
+
+describe('HC-1: a course by a click', () => {
+  it('setCourse replaces a route, leaves the sails to you and keeps no points', () => {
+    const w = createWorld(1, 1);
+    applyCommand(w, { type: 'setRoute', shipId: 1, points: [{ x: 500, y: 0 }], known: ['Cuba'] });
+    applyCommand(w, { type: 'setCourse', shipId: 1, headingRad: 1 });
+    const r = routeOf(w, 1)!;
+    expect(r.course).toBeCloseTo(1);
+    expect(r.points).toEqual([]);
+    expect(r.handSails).toBe(true);
+    expect(r.known).toEqual(['Cuba']);
+    applyCommand(w, { type: 'setCourse', shipId: 1, headingRad: Number.NaN });
+    expect(routeOf(w, 1)!.course).toBeCloseTo(1); // a broken number is ignored
+  });
+
+  it('the helmsman turns the ship onto the course and holds it; your rudder ends it', () => {
+    const s = sim();
+    const me = s.world.ships[0]!;
+    // a course across the wind (a reach): 90 degrees off where the wind comes from
+    const course = s.world.wind.fromRad + Math.PI / 2;
+    run(s, 4);
+    s.queueCommand({ type: 'setCourse', shipId: 1, headingRad: course });
+    run(s, 60);
+    const off = Math.abs(Math.atan2(Math.sin(me.headingRad - course), Math.cos(me.headingRad - course)));
+    expect(off).toBeLessThan(0.2);
+    expect(me.sailLevel).toBe(1); // the sails were not touched
+    s.queueCommand({ type: 'setRudder', shipId: 1, value: 0.5 });
+    run(s, 1);
+    expect(routeOf(s.world, 1)).toBeUndefined();
+  });
+
+  it('a course in the wind\'s eye is sailed on tacks', () => {
+    const s = sim();
+    run(s, 2);
+    s.queueCommand({ type: 'setCourse', shipId: 1, headingRad: s.world.wind.fromRad });
+    run(s, 20);
+    expect(routeTacking(routeOf(s.world, 1))).toBe(true);
+  });
+});

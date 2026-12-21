@@ -134,6 +134,7 @@ export class TouchControls {
       }
       b.box.setPosition(x, y).setSize(r.w, r.h);
       b.box.input?.hitArea.setTo(0, 0, r.w, r.h);
+      if (b.name.startsWith('fire')) b.box.setRounded(Math.floor(Math.min(r.w, r.h) / 2)); // HC-2: round fire buttons
       b.label.setPosition(x, y);
       // Icons: as big as fits in whole steps (pixel art stays sharp), at least x1.
       if (b.label instanceof Phaser.GameObjects.Image) b.label.setScale(Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE)));
@@ -206,7 +207,7 @@ export class TouchControls {
     for (const b of this.buttons) {
       if (b.name !== 'firePort' && b.name !== 'fireBow' && b.name !== 'fireStern' && b.name !== 'fireStarboard') continue;
       const on = this.shipButtonsOn && this.fireShown && (b.name !== 'fireStern' || this.hasStern);
-      b.box.setVisible(on).setAlpha(0.6);
+      b.box.setVisible(on).setAlpha(0.5); // HC-2: see-through, beside the rudder
       b.label.setVisible(on);
       b.icon?.setVisible(on);
       if (on) b.box.setInteractive();

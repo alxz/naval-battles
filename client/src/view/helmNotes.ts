@@ -3,8 +3,14 @@
 // - your idea of 24 Nov: the bosun's word when the hull falls below half: make for port, or strike sails to mend at sea.
 //   It shows for a few seconds each time the hull drops into a lower tenth (50%, 40%, ...), not all the time.
 
-export function autoNote(hasRoute: boolean, tacking: boolean): string {
+export function autoNote(hasRoute: boolean, tacking: boolean, courseRad?: number): string {
   if (!hasRoute) return '';
+  if (courseRad !== undefined) {
+    // HC-1: a course by a click, as a compass bearing (0 = north)
+    const deg = Math.round((((courseRad * 180) / Math.PI + 90) % 360 + 360) % 360) % 360;
+    const c = `COURSE ${String(deg).padStart(3, '0')}`;
+    return tacking ? `${c}  HEADWIND - TACKING` : c;
+  }
   return tacking ? 'AUTO  HEADWIND - TACKING' : 'AUTO';
 }
 

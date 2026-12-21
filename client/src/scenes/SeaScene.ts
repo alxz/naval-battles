@@ -1,5 +1,5 @@
 import { loadableAmmo } from '../sim/ammo';
-import { villageOfOwner } from '../sim/villageGuns';
+import { villageGunSpots, villageOfOwner } from '../sim/villageGuns';
 import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
 import { PORTS, inSafeWater } from '../sim/port';
@@ -23,7 +23,7 @@ import { onAimSea, onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
 import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, planAimedFire, settleStep } from '../sim/aim';
-import { DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
+import { DOUBLE_TAP_SECONDS, DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
@@ -67,7 +67,7 @@ import { LanClient } from '../net/lanClient';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
 import { chartVillages, hintVillageId, villageHint, villageToast, villageView, spectatorVillages } from '../view/villageUi';
-import { VILLAGE_SITES } from '../sim/villages';
+import { VILLAGE_SITES, villageGunCount } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
 const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
@@ -135,6 +135,8 @@ import { LegendView, loadDutchmanSheets } from './LegendView';
 import { NeonFx } from './NeonFx';
 import { InfoCard } from './InfoCard';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
+import { clickIntent, loadClickMode, saveClickMode } from '../view/clickIntent';
+import type { ClickIntent, ClickMode, ClickTarget } from '../view/clickIntent';
 import type { InfoCardOptions } from './InfoCard';
 import { directionFrame } from '../view/shipFrame';
 import { clockWords, phaseMessage } from '../view/night';
@@ -193,6 +195,8 @@ const ARENA_LOG_KEY = 'naval-arena-log';
 const BATTLE_LOG_KEY = 'naval-battle-log';
 /** The arena: the pointer must move this far (logical px) before the view leaves the ships. */
 const DRAG_START_PX = 8;
+// HC-1: the course cursor: a small ship's wheel (SVG), its hot spot in the middle
+const COURSE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><g fill="none" stroke="#0b2233" stroke-width="4"><circle cx="12" cy="12" r="6"/><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></g><g fill="none" stroke="#e8d49a" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g></svg>')}") 12 12, pointer`;
 const MYSTIC_EVENTS: ReadonlySet<string> = new Set(['dutchmanBorn', 'dutchmanMet', 'dutchmanSunk', 'dutchmanCurse', 'curseEnded', 'ghostBorn', 'ghostDestroyed', 'krakenBorn', 'krakenGrab', 'krakenSlain']); // LS-8
 const AIM_TOUCH_MS = 5000; // GN-2: a tapped aim stays this long
 const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
@@ -326,6 +330,11 @@ export class SeaScene extends Phaser.Scene {
   private aimTouch: { wx: number; wy: number; targetId: number | null; since: number; until: number } | null = null;
   /** GN-3: the guns settling on the current aim (PC: SHIFT held; touch: the tapped aim): 0..1 by `settleStep`, and the aim's last bearing from the bow. */
   private aimK = 0;
+  /** HC-1 (your idea 20 Dec): a click on the sea steers (course) or fires (GN); kept in the browser. */
+  private clickMode: ClickMode = loadClickMode();
+  /** HC-1: a course waits a double-click's time (the second click of a double fires and cancels it). */
+  private pendingCourse: { at: number; headingRad: number; x: number; y: number } | null = null;
+  private cursorNow = '';
   private shipPress: { x: number; y: number; at: number } | null = null; // GN-2d: a finger held on your own ship (the shot menu)
   private aimRel: number | null = null;
   private aimLockPc: number | null = null; // GN-3: PC: the enemy ship under the cursor while SHIFT is held (the aim follows it)
@@ -545,7 +554,7 @@ export class SeaScene extends Phaser.Scene {
       this.touch = new TouchControls(
         this,
         () => this.toggleSpyglass(),
-        (side) => this.firePlayer(side),
+        (side) => this.fireTouchButton(side),
         (anchor) => this.ammoMenu?.open(anchor),
         () => this.onPauseKey(),
         () => this.cycleClock(),
@@ -629,6 +638,7 @@ export class SeaScene extends Phaser.Scene {
           else this.shipPress = { x: p.x, y: p.y, at: this.time.now };
           return;
         }
+        if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown)) return void this.courseClick(p.x, p.y, second);
         if (this.touch) this.touchAimTap(p.x, p.y, second);
         else this.fireAimed(p.x, p.y, second && !single, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null, { single, deliberate: this.keys.SHIFT.isDown });
         return;
@@ -775,6 +785,13 @@ export class SeaScene extends Phaser.Scene {
       () => this.toggleTextSize(),
       () => {
         this.toggleFireMode(); // GN-1: the FIRE button of the pause window
+        if (this.paused) this.showPauseMenu();
+      },
+      () => {
+        // HC-1: CLICK: COURSE (a click steers) / CLICK: FIRE (a click fires, as in GN)
+        this.clickMode = this.clickMode === 'course' ? 'fire' : 'course';
+        saveClickMode(this.clickMode);
+        this.pendingCourse = null;
         if (this.paused) this.showPauseMenu();
       },
     );
@@ -1265,7 +1282,7 @@ export class SeaScene extends Phaser.Scene {
     this.touch?.setAmmoText(ammoLabel(myShip, true));
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.contactUntil = Math.max(this.contactUntil, this.time.now + 4000);
-    this.touch?.setFireShown(this.fireMode === 'broadside' && (this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil)); // GN-1: AIMED hides the L/R/B/S buttons // B7: a tablet has the room: always
+    this.touch?.setFireShown((this.fireMode === 'broadside' || this.clickMode === 'course') && (this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil)); // GN-1: AIMED hides the L/R/B/S buttons // B7: a tablet has the room: always
     this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
     this.auction.update(this.sim.world, s, seconds);
     this.stepSales(seconds);
@@ -1293,6 +1310,7 @@ export class SeaScene extends Phaser.Scene {
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
       this.updateAimView(myShip, myParams, seconds);
+      this.stepCourse(myShip);
       this.neon.update(seconds, s);
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
@@ -1541,7 +1559,7 @@ export class SeaScene extends Phaser.Scene {
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
     const bosun = myShip.sunk ? '' : bosunNote(this.bosun, myShip.hull / full, myShip.repairing, this.sim.world.tick / 30, viewJson.bosunBelowHull, viewJson.bosunSeconds);
     this.helmNotes.update(
-      autoNote(!!route && !myShip.sunk, routeTacking(route)),
+      autoNote(!!route && !myShip.sunk, routeTacking(route), route?.course),
       this.sim.world.tick / 30 < this.goalFlashUntil ? goalText : this.touch !== null ? bosun.replace(', OR ', '\nOR ') : bosun, // the goal's result for 8 s, else the bosun; a phone: two short lines between the buttons
       this.touch !== null ? { x: sideX, y: sideY + 12 } : { x: shipBox.x, y: shipBox.y - 12 },
       this.touch !== null ? { x: this.scale.width / 2, y: this.scale.height - 40 } : undefined, // a phone: bottom middle, clear of the buttons
@@ -2299,6 +2317,116 @@ export class SeaScene extends Phaser.Scene {
     return this.input.hitTestPointer(p).length > 0;
   }
 
+  /** HC-1: what lies under a screen point that a click could mean: an enemy ship, a friend, a shore or village gun, a legend. */
+  private clickTarget(x: number, y: number): ClickTarget {
+    const me = this.ship(this.myId);
+    if (!me) return null;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const world = this.sim.world;
+    const ships = world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.knownIds.get(sh.id) ?? false));
+    const id = shipUnder(x, y, ships.map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) })));
+    const ship = id === null ? undefined : this.ship(id);
+    if (ship) return ship.team === me.team && !ship.abandoned ? { kind: 'ally', id: ship.id, x: ship.x, y: ship.y } : { kind: 'foe', id: ship.id, x: ship.x, y: ship.y };
+    const things: { x: number; y: number }[] = [];
+    const lg = world.legends;
+    if (lg?.dutchman) things.push(lg.dutchman);
+    if (lg?.ghost) things.push(lg.ghost);
+    if (lg?.kraken) for (const t of lg.kraken.tentacles) if (!t.cut) things.push(t);
+    for (const port of PORTS) if (Math.abs(port.x - me.x) < 1500 && Math.abs(port.y - me.y) < 1500) for (const gun of port.guns ?? []) things.push(gun);
+    for (const v of world.villages ?? []) if (Math.abs(v.x - me.x) < 1500 && Math.abs(v.y - me.y) < 1500 && villageGunCount(v) > 0) things.push(...villageGunSpots(v));
+    let best: { x: number; y: number } | null = null;
+    let bestD = 24;
+    for (const t of things) {
+      const sc = this.toScreen(t.x, t.y, s);
+      const d = Math.hypot(sc.x - x, sc.y - y);
+      if (d <= bestD) {
+        best = t;
+        bestD = d;
+      }
+    }
+    return best ? { kind: 'thing', x: best.x, y: best.y } : null;
+  }
+
+  /** HC-1: what a click at (x, y) would do now: the target under it and the intent (also for the cursor). */
+  private clickPlan(x: number, y: number): { target: ClickTarget; intent: ClickIntent } {
+    const me = this.ship(this.myId);
+    const target = this.clickTarget(x, y);
+    if (!me || !target) return { target, intent: 'course' };
+    const foe = target.kind === 'foe' ? this.ship(target.id) : undefined;
+    const reason = target.kind === 'ally' ? null : planAimedFire(me, target.x, target.y, foe).reason;
+    return { target, intent: clickIntent(target, reason) };
+  }
+
+  /**
+   * HC-1 (your idea 20 Dec): a click or tap when the click steers. Open sea: a course that way (after a double-click's wait); an enemy, gun or
+   * legend the guns reach: fire (phone: the first tap aims, the second fires); out of reach, or a friend: a course towards it; a double click
+   * or tap: fire at the point. A port mark opens its card (on release) and does not steer.
+   */
+  private courseClick(x: number, y: number, second: boolean): void {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk || !this.started) return;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const at = this.toWorld(x, y, s);
+    if (second) {
+      this.pendingCourse = null;
+      if (this.touch) {
+        const live = this.aimTouch && this.time.now < this.aimTouch.until ? this.aimTouch : null;
+        if (live) {
+          const sc = this.toScreen(this.aimTouchWorld(live).x, this.aimTouchWorld(live).y, s);
+          if (this.fireAimed(sc.x, sc.y, true, this.aimK, live.targetId, { deliberate: true })) this.aimTouch = null;
+          return;
+        }
+      }
+      const t = this.clickTarget(x, y);
+      this.fireAimed(x, y, true, 0, t && t.kind === 'foe' ? t.id : null, { deliberate: true });
+      return;
+    }
+    if (portNear(PORTS, at.x, at.y, 22 / s) >= 0) return; // the port's mark: its card opens on release
+    if (this.touch) {
+      // a tap on the live aim fires it (as before)
+      const live = this.aimTouch && this.time.now < this.aimTouch.until ? this.aimTouch : null;
+      if (live) {
+        const w = this.aimTouchWorld(live);
+        const sc = this.toScreen(w.x, w.y, s);
+        if (Math.hypot(sc.x - x, sc.y - y) <= AIM_HIT_PX) return void this.touchAimTap(x, y, false);
+      }
+    }
+    const { target, intent } = this.clickPlan(x, y);
+    if (intent === 'fire') {
+      if (this.touch) this.touchAimTap(x, y, false); // the phone: the first tap on a target aims (the cross follows her), the second fires
+      else this.fireAimed(x, y, false, 0, target && target.kind === 'foe' ? target.id : null);
+      return;
+    }
+    const goal = intent === 'courseToTarget' && target ? target : at;
+    const headingRad = Math.atan2(goal.y - me.y, goal.x - me.x);
+    this.pendingCourse = { at: this.time.now + DOUBLE_TAP_SECONDS * 1000, headingRad, x: goal.x, y: goal.y };
+  }
+
+  /** HC-1: each frame: a course whose double-click wait is over goes to the helmsman; the course line and the cursor. */
+  private stepCourse(me: ShipState): void {
+    const pc = this.pendingCourse;
+    if (pc && this.time.now >= pc.at) {
+      this.pendingCourse = null;
+      this.sim.queueCommand({ type: 'setCourse', shipId: this.myId, headingRad: pc.headingRad });
+      this.markers2.markCourse(pc.x, pc.y);
+      if (me.speed < 0.3 && me.sailLevel < 0.05) this.say('NO WAY ON: SET SAIL', false, 1800);
+    }
+    const route = routeOf(this.sim.world, this.myId);
+    this.markers2.setCourse(route?.course !== undefined && !me.sunk ? { x: me.x, y: me.y, headingRad: route.course } : null);
+    if (this.touch || this.arena) return;
+    // the cursor tells what a click will do: a crosshair = fire, the wheel = a course
+    let cursor = 'default';
+    if (this.fireMode === 'aimed' && this.started && !this.paused && !me.sunk) {
+      const p = this.input.activePointer;
+      if (this.keys.SHIFT.isDown || this.clickMode === 'fire') cursor = 'crosshair';
+      else cursor = this.clickPlan(p.x, p.y).intent === 'fire' ? 'crosshair' : COURSE_CURSOR;
+    }
+    if (cursor !== this.cursorNow) {
+      this.cursorNow = cursor;
+      this.input.setDefaultCursor(cursor);
+    }
+  }
+
   /** GN-2d: is this screen point on your own ship (a finger's width)? */
   private onMyShip(x: number, y: number): boolean {
     const me = this.ship(this.myId);
@@ -2473,6 +2601,25 @@ export class SeaScene extends Phaser.Scene {
     this.sim.queueCommand({ type: 'fireAt', ...(opts.single ? { single: true } : {}), shipId: this.myId, x: target ? target.x : at.x, y: target ? target.y : at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}), settle });
     this.markers2.addGhost(target ? target.x : at.x, target ? target.y : at.y, Math.max(...plan.guns.map((gun) => gun.seconds)) + 0.8);
     return true;
+  }
+
+  /**
+   * HC-2: a fire button of the phone. With a live aim that this side serves, the side fires at it (a settled shot when the guns have settled);
+   * otherwise the whole side fires its broadside as before. A button is a deliberate shot (it may fire in port water).
+   */
+  private fireTouchButton(side: Side): void {
+    const me = this.ship(this.myId);
+    const live = this.aimTouch && this.time.now < this.aimTouch.until ? this.aimTouch : null;
+    if (me && live && this.fireMode === 'aimed') {
+      const w = this.aimTouchWorld(live);
+      const target = live.targetId === null ? undefined : this.ship(live.targetId);
+      if (planAimedFire(me, w.x, w.y, target).side === side) {
+        const sc = this.toScreen(w.x, w.y, this.panel.values.pixelsPerMetre * this.shownZoom);
+        if (this.fireAimed(sc.x, sc.y, false, this.aimK, live.targetId, { deliberate: true })) this.aimTouch = null;
+        return;
+      }
+    }
+    this.firePlayer(side);
   }
 
   private firePlayer(side: Side): void {
@@ -3062,7 +3209,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   private showPauseMenu(): void {
-    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '', this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE');
+    this.pauseMenu.show(this.pauseLines(), this.touch !== null, this.screenFit.isPhone ? this.textSizeLabel() : '', this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE', this.arena || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: COURSE' : 'CLICK: FIRE');
   }
 
   private textSizeLabel(): string {

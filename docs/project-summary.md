@@ -170,3 +170,6 @@ Review of the gunnery: one settling rule for player and bots (`settleStep`), SHI
 
 ## GN-2d (20 Dec 2026)
 Message X fixed (click box was off), half range error (`gunElevShare` 0.5), right click = one gun, no plain-click fire in port water, phone shot menu from your ship, build number centred; port card: text size, jobs by tap with YES / NO and doubloons (`view/rewardPicture.ts`), GAZETTE tab (`view/gazette.ts`, `data/gazette.json`). Decision D115.
+
+## HC-1 + HC-2 (20 Dec 2026)
+Helm by a click (D116): `setCourse` command, `route.course` held by the autopilot's helmsman (tacks upwind, sails untouched); click on a target fires or closes in, friends never fired at, double click fires; cursor crosshair / wheel; dashed course line, `COURSE nnn` note; pause CLICK: COURSE / FIRE (`view/clickIntent.ts`); phone: tap sea = course, tap target = aim, round see-through fire buttons fire at the aim.
