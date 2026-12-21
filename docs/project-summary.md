@@ -176,3 +176,7 @@ Helm by a click (D116): `setCourse` command, `route.course` held by the autopilo
 
 ## HC-3 (21 Dec 2026)
 Chart route vs click course (D117): pending click dropped while the chart is open, ring cleared when the route has no `course`, usual cursor with any window open, faint dashed route line in the game window (`view/routePath.ts`, `LandingMarkers.setRoute`). No `sim/` change. Guide updated to HC-3 (all of LS-5 .. HC-3). Details: `docs/dev-log-hc-3.md`.
+
+
+## HC-4 (22 Dec 2026)
+Interface shield (D118): `pressOnUi` (pre-handler `currentlyOver`, window rectangles, 0.3 s lock after a window closes), wheel over cards does not zoom, plain click goes through game messages; port card only on buoy / town / name (`view/portHit.ts`); on a computer a course needs CTRL + click, a plain click on empty sea does nothing; cursor wheel only with CTRL. Parked: message placement, gun panel (separate chat), CHASE, `BOARD REFUSED` lines.

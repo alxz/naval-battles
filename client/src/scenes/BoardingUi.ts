@@ -218,6 +218,16 @@ export class BoardingUi {
     return c;
   }
 
+  /** HC-4: the message's rectangle while one shows, else null. */
+  toastBounds(): { x: number; y: number; w: number; h: number } | null {
+    return this.toastZone.input?.enabled ? this.toastRect : null;
+  }
+
+  /** HC-4: is this game object a part of the message (its body, its X)? */
+  isToast(o: unknown): boolean {
+    return o === this.toastZone || o === this.toastCloseHit;
+  }
+
   takeToastTouch(): boolean {
     const t = this.toastTouch;
     this.toastTouch = false;
@@ -377,7 +387,6 @@ export class BoardingUi {
       }
       const x = Math.round((this.width - box.w) / 2);
       const y = Math.max(4, Math.round(this.height * 0.16));
-      this.toastRect = { x, y, w: box.w, h: box.h };
       drawScroll(g, x, y, box.w, box.h, toast.good ? 0x3c8a3a : 0xa8321f, 5);
       if (this.toastLines > fit) {
         const tr = fit * rowH;
@@ -387,6 +396,7 @@ export class BoardingUi {
         g.fillStyle(0x6a3a1a, 0.95).fillRect(x + box.w - 16, top + Math.round((tr - th) * (this.toastOffset / (this.toastLines - fit))), 4, th);
       }
       this.toastZone.setPosition(x, y).setSize(box.w, box.h).setInteractive();
+      this.toastRect = { x, y, w: box.w, h: box.h };
       this.toastZone.input?.hitArea.setTo(0, 0, box.w, box.h);
       const tx = x + Math.round(box.w / 2);
       if (this.toastTitlePx !== box.titlePx) this.toastTitle.setFontFamily(FONT_MAIN).setFontSize(box.titlePx), (this.toastTitlePx = box.titlePx);

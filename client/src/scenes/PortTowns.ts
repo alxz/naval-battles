@@ -43,6 +43,8 @@ interface Placed {
   flagX: number;
   flagY: number;
   centre: { x: number; y: number };
+  portX: number; // HC-4: the buoy
+  portY: number;
   gulls: Phaser.GameObjects.Image[];
   label: Phaser.GameObjects.Text | null;
   portName: string | null;
@@ -113,8 +115,13 @@ export class PortTowns {
         });
       }
       const cannons = guns.map((gun, i) => ({ image: scene.add.image(0, 0, 'cannon_field_1x', 0).setDepth(0.57 + gun.y * 1e-7), ...gunSpot(town, gun), aim: gunBearing(town, i, gun, port) }));
-      this.placed.push({ cannons, image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, gulls, label, portName: town.village ? null : town.port });
+      this.placed.push({ cannons, image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, portX: port.x, portY: port.y, gulls, label, portName: town.village ? null : town.port });
     }
+  }
+
+  /** HC-4: the ports (not villages) as spots for portHitIndex, in the order of `names`. */
+  spots(): { name: string; x: number; y: number; townX: number; townY: number }[] {
+    return this.placed.filter((p) => p.portName).map((p) => ({ name: p.portName as string, x: p.portX, y: p.portY, townX: p.centre.x, townY: p.centre.y }));
   }
 
   /** 3t: the counters under a port's name (`notes` by port name), or none (null: the name only). */

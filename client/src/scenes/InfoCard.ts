@@ -139,6 +139,11 @@ export class InfoCard {
     return this.left > 0;
   }
 
+  /** HC-4: the card's rectangle while it shows (the sea ignores clicks on it), else null. */
+  bounds(): { x: number; y: number; w: number; h: number } | null {
+    return this.left > 0 ? this.rect : null;
+  }
+
   private over(x: number, y: number): boolean {
     const r = this.rect;
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
