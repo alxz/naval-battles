@@ -308,6 +308,8 @@ export class SeaScene extends Phaser.Scene {
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
   private portCard!: PortCard; // UI-6: the port card (a tap on a name or a ring, the (i) button, U)
+  private modHeld = false; // HC-4: CTRL or, on a Mac, the Command key is held (a course by click)
+  private toastFade = 1; // HC-4: 1 = the message is solid, less = something to shoot at stands under it
   private uiLockUntil = 0; // HC-4
   private uiWasOpen = false;
   private ringDown: { x: number; y: number } | null = null; // UI-6: where a press began (a tap on a port's ring is a press and a release in one place)
@@ -540,6 +542,14 @@ export class SeaScene extends Phaser.Scene {
       throw new Error('Keyboard input is not available');
     }
     this.cursors = keyboard.createCursorKeys();
+    const modSync = (e: KeyboardEvent): void => void (this.modHeld = e.ctrlKey || e.metaKey);
+    window.addEventListener('keydown', modSync);
+    window.addEventListener('keyup', modSync);
+    window.addEventListener('blur', () => void (this.modHeld = false));
+    this.events.once('shutdown', () => {
+      window.removeEventListener('keydown', modSync);
+      window.removeEventListener('keyup', modSync);
+    });
     this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,CTRL,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,P,K,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
@@ -628,7 +638,7 @@ export class SeaScene extends Phaser.Scene {
     // M4d-6 (your idea 4 Dec): a double tap / double click on an enemy ship fires the side that points at it, at the right elevation.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[] = []) => {
       if (this.announce?.press(p.x, p.y)) return; // MP-13: the X of the goal message
-      if (this.pressOnUi(p, over, this.touch === null && !(p.event as MouseEvent | undefined)?.ctrlKey)) return; // HC-4 (your test 21 Dec): a press that began on a window, a card or a button never reaches the sea
+      if (this.pressOnUi(p, over, this.touch === null && !this.modClick(p))) return; // HC-4 (your test 21 Dec): a press that began on a window, a card or a button never reaches the sea
       const single = p.button === 2 && this.fireMode === 'aimed' && !this.touch; // GN-2d: PC right click = one gun
       if ((p.button !== 0 && !single) || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
       const sea = this.fireMode === 'aimed' ? onAimSea(p.x, p.y, this.scale.width, this.scale.height, [], !!this.touch) && !this.minimapHit(p.x, p.y) && !this.uiUnder(p) : onSea(p.x, p.y, this.scale.width, this.scale.height);
@@ -645,7 +655,7 @@ export class SeaScene extends Phaser.Scene {
           else this.shipPress = { x: p.x, y: p.y, at: this.time.now };
           return;
         }
-        if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown)) return void this.courseClick(p.x, p.y, second, this.touch === null && !!(p.event as MouseEvent | undefined)?.ctrlKey);
+        if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown)) return void this.courseClick(p.x, p.y, second, this.touch === null && this.modClick(p));
         if (this.touch) this.touchAimTap(p.x, p.y, second);
         else this.fireAimed(p.x, p.y, second && !single, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null, { single, deliberate: this.keys.SHIFT.isDown });
         return;
@@ -1319,6 +1329,7 @@ export class SeaScene extends Phaser.Scene {
       this.updateAimView(myShip, myParams, seconds);
       this.stepCourse(myShip);
       this.stepUiLock();
+      this.stepToastFade();
       this.neon.update(seconds, s);
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
@@ -2349,6 +2360,40 @@ export class SeaScene extends Phaser.Scene {
     return rects.some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
   }
 
+  /** HC-4 (Mac): CTRL or Command held at the click. */
+  private modClick(p: Phaser.Input.Pointer): boolean {
+    const e = p.event as MouseEvent | undefined;
+    return !!e && (e.ctrlKey || e.metaKey);
+  }
+
+  /** HC-4 (your wish 21 Dec): is a live target (a ship, a monster, a gun of a port or village) on the screen inside this rectangle? */
+  private targetUnder(r: { x: number; y: number; w: number; h: number }): boolean {
+    const me = this.ship(this.myId);
+    if (!me) return false;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const world = this.sim.world;
+    const pts: { x: number; y: number }[] = world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.knownIds.get(sh.id) ?? false));
+    const lg = world.legends;
+    if (lg?.dutchman) pts.push(lg.dutchman);
+    if (lg?.ghost) pts.push(lg.ghost);
+    if (lg?.kraken) for (const q of lg.kraken.tentacles) if (!q.cut) pts.push(q);
+    for (const port of PORTS) if (Math.abs(port.x - me.x) < 1500 && Math.abs(port.y - me.y) < 1500) for (const gun of port.guns ?? []) pts.push(gun);
+    for (const v of world.villages ?? []) if (Math.abs(v.x - me.x) < 1500 && Math.abs(v.y - me.y) < 1500 && villageGunCount(v) > 0) pts.push(...villageGunSpots(v));
+    const m = 24;
+    return pts.some((q) => {
+      const sc = this.toScreen(q.x, q.y, s);
+      return sc.x >= r.x - m && sc.x <= r.x + r.w + m && sc.y >= r.y - m && sc.y <= r.y + r.h + m;
+    });
+  }
+
+  /** HC-4: the game message turns transparent while a target stands under it (and solid again after). */
+  private stepToastFade(): void {
+    const r = this.boardingUi.toastBounds();
+    const goal = r && this.targetUnder(r) ? 0.3 : 1;
+    this.toastFade += Math.sign(goal - this.toastFade) * Math.min(Math.abs(goal - this.toastFade), 0.1);
+    this.boardingUi.setToastAlpha(r ? this.toastFade : 1);
+  }
+
   /** HC-4: every frame: when the last open window closes, the sea ignores clicks for a moment (a tap that closes a card must not steer). */
   private stepUiLock(): void {
     const open = this.chart.isOpen() || this.anyCardOpen() || this.portCard.isOpen() || this.messages.windowOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.pauseMenu.isShown();
@@ -2467,7 +2512,7 @@ export class SeaScene extends Phaser.Scene {
     if (this.fireMode === 'aimed' && this.started && !this.paused && !me.sunk && !windowOpen) { // HC-3: an open chart or window: the usual arrow
       const p = this.input.activePointer;
       if (this.keys.SHIFT.isDown || this.clickMode === 'fire') cursor = 'crosshair';
-      else if (this.keys.CTRL.isDown) cursor = COURSE_CURSOR; // HC-4: the wheel only while CTRL is held
+      else if (this.modHeld) cursor = COURSE_CURSOR; // HC-4: the wheel only while CTRL is held
       else cursor = this.clickPlan(p.x, p.y).intent === 'fire' ? 'crosshair' : 'default';
     }
     if (cursor !== this.cursorNow) {

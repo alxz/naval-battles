@@ -15,6 +15,9 @@ From your test of 21 Dec (logs 1504 and 1529) and our talk: scope chosen by you:
 - `InfoCard.bounds()`, `BoardingUi.toastBounds()/isToast()`; key CTRL added; cursor: wheel only while CTRL is held; pause button `CLICK: CTRL / FIRE`; HOW lines in `data/howto.json`.
 - No change in `sim/` (no arenas needed).
 
+- Mac (HC-4b, 22 Dec): CTRL **or Command** + click is a course (Ctrl + click on a Mac can come as a right click); the cursor wheel shows while either is held (a window-level key tracker, `modHeld`).
+- The game message turns transparent (alpha 0.3, smooth) while a live target (foe or other ship, legend, tentacle, port or village gun) stands under it or within 24 px; solid again after (`SeaScene.targetUnder`, `stepToastFade`, `BoardingUi.setToastAlpha`). Cards of legends are not faded yet.
+
 ## Checks
 `tsc` clean, tests +3 (`view/portHit.test.ts`). Browser PC 1280 x 720: plain click on sea: no course; CTRL + click: course; cursor wheel with CTRL, arrow without; click 100 ms after the chart closed ignored; click in the ring: no card; click on the buoy: card. Phone 844 x 390: tap sets a course, the same locks, buoy tap opens the card; no page errors.
 

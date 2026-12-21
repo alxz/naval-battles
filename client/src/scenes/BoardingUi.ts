@@ -218,6 +218,12 @@ export class BoardingUi {
     return c;
   }
 
+  /** HC-4: the message's transparency (1 = solid). */
+  setToastAlpha(a: number): void {
+    this.g.setAlpha(a);
+    for (const o of [this.toastTitle, this.toastLine, this.toastSwitch, this.toastCloseText]) o.setAlpha(a);
+  }
+
   /** HC-4: the message's rectangle while one shows, else null. */
   toastBounds(): { x: number; y: number; w: number; h: number } | null {
     return this.toastZone.input?.enabled ? this.toastRect : null;
