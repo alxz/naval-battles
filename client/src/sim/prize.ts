@@ -3,6 +3,7 @@ import { touchesLand } from './land';
 import type { Island } from './types';
 import { normalizeAngle } from './angles';
 import { closePrizeWindows, tidyPrizeWindows } from './captains';
+import { christen } from './fleet';
 import type { Captain } from './types';
 /**
  * M4-3 (D94, docs/m4-plan 2.3): what happens to a ship after a capture.
@@ -226,6 +227,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
   ship.team = 1;
   ship.nation = soldFlag(world, owner, !!params?.trader);
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences'] as const) delete ship[key];
+  if (world.fleet) christen(world, ship); // LIFE-1: a new owner, a new name
   if (params) {
     ship.hull = params.hullPoints;
     ship.crew = params.crew;

@@ -82,8 +82,6 @@ const TEST_SEA = import.meta.env.VITE_SEA === 'test';
  */
 export const WORLD: WorldBounds = TEST_SEA ? worldJson : { ...worldJson, ...mapJson.bounds, reefWidth: 20, stormBandM: mapJson.stormBandM, startX: mapJson.start.x, startY: mapJson.start.y };
 
-/** How many bots fight you in a battle when the panel says "random" (M3 step 6c: 3 to 5). */
-export const ENEMIES = { min: worldJson.enemiesMin, max: worldJson.enemiesMax };
 
 /**
  * The reef that closes the sea: four long strips of "land" along the edges.

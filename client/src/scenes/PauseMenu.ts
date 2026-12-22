@@ -1,40 +1,56 @@
 import Phaser from 'phaser';
+import { pauseLayout, pauseThumb } from '../view/pauseLayout';
 import { textStyle } from './text';
 
+/** What the window shows: `head` lines stay, `rows` scroll. Labels: '' hides that button. */
+export interface PauseContent {
+  head: readonly string[];
+  rows: readonly string[];
+  touch: boolean;
+  textLabel?: string; // the text size (a phone)
+  fireLabel?: string; // FIRE: AIMED / SIDE
+  clickLabel?: string; // CLICK: CTRL / FIRE
+}
+
+const COLOURS = [0xffe066, 0xcfe6f7, 0xff9d8a, 0xb8e0b0, 0xe8d5a8, 0xbfe8ff] as const;
+
 /**
- * The pause window (M3 step 7c): ESC on a computer, the "II" button on a touch screen.
- *   PAUSED
- *   the statistics (the scene gives the lines: the battle's ships, or the arena table)
- *   RESUME   SAVE LOG   END GAME
+ * The pause window (M3 step 7c): ESC on a computer, the "II" button on a touch screen. LIFE-1 (your note 22 Dec): the statistics on the
+ * left scroll (the wheel, a finger, the bar), the buttons stand in a column on the right (view/pauseLayout.ts).
  * The scene stops the simulation while it is open and decides what the buttons do.
  */
 export class PauseMenu {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly blocker: Phaser.GameObjects.Zone; // eats taps on the sea behind the window
   private readonly title: Phaser.GameObjects.Text;
+  private readonly head: Phaser.GameObjects.Text;
   private readonly body: Phaser.GameObjects.Text;
   private readonly buttons: { text: Phaser.GameObjects.Text; hit: Phaser.GameObjects.Zone }[] = [];
   private shown = false;
   private panelRect: { x: number; y: number; w: number; h: number } | null = null;
   private width = 640;
   private height = 360;
+  private content: PauseContent = { head: [], rows: [], touch: false };
+  private first = 0; // the first shown row
+  private fit = 1;
+  private rowH = 12;
+  private dragY: number | null = null;
 
-  private extraOn = false; // M4g-4: a phone has a fourth button, the text size
-  private portOn = false; // MP 19: the port counters setting
-  private clickOn = false; // HC-1: CLICK: COURSE / FIRE
-
-  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onPortInfo: () => void = () => undefined, onClickMode: () => void = () => undefined) {
+  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onFireMode: () => void = () => undefined, onClickMode: () => void = () => undefined) {
     // Above the HUD and the banner; the texts after the plate (see the note about Text after Graphics in RangeRings.ts).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(140);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(140);
-    this.title = scene.add.text(0, 0, 'PAUSED', textStyle('big', '#ffe066')).setOrigin(0.5, 0).setScrollFactor(0).setDepth(141);
-    this.body = scene.add.text(0, 0, '', { ...textStyle('main', '#cfe6f7'), lineSpacing: 4 }).setScrollFactor(0).setDepth(141);
+    this.blocker.on('pointerdown', (p: Phaser.Input.Pointer) => (this.dragY = p.y));
+    this.title = scene.add.text(0, 0, 'PAUSED', textStyle('big', '#ffe066')).setScrollFactor(0).setDepth(141);
+    const lines = (colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', { ...textStyle('main', colour), lineSpacing: 3 }).setScrollFactor(0).setDepth(141);
+    this.head = lines('#ffe9a8');
+    this.body = lines('#cfe6f7');
     for (const [label, action] of [
       ['RESUME', onResume],
       ['SAVE LOG', onSave],
       ['END GAME', onEnd],
       ['TEXT: BIG', onTextSize],
-      ['PORTS', onPortInfo],
+      ['FIRE: AIMED', onFireMode],
       ['CLICK: COURSE', onClickMode],
     ] as const) {
       const text = scene.add.text(0, 0, label, textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(142);
@@ -44,6 +60,17 @@ export class PauseMenu {
       });
       this.buttons.push({ text, hit });
     }
+    scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!this.shown || this.dragY === null || !p.isDown) return;
+      const steps = Math.trunc((p.y - this.dragY) / this.rowH);
+      if (steps === 0) return;
+      this.dragY += steps * this.rowH;
+      this.scroll(-steps);
+    });
+    scene.input.on('pointerup', () => (this.dragY = null));
+    scene.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      if (this.shown) this.scroll(Math.sign(dy) * 2);
+    });
     this.hide();
   }
 
@@ -62,27 +89,30 @@ export class PauseMenu {
     if (this.shown) this.draw();
   }
 
+  /** Move the statistics by some rows (down: positive). */
+  scroll(rows: number): void {
+    const next = Math.max(0, Math.min(this.content.rows.length - this.fit, this.first + rows));
+    if (next === this.first) return;
+    this.first = next;
+    this.draw();
+  }
+
   /** Open the window (or refresh its lines while it is open). */
-  show(lines: readonly string[], touch: boolean, textLabel = '', portLabel = '', clickLabel = ''): void {
-    this.clickOn = clickLabel !== '';
-    if (this.clickOn) this.buttons[5]?.text.setText(clickLabel);
+  show(content: PauseContent): void {
+    if (!this.shown) this.first = 0;
+    this.content = content;
     this.shown = true;
-    this.extraOn = touch && textLabel !== '';
-    if (this.extraOn) this.buttons[3]?.text.setText(textLabel);
-    this.portOn = portLabel !== '';
-    if (this.portOn) this.buttons[4]?.text.setText(portLabel);
-    // Capitals: the canvas joins a lower-case "fl" into one letter (fluyt), which breaks the columns.
-    this.body.setText(lines.join('\n').toUpperCase());
-    this.buttons[0]?.text.setText(touch ? 'RESUME' : 'RESUME (ESC)');
+    this.buttons[0]?.text.setText(content.touch ? 'RESUME' : 'RESUME (ESC)');
     this.draw();
   }
 
   hide(): void {
     this.shown = false;
+    this.dragY = null;
     this.panelRect = null;
     this.g.clear().setVisible(false);
     this.blocker.disableInteractive();
-    for (const o of [this.title, this.body]) o.setVisible(false);
+    for (const o of [this.title, this.head, this.body]) o.setVisible(false);
     for (const b of this.buttons) {
       b.text.setVisible(false);
       b.hit.disableInteractive();
@@ -90,52 +120,56 @@ export class PauseMenu {
   }
 
   private draw(): void {
-    const w = this.width;
-    const h = this.height;
-    const bh = 20;
-    const gap = 8;
-    // M4e-5c (text fit): a low screen with many ships: the lines close up (spacing 4 > 0), then the title moves up.
-    const chrome = 40 + 12 + bh + 12;
-    if (this.body.lineSpacing !== 4) this.body.setLineSpacing(4);
-    if (Math.round(this.body.height) + chrome > h - 8) this.body.setLineSpacing(0);
-    const tight = Math.round(this.body.height) + chrome > h - 8;
-    const active = this.buttons.filter((_, i) => i < 3 || (i === 3 && this.extraOn) || (i === 4 && this.portOn) || (i === 5 && this.clickOn));
-    for (const b of this.buttons) if (!active.includes(b)) {
-      b.text.setVisible(false);
-      b.hit.disableInteractive();
-    }
-    const bws = active.map((b) => Math.round(b.text.width) + 16);
-    const rowW = bws.reduce((a, b) => a + b, 0) + gap * (bws.length - 1);
-    const panelW = Math.min(w - 8, Math.max(rowW, Math.round(this.body.width)) + 24);
-    const panelH = Math.min(h - 8, (tight ? 30 : 40) + Math.round(this.body.height) + (tight ? 6 : 12) + bh + (tight ? 6 : 12));
-    const px = Math.round(w / 2 - panelW / 2);
-    const py = Math.round(h / 2 - panelH / 2);
-    this.panelRect = { x: px, y: py, w: panelW, h: panelH };
+    const c = this.content;
+    const labels = [undefined, undefined, undefined, c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? ''];
+    const active = this.buttons.filter((b, i) => {
+      const label = labels[i];
+      if (label) b.text.setText(label);
+      const on = label !== '';
+      if (!on) {
+        b.text.setVisible(false);
+        b.hit.disableInteractive();
+      }
+      return on;
+    });
+    const longest = Math.max(0, ...c.head.map((t) => t.length), ...c.rows.map((t) => t.length));
+    const l = pauseLayout(this.width, this.height, longest * 8, c.head.length, c.rows.length, Math.max(...active.map((b) => Math.round(b.text.width))), active.length, c.touch);
+    this.fit = l.rows;
+    this.rowH = l.rowH;
+    this.first = Math.max(0, Math.min(this.first, c.rows.length - l.rows));
+    this.panelRect = l.panel;
+    const { x, y, w, h } = l.panel;
     const g = this.g.clear().setVisible(true);
     g.fillStyle(0x000000, 0.45);
-    g.fillRect(0, 0, w, h);
+    g.fillRect(0, 0, this.width, this.height);
     g.fillStyle(0x0d2233, 0.92);
-    g.fillRoundedRect(px, py, panelW, panelH, 8);
+    g.fillRoundedRect(x, y, w, h, 8);
     g.lineStyle(1, 0xffe066, 0.8);
-    g.strokeRoundedRect(px + 0.5, py + 0.5, panelW - 1, panelH - 1, 8);
-    this.blocker.setPosition(0, 0).setSize(w, h);
+    g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 8);
+    this.blocker.setPosition(0, 0).setSize(this.width, this.height);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
-    this.blocker.input?.hitArea.setTo(0, 0, w, h);
-    this.title.setPosition(Math.round(w / 2), py + (tight ? 6 : 12)).setVisible(true);
-    this.body.setPosition(px + 12, py + (tight ? 30 : 40)).setVisible(true);
-    // The buttons in a row along the bottom of the window.
-    let x = Math.round(w / 2 - rowW / 2);
-    const y = py + panelH - bh - (tight ? 6 : 12);
+    this.blocker.input?.hitArea.setTo(0, 0, this.width, this.height);
+    this.title.setPosition(l.title.x, l.title.y).setVisible(true);
+    // Capitals: the canvas joins a lower-case "fl" into one letter (fluyt), which breaks the columns. A line too long for a small screen is cut.
+    const room = Math.floor(l.body.w / 8);
+    const text = (lines: readonly string[]): string => lines.map((t) => t.slice(0, room)).join('\n').toUpperCase();
+    this.head.setPosition(l.body.x, l.body.y).setText(text(c.head)).setVisible(true);
+    this.body.setPosition(l.body.x, l.body.y + c.head.length * l.rowH).setText(text(c.rows.slice(this.first, this.first + l.rows))).setVisible(true);
+    if (l.track) {
+      const t = pauseThumb(l.track, this.first, l.rows, c.rows.length);
+      g.fillStyle(0xffffff, 0.15);
+      g.fillRect(l.track.x, l.track.y, l.track.w, l.track.h);
+      g.fillStyle(0xffe066, 0.9);
+      g.fillRect(t.x, t.y, t.w, t.h);
+    }
     active.forEach((b, i) => {
-      const bw = bws[i] ?? 80;
-      const k = this.buttons.indexOf(b);
-      g.fillStyle(k === 0 ? 0xffe066 : k === 1 ? 0xcfe6f7 : k === 2 ? 0xff9d8a : k === 3 ? 0xb8e0b0 : k === 5 ? 0xbfe8ff : 0xe8d5a8, 1);
-      g.fillRoundedRect(x, y, bw, bh, 6);
-      b.text.setPosition(x + bw / 2, y + bh / 2 + 1).setVisible(true);
-      b.hit.setPosition(x + bw / 2, y + bh / 2).setSize(bw, bh);
+      const r = l.buttons[i]!;
+      g.fillStyle(COLOURS[this.buttons.indexOf(b)] ?? 0xffffff, 1);
+      g.fillRoundedRect(r.x, r.y, r.w, r.h, 6);
+      b.text.setPosition(Math.round(r.x + r.w / 2), Math.round(r.y + r.h / 2) + 1).setVisible(true);
+      b.hit.setPosition(r.x + r.w / 2, r.y + r.h / 2).setSize(r.w, r.h);
       if (!b.hit.input?.enabled) b.hit.setInteractive();
-      b.hit.input?.hitArea.setTo(0, 0, bw, bh);
-      x += bw + gap;
+      b.hit.input?.hitArea.setTo(0, 0, r.w, r.h);
     });
   }
 }

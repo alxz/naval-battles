@@ -1,0 +1,74 @@
+# "Solo depth" plan (proposal, 22 Dec 2026)
+
+Status: **a proposal, waiting for the developer's decisions**; no code yet. Reason: the Solo test of 22 Dec (logs `naval-battle-log-2026-12-22-0926.txt` and `-1052.txt`: one battle, 80 game minutes, a sloop of the French navy) and the list of ideas after it. Russian copy: `solo-depth-plan-ru.md`.
+
+## 1. What the logs show
+- Besides the player only **one** ship of nine fired (BRIGANTINE 7, 16 balls); the other eight fired none. One ship was sunk in 80 minutes, by the player.
+- **Cause 1, the bots' target.** In Solo every foreign bot gets one enemy, the player (`SeaScene.steerTarget`), and all foreigners are on one team (`applySide`: team 1). Spain, England and the pirates are no enemies of each other. LAN has the same rule (`lanBattle.duties`), the arena does not.
+- **Cause 2, the port trap.** SLOOP 8, the only pirate of the world, lay in Santo Domingo from 23:00 to the end of the log (57 min, hull 86%). Her fee is paid, she has no gold for repairs in an enemy port, and the bot waits for a full repair (`paysAt` checks the fee only).
+- Meanwhile the Dutchman's hunt called one hunter: that same ship. A hunt job could name only her too.
+- A sunk bot is not replaced in Solo.
+- The goal of the battle (VIP) was lost at 16:00 and no new one came: 64 minutes without a goal.
+- Of 12 finds the player saw one and took none; 7 appeared while he lay in Leogane (3:51-34:12).
+- 2 jobs done in 80 minutes; epics open after five.
+- CARAVEL 2 and FLUYT 9 collided four times in the channel by Gonave; the caravel has 30% hull left.
+- In all 16 villages with a chest it reached the cap of 800 (12,800 gold lies idle).
+- The player's gunnery: 38 balls, 6 hull hits (16%); the brigantine 16 / 3 (19%). One fight of 2 min 21 s: too little to judge balance.
+
+## 2. Prototype check (outside the repository, the same `sim/` rules, the player lies in port)
+60 minutes, seeds 11, 222, 3333:
+
+| | Today | Nations at war | + port trap fixed |
+|---|---|---|---|
+| Shots | 8 / 33 / 36 | 207 / 206 / 176 | 233 / 180 / 122 |
+| Sunk | 0 / 1 / 1 | 3 / 2 / 3 | 3 / 1 / 2 |
+| Captured | 0 / 1 / 1 | 6 / 5 / 0 | 10 / 4 / 1 |
+| Stuck in port over 15 min | none | 1 / 1 / 2 | none |
+
+The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the nations at war. Conclusion: both fixes are needed, and lost ships must be replaced, or the sea empties.
+
+## 3. Steps
+| Step | First version | Later |
+|---|---|---|
+| **LIFE-1 A living sea** (done 22 Dec, D123, `dev-log-life-1.md`) | bot targets by flag and the war of nations (Solo and LAN); a bot without money leaves the port; a new ship for a lost one sails from a port of her nation; at least 2 enemy warships afloat; a new goal after a done or lost one; no finds appear while the captain lies in port | bots plan together, ambushes |
+| **JOB-1 Pins** | port, village, the agent's circle; for a hunt the last known place, not a live mark; an arrow at the screen edge | several jobs at once |
+| **HC-6b PC gun panel** (done 22 Dec, together with LIFE-1) | as proposed on 21 Dec | |
+| **SO-1 Standing orders** | the table of section 4: go on, evade, stop with an alarm; the "call friends" tick; speed without lanterns | SO-2 attack, SO-3 escort a merchant |
+| **TAV-1 Tavern** | a TAVERN tab: 2-3 people to talk to, lines in JSON; a rumour sets a pin, news for gold, the governor gives a task | reputation by nation |
+| **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
+| **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); Dutch purses by trading post | the E2 market |
+| **NET-1 / PACK-1** | section 6 | O1 in Python |
+
+## 4. Standing orders for the helmsman and the bosun (SO)
+A window of five rows, opened from the chart (M). On top three ready sets: CAREFUL / KEEP THE ROUTE / HUNTER. "Tell friends" is a tick beside any order, not an option of its own.
+
+| Meeting | Orders | Default |
+|---|---|---|
+| Merchant | go on / attack (take or sink) / offer escort | go on |
+| Warship of another nation | go on / evade / attack | evade |
+| Pirate or renegade | go on / evade / attack | evade |
+| Legend | go on / evade / stop with an alarm / attack with friends | evade |
+| A village fires | **go round beyond 220 m** / go on / silence the guns / silence them and offer a landing | go round |
+
+Rules: after the meeting the ship returns to the route; an attack breaks off below 60% hull; the player always decides the boarding and landing plan; the player's rudder cancels the order. Today the helmsman takes in 25% of the sails when an enemy is near (F13); when evading he sets them all.
+
+Base in the code: `helmStep`, `fleeHeading`, `callForHelp`, `thinkBot` (in LAN a bot already sails the ship of an absent captain). New: circles to avoid in the helmsman's grid.
+
+**Speed without lanterns:** at night a limit of x0.65, except in lit places (a port, 700 m from a lighthouse). One rule for all, so a fleeing bot puts out its lights only when the pursuer cannot see it.
+
+## 5. Economy: what exists
+- E1-5 is done in ports: chain, grape and hands are sold. Villages sell nothing for gold; your own village refills you for free.
+- There is one Dutch purse for the whole world (4707 gold in the log). The decision of 16 Dec was "each Dutch town its own", but **the map has no Dutch port**. Option A: trading posts in three existing ports, the map stays. Option B: a new port (St Eustatius), the map is rebuilt. Recommended: A.
+
+## 6. Network and portability (checked 22 Dec)
+- Traffic today, 14 bots and 2 captains: 46 KB/s per player at 30 snapshots a second. 10 a second with compression: 8 KB/s. The price is a later picture, so prediction of your own ship comes first (`world-ideas-lan-prediction-*`).
+- **The game host stays on Node**: it runs the same TypeScript `sim/`. Python is for accounts, saves and scores (plan 5.7).
+- Solo without installing exists: one HTML from `npm run build:test` (10.7 MB).
+- LAN without installing: the built host, `dist`, the `ws` package and one Node file ran from an empty folder without npm. Checked on Linux, not yet on Windows. It needs a packing script and `PLAY.bat`; guests join by browser.
+- Friends over the internet: a tunnel (D3 in `world-ideas-distribution-*`).
+
+## 7. To decide
+1. LIFE-1 first, before the pins?
+2. The "attack" order in the second delivery (SO-2)?
+3. The Dutch: trading posts (A) or a new port (B)?
+4. Epics after three jobs instead of five?

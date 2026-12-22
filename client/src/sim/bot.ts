@@ -12,7 +12,7 @@
 
 import { canPayPort, ECONOMY } from './economy';
 import { feeFor } from './relations';
-import { inPlunderWindow } from './captains';
+import { inPlunderWindow, isHuman } from './captains';
 import { friendOnLine, firesThrough } from './fireLine';
 import { inTruce } from './truce';
 import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
@@ -1809,8 +1809,19 @@ function sailToPort(
   return commands;
 }
 
+/**
+ * LIFE-1 (your test 22 Dec: SLOOP 8 lay 57 minutes in Santo Domingo with 86% hull): the fee is not the whole price. A bot with an empty
+ * purse gets only the free patch (`patchShare`) in a port that is not her own, so above it there is nothing to wait for.
+ */
+export function canPayRepair(world: World, ship: ShipState, port: Pick<Port, 'owner'>): boolean {
+  if (!world.economy || isHuman(world, ship.id) || ship.gold === undefined || ship.gold >= 1) return true;
+  if (ship.nation && port.owner === ship.nation) return SHIP_CLASSES[ship.shipClass]?.trader ? ship.hull < (SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 1) * (ECONOMY.patchShare ?? 0) : true;
+  return ship.hull < (SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 1) * (ECONOMY.patchShare ?? 0) - 1e-6;
+}
+
 /** E1-1: would this port repair her: she has the fee (or her free time there runs). */
 function paysAt(world: World, ship: ShipState, port: Port): boolean {
+  if (!canPayRepair(world, ship, port)) return false;
   return canPayPort(world, ship, PORTS.findIndex((x) => x.name === port.name), ECONOMY, feeFor(ship, port, ECONOMY.entryFee));
 }
 

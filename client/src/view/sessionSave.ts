@@ -6,7 +6,7 @@ import { migrateLegacyPlayer } from '../sim/captains';
 import type { World } from '../sim/types';
 
 export const SESSION_KEY = 'naval.session';
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 2; // LIFE-1: a battle kept before the fleet (9 bots, no names) is not resumed
 /** Seconds (real time) between two saves while the battle runs. */
 export const SAVE_EVERY_SECONDS = 4;
 /** A save larger than this many characters is not written (the browser's limit is about 5 million). */

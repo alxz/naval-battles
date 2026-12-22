@@ -139,16 +139,18 @@ describe('HostCore: people join, play and leave', () => {
     expect(core.world.tick).toBeGreaterThan(NET.respawnSeconds * 30 - 61);
   });
 
-  it('sails the bots: enemies hunt a captain, friends hunt an enemy', () => {
+  it('sails the bots: a living fleet (LIFE-1), a bot at every helm, nobody hunts his own side', () => {
     const core = new HostCore(OPTS);
     core.join(1, 'ANNA');
-    run(core, 1);
+    run(core, 10);
     const bots = core.world.bots;
+    expect(core.world.fleet).toBeDefined();
     expect(bots.length).toBe(core.world.ships.length - 1);
     for (const bot of bots) {
       const ship = core.world.ships.find((s) => s.id === bot.shipId)!;
-      const enemy = core.world.ships.find((s) => s.id === bot.enemyId)!;
-      expect(enemy.team).not.toBe(ship.team);
+      const enemy = core.world.ships.find((s) => s.id === bot.enemyId);
+      if (enemy) expect(enemy.team).not.toBe(ship.team);
+      expect(ship.name).toBeTruthy();
     }
   });
 });

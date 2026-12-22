@@ -34,6 +34,7 @@ export interface GoalState {
   goal: Goal;
   sunk: number; // ships you sank in this battle
   gold?: number; // M4g-3: gold you earned in this battle (goal "earn gold")
+  fromS?: number; // LIFE-1: the battle clock when this goal began ("survive" counts from here)
   clockS?: number; // M4g-6: seconds of the battle so far (goal "survive")
   villages?: number; // MP-13: villages you took (goal "take villages")
   rescued?: number; // LS-1: groups of castaways you picked up (goal "rescue")
@@ -226,6 +227,7 @@ export function noteDug(state: GoalState, gold: number): GoalStatus | null {
 
 /** M4g-6: the battle clock (seconds). Returns 'done' once when "survive" is met. */
 export function noteTime(state: GoalState, clockS: number): GoalStatus | null {
+  clockS -= state.fromS ?? 0;
   state.clockS = clockS;
   if (state.status !== 'open' || state.goal.kind !== 'survive' || clockS < state.goal.minutes * 60) return null;
   state.status = 'done';

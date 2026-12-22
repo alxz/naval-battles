@@ -104,7 +104,7 @@ export class Roster {
     const lines: { text: Phaser.GameObjects.Text; label: string; colour: string; indent: number }[] = []; // LS-5c: the old plate is gone; the scroll shows it all
     if (this.expanded) {
       const foes: string[] = [];
-      if (this.foeId !== null) shown.filter((row) => row.id === this.foeId).forEach((row) => {
+      if (this.foeId !== null) rows.filter((row) => row.id === this.foeId).forEach((row) => {
         const m = row.state === 'seen' ? mark(row.id) : null;
         foes.push(`${row.name}${m ? ` ${markTag(m)}` : ''}${row.state === 'unknown' ? ' ?' : row.state === 'sunk' ? ' (SUNK)' : ''}${hat(row.id) && row.state !== 'unknown' ? ' *' : ''}`);
       });

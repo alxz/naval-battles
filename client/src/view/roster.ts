@@ -22,6 +22,12 @@ export function newRosterMemory(): RosterMemory {
   return { met: new Set(), sunk: new Set() };
 }
 
+/** LIFE-1: a new ship sails in the place of a lost one: a stranger again. */
+export function forgetShip(memory: RosterMemory, shipId: number): void {
+  memory.met.delete(shipId);
+  memory.sunk.delete(shipId);
+}
+
 /** `known[i]` belongs to `ships[i]` (knownShips). Call it every frame; the viewer's own ship is not listed. */
 export function updateRosterMemory(memory: RosterMemory, ships: readonly ShipState[], known: readonly Known[], viewerId: number): void {
   ships.forEach((ship, i) => {
@@ -34,10 +40,10 @@ export function updateRosterMemory(memory: RosterMemory, ships: readonly ShipSta
 }
 
 /** How the list names a ship now: "SHIP 5" until the player has met it, then "SLOOP 5". */
-export function rosterName(ship: Pick<ShipState, 'id' | 'shipClass'>, memory: RosterMemory, people?: ReadonlyMap<number, string>): string {
+export function rosterName(ship: Pick<ShipState, 'id' | 'shipClass' | 'name'>, memory: RosterMemory, people?: ReadonlyMap<number, string>): string {
   const person = people?.get(ship.id); // MP 3b: a human captain is known by his name
   if (person) return person;
-  return memory.met.has(ship.id) ? `${ship.shipClass.toUpperCase()} ${ship.id}` : `SHIP ${ship.id}`;
+  return memory.met.has(ship.id) ? `${ship.shipClass.toUpperCase()} ${ship.name?.toUpperCase() ?? ship.id}` : `SHIP ${ship.id}`;
 }
 
 export function rosterRows(ships: readonly ShipState[], known: readonly Known[], memory: RosterMemory, viewerId: number, people?: ReadonlyMap<number, string>): RosterRow[] {

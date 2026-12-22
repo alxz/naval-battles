@@ -1,0 +1,16 @@
+{
+  "botsMin": 24,
+  "botsMax": 28,
+  "traderShare": 0.4,
+  "pirateShare": 0.25,
+  "nearShare": 0.3,
+  "nearMinM": 900,
+  "nearMaxM": 2600,
+  "respawnSeconds": 60,
+  "clearOfCaptainM": 600,
+  "portRingMinM": 500,
+  "portRingMaxM": 2600,
+  "retargetSeconds": 3,
+  "nextGoalSeconds": 20,
+  "merchantOtherShare": 0.5
+}

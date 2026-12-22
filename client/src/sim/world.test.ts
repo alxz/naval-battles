@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headingRadToBearingDeg, twaDeg } from './angles';
-import { TARGET_START_DISTANCE, TEST_MORE_BOTS, createWorld, enemiesFor } from './world';
-import { ENEMIES } from './data';
+import { TARGET_START_DISTANCE, createWorld, enemiesFor } from './world';
+import fleetJson from '../data/fleet.json';
 
 describe('createWorld', () => {
   it('has your ship and a moored target', () => {
@@ -30,10 +30,10 @@ describe('createWorld', () => {
 });
 
 describe('enemiesFor (M3 step 6c)', () => {
-  it('the panel number when set; else 6 to 8 from the seed, every count possible', () => {
-    expect(enemiesFor(123, 2)).toBe(Math.round(2 * TEST_MORE_BOTS));
+  it('the panel number when set; else botsMin to botsMax (data/fleet.json) from the seed, every count possible', () => {
+    expect(enemiesFor(123, 2)).toBe(2);
     const counts = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9].map((seed) => enemiesFor(seed, 0)));
-    const want = [ENEMIES.min, ENEMIES.min + 1, ENEMIES.max].map((n) => Math.round(n * TEST_MORE_BOTS));
+    const want = Array.from({ length: fleetJson.botsMax - fleetJson.botsMin + 1 }, (_, i) => fleetJson.botsMin + i);
     expect([...counts].sort((a, b) => a - b)).toEqual(want);
   });
   it('a world with eight enemies has nine ships (M4-7: Solo has more ships near you)', () => {

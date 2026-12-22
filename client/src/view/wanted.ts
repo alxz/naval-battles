@@ -19,5 +19,5 @@ export function shipLabel(ship: ShipState, name: string, colour: string): { text
 
 /** The name of a ship in a battle against bots (no arena names there): you, or the class and number. */
 export function battleName(ship: ShipState, playerId: number): string {
-  return ship.id === playerId ? 'YOU' : `${ship.shipClass.toUpperCase()} ${ship.id}`;
+  return ship.id === playerId ? 'YOU' : `${ship.shipClass.toUpperCase()} ${ship.name?.toUpperCase() ?? ship.id}`; // LIFE-1: her own name
 }

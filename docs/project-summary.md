@@ -181,6 +181,9 @@ Chart route vs click course (D117): pending click dropped while the chart is ope
 ## HC-4 (22 Dec 2026)
 Interface shield (D118): `pressOnUi` (pre-handler `currentlyOver`, window rectangles, 0.3 s lock after a window closes), wheel over cards does not zoom, plain click goes through game messages; port card only on buoy / town / name (`view/portHit.ts`); on a computer a course needs CTRL + click, a plain click on empty sea does nothing; cursor wheel only with CTRL. Parked: message placement, gun panel (separate chat), CHASE, `BOARD REFUSED` lines.
 
+## LIFE-1 + HC-6b (22 Dec 2026)
+D123. `sim/fleet.ts` (`launchFleet`, `stepFleet`, `isFoe`, `teamOf`, `world.fleet`), `data/fleet.json`, `data/shipNames.json`; Solo and LAN use it, the arena does not. Teams: captains 0, england 1, spain 2, france 3, netherlands 4, pirates 5, renegade bot 1000 + id. Goals renew (`SeaScene.nextGoal`). Bots: `canPayRepair` (`sim/bot.ts`, the arena too). UI: `view/pauseLayout.ts` + `scenes/PauseMenu.ts` (button column, scrolling list), port card 90 / 95%, `jobWords` for the BOARD columns, `view/gunDots.ts` `gunPanelParts` (no Phaser zones on the strip: a zone would swallow clicks to the sea), the ship's name on the computer target card. `SESSION_VERSION` 2: a battle kept before is not resumed. Tests on the real map: `vi.hoisted` sets `VITE_SEA`. Next: `docs/solo-depth-plan-en.md`.
+
 ## QB-2 / QB-3 / QB-4 (22 Dec 2026)
 D122, all in `sim/contracts.ts` (kinds `agent`, `scout`, `hunt`, `epicMap`, `epicBeak`; `progress()`, `delivered()`, `huntName`), `sim/legends.ts` (`startCurse`, `summonKraken`, `inKrakenWater`), UI in `portCard.ts`, `jobLine.ts`, `legendUi.ts`, `SeaScene.ts`. Tests in `contracts.test.ts` (own little map).
 

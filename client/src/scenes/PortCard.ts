@@ -288,6 +288,7 @@ export class PortCard {
         return row;
       }),
     );
+    this.body.classList.toggle('pc-board', this.tab === 'board'); // LIFE-1: the jobs take the width, the pay only what it needs
     this.body.scrollTop = scroll;
     this.markMore();
   }
@@ -411,7 +412,7 @@ export class PortCard {
   }
 
   /**
-   * UI-7 (your test 17 Dec): bigger letters. The card takes up to 3/4 of a computer screen and nearly all of a phone's; the picture
+   * UI-7 (your test 17 Dec): bigger letters. LIFE-1 (your wish 22 Dec): the card takes 90% of a computer screen and 95% of a phone's; the picture
    * grows by whole device pixels; on a phone the picture column is narrow (its caption goes) so the text gets the room, and the
    * text scrolls with a visible bar.
    */
@@ -419,8 +420,9 @@ export class PortCard {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const phone = w < 900 || h < 520;
-    const cardW = phone ? w * 0.97 : Math.min(w * 0.78, 1100);
-    const cardH = phone ? h * 0.94 : Math.min(h * 0.88, 640);
+    const share = phone ? 0.95 : 0.9;
+    const cardW = w * share;
+    const cardH = h * share;
     this.card.style.width = `${Math.round(cardW)}px`;
     this.card.style.height = `${Math.round(cardH)}px`;
     const dpr = window.devicePixelRatio || 1;
@@ -509,6 +511,7 @@ const CSS = `
 .pc-big .pc-row,.pc-big .pc-head{font-size:calc(20px * var(--pcf,1));}
 .pc-card .pc-tab{font-size:calc(16px * var(--pcf,1));}.pc-big .pc-tab{font-size:calc(19px * var(--pcf,1));}.pc-small .pc-tab{font-size:calc(14px * var(--pcf,1));}
 .pc-job{cursor:pointer;}.pc-job:hover{background:rgba(201,162,74,.35);}.pc-job .pc-label{color:#3a2a10;font-weight:bold;}
+.pc-board .pc-row{align-items:center;gap:20px;}.pc-board .pc-label{flex:1 1 auto;min-width:0;}.pc-board .pc-value{flex:0 0 auto;text-align:right;white-space:nowrap;font-weight:bold;}
 .pc-pile{image-rendering:pixelated;vertical-align:middle;margin-right:8px;}
 .pc-ask{position:absolute;inset:0;z-index:4;align-items:center;justify-content:center;background:rgba(20,10,4,.55);}
 .pc-ask-box{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 22px;background:#ead8a6;border:3px solid #2a190c;box-shadow:0 0 0 2px #c9a24a,0 8px 20px rgba(0,0,0,.5);max-width:80%;}

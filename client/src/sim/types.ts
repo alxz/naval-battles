@@ -249,7 +249,7 @@ export type SimEvent =
   // The auto-bot arena (sim/arena.ts):
   | { type: 'targetChosen'; shipId: number; targetId: number; distance: number }
   | { type: 'skills'; shipId: number } // M3 step 7c: a battle's bot got its skills (for the log)
-  | { type: 'respawn'; shipId: number; x: number; y: number }
+  | { type: 'respawn'; shipId: number; x: number; y: number; port?: string } // `port` (LIFE-1): the port the new ship sails from
   | { type: 'convoy'; shipId: number; traderId: number } // Squadrons: this warship escorts that trader
   | { type: 'convoyNote'; what: 'wait' | 'escort' | 'join' | 'merge' | 'depart' | 'end' | 'leader'; shipId: number; otherId?: number; n?: number; m?: number; text?: string } // Squadrons 2: the life of a caravan (log lines)
   | { type: 'escaped'; shipId: number; byShipId: number; how: 'port' | 'away'; points?: number } // M3 step 7a (arena): hurt, and got away alive; 7b: the points it earned
@@ -291,6 +291,9 @@ export interface Polar {
 
 /** The changing state of one ship. */
 export interface ShipState {
+  name?: string; // LIFE-1: the ship's own name (data/shipNames.json); a new life gets a new one
+  homeClass?: string; // LIFE-1: ... and the class
+  homeNation?: string; // LIFE-1: the flag she was launched under: a lost ship is replaced under it
   home?: number; // E1-2: a merchant's home port (index)
   consign?: { from: number; to: number; good: string; guild?: boolean; insured?: boolean }; // E1-2: what she carries, from which port to which
   id: number;
@@ -567,7 +570,16 @@ export interface Economy {
   open?: boolean; // UI-6: set only in the copy a host sends when its admin let the captains see the money of the ports
 }
 
+/** LIFE-1: the living sea of Solo and LAN (sim/fleet.ts): nations at war, lost ships replaced from the ports. Absent in the arena and in small test worlds. */
+export interface FleetState {
+  seed: number;
+  navy: string; // the nation of a Navy captain
+  due: { shipId: number; tick: number; x: number; y: number }[]; // lost ships: when the new one sails, and where the old one was lost
+  lives: number; // new ships so far (for the names)
+}
+
 export interface World {
+  fleet?: FleetState;
   lamps?: { ports: number[]; houses: number[] }; // LS-3b: the harbour lamps and lighthouses now (0 out, 0.5 dim, 1 burning), once a second (sim/daylight.ts stepLamps)
   economy?: Economy; // E1-1: made at the first step (sim/economy.ts)
   convoyStats?: Record<number, ConvoyStat>; // UI 5: per ship: caravans joined, brought home, fought for, reward gold

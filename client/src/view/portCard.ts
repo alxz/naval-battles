@@ -127,6 +127,16 @@ export function financeShown(world: World, allowed: boolean): boolean {
   return allowed && !!e && e.hidden !== true;
 }
 
+const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP', agent: 'An agent abroad', scout: 'A scout', hunt: 'Hunt the outlaw', epicMap: 'EPIC: the pirates map', epicBeak: 'EPIC: the kraken beak' };
+
+/** LIFE-1: a job of the board in words: what, where, and its conditions. */
+export function jobWords(kind: string, to: string, nightOnly = false, stage?: string): string {
+  const what = KIND[kind] ?? kind;
+  const where = kind === 'hunt' ? `: ${to}` : kind === 'epicBeak' && !stage ? '' : ` to ${to}`;
+  const terms = [...(stage ? [stage] : []), ...(kind === 'agent' ? ['at the port centre'] : []), ...(nightOnly ? ['night only'] : [])];
+  return `${what}${where}${terms.length > 0 ? ` (${terms.join(', ')})` : ''}`;
+}
+
 export function portCardView(input: CardInput): CardView {
   const { world, ports, index, town, count, viewer } = input;
   const port = ports[index];
@@ -190,12 +200,11 @@ export function portCardView(input: CardInput): CardView {
     const board: CardRow[] = [];
     const mine = contractOf(world, viewer.id);
     const here = safePortIndex(viewer.x, viewer.y, ports) === index && !isOffenderOf(viewer, index);
-    const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP', agent: 'An agent abroad', scout: 'A scout', hunt: 'Hunt the outlaw', epicMap: 'EPIC: the pirates map', epicBeak: 'EPIC: the kraken beak' };
     const doneJobs = jobsDone(world, viewer.id);
     if (doneJobs > 0) board.push({ label: 'Jobs you have done', value: String(doneJobs), tone: 'good' }); // QB-1
     if (mine) {
       board.push({ label: 'Your job', value: '', head: true });
-      board.push({ label: KIND[mine.kind] ?? mine.kind, value: `${mine.stage ? mine.stage + ': ' : ''}to ${mine.toName ?? ports[mine.toPort]?.name ?? '?'}${mine.kind === 'agent' ? ' (port centre' + (mine.nightOnly ? ', night only' : '') + ')' : ''}` });
+board.push({ label: jobWords(mine.kind, mine.toName ?? ports[mine.toPort]?.name ?? '?', mine.nightOnly, mine.stage), value: '' });
       board.push({ label: 'Pay', value: `${mine.pay} gold` });
       if (mine.deadlineTick !== undefined) {
         const left = Math.max(0, Math.ceil((mine.deadlineTick - world.tick) / 30));
@@ -204,12 +213,13 @@ export function portCardView(input: CardInput): CardView {
       boardActions = [{ id: 'abandon', label: 'ABANDON', enabled: true }];
     } else {
       const offers = offersAt(world, index, ports, jobsDone(world, viewer.id));
-      board.push({ label: 'On the board', value: here ? '' : 'sail into the port to take a job', head: true });
-      if (offers.length === 0) board.push({ label: 'Nothing today', value: 'the port has no work (or no money)' });
+      board.push({ label: here ? 'On the board' : 'On the board (sail into the port to take a job)', value: '', head: true });
+      if (offers.length === 0) board.push({ label: 'Nothing today: the port has no work (or no money)', value: '' });
       boardActions = [];
       for (const o of offers) {
         // GN-2d (your test 20 Dec): a tap on the job itself takes it (the card asks YES / NO); no more TAKE buttons under the list
-        board.push({ label: o.kind === 'hunt' ? `${o.index + 1}. ${KIND[o.kind]}: ${o.toName}` : o.kind === 'epicBeak' ? `${o.index + 1}. ${KIND[o.kind]}` : `${o.index + 1}. ${KIND[o.kind] ?? o.kind} to ${o.toName}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}${o.nightOnly ? ', night only' : ''}${o.kind === 'agent' ? ', at the centre' : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
+        // LIFE-1 (your note 22 Dec): the job in the wide column, the pay (and the time) in the narrow one
+        board.push({ label: `${o.index + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
       }
     }
     tabs.push({ id: 'board', label: 'Board', rows: board });

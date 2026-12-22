@@ -76,8 +76,8 @@ export function mapFrame(height: number): { x: number; y: number } {
 const TARGET_W = 168; // "merchantman  110 m" in the 8 px pixel font
 const TARGET_W_TOUCH = 112; // touch: the same in the narrow 8 px font (Silkscreen)
 const TARGET_H_TOUCH = 22;
-const TARGET_H = 30;
-const GUNS_H = 46;
+const TARGET_H = 39; // LIFE-1: 9 px more, for the line with the ship's name
+const GUNS_H = 30; // HC-6b: a thin strip (it was 46)
 const MINIMAP_W = 108; // computer: 6 x 4 km at 18 px per km
 /** The sea's width : height, so the map box has no empty bands and its frame stands where the layout puts it. */
 const SEA_RATIO = (WORLD.maxX - WORLD.minX) / (WORLD.maxY - WORLD.minY);
@@ -86,7 +86,7 @@ const SEA_RATIO = (WORLD.maxX - WORLD.minX) / (WORLD.maxY - WORLD.minY);
 const MINIMAP_TOUCH_SCALE = 2.4;
 /** Touch: the target card shows only when the enemy is this close (metres); farther away the edge arrows tell the distance. */
 export const TARGET_CARD_RANGE_TOUCH = 400;
-const GUNS_W_COMPUTER = 210; // room for the small +/- gun icons
+const GUNS_W_COMPUTER = 210; // two batteries and the angle and range between them
 export const GEAR_CSS_H = 32; // touch: the tuning gear in the top right corner is about this high
 /** Computer: the row of ammunition icons with their counts above the guns panel (M3 step 4c). */
 export const AMMO_ROW_H = 24;

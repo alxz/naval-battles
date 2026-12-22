@@ -3,7 +3,7 @@ import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
 import { crewOf } from '../sim/condition';
 import { gunReloadLeft } from '../sim/aim';
-import { GUN_DISC_INSET, gunRing } from '../view/gunDots';
+import { GUN_DOT_R, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts } from '../view/gunDots';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
 import Phaser from 'phaser';
 import { compassPoint, headingRadToBearingDeg } from '../sim/angles';
@@ -26,9 +26,9 @@ const SAIL_PIPS = 4; // the sails go 0, 25, 50, 75, 100 %
 const PANEL_ALPHA = 0.55; // dark plates on a computer
 const PANEL_ALPHA_TOUCH = 0.34;
 const TARGET_ALPHA_TOUCH = 0.12; // the target card on touch screens: lighter still // lighter on phones and tablets, where the sea is smaller
+const GUNS_ALPHA = 0.44; // HC-6b: the gun strip is 20% more see-through than the other plates
 const COVERED_ALPHA = 0.25; // a panel with a ship under it becomes this see-through
 const FADE_PER_SECOND = 6; // how fast it fades in and out
-const GAUGE_SPREAD_DEG = 60; // the gauge draws 0-10 degrees of elevation as 0-60 degrees, so it is easy to see
 const READY = 0xffe066;
 const SAILS_COLOUR = 0xf2e8c9; // canvas
 const CREW_COLOUR = 0x8fd3ff;
@@ -49,6 +49,8 @@ export interface TargetInfo {
   speedMs?: number;
   /** M4c-2: the flag the player can see on the target (the same rule as the flag over the ship: 400 m or the spyglass), or null. */
   flag?: FlagKey | null;
+  /** LIFE-1: the ship's own name, readable from where the flag is (computer: the card's second line). */
+  name?: string;
 }
 
 /** Everything the HUD needs in one frame. */
@@ -120,12 +122,14 @@ export class Hud {
   private readonly status: Phaser.GameObjects.Text;
   private readonly targetText: Phaser.GameObjects.Text;
   private readonly targetFlag: Phaser.GameObjects.Image; // M4c-2: the target's flag on its card
+  private readonly targetName: Phaser.GameObjects.Text; // LIFE-1: the ship's name under her class
   private readonly targetSpeed: Phaser.GameObjects.Text; // M4d-2: the target's speed at the right of its card (Y)
   private readonly elevation: Phaser.GameObjects.Text;
   private readonly range: Phaser.GameObjects.Text;
-  private readonly sideText: Record<'port' | 'starboard', Phaser.GameObjects.Text>;
-  private readonly keyHints: Phaser.GameObjects.Text[] = [];
-  private readonly gunIcons: Phaser.GameObjects.Image[] = [];
+  private readonly cannons: Partial<Record<'port' | 'starboard', Phaser.GameObjects.Image>> = {}; // HC-6b: the cannon over each battery
+  private readonly gunKeys: { text: Phaser.GameObjects.Text; dir: 'raise' | 'lower' }[] = []; // HC-6b: + and - beside the angle (only when you lay the guns by hand)
+  private readonly gunHint: Phaser.GameObjects.Text;
+  private readonly scene: Phaser.Scene;
   private readonly soundIcon: Phaser.GameObjects.Image;
   private readonly chartIcon: Phaser.GameObjects.Image;
   private readonly spyglassIcon: Phaser.GameObjects.Image;
@@ -166,6 +170,7 @@ export class Hud {
     onLantern: () => void = () => undefined,
   ) {
     this.touch = touch;
+    this.scene = scene;
     // Order matters (see the note about Text after Graphics in RangeRings.ts): the plates
     // and bars first, then the compass, then all text and icons on top.
     const graphics = (): Phaser.GameObjects.Graphics => scene.add.graphics().setScrollFactor(0).setDepth(100);
@@ -178,10 +183,11 @@ export class Hud {
     this.status = text('main', '#ff8070');
     this.targetText = text('main');
     this.targetFlag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
+    this.targetName = text('small', '#ffe9b0');
     this.targetSpeed = text('small', '#cfe6f7').setOrigin(1, 0);
-    this.elevation = text('main');
-    this.range = text('main', '#cfe6f7');
-    this.sideText = { port: text('main', '#1b1b1b').setOrigin(0.5), starboard: text('main', '#1b1b1b').setOrigin(0.5) };
+    this.elevation = text('main').setOrigin(0.5, 0);
+    this.range = text('main', '#cfe6f7').setOrigin(0.5, 0);
+    this.gunHint = text('small', '#fff2c8').setDepth(127).setVisible(false);
     this.debugText = text('small');
     if (!touch) {
       for (let i = 0; i < 3; i++) {
@@ -193,16 +199,16 @@ export class Hud {
     this.versionText = text('small', '#cfe6f7').setOrigin(0.5, 1).setText(VERSION).setAlpha(0.5);
 
     if (!touch) {
-      // Computer: the gun icons are a reminder of the keys, and they can be clicked too.
-      for (const [key, label, hold] of [
-        ['icon-gun-up', '+', (down: boolean) => (this.raise = down)],
-        ['icon-gun-down', '-', (down: boolean) => (this.lower = down)],
-      ] as const) {
-        const icon = scene.add.image(0, 0, key).setOrigin(0, 0).setScrollFactor(0).setDepth(104).setInteractive();
-        icon.on('pointerdown', () => hold(true));
-        for (const ev of ['pointerup', 'pointerout', 'pointerupoutside']) icon.on(ev, () => hold(false));
-        this.gunIcons.push(icon);
-        this.keyHints.push(text('main', '#cfe6f7').setText(label));
+      // HC-6b: a cannon over each battery (no zone on it: a click there still belongs to the sea behind), + and - to lay the guns by hand.
+      this.cannons.port = scene.add.image(0, 0, 'icon-cannon-left').setOrigin(0, 0).setScrollFactor(0).setDepth(104);
+      this.cannons.starboard = scene.add.image(0, 0, 'icon-cannon-right').setOrigin(0, 0).setScrollFactor(0).setDepth(104);
+      for (const [label, dir] of [['-', 'lower'], ['+', 'raise']] as const) {
+        const key = text('main', '#cfe6f7').setText(label).setOrigin(0.5);
+        key.setInteractive(new Phaser.Geom.Rectangle(-5, -8, 18, 24), Phaser.Geom.Rectangle.Contains);
+        const hold = (down: boolean): void => void (this[dir] = down);
+        key.on('pointerdown', () => hold(true));
+        for (const ev of ['pointerup', 'pointerout', 'pointerupoutside']) key.on(ev, () => hold(false));
+        this.gunKeys.push({ text: key, dir });
       }
     }
     this.soundIcon = scene.add.image(0, 0, 'icon-sound-on').setScrollFactor(0).setDepth(104).setInteractive();
@@ -306,22 +312,15 @@ export class Hud {
     if (this.touch) this.targetText.setStyle(textStyle('small')).setPosition(t.x + 6, t.y + 3);
     else this.targetText.setPosition(t.x + 8, t.y + 6);
     const gn = l.guns;
-    this.sideText.port.setPosition(gn.x + GUN_DISC_INSET, gn.y + gn.h / 2).setVisible(!this.touch);
-    this.sideText.starboard.setPosition(gn.x + gn.w - GUN_DISC_INSET, gn.y + gn.h / 2).setVisible(!this.touch);
-    if (this.touch) {
-      // M4e-5c (your test 6 Dec): no angle and range panel on a touch screen: the gun strip shows the range.
-      this.elevation.setVisible(false);
-      this.range.setVisible(false);
-    } else {
-      this.elevation.setPosition(gn.x + 80, gn.y + 11);
-      this.range.setPosition(gn.x + 80, gn.y + 27);
-    }
-    this.gunIcons.forEach((icon, i) => icon.setPosition(gn.x + 136, gn.y + 5 + i * (ICON_SIZE + 4)));
-    // Computer: the loaded shot just above the guns panel (touch screens have a button for it).
-    this.keyHints.forEach((hint, i) => hint.setPosition(gn.x + 157, gn.y + 9 + i * (ICON_SIZE + 4)));
-    // The version: in the guns panel (computer), bottom middle of the screen (phone).
-    // (Computer: the bottom right corner of the guns panel, clear of the stern chaser's bar in the middle.)
-    this.versionText.setOrigin(0.5, this.touch ? 0 : 1).setPosition(this.touch ? Math.round(width / 2) : Math.round(gn.x + gn.w / 2), this.touch ? 22 : gn.y + gn.h - 1); // a phone: under the chevron (M4d-4: the bottom band belongs to MESSAGES and GOALS)
+    const parts = gunPanelParts(gn);
+    // M4e-5c (your test 6 Dec): no angle and range panel on a touch screen: the gun strip shows the range.
+    this.elevation.setVisible(!this.touch).setPosition(Math.round(gn.x + gn.w / 2), gn.y + 7);
+    this.range.setVisible(!this.touch).setPosition(Math.round(gn.x + gn.w / 2), gn.y + 16);
+    this.cannons.port?.setPosition(Math.round(parts.port.x + parts.port.w / 2) - 8, gn.y - 2);
+    this.cannons.starboard?.setPosition(Math.round(parts.starboard.x + parts.starboard.w / 2) - 8, gn.y - 2);
+    this.gunKeys.forEach((k, i) => k.text.setPosition(i === 0 ? parts.middle.x + 7 : parts.middle.x + parts.middle.w - 7, gn.y + 12));
+    // The version: under the gun strip on a computer (HC-6b: the strip has no room for it), under the chevron on a phone (M4d-4).
+    this.versionText.setOrigin(0.5, 0).setPosition(Math.round(this.touch ? width / 2 : gn.x + gn.w / 2), this.touch ? 22 : gn.y + gn.h - 1);
     const so = l.sound;
     this.soundIcon.setPosition(so.x + so.w / 2, so.y + so.h / 2).setScale(Math.max(1, Math.floor((so.w * 0.8) / ICON_SIZE)));
     this.debugText.setPosition(l.debugX, l.debugY);
@@ -380,14 +379,14 @@ export class Hud {
     for (const t of [this.speed, this.unit]) t.setAlpha(this.fade.ship);
     this.targetText.setAlpha(this.fade.target);
     if (!this.touch) this.versionText.setAlpha(0.5 * this.fade.guns);
-    for (const t of [this.elevation, this.range, this.sideText.port, this.sideText.starboard, ...this.keyHints, ...this.gunIcons]) t.setAlpha(this.fade.guns);
+    for (const t of [this.elevation, this.range, ...this.gunKeys.map((k) => k.text), ...Object.values(this.cannons)]) t.setAlpha(this.fade.guns);
 
     // --- Plates ---
     const panels: PanelName[] = (target ? ['ship', 'guns', 'target'] : ['ship', 'guns']).filter((n) => !(this.touch && n === 'guns')) as PanelName[];
     this.plates = panels.map((n) => l[n]);
     for (const name of panels) {
       const r = l[name];
-      this.gfx[name].fillStyle(0x000000, this.touch && name === 'target' ? TARGET_ALPHA_TOUCH : plate);
+      this.gfx[name].fillStyle(0x000000, this.touch && name === 'target' ? TARGET_ALPHA_TOUCH : name === 'guns' ? GUNS_ALPHA : plate);
       this.gfx[name].fillRoundedRect(r.x, r.y, r.w, r.h, 6);
     }
 
@@ -453,6 +452,7 @@ export class Hud {
     // --- Target ---
     this.targetText.setVisible(target !== null);
     this.targetSpeed.setVisible(false);
+    this.targetName.setVisible(false);
     this.targetFlag.setVisible(false);
     if (target) {
       const t = l.target;
@@ -464,6 +464,7 @@ export class Hud {
       this.targetText.setText(this.touch ? `${tg.shipClass}  ${tg.sunk ? 'SUNK' : `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}`}` : `${tg.shipClass}${tg.sunk ? '  SUNK' : ''}`);
       const tgFlag = tg.flag && !tg.sunk && this.targetFlag.scene.textures.exists(`flag-${tg.flag}`) ? tg.flag : null;
       if (tgFlag) this.targetFlag.setTexture(`flag-${tgFlag}`).setPosition(Math.round(this.targetText.x + this.targetText.width + 6), Math.round(this.targetText.y)).setAlpha(this.fade.target).setVisible(true);
+      if (!this.touch && tg.name) this.targetName.setText(tg.name).setPosition(t.x + 8, t.y + 17).setAlpha(this.fade.target).setVisible(true);
       if (!this.touch && tg.speedMs !== undefined && !tg.sunk) paint(this.targetSpeed.setVisible(true), detailLine).setPosition(t.x + t.w - 8, t.y + 9).setAlpha(this.fade.target);
       const pad = this.touch ? 6 : 8;
       const row = { x: t.x + pad, y: t.y + t.h - (this.touch ? 8 : 11), w: t.w - 2 * pad, h: this.touch ? 3 : 5 };
@@ -480,10 +481,7 @@ export class Hud {
     const gn = l.guns;
     const gg = this.gfx.guns;
     if (!this.touch) {
-      this.side(gg, 'port', gn.x + GUN_DISC_INSET, gn.y + gn.h / 2, ship.reloadPort, d);
-      this.side(gg, 'starboard', gn.x + gn.w - GUN_DISC_INSET, gn.y + gn.h / 2, ship.reloadStarboard, d);
       this.gunDots(gg, ship, gn);
-      this.gauge(gg, gn.x + 46, gn.y + gn.h - 9, 26, ship.elevationDeg);
       // The chasers' reload bars at the top of the panel (no gun, no bar).
       const cls = SHIP_CLASSES[ship.shipClass];
       const total = reloadSecondsOf(ship);
@@ -495,6 +493,7 @@ export class Hud {
         gg.fillRect(bar.fill.x, bar.fill.y, bar.fill.w, bar.fill.h);
       }
     }
+    if (!this.touch) this.gunPanelKeys(d, gn);
     this.elevation.setText(d.autoElevation ? 'AUTO' : `${ship.elevationDeg.toFixed(1)}°`);
     if (!this.touch) this.ammoRow(gg, gn, d.ammoSlots);
     this.range.setText(`${Math.round(d.rangeM)} m`);
@@ -695,83 +694,58 @@ export class Hud {
   }
 
   /**
-   * One broadside: a yellow disc with the key when loaded; while reloading, a dark disc
-   * whose grey pie fills up, with the seconds left.
-   */
-  private side(g: Phaser.GameObjects.Graphics, side: 'port' | 'starboard', x: number, y: number, left: number, d: HudData): void {
-    const r = 12;
-    const text = this.sideText[side];
-    const key = this.touch ? (side === 'port' ? 'L' : 'R') : side === 'port' ? 'Q' : 'E';
-    if (left <= 0) {
-      g.fillStyle(READY, 1);
-      g.fillCircle(x, y, r);
-      paint(text, key, '#1b1b1b');
-      return;
-    }
-    const total = reloadSecondsOf(d.ship);
-    const done = Math.max(0, 1 - left / Math.max(total, left));
-    g.fillStyle(0x000000, 0.6);
-    g.fillCircle(x, y, r);
-    g.fillStyle(0x9aa5ad, 0.8);
-    g.beginPath();
-    g.slice(x, y, r, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2, false);
-    g.fillPath();
-    g.lineStyle(1, 0x9aa5ad, 1);
-    g.strokeCircle(x, y, r);
-    paint(text, String(Math.ceil(left)), '#ffffff');
-  }
-
-  /**
-   * GN-2b (your design 19 Dec, GunFire_DashProposed.png): the key disc keeps its letter, a small circle for every gun sits on a ring round it.
-   * A dot fills as its gun reloads: green = loaded, yellow = reloading (grows), dark grey = no gunner for that gun. No extra outline.
+   * HC-6b (your design 21 Dec): a circle for every gun under the cannon of its side, in two rows when there are many. A circle fills as its
+   * gun reloads: yellow = loaded, white = reloading (it grows), dark grey = no gunner for that gun. The cannon turns yellow when the whole
+   * side is loaded.
    */
   private gunDots(g: Phaser.GameObjects.Graphics, ship: ShipState, gn: Rect): void {
     const cls = SHIP_CLASSES[ship.shipClass];
     if (!cls) return;
     const manned = Math.floor(crewOf(ship) / GUNS.crewPerGun);
     const total = reloadSecondsOf(ship);
+    const parts = gunPanelParts(gn);
     for (const side of ['port', 'starboard'] as const) {
       const n = gunsOn(cls, side);
-      const cx = side === 'port' ? gn.x + GUN_DISC_INSET : gn.x + gn.w - GUN_DISC_INSET;
-      const cy = gn.y + gn.h / 2;
-      gunRing(n).forEach((d, i) => {
-        const x = cx + d.dx;
-        const y = cy + d.dy;
+      let loaded = 0;
+      batteryDots(parts[side], n).forEach((d, i) => {
         const left = gunReloadLeft(ship, side, i);
         const crewless = i >= manned;
+        if (left <= 0 && !crewless) loaded++;
         g.fillStyle(0x000000, 0.7);
-        g.fillCircle(x, y, 3.5);
-        if (crewless) g.fillStyle(0x4a5258, 1);
-        else if (left <= 0) g.fillStyle(READY, 1);
-        else g.fillStyle(0xffe066, 1);
+        g.fillCircle(d.x, d.y, GUN_DOT_R + 0.5);
+        g.fillStyle(crewless ? 0x4a5258 : left <= 0 ? READY : 0xcfd8dc, 1);
         const f = crewless || left <= 0 ? 1 : Math.max(0.2, 1 - left / Math.max(total, left));
-        g.fillCircle(x, y, 3.5 * Math.sqrt(f));
+        g.fillCircle(d.x, d.y, GUN_DOT_R * Math.sqrt(f));
       });
+      this.loaded[side] = loaded;
+      this.cannons[side]?.setTint(loaded === n && n > 0 ? READY : loaded > 0 ? 0xffffff : 0x8a96a0);
     }
   }
 
-  /** Elevation gauge: a wedge (0-10 degrees drawn 6x wider) with ticks at 0, 5, 10 degrees and a needle. */
-  private gauge(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, elevationDeg: number): void {
-    const toAngle = (deg: number): number => -((deg / GUNS.maxElevationDeg) * GAUGE_SPREAD_DEG * Math.PI) / 180;
-    // The whole range 0-10 degrees as a faint wedge, the part up to the current angle brighter.
-    g.fillStyle(0xffffff, 0.12);
-    g.beginPath();
-    g.slice(x, y, r, toAngle(GUNS.maxElevationDeg), 0, false);
-    g.fillPath();
-    g.fillStyle(READY, 0.25);
-    g.beginPath();
-    g.slice(x, y, r, toAngle(elevationDeg), 0, false);
-    g.fillPath();
-    g.lineStyle(1, 0xffffff, 0.5);
-    for (const deg of [0, 5, 10]) {
-      const a = toAngle(deg);
-      g.lineBetween(x + Math.cos(a) * (r - 4), y + Math.sin(a) * (r - 4), x + Math.cos(a) * r, y + Math.sin(a) * r);
+  private readonly loaded = { port: 0, starboard: 0 };
+
+  /** HC-6b: + and - while you lay the guns by hand; the keys of the part under the mouse in a small plate over the strip. */
+  private gunPanelKeys(d: HudData, gn: Rect): void {
+    for (const k of this.gunKeys) {
+      if (k.text.visible === !d.autoElevation) continue;
+      k.text.setVisible(!d.autoElevation);
+      if (d.autoElevation) {
+        k.text.disableInteractive();
+        this[k.dir] = false;
+      } else k.text.setInteractive();
     }
-    const a = toAngle(elevationDeg);
-    g.lineStyle(2, READY, 1);
-    g.lineBetween(x, y, x + Math.cos(a) * (r - 2), y + Math.sin(a) * (r - 2));
-    g.fillStyle(READY, 1);
-    g.fillCircle(x, y, 2);
+    const p = this.scene.input.activePointer;
+    const part = gunPanelPartAt(gn, p.x, p.y);
+    const cls = SHIP_CLASSES[d.ship.shipClass];
+    this.gunHint.setVisible(part !== null && !!cls);
+    if (!part || !cls) return;
+    const side = part === 'middle' ? 'port' : part;
+    const lines = gunPanelHint(part, this.loaded[side], gunsOn(cls, side), d.autoElevation === true, gunsOn(cls, 'bow'), gunsOn(cls, 'stern'));
+    paint(this.gunHint, lines.join('\n'));
+    const x = Math.round(Math.max(4, Math.min(this.lastSize.w - this.gunHint.width - 4, gn.x + gn.w / 2 - this.gunHint.width / 2)));
+    const y = Math.round(gn.y - 32 - this.gunHint.height); // above the row of shot
+    this.gunHint.setPosition(x, y);
+    this.gfx.debug.fillStyle(0x000000, 0.7).fillRoundedRect(x - 5, y - 3, this.gunHint.width + 10, this.gunHint.height + 6, 4);
   }
 }
 

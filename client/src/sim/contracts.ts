@@ -151,7 +151,7 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
 
 /** QB-3: the name of a hunted ship: her class and number, and what she is. */
 export function huntName(s: ShipState): string {
-  return `${(SHIP_CLASSES[s.shipClass]?.name ?? s.shipClass).toString().toUpperCase()} NO. ${s.id}`;
+  return `${(SHIP_CLASSES[s.shipClass]?.name ?? s.shipClass).toString().toUpperCase()} ${s.name?.toUpperCase() ?? `NO. ${s.id}`}`;
 }
 
 export function contractOf(world: World, shipId: number): Contract | undefined {

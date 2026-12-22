@@ -38,12 +38,12 @@ export function goalOf(world: World, name: string): CaptainGoal | undefined {
   return world.goals?.[goalKey(name)];
 }
 
-/** How a ship is called in a line of text: "SLOOP 5". */
+/** How a ship is called in a line of text: "SLOOP MAD HERRING", or "SLOOP 5" without a name. */
 export function shipLabel(world: World, shipId: number): string {
   const ship = world.ships.find((s) => s.id === shipId);
   const cap = world.captains?.find((c) => c.shipId === shipId);
   if (cap) return cap.name;
-  return ship ? `${(SHIP_CLASSES[ship.shipClass]?.name ?? ship.shipClass).toUpperCase()} ${ship.id}` : `SHIP ${shipId}`;
+  return ship ? `${(SHIP_CLASSES[ship.shipClass]?.name ?? ship.shipClass).toUpperCase()} ${ship.name?.toUpperCase() ?? ship.id}` : `SHIP ${shipId}`;
 }
 
 function hashName(name: string): number {

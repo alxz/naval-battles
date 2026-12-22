@@ -173,5 +173,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | LS-8b | Port card from your test of 20 Dec: text size, jobs by a tap with YES / NO and a pile of doubloons, GAZETTE tab (news, rumours) | done 20 Dec, `dev-log-gn-2d.md` |
 | QB-1 | Your test 21 Dec: quest board per game day with a counter and returning jobs, escrow of the job pay, the goal earn gold counts every gain, autopilot stops at the last point, lantern light at night, lightning | Done 21 Dec; QB-2 spies, QB-3 hunt, QB-4 epics follow (own go-ahead) |
 | QB-2..4 | Your wish 21 Dec: agents and scouts (QB-2), hunt a named ship (QB-3), epics after five jobs: the pirates map and the kraken beak (QB-4) | Done 21 Dec (one delivery) |
+| LIFE-1 | Your wish 22 Dec: 24-28 bots, nations at war, escorts in Solo, lost ships replaced, ship names, new goals; port card 90 / 95%, BOARD columns, PAUSED window; HC-6b the thin gun strip | Done 22 Dec, `dev-log-life-1.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

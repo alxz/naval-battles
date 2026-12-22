@@ -25,7 +25,7 @@ import { portsFor } from './bot';
 import { START_BATTLE_SKILL } from './world';
 import { WIND } from './data';
 import { bearingDegToHeadingRad } from './angles';
-import type { ArenaState, Island, Pilot, ShipState, World } from './types';
+import type { ArenaState, BotState, Island, Pilot, ShipState, World } from './types';
 
 export type ArenaParams = typeof arenaJson;
 export const ARENA: ArenaParams = arenaJson;
@@ -140,15 +140,23 @@ function inPort(world: World, islands: readonly Island[], shipClass: string, oth
   if (ports.length === 0) return null;
   const first = Math.floor(nextRandom(world) * ports.length) % ports.length;
   for (let k = 0; k < ports.length; k++) {
-    const port = ports[(first + k) % ports.length]!;
-    for (let r = 0; r <= 300; r += 60) {
-      for (let a = 0; a < (r === 0 ? 1 : 12); a++) {
-        const x = port.x + Math.cos((a / 12) * Math.PI * 2) * r;
-        const y = port.y + Math.sin((a / 12) * Math.PI * 2) * r;
-        if (others.some((o) => !o.sunk && Math.hypot(o.x - x, o.y - y) < 90)) continue;
-        if (!isOpenWater(x, y, params, islands, WORLD, 10, 20)) continue;
-        if (distanceToLand(x, y, islands).distance >= ARENA.traderSpawnLandM) return { x, y }; // MP 19: not right beside a quay ship
-      }
+    const spot = portSpot(ports[(first + k) % ports.length]!, islands, shipClass, others);
+    if (spot) return spot;
+  }
+  return null;
+}
+
+/** A free place for this ship at a port: within 300 m of the anchorage, 90 m from every other ship; null when there is no room. */
+export function portSpot(port: { x: number; y: number }, islands: readonly Island[], shipClass: string, others: readonly ShipState[]): { x: number; y: number } | null {
+  const params = SHIP_CLASSES[shipClass];
+  if (!params) return null;
+  for (let r = 0; r <= 300; r += 60) {
+    for (let a = 0; a < (r === 0 ? 1 : 12); a++) {
+      const x = port.x + Math.cos((a / 12) * Math.PI * 2) * r;
+      const y = port.y + Math.sin((a / 12) * Math.PI * 2) * r;
+      if (others.some((o) => !o.sunk && Math.hypot(o.x - x, o.y - y) < 90)) continue;
+      if (!isOpenWater(x, y, params, islands, WORLD, 10, 20)) continue;
+      if (distanceToLand(x, y, islands).distance >= ARENA.traderSpawnLandM) return { x, y }; // MP 19: not right beside a quay ship
     }
   }
   return null;
@@ -256,8 +264,11 @@ export function noteHits(world: World, dt: number, p: ArenaParams = ARENA): void
   }
 }
 
-/** Every bot looks round and keeps its target, or takes a clearly better one. */
-export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
+/**
+ * Every bot looks round and keeps its target, or takes a clearly better one. LIFE-1: `isFoe` (Solo and LAN) says who is an enemy at
+ * all, by what the bot believes (`known`) and by the real ship; without it (the arena) everybody else is.
+ */
+export function chooseTargets(world: World, p: ArenaParams = ARENA, isFoe?: (ship: ShipState, bot: BotState, known: ShipState, real: ShipState) => boolean): void {
   for (const bot of world.bots) {
     const ship = world.ships.find((s) => s.id === bot.shipId);
     if (!ship || ship.sunk) continue;
@@ -282,12 +293,19 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA): void {
     if (enemyNow && brothers(enemyNow)) bot.enemyId = -1;
     if (bot.enemyId >= 0 && sameFlag(ship, believedShip(world, ship.id, bot.enemyId, ship.shipClass))) bot.enemyId = -1; // Squadrons 2 (your arena log 9 Dec): ships of one flag are not enemies
     if (enemyNow && escortSpares(world, ship, bot, believedShip(world, ship.id, enemyNow.id, ship.shipClass) ?? enemyNow)) bot.enemyId = -1; // LS-4b: by what it believes (a false flag fools it) // VIL-9: an escort lets other merchants be
+    if (isFoe && enemyNow) {
+      const known = believedShip(world, ship.id, enemyNow.id, ship.shipClass);
+      if (known && !isFoe(ship, bot, known, enemyNow)) {
+        bot.enemyId = -1; // LIFE-1: her flag shows now: no enemy of ours
+        if (bot.mode === 'chase' || bot.mode === 'engage') bot.mode = 'idle';
+      }
+    }
     const candidates: ShipState[] = [];
     for (const o of world.ships) {
       if (o.id === ship.id || o.sunk || o.id === ignored) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
-      if (known && !escortSpares(world, ship, bot, known) && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && !sameFlag(ship, known) && !brothers(o) && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
+      if (known && (!isFoe || isFoe(ship, bot, known, o)) && !escortSpares(world, ship, bot, known) && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && !sameFlag(ship, known) && !brothers(o) && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
     }
     const chasers = (o: ShipState): number => world.bots.filter((b) => b !== bot && b.enemyId === o.id).length;
     let best: ShipState | undefined;

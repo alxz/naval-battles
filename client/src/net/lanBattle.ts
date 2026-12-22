@@ -1,6 +1,6 @@
 /**
  * MP-3 (D107): the host's game, without any socket. `HostCore` owns the one world of a LAN battle, lets people join and leave,
- * accepts their commands (only for their own ship), does the host's duties (sails the bots, gives a sunk captain a new sloop) and
+ * accepts their commands (only for their own ship), does the host's duties (gives a sunk captain a new sloop) and
  * makes the snapshots. The socket glue (host/lanHost.ts) only moves its strings; the tests drive it directly.
  *
  * It repeats the Solo set-up of `SeaScene.restart` (flags by side, classes, places of the bots) in a Phaser-free way. Solo itself is
@@ -8,7 +8,7 @@
  */
 import { applyCommand } from '../sim/commands';
 import { ARENA, createArenaWorld } from '../sim/arena';
-import { ISLANDS, NET, SHIP_CLASSES, WORLD } from '../sim/data';
+import { ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
 import { ECONOMY } from '../sim/economy';
 import { makeFog } from '../sim/fog';
 import { startDaylight } from '../sim/daylight';
@@ -20,14 +20,13 @@ import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
 import { stepGoals } from '../sim/captainGoals';
 import { PORTS } from '../sim/port';
 import { Simulation } from '../sim/simulation';
-import { settleTraderPirates } from '../sim/renegade';
-import { applySide, friendEnemyFor, navyNationFor, playerNationFor } from '../sim/sides';
+import { applySide, navyNationFor, playerNationFor } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation } from '../sim/nation';
-import { openWaterSpot } from '../sim/spawn';
 import { STEP_SECONDS } from '../sim/step';
 import type { Command, ShipState, SimEvent, World } from '../sim/types';
-import { battleClasses, createWorld, enemiesFor } from '../sim/world';
+import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';
+import { launchFleet } from '../sim/fleet';
 import { easternmostPort, respawnSpot, seaHeading } from '../view/respawn';
 import { commandProblem } from './protocol';
 import type { HostMessage } from './protocol';
@@ -42,10 +41,6 @@ export interface LanOptions {
   arena?: boolean; // E1-5b: a bots-only arena; the people who come only watch (no ship, no orders)
 }
 
-const BOT_SPAWN_MIN = WORLD.spawnMinM ?? 400;
-const BOT_SPAWN_MAX = WORLD.spawnMaxM ?? 800;
-/** Duties that are not needed every step (the bots' orders) run this often. */
-const DUTY_EVERY_STEPS = 10;
 
 /** The world of a LAN battle, ready for the first captain: Solo's world with flags by side, bots in place, the LAN rules on. */
 export function createLanWorld(opts: LanOptions): { world: World; navyNation: Nation } {
@@ -58,28 +53,8 @@ export function createLanWorld(opts: LanOptions): { world: World; navyNation: Na
   world.captainSide = opts.side; // VIL-1: who holds villages for whom
   world.fog = makeFog(seed);
   world.net = true;
-  const classes = battleClasses(seed, world.ships.length - 1, 'mix');
-  const isTrader = (k: string | undefined): boolean => !!SHIP_CLASSES[k ?? '']?.trader;
-  const nations = world.ships.slice(1).map((s) => s.nation);
-  if (!nations.some((n, i) => n === 'pirates' && !isTrader(classes[i]))) {
-    const p = nations.findIndex((n, i) => n === 'pirates' && isTrader(classes[i]));
-    const w = classes.findIndex((k, i) => !isTrader(k) && nations[i] !== 'pirates');
-    if (p >= 0 && w >= 0) [classes[p], classes[w]] = [classes[w]!, classes[p]!];
-  }
-  const sloop = SHIP_CLASSES['sloop'];
   const me = world.ships[0];
-  if (me && sloop) {
-    const placed: ShipState[] = [{ ...me }];
-    for (const [k, bot] of world.ships.slice(1).entries()) {
-      const shipClass = classes[k] ?? 'sloop';
-      const spot = openWaterSpot(world, ISLANDS, me, BOT_SPAWN_MIN, BOT_SPAWN_MAX, SHIP_CLASSES[shipClass] ?? sloop, placed);
-      if (!spot) continue;
-      placed.push({ ...bot, x: spot.x, y: spot.y });
-      applyCommand(world, { type: 'placeShip', shipId: bot.id, x: spot.x, y: spot.y, headingRad: Math.atan2(me.y - spot.y, me.x - spot.x), shipClass });
-    }
-  }
-  settleTraderPirates(world, seed, undefined, undefined, [1]); // MP 19: pirate traders are rare and hidden (E1-4: the bots are not written down yet, so say who is human)
-  applySide(world.ships, [1], opts.side, navyNation, seed); // the teams by the settled flags
+  if (me && world.ships.length > 1) launchFleet(world, { seed, side: opts.side, navy: navyNation, at: me, weights: ENEMY_CLASS_WEIGHTS }); // LIFE-1: the same living fleet as Solo
   return { world, navyNation };
 }
 
@@ -245,7 +220,7 @@ export class HostCore {
     return { ok: true, shipId, name, reclaimed };
   }
 
-  /** A person leaves: he is no captain any more; his ship goes on as a friendly bot (see `duties`). */
+  /** A person leaves: he is no captain any more; his ship goes on as a friendly bot (sim/fleet.ts gives her a bot). */
   leave(connId: number): void {
     const c = this.connections.get(connId);
     if (!c) return;
@@ -288,7 +263,6 @@ export class HostCore {
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.log(`GOAL: ${e.name}: ${e.text}`);
     }
     this.respawns();
-    if (this.world.tick % DUTY_EVERY_STEPS === 0) this.duties();
     return true;
   }
 
@@ -409,26 +383,6 @@ export class HostCore {
         this.place(ship, ship);
         this.log(`RESPAWN: a new sloop for ${this.nameOf(id)}`);
       }
-    }
-  }
-
-  /** What Solo's scene does every frame for the bots, done here: friends hunt the nearest enemy, enemies hunt the first captain. */
-  private duties(): void {
-    const world = this.world;
-    const humans = new Set(humanIds(world));
-    const hunted = humanIds(world)[0] ?? 1;
-    for (const sh of world.ships) {
-      if (humans.has(sh.id)) continue;
-      const bot = world.bots.find((b) => b.shipId === sh.id);
-      if (sh.team === 0 && !sh.prizeOf && !sh.sunk) {
-        const enemy = bot ? world.ships.find((s) => s.id === bot.enemyId) : undefined;
-        if (!bot || !enemy || enemy.sunk) {
-          const id = friendEnemyFor(world.ships, sh);
-          if (id !== null && id !== bot?.enemyId) applyCommand(world, { type: 'setBot', shipId: sh.id, enemyId: id, skilled: !bot });
-        }
-        continue;
-      }
-      if (!bot) applyCommand(world, { type: 'setBot', shipId: sh.id, enemyId: hunted, skilled: true });
     }
   }
 

@@ -85,7 +85,10 @@ function setSide(world: World, ship: ShipState, team: number): void {
 }
 
 /** Solo: your friends (team 0) keep to their own work (sim/friends.ts); only the other side sails in caravans. */
-const inCaravans = (world: World, s: ShipState): boolean => !!world.arena || s.team !== 0;
+const inCaravans = (world: World, s: ShipState): boolean => !!world.arena || !!world.fleet || s.team !== 0; // LIFE-1: with nations at war your own side has its convoys too
+
+/** LIFE-1: may this warship be hired by that merchant? In the arena any; in Solo and LAN only the neutral Dutch hire a foreign flag. */
+const mayHire = (world: World, w: ShipState, t: ShipState): boolean => !!world.arena || (world.fleet ? t.nation === 'netherlands' : w.team === t.team);
 
 const botOf = (world: World, id: number): BotState | undefined => world.bots.find((b) => b.shipId === id);
 
@@ -94,7 +97,7 @@ export function escorteeOf(world: World, bot: BotState): ShipState | undefined {
   if (bot.escortOf === undefined) return undefined;
   const mine = shipOf(world, bot.shipId);
   const t = shipOf(world, bot.escortOf);
-  if (!mine || mine.sunk || !alive(t) || t.team !== mine.team) return undefined;
+  if (!mine || mine.sunk || !alive(t) || (t.team !== mine.team && !(world.fleet && t.nation === 'netherlands'))) return undefined; // LIFE-1: a hired escort keeps her own side
   return t;
 }
 
@@ -445,7 +448,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
     let bestD = p.matchRangeM;
     for (const w of warships) {
       const wb = botOf(world, w.id);
-      if (!wb || w.nation === t.nation || (!world.arena && w.team !== t.team) || !canEscort(world, w, wb, p)) continue;
+      if (!wb || w.nation === t.nation || !mayHire(world, w, t) || !canEscort(world, w, wb, p)) continue;
       const d = dist(w, t);
       if (d < bestD) {
         bestD = d;

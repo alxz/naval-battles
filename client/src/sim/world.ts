@@ -1,10 +1,11 @@
 import { makeVillages } from './villages';
 import { bearingDegToHeadingRad } from './angles';
-import { ENEMIES, ISLANDS, SHIP_CLASSES, WIND, WORLD } from './data';
+import { ISLANDS, SHIP_CLASSES, WIND, WORLD } from './data';
 import { hideSomePirates } from './renegade';
 import { warshipNationFor, withOnePirate } from './nation';
 import type { Nation } from './nation';
 import { nextRandom } from './random';
+import fleetJson from '../data/fleet.json';
 import worldJson from '../data/world.json';
 import { openWaterSpot } from './spawn';
 import type { World } from './types';
@@ -40,17 +41,9 @@ const START_Y = WORLD.startY ?? 90;
 const SPAWN_MIN_M = WORLD.spawnMinM ?? 400;
 const SPAWN_MAX_M = WORLD.spawnMaxM ?? 800;
 
-/**
- * How many bots for a new battle (M3 step 6c): the number chosen in the panel, or with 0 ("random")
- * a number from ENEMIES.min to ENEMIES.max that follows from the seed.
- */
-/** Squadrons 3: a temporary test multiplier of the bot count in Solo (1 = as before). */
-export const TEST_MORE_BOTS = 1.5;
-
+/** LIFE-1 (your wish 22 Dec: the sea is too big for ten ships): botsMin..botsMax by the seed, or exactly the number asked for. */
 export function enemiesFor(seed: number, chosen: number): number {
-  // Squadrons 3: TEMPORARY, 50% more bots to test caravans in Solo (set TEST_MORE_BOTS back to 1 later).
-  const n = chosen > 0 ? chosen : ENEMIES.min + (Math.abs(Math.floor(seed)) % (ENEMIES.max - ENEMIES.min + 1));
-  return Math.round(n * TEST_MORE_BOTS);
+  return chosen > 0 ? Math.round(chosen) : fleetJson.botsMin + (Math.abs(Math.floor(seed)) % (fleetJson.botsMax - fleetJson.botsMin + 1));
 }
 
 /** M3 step 7d: how often each class turns up in a battle against bots ("mix"), from data/world.json. */

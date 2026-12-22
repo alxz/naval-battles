@@ -6,8 +6,6 @@
   "reefWidth": 60,
   "spawnMinM": 900,
   "spawnMaxM": 2600,
-  "enemiesMin": 6,
-  "enemiesMax": 8,
   "enemyTraderShare": 0.67,
   "enemyMinWarships": 2,
   "enemyClassWeights": {

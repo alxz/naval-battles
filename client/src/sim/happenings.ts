@@ -13,7 +13,7 @@ import { fogBetween, fogVisibility } from './fog';
 import { distanceToLand } from './land';
 import { boatGap } from './lifeboat';
 import { mastScale } from './perception';
-import { PORTS } from './port';
+import { PORTS, inSafeWater, portsCached } from './port';
 import { maybeMap } from './treasure';
 import { nextRandom } from './random';
 import type { Happening, HappeningKind, Island, SeaEventParams, ShipState, World } from './types';
@@ -58,8 +58,12 @@ function goodWater(x: number, y: number, p: SeaEventParams): boolean {
   return PORTS.every((port) => Math.hypot(port.x - x, port.y - y) >= p.minPortM);
 }
 
+/** LIFE-1: two finds never share a place. */
+const APART_M = 300;
+
 /** Nobody sees this place now (a find is never born in front of somebody's eyes). */
 function unseen(world: World, x: number, y: number, seeM: number): boolean {
+  if ((world.happenings ?? []).some((h) => Math.hypot(h.x - x, h.y - y) < APART_M)) return false;
   return world.ships.every((s) => s.sunk || Math.hypot(s.x - x, s.y - y) > seeM * 1.4);
 }
 
@@ -126,7 +130,8 @@ export function placeFor(world: World, kind: HappeningKind, anchor: { x: number;
 function anchorShip(world: World): ShipState | undefined {
   const r = rng(world);
   const humans = humanIds(world).map((id) => world.ships.find((s) => s.id === id)).filter((s): s is ShipState => !!s && !s.sunk);
-  const pool = humans.length > 0 ? humans : world.ships.filter((s) => !s.sunk);
+  // LIFE-1 (your test 22 Dec: 7 of 12 finds came and went while you lay in Leogane): none are born for a captain in port
+  const pool = humanIds(world).length > 0 ? humans.filter((s) => !inSafeWater(s.x, s.y, portsCached(ISLANDS))) : world.ships.filter((s) => !s.sunk);
   return pool.length > 0 ? pool[Math.floor(nextRandom(r) * pool.length)] : undefined;
 }
 
