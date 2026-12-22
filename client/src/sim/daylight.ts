@@ -30,6 +30,7 @@ export interface DaylightParams {
   lanternCountStep: number;
   /** LS-3b: at night a ship with her lanterns out is seen only this share of the (already short) night range, unless a lamp of a port lights her. */
   darkShipFactor: number;
+  darkSpeedFactor: number; // SO-1: a ship without lanterns keeps this share of her speed at full night
   /** LS-3b: harbour lights and lighthouses burn when the light is below lampsBelowLight (evening and night); a dim lamp only when it is below dimLampBelowLight (the night proper). */
   lampsBelowLight: number;
   dimLampBelowLight: number;
@@ -209,6 +210,18 @@ export function lanternFactor(shipClass: string, p: DaylightParams = DAYLIGHT): 
 export function darkShipMultiplier(light: number, p: DaylightParams = DAYLIGHT): number {
   const dark = Math.max(0, Math.min(1, 1 - (light - p.nightLight) / (1 - p.nightLight)));
   return 1 - (1 - p.darkShipFactor) * dark;
+}
+
+/**
+ * SO-1 (your idea 22 Dec): a ship that sails dark feels her way: nobody sees the rocks, the ropes or the other ship. 1 by day or with the
+ * lanterns lit, darkSpeedFactor at full night; in a lit place (a port with its lamps, the sea round a lighthouse) no loss. One rule for all.
+ */
+export function darkSpeedFactor(world: World, ship: Pick<ShipState, 'x' | 'y' | 'lanterns'>, p: DaylightParams = DAYLIGHT): number {
+  if (!world.daylight || ship.lanterns !== false) return 1;
+  const light = lightNow(world, p);
+  if (light >= 1) return 1;
+  const dark = Math.max(0, Math.min(1, 1 - (light - p.nightLight) / (1 - p.nightLight))) * (1 - litLevel(ship.x, ship.y, lampsOf(world, p), p));
+  return 1 - (1 - p.darkSpeedFactor) * dark;
 }
 
 /** LS-3b: how far a port's guns reach (a factor on the law range): bigger by day for a big town, smaller at night, smallest with the lamps out. */

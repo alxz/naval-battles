@@ -12,7 +12,7 @@ import { notePrizeHits, stepPrizes } from './prize';
 import { stepReborn } from './truce';
 import { noteFights } from './convoyReward';
 import { stepLifeboats } from './lifeboat';
-import { stepLamps } from './daylight';
+import { darkSpeedFactor, stepLamps } from './daylight';
 import { stepHappenings } from './happenings';
 import { stepTreasure } from './treasure';
 import { phaseChange } from './daylight';
@@ -189,7 +189,7 @@ export function stepWorld(
     if (!params || ship.sunk) continue; // a wreck does not sail
     const before = { x: ship.x, y: ship.y, headingRad: ship.headingRad };
     const tow = inHarbour(ship.x, ship.y, portsCached(islands)) ? DAMAGE.port.towMps : 0;
-    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow, world.weather ? weatherSpeedFactor(world, ship.x, ship.y) : 1); // LS-3: a squall's gusts
+    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow, (world.weather ? weatherSpeedFactor(world, ship.x, ship.y) : 1) * darkSpeedFactor(world, ship)); // LS-3: a squall's gusts
     pushShip(ship, dt); // M3b: the current of the storm band at the edge of the open area (sim/storm.ts)
     if (touchesLand(ship, params, islands)) {
       ship.x = before.x;

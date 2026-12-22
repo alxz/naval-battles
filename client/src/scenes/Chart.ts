@@ -71,6 +71,7 @@ export class Chart {
   private route: readonly { x: number; y: number }[] = [];
   private readonly routeButton: Phaser.GameObjects.Text;
   private readonly clearButton: Phaser.GameObjects.Text;
+  private readonly ordersButton: Phaser.GameObjects.Text; // SO-1: the helmsman's standing orders
   private readonly closeButton: Phaser.GameObjects.Text;
   private longPress: Phaser.Time.TimerEvent | null = null;
   private readonly pointLabels: Phaser.GameObjects.Text[] = [];
@@ -99,6 +100,7 @@ export class Chart {
     onRouteClear: () => void = () => {},
     onRouteMove: (index: number, sea: { x: number; y: number }) => void = () => {},
     onPort: ((index: number) => void) | null = null,
+    onOrders: () => void = () => {},
   ) {
     this.scene = scene;
     this.onRoutePoint = onRoutePoint;
@@ -184,6 +186,8 @@ export class Chart {
     this.routeButton.on('pointerdown', () => (this.routeMode ? this.setOpen(false) : this.toggleRouteMode()));
     this.clearButton = button('CLEAR');
     this.clearButton.on('pointerdown', () => this.onRouteClear());
+    this.ordersButton = button('ORDERS');
+    this.ordersButton.on('pointerdown', () => onOrders());
     // Touch (your test, 29 Nov): the chart fills the screen; a cross at the top right closes it.
     this.closeButton = button('X');
     this.closeButton.on('pointerdown', () => onClose());
@@ -286,7 +290,7 @@ export class Chart {
     this.g.clear();
     this.pinG.clear();
     for (const t of this.pinTexts) [t.no, t.note].forEach((x) => x.setVisible(false));
-    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
+    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.ordersButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
     for (const f of [...this.portFlags, ...this.shipFlags, ...this.villageFlags, ...this.villageMarks]) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
@@ -760,14 +764,16 @@ export class Chart {
     this.closeButton.setPosition(Math.round(paper.x + paper.w - this.closeButton.width - 4), paper.y + 3);
     if (routeAllowed && !this.touch) {
       if (this.routeButton.text !== (this.routeMode ? 'DONE' : 'ROUTE')) this.routeButton.setText(this.routeMode ? 'DONE' : 'ROUTE');
-      const bx = Math.round(paper.x + paper.w / 2 - 40);
+      const bx = Math.round(paper.x + paper.w / 2 - 70);
       const by = Math.round(paper.y + paper.h - 16);
       this.routeButton.setPosition(bx, by).setVisible(true);
-      this.clearButton.setPosition(bx + this.routeButton.width + 6, by).setVisible(route.length > 0);
+      this.ordersButton.setPosition(bx + this.routeButton.width + 6, by).setVisible(true);
+      this.clearButton.setPosition(bx + this.routeButton.width + this.ordersButton.width + 12, by).setVisible(route.length > 0);
     } else {
       this.routeButton.setVisible(false);
       // Touch: CLEAR stands under the title, while there is a route.
-      this.clearButton.setPosition(paper.x + 6, paper.y + 24).setVisible(this.touch && routeAllowed && route.length > 0);
+      this.ordersButton.setPosition(paper.x + 6, paper.y + 24).setVisible(this.touch && routeAllowed);
+      this.clearButton.setPosition(paper.x + 6, paper.y + 24 + this.ordersButton.height + 6).setVisible(this.touch && routeAllowed && route.length > 0);
     }
   }
 

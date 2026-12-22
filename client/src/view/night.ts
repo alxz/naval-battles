@@ -17,7 +17,7 @@ export function clockWords(clockS: number, dayLengthS = DAYLIGHT.dayLengthS): st
 
 /** The message when night falls or dawn breaks (for your MESSAGES list), or null for the other phases. */
 export function phaseMessage(phase: string, lanternsLit: boolean | null): { title: string; line: string; good: boolean } | null {
-  if (phase === 'night') return { title: 'NIGHT FALLS', line: lanternsLit === null ? 'SHIPS ARE SEEN BY THEIR LANTERNS' : lanternsLit ? 'YOUR LANTERNS ARE LIT: K OR THE LANTERN BUTTON PUTS THEM OUT' : 'YOU SAIL DARK: K OR THE LANTERN BUTTON LIGHTS THEM', good: true };
+  if (phase === 'night') return { title: 'NIGHT FALLS', line: lanternsLit === null ? 'SHIPS ARE SEEN BY THEIR LANTERNS' : lanternsLit ? 'YOUR LANTERNS ARE LIT: K OR THE LANTERN BUTTON PUTS THEM OUT' : 'YOU SAIL DARK AND SLOW: K OR THE LANTERN BUTTON LIGHTS THEM', good: true };
   if (phase === 'morning') return { title: 'DAWN', line: 'THE NIGHT IS OVER', good: true };
   return null;
 }

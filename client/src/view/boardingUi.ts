@@ -240,6 +240,13 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
   if (e.type === 'helm' && e.shipId === meId) {
     if (e.what === 'land') return { title: 'LAND AHEAD!', line: `THE HELMSMAN GOES ROUND ${(e.island ?? 'THE LAND').toUpperCase()}`, good: true };
     if (e.what === 'enemy') return { title: 'ENEMY IN SIGHT', line: 'THE AUTOPILOT KEEPS THE ROUTE, SAILS 25% SLOWER', good: false };
+    // SO-1: the standing orders at work
+    const whom = e.kind === 'pirate' ? 'A PIRATE' : e.kind === 'legend' ? (e.island ?? 'A LEGEND') : 'A FOREIGN WARSHIP';
+    if (e.what === 'evade') return { title: 'BEARING AWAY!', line: `${whom} CLOSE BY: FULL SAILS, A WIDE BERTH`, good: false };
+    if (e.what === 'alarm') return { title: 'ALARM!', line: `${whom} AHEAD: SAILS FURLED. YOUR ORDERS, CAPTAIN?`, good: false };
+    if (e.what === 'resume') return { title: 'ALL CLEAR', line: 'THE HELMSMAN IS BACK ON THE ROUTE', good: true };
+    if (e.what === 'persist') return { title: 'SHE IS STILL THERE', line: 'NO WAY TO SHAKE HER OFF: FULL SAILS FOR THE NEXT POINT', good: false };
+    if (e.what === 'round') return { title: 'DANGER ON THE WAY', line: `THE HELMSMAN GOES ROUND ${(e.island ?? 'IT').toUpperCase()}`, good: true };
     if (e.what === 'aground') return { title: 'AGROUND AGAIN!', line: 'THE HELMSMAN GIVES UP: TAKE THE HELM', good: false };
     return { title: 'NO WAY ROUND!', line: 'THE HELMSMAN FINDS NO WAY: TAKE THE HELM', good: false };
   }

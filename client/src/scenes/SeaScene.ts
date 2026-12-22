@@ -42,6 +42,9 @@ import type { TaskPin } from '../view/jobPins';
 import { classWords, pickTarget, targetAsk, targetRows } from '../view/targetInfo';
 import type { TargetFacts } from '../view/targetInfo';
 import { TargetWindow } from './TargetWindow';
+import { OrdersWindow } from './OrdersWindow';
+import { loadOrders, sameOrders, saveOrders } from '../view/ordersTable';
+import { ordersOf } from '../sim/orders';
 import { TaskPins } from './TaskPins';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
@@ -414,6 +417,9 @@ export class SeaScene extends Phaser.Scene {
   private consoleClock = 0;
   private arenaHud!: ArenaHud;
   private roster!: Roster;
+  private ordersWindow!: OrdersWindow; // SO-1: the helmsman's standing orders, over the chart
+  private orders = loadOrders();
+  private ordersSentAt = -1e9;
   private targetWindow!: TargetWindow; // JOB-1: what is known of the ship on the target card
   private targetWindowId: number | null = null; // whose window is open
   private cardTargetId: number | null = null; // whose card is up
@@ -759,7 +765,13 @@ export class SeaScene extends Phaser.Scene {
       () => this.sim.queueCommand({ type: 'clearRoute', shipId: this.myId }),
       (index, sea) => this.sim.queueCommand({ type: 'setRoute', shipId: this.myId, points: movePoint(routeOf(this.sim.world, this.myId)?.points ?? [], index, sea), known: [...this.chartState.known] }),
       (index) => this.openPortCard(index), // UI-7: the arena's chart: a tap on a town opens its card
+      () => this.ordersWindow.show(this.scale.width, this.scale.height, this.touch !== null, this.orders), // SO-1
     );
+    this.ordersWindow = new OrdersWindow(this, (o) => {
+      this.orders = o;
+      this.ordersSentAt = -1e9;
+      saveOrders(o);
+    });
     this.helmNotes = new HelmNotes(this);
     this.aimNote = this.add.text(0, 0, '', textStyle('main', '#ffd27a')).setScrollFactor(0).setDepth(104).setOrigin(0.5, 0).setAlign('center').setVisible(false); // GN-1
     this.aimNote.setShadow(1, 1, '#000000', 0, false, true);
@@ -1198,7 +1210,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'daylight' || (e.type === 'lanterns' && e.shipId === this.myId)) {
         // LS-2: night falls, dawn breaks; your lanterns lit or dark
         const me = this.ship(this.myId);
-        const nm = e.type === 'daylight' ? phaseMessage(e.phase, me && !this.arena ? lanternsLit(me) : null) : { title: 'LANTERNS', line: e.on ? 'LIT: YOU ARE SEEN FAR OFF AT NIGHT' : 'PUT OUT: YOU SAIL DARK', good: true };
+        const nm = e.type === 'daylight' ? phaseMessage(e.phase, me && !this.arena ? lanternsLit(me) : null) : { title: 'LANTERNS', line: e.on ? 'LIT: YOU ARE SEEN FAR OFF AT NIGHT' : `PUT OUT: YOU SAIL DARK, AT NIGHT ${Math.round((1 - DAYLIGHT.darkSpeedFactor) * 100)}% SLOWER`, good: true };
         if (nm) {
           this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...nm });
           this.boardToast = { toast: nm, until: this.time.now + toastMs(6000) };
@@ -1237,6 +1249,11 @@ export class SeaScene extends Phaser.Scene {
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
       if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
+      if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade')) {
+        // SO-1: the ship's bell: three strokes for the alarm, one for bearing away
+        const mine = this.ship(this.myId);
+        if (mine) for (let i = 0; i < (e.what === 'alarm' ? 3 : 1); i++) this.time.delayedCall(i * 500, () => this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 0));
+      }
       const toast = boardingToast(e, this.myId);
       if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
@@ -1389,6 +1406,7 @@ export class SeaScene extends Phaser.Scene {
       this.updateAimView(myShip, myParams, seconds);
       this.stepCourse(myShip);
       this.stepUiLock();
+      this.stepOrders();
       this.stepToastFade();
       if (this.gunArcs) {
         const arcsOn = this.started && !this.arena && !myShip.sunk && !this.chart.isOpen() && !this.boardScreen.isOpen() && !this.villageScreen.isOpen();
@@ -2425,6 +2443,7 @@ export class SeaScene extends Phaser.Scene {
       this.mysticCard.bounds(),
       this.messages.bounds(),
       this.targetWindow.bounds(),
+      this.ordersWindow.bounds(),
       this.pauseMenu.bounds(),
       this.chart.bounds(),
     ];
@@ -2498,6 +2517,17 @@ export class SeaScene extends Phaser.Scene {
     const goal = r && this.targetUnder(r) ? TOAST_FADE_MIN : 1; // your wish 21 Dec: the text must stay readable (above 50 %)
     this.toastFade += Math.sign(goal - this.toastFade) * Math.min(Math.abs(goal - this.toastFade), 0.1);
     this.boardingUi.setToastAlpha(r ? this.toastFade : 1);
+  }
+
+  /** SO-1: every frame: the window follows the chart; the ship's orders in the world are the ones you chose (a new battle, a LAN host that has not got them yet). */
+  private stepOrders(): void {
+    if (this.ordersWindow.isOpen()) {
+      if (!this.chart.isOpen() || this.arena) this.ordersWindow.close();
+      else this.ordersWindow.show(this.scale.width, this.scale.height, this.touch !== null, this.orders);
+    }
+    if (!this.started || this.arena || !this.ship(this.myId) || this.time.now - this.ordersSentAt < 1000 || sameOrders(ordersOf(this.sim.world, this.myId), this.orders)) return;
+    this.ordersSentAt = this.time.now;
+    this.sim.queueCommand({ type: 'setOrders', shipId: this.myId, orders: this.orders });
   }
 
   /** HC-4: every frame: when the last open window closes, the sea ignores clicks for a moment (a tap that closes a card must not steer). */
@@ -3404,6 +3434,7 @@ export class SeaScene extends Phaser.Scene {
     else if (this.messages.windowOpen()) this.messages.closeWindow();
     else if (this.roster.isExpanded()) this.roster.collapse();
     else if (this.targetWindow.isOpen()) this.closeTargetWindow();
+    else if (this.ordersWindow.isOpen()) this.ordersWindow.close();
     else if (this.chart.isOpen()) this.chart.setOpen(false);
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
     else if (this.paused) this.setPaused(false);

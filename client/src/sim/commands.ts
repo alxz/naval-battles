@@ -16,6 +16,7 @@ import { orderBroadside } from './guns';
 import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
 import { clamp } from './math';
+import { cleanOrders } from './orders';
 import { nearestOpenWater } from './spawn';
 import { STEP_SECONDS } from './step';
 import type { Command, World } from './types';
@@ -79,6 +80,9 @@ export function applyCommand(world: World, command: Command): void {
       if (points.length > 0) world.routes.push({ shipId: ship.id, points, tack: 0, tackSeconds: 0, known });
       break;
     }
+    case 'setOrders':
+      world.orders = [...(world.orders ?? []).filter((o) => o.shipId !== ship.id), { shipId: ship.id, ...cleanOrders(command.orders) }]; // SO-1
+      break;
     case 'setCourse': {
       // HC-1 (your idea 20 Dec): a click on the sea sets a course; it replaces a route, keeps what the helmsman knew, leaves the sails to you
       if (!Number.isFinite(command.headingRad)) break;

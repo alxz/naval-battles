@@ -23,6 +23,7 @@
   "lanternCountBase": 0.6,
   "lanternCountStep": 0.2,
   "darkShipFactor": 0.7,
+  "darkSpeedFactor": 0.65,
   "lampsBelowLight": 0.75,
   "dimLampBelowLight": 0.3,
   "dimLampLevel": 0.5,

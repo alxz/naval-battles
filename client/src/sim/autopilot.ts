@@ -5,8 +5,9 @@
 // back when he finds no way or runs aground (F13: an enemy warship in sight only slows him).
 import { BOTS, AUTOPILOT, ISLANDS, SHIP_CLASSES } from './data';
 import { helmStep } from './helm';
+import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
-import { rudderFor, steerWithTacks } from './bot';
+import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
 import { STEP_SECONDS } from './step';
 import type { AutopilotParams, AutoRoute, BotParams, Command, Island, World } from './types';
 
@@ -64,15 +65,38 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       continue;
     }
     route.tackSeconds += thinkSeconds;
+    // SO-1: your standing orders: who is there, and what he does about her.
+    const order = orderStep(world, route, ship, islands, thinkSeconds);
+    if (order.callFriends) commands.push({ type: 'callHelp', shipId: ship.id });
+    if (order.act !== 'route') {
+      const level = order.act === 'stop' ? 0 : p.sails;
+      if (!route.handSails && Math.abs(ship.sailLevel - level) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: level, auto: true });
+      let rudder = 0;
+      if (order.act === 'evade') {
+        const beat = route.meet ?? route; // her own tacks: those of the route wait
+        beat.tackSeconds += thinkSeconds;
+        let away = steerWithTacks(order.headingRad, params, world.wind, beat, bp);
+        away = avoidLand(ship, params, islands, away, bp, world.wind) ?? away;
+        away = shoreGuard(ship, params, islands, away, bp, world.wind) ?? away;
+        rudder = rudderFor(ship, params, away, world.wind, bp);
+      }
+      commands.push({ type: 'setRudder', shipId: ship.id, value: rudder, auto: true });
+      keep.push(route);
+      continue;
+    }
+    if (route.sailsBack !== undefined) {
+      commands.push({ type: 'setSails', shipId: ship.id, value: route.sailsBack, auto: true });
+      delete route.sailsBack;
+    }
     // M4g: the helmsman's way round the land he knows; or he gives the helm back (an enemy, no way).
-    const h = helmStep(world, route, ship, next, islands, thinkSeconds, p.helm);
+    const h = helmStep(world, route, ship, next, islands, thinkSeconds, p.helm, circlesFor(world, ship, route.points));
     if ('abort' in h) {
       commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });
       if (!route.handSails && ship.sailLevel > p.helm.abortSails) commands.push({ type: 'setSails', shipId: ship.id, value: p.helm.abortSails, auto: true });
       continue; // the route is dropped
     }
     // M4b 5b-2: the helmsman sets sail too, until you do. F13: with an enemy warship in sight he keeps the route but sails slower.
-    const wantSails = route.nearEnemy ? p.sails * p.helm.enemySailsFactor : p.sails;
+    const wantSails = route.nearEnemy && !order.fullSails ? p.sails * p.helm.enemySailsFactor : p.sails;
     if (!route.handSails && Math.abs(ship.sailLevel - wantSails) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: wantSails, auto: true });
     if ('arrived' in h) {
       route.points.shift(); // as close to your point as the water goes

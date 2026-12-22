@@ -265,7 +265,7 @@ export type SimEvent =
   | { type: 'siegeEnded'; shipId: number; enemyId: number } // 3s: a hunter gave up waiting outside a port
   | { type: 'portBlocked'; shipId: number; port: string; seconds: number }
   | { type: 'routePlanned'; shipId: number; stops: { x: number; y: number }[]; kind: 'ports' | 'islands' } // M4b step 5b-1: a bot got its default route
-  | { type: 'helm'; shipId: number; what: 'land' | 'enemy' | 'noWay' | 'aground'; island?: string } // M4g (D106): new land on the way (he goes round), or he gives the helm back
+  | { type: 'helm'; shipId: number; what: 'land' | 'enemy' | 'noWay' | 'aground' | 'evade' | 'alarm' | 'resume' | 'persist' | 'round'; island?: string; kind?: MeetKind; targetId?: number } // M4g (D106): new land on the way (he goes round), or he gives the helm back
   | { type: 'routePoint'; shipId: number; left: number } // D73: a route point reached; `left` points still ahead (0: the autopilot is off) // D74: a bot gives up a port it cannot get into
   | { type: 'ramDecision'; shipId: number; enemyId: number; go: boolean; distance: number; desperate?: boolean } // desperate (M3 step 7b): a runner that cannot get away turns to ram
   | { type: 'rammerLearned'; shipId: number; enemyId: number }
@@ -619,6 +619,8 @@ export interface World {
   legends?: LegendState;
   /** D73: a ship's own route (autopilot): the helmsman steers it through these points, rudder only (sim/autopilot.ts). */
   routes?: AutoRoute[];
+  /** SO-1: the captains' standing orders for the helmsman, one entry a ship (sim/orders.ts). Absent: he keeps the route. */
+  orders?: StandingOrders[];
   /** The shore batteries' timers, one entry per port (sim/shore.ts). Made at the first step if absent. */
   shore?: ShoreBattery[];
   /** The auto-bot arena: every ship is a bot, each fights for itself (sim/arena.ts). Absent in a normal game. */
@@ -1202,6 +1204,7 @@ export type Command =
   // D73: the ship's route (up to maxPoints, the next point first), or none.
   | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[]; known?: string[] } // M4g: `known` = the islands on your chart
   | { type: 'clearRoute'; shipId: number }
+  | { type: 'setOrders'; shipId: number; orders: Omit<StandingOrders, 'shipId'> } // SO-1: what the helmsman does at a meeting
   | { type: 'setCourse'; shipId: number; headingRad: number } // HC-1: a click on the sea: the helmsman holds this heading (beats to windward along it); your hand on the helm ends it
   // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
   | { type: 'villageLand'; shipId: number; villageId: number }
@@ -1211,6 +1214,39 @@ export type Command =
   | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
   | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
   | { type: 'villageLeave'; shipId: number } // your village: done, the boats come back
+
+/** SO-1: whom the helmsman can meet on the way, and what he may do. */
+export type MeetKind = 'merchant' | 'warship' | 'pirate' | 'legend';
+export type OrderAct = 'go' | 'evade' | 'stop';
+
+/** SO-1: the standing orders of one captain (sim/orders.ts). */
+export interface StandingOrders {
+  shipId: number;
+  merchant: OrderAct;
+  warship: OrderAct; // a warship of another nation (at war with you)
+  pirate: OrderAct; // a pirate or a renegade
+  legend: OrderAct;
+  village: 'round' | 'go'; // a village that would fire on you
+  friends: boolean; // tell the friends in sight of every armed enemy that comes close
+}
+
+/** SO-1: the numbers of the orders (data/orders.json). */
+export interface OrderParams {
+  meetM: number; // a ship this close is a meeting
+  clearM: number; // farther than this (or out of sight) ...
+  clearSeconds: number; // ... for this long: the meeting is over
+  berthM: number; // he passes a danger at this distance
+  huntedSeconds: number; // her bow on us this long: she is after us, he runs
+  unknownM: number; // a ship whose class nobody can tell yet counts as a warship this close
+  legendM: number;
+  legendClearM: number;
+  evadeMaxSeconds: number; // he turns aside for one ship at most this long, then makes for the next point under full sail ...
+  ignoreSeconds: number; // ... and lets her be for this long
+  portHomeM: number; // the route ends in a port this close: no turning away
+  villageRoundM: number; // the way goes round a hostile village at this distance (her guns reach 220 m)
+  whirlpoolRoundM: number;
+  whirlpoolSeeM: number;
+}
 
 /** D73: the player's route. The autopilot steers the ship to each point in turn (rudder only; the sails stay the player's). */
 export interface AutoRoute {
@@ -1230,6 +1266,12 @@ export interface AutoRoute {
   groundings?: number; // times aground on this route
   wasAground?: boolean; // aground at the last think
   nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the ship then sails slower, F13)
+  // SO-1: the standing orders at work
+  meet?: { kind: MeetKind; act: OrderAct; id: number; x: number; y: number; seconds: number; clear: number; hunted?: number; side?: 1 | -1; hand?: number; tack: -1 | 0 | 1; tackSeconds: number }; // the meeting going on (`hand`: the sails you had set)
+  sailsBack?: number; // set the sails once to this: your own level from before the meeting
+  ignore?: { id: number; untilTick: number }; // a ship he could not shake off: let her be for a while
+  toldOf?: number; // the friends know of this ship
+  circles?: string; // the circles the plan goes round (a key: a change means a new plan)
   course?: number; // HC-1: a course by a click (radians): no points, no plan round the land, the sails stay yours
 }
 

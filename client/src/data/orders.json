@@ -1,0 +1,16 @@
+{
+  "meetM": 900,
+  "clearM": 1300,
+  "clearSeconds": 6,
+  "berthM": 480,
+  "huntedSeconds": 4,
+  "unknownM": 450,
+  "legendM": 750,
+  "legendClearM": 1000,
+  "evadeMaxSeconds": 180,
+  "ignoreSeconds": 150,
+  "portHomeM": 600,
+  "villageRoundM": 240,
+  "whirlpoolRoundM": 320,
+  "whirlpoolSeeM": 1500
+}

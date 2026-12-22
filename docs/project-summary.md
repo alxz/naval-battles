@@ -181,6 +181,9 @@ Chart route vs click course (D117): pending click dropped while the chart is ope
 ## HC-4 (22 Dec 2026)
 Interface shield (D118): `pressOnUi` (pre-handler `currentlyOver`, window rectangles, 0.3 s lock after a window closes), wheel over cards does not zoom, plain click goes through game messages; port card only on buoy / town / name (`view/portHit.ts`); on a computer a course needs CTRL + click, a plain click on empty sea does nothing; cursor wheel only with CTRL. Parked: message placement, gun panel (separate chat), CHASE, `BOARD REFUSED` lines.
 
+## SO-1 (22 Dec 2026)
+D126. `sim/orders.ts` (`ORDER_CHOICES`, `ORDER_PRESETS`, `cleanOrders`, `kindOfShip`, `circlesFor`, `berthHeading`, `orderStep`), called by `thinkAutopilot` before `helmStep`; the orders live in `world.orders` (command `setOrders`, allowed for LAN clients), the meeting in `route.meet`; no entry = the old behaviour. `helmStep(..., circles)` closes circles on a copy of the grids (`helmGrids`). Numbers `data/orders.json`. Window: `view/ordersTable.ts` + `scenes/OrdersWindow.ts`, opened from `Chart` (ORDERS); `SeaScene.stepOrders` sends the saved choice. Dark ships: `darkSpeedFactor` in `sim/daylight.ts`, used in `stepWorld`; `botWantsLanterns` looks whether the enemy sees her. Next: SO-2 (attack).
+
 ## HC-8 (22 Dec 2026)
 D125. Touch screens: `crossRects`, `crossButtonSize` in `view/hudLayout.ts`; `view/movePad.ts` (`padDirection`, four positions) + `scenes/MovePad.ts` (`TouchControls.held`); the fire cross in `scenes/TouchControls.ts` (`setFight`, `setShot`, `addHold`); `view/strips.ts` is only the gun strip now; `nextAmmo(ship)` skips empty kinds; four sail pips in the closed ship panel. Next: SO-1.
 

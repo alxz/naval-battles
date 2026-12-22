@@ -140,19 +140,50 @@ export interface HelmGrids {
   coarse: { grid: WaterGrid; piece: Int32Array; sea: number };
 }
 
+/** SO-1: a round place to keep out of (a hostile village, a whirlpool). */
+export interface HelmCircle {
+  x: number;
+  y: number;
+  r: number;
+  name: string;
+}
+
+export function circleKey(circles: readonly HelmCircle[]): string {
+  return circles.map((c) => `|${Math.round(c.x)},${Math.round(c.y)},${c.r}`).join('');
+}
+
+/** A copy of the grid with these circles closed. */
+function closeCircles(g: WaterGrid, circles: readonly HelmCircle[]): WaterGrid {
+  const open = g.open.slice();
+  for (const c of circles) {
+    const c0 = Math.max(0, Math.floor((c.x - c.r - g.minX) / g.cellM));
+    const c1 = Math.min(g.cols - 1, Math.floor((c.x + c.r - g.minX) / g.cellM));
+    const r0 = Math.max(0, Math.floor((c.y - c.r - g.minY) / g.cellM));
+    const r1 = Math.min(g.rows - 1, Math.floor((c.y + c.r - g.minY) / g.cellM));
+    for (let r = r0; r <= r1; r++) for (let k = c0; k <= c1; k++) if (Math.hypot(g.minX + (k + 0.5) * g.cellM - c.x, g.minY + (r + 0.5) * g.cellM - c.y) <= c.r) open[r * g.cols + k] = 0;
+  }
+  return { ...g, open };
+}
+
 const known = new Map<string, HelmGrids>();
 
 /** The fine and coarse grids of the land a helmsman knows, for a hull that needs `clearanceM` (the last few are kept). */
-export function helmGrids(islands: readonly Island[], names: readonly string[], clearanceM: number): HelmGrids {
+export function helmGrids(islands: readonly Island[], names: readonly string[], clearanceM: number, circles: readonly HelmCircle[] = []): HelmGrids {
   const list = knownIslands(islands, names);
-  const key = `${clearanceM}|${islands.length}|${list.map((i) => i.name).sort().join(',')}`;
+  const key = `${clearanceM}|${islands.length}|${list.map((i) => i.name).sort().join(',')}${circleKey(circles)}`;
   let g = known.get(key);
+  if (!g && circles.length > 0) {
+    // SO-1: the same grids with the circles closed (copied: the plain ones stay as they are)
+    const plain = helmGrids(islands, names, clearanceM);
+    g = { fine: closeCircles(plain.fine, circles), coarse: { ...plain.coarse, grid: closeCircles(plain.coarse.grid, circles) } };
+    known.set(key, g);
+  }
   if (!g) {
     const coarse = maskedGrid(list, COARSE_CELL_M, COARSE_CLEARANCE_M);
     g = { fine: maskedGrid(list, GRID_CELL_M, clearanceM), coarse: { grid: coarse, ...waterPieces(coarse) } };
     known.set(key, g);
-    while (known.size > 4) known.delete(known.keys().next().value!);
   }
+  while (known.size > 6) known.delete(known.keys().next().value!);
   return g;
 }
 
@@ -226,13 +257,23 @@ function legsOpen(g: WaterGrid, ship: Point, legs: readonly Point[], skipM: numb
   return true;
 }
 
+/** Does the way from the ship along the legs run through this circle? */
+function crossesCircle(ship: Point, legs: readonly Point[], c: HelmCircle): boolean {
+  let from = ship;
+  for (const to of legs) {
+    if (distanceToPolygon(c.x, c.y, [from, to]) <= c.r) return true;
+    from = to;
+  }
+  return false;
+}
+
 export type HelmStep = { target: Point; grid: WaterGrid } | { abort: 'noWay' | 'aground' } | { arrived: true };
 
 /**
  * One think of the helmsman for `route` (its next point is `next`): look round, plan when needed, and say where to steer
  * now (the next turning point), or give the helm back. Changes the route's plan and pushes `helm` events.
  */
-export function helmStep(world: World, route: AutoRoute, ship: ShipState, next: Point, islands: readonly Island[], dt: number, p: HelmParams = AUTOPILOT.helm): HelmStep {
+export function helmStep(world: World, route: AutoRoute, ship: ShipState, next: Point, islands: readonly Island[], dt: number, p: HelmParams = AUTOPILOT.helm, circles: readonly HelmCircle[] = []): HelmStep {
   // An enemy warship comes close: the autopilot stays on, the ship only sails slower (enemySailsFactor, see thinkAutopilot);
   // one note when it first comes into view (one already near when the route was set gives none).
   const near = enemyNear(world, ship, p);
@@ -252,7 +293,17 @@ export function helmStep(world: World, route: AutoRoute, ship: ShipState, next: 
   const room = Math.ceil(Math.max(p.shoreRoomM, (params?.length ?? 0) * p.shoreRoomLengths) / 5) * 5; // steps of 5 m: few grids
   const clearanceFor = (narrow: boolean | undefined): number => (narrow ? hullRoom : hullRoom + room);
   route.known ??= [];
-  let grids = helmGrids(islands, route.known, clearanceFor(route.narrow));
+  // SO-1: a circle more or less (a village shown hostile, a whirlpool gone): plan again when the way ahead runs through one.
+  const ring = circleKey(circles);
+  if ((route.circles ?? '') !== ring) {
+    const crossed = circles.find((c) => crossesCircle(ship, route.legs ?? [], c));
+    if (crossed) {
+      if (route.circles !== undefined || route.legs) world.events.push({ type: 'helm', shipId: ship.id, what: 'round', island: crossed.name });
+      delete route.legs;
+    }
+    route.circles = ring;
+  }
+  let grids = helmGrids(islands, route.known, clearanceFor(route.narrow), circles);
   // The checks of the way (new land on it, a ship pushed off it, the look ahead) use the hull's own room: inside the wider
   // room of a plan every line would look closed (a ship near a shore would plan again and again).
   let safe = helmGrids(islands, route.known, hullRoom);
@@ -263,7 +314,7 @@ export function helmStep(world: World, route: AutoRoute, ship: ShipState, next: 
     const seen = lookout(world, ship, route.known, islands, p);
     if (seen.length > 0) {
       route.known.push(...seen);
-      grids = helmGrids(islands, route.known, clearanceFor(route.narrow));
+      grids = helmGrids(islands, route.known, clearanceFor(route.narrow), circles);
       safe = helmGrids(islands, route.known, hullRoom);
       if (route.legs && !legsOpen(safe.fine, ship, route.legs, p.skipM)) {
         world.events.push({ type: 'helm', shipId: ship.id, what: 'land', island: seen[0]! });
@@ -282,13 +333,17 @@ export function helmStep(world: World, route: AutoRoute, ship: ShipState, next: 
   }
   if (!route.legs || !samePoint) {
     route.narrow = false;
-    grids = helmGrids(islands, route.known, clearanceFor(false));
+    grids = helmGrids(islands, route.known, clearanceFor(false), circles);
     if (lineIsOpen(grids.fine, ship, next, p.skipM)) route.legs = [{ x: next.x, y: next.y }];
     else {
       let way = planRouteGrids(grids.fine, grids.coarse, ship, next, p.skipM);
       if (!way || way.length === 0) {
         route.narrow = true; // a narrow passage: the hull's own room
-        grids = helmGrids(islands, route.known, clearanceFor(true));
+        grids = helmGrids(islands, route.known, clearanceFor(true), circles);
+        way = planRouteGrids(grids.fine, grids.coarse, ship, next, p.skipM);
+      }
+      if ((!way || way.length === 0) && circles.length > 0) {
+        grids = helmGrids(islands, route.known, clearanceFor(true)); // SO-1: the circles shut the only passage: through, then
         way = planRouteGrids(grids.fine, grids.coarse, ship, next, p.skipM);
       }
       if (!way || way.length === 0) {

@@ -35,6 +35,7 @@ const CLIENT_COMMANDS: ReadonlySet<string> = new Set([
   'dig', // LS-4
   'setRudder',
   'setCourse', // HC-1
+  'setOrders', // SO-1
   'setSails',
   'setLanterns', // LS-2
   'setElevation',

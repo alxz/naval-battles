@@ -7,6 +7,7 @@ import friendFireJson from '../data/friendFire.json';
 import damageJson from '../data/damage.json';
 import gunsJson from '../data/guns.json';
 import autopilotJson from '../data/autopilot.json';
+import ordersJson from '../data/orders.json';
 import islandsJson from '../data/islands.json';
 import generatedJson from '../data/islandsGenerated.json';
 import mapJson from '../data/map.json';
@@ -21,7 +22,7 @@ import upwindJson from '../data/upwind.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { NetParams, AmmoParams, AmmoType, AutopilotParams, BotParams, FriendFireParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
+import type { NetParams, AmmoParams, AmmoType, AutopilotParams, OrderParams, BotParams, FriendFireParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -70,6 +71,8 @@ export const SKILLS: SkillParams = skillsJson;
 /** The wind at the start of a new game, and how it drifts. */
 export const WIND = windJson;
 
+/** SO-1: the standing orders (data/orders.json). */
+export const ORDERS: OrderParams = ordersJson;
 /** D73: the autopilot (data/autopilot.json). */
 export const AUTOPILOT: AutopilotParams = autopilotJson;
 

@@ -120,6 +120,12 @@ describe('LS-2: night and day', () => {
     expect(botWantsLanterns(w, bot, ship)).toBe(true);
     bot.mode = 'flee';
     expect(botWantsLanterns(w, bot, ship)).toBe(false);
+    // SO-1: dark costs speed, so a runner in plain view keeps them lit; out of sight she puts them out
+    bot.enemyId = w.ships[0]!.id;
+    w.sight = [{ shipId: bot.enemyId, contacts: [{ id: ship.id, level: 2, levelNow: 2, visible: true, x: 0, y: 0, seenTick: 0, firstTick: 0 }] }] as unknown as NonNullable<typeof w.sight>;
+    expect(botWantsLanterns(w, bot, ship)).toBe(true);
+    w.sight[0]!.contacts[0]!.visible = false;
+    expect(botWantsLanterns(w, bot, ship)).toBe(false);
     bot.mode = 'chase';
     ship.nation = 'pirates';
     let dark = 0;
