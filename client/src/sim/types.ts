@@ -161,9 +161,11 @@ export type SimEvent =
   | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
-  | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number } // LS-6
-  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number } // LS-6; QB-1: `jobs` = the jobs this ship has done now
-  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' } // LS-6
+  | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
+  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string } // LS-6; QB-1: `jobs` = the jobs this ship has done now
+  | { type: 'contractStage'; shipId: number; kind: ContractKind; toName: string } // QB-4: the epic's first half is done: now bring it to the port
+  | { type: 'contractWait'; shipId: number } // QB-2: at the centre of the port, but the contact meets you only in the dark
+  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' | 'gone' } // LS-6
   | { type: 'whirlpoolBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5: the sea turns (a warning first)
   | { type: 'whirlpoolHit'; shipId: number; id: number; hull: number; men: number } // LS-5: a ship in the core
   | { type: 'whirlpoolGone'; id: number } // LS-5
@@ -179,7 +181,7 @@ export type SimEvent =
   | { type: 'dutchmanHit'; id: number; x: number; y: number; shipId: number } // LS-7b: a ball strikes her (sparks)
   | { type: 'dutchmanSunk'; id: number; x: number; y: number; shipId: number; fast: boolean; gold: number; clue: boolean; grape: number; chain: number } // LS-7: sunk in time
   | { type: 'dutchmanGone'; id: number; shipId?: number; cursed: boolean } // LS-7: she melts away (cursed: the time was lost, the hunt begins)
-  | { type: 'dutchmanCurse'; shipId: number; minutes: number; hunters: number } // LS-7: pirates and renegades are told where you are
+  | { type: 'dutchmanCurse'; shipId: number; minutes: number; hunters: number; why?: 'map' } // LS-7: pirates and renegades are told where you are; QB-4: `why` = you carry their map
   | { type: 'curseEnded'; shipId: number; why: 'time' | 'sunk' } // LS-7
   | { type: 'krakenBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5
   | { type: 'krakenGrab'; shipId: number; krakenId: number } // LS-5: a tentacle takes a ship
@@ -1570,7 +1572,7 @@ export interface WaveParams {
 export type HappeningKind = 'flotsam' | 'bottle' | 'castaways';
 
 /** LS-1: something to find at sea (data/seaEvents.json). Plain data in the world. */
-export type ContractKind = 'valuables' | 'spy' | 'vip';
+export type ContractKind = 'valuables' | 'spy' | 'vip' | 'agent' | 'scout' | 'hunt' | 'epicMap' | 'epicBeak'; // QB-3: hunt a named outlaw ship; QB-4: epics (the pirates' map, the kraken's beak); QB-2: 'agent' = a spy planted at the centre of a foreign port (some only at night), 'scout' = a spy to a pirate village
 /** LS-6: an offer on a port's board (drawn from the slot, not stored). */
 export interface ContractOffer {
   index: number;
@@ -1579,6 +1581,12 @@ export interface ContractOffer {
   toName: string;
   pay: number;
   limitMin?: number;
+  /** QB-2: a village is the goal (toPort is -1). */
+  toVillage?: number;
+  /** QB-2: counts only in the dark. */
+  nightOnly?: boolean;
+  /** QB-3: the ship to hunt. */
+  targetId?: number;
 }
 /** LS-6: a contract a ship has taken. */
 export interface Contract {
@@ -1591,6 +1599,16 @@ export interface Contract {
   deadlineTick?: number;
   /** QB-1: the pay is held back from the giving port's treasury when the job is taken (a sure pay), and goes back to it if the job is lost. */
   escrow?: boolean;
+  /** QB-2: the name of the goal (a port or a village), the village id (toPort is -1), the dark-only rule, and a flag that the contact waits for night. */
+  toName?: string;
+  toVillage?: number;
+  nightOnly?: boolean;
+  waiting?: boolean;
+  /** QB-3: the hunted ship. QB-4: an epic has two stages: fetch (the map at the village, the kraken's beak), then deliver to the giving port. */
+  targetId?: number;
+  stage?: 'fetch' | 'deliver';
+  /** QB-4: the kraken was called for this job (once it dives away it may be called again). */
+  summoned?: boolean;
 }
 
 /** QB-1: the quest book of the world: jobs done by each ship, and the slot a job was last done in (it is off the board for a while). */

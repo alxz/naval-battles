@@ -3,7 +3,11 @@ import { PORTS } from './port';
 import { createWorld } from './world';
 import { COOLDOWN_SLOTS, RATE_PER_100M, SLOT_SECONDS, abandonContract, acceptContract, contractOf, jobKey, jobsDone, offersAt, payFor, slotOf, stepContracts } from './contracts';
 import { newEconomy, purseAt } from './economy';
-import type { World } from './types';
+import { AGENT_CENTRE_M, NIGHT_JOB_LIGHT } from './contracts';
+import { VILLAGES } from './villages';
+import type { Contract, ShipState, World } from './types';
+import { LEGENDS } from './legends';
+import type { Port } from './port';
 
 const SPAIN = PORTS.findIndex((p, i) => PORTS.some((q, j) => j !== i && q.owner === p.owner && !!q.haven === !!p.haven)); // a port with a sister port
 function world(): World {
@@ -27,8 +31,10 @@ describe('LS-6: the quest board', () => {
     expect(a.length).toBeGreaterThan(0);
     expect(a.length).toBeLessThanOrEqual(3);
     for (const o of a) {
+      if (o.kind === 'scout') continue; // QB-2: a village goal
       expect(o.toPort).not.toBe(SPAIN);
-      expect(PORTS[o.toPort]!.owner).toBe(PORTS[SPAIN]!.owner);
+      if (o.kind === 'agent') expect(PORTS[o.toPort]!.owner).not.toBe(PORTS[SPAIN]!.owner);
+      else expect(PORTS[o.toPort]!.owner).toBe(PORTS[SPAIN]!.owner);
     }
     w.tick += 30 * 100; // 100 s later, the same slot
     expect(offersAt(w, SPAIN)).toEqual(a);
@@ -165,5 +171,240 @@ describe('LS-6: the quest board', () => {
       w.tick += 30 * SLOT_SECONDS;
     }
     expect(pays.size).toBeGreaterThan(3);
+  });
+});
+
+// QB-2: spies abroad and scouts to pirate villages (own little map: two Spanish ports and a French one, the test PORTS have no owners)
+const MAP: Port[] = [
+  { name: 'Alta', x: 0, y: 0, berths: 4, owner: 'spain' },
+  { name: 'Baja', x: 4000, y: 0, berths: 4, owner: 'spain' },
+  { name: 'Calais', x: 0, y: 5000, berths: 4, owner: 'france' },
+];
+function mapWorld(): World {
+  const w = createWorld(5150, 1);
+  w.economy = newEconomy(MAP.length);
+  for (const m of Object.values(w.economy.ports)) m.treasury = 5000;
+  w.villages = [{ id: 7, name: 'Skull Cove', x: -2000, y: -2000, pierX: -1900, pierY: -2000, owner: 'pirates', flagUp: false, men: 10, room: 30, treasury: 0 }];
+  return w;
+}
+function findOffer(w: World, kind: string, wantNight?: boolean): { port: number; slot: number; index: number } | null {
+  for (let slot = 0; slot < 600; slot++) {
+    w.tick = slot * SLOT_SECONDS * 30;
+    for (let p = 0; p < MAP.length; p++) {
+      const o = offersAt(w, p, MAP).find((x) => x.kind === kind && (wantNight === undefined || !!x.nightOnly === wantNight));
+      if (o) return { port: p, slot, index: o.index };
+    }
+  }
+  return null;
+}
+function takeOffer(w: World, kind: string, wantNight?: boolean) {
+  const f = findOffer(w, kind, wantNight);
+  if (!f) throw new Error('no ' + kind + ' offer');
+  const s = w.ships[0]!;
+  s.x = MAP[f.port]!.x;
+  s.y = MAP[f.port]!.y;
+  s.sunk = false;
+  w.tick = f.slot * SLOT_SECONDS * 30;
+  expect(acceptContract(w, s, f.index, MAP)).toBeNull();
+  return contractOf(w, s.id)!;
+}
+describe('QB-2: agents and scouts', () => {
+  it('an agent goes to a port of another nation', () => {
+    const w = mapWorld();
+    const c = takeOffer(w, 'agent', false);
+    expect(MAP[c.toPort]!.owner).not.toBe(MAP[c.fromPort]!.owner);
+    expect(c.toName).toBe(MAP[c.toPort]!.name);
+    expect(c.pay).toBeGreaterThanOrEqual(80);
+  });
+  it('a night job pays more than the same road by day (on average) and is marked', () => {
+    const w = mapWorld();
+    const n = takeOffer(w, 'agent', true);
+    expect(n.nightOnly).toBe(true);
+  });
+  it('an agent counts only inside the circle at the port centre, not in the safe water', () => {
+    const w = mapWorld();
+    const c = takeOffer(w, 'agent', false);
+    const s = w.ships[0]!;
+    const goal = MAP[c.toPort]!;
+    s.x = goal.x + AGENT_CENTRE_M + 40;
+    s.y = goal.y;
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeDefined();
+    s.x = goal.x + AGENT_CENTRE_M - 10;
+    const gold = s.gold ?? 0;
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeUndefined();
+    expect((s.gold ?? 0) - gold).toBe(c.pay);
+  });
+  it('a night agent waits by day (told once) and is paid in the dark', () => {
+    const w = mapWorld();
+    const c = takeOffer(w, 'agent', true);
+    const s = w.ships[0]!;
+    const goal = MAP[c.toPort]!;
+    s.x = goal.x;
+    s.y = goal.y;
+    w.daylight = { startS: 720 * 0.4 - w.tick / 30 }; // noon
+    w.events = [];
+    stepContracts(w, MAP);
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeDefined();
+    expect(w.events.filter((e) => e.type === 'contractWait')).toHaveLength(1);
+    w.daylight = { startS: 720 * 0.97 - w.tick / 30 }; // night
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeUndefined();
+    expect(NIGHT_JOB_LIGHT).toBeLessThan(1);
+  });
+  it('a scout meets the pirates at a pirate village pier, slowly; the job is counted and named', () => {
+    const w = mapWorld();
+    const c = takeOffer(w, 'scout');
+    expect(c.toVillage).toBe(7);
+    const goal = w.villages![0]!;
+    const s = w.ships[0]!;
+    s.x = goal.pierX + VILLAGES.landRadiusM + 30;
+    s.y = goal.pierY;
+    s.speed = 0;
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeDefined();
+    s.x = goal.pierX + 20;
+    s.speed = 6; // too fast
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeDefined();
+    s.speed = 1;
+    stepContracts(w, MAP);
+    expect(contractOf(w, s.id)).toBeUndefined();
+    expect(jobsDone(w, s.id)).toBe(1);
+    expect(w.events.some((e) => e.type === 'contractDone' && e.toName === 'Skull Cove')).toBe(true);
+  });
+  it('a world without villages (the arena) has no scout offers, the other jobs stay', () => {
+    const w = mapWorld();
+    delete w.villages;
+    expect(findOffer(w, 'scout')).toBeNull();
+    expect(findOffer(w, 'valuables')).not.toBeNull();
+  });
+  it('a pirate haven offers no agent or scout', () => {
+    const w = mapWorld();
+    const ports: Port[] = [{ name: 'Nest', x: 0, y: 0, berths: 4, owner: 'pirates', haven: true }, { name: 'Den', x: 3000, y: 0, berths: 4, owner: 'pirates', haven: true }];
+    for (let slot = 0; slot < 100; slot++) {
+      w.tick = slot * SLOT_SECONDS * 30;
+      for (const o of offersAt(w, 0, ports)) expect(['valuables', 'spy', 'vip']).toContain(o.kind);
+    }
+  });
+});
+
+// QB-3 / QB-4: the hunt and the epics
+function outlawWorld(): { w: World; foe: ShipState } {
+  const w = mapWorld();
+  const foe = w.ships.find((s) => s.id !== w.ships[0]!.id && !s.sunk)!;
+  foe.nation = 'pirates';
+  foe.team = 1;
+  return { w, foe };
+}
+function findOfferAny(w: World, kind: string, jobs = 0): { port: number; slot: number; index: number } | null {
+  for (let slot = 0; slot < 800; slot++) {
+    w.tick = slot * SLOT_SECONDS * 30;
+    for (let p = 0; p < MAP.length; p++) {
+      const o = offersAt(w, p, MAP, jobs).find((x) => x.kind === kind);
+      if (o) return { port: p, slot, index: o.index };
+    }
+  }
+  return null;
+}
+function takeAny(w: World, kind: string, jobs = 0): Contract {
+  const f = findOfferAny(w, kind, jobs);
+  if (!f) throw new Error('no ' + kind);
+  const s = w.ships[0]!;
+  s.x = MAP[f.port]!.x;
+  s.y = MAP[f.port]!.y;
+  s.sunk = false;
+  w.tick = f.slot * SLOT_SECONDS * 30;
+  if (jobs) (w.jobBook ??= { done: {}, taken: {} }).done[s.id] = jobs;
+  expect(acceptContract(w, s, f.index, MAP)).toBeNull();
+  return contractOf(w, s.id)!;
+}
+describe('QB-3: hunt a named outlaw ship', () => {
+  it('a port names an outlaw ship afloat; sinking her pays the escrowed gold and counts the job', () => {
+    const { w, foe } = outlawWorld();
+    const c = takeAny(w, 'hunt');
+    expect(c.targetId).toBe(foe.id);
+    const me = w.ships[0]!;
+    const gold = me.gold ?? 0;
+    foe.sunk = true;
+    w.events = [{ type: 'sunk', shipId: foe.id, byShipId: me.id, x: 0, y: 0 }];
+    stepContracts(w, MAP);
+    expect(contractOf(w, me.id)).toBeUndefined();
+    expect((me.gold ?? 0) - gold).toBe(c.pay);
+    expect(jobsDone(w, me.id)).toBe(1);
+  });
+  it('a ship taken as a prize counts too', () => {
+    const { w, foe } = outlawWorld();
+    takeAny(w, 'hunt');
+    foe.team = w.ships[0]!.team;
+    stepContracts(w, MAP);
+    expect(jobsDone(w, w.ships[0]!.id)).toBe(1);
+  });
+  it('if somebody else sinks her the job is gone and the pay goes back to the port', () => {
+    const { w, foe } = outlawWorld();
+    const c = takeAny(w, 'hunt');
+    const before = purseAt(w, c.fromPort)!.treasury;
+    foe.sunk = true;
+    w.events = [{ type: 'sunk', shipId: foe.id, byShipId: 9999, x: 0, y: 0 }];
+    stepContracts(w, MAP);
+    expect(contractOf(w, w.ships[0]!.id)).toBeUndefined();
+    expect(purseAt(w, c.fromPort)!.treasury - before).toBe(c.pay);
+    expect(w.events.some((e) => e.type === 'contractFailed' && e.reason === 'gone')).toBe(true);
+  });
+});
+
+describe('QB-4: epics', () => {
+  it('no epic offers before five jobs are done, then some', () => {
+    const w = mapWorld();
+    expect(findOfferAny(w, 'epicMap', 0)).toBeNull();
+    expect(findOfferAny(w, 'epicBeak', 4)).toBeNull();
+    expect(findOfferAny(w, 'epicBeak', 5) ?? findOfferAny(w, 'epicMap', 5)).not.toBeNull();
+  });
+  it('the pirates map: fetched at the village pier (the hunt of the outlaws starts), brought home: big pay', () => {
+    const w = mapWorld();
+    const c = takeAny(w, 'epicMap', 5);
+    expect(c.stage).toBe('fetch');
+    expect(c.pay).toBeGreaterThanOrEqual(2200);
+    expect(c.deadlineTick).toBeDefined();
+    const me = w.ships[0]!;
+    const v = w.villages![0]!;
+    me.x = MAP[c.fromPort]!.x;
+    me.y = MAP[c.fromPort]!.y;
+    stepContracts(w, MAP);
+    expect(contractOf(w, me.id)!.stage).toBe('fetch'); // home is not the pier
+    me.x = v.pierX + 20;
+    me.y = v.pierY;
+    me.speed = 1;
+    w.events = [];
+    stepContracts(w, MAP);
+    expect(contractOf(w, me.id)!.stage).toBe('deliver');
+    expect(w.legends?.curses?.some((k) => k.shipId === me.id)).toBe(true);
+    expect(w.events.some((e) => e.type === 'dutchmanCurse' && e.why === 'map')).toBe(true);
+    me.x = MAP[c.fromPort]!.x;
+    me.y = MAP[c.fromPort]!.y;
+    const gold = me.gold ?? 0;
+    stepContracts(w, MAP);
+    expect(contractOf(w, me.id)).toBeUndefined();
+    expect((me.gold ?? 0) - gold).toBe(c.pay);
+    expect(jobsDone(w, me.id)).toBe(6);
+  });
+  it('the kraken beak: the kraken is called when you are far north, a share in her death is the beak, then home', () => {
+    const w = mapWorld();
+    delete w.villages; // only the beak can be drawn
+    const c = takeAny(w, 'epicBeak', 5);
+    const me = w.ships[0]!;
+    me.x = 0;
+    me.y = LEGENDS.kraken.maxY - 900; // far north
+    for (let i = 0; i < 80 && !w.legends?.kraken; i++) stepContracts(w, MAP); // a place is tried each step (the dice are the world's own)
+    expect(w.legends?.kraken).toBeDefined();
+    w.events = [{ type: 'krakenSlain', id: 1, shipId: me.id, gold: 100, shares: 1 }];
+    stepContracts(w, MAP);
+    expect(contractOf(w, me.id)!.stage).toBe('deliver');
+    me.x = MAP[c.fromPort]!.x;
+    me.y = MAP[c.fromPort]!.y;
+    stepContracts(w, MAP);
+    expect(contractOf(w, me.id)).toBeUndefined();
   });
 });

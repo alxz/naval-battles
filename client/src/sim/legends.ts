@@ -372,6 +372,40 @@ export function cursedBy(world: World, shipId: number): boolean {
   return !!world.legends?.curses?.some((c) => c.shipId === shipId);
 }
 
+/** QB-4: put the hunt of the outlaws on a ship (the Dutchman's curse, for the pirates' map). */
+export function startCurse(world: World, shipId: number, why?: 'map', p: LegendParams = LEGENDS): void {
+  const target = world.ships.find((s) => s.id === shipId);
+  if (!target || target.sunk) return;
+  const lg = legendsOf(world);
+  const dp = p.dutchman;
+  lg.curses = (lg.curses ?? []).filter((c) => c.shipId !== shipId);
+  lg.curses.push({ shipId, untilTick: world.tick + dp.curseS * TPS, nextTellTick: world.tick });
+  world.events.push({ type: 'dutchmanCurse', shipId, minutes: Math.round(dp.curseS / 60), hunters: hunters(world, target, p).length, ...(why ? { why } : {}) });
+}
+
+/** QB-4: call the kraken near a ship in the far north (for the beak job). False if one lives already or no place was found. */
+export function summonKraken(world: World, ship: ShipState, islands: readonly Island[] = ISLANDS, p: LegendParams = LEGENDS): boolean {
+  const lg = legendsOf(world);
+  if (lg.kraken) return false;
+  makeKraken(world, ship, p, islands);
+  if (lg.kraken) return true;
+  // no good place by the usual rules (land, ports, a ship in sight): the job needs her, so she rises in open water a little way off
+  for (let i = 0; i < 12; i++) {
+    const a = ship.headingRad + (i / 12) * Math.PI * 2;
+    const x = ship.x + Math.cos(a) * 1100;
+    const y = ship.y + Math.sin(a) * 1100;
+    if (distanceToLand(x, y, islands).distance < 350) continue;
+    raiseKraken(world, { x, y }, p);
+    return true;
+  }
+  return false;
+}
+
+/** QB-4: is this ship far enough north for the kraken's water? */
+export function inKrakenWater(ship: ShipState, p: LegendParams = LEGENDS): boolean {
+  return ship.y < p.kraken.maxY + p.nearMaxM;
+}
+
 function stepCurses(world: World, p: LegendParams): void {
   const curses = world.legends?.curses;
   if (!curses || curses.length === 0) return;
@@ -475,10 +509,16 @@ function hurtDutchman(world: World, ball: Ball, p: LegendParams): void {
 // ---------- kraken ----------
 
 function makeKraken(world: World, anchor: ShipState, p: LegendParams, islands: readonly Island[]): void {
-  const lg = legendsOf(world);
   const kp = p.kraken;
   const at = placeNear(world, anchor, kp.minLandM, p, islands, (x, y) => y <= kp.maxY && PORTS.every((q) => Math.hypot(q.x - x, q.y - y) >= kp.minPortM));
   if (!at) return;
+  raiseKraken(world, at, p);
+}
+
+/** The kraken rises at `at` (tentacles round her, a warning first). */
+function raiseKraken(world: World, at: { x: number; y: number }, p: LegendParams): void {
+  const lg = legendsOf(world);
+  const kp = p.kraken;
   lg.seq += 1;
   const tentacles = [];
   for (let i = 0; i < kp.tentacles; i++) {

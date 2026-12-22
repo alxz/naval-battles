@@ -181,6 +181,12 @@ Chart route vs click course (D117): pending click dropped while the chart is ope
 ## HC-4 (22 Dec 2026)
 Interface shield (D118): `pressOnUi` (pre-handler `currentlyOver`, window rectangles, 0.3 s lock after a window closes), wheel over cards does not zoom, plain click goes through game messages; port card only on buoy / town / name (`view/portHit.ts`); on a computer a course needs CTRL + click, a plain click on empty sea does nothing; cursor wheel only with CTRL. Parked: message placement, gun panel (separate chat), CHASE, `BOARD REFUSED` lines.
 
+## QB-2 / QB-3 / QB-4 (22 Dec 2026)
+D122, all in `sim/contracts.ts` (kinds `agent`, `scout`, `hunt`, `epicMap`, `epicBeak`; `progress()`, `delivered()`, `huntName`), `sim/legends.ts` (`startCurse`, `summonKraken`, `inKrakenWater`), UI in `portCard.ts`, `jobLine.ts`, `legendUi.ts`, `SeaScene.ts`. Tests in `contracts.test.ts` (own little map).
+
+## HC-6 (22 Dec 2026)
+D121: phone readiness arcs `view/gunArcs.ts` + `scenes/GunArcs.ts` (world metres, depth 1.3); range ovals while the elevation slider moves + 3 s; phone: tap = aim, long press 0.6 s on free sea = course / chase (`watchSeaPress`, `longPressCourse`).
+
 ## QB-1 (22 Dec 2026)
 D120: quest board rotates per game day, done-job cooldown 3 days with pay 85-125%, escrow of the pay at accept, `jobBook` counter; `goldOfEvent` counts job pay, legends, convoys, bounties, villages; autopilot stops (sails 0) at the last route point; night lantern light pools and extra darkness when unlit; lightning in squalls (`WeatherView.lightning`). Tests: `qb1.test.ts`, `contracts.test.ts`.
 

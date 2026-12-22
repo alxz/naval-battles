@@ -23,8 +23,10 @@ import { onAimSea, onSea, PinchTracker } from '../view/pinch';
 import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
 import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, planAimedFire, settleStep } from '../sim/aim';
-import { DOUBLE_TAP_SECONDS, DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
+import { COURSE_PRESS_SECONDS, COURSE_PRESS_SLOP_PX, DOUBLE_TAP_SECONDS, DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
+import { GunArcs } from './GunArcs';
+import { rangeMarkShown } from '../view/gunArcs';
 import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
@@ -32,6 +34,7 @@ import { captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
 import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
 import { contractOf } from '../sim/contracts';
+import { whereWords } from '../view/placeWords';
 import { goalShipId, jobLine } from '../view/jobLine';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
@@ -346,6 +349,7 @@ export class SeaScene extends Phaser.Scene {
   /** HC-1: a course waits a double-click's time (the second click of a double fires and cancels it). */
   private pendingCourse: { at: number; headingRad: number; x: number; y: number } | null = null;
   private cursorNow = '';
+  private seaPress: { x: number; y: number; at: number } | null = null; // HC-6: a finger held on free sea = a course (phone)
   private shipPress: { x: number; y: number; at: number } | null = null; // GN-2d: a finger held on your own ship (the shot menu)
   private aimRel: number | null = null;
   private aimLockPc: number | null = null; // GN-3: PC: the enemy ship under the cursor while SHIFT is held (the aim follows it)
@@ -405,6 +409,8 @@ export class SeaScene extends Phaser.Scene {
   private goalsWasOpen = false;
   private messagesWasOpen = false;
   private ammoMenu: AmmoMenu | null = null; // M4d-3: the shot menu (long press on a fire button)
+  private gunArcs: GunArcs | null = null; // HC-6: the readiness arcs round your ship (phone)
+  private elevMovedAt: number | null = null; // HC-6: when the elevation slider last moved (seconds)
   private strips: Strips | null = null; // M4d-3: the sail and gun strips
   private notchCache = { key: '', notches: [] as { range: number; value: number }[] };
   private topPanel: TopPanel | null = null; // M4d-2: a phone's top buttons in a sliding panel
@@ -660,6 +666,15 @@ export class SeaScene extends Phaser.Scene {
           else this.shipPress = { x: p.x, y: p.y, at: this.time.now };
           return;
         }
+        if (this.touch) {
+          // HC-6 (your wish 21 Dec): on a phone a plain tap aims (a tap on a port opens its card on release); a LONG press on free sea sets the course
+          if (second) return void this.courseClick(p.x, p.y, true);
+          const at = this.toWorld(p.x, p.y, this.panel.values.pixelsPerMetre * this.shownZoom);
+          if (this.portAt(at.x, at.y, this.panel.values.pixelsPerMetre * this.shownZoom) >= 0) return;
+          this.seaPress = { x: p.x, y: p.y, at: this.time.now };
+          this.touchAimTap(p.x, p.y, false);
+          return;
+        }
         if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown && !this.modClick(p))) return void this.courseClick(p.x, p.y, second, this.touch === null && this.modClick(p));
         if (this.touch) this.touchAimTap(p.x, p.y, second);
         else this.fireAimed(p.x, p.y, second && !single, this.keys.SHIFT.isDown ? this.aimK : 0, this.keys.SHIFT.isDown ? this.aimLockPc : null, { single, deliberate: this.keys.SHIFT.isDown });
@@ -690,9 +705,11 @@ export class SeaScene extends Phaser.Scene {
           const me = this.ship(this.myId);
           if (!me || me.sunk) return;
           this.elevationDeg = share * GUNS.maxElevationDeg;
+          this.elevMovedAt = this.time.now / 1000; // HC-6: the range marker shows while it moves and 3 s after
           this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: this.elevationDeg });
         },
       );
+      this.gunArcs = new GunArcs(this);
     }
     if (isTouch) this.topPanel = new TopPanel(this, (dy, visible) => {
       this.touch?.slideTop(dy, visible);
@@ -1222,21 +1239,27 @@ export class SeaScene extends Phaser.Scene {
         if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
+      if (e.type === 'contractStage' && e.shipId === this.myId) this.say(e.kind === 'epicMap' ? `YOU HAVE THE MAP: BRING IT TO ${e.toName.toUpperCase()}` : `THE BEAK IS YOURS: BRING IT TO ${e.toName.toUpperCase()}`, true, 6000);
+      if (e.type === 'contractWait' && e.shipId === this.myId) this.say('THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE', true, 5000);
       if ((e.type === 'contractAccepted' || e.type === 'contractDone' || e.type === 'contractFailed') && e.shipId === this.myId) {
         // LS-6: the quest board's jobs
-        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP' }[e.kind];
+        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
+        const goalName = (e.type === 'contractAccepted' || e.type === 'contractDone' ? e.toName ?? PORTS[e.toPort]?.name ?? '?' : '?').toUpperCase();
         const t = this.sim.world.tick / 30;
         let title = 'JOB';
         let line = '';
         let good = true;
-        if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()} FOR ${e.pay} GOLD`;
+        if (e.type === 'contractAccepted' && (e.kind === 'hunt' || e.kind === 'epicMap' || e.kind === 'epicBeak')) {
+          title = e.kind === 'hunt' ? 'HUNT' : 'EPIC JOB';
+          line = e.kind === 'hunt' ? `HUNT THE ${goalName} (SINK OR TAKE HER) FOR ${e.pay} GOLD. SHE IS ${this.huntWhere()}` : e.kind === 'epicMap' ? `FETCH THE PIRATES MAP AT ${goalName}, THEN HOME FOR ${e.pay} GOLD. THE PIRATES WILL HUNT YOU` : `SLAY THE KRAKEN IN THE FAR NORTH AND BRING THE BEAK HOME FOR ${e.pay} GOLD`;
+        } else if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${goalName}${e.kind === 'agent' ? ' (THE CENTRE CIRCLE)' : ''}${e.nightOnly ? ', AFTER DARK' : ''} FOR ${e.pay} GOLD`;
         else if (e.type === 'contractDone') {
           title = 'JOB DONE';
-          line = `${KIND} LANDED AT ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
+          line = e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
         } else {
           title = 'JOB LOST';
           good = false;
-          line = e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
+          line = e.reason === 'gone' ? 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER' : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
         }
         this.messageLog.add({ atSeconds: t, title, line, good });
         this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
@@ -1340,6 +1363,13 @@ export class SeaScene extends Phaser.Scene {
       this.stepCourse(myShip);
       this.stepUiLock();
       this.stepToastFade();
+      if (this.gunArcs) {
+        const arcsOn = this.started && !this.arena && !myShip.sunk && !this.chart.isOpen() && !this.boardScreen.isOpen() && !this.villageScreen.isOpen();
+        if (arcsOn) {
+          const marked = rangeMarkShown(this.time.now / 1000, this.elevMovedAt);
+          this.gunArcs.update(myShip, myParams, myShip.x, myShip.y, s, this.sim.world.wind.strength, marked ? gunRange(myShip, myParams) : 0);
+        } else this.gunArcs.clear();
+      }
       this.neon.update(seconds, s);
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
@@ -1581,7 +1611,10 @@ export class SeaScene extends Phaser.Scene {
       if (key !== this.notchCache.key) this.notchCache = { key, notches: gunNotches((deg) => gunRange({ ...myShip, elevationDeg: deg }, shipParams), GUNS.maxElevationDeg) };
       this.strips.update(this.scale.width, this.scale.height, myShip.sailLevel, myShip.elevationDeg / GUNS.maxElevationDeg, this.notchCache.notches);
     }
-    if (this.touch) this.watchShipPress();
+    if (this.touch) {
+      this.watchShipPress();
+      this.watchSeaPress();
+    }
     this.ammoMenu?.update(myShip, this.scale.width, this.scale.height);
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, this.myId);
@@ -2635,6 +2668,40 @@ export class SeaScene extends Phaser.Scene {
     const p = this.input.activePointer;
     if (!p.isDown || Math.hypot(p.x - sp.x, p.y - sp.y) > 10) return void (this.shipPress = null);
     if (this.time.now - sp.at >= LONG_PRESS_SECONDS * 1000) this.openShipAmmoMenu();
+  }
+
+  /** HC-6: each frame: a finger held still on free sea for COURSE_PRESS_SECONDS sets the course (on an enemy: a chase). */
+  private watchSeaPress(): void {
+    const sp = this.seaPress;
+    if (!sp) return;
+    const p = this.input.activePointer;
+    if (!p.isDown || Math.hypot(p.x - sp.x, p.y - sp.y) > COURSE_PRESS_SLOP_PX || (this.input.pointer1.isDown && this.input.pointer2.isDown) || this.paused || this.chart.isOpen()) return void (this.seaPress = null);
+    if (this.time.now - sp.at < COURSE_PRESS_SECONDS * 1000) return;
+    this.seaPress = null;
+    this.longPressCourse(sp.x, sp.y);
+  }
+
+  /** HC-6: the course (or chase) of a long press at screen (x, y). The marker stays on that point. */
+  private longPressCourse(x: number, y: number): void {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk || !this.started) return;
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const at = this.toWorld(x, y, s);
+    const { target } = this.clickPlan(x, y);
+    this.aimTouch = null; // the first touch of the press had set an aim: it is a course now
+    if (target?.kind === 'foe') this.startChase(target.id);
+    else {
+      this.chase = null;
+      this.pendingCourse = { at: this.time.now, headingRad: Math.atan2(at.y - me.y, at.x - me.x), x: at.x, y: at.y };
+    }
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(15);
+  }
+
+  /** QB-3: where the hunted ship was when the job was taken (the port's tip): words from the view/placeWords helper. */
+  private huntWhere(): string {
+    const c = contractOf(this.sim.world, this.myId);
+    const s = c?.targetId !== undefined ? this.ship(c.targetId) : undefined;
+    return s ? whereWords(this.ship(this.myId), s).toUpperCase() : 'SOMEWHERE AT SEA';
   }
 
   private anyCardOpen(): boolean {

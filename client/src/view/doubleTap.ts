@@ -69,3 +69,7 @@ export function sideToward(headingRad: number, bearingRad: number, sides: readon
   }
   return best;
 }
+
+/** HC-6 (your wish 21 Dec): on a phone a course needs a long press on the sea (a plain tap aims). Seconds held and the finger slop in pixels. */
+export const COURSE_PRESS_SECONDS = 0.6;
+export const COURSE_PRESS_SLOP_PX = 10;
