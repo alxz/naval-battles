@@ -17,8 +17,13 @@ export function ammoLabel(ship: ShipState, touch: boolean): string {
   return `${name}${left}${out}`;
 }
 
-/** The kind after this one, for the touch button (round -> chain -> grape -> round). */
-export function nextAmmo(type: AmmoType): AmmoType {
+/** HC-8: the next kind of shot after the loaded one that is still aboard (the middle of a phone's fire cross); null when there is no other. */
+export function nextAmmo(ship: ShipState): AmmoType | null {
   const order = AMMO.order;
-  return order[(order.indexOf(type) + 1) % order.length] ?? 'round';
+  const now = order.indexOf(loadableAmmo(ship));
+  for (let k = 1; k < order.length; k++) {
+    const type = order[(now + k) % order.length]!;
+    if (ammoLeftOf(ship, type) > 0) return type;
+  }
+  return null;
 }

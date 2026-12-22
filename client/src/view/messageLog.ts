@@ -64,15 +64,15 @@ export function goalsButton(width: number, height: number): Rect {
 
 /**
  * M4c-7 (your iPhone test 7 Dec): on a phone MESSAGES is the newspaper icon, like on a computer, at the left edge above the
- * sail strip (as the binoculars stand at the right edge above the gun strip). Open, a strip with the count and the list above it.
+ * movement pad (as the binoculars stand at the right edge above the gun strip). Open, a strip with the count and the list above it.
  */
 export function paperButton(width: number, height: number): Rect {
   const b = touchButtonRects(width, height);
   const h = hudLayout(width, height, true);
   const topFree = Math.max(b.gear.y + b.gear.h + 2, h.ship.y + h.ship.h + 2); // under my ship panel and the top buttons (the target card stands right of the column: M4g-5)
   // M4g-5: two icons stand in the column (GOALS above MESSAGES): each takes half of the room at most.
-  const size = Math.max(16, Math.min(b.zoom.w, Math.floor((b.sailsMore.y - 3 - topFree - 3) / 2))); // as big as the binoculars where there is room
-  return { x: b.sailsMore.x, y: b.sailsMore.y - 3 - size, w: size, h: size };
+  const size = Math.max(16, Math.min(b.zoom.w, Math.floor((b.move.y - 3 - topFree - 3) / 2))); // as big as the binoculars where there is room
+  return { x: b.move.x, y: topFree + size + 3, w: size, h: size }; // HC-8: right under my ship panel, away from the thumb on the movement pad
 }
 
 /** Where the MESSAGES icon stands: a computer: under the GOALS icon (`pcTop`); a phone: `paperButton`. */

@@ -85,28 +85,15 @@ describe('hudLayout', () => {
   });
 });
 
-describe('phone button layout (your mock-up, 24 Nov)', () => {
-  const b = touchButtonRects(844, 390);
-  it('M4d-4: the rudder arrows are bigger and sit in the bottom corners, the fire buttons beside them', () => {
-    expect(b.rudderLeft.w).toBeGreaterThan(b.firePort.w);
-    expect(b.rudderLeft.x).toBeLessThanOrEqual(3);
-    expect(b.rudderRight.x + b.rudderRight.w).toBeGreaterThanOrEqual(844 - 3);
-    expect(b.rudderLeft.y + b.rudderLeft.h).toBeGreaterThanOrEqual(390 - 3);
-    expect(b.rudderLeft.x).toBeLessThan(b.firePort.x);
-    expect(b.fireStarboard.x).toBeLessThan(b.rudderRight.x);
-    expect(b.firePort.y + b.firePort.h).toBe(b.fireStarboard.y + b.fireStarboard.h);
-  });
-  it('the second row: the shot kind at the left; "B" at the right; the strips hug the edges above the rudder', () => {
-    expect(b.ammo.x).toBe(b.firePort.x);
-    expect(b.fireBow.x).toBe(b.fireStarboard.x);
-    for (const r of [b.ammo, b.fireBow]) expect(r.y).toBeLessThan(b.firePort.y);
-    expect(b.sailsLess.x).toBeLessThanOrEqual(3);
+describe('HC-8: the two crosses of a phone', () => {
+  it('the elevation strip stands at the right edge, over the starboard button and beside the bow button', () => {
+    const b = touchButtonRects(844, 390);
     expect(b.gunsDown.x + b.gunsDown.w).toBeGreaterThanOrEqual(844 - 3);
-    expect(b.sailsLess.y + b.sailsLess.h).toBeLessThan(b.rudderLeft.y);
+    expect(b.gunsDown.y + b.gunsDown.h).toBeLessThanOrEqual(b.fireStarboard.y);
+    expect(b.gunsDown.x).toBeGreaterThanOrEqual(b.fireBow.x + b.fireBow.w);
   });
-  it('"+" is straight above "-"', () => {
-    expect(b.sailsMore.x).toBe(b.sailsLess.x);
-    expect(b.sailsMore.y).toBeLessThan(b.sailsLess.y);
+  it('a button of the cross is at least 44 CSS px on a phone (844 x 390 = 1.5 a logical px)', () => {
+    expect(touchButtonRects(563, 260).firePort.w * 1.5).toBeGreaterThanOrEqual(44);
   });
 });
 

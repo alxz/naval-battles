@@ -2,6 +2,7 @@ import { loadableAmmo } from '../sim/ammo';
 import { villageGunSpots, villageOfOwner } from '../sim/villageGuns';
 import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
+import { nextAmmo } from '../view/ammoLabel';
 import { PORTS, inSafeWater } from '../sim/port';
 import { safePortIndex } from '../sim/law';
 import { Fog } from './Fog';
@@ -20,7 +21,6 @@ import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { forgetShip, newRosterMemory, updateRosterMemory } from '../view/roster';
 import { onAimSea, onSea, PinchTracker } from '../view/pinch';
-import { ammoLabel } from '../view/ammoLabel';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
 import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, planAimedFire, settleStep } from '../sim/aim';
 import { COURSE_PRESS_SECONDS, COURSE_PRESS_SLOP_PX, DOUBLE_TAP_SECONDS, DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
@@ -593,7 +593,12 @@ export class SeaScene extends Phaser.Scene {
         this,
         () => this.toggleSpyglass(),
         (side) => this.fireTouchButton(side),
+        () => {
+          const next = nextAmmo(this.sim.world.ships.find((x) => x.id === this.myId)!);
+          if (next) this.sim.queueCommand({ type: 'setAmmo', shipId: this.myId, ammo: next }); // HC-8: the middle of the fire cross
+        },
         (anchor) => this.ammoMenu?.open(anchor),
+        (direction) => this.changeSails(direction), // HC-8: up / down on the movement pad
         () => this.onPauseKey(),
         () => this.cycleClock(),
         () => this.panel.openFromButton(), // M4e-5c: the gear in the top panel
@@ -715,10 +720,6 @@ export class SeaScene extends Phaser.Scene {
       this.ammoMenu = new AmmoMenu(this, (type) => this.sim.queueCommand({ type: 'setAmmo', shipId: this.myId, ammo: type }));
       this.strips = new Strips(
         this,
-        (value) => {
-          const me = this.ship(this.myId);
-          if (me && !me.sunk) this.sim.queueCommand({ type: 'setSails', shipId: this.myId, value });
-        },
         (share) => {
           const me = this.ship(this.myId);
           if (!me || me.sunk) return;
@@ -1347,11 +1348,14 @@ export class SeaScene extends Phaser.Scene {
     // M4d-7: the fire buttons come back while a visible enemy is within 700 m (and for 4 s after).
     this.restoreElevationWhenFired();
     this.aimNote.setVisible(this.time.now < this.aimNoteUntil).setPosition(Math.round(this.scale.width / 2), Math.round(this.scale.height * (this.touch ? 0.34 : 0.2)));
-    this.touch?.setAmmoText(ammoLabel(myShip, true));
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.contactUntil = Math.max(this.contactUntil, this.time.now + 4000);
-    this.touch?.setFireShown((this.fireMode === 'broadside' || this.clickMode === 'course') && (this.scale.height > PHONE_HEIGHT_MAX || this.time.now < this.contactUntil)); // GN-1: AIMED hides the L/R/B/S buttons // B7: a tablet has the room: always
-    this.touch?.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0);
+    if (this.touch) {
+      const slot = ammoSlots(myShip).find((x) => x.loaded);
+      this.touch.setFight(this.time.now < this.contactUntil);
+      this.touch.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0, (SHIP_CLASSES[myShip.shipClass]?.bowGuns ?? 0) > 0);
+      if (slot) this.touch.setShot(slot.type, slot.count);
+    }
     this.auction.update(this.sim.world, s, seconds);
     this.stepSales(seconds);
     this.lifeboats.update(this.sim.world, s, seconds);
@@ -1640,7 +1644,7 @@ export class SeaScene extends Phaser.Scene {
     if (this.strips && shipParams) {
       const key = `${myShip.shipClass}|${loadableAmmo(myShip)}`;
       if (key !== this.notchCache.key) this.notchCache = { key, notches: gunNotches((deg) => gunRange({ ...myShip, elevationDeg: deg }, shipParams), GUNS.maxElevationDeg) };
-      this.strips.update(this.scale.width, this.scale.height, myShip.sailLevel, myShip.elevationDeg / GUNS.maxElevationDeg, this.notchCache.notches);
+      this.strips.update(this.scale.width, this.scale.height, myShip.elevationDeg / GUNS.maxElevationDeg, this.notchCache.notches);
     }
     if (this.touch) {
       this.watchShipPress();
@@ -1875,8 +1879,8 @@ export class SeaScene extends Phaser.Scene {
 
   /** Rudder, sails, guns, elevation and ammunition: only for a ship afloat. */
   private readShipInput(seconds: number): void {
-    const left = this.keys.A.isDown || this.cursors.left.isDown || (this.touch?.left ?? false);
-    const right = this.keys.D.isDown || this.cursors.right.isDown || (this.touch?.right ?? false);
+    const left = this.keys.A.isDown || this.cursors.left.isDown || this.touch?.held === 'left';
+    const right = this.keys.D.isDown || this.cursors.right.isDown || this.touch?.held === 'right';
     const rudder = left === right ? 0 : right ? 1 : 0 - 1;
     if (rudder !== this.lastRudder) {
       this.lastRudder = rudder;
@@ -1888,8 +1892,8 @@ export class SeaScene extends Phaser.Scene {
     if (more) this.changeSails(1);
     if (less) this.changeSails(-1);
     // Gas pedal: held longer than a tap, the sails go on changing (keys W / S / arrows and the + / - buttons).
-    const moreDown = this.keys.W.isDown || this.cursors.up.isDown || (this.touch?.sailsMoreHeld ?? false);
-    const lessDown = this.keys.S.isDown || this.cursors.down.isDown || (this.touch?.sailsLessHeld ?? false);
+    const moreDown = this.keys.W.isDown || this.cursors.up.isDown || this.touch?.held === 'up';
+    const lessDown = this.keys.S.isDown || this.cursors.down.isDown || this.touch?.held === 'down';
     const pedalDir = moreDown === lessDown ? 0 : moreDown ? 1 : -1;
     const me = this.ship(this.myId);
     if (me && !me.sunk) {
@@ -1914,8 +1918,8 @@ export class SeaScene extends Phaser.Scene {
     if (spaceDown) this.firePlayer(this.keys.SHIFT.isDown ? 'stern' : 'bow');
     if (this.backspaceKey && Phaser.Input.Keyboard.JustDown(this.backspaceKey)) this.firePlayer('stern');
     const shift = this.keys.SHIFT.isDown; // Shift + / Shift - zoom (M3 step 7c)
-    const up = this.keys.R.isDown || (!shift && this.raiseKeys.some((k) => k.isDown)) || this.hud.raise || (this.touch?.raise ?? false);
-    const down = this.keys.F.isDown || (!shift && this.lowerKeys.some((k) => k.isDown)) || this.hud.lower || (this.touch?.lower ?? false);
+    const up = this.keys.R.isDown || (!shift && this.raiseKeys.some((k) => k.isDown)) || this.hud.raise;
+    const down = this.keys.F.isDown || (!shift && this.lowerKeys.some((k) => k.isDown)) || this.hud.lower;
     const raise = (up ? 1 : 0) - (down ? 1 : 0);
     if (raise !== 0) {
       const next = Math.max(0, Math.min(GUNS.maxElevationDeg, this.elevationDeg + raise * ELEVATION_DEG_PER_SECOND * seconds));

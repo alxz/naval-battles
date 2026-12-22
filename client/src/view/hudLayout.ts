@@ -5,8 +5,8 @@
 //              debug text top left under the sound button (hidden until H).
 //   touch:     my ship top left (smaller on a phone); the zoom and sound buttons in the middle of the top
 //              edge; under my ship, only in a fight, a short target card. The minimap (it is also the chart
-//              button) at the right edge under the tuning gear. Fire buttons L R above the rudder; they show
-//              the reload, so there is no guns panel; the gun angle and range sit left of the gun buttons.
+//              button) at the right edge under the tuning gear. HC-8: the movement pad bottom left, the fire cross bottom right; it shows
+//              the reload, so there is no guns panel; the elevation strip stands above the cross.
 //              Debug text under the target card.
 
 import { WORLD } from '../sim/data';
@@ -98,9 +98,18 @@ const TARGET_TOP_COMPUTER = 26;
 /** Touch: the gap between the corner buttons and the screen edge (M4d-4: they are pressed into the corners). */
 export const EDGE_GAP = 2;
 
-/** Touch: the rudder arrows are a quarter bigger than the other buttons. */
-export function rudderSize(height: number): number {
-  return Math.round(touchButtonSize(height) * 1.25);
+/** HC-8: a round button of the fire cross on touch screens (logical px): at least 44 CSS px on a phone. */
+export function crossButtonSize(height: number): number {
+  return Math.round(Math.min(46, height * 0.128));
+}
+const CROSS_GAP = 2;
+const CROSS_EDGE = 4; // the two crosses stand this far from the screen edges
+
+/** HC-8 (your wish 22 Dec): the two crosses of a touch screen: the movement pad in the left bottom corner, the guns in the right one. Same size. */
+export function crossRects(width: number, height: number): { move: Rect; fire: Rect } {
+  const d = 3 * crossButtonSize(height) + 2 * CROSS_GAP;
+  const y = height - CROSS_EDGE - d;
+  return { move: { x: CROSS_EDGE, y, w: d, h: d }, fire: { x: width - CROSS_EDGE - d, y, w: d, h: d } };
 }
 
 /** Touch button size: a bit under a fifth of the screen height, at most 48 logical pixels. */
@@ -164,7 +173,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     : { x: width - m - frame.x - MINIMAP_W, y: height - m - frame.y - Math.round(MINIMAP_W / SEA_RATIO), w: MINIMAP_W, h: Math.round(MINIMAP_W / SEA_RATIO) }; // Squadrons 3: the lower roll of the frame stands on the dashboard's line (the bottom edge less the margin)
   // Computer: the target card at the top right (M3 step 4c: in the middle it covered the key hints).
   const target: Rect = touch
-    ? { x: Math.round((b.firePort.x + b.firePort.w + b.fireStarboard.x) / 2 - TARGET_W / 2), y: height - LAN_BUTTON_H - TARGET_H, w: TARGET_W, h: TARGET_H } // JOB-1 (your wish 22 Dec): in the middle of the bottom, over the LAN button (it stood under the compass)
+    ? { x: Math.round((b.move.x + b.move.w + b.firePort.x) / 2 - TARGET_W / 2), y: height - LAN_BUTTON_H - TARGET_H, w: TARGET_W, h: TARGET_H } // JOB-1 (your wish 22 Dec): in the middle of the bottom, over the LAN button (it stood under the compass)
     : { x: width - m - TARGET_W, y: TARGET_TOP_COMPUTER, w: TARGET_W, h: TARGET_H };
   // Computer: the guns panel in the bottom middle; in a narrow window above my ship panel,
   // with room for the ammunition row between them.
@@ -221,12 +230,9 @@ export function barColour(share: number): number {
 }
 
 export type ButtonName =
-  | 'rudderLeft'
-  | 'rudderRight'
+  | 'move' // HC-8: the movement pad (left / right: rudder, up / down: sails)
   | 'firePort'
   | 'fireStarboard'
-  | 'sailsLess'
-  | 'sailsMore'
   | 'gunsDown'
   | 'gunsUp'
   | 'ammo'
@@ -241,30 +247,26 @@ export type ButtonName =
   | 'gear';
 
 /**
- * Touch buttons (their top left corners and sizes):
- *   row 1 (bottom): "<" and "L" at the left edge, "R" and ">" at the right edge
- *   row 2:          "-" and the shot kind at the left; "B" (bow chaser) and gun down at the right
- *   row 3:          "+" at the left; gun up at the right (above gun down)
- *   zoom (the binoculars): small, at the right edge above the gun strip (M4e-5c); gear, pause, speed: small, in the top panel
+ * Touch buttons (their top left corners and sizes). HC-8 (your wish 22 Dec):
+ *   left bottom corner:  the movement pad (scenes/MovePad.ts)
+ *   right bottom corner: the fire cross: port guns, shot kind (the middle), starboard guns; the bow guns on top, the stern guns below
+ *   right edge above the cross: the gun elevation strip; over it the binoculars, the lantern and the clock; gear, pause, ship: the top panel
  */
 export function touchButtonRects(width: number, height: number): Record<ButtonName, Rect> {
   const s = touchButtonSize(height);
   const m = BUTTON_MARGIN;
   const e = EDGE_GAP;
-  const r = rudderSize(height);
   const z = smallButtonSize(height);
   const at = (x: number, y: number, size = s): Rect => ({ x, y, w: size, h: size });
-  // M4d-4 (your test 4 Dec): the rudder arrows are bigger and sit in the bottom corners; the fire buttons stand beside them;
-  // the sail and gun strips (the four old +/- places) hug the screen edges above the rudder.
-  const fireY = height - e - s; // the fire buttons share the bottom line with the rudder
-  const row2 = fireY - m - s; // the second row above the fire buttons
-  const stripBottom = height - e - r - m - s; // the strips end above the rudder arrows
-  const portX = e + r + m;
-  const starX = width - e - r - m - s;
+  const { move, fire } = crossRects(width, height);
+  const c = crossButtonSize(height);
+  const cell = (col: number, row: number): Rect => at(fire.x + col * (c + CROSS_GAP), fire.y + row * (c + CROSS_GAP), c);
+  // The strip goes down beside the bow button: the corner cell of the cross is free. It is one cell wide.
+  const stripBottom = fire.y - 2; // the top of its lowest cell
   // M4e-5c (your test 6 Dec): the spyglass (binoculars) stands at the right edge above the gun strip, always at hand; under
   // the minimap at least. Where that leaves too little room (a phone), the gun strip starts lower.
   const mapBottom = MAP_EDGE + mapFrame(height).y * 2 + Math.round(Math.round(s * MINIMAP_TOUCH_SCALE) / SEA_RATIO);
-  let gunsUpY = stripBottom - m - s;
+  let gunsUpY = stripBottom + c - 2 * s - m;
   const spyS = isCompact(height) ? Math.round(z * 0.85) : z; // a phone: a little smaller, so the gun strip stays tall
   // Squadrons 3: the time-speed clock stands right above the binoculars (it was a button of the top row). A compact phone has no room
   // for a second icon in the column: there the clock stands left of the binoculars.
@@ -273,17 +275,14 @@ export function touchButtonRects(width: number, height: number): Record<ButtonNa
   gunsUpY = Math.max(gunsUpY, spyY + spyS + 2);
   const top = zoomButtonX(width, height);
   return {
-    rudderLeft: at(e, height - e - r, r),
-    firePort: at(portX, fireY),
-    fireStarboard: at(starX, fireY),
-    rudderRight: at(width - e - r, height - e - r, r),
-    sailsLess: at(e, stripBottom),
-    sailsMore: at(e, stripBottom - m - s),
-    ammo: at(portX, row2),
-    fireBow: at(starX, row2),
-    fireStern: at(starX - m - s, row2), // M4-6: the stern chasers (a trader you took), left of the bow chaser
-    gunsDown: at(width - e - s, stripBottom),
-    gunsUp: { x: width - e - s, y: gunsUpY, w: s, h: Math.max(1, Math.min(s, stripBottom - 1 - gunsUpY)) }, // (the strip's top; never over gun down)
+    move,
+    firePort: cell(0, 1),
+    ammo: cell(1, 1),
+    fireStarboard: cell(2, 1),
+    fireBow: cell(1, 0),
+    fireStern: cell(1, 2),
+    gunsDown: at(width - e - c, stripBottom, c),
+    gunsUp: { x: width - e - c, y: gunsUpY, w: c, h: Math.max(1, stripBottom - 1 - gunsUpY) }, // (the strip's top; never over gun down)
     zoom: at(width - e - spyS, spyY, spyS),
     gear: at(top, HUD_MARGIN, z), // M4e-5c: the tuning gear is a button of the top panel (it was a page element at the edge)
     pause: at(top + 3 * (z + HUD_MARGIN), HUD_MARGIN, z),

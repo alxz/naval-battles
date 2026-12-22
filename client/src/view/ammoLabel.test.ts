@@ -15,9 +15,17 @@ describe('ammoLabel', () => {
     expect(ammoLabel(s, true)).toBe('RND!');
   });
 
-  it('the touch button cycles round, chain, grape', () => {
-    expect(nextAmmo('round')).toBe('chain');
-    expect(nextAmmo('chain')).toBe('grape');
-    expect(nextAmmo('grape')).toBe('round');
+  it('HC-8: the middle of the fire cross goes to the next kind that is aboard', () => {
+    const s = createWorld(1).ships[0]!;
+    expect(nextAmmo(s)).toBe('chain');
+    s.ammo = 'chain';
+    expect(nextAmmo(s)).toBe('grape');
+    s.ammo = 'grape';
+    expect(nextAmmo(s)).toBe('round');
+    s.ammo = 'round';
+    s.ammoLeft = { chain: 0, grape: 2 };
+    expect(nextAmmo(s)).toBe('grape'); // no chain left: skipped
+    s.ammoLeft = { chain: 0, grape: 0 };
+    expect(nextAmmo(s)).toBeNull();
   });
 });

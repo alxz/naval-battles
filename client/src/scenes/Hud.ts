@@ -424,6 +424,9 @@ export class Hud {
       this.bar(gs, bar, ship.hull / Math.max(1, d.hullMax));
       gs.fillStyle(0xffffff, 0.9);
       gs.fillRect(bar.x + Math.round(bar.w * d.repairSeaShare), bar.y - 2, 1, bar.h + 4);
+      // HC-8: the sails set, four small pips right of the speed (the sail strip went, so they must be in sight).
+      const set = Math.round(ship.sailLevel * SAIL_PIPS);
+      for (let i = 0; i < SAIL_PIPS; i++) gs.fillStyle(0xf2e8c9, i < set ? 1 : 0.25).fillRect(s.x + s.w - 6 - (SAIL_PIPS - i) * 5 + 1, s.y + 5, 4, 8);
     }
     if (!mini) {
       // Sail icon and pips: filled = sails set. (Phone: smaller.)

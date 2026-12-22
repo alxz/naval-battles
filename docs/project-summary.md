@@ -181,6 +181,9 @@ Chart route vs click course (D117): pending click dropped while the chart is ope
 ## HC-4 (22 Dec 2026)
 Interface shield (D118): `pressOnUi` (pre-handler `currentlyOver`, window rectangles, 0.3 s lock after a window closes), wheel over cards does not zoom, plain click goes through game messages; port card only on buoy / town / name (`view/portHit.ts`); on a computer a course needs CTRL + click, a plain click on empty sea does nothing; cursor wheel only with CTRL. Parked: message placement, gun panel (separate chat), CHASE, `BOARD REFUSED` lines.
 
+## HC-8 (22 Dec 2026)
+D125. Touch screens: `crossRects`, `crossButtonSize` in `view/hudLayout.ts`; `view/movePad.ts` (`padDirection`, four positions) + `scenes/MovePad.ts` (`TouchControls.held`); the fire cross in `scenes/TouchControls.ts` (`setFight`, `setShot`, `addHold`); `view/strips.ts` is only the gun strip now; `nextAmmo(ship)` skips empty kinds; four sail pips in the closed ship panel. Next: SO-1.
+
 ## JOB-1 (22 Dec 2026)
 D124. Pins: `view/jobPins.ts` (`taskPins`, numbers from `taskNumbers`), `scenes/TaskPins.ts` (sea and edge, no zones), `Chart.setPins`, `Minimap.setPins`; `Contract.tipX/tipY` = the port's tip of a hunt. Target: `view/targetInfo.ts` (`pickTarget`, `classWords`, `targetRows`), `Hud` card, `scenes/TargetWindow.ts` (Y / N keys only while it is open). Pages: `view/paperTable.ts` + `scenes/PaperTable.ts` used by `Messages.ts` and `GoalsScroll.ts` (`view/goalsPage.ts`). Removed: `view/jobLine.ts`, the old MESSAGES strip and foe list. `EPIC_AFTER_JOBS` 3. Sounds `title-wave`, `ship-bell`: `tools/make_sounds.py --title`. Next: SO-1.
 
