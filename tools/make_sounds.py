@@ -8,7 +8,8 @@ That is called synthesis. The tools are simple:
   - a sine wave with a falling pitch: the "thump" of a boom.
 
 Run from the repository root (about 2 seconds):
-    uv run --with numpy tools/make_sounds.py
+    uv run --with numpy tools/make_sounds.py            (the sounds of the sea and the boarding)
+    uv run --with numpy tools/make_sounds.py --title    (the wave and the bell of the title screen)
 It writes WAV files to client/public/assets/sounds/. WAV plays in every browser,
 including Safari on the iPhone. Change a number, run it again, reload the game.
 The same seed gives the same files.
@@ -219,6 +220,27 @@ def neon_boom() -> np.ndarray:
     return fade_out(normalise(boom * 1.1 + rush * 0.8 + shimmer + zap, 0.7), 0.4)
 
 
+def title_wave() -> np.ndarray:
+    """JOB-1: a wave runs up the beach and back: a soft swell of low water, then the hiss of the foam."""
+    t = seconds(1.7)
+    swell = np.sin(np.pi * np.clip(t / 0.9, 0, 1)) ** 2
+    foam = np.clip((t - 0.25) / 0.35, 0, 1) * np.exp(-np.maximum(t - 0.6, 0) / 0.38)
+    wash = 1 + 0.25 * np.sin(2 * np.pi * 7 * t + 2 * np.sin(2 * np.pi * 1.3 * t))
+    out = band(noise(1.7), 90, 520) * swell * 1.3 + band(noise(1.7), 900, 4200) * foam * wash * 0.55
+    return fade_out(normalise(out, 0.6), 0.25)
+
+
+def ship_bell() -> np.ndarray:
+    """JOB-1: a small bright ship's bell, ding-ding, ding: the overtones of a bell are not whole multiples, the high ones die first."""
+    t = seconds(2.2)
+    out = np.zeros_like(t)
+    for start, loud in [(0.0, 0.8), (0.2, 1.0), (0.62, 0.9)]:
+        s = np.maximum(t - start, 0)
+        for ratio, level, decay in [(0.5, 0.25, 0.9), (1.0, 1.0, 0.75), (1.19, 0.45, 0.55), (1.5, 0.3, 0.45), (2.0, 0.55, 0.4), (2.67, 0.25, 0.22), (4.1, 0.15, 0.1)]:
+            out += np.where(t >= start, np.sin(2 * np.pi * 1175 * ratio * s) * np.exp(-s / decay) * level * loud * np.clip(s / 0.002, 0, 1), 0)
+    return fade_out(normalise(out, 0.5), 0.3)
+
+
 def write(name: str, signal: np.ndarray) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     data = (np.clip(signal, -1, 1) * 32767).astype("<i2")
@@ -235,6 +257,10 @@ def main() -> None:
         write("neon-zap", neon_zap())
         write("neon-boom", neon_boom())
         write("dutchman-laugh", dutchman_laugh())
+        return
+    if "--title" in sys.argv:  # JOB-1: only the two sounds of the title screen
+        write("title-wave", title_wave())
+        write("ship-bell", ship_bell())
         return
     # The boarding sounds come last, so the older ones keep their random numbers (the same files as before).
     for name, make in [("cannon", cannon), ("splash", splash), ("hit_wood", hit_wood), ("hit_canvas", hit_canvas), ("sink", sink), ("musket", musket), ("steel", steel), ("roar", roar)]:

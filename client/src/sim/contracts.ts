@@ -27,7 +27,7 @@ export function vipMinutes(from: Port, to: Port): number {
 export const RATE_PER_100M: Record<ContractKind, number> = { valuables: 9, spy: 11, vip: 14, agent: 16, scout: 13, hunt: 0, epicMap: 0, epicBeak: 0 };
 /** QB-3: a hunt pays this share of the hunted ship's value. QB-4: epics need this many jobs done; pay range; time to do them (minutes). */
 export const HUNT_VALUE_SHARE = 0.15;
-export const EPIC_AFTER_JOBS = 5;
+export const EPIC_AFTER_JOBS = 3; // JOB-1 (your answer 22 Dec): it was 5
 export const EPIC_PAY: Record<'epicMap' | 'epicBeak', [number, number]> = { epicMap: [2200, 3000], epicBeak: [1800, 2600] };
 export const EPIC_MINUTES: Record<'epicMap' | 'epicBeak', number> = { epicMap: 45, epicBeak: 60 };
 /** QB-2: an agent counts only inside this circle round the centre of the foreign port (the anchorage), and a night job only below this light. */
@@ -170,7 +170,8 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   const purse = purseAt(world, at);
   if (purse && purse.treasury < offer.pay) return 'poor'; // QB-1: the pay is held back, the port must have it
   if (purse) purse.treasury -= offer.pay; // ... (escrow)
-  const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, toName: offer.toName, ...(offer.toVillage !== undefined ? { toVillage: offer.toVillage } : {}), ...(offer.targetId !== undefined ? { targetId: offer.targetId } : {}), ...(offer.kind === 'epicMap' || offer.kind === 'epicBeak' ? { stage: 'fetch' as const } : {}), ...(offer.nightOnly ? { nightOnly: true } : {}), ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
+  const prey = offer.targetId !== undefined ? world.ships.find((s) => s.id === offer.targetId) : undefined;
+  const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, toName: offer.toName, ...(offer.toVillage !== undefined ? { toVillage: offer.toVillage } : {}), ...(offer.targetId !== undefined ? { targetId: offer.targetId } : {}), ...(prey ? { tipX: Math.round(prey.x), tipY: Math.round(prey.y) } : {}), ...(offer.kind === 'epicMap' || offer.kind === 'epicBeak' ? { stage: 'fetch' as const } : {}), ...(offer.nightOnly ? { nightOnly: true } : {}), ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
   (world.contracts ??= []).push(c);
   world.events.push({ type: 'contractAccepted', shipId: ship.id, kind: c.kind, fromPort: c.fromPort, toPort: c.toPort, pay: c.pay, toName: c.toName, ...(c.nightOnly ? { nightOnly: true } : {}) });
   return null;

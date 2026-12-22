@@ -11,7 +11,9 @@ import { ownerFlag } from '../view/portTown';
 import type { ChartFit } from '../view/chart';
 import type { ChartState } from '../view/chart';
 import type { ChartVillage } from '../view/villageUi';
-import { textStyle } from './text';
+import type { TaskPin } from '../view/jobPins';
+import { drawPin } from './TaskPins';
+import { paint, textStyle } from './text';
 
 const PAPER = 0xe6d5a8;
 const PAPER_EDGE = 0x5a4326;
@@ -47,6 +49,9 @@ export class Chart {
   private readonly shipFlags: Phaser.GameObjects.Image[] = []; // M4c-2: the flag of a ship in sight, beside its mark
   private readonly villageFlags: Phaser.GameObjects.Image[] = []; // VIL-2: the flag your side last saw over a village
   private readonly villageMarks: Phaser.GameObjects.Text[] = []; // VIL-2: ? (never seen) or the garrison you know
+  private pins: readonly TaskPin[] = []; // JOB-1: the places of your tasks
+  private readonly pinG: Phaser.GameObjects.Graphics;
+  private readonly pinTexts: { no: Phaser.GameObjects.Text; note: Phaser.GameObjects.Text }[] = [];
   private villages: readonly ChartVillage[] = [];
   private finds: readonly { x: number; y: number; kind: string }[] = []; // LS-1
   private treasure: { circles: readonly { cx: number; cy: number; r: number; x?: number; y?: number }[]; places: readonly { kind: string; name: string; x: number; y: number }[] } = { circles: [], places: [] }; // LS-4
@@ -102,6 +107,7 @@ export class Chart {
     this.touch = touch;
     // Above the HUD and the touch buttons (100-111), below the end-of-duel banner (130).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(120);
+    this.pinG = scene.add.graphics().setScrollFactor(0).setDepth(122.5); // over the names and flags
     const text = (colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle('small', colour)).setScrollFactor(0).setDepth(122);
     this.title = scene.add.text(0, 0, 'CHART', textStyle('main', '#5a4326')).setScrollFactor(0).setDepth(122);
     this.foot = text('#5a4326').setText(touch ? 'tap the chart to close' : 'C or click: close');
@@ -278,10 +284,17 @@ export class Chart {
       this.picked = -1;
     }
     this.g.clear();
+    this.pinG.clear();
+    for (const t of this.pinTexts) [t.no, t.note].forEach((x) => x.setVisible(false));
     for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
     for (const f of [...this.portFlags, ...this.shipFlags, ...this.villageFlags, ...this.villageMarks]) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();
+  }
+
+  /** JOB-1: the pins of your goal and your job (view/jobPins.ts). */
+  setPins(p: readonly TaskPin[]): void {
+    this.pins = p;
   }
 
   /** LS-1: the finds at sea you know of (seen, or told of by a letter): a mark on the chart. */
@@ -658,6 +671,24 @@ export class Chart {
     });
     for (let i = state.sightings.length; i < this.marks.length; i++) this.marks[i]?.setVisible(false);
     for (let i = state.sightings.length; i < this.shipFlags.length; i++) this.shipFlags[i]?.setVisible(false);
+
+    // JOB-1: the pins of your tasks, over everything on the paper; the number is the task's in the GOALS page.
+    this.pinG.clear();
+    for (const t of this.pinTexts) [t.no, t.note].forEach((x) => x.setVisible(false));
+    this.pins.forEach((p, i) => {
+      const c = at(p);
+      if (!insideRect(c, clip, 0)) return;
+      const t = (this.pinTexts[i] ??= {
+        no: this.scene.add.text(0, 0, '', textStyle('main', '#3a2208')).setOrigin(0.5).setScrollFactor(0).setDepth(122.6),
+        note: this.scene.add.text(0, 0, '', textStyle('small', '#7a2318')).setOrigin(0, 0.5).setStroke('#ece3c6', 3).setScrollFactor(0).setDepth(122.6),
+      });
+      if (p.radiusM !== undefined && p.radiusM * fit.scale > 4) this.pinG.lineStyle(1, 0xa8321f, 0.9).strokeCircle(c.x, c.y, p.radiusM * fit.scale);
+      drawPin(this.pinG, c.x, c.y);
+      paint(t.no.setVisible(true), String(p.no)).setPosition(Math.round(c.x) + 1, Math.round(c.y) - 10);
+      paint(t.note.setVisible(p.note !== undefined), p.note ?? '');
+      const left = c.x + 12 + t.note.width > clip.x + clip.w; // no room at the right edge of the paper
+      t.note.setPosition(Math.round(left ? c.x - 12 - t.note.width : c.x + 11), Math.round(c.y) - 11);
+    });
 
     // D73: your route, from the ship through the points, numbered.
     const mine = at(me);

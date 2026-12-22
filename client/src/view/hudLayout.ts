@@ -73,10 +73,10 @@ export function mapFrame(height: number): { x: number; y: number } {
   return isCompact(height) ? { x: 2, y: 2 } : { x: 4, y: 6 }; // a compact phone has no room to spare
 }
 /** Touch: the map's top left stays this far from the top edge (the upper roll of the frame is above it). */
-const TARGET_W = 168; // "merchantman  110 m" in the 8 px pixel font
-const TARGET_W_TOUCH = 112; // touch: the same in the narrow 8 px font (Silkscreen)
-const TARGET_H_TOUCH = 22;
-const TARGET_H = 39; // LIFE-1: 9 px more, for the line with the ship's name
+const TARGET_W = 124; // JOB-1 (your wish 22 Dec): the target card is small and light: a class, a flag, a name, thin bars
+const TARGET_H = 29;
+/** JOB-1: a phone's target card stands above the LAN button in the middle of the bottom edge (the button is about this high, with its gap). */
+const LAN_BUTTON_H = 22;
 const GUNS_H = 30; // HC-6b: a thin strip (it was 46)
 const MINIMAP_W = 108; // computer: 6 x 4 km at 18 px per km
 /** The sea's width : height, so the map box has no empty bands and its frame stands where the layout puts it. */
@@ -85,7 +85,7 @@ const SEA_RATIO = (WORLD.maxX - WORLD.minX) / (WORLD.maxY - WORLD.minY);
 /** Touch: the minimap is this many buttons wide (M3 step 4b: it was one, too small on a phone). */
 const MINIMAP_TOUCH_SCALE = 2.4;
 /** Touch: the target card shows only when the enemy is this close (metres); farther away the edge arrows tell the distance. */
-export const TARGET_CARD_RANGE_TOUCH = 400;
+export const TARGET_CARD_RANGE_TOUCH = 800; // JOB-1: it was 400; the card is out of the way now, and a far ship has her presumed class on it
 const GUNS_W_COMPUTER = 210; // two batteries and the angle and range between them
 export const GEAR_CSS_H = 32; // touch: the tuning gear in the top right corner is about this high
 /** Computer: the row of ammunition icons with their counts above the guns panel (M3 step 4c). */
@@ -128,7 +128,7 @@ export function smallButtonSize(height: number): number {
 /** Computer: the sound icon (16 px) in the top left corner. */
 const SOUND_ICON = 16;
 
-/** M4g-5: a phone's target card stands this far right of the left edge: the GOALS / MESSAGES icons are in a column there. */
+/** M4g-5: a phone's status words stand this far right of the left edge: the GOALS / MESSAGES icons are in a column there. */
 export const TARGET_SHIFT_TOUCH = 32;
 
 export function hudLayout(width: number, height: number, touch: boolean, shipOpen = false): HudLayout {
@@ -163,9 +163,8 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     ? { x: mapRight - mapW, y: MAP_EDGE + frame.y, w: mapW, h: Math.round(mapW / SEA_RATIO) }
     : { x: width - m - frame.x - MINIMAP_W, y: height - m - frame.y - Math.round(MINIMAP_W / SEA_RATIO), w: MINIMAP_W, h: Math.round(MINIMAP_W / SEA_RATIO) }; // Squadrons 3: the lower roll of the frame stands on the dashboard's line (the bottom edge less the margin)
   // Computer: the target card at the top right (M3 step 4c: in the middle it covered the key hints).
-  // Touch: at the left edge, under my ship.
   const target: Rect = touch
-    ? { x: m + TARGET_SHIFT_TOUCH, y: ship.y + ship.h + 4, w: TARGET_W_TOUCH, h: TARGET_H_TOUCH } // (M4g-5: right of the GOALS / MESSAGES icon column)
+    ? { x: Math.round((b.firePort.x + b.firePort.w + b.fireStarboard.x) / 2 - TARGET_W / 2), y: height - LAN_BUTTON_H - TARGET_H, w: TARGET_W, h: TARGET_H } // JOB-1 (your wish 22 Dec): in the middle of the bottom, over the LAN button (it stood under the compass)
     : { x: width - m - TARGET_W, y: TARGET_TOP_COMPUTER, w: TARGET_W, h: TARGET_H };
   // Computer: the guns panel in the bottom middle; in a narrow window above my ship panel,
   // with room for the ammunition row between them.
@@ -175,13 +174,13 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     : narrow
       ? { x: m, y: ship.y - 6 - AMMO_ROW_H - GUNS_H, w: gunsW, h: GUNS_H }
       : { x: Math.round(width / 2 - gunsW / 2), y: height - m - GUNS_H, w: gunsW, h: GUNS_H };
-  const status = touch ? { x: ship.x + 2, y: target.y + target.h + 5 } : narrow ? { x: m + 2, y: guns.y - AMMO_ROW_H - 14 } : { x: ship.x + 2, y: Math.min(ship.y, guns.y - AMMO_ROW_H) - 14 };
+  const status = touch ? { x: m + TARGET_SHIFT_TOUCH, y: ship.y + ship.h + 5 } : narrow ? { x: m + 2, y: guns.y - AMMO_ROW_H - 14 } : { x: ship.x + 2, y: Math.min(ship.y, guns.y - AMMO_ROW_H) - 14 };
   return {
     ship,
     target,
     guns,
     debugX: m,
-    debugY: touch ? target.y + target.h + 18 : m + SOUND_ICON + 8,
+    debugY: touch ? ship.y + ship.h + 44 : m + SOUND_ICON + 8,
     sound,
     chart,
     minimap,

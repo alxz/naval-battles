@@ -68,7 +68,7 @@ describe('goalLine (D77)', () => {
     expect(goalLine(null, names)).toBe('');
     expect(goalBannerWord(t, names)).toBe('');
     noteSunk(p, 3, 1, 1, 2);
-    expect(goalBannerWord(p, names)).toBe('GOAL DONE: PIRATE SHIP 3 SUNK');
+    expect(goalBannerWord(p, names)).toBe('GOAL DONE: PIRATE SHIP 3 BEATEN');
   });
 });
 
@@ -197,7 +197,7 @@ describe('M4g-6: survive and sink the biggest', () => {
     expect(goalLine(s, names)).toBe('GOAL: SINK THE BIGGEST SHIP 2');
     expect(noteSunk(s, 3, 1, 1, 2)).toBeNull();
     expect(noteSunk(s, 2, 1, 1, 1)).toBe('done');
-    expect(goalLine(s, names)).toBe('GOAL DONE: BIGGEST SHIP 2 SUNK');
+    expect(goalLine(s, names)).toBe('GOAL DONE: BIGGEST SHIP 2 BEATEN');
   });
   it('the biggest sunk by another ship: lost', () => {
     expect(noteSunk(chooseGoal(5, f, 1, 'navy')!, 2, 3, 1, 2)).toBe('failed');

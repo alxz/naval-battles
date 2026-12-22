@@ -247,11 +247,11 @@ export function goalLine(state: GoalState | null, nameOf: (id: number) => string
   const g = state.goal;
   if (g.kind === 'sinkPirate') {
     const name = `PIRATE ${nameOf(g.targetId)}`;
-    return state.status === 'done' ? `GOAL DONE: ${name} SUNK` : state.status === 'failed' ? `GOAL LOST: ${name} SUNK BY ANOTHER` : `GOAL: SINK THE ${name}`;
+    return state.status === 'done' ? `GOAL DONE: ${name} BEATEN` : state.status === 'failed' ? `GOAL LOST: ${name} SUNK BY ANOTHER` : `GOAL: SINK THE ${name}`;
   }
   if (g.kind === 'sinkBiggest') {
     const name = `BIGGEST ${nameOf(g.targetId)}`;
-    return state.status === 'done' ? `GOAL DONE: ${name} SUNK` : state.status === 'failed' ? `GOAL LOST: ${name} SUNK BY ANOTHER` : `GOAL: SINK THE ${name}`;
+    return state.status === 'done' ? `GOAL DONE: ${name} BEATEN` : state.status === 'failed' ? `GOAL LOST: ${name} SUNK BY ANOTHER` : `GOAL: SINK THE ${name}`;
   }
   if (g.kind === 'survive') {
     const left = Math.max(0, Math.ceil(g.minutes * 60 - (state.clockS ?? 0)));

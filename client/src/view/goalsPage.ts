@@ -1,0 +1,115 @@
+// JOB-1 (your test 22 Dec: the goals card was poor and hard to read): the page of the GOALS scroll. On top only the current tasks, numbered,
+// one short line each; under them the details of every task as a small table. Pure: no Phaser (scenes/GoalsScroll.ts draws it).
+import type { GoalState } from '../sim/goals';
+import type { Contract } from '../sim/types';
+import { taskNumbers } from './jobPins';
+
+export interface TaskDetails {
+  no: number;
+  /** GOAL OF THE VOYAGE or JOB FROM THE BOARD. */
+  head: string;
+  rows: [label: string, value: string][];
+}
+export interface GoalsPage {
+  tasks: { no: number; text: string }[];
+  details: TaskDetails[];
+}
+
+export interface GoalsInput {
+  goal: GoalState | null;
+  job: Contract | undefined;
+  tick: number;
+  nameOf: (id: number) => string;
+  portName: (i: number) => string;
+  /** Where the pin of a task is, in a seaman's words ('' = nowhere known). */
+  where: (no: number) => string;
+}
+
+const WHAT = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP' } as const;
+const mmss = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.ceil(Math.max(0, s)) % 60).padStart(2, '0')}`;
+
+function goalTask(s: GoalState, i: GoalsInput): { text: string; rows: [string, string][] } {
+  const g = s.goal;
+  const rows: [string, string][] = [];
+  let text = '';
+  if (g.kind === 'sinkPirate') {
+    text = `SINK OR TAKE THE PIRATE ${i.nameOf(g.targetId)}`;
+    rows.push(['COUNTS', 'YOUR GUNS, YOUR RAM OR YOUR BOARDING']);
+  } else if (g.kind === 'sinkBiggest') {
+    text = `SINK OR TAKE THE ${i.nameOf(g.targetId)}`;
+    rows.push(['WHY HER', 'THE BIGGEST ENEMY SHIP OF THESE WATERS']);
+  } else if (g.kind === 'survive') {
+    text = `STAY AFLOAT FOR ${g.minutes} MINUTES`;
+    rows.push(['TIME LEFT', mmss(g.minutes * 60 - (s.clockS ?? 0))]);
+  } else if (g.kind === 'carry') {
+    const to = g.toName.toUpperCase();
+    const from = g.fromName.toUpperCase();
+    text = s.loaded ? `BRING ${WHAT[g.what]} TO ${to}` : g.what === 'valuables' ? `LOAD THE VALUABLES AT ${from}` : `MEET ${WHAT[g.what]} AT ${from}`;
+    rows.push(s.loaded ? ['ABOARD SINCE', from] : ['THEN SAIL TO', to]);
+    if (g.limitMin !== undefined) rows.push(['TIME', s.loaded ? `${mmss(g.limitMin * 60 - ((s.clockS ?? 0) - (s.loadedAtS ?? 0)))} LEFT` : `${g.limitMin} MIN ONCE HE IS ABOARD`]);
+  } else if (g.kind === 'rescue') {
+    text = 'RESCUE CASTAWAYS';
+    rows.push(['DONE', `${Math.min(s.rescued ?? 0, g.count)} OF ${g.count}`]);
+  } else if (g.kind === 'findTreasure') {
+    text = 'FIND THE BURIED TREASURE';
+    rows.push(['HOW', 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)']);
+  } else if (g.kind === 'takeVillage') {
+    text = g.count === 1 ? 'STORM A VILLAGE' : `STORM ${g.count} VILLAGES`;
+    rows.push(['DONE', `${Math.min(s.villages ?? 0, g.count)} OF ${g.count}`]);
+  } else if (g.kind === 'captureShip') {
+    text = 'TAKE A SHIP AS A PRIZE';
+    rows.push(['HOW', 'BREAK HER CREW, COME ALONGSIDE, BOARD (KEY G)']);
+  } else if (g.kind === 'earnGold') {
+    text = `EARN ${g.amount} GOLD`;
+    rows.push(['EARNED', `${Math.min(s.gold ?? 0, g.amount)} OF ${g.amount}`], ['COUNTS', 'PLUNDER, PRIZES, JOBS, BOUNTIES, FINDS']);
+  } else if (g.kind === 'reachPort') {
+    text = `REACH ${g.name.toUpperCase()}`;
+  } else {
+    text = `SINK ${g.count} SHIPS`;
+    rows.push(['DONE', `${Math.min(s.sunk, g.count)} OF ${g.count}`]);
+  }
+  if (s.status !== 'open') return { text: `${text}: ${s.status === 'done' ? 'DONE' : 'LOST'}`, rows: [['NEXT', 'A NEW GOAL COMES SOON']] };
+  return { text, rows };
+}
+
+function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, string][] } {
+  const from = i.portName(c.fromPort).toUpperCase();
+  const to = (c.toName ?? i.portName(c.toPort)).toUpperCase();
+  const rows: [string, string][] = [];
+  let text = '';
+  if (c.kind === 'hunt') {
+    text = `HUNT THE ${to}`;
+    rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU OR A FRIEND']);
+  } else if (c.kind === 'epicMap') {
+    text = c.stage === 'deliver' ? `BRING THE PIRATES MAP TO ${from}` : `FETCH THE PIRATES MAP AT ${to}`;
+    rows.push(c.stage === 'deliver' ? ['BEWARE', 'EVERY PIRATE HUNTS YOU'] : ['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
+  } else if (c.kind === 'epicBeak') {
+    text = c.stage === 'deliver' ? `BRING THE KRAKEN BEAK TO ${from}` : 'SLAY THE KRAKEN IN THE FAR NORTH';
+    if (c.stage !== 'deliver') rows.push(['THEN SAIL TO', from]);
+  } else if (c.kind === 'agent') {
+    text = `LAND THE AGENT AT ${to}`;
+    rows.push(['HOW', `INTO THE CIRCLE AT THE PORT CENTRE${c.nightOnly ? ', ONLY AT NIGHT' : ''}`]);
+  } else if (c.kind === 'scout') {
+    text = `LAND THE SCOUT AT ${to}`;
+    rows.push(['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
+  } else {
+    text = `BRING ${WHAT[c.kind]} TO ${to}`;
+    rows.push(['HOW', 'INTO THE SAFE WATER OF THE PORT']);
+  }
+  rows.push(['PAY', `${c.pay} GOLD FROM ${from}`]);
+  if (c.deadlineTick !== undefined) rows.push(['TIME LEFT', mmss((c.deadlineTick - i.tick) / 30)]);
+  return { text, rows };
+}
+
+export function goalsPage(i: GoalsInput): GoalsPage {
+  const n = taskNumbers(i.goal !== null, i.job !== undefined);
+  const page: GoalsPage = { tasks: [], details: [] };
+  const add = (no: number, head: string, t: { text: string; rows: [string, string][] }, seek = false): void => {
+    const where = i.where(no);
+    page.tasks.push({ no, text: t.text });
+    page.details.push({ no, head, rows: where !== '' ? [...t.rows, ['WHERE', where]] : seek ? [...t.rows, ['WHERE', 'NOT SEEN YET: KEEP A LOOKOUT']] : t.rows });
+  };
+  if (n.goal !== null && i.goal) add(n.goal, 'GOAL OF THE VOYAGE', goalTask(i.goal, i), i.goal.status === 'open' && (i.goal.goal.kind === 'sinkPirate' || i.goal.goal.kind === 'sinkBiggest'));
+  if (n.job !== null && i.job) add(n.job, 'JOB FROM THE QUEST BOARD', jobTask(i.job, i));
+  return page;
+}

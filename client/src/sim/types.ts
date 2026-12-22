@@ -1618,6 +1618,9 @@ export interface Contract {
   waiting?: boolean;
   /** QB-3: the hunted ship. QB-4: an epic has two stages: fetch (the map at the village, the kraken's beak), then deliver to the giving port. */
   targetId?: number;
+  /** JOB-1: where the port said the hunted ship was when the job was taken (the tip: she sails on). */
+  tipX?: number;
+  tipY?: number;
   stage?: 'fetch' | 'deliver';
   /** QB-4: the kraken was called for this job (once it dives away it may be called again). */
   summoned?: boolean;

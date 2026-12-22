@@ -345,6 +345,7 @@ describe('QB-3: hunt a named outlaw ship', () => {
   it('if somebody else sinks her the job is gone and the pay goes back to the port', () => {
     const { w, foe } = outlawWorld();
     const c = takeAny(w, 'hunt');
+    expect([c.tipX, c.tipY]).toEqual([Math.round(foe.x), Math.round(foe.y)]); // JOB-1: the port tells where she was
     const before = purseAt(w, c.fromPort)!.treasury;
     foe.sunk = true;
     w.events = [{ type: 'sunk', shipId: foe.id, byShipId: 9999, x: 0, y: 0 }];
@@ -356,11 +357,11 @@ describe('QB-3: hunt a named outlaw ship', () => {
 });
 
 describe('QB-4: epics', () => {
-  it('no epic offers before five jobs are done, then some', () => {
+  it('no epic offers before three jobs are done, then some', () => {
     const w = mapWorld();
     expect(findOfferAny(w, 'epicMap', 0)).toBeNull();
-    expect(findOfferAny(w, 'epicBeak', 4)).toBeNull();
-    expect(findOfferAny(w, 'epicBeak', 5) ?? findOfferAny(w, 'epicMap', 5)).not.toBeNull();
+    expect(findOfferAny(w, 'epicBeak', 2)).toBeNull();
+    expect(findOfferAny(w, 'epicBeak', 3) ?? findOfferAny(w, 'epicMap', 3)).not.toBeNull();
   });
   it('the pirates map: fetched at the village pier (the hunt of the outlaws starts), brought home: big pay', () => {
     const w = mapWorld();

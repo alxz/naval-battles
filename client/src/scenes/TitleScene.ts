@@ -35,6 +35,8 @@ const GOLD = '#ffe066';
 const INK = { pirate: '#2a1a10', officer: '#1e2e6a' } as const;
 const SIDE_KEYS = sidesJson.sides.filter((x) => x.side !== 'random').map((x) => x.side as PlayerSide);
 
+const LAN_BELL_MS = 900; // JOB-1: LAN opens a new page: wait for the bell
+
 export class TitleScene extends Phaser.Scene {
   private fit!: ScreenFit;
   private state: State = 'menu';
@@ -95,6 +97,7 @@ export class TitleScene extends Phaser.Scene {
       bar.fillStyle(0xffe066, 1).fillRect(Math.round((w - bw) / 2), Math.round(h / 2) - 2, Math.round(bw * v), 4);
     });
     this.load.once('complete', () => bar.destroy());
+    for (const name of ['title-wave', 'ship-bell']) if (!this.cache.audio.exists(name)) this.load.audio(name, assetUrl(`assets/sounds/${name}.wav`)); // JOB-1
     const need = (k: string): boolean => !this.textures.exists(k);
     if (need(`tsBg-${key}`)) this.load.image(`tsBg-${key}`, url('bg'));
     if (need(`tsShip-${key}`)) this.load.spritesheet(`tsShip-${key}`, url('ship'), { frameWidth: a.ship.frameW, frameHeight: a.ship.frameH });
@@ -215,6 +218,7 @@ export class TitleScene extends Phaser.Scene {
   /** E1-4b: the next page of the help (after the last, the first). */
   private nextHowPage(): void {
     const pages = this.howTouch ? howto.touch : howto.pc;
+    this.sfx('title-wave');
     this.howPage = (this.howPage + 1) % pages.length;
     this.layoutTexts();
     this.redraw();
@@ -299,6 +303,12 @@ export class TitleScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- input
 
+  /** JOB-1 (your wish 22 Dec): a wave at every choice, the ship's bell at the last one. Before the first tap the browser keeps sound off: nothing is played then. */
+  private sfx(name: 'title-wave' | 'ship-bell'): void {
+    if (this.lanBackdrop || this.sound.locked || !this.cache.audio.exists(name)) return;
+    this.sound.play(name, { volume: name === 'ship-bell' ? 0.35 : 0.5 });
+  }
+
   private tap(x: number, y: number): void {
     if (this.state === 'lan') return; // the LAN lobby's HTML panel takes the taps
     if (this.turn.isShown()) return; // upright: nothing to press until the phone lies sideways
@@ -322,6 +332,7 @@ export class TitleScene extends Phaser.Scene {
       if (inside(how.back, x, y)) this.setState('menu');
       else if (inside(how.next, x, y)) this.nextHowPage();
       else if (inside(how.toggle, x, y)) {
+        this.sfx('title-wave');
         this.howTouch = !this.howTouch;
         this.howPage = 0;
         this.layoutTexts();
@@ -355,6 +366,7 @@ export class TitleScene extends Phaser.Scene {
       if (k === 'escape' || k === 'enter' || k === 'backspace') this.setState('menu');
       else if (k === 'n' || k === 'arrowright' || k === ' ') this.nextHowPage();
       else if (k === 't') {
+        this.sfx('title-wave');
         this.howTouch = !this.howTouch;
         this.howPage = 0;
         this.layoutTexts();
@@ -364,6 +376,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private setState(s: State): void {
+    this.sfx('title-wave');
     this.state = s;
     this.layoutTexts();
     this.redraw();
@@ -377,7 +390,8 @@ export class TitleScene extends Phaser.Scene {
     fetch('/status', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('no host'))))
       .then(() => {
-        window.location.search = '?join';
+        this.sfx('ship-bell');
+        this.time.delayedCall(this.sound.locked ? 0 : LAN_BELL_MS, () => (window.location.search = '?join')); // the page loads anew: the bell rings first
       })
       .catch(() => {
         this.footer.setText('NO LAN HOST HERE: RUN npm run serve').setVisible(true);
@@ -417,6 +431,7 @@ export class TitleScene extends Phaser.Scene {
 
   private startGame(arena: boolean, side?: PlayerSide): void {
     this.codeBox.hide();
+    this.sfx('ship-bell');
     this.scene.start('Sea', { arena, side });
   }
 

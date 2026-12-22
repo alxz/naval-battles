@@ -1,7 +1,6 @@
 // M4d-1 (your idea 4 Dec): the MESSAGES strip. Important messages that pop up for 10 s also go into a log, so
-// nothing is lost: a strip with the newest one, a list of 3-10 lines under (or over) it, scrolled with a finger or the wheel.
-// Pure (no Phaser): the scene in scenes/Messages.ts draws what this file works out.
-import { wrapWords } from './boardingUi';
+// nothing is lost. JOB-1: the log is one page with a table (view/paperTable.ts makes its lines, scenes/Messages.ts draws it).
+// Pure (no Phaser).
 import type { Rect } from './hudLayout';
 import { HUD_MARGIN, hudLayout, touchButtonRects } from './hudLayout';
 
@@ -44,106 +43,23 @@ export function clockText(seconds: number): string {
   return `${mm < 10 ? '0' : ''}${mm}:${ss < 10 ? '0' : ''}${ss}`;
 }
 
-/** One line for the strip: "12:03 BOARDING WON!", cut with ".." when it does not fit `max` characters. */
-export function stripText(m: LogMessage, max: number): string {
-  const full = `${clockText(m.atSeconds)} ${m.title}`;
-  return full.length <= max ? full : `${full.slice(0, Math.max(0, max - 2))}..`;
-}
-
-export interface DisplayLine {
-  text: string;
-  good: boolean;
-  /** The first line of a message (it starts with the time). */
-  first: boolean;
-}
-
-/** All messages as lines of at most `max` characters: "12:03 BOARDING WON!" and under it the text, wrapped and indented. */
-export function displayLines(items: readonly LogMessage[], max: number): DisplayLine[] {
-  const out: DisplayLine[] = [];
-  const indent = '      ';
-  const bodyMax = Math.max(8, max - indent.length);
-  for (const m of items) {
-    out.push({ text: stripText(m, max), good: m.good, first: true });
-    for (const l of wrapWords(m.line, bodyMax)) out.push({ text: `${indent}${l}`, good: m.good, first: false });
-  }
-  return out;
-}
-
-/** Height of a text row in the list (px, the small pixel font). */
-export const ROW_H = 10;
-/** Height of the strip itself. */
-export const HEAD_H = 14;
-/** Width of a character in the small font, for cutting lines. */
-export const CHAR_W = 5.5;
-/** Most rows the open list shows. */
-export const MAX_ROWS = 10;
-const MIN_ROWS = 3;
-/** A computer: the strip's top edge (under the icons at 8..24 and the hint line). */
+/** Height of a closed MESSAGES block on a computer. */
+const ICON_H_PC = 14;
+/** A computer: the top edge of the icon column (under the icons at 8..24 and the hint line). */
 export const PC_TOP = 34;
-/** A computer (M4c-3, your note 7 Dec): the messages list and the goals list are equally wide, as narrow as they can be. */
-export const LIST_W_PC = 160;
-/** M4g-4 (your note 9 Dec): on a computer the opened MESSAGES list and GOALS block fold by themselves after this many seconds (not while the pointer is on them). */
-export const FADE_SECONDS = 12;
 /** A computer: the closed MESSAGES block is a newspaper icon and the number of unread messages. */
 export const PAPER_W_PC = 50;
 
-/** How many rows the open list gets: about a third of the screen height, from 3 to 10. */
-export function listRows(height: number): number {
-  return Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.floor((height * 0.35) / ROW_H)));
-}
-
-/** The list scrolls from the newest line up: `offset` lines up (0 = the newest at the bottom). */
-export function clampOffset(offset: number, total: number, rows: number): number {
-  return Math.max(0, Math.min(Math.round(offset), Math.max(0, total - rows)));
-}
-
-/** Which lines the list shows (from inclusive, to exclusive); the newest at the bottom. */
-export function visibleSlice(total: number, rows: number, offset: number): { from: number; to: number } {
-  const o = clampOffset(offset, total, rows);
-  const to = total - o;
-  return { from: Math.max(0, to - rows), to };
-}
-
-export interface MessagesLayout {
-  /** The strip with the newest message and the + / - sign. */
-  head: Rect;
-  /** The open list (height 0 when closed). */
-  list: Rect;
-  /** Strip and list together. */
-  plate: Rect;
-  /** How many characters fit in a line. */
-  chars: number;
-  /** How many rows the list has when open. */
-  rows: number;
-}
-
-/**
- * Where the strip goes. A computer: top left under the icons and the hint line, the list opens downward.
- * A phone or an iPad: at the bottom, between the fire buttons L and R, the list opens upward.
- */
-/** Touch: the free band at the bottom between the corner buttons (x range). */
-export function bottomBand(width: number, height: number): { left: number; right: number } {
-  const b = touchButtonRects(width, height);
-  return { left: b.firePort.x + b.firePort.w + 4, right: b.fireStern.x - 4 };
-}
-
 /** M4g-5 (your note 9 Dec): a computer: GOALS is the flag icon on top of the column, MESSAGES under it (under the opened goals block too). */
 export const GOALS_ICON_PC = { w: 24, h: 18 };
-export function goalsIconPc(): { x: number; y: number; w: number } {
-  return { x: HUD_MARGIN, y: PC_TOP, w: LIST_W_PC };
+export function goalsIconPc(): Rect {
+  return { x: HUD_MARGIN, y: PC_TOP, ...GOALS_ICON_PC };
 }
 
 /** M4g-5: a phone: GOALS is a square icon right above the MESSAGES icon at the left edge. */
 export function goalsButton(width: number, height: number): Rect {
   const p = paperButton(width, height);
   return { x: p.x, y: p.y - 3 - p.h, w: p.w, h: p.h };
-}
-
-export function goalsAnchor(width: number, height: number): { x: number; y: number; w: number } {
-  const band = bottomBand(width, height);
-  // M4c-7: MESSAGES moved to the icon at the left edge: GOALS keep the middle of the bottom band, centred.
-  const w = Math.min(LIST_W_PC + 40, band.right - band.left);
-  return { x: band.left + Math.floor((band.right - band.left - w) / 2), y: height - HUD_MARGIN - HEAD_H, w };
 }
 
 /**
@@ -159,74 +75,7 @@ export function paperButton(width: number, height: number): Rect {
   return { x: b.sailsMore.x, y: b.sailsMore.y - 3 - size, w: size, h: size };
 }
 
-/** M4g-5: a phone's open GOALS / MESSAGES list stands right of the sail strip (the icons are above the strip, at the left edge). */
-export function sideListX(width: number, height: number): number {
-  const b = touchButtonRects(width, height);
-  return Math.max(paperButton(width, height).x + paperButton(width, height).w + 2, b.sailsMore.x + b.sailsMore.w + 3);
-}
-
-export function messagesLayout(width: number, height: number, touch: boolean, open: boolean, pcTop = PC_TOP): MessagesLayout {
-  const m = HUD_MARGIN;
-  let rows = listRows(height);
-  let x: number;
-  let w: number;
-  let chars0 = 0;
-  if (touch) {
-    const icon = paperButton(width, height);
-    x = open ? sideListX(width, height) : icon.x; // M4g-5: open, the strip stands right of the icon column
-    const openW = Math.max(60, Math.min(LIST_W_PC, width - 2 * m - x));
-    w = open ? openW : icon.w;
-    chars0 = Math.floor((openW - 12) / CHAR_W);
-  } else {
-    // A computer (M4d-2, your screenshot 4 Dec): top left under the sound icons and the key hint line; the right side has the target card and the foes list.
-    const right = width < 520 ? width - 184 : width - 8;
-    x = m;
-    w = Math.max(120, Math.min(LIST_W_PC, right - x));
-  }
-  const chars = touch ? chars0 : Math.floor((w - 12) / CHAR_W);
-  if (!touch && !open) w = Math.min(w, PAPER_W_PC); // closed on a computer: just the icon and the count
-  let head: Rect;
-  let list: Rect;
-  if (touch) {
-    const icon = paperButton(width, height);
-    // M4g-5: closed, the square icon. Open, the strip and its list stand right of the icon column, from the icon's top edge down.
-    const b = touchButtonRects(width, height);
-    const room = Math.floor((Math.min(b.firePort.y, b.ammo.y) - 4 - (icon.y + HEAD_H) - 6) / ROW_H);
-    rows = Math.max(1, Math.min(rows, room));
-    const listH = open ? rows * ROW_H + 6 : 0;
-    head = open ? { x: x, y: icon.y, w, h: HEAD_H } : icon;
-    list = { x, y: icon.y + HEAD_H, w, h: listH };
-    const plate: Rect = open ? { x, y: icon.y, w, h: HEAD_H + listH } : icon;
-    return { head, list, plate, chars, rows };
-  }
-  const listH = open ? rows * ROW_H + 6 : 0;
-  head = { x, y: pcTop, w, h: HEAD_H };
-  list = { x, y: pcTop + HEAD_H, w, h: listH };
-  const plate: Rect = { x, y: head.y, w, h: HEAD_H + listH };
-  return { head, list, plate, chars, rows };
-}
-
-export interface MessagesWindowLayout {
-  panel: Rect;
-  list: Rect;
-  /** The cross that closes the window. */
-  close: Rect;
-  rows: number;
-  /** Height of a row (10 for the small letters, 20 for the large ones). */
-  rowH: number;
-  chars: number;
-}
-
-/** The big window (M4d-2): nearly the whole screen, a title bar with a cross, the lines under it. */
-export function windowLayout(width: number, height: number, px: 8 | 16 = 8): MessagesWindowLayout {
-  const rowH = px === 16 ? ROW_H * 2 : ROW_H; // LS-5c: large letters (the [a: A] switch) take double rows
-  const charW = px === 16 ? CHAR_W * 2 : CHAR_W;
-  const m = 8;
-  const panel: Rect = { x: m, y: m, w: width - 2 * m, h: height - 2 * m };
-  const head = 26;
-  const list: Rect = { x: panel.x + 14, y: panel.y + head + 6, w: panel.w - 28 - 12, h: panel.h - head - 24 }; // 12 px on the right for the scroll bar
-  const rows = Math.max(3, Math.floor(list.h / rowH));
-  const size = Math.min(head, 20);
-  const close: Rect = { x: panel.x + panel.w - size - 12, y: panel.y + 9, w: size, h: size };
-  return { panel, list, close, rows, rowH, chars: Math.max(px === 16 ? 14 : 20, Math.floor((list.w - 4) / charW)) };
+/** Where the MESSAGES icon stands: a computer: under the GOALS icon (`pcTop`); a phone: `paperButton`. */
+export function messagesIcon(width: number, height: number, touch: boolean, pcTop = PC_TOP): Rect {
+  return touch ? paperButton(width, height) : { x: HUD_MARGIN, y: pcTop, w: PAPER_W_PC, h: ICON_H_PC };
 }

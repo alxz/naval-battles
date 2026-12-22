@@ -39,6 +39,7 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   drawShipCard(scene, 'icon-ship');
   drawCall(scene, 'icon-call');
   drawCannons(scene);
+  drawSideGuns(scene);
   drawAutoZoom(scene, 'icon-autozoom-on', true);
   drawAutoZoom(scene, 'icon-autozoom-off', false);
   makeClockIcons(scene);
@@ -278,6 +279,33 @@ const CANNON_LEFT = [
   '................',
   '................',
 ];
+
+/** JOB-1 (your test 22 Dec): a ship's gun from the side, for the gun strip of a computer: the barrel, the stepped carriage, two truck wheels. White, so it takes a tint. */
+const SIDE_GUN = [
+  '.MM.....................',
+  '.MMM....MM..............',
+  '.MMMMMMMMMMMMMMMMM......',
+  '.MMMMMMMMMMMMMMMMMMM.MM.',
+  '.MMMMMMMMMMMMMMMMMMMMMM.',
+  '.MMM....MMMMMMMMMMMM.MM.',
+  '.MM......CCCMMCCCCC.....',
+  '........CCCCCCCCCCCCC...',
+  '........CCCCCCCCCCCCCCC.',
+  '.........WWW.....WWW....',
+  '........WWWWW...WWWWW...',
+  '.........WWW.....WWW....',
+];
+
+function drawSideGuns(scene: Phaser.Scene): void {
+  const colours: Record<string, number> = { M: 0xffffff, C: 0xc2b49c, W: 0xe6dcc8 };
+  for (const [key, rows] of [['icon-gun-left', SIDE_GUN], ['icon-gun-right', SIDE_GUN.map((r) => [...r].reverse().join(''))]] as const) {
+    if (scene.textures.exists(key)) continue;
+    const g = scene.make.graphics(new Phaser.Math.Vector2(0, 0), false);
+    rows.forEach((row, y) => [...row].forEach((c, x) => colours[c] !== undefined && g.fillStyle(colours[c], 1).fillRect(x, y, 1, 1)));
+    g.generateTexture(key, SIDE_GUN[0]!.length, SIDE_GUN.length);
+    g.destroy();
+  }
+}
 
 function drawCannons(scene: Phaser.Scene): void {
   const turn = (rows: string[], times: number): string[] => {

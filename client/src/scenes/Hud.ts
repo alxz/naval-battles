@@ -25,7 +25,7 @@ import type { TextKind } from './text';
 const SAIL_PIPS = 4; // the sails go 0, 25, 50, 75, 100 %
 const PANEL_ALPHA = 0.55; // dark plates on a computer
 const PANEL_ALPHA_TOUCH = 0.34;
-const TARGET_ALPHA_TOUCH = 0.12; // the target card on touch screens: lighter still // lighter on phones and tablets, where the sea is smaller
+const TARGET_ALPHA = 0.32; // JOB-1: the target card is light, the sea shows through
 const GUNS_ALPHA = 0.44; // HC-6b: the gun strip is 20% more see-through than the other plates
 const COVERED_ALPHA = 0.25; // a panel with a ship under it becomes this see-through
 const FADE_PER_SECOND = 6; // how fast it fades in and out
@@ -49,8 +49,13 @@ export interface TargetInfo {
   speedMs?: number;
   /** M4c-2: the flag the player can see on the target (the same rule as the flag over the ship: 400 m or the spyglass), or null. */
   flag?: FlagKey | null;
-  /** LIFE-1: the ship's own name, readable from where the flag is (computer: the card's second line). */
+  /** LIFE-1: the ship's own name, readable from where the flag is. */
   name?: string;
+  /** JOB-1: her class as far as it is known (view/targetInfo.ts), a friend of yours, the ship you chase, a ship you chose (chased or aimed at). */
+  words: string;
+  friend: boolean;
+  chased: boolean;
+  chosen: boolean;
 }
 
 /** Everything the HUD needs in one frame. */
@@ -123,6 +128,7 @@ export class Hud {
   private readonly targetText: Phaser.GameObjects.Text;
   private readonly targetFlag: Phaser.GameObjects.Image; // M4c-2: the target's flag on its card
   private readonly targetName: Phaser.GameObjects.Text; // LIFE-1: the ship's name under her class
+  private readonly targetZone: Phaser.GameObjects.Zone; // JOB-1: a click on the card opens her window
   private readonly targetSpeed: Phaser.GameObjects.Text; // M4d-2: the target's speed at the right of its card (Y)
   private readonly elevation: Phaser.GameObjects.Text;
   private readonly range: Phaser.GameObjects.Text;
@@ -168,6 +174,7 @@ export class Hud {
     onShipConsole: () => void,
     onSpeed: () => void = () => undefined,
     onLantern: () => void = () => undefined,
+    onTarget: () => void = () => undefined,
   ) {
     this.touch = touch;
     this.scene = scene;
@@ -181,7 +188,12 @@ export class Hud {
     this.speed = text('big');
     this.unit = text('small', '#cfe6f7').setText('m/s');
     this.status = text('main', '#ff8070');
-    this.targetText = text('main');
+    this.targetText = text('small');
+    this.targetZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
+    this.targetZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+      e.stopPropagation();
+      onTarget();
+    });
     this.targetFlag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
     this.targetName = text('small', '#ffe9b0');
     this.targetSpeed = text('small', '#cfe6f7').setOrigin(1, 0);
@@ -200,8 +212,8 @@ export class Hud {
 
     if (!touch) {
       // HC-6b: a cannon over each battery (no zone on it: a click there still belongs to the sea behind), + and - to lay the guns by hand.
-      this.cannons.port = scene.add.image(0, 0, 'icon-cannon-left').setOrigin(0, 0).setScrollFactor(0).setDepth(104);
-      this.cannons.starboard = scene.add.image(0, 0, 'icon-cannon-right').setOrigin(0, 0).setScrollFactor(0).setDepth(104);
+      this.cannons.port = scene.add.image(0, 0, 'icon-gun-left').setOrigin(0, 0).setScrollFactor(0).setDepth(104);
+      this.cannons.starboard = scene.add.image(0, 0, 'icon-gun-right').setOrigin(0, 0).setScrollFactor(0).setDepth(104);
       for (const [label, dir] of [['-', 'lower'], ['+', 'raise']] as const) {
         const key = text('main', '#cfe6f7').setText(label).setOrigin(0.5);
         key.setInteractive(new Phaser.Geom.Rectangle(-5, -8, 18, 24), Phaser.Geom.Rectangle.Contains);
@@ -306,18 +318,15 @@ export class Hud {
       this.compass.place(s.x + 32, s.y + s.h / 2, 26);
       this.speed.setStyle(textStyle('big')).setPosition(s.x + 64, s.y + 7);
     }
-    const t = l.target;
     // Status: just outside the panels (above my ship on a computer, below the target card on touch).
     this.status.setPosition(l.status.x, l.status.y);
-    if (this.touch) this.targetText.setStyle(textStyle('small')).setPosition(t.x + 6, t.y + 3);
-    else this.targetText.setPosition(t.x + 8, t.y + 6);
     const gn = l.guns;
     const parts = gunPanelParts(gn);
     // M4e-5c (your test 6 Dec): no angle and range panel on a touch screen: the gun strip shows the range.
     this.elevation.setVisible(!this.touch).setPosition(Math.round(gn.x + gn.w / 2), gn.y + 7);
     this.range.setVisible(!this.touch).setPosition(Math.round(gn.x + gn.w / 2), gn.y + 16);
-    this.cannons.port?.setPosition(Math.round(parts.port.x + parts.port.w / 2) - 8, gn.y - 2);
-    this.cannons.starboard?.setPosition(Math.round(parts.starboard.x + parts.starboard.w / 2) - 8, gn.y - 2);
+    this.cannons.port?.setPosition(Math.round(parts.port.x + parts.port.w / 2) - 12, gn.y + 1);
+    this.cannons.starboard?.setPosition(Math.round(parts.starboard.x + parts.starboard.w / 2) - 12, gn.y + 1);
     this.gunKeys.forEach((k, i) => k.text.setPosition(i === 0 ? parts.middle.x + 7 : parts.middle.x + parts.middle.w - 7, gn.y + 12));
     // The version: under the gun strip on a computer (HC-6b: the strip has no room for it), under the chevron on a phone (M4d-4).
     this.versionText.setOrigin(0.5, 0).setPosition(Math.round(this.touch ? width / 2 : gn.x + gn.w / 2), this.touch ? 22 : gn.y + gn.h - 1);
@@ -359,11 +368,10 @@ export class Hud {
       this.covered = Math.round(d.coveredRightPx);
       const bt = this.base.target;
       this.l = { ...this.base, target: { ...bt, x: Math.max(HUD_MARGIN, bt.x - this.covered) } };
-      this.targetText.setPosition(this.l.target.x + 8, this.l.target.y + 6);
     }
     const l = this.l;
     // Touch: far enemies get no card (the red arrows at the screen edge tell the distance).
-    const target = d.target && this.touch && !d.target.sunk && d.target.distance > TARGET_CARD_RANGE_TOUCH ? null : d.target;
+    const target = d.target && this.touch && !d.target.sunk && d.target.distance > TARGET_CARD_RANGE_TOUCH && !d.target.chosen ? null : d.target;
     this.targetShown = !!target;
     for (const g of Object.values(this.gfx)) g.clear();
     const plate = this.touch ? PANEL_ALPHA_TOUCH : PANEL_ALPHA;
@@ -383,10 +391,14 @@ export class Hud {
 
     // --- Plates ---
     const panels: PanelName[] = (target ? ['ship', 'guns', 'target'] : ['ship', 'guns']).filter((n) => !(this.touch && n === 'guns')) as PanelName[];
-    this.plates = panels.map((n) => l[n]);
+    this.plates = panels.filter((n) => n !== 'target').map((n) => l[n]); // (JOB-1: no garland on the small target card)
     for (const name of panels) {
       const r = l[name];
-      this.gfx[name].fillStyle(0x000000, this.touch && name === 'target' ? TARGET_ALPHA_TOUCH : name === 'guns' ? GUNS_ALPHA : plate);
+      if (name === 'target') {
+        this.gfx.target.fillStyle(0x04121c, TARGET_ALPHA).fillRoundedRect(r.x, r.y, r.w, r.h, 3).lineStyle(1, 0xcfe6f7, 0.3).strokeRoundedRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 3);
+        continue;
+      }
+      this.gfx[name].fillStyle(0x000000, name === 'guns' ? GUNS_ALPHA : plate);
       this.gfx[name].fillRoundedRect(r.x, r.y, r.w, r.h, 6);
     }
 
@@ -455,27 +467,31 @@ export class Hud {
     this.targetName.setVisible(false);
     this.targetFlag.setVisible(false);
     if (target) {
+      // JOB-1 (your wish 22 Dec): small and light: the class (with "?" while it is a guess), her flag, her name, thin bars; a click opens the window.
       const t = l.target;
       const tg = target;
-      // "+" after the distance: its crew is repairing.
-      // M4d-3 (your note 4 Dec): on a computer the card names the class; the distance and the speed come on one small line only
-      // with the test option (Y, off by default). A phone keeps the distance (it has no Y).
-      const detailLine = `${Math.round(tg.distance)}m${tg.speedMs !== undefined ? ` ${tg.speedMs.toFixed(1)}m/s` : ''}${tg.repairing ? ' +' : ''}`;
-      this.targetText.setText(this.touch ? `${tg.shipClass}  ${tg.sunk ? 'SUNK' : `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}`}` : `${tg.shipClass}${tg.sunk ? '  SUNK' : ''}`);
-      const tgFlag = tg.flag && !tg.sunk && this.targetFlag.scene.textures.exists(`flag-${tg.flag}`) ? tg.flag : null;
-      if (tgFlag) this.targetFlag.setTexture(`flag-${tgFlag}`).setPosition(Math.round(this.targetText.x + this.targetText.width + 6), Math.round(this.targetText.y)).setAlpha(this.fade.target).setVisible(true);
-      if (!this.touch && tg.name) this.targetName.setText(tg.name).setPosition(t.x + 8, t.y + 17).setAlpha(this.fade.target).setVisible(true);
-      if (!this.touch && tg.speedMs !== undefined && !tg.sunk) paint(this.targetSpeed.setVisible(true), detailLine).setPosition(t.x + t.w - 8, t.y + 9).setAlpha(this.fade.target);
-      const pad = this.touch ? 6 : 8;
-      const row = { x: t.x + pad, y: t.y + t.h - (this.touch ? 8 : 11), w: t.w - 2 * pad, h: this.touch ? 3 : 5 };
+      const a = this.fade.target;
+      paint(this.targetText, `${tg.words}${tg.sunk ? ' SUNK' : ''}`, tg.friend ? '#a8f0a0' : '#ffffff').setPosition(t.x + 6, t.y + 3);
+      const tgFlag = tg.flag && !tg.sunk && this.scene.textures.exists(`flag-${tg.flag}`) ? tg.flag : null;
+      if (tgFlag) this.targetFlag.setTexture(`flag-${tgFlag}`).setPosition(Math.round(this.targetText.x + this.targetText.width + 5), t.y + 4).setAlpha(a).setVisible(true);
+      paint(this.targetName, tg.chased ? 'CHASING HER' : tg.name?.toUpperCase() ?? '').setPosition(t.x + 6, t.y + 12).setAlpha(a).setVisible(true);
+      // a computer: the distance only with the speed option (Y, your note 4 Dec); a phone always has it
+      const side = this.touch || tg.speedMs !== undefined ? `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}` : tg.repairing ? '+' : '';
+      const line = tg.speedMs !== undefined && !tg.sunk ? `${side} ${tg.speedMs.toFixed(1)}m/s` : side;
+      paint(this.targetSpeed, line).setPosition(t.x + t.w - 6, t.y + (line.length > 7 ? 12 : 3)).setAlpha(a).setVisible(line !== '');
       const detail = tg.sunk ? 1 : tg.detail ?? 2;
+      const row = { x: t.x + 6, y: t.y + t.h - 5, w: t.w - 12, h: 2 };
       if (detail >= 1) {
-        const hb = this.withIcon(this.gfx.target, 'hull', row);
         const share = tg.hull / Math.max(1, tg.hullMax);
-        this.bar(this.gfx.target, hb, tg.sunk ? 0 : detail === 1 ? roughHull(share) : share); // M4b step 5a: 200-450 m = the rough look
+        this.bar(this.gfx.target, row, tg.sunk ? 0 : detail === 1 ? roughHull(share) : share); // M4b step 5a: 200-450 m = the rough look
       }
-      if (!tg.sunk && detail >= 2) this.conditionBars(this.gfx.target, { x: row.x, y: row.y + row.h + 2, w: row.w, h: this.touch ? 1 : 2 }, tg.sailShare, tg.crewShare);
-    }
+      if (!tg.sunk && detail >= 2) {
+        const half = Math.floor((row.w - 3) / 2);
+        for (const [x, share, colour] of [[row.x, tg.sailShare, SAILS_COLOUR], [row.x + half + 3, tg.crewShare, CREW_COLOUR]] as const) this.gfx.target.fillStyle(0xffffff, 0.18).fillRect(x, row.y + 3, half, 1).fillStyle(share > 0.25 ? colour : 0xe0533d, 1).fillRect(x, row.y + 3, Math.round(half * Math.max(0, Math.min(1, share))), 1);
+      }
+      this.targetZone.setPosition(t.x, t.y).setSize(t.w, t.h);
+      if (!this.targetZone.input?.enabled) this.targetZone.setInteractive({ useHandCursor: true });
+    } else this.targetZone.disableInteractive();
 
     // --- Guns ---
     const gn = l.guns;

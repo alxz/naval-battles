@@ -8,6 +8,7 @@ import type { ChartState } from '../view/chart';
 import { hudLayout, mapFrame, panelCovers } from '../view/hudLayout';
 import { drawMapScroll } from './mapScroll';
 import type { Rect } from '../view/hudLayout';
+import type { TaskPin } from '../view/jobPins';
 
 const COVERED_ALPHA = 0.25;
 
@@ -82,6 +83,12 @@ export class Minimap {
       g.fillStyle(0xe0533d, 1);
       g.fillRect(Math.round(c.x), Math.round(c.y), 1, 1);
     }
+  }
+
+  private pins: readonly TaskPin[] = [];
+  /** JOB-1: the places of your tasks: small gold diamonds. */
+  setPins(p: readonly TaskPin[]): void {
+    this.pins = p;
   }
 
   private screenH = 400;
@@ -184,6 +191,14 @@ export class Minimap {
       g.fillRect(Math.round(p2.x) - 1, Math.round(p2.y) - 1, 3, 3);
       from = p2;
     });
+
+    for (const p of this.pins) {
+      const c = at(p);
+      const x = Math.round(c.x);
+      const y = Math.round(c.y);
+      g.fillStyle(0x3a2208, 1).fillTriangle(x - 4, y, x + 1, y - 5, x + 5, y).fillTriangle(x - 4, y, x + 1, y + 5, x + 5, y);
+      g.fillStyle(0xffd84a, 1).fillRect(x - 1, y - 2, 3, 5).fillRect(x - 2, y - 1, 5, 3);
+    }
 
     // You: a yellow dot and a short line where the bow points.
     const c = at(me);
