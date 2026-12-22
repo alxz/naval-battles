@@ -1,0 +1,55 @@
+{
+  "pc": {
+    "bgW": 1024,
+    "bgH": 400,
+    "horizon": 240,
+    "top": "#1b1f4a",
+    "bottom": "#10142c",
+    "ship": {
+      "frameW": 241,
+      "frameH": 238,
+      "frames": 8,
+      "dy": -123
+    },
+    "ghost": {
+      "frameW": 180,
+      "frameH": 121,
+      "frames": 8,
+      "dy": -94
+    },
+    "scroll": {
+      "w": 140,
+      "h": 228,
+      "scale": 1.0
+    }
+  },
+  "phone": {
+    "bgW": 720,
+    "bgH": 240,
+    "horizon": 139,
+    "top": "#1b1f4a",
+    "bottom": "#10142c",
+    "ship": {
+      "frameW": 183,
+      "frameH": 170,
+      "frames": 8,
+      "dy": -96
+    },
+    "ghost": {
+      "frameW": 150,
+      "frameH": 98,
+      "frames": 8,
+      "dy": -73
+    },
+    "scroll": {
+      "w": 84,
+      "h": 137,
+      "scale": 0.6
+    }
+  },
+  "motion": {
+    "fps": 6,
+    "ghostSpeed": 7,
+    "ghostTurnS": 2.4
+  }
+}

@@ -1,79 +1,60 @@
 import Phaser from 'phaser';
 import howto from '../data/howto.json';
-import { ABOUT } from '../view/about';
+import { assetUrl } from '../assets';
 import { codeMatches, dayKey } from '../view/arenaCode';
 import { devUnlocked, takeHandOff, unlockDev } from '../view/devUnlock';
 import sidesJson from '../data/sides.json';
-import { howLayout, inside, sideLayout, titleLayout, wrapText } from '../view/titleLayout';
+import viewJson from '../data/view.json';
+import { MOTION, SPLASH_LABELS, TITLE_LINES, artSize, patrol, randomSide, scrollWords, splashLayout } from '../view/splash';
+import type { SplashLayout } from '../view/splash';
+import { howLayout, inside, sideLayout, wrapText } from '../view/titleLayout';
 import type { PlayerSide } from '../sim/sides';
-import type { Rect, TitleLayout } from '../view/titleLayout';
+import type { Rect } from '../view/titleLayout';
 import { VERSION } from '../view/version';
 import { CodeBox } from './CodeBox';
 import { ScreenFit } from './ScreenFit';
 import { TurnDevice } from './TurnDevice';
-import { isPortraitTouch } from '../view/pixelLayout';
-import { paint, textStyle } from './text';
+import { isPhoneScreen, isPortraitTouch } from '../view/pixelLayout';
+import { paint, snap, textStyle } from './text';
 
 /**
- * M4e-1 (D103, D104, D105): the splash screen of "Cane, Salt & Gunpowder". A sunset sea with a pirate sloop, a trader far away and
- * gulls; the title, a short plate (what you are, the goal), the buttons TO BATTLE! / HOW / ARENA and "A GAME BY AZAP".
+ * M4e-1 (D103, D104, D105), new look TS-1: the splash screen of "Cane, Salt & Gunpowder". A sunset sea; on the left a WANTED scroll
+ * with the pirate captain, on the right a royal PATENT scroll with the naval officer; a three-quarter black ship in the waves;
+ * the black-neon Flying Dutchman patrolling the horizon (she turns round at the scrolls); the big name; at the bottom the buttons
+ * SOLO / LAN / ARENA / HOW. SOLO opens the side pop-up (PIRATE / NAVY / RENEGADE / RANDOM).
  * On a touch screen the first thing is TAP TO SET SAIL: that tap also unlocks the sound on an iPhone.
  * ARENA asks for the code of the day (view/arenaCode.ts) in every build; the right code also opens the gear until the page is reloaded.
- * The look is made by code (no pictures): a few bands, a sun, two ships drawn once into textures.
+ * The pictures are made by tools/make_title.py (public/assets/title/); the words are live pixel-font text; the layout is view/splash.ts.
  */
 type State = 'tap' | 'menu' | 'how' | 'code' | 'side' | 'lan';
 
-const SKY = [0x1b2a5c, 0x34346e, 0x6a4a88, 0xb85a80, 0xe8826c, 0xf6b06a, 0xffd48a];
-const SEA = [0x7a3a5c, 0x3a3f72, 0x24457a, 0x1b3a6b, 0x132f58, 0x0e2547];
 const BTN_FILL = 0x10243c;
 const BTN_EDGE = 0xcfe6f7;
+const BAND = 0x0b1c2a;
 const GOLD = '#ffe066';
-
-/** A ship in side view, bow to the right, drawn once; `k` makes it smaller (the distant trader). */
-function drawShip(g: Phaser.GameObjects.Graphics, k: number, pirate: boolean): void {
-  const px = (x: number, y: number, w: number, h: number, c: number): void => {
-    g.fillStyle(c, 1);
-    g.fillRect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
-  };
-  // Hull: a trapezoid built from rows, the bow rising to the right.
-  for (let i = 0; i < 12; i++) px(10 + i * 0.7, 46 + i, 84 - i * 1.3 - i * 0.7, 1, i < 2 ? 0x8a5a32 : i < 4 ? 0x5a3a22 : 0x3a2616);
-  px(8, 44, 90, 2, 0xb98a4a); // the rail
-  for (let i = 0; i < 5; i++) px(26 + i * 10, 49, 3, 2, 0x140c06); // gun ports
-  px(94, 40, 10, 2, 0x5a3a22); // the bowsprit
-  // Masts and yards.
-  px(43, 10, 2, 36, 0x2a1c10);
-  px(67, 18, 2, 28, 0x2a1c10);
-  px(31, 14, 26, 1, 0x2a1c10);
-  px(56, 22, 22, 1, 0x2a1c10);
-  // Sails: cream cloth with a darker lee edge.
-  for (let c = 0; c < 24; c++) px(32 + c, 15 + Math.round(Math.sin((c / 24) * Math.PI) * -1), 1, 24 + Math.round(Math.sin((c / 24) * Math.PI) * 3), c % 6 === 0 ? 0xc9b68a : 0xf3e6c0);
-  for (let c = 0; c < 20; c++) px(57 + c, 23, 1, 18 + Math.round(Math.sin((c / 20) * Math.PI) * 3), c % 5 === 0 ? 0xc9b68a : 0xece0b8);
-  g.fillStyle(0xe6dab0, 1);
-  g.fillTriangle(Math.round(70 * k), Math.round(22 * k), Math.round(70 * k), Math.round(42 * k), Math.round(100 * k), Math.round(40 * k)); // the jib
-  // The flag.
-  px(45, 4, 10, 7, pirate ? 0x111111 : 0xd8d8d8);
-  if (pirate) px(49, 6, 2, 2, 0xffffff);
-}
+const INK = { pirate: '#2a1a10', officer: '#1e2e6a' } as const;
+const SIDE_KEYS = sidesJson.sides.filter((x) => x.side !== 'random').map((x) => x.side as PlayerSide);
 
 export class TitleScene extends Phaser.Scene {
   private fit!: ScreenFit;
   private state: State = 'menu';
-  private lay!: TitleLayout;
-  private bg!: Phaser.GameObjects.Graphics;
+  private bg!: Phaser.GameObjects.Graphics; // the colour above and below the picture
   private ui!: Phaser.GameObjects.Graphics;
-  private waves!: Phaser.GameObjects.TileSprite;
-  private sloop!: Phaser.GameObjects.Image;
-  private trader!: Phaser.GameObjects.Image;
-  private gulls: Phaser.GameObjects.Image[] = [];
+  private bgImage!: Phaser.GameObjects.Image;
+  private ship!: Phaser.GameObjects.Sprite;
+  private ghost!: Phaser.GameObjects.Sprite;
+  private scrolls: Phaser.GameObjects.Image[] = [];
+  private scrollTexts: { text: Phaser.GameObjects.Text; kind: 'pirate' | 'officer'; index: number }[] = [];
+  private spl!: SplashLayout;
+  private phone = false;
+  private t0 = 0;
   private titleTexts: Phaser.GameObjects.Text[] = [];
-  private subtitle!: Phaser.GameObjects.Text;
-  private plateText!: Phaser.GameObjects.Text;
   private labels = new Map<string, Phaser.GameObjects.Text>();
   private tapText!: Phaser.GameObjects.Text;
-  private footer!: Phaser.GameObjects.Text;
+  private footer!: Phaser.GameObjects.Text; // a hint line (NO LAN HOST HERE)
   private version!: Phaser.GameObjects.Text;
   private howText!: Phaser.GameObjects.Text;
-  private sideHead!: Phaser.GameObjects.Text; // M4c-1: the side screen
+  private sideHead!: Phaser.GameObjects.Text; // M4c-1: the side pop-up
   private sideTexts: Phaser.GameObjects.Text[] = [];
   private codeHead!: Phaser.GameObjects.Text;
   private codeNote!: Phaser.GameObjects.Text;
@@ -86,7 +67,6 @@ export class TitleScene extends Phaser.Scene {
   private wrong = 0; // seconds a WRONG CODE note stays
   private width = 640;
   private height = 400;
-  private flap = 0;
 
   private lanBackdrop = false; // MP-7: the LAN lobby's backdrop: the sunset sea and the ships, no title lines, no buttons, no input
 
@@ -98,10 +78,37 @@ export class TitleScene extends Phaser.Scene {
     this.lanBackdrop = data?.lan === true;
   }
 
+  preload(): void {
+    // TS-1: the pictures of this screen (a phone or a computer set). A thin bar shows the loading.
+    const touch = this.sys.game.device.input.touch;
+    this.phone = isPhoneScreen(window.innerWidth, window.innerHeight, touch, viewJson.phoneMaxShortSide);
+    const key = this.phone ? 'phone' : 'pc';
+    const a = artSize(this.phone);
+    const url = (name: string): string => assetUrl(`assets/title/${name}-${key}.png`);
+    const bar = this.add.graphics().setDepth(100);
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const bw = Math.min(200, w - 40);
+    this.load.on('progress', (v: number) => {
+      bar.clear();
+      bar.fillStyle(BAND, 1).fillRect(Math.round((w - bw) / 2) - 3, Math.round(h / 2) - 5, bw + 6, 10);
+      bar.fillStyle(0xffe066, 1).fillRect(Math.round((w - bw) / 2), Math.round(h / 2) - 2, Math.round(bw * v), 4);
+    });
+    this.load.once('complete', () => bar.destroy());
+    const need = (k: string): boolean => !this.textures.exists(k);
+    if (need(`tsBg-${key}`)) this.load.image(`tsBg-${key}`, url('bg'));
+    if (need(`tsShip-${key}`)) this.load.spritesheet(`tsShip-${key}`, url('ship'), { frameWidth: a.ship.frameW, frameHeight: a.ship.frameH });
+    if (need(`tsGhostL-${key}`)) this.load.spritesheet(`tsGhostL-${key}`, url('ghost-left'), { frameWidth: a.ghost.frameW, frameHeight: a.ghost.frameH });
+    if (need(`tsGhostR-${key}`)) this.load.spritesheet(`tsGhostR-${key}`, url('ghost-right'), { frameWidth: a.ghost.frameW, frameHeight: a.ghost.frameH });
+    if (need(`tsScrollP-${key}`)) this.load.image(`tsScrollP-${key}`, url('scroll-pirate'));
+    if (need(`tsScrollO-${key}`)) this.load.image(`tsScrollO-${key}`, url('scroll-officer'));
+  }
+
   create(): void {
-    this.gulls = [];
     this.titleTexts = [];
     this.sideTexts = [];
+    this.scrolls = [];
+    this.scrollTexts = [];
     this.labels.clear();
     this.touch = this.sys.game.device.input.touch;
     this.howTouch = this.touch;
@@ -115,21 +122,25 @@ export class TitleScene extends Phaser.Scene {
       // no storage: asks for the code as usual
     }
     const wantArena = !this.lanBackdrop && !!query?.has('arena');
-    this.makeTextures();
+    const key = this.phone ? 'phone' : 'pc';
     this.bg = this.add.graphics().setDepth(0);
-    this.waves = this.add.tileSprite(0, 0, 64, 8, 'titleWave').setOrigin(0, 0).setDepth(2);
-    this.trader = this.add.image(0, 0, 'titleTrader').setOrigin(0.5, 1).setDepth(1);
-    this.sloop = this.add.image(0, 0, 'titleSloop').setOrigin(0.5, 1).setDepth(3);
-    for (let i = 0; i < 3; i++) this.gulls.push(this.add.image(0, 0, 'titleGull0').setDepth(4));
+    this.bgImage = this.add.image(0, 0, `tsBg-${key}`).setOrigin(0, 0).setDepth(0.5);
+    this.ghost = this.add.sprite(0, 0, `tsGhostL-${key}`, 0).setOrigin(0.5, 0).setDepth(1);
+    this.ship = this.add.sprite(0, 0, `tsShip-${key}`, 0).setOrigin(0.5, 0).setDepth(3);
+    this.scrolls.push(this.add.image(0, 0, `tsScrollP-${key}`).setOrigin(0, 0).setDepth(5), this.add.image(0, 0, `tsScrollO-${key}`).setOrigin(0, 0).setDepth(5));
+    for (const kind of ['pirate', 'officer'] as const) {
+      scrollWords(kind, this.phone).forEach((w, index) => {
+        const t = this.add.text(0, 0, w.text, textStyle(w.size === 16 ? 'big' : 'main', INK[kind])).setOrigin(0.5, 0).setDepth(6);
+        this.scrollTexts.push({ text: t, kind, index });
+      });
+    }
     this.ui = this.add.graphics().setDepth(10);
     const text = (kind: 'main' | 'big' | 'huge', colour: string, depth = 12): Phaser.GameObjects.Text => this.add.text(0, 0, '', textStyle(kind, colour)).setDepth(depth);
-    // Two title lines, each with a dark copy one pixel below it (the shadow).
+    // Two title lines, each with a dark copy below it (the shadow).
     for (let i = 0; i < 4; i++) this.titleTexts.push(text('huge', i < 2 ? '#2a1008' : GOLD, i < 2 ? 11 : 12).setOrigin(0.5, 0));
-    this.subtitle = text('main', '#cfe6f7').setOrigin(0.5, 0);
-    this.plateText = text('main', '#ffffff');
-    for (const k of ['TO BATTLE!', 'HOW', 'ARENA', 'LAN', 'BACK', 'NEXT', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
+    for (const k of [...Object.values(SPLASH_LABELS), 'BACK', 'NEXT', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
     this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText('TAP TO SET SAIL');
-    this.footer = text('main', '#cfe6f7').setOrigin(0.5, 0).setText(`A GAME BY ${ABOUT.author.toUpperCase()}`);
+    this.footer = text('main', GOLD).setOrigin(0.5, 0);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
     this.howText = text('main', '#ffffff');
     this.sideHead = text('big', GOLD).setOrigin(0.5, 0).setText(sidesJson.header).setVisible(false);
@@ -138,6 +149,7 @@ export class TitleScene extends Phaser.Scene {
     this.codeNote = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.codeBox = new CodeBox();
     this.turn = new TurnDevice(this);
+    this.t0 = this.time.now / 1000;
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y));
     const kb = this.input.keyboard;
@@ -151,77 +163,43 @@ export class TitleScene extends Phaser.Scene {
     if (wantArena) this.openArena(); // MP-12b: straight to the arena (the code box if this tab is not unlocked)
   }
 
-  // ---------------------------------------------------------------- pictures
-
-  private makeTextures(): void {
-    if (this.textures.exists('titleSloop')) return;
-    const make = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void): void => {
-      const g = this.add.graphics();
-      draw(g);
-      g.generateTexture(key, w, h);
-      g.destroy();
-    };
-    make('titleSloop', 106, 56, (g) => drawShip(g, 1, true));
-    make('titleTrader', 36, 20, (g) => drawShip(g, 0.35, false));
-    make('titleWave', 64, 8, (g) => {
-      g.fillStyle(0xffffff, 0.22);
-      for (const [x, y, w] of [[2, 1, 10], [26, 3, 8], [44, 0, 12], [14, 5, 6], [50, 6, 8]] as const) g.fillRect(x, y, w, 1);
-    });
-    for (let f = 0; f < 2; f++) {
-      make(`titleGull${f}`, 9, 5, (g) => {
-        g.fillStyle(0xffffff, 1);
-        const up = f === 0;
-        for (const [x, y] of up ? ([[0, 1], [1, 0], [2, 1], [3, 2], [4, 1], [5, 0], [6, 1]] as const) : ([[0, 2], [1, 3], [2, 2], [3, 2], [4, 2], [5, 3], [6, 2]] as const)) g.fillRect(x, y, 1, 1);
-      });
-    }
-  }
-
   // ---------------------------------------------------------------- layout
 
   private layoutAll(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    this.lay = titleLayout(width, height, ABOUT.title, ABOUT.tagline, ABOUT.goal, true);
-    const l = this.lay;
-    // The sky bands, the sun, the sea: drawn once for this size.
+    this.spl = splashLayout(width, height, this.fit.isPhone);
+    const l = this.spl;
+    // The colour above and below the picture (a tall window), and the picture itself.
     const g = this.bg.clear();
-    const bandH = Math.ceil(l.horizonY / SKY.length);
-    SKY.forEach((c, i) => g.fillStyle(c, 1).fillRect(0, i * bandH, width, bandH + 1));
-    const sunX = Math.round(width * 0.72);
-    g.fillStyle(0xfff0b0, 1).fillCircle(sunX, l.horizonY - 6, 20);
-    g.fillStyle(0xffe08a, 1).fillCircle(sunX, l.horizonY - 6, 14);
-    const seaH = Math.ceil((height - l.horizonY) / SEA.length);
-    SEA.forEach((c, i) => g.fillStyle(c, 1).fillRect(0, l.horizonY + i * seaH, width, seaH + 1));
-    for (let i = 0; i < 6; i++) g.fillStyle(0xffe08a, 0.5 - i * 0.07).fillRect(sunX - 14 + i * 2, l.horizonY + 2 + i * 6, 28 - i * 4, 2); // the glitter
-    this.waves.setPosition(0, l.horizonY + 4).setSize(width, height - l.horizonY - 4);
-    this.sloop.setPosition(Math.round(width * 0.3), l.horizonY + 26);
-    this.trader.setPosition(Math.round(width * 0.8), l.horizonY + 2);
+    g.fillStyle(Phaser.Display.Color.HexStringToColor(l.art.top).color, 1).fillRect(0, 0, width, Math.max(0, l.bg.y) + 1);
+    g.fillStyle(Phaser.Display.Color.HexStringToColor(l.art.bottom).color, 1).fillRect(0, l.bg.y + l.art.bgH - 1, width, Math.max(0, height - (l.bg.y + l.art.bgH)) + 2);
+    this.bgImage.setPosition(l.bg.x, l.bg.y);
+    this.ship.setPosition(l.shipX, l.shipY);
+    this.scrolls[0]!.setPosition(l.scrollL.x, l.scrollL.y);
+    this.scrolls[1]!.setPosition(l.scrollR.x, l.scrollR.y);
     this.layoutTexts();
     this.redraw();
   }
 
   private layoutTexts(): void {
-    const l = this.lay;
+    const l = this.spl;
     const c = Math.round(this.width / 2);
-    const kind = l.titleSize === 24 ? 'huge' : 'big';
+    const shadow = l.titleSize >= 32 ? 3 : 2;
     for (let i = 0; i < 4; i++) {
-      const line = l.titleLines[i % 2];
       const t = this.titleTexts[i]!;
-      if (line === undefined) {
-        // M4e-5c (your test 6 Dec): turned from upright to sideways, the second title line of the narrow screen stayed:
-        // an unused line is emptied, so redraw() keeps it hidden.
-        paint(t, '').setVisible(false);
-        continue;
-      }
-      t.setStyle(textStyle(kind, i < 2 ? '#2a1008' : GOLD));
-      paint(t, line).setVisible(true).setPosition(c, l.titleY + (i % 2) * (l.titleSize + 4) + (i < 2 ? 2 : 0));
+      t.setStyle({ ...textStyle('huge', i < 2 ? '#2a1008' : GOLD), fontSize: `${l.titleSize}px` });
+      paint(t, TITLE_LINES[i % 2]!).setPosition(c, l.titleY + (i % 2) * l.titlePitch + (i < 2 ? shadow : 0));
     }
-    this.subtitle.setText(ABOUT.subtitle.toUpperCase()).setPosition(c, l.subtitleY);
-    this.plateText.setText(l.plateLines.join('\n')).setLineSpacing(2).setPosition(l.plate.x + 8, l.plate.y + 6);
-    this.tapText.setPosition(c, l.tapY + 4);
-    if (this.lanBackdrop) this.game.events.emit('lan-title-bottom', Math.min(0.5, (l.subtitleY + 18) / this.height)); // the lobby panel stands below the name
-    this.footer.setPosition(c, l.footerY);
-    this.version.setPosition(this.width - 6, l.footerY);
+    for (const st of this.scrollTexts) {
+      const rect = st.kind === 'pirate' ? l.scrollL : l.scrollR;
+      const w = scrollWords(st.kind, this.fit.isPhone)[st.index]!;
+      st.text.setPosition(rect.x + w.x, rect.y + w.y);
+    }
+    this.tapText.setPosition(c, l.tapY);
+    if (this.lanBackdrop) this.game.events.emit('lan-title-bottom', Math.min(0.5, (l.titleBottom + 6) / this.height)); // the lobby panel stands below the name
+    snap(this.footer, c, l.band.y - 14);
+    this.version.setPosition(this.width - 6, l.versionY);
     const how = howLayout(this.width, this.height);
     const pages = this.howTouch ? howto.touch : howto.pc;
     this.howPage = Math.min(this.howPage, pages.length - 1);
@@ -252,7 +230,7 @@ export class TitleScene extends Phaser.Scene {
   /** Draw the plates and buttons of the current state (only when something changes). */
   private redraw(): void {
     const g = this.ui.clear();
-    const l = this.lay;
+    const l = this.spl;
     const show = (k: string, rect: Rect, on: boolean, gold = false): void => {
       const t = this.labels.get(k)!;
       t.setVisible(on);
@@ -264,20 +242,20 @@ export class TitleScene extends Phaser.Scene {
     };
     const front = this.state === 'tap' || this.state === 'menu';
     const named = front || this.state === 'lan'; // MP-8: the LAN lobby shows the name of the game too, as on the Solo splash
-    for (const t of this.titleTexts) t.setVisible(named && t.text !== '');
-    this.subtitle.setVisible(named);
-    this.plateText.setVisible(front);
-    this.footer.setVisible(front || this.state === 'lan');
+    for (const t of this.titleTexts) t.setVisible(named);
+    for (const sc of this.scrolls) sc.setVisible(named || this.state === 'side');
+    for (const st of this.scrollTexts) st.text.setVisible(named || this.state === 'side');
+    this.footer.setVisible(front && this.footer.text !== '');
     this.version.setVisible(front || this.state === 'lan');
     this.tapText.setVisible(this.state === 'tap');
     this.howText.setVisible(this.state === 'how');
     this.codeHead.setVisible(this.state === 'code');
     this.codeNote.setVisible(this.state === 'code');
     if (front) {
-      g.fillStyle(0x08162a, 0.62).fillRect(l.plate.x, l.plate.y, l.plate.w, l.plate.h);
-      g.lineStyle(1, BTN_EDGE, 0.7).strokeRect(l.plate.x + 0.5, l.plate.y + 0.5, l.plate.w - 1, l.plate.h - 1);
+      g.fillStyle(BAND, 1).fillRect(l.band.x, l.band.y, l.band.w, l.band.h);
+      g.fillStyle(BTN_EDGE, 0.6).fillRect(l.band.x, l.band.y, l.band.w, 1);
     }
-    show('TO BATTLE!', l.buttons.battle, this.state === 'menu', true);
+    show('SOLO', l.buttons.solo, this.state === 'menu', true);
     show('HOW', l.buttons.how, this.state === 'menu');
     show('ARENA', l.buttons.arena, this.state === 'menu');
     show('LAN', l.buttons.lan, this.state === 'menu');
@@ -288,6 +266,16 @@ export class TitleScene extends Phaser.Scene {
     }
     const sideOn = this.state === 'side';
     const sl = sideLayout(this.width, this.height, sidesJson.sides);
+    if (sideOn) {
+      // TS-1: SOLO opens a pop-up over the scene: the picture dims, a dark panel holds the four sides.
+      g.fillStyle(0x000000, 0.45).fillRect(0, 0, this.width, this.height);
+      const left = sl.rows[0]!.button.x - 12;
+      const right = Math.max(...sl.rows.map((r) => r.textX + Math.max(...r.lines.map((x) => x.length)) * 8)) + 12;
+      const top = Math.max(0, sl.headY - 10);
+      const bottom = Math.max(sl.back.y + sl.back.h, ...sl.rows.map((r) => Math.max(r.button.y + r.button.h, r.textY + r.lines.length * 11))) + 10;
+      g.fillStyle(0x08162a, 0.94).fillRect(left, top, right - left, bottom - top);
+      g.lineStyle(1, BTN_EDGE, 0.8).strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
+    }
     show('BACK', sideOn ? sl.back : how.back, this.state === 'how' || sideOn);
     show('NEXT', how.next, this.state === 'how');
     show('TOUCH', how.toggle, this.state === 'how' && !this.howTouch);
@@ -314,20 +302,20 @@ export class TitleScene extends Phaser.Scene {
   private tap(x: number, y: number): void {
     if (this.state === 'lan') return; // the LAN lobby's HTML panel takes the taps
     if (this.turn.isShown()) return; // upright: nothing to press until the phone lies sideways
-    const l = this.lay;
+    const l = this.spl;
     if (this.state === 'tap') {
       this.setState('menu');
       return;
     }
     if (this.state === 'menu') {
-      if (inside(l.buttons.battle, x, y)) this.setState('side');
+      if (inside(l.buttons.solo, x, y)) this.setState('side');
       else if (inside(l.buttons.how, x, y)) this.setState('how');
       else if (inside(l.buttons.arena, x, y)) this.openArena();
       else if (inside(l.buttons.lan, x, y)) this.openLan();
     } else if (this.state === 'side') {
       const sl = sideLayout(this.width, this.height, sidesJson.sides);
       const row = sl.rows.find((r) => inside(r.button, x, y));
-      if (row) this.startGame(false, row.side as PlayerSide);
+      if (row) this.startGame(false, row.side === 'random' ? randomSide(SIDE_KEYS, Math.random()) : (row.side as PlayerSide));
       else if (inside(sl.back, x, y)) this.setState('menu');
     } else if (this.state === 'how') {
       const how = howLayout(this.width, this.height);
@@ -352,15 +340,16 @@ export class TitleScene extends Phaser.Scene {
     if (this.state === 'tap') {
       if (k === 'enter' || k === ' ') this.setState('menu');
     } else if (this.state === 'menu') {
-      if (k === 'enter' || k === 'b') this.setState('side');
+      if (k === 'enter' || k === 'b' || k === 's') this.setState('side');
       else if (k === 'h') this.setState('how');
       else if (k === 'a') {
         e.preventDefault(); // the letter must not land in the code field that opens
         this.openArena();
       } else if (k === 'l') this.openLan();
     } else if (this.state === 'side') {
-      const hit = sidesJson.sides.find((x, i) => k === String(i + 1) || k === x.label[0]!.toLowerCase());
-      if (hit) this.startGame(false, hit.side as PlayerSide);
+      // RANDOM is the 4th row: key 4 or X (R stays RENEGADE).
+      const hit = sidesJson.sides.find((x, i) => k === String(i + 1) || (x.side === 'random' ? k === 'x' : k === x.label[0]!.toLowerCase()));
+      if (hit) this.startGame(false, hit.side === 'random' ? randomSide(SIDE_KEYS, Math.random()) : (hit.side as PlayerSide));
       else if (k === 'escape' || k === 'backspace') this.setState('menu');
     } else if (this.state === 'how') {
       if (k === 'escape' || k === 'enter' || k === 'backspace') this.setState('menu');
@@ -391,8 +380,8 @@ export class TitleScene extends Phaser.Scene {
         window.location.search = '?join';
       })
       .catch(() => {
-        this.footer.setText('NO LAN HOST HERE: RUN npm run serve');
-        this.time.delayedCall(5000, () => this.footer.setText(`A GAME BY ${ABOUT.author.toUpperCase()}`));
+        this.footer.setText('NO LAN HOST HERE: RUN npm run serve').setVisible(true);
+        this.time.delayedCall(5000, () => this.footer.setText('').setVisible(false));
       });
   }
 
@@ -435,17 +424,15 @@ export class TitleScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     const t = time / 1000;
-    this.waves.tilePositionX = Math.round(t * 6);
-    if (this.lay) {
-      const baseY = this.lay.horizonY + 26;
-      this.sloop.y = baseY + Math.round(Math.sin(t * 1.3) * 2);
-      this.trader.x = Math.round(this.width * 0.8 - (t * 1.5) % 40);
-      this.flap += delta / 1000;
-      this.gulls.forEach((gl, i) => {
-        gl.x = Math.round((((t * (14 + i * 5) + i * 190) % (this.width + 40)) as number) - 20);
-        gl.y = Math.round(this.lay.horizonY - 90 + i * 14 + Math.sin(t * 2 + i) * 6);
-        gl.setTexture(`titleGull${Math.floor((this.flap * 4 + i) % 2)}`);
-      });
+    if (this.spl) {
+      const l = this.spl;
+      const frame = Math.floor(t * MOTION.fps) % l.art.ship.frames;
+      this.ship.setFrame(frame);
+      // The Flying Dutchman patrols between the two scrolls, slowly; at each end she turns round.
+      const p = patrol(t - this.t0, l.ghostLane.min, l.ghostLane.max, MOTION.ghostSpeed, MOTION.ghostTurnS);
+      const key = `${p.facing === 'left' ? 'tsGhostL' : 'tsGhostR'}-${l.key}`;
+      if (this.ghost.texture.key !== key) this.ghost.setTexture(key);
+      this.ghost.setFrame((frame + 3) % l.art.ghost.frames).setPosition(p.x, l.ghostY).setScale(Math.max(0.04, p.squash), 1);
     }
     this.tapText.setAlpha(Math.sin(t * 4) > -0.3 ? 1 : 0.25);
     const upright = isPortraitTouch(window.innerWidth, window.innerHeight, this.touch);

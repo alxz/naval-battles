@@ -148,7 +148,9 @@ export function sideLayout(width: number, height: number, items: readonly { side
     rows.push({ side: it.side, button: { x: left, y, w: bw, h: BUTTON_H }, textX: left + bw + GAP, textY: y + Math.max(0, Math.round((h - lines.length * 11) / 2)) + 1, lines });
     y += h + (phone ? 6 : 12);
   }
-  return { headY: phone ? 8 : 18, rows, back: { x: left, y, w: buttonWidth('BACK'), h: BUTTON_H } };
+  // TS-1: four sides do not leave room for BACK under the rows on a phone: it stands at the right end of the header row.
+  const back: Rect = phone ? { x: left + total - buttonWidth('BACK'), y: 4, w: buttonWidth('BACK'), h: BUTTON_H } : { x: left, y, w: buttonWidth('BACK'), h: BUTTON_H };
+  return { headY: phone ? 8 : 18, rows, back };
 }
 
 export function inside(r: Rect, x: number, y: number): boolean {

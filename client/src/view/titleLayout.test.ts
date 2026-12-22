@@ -86,7 +86,7 @@ describe('sideLayout (M4c-1)', () => {
   const items = sidesJson.sides;
   it.each(SIZES)('at %i x %i every row, text and BACK lie inside the screen and do not overlap', (w, h) => {
     const l = sideLayout(w, h, items);
-    expect(l.rows).toHaveLength(3);
+    expect(l.rows).toHaveLength(items.length);
     let prevBottom = 0;
     for (const r of l.rows) {
       expect(r.button.x).toBeGreaterThanOrEqual(0);
@@ -95,7 +95,9 @@ describe('sideLayout (M4c-1)', () => {
       expect(r.textX + Math.max(...r.lines.map((x) => x.length)) * 8).toBeLessThanOrEqual(w);
       prevBottom = Math.max(r.button.y + r.button.h, r.textY + r.lines.length * 11);
     }
-    expect(l.back.y).toBeGreaterThanOrEqual(prevBottom);
+    if (h < 300) expect(l.back.y + l.back.h).toBeLessThanOrEqual(l.rows[0]!.button.y); // a phone: BACK in the header row
+    else expect(l.back.y).toBeGreaterThanOrEqual(prevBottom);
     expect(l.back.y + l.back.h).toBeLessThanOrEqual(h);
+    expect(prevBottom).toBeLessThanOrEqual(h);
   });
 });
