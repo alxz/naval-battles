@@ -9,7 +9,9 @@ import type { Port } from './port';
 import type { Contract, ContractKind, ContractOffer, ShipState, World } from './types';
 
 export const OFFERS_PER_PORT = 3;
-export const SLOT_SECONDS = 600; // new offers every 10 game minutes
+export const SLOT_SECONDS = 720; // QB-1: new offers every game day (12 minutes, the length of a day, D42)
+/** QB-1: a job that was done is off the board for this many slots, then it may come back with another pay. */
+export const COOLDOWN_SLOTS = 3;
 /** A VIP gives you the way at this mean speed (m/s, upwind legs included) plus a quarter, at least 10 minutes. */
 export const VIP_MEAN_MPS = 5;
 export function vipMinutes(from: Port, to: Port): number {
@@ -20,6 +22,16 @@ export const RATE_PER_100M: Record<ContractKind, number> = { valuables: 9, spy: 
 export const MIN_PAY = 80;
 /** A port offers a job only if its treasury covers this many times the pay. */
 export const TREASURY_COVER = 1.2;
+
+/** QB-1: the key of a job (the same port, kind and goal are "the same job"). */
+export function jobKey(from: number, kind: ContractKind, to: number): string {
+  return `${from}:${kind}:${to}`;
+}
+
+/** QB-1: the jobs a ship has done so far. */
+export function jobsDone(world: World, shipId: number): number {
+  return world.jobBook?.done[shipId] ?? 0;
+}
 
 const KINDS: readonly ContractKind[] = ['valuables', 'spy', 'vip'];
 
@@ -56,7 +68,10 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
     const to = sisters[Math.floor(h / 7) % sisters.length]!;
     if (seen.has(`${kind}:${to.i}`)) continue; // no two the same
     seen.add(`${kind}:${to.i}`);
-    const pay = payFor(kind, from, to.p);
+    const taken = world.jobBook?.taken[jobKey(index, kind, to.i)];
+    if (taken !== undefined && slot - taken < COOLDOWN_SLOTS) continue; // QB-1: done lately: off the board for a while
+    // QB-1: the conditions change from day to day: the pay is 85..125 % of the road's worth
+    const pay = Math.max(MIN_PAY, Math.round((payFor(kind, from, to.p) * (0.85 + ((h >>> 9) % 41) / 100)) / 10) * 10);
     if (money && money.treasury < pay * TREASURY_COVER) continue; // a poor port offers less
     out.push({ index: k, kind, toPort: to.i, toName: to.p.name, pay, ...(kind === 'vip' ? { limitMin: vipMinutes(from, to.p) } : {}) });
   }
@@ -76,7 +91,10 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   if (isOffenderOf(ship, at)) return 'offender';
   const offer = offersAt(world, at, ports).find((o) => o.index === offerIndex);
   if (!offer) return 'gone';
-  const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
+  const purse = purseAt(world, at);
+  if (purse && purse.treasury < offer.pay) return 'poor'; // QB-1: the pay is held back, the port must have it
+  if (purse) purse.treasury -= offer.pay; // ... (escrow)
+  const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
   (world.contracts ??= []).push(c);
   world.events.push({ type: 'contractAccepted', shipId: ship.id, kind: c.kind, fromPort: c.fromPort, toPort: c.toPort, pay: c.pay });
   return null;
@@ -86,7 +104,15 @@ export function abandonContract(world: World, shipId: number): void {
   const c = contractOf(world, shipId);
   if (!c) return;
   world.contracts = world.contracts!.filter((x) => x !== c);
+  refund(world, c);
   world.events.push({ type: 'contractFailed', shipId, kind: c.kind, reason: 'abandoned' });
+}
+
+/** QB-1: a lost job gives the held-back pay back to the port that offered it. */
+function refund(world: World, c: Contract): void {
+  if (!c.escrow) return;
+  const purse = purseAt(world, c.fromPort);
+  if (purse) purse.treasury += c.pay;
 }
 
 /** Every step: land the load (pay), lose it with the ship, lose a VIP who waited too long. */
@@ -97,20 +123,26 @@ export function stepContracts(world: World, ports: readonly Port[] = PORTS): voi
   for (const c of list) {
     const ship = world.ships.find((s) => s.id === c.shipId);
     if (!ship || ship.sunk) {
+      refund(world, c);
       world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason: 'lost' });
       continue;
     }
     if (c.deadlineTick !== undefined && world.tick > c.deadlineTick) {
+      refund(world, c);
       world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason: 'late' });
       continue;
     }
     const at = safePortIndex(ship.x, ship.y, ports);
     if (at === c.toPort && !isOffenderOf(ship, at)) {
+      // QB-1: the pay was held back when the job was taken: you get all of it (an old contract without the escrow is paid from what the port has)
       const purse = purseAt(world, c.fromPort);
-      const paid = Math.max(0, Math.min(c.pay, purse ? purse.treasury : c.pay));
-      if (purse) purse.treasury -= paid;
+      const paid = c.escrow ? c.pay : Math.max(0, Math.min(c.pay, purse ? purse.treasury : c.pay));
+      if (purse && !c.escrow) purse.treasury -= paid;
       ship.gold = (ship.gold ?? 0) + paid;
-      world.events.push({ type: 'contractDone', shipId: c.shipId, kind: c.kind, toPort: c.toPort, gold: paid });
+      const book = (world.jobBook ??= { done: {}, taken: {} });
+      book.done[c.shipId] = (book.done[c.shipId] ?? 0) + 1;
+      book.taken[jobKey(c.fromPort, c.kind, c.toPort)] = slotOf(world);
+      world.events.push({ type: 'contractDone', shipId: c.shipId, kind: c.kind, toPort: c.toPort, gold: paid, jobs: book.done[c.shipId] });
       continue;
     }
     keep.push(c);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PORTS } from './port';
 import { createWorld } from './world';
-import { RATE_PER_100M, abandonContract, acceptContract, contractOf, offersAt, payFor, slotOf, stepContracts } from './contracts';
+import { COOLDOWN_SLOTS, RATE_PER_100M, SLOT_SECONDS, abandonContract, acceptContract, contractOf, jobKey, jobsDone, offersAt, payFor, slotOf, stepContracts } from './contracts';
 import { newEconomy, purseAt } from './economy';
 import type { World } from './types';
 
@@ -37,11 +37,11 @@ describe('LS-6: the quest board', () => {
     const w = world();
     const a = JSON.stringify(offersAt(w, SPAIN));
     const s0 = slotOf(w);
-    w.tick += 30 * 600;
+    w.tick += 30 * SLOT_SECONDS;
     expect(slotOf(w)).toBe(s0 + 1);
     const seen = new Set<string>([a]);
     for (let i = 0; i < 6; i++) {
-      w.tick += 30 * 600;
+      w.tick += 30 * SLOT_SECONDS;
       seen.add(JSON.stringify(offersAt(w, SPAIN)));
     }
     expect(seen.size).toBeGreaterThan(1);
@@ -76,8 +76,8 @@ describe('LS-6: the quest board', () => {
     at(w, SPAIN);
     const o = offersAt(w, SPAIN)[0]!;
     acceptContract(w, s, o.index);
-    const before = purseAt(w, SPAIN)!.treasury;
     const gold = s.gold ?? 0;
+    const before = purseAt(w, SPAIN)!.treasury + o.pay; // QB-1: the pay was held back at the accept
     stepContracts(w);
     expect(contractOf(w, s.id)).toBeDefined(); // still in the first port
     at(w, o.toPort);
@@ -110,5 +110,60 @@ describe('LS-6: the quest board', () => {
     s.y = 100000;
     stepContracts(w);
     expect(w.events.some((e) => e.type === 'contractFailed' && e.reason === 'late')).toBe(true);
+  });
+
+  it('QB-1: the pay is held back when the job is taken and paid whole, even if the port has spent its gold since', () => {
+    const w = world();
+    const s = w.ships[0]!;
+    at(w, SPAIN);
+    const o = offersAt(w, SPAIN)[0]!;
+    const t0 = purseAt(w, SPAIN)!.treasury;
+    acceptContract(w, s, o.index);
+    expect(purseAt(w, SPAIN)!.treasury).toBe(t0 - o.pay);
+    purseAt(w, SPAIN)!.treasury = 0; // the port spends the rest
+    at(w, o.toPort);
+    stepContracts(w);
+    const done = w.events.find((e) => e.type === 'contractDone');
+    expect(done && done.type === 'contractDone' ? done.gold : 0).toBe(o.pay);
+  });
+  it('QB-1: a lost or abandoned job gives the held-back pay back to the port', () => {
+    const w = world();
+    const s = w.ships[0]!;
+    at(w, SPAIN);
+    const o = offersAt(w, SPAIN)[0]!;
+    const t0 = purseAt(w, SPAIN)!.treasury;
+    acceptContract(w, s, o.index);
+    abandonContract(w, s.id);
+    expect(purseAt(w, SPAIN)!.treasury).toBe(t0);
+  });
+  it('QB-1: a done job counts, leaves the board for a while and may return with another pay', () => {
+    const w = world();
+    const s = w.ships[0]!;
+    at(w, SPAIN);
+    const o = offersAt(w, SPAIN)[0]!;
+    acceptContract(w, s, o.index);
+    at(w, o.toPort);
+    stepContracts(w);
+    expect(jobsDone(w, s.id)).toBe(1);
+    const key = jobKey(SPAIN, o.kind, o.toPort);
+    expect(w.jobBook!.taken[key]).toBe(slotOf(w));
+    expect(offersAt(w, SPAIN).some((x) => x.kind === o.kind && x.toPort === o.toPort)).toBe(false);
+    w.tick += 30 * SLOT_SECONDS * COOLDOWN_SLOTS;
+    // after the cooldown the same job can stand on the board again
+    let back = false;
+    for (let i = 0; i < 40 && !back; i++) {
+      back = offersAt(w, SPAIN).some((x) => x.kind === o.kind && x.toPort === o.toPort);
+      w.tick += 30 * SLOT_SECONDS;
+    }
+    expect(back).toBe(true);
+  });
+  it('QB-1: the pay of the same road changes from day to day (85..125 %)', () => {
+    const w = world();
+    const pays = new Set<number>();
+    for (let i = 0; i < 30; i++) {
+      for (const o of offersAt(w, SPAIN)) pays.add(o.pay);
+      w.tick += 30 * SLOT_SECONDS;
+    }
+    expect(pays.size).toBeGreaterThan(3);
   });
 });

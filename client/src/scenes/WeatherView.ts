@@ -16,7 +16,6 @@ function h01(a: number, b: number): number {
 export class WeatherView {
   private readonly g: Phaser.GameObjects.Graphics;
   private clock = 0;
-  private flashUntil = 0;
   private readonly floes_: { x: number; y: number; size: number; age: number; rot: number }[] = []; // LS-5b
   private readonly floeLast = new Map<number, number>();
   private floeClock = 0;
@@ -38,12 +37,8 @@ export class WeatherView {
       this.patch(g, c, s);
       if (c.kind === 'snow') this.snow(g, c, s, k, view, fall);
       else this.rain(g, c, s, k, view, fall);
-      if (c.kind === 'squall' && lightNow(world) < 0.6 && h01(Math.floor(this.clock * 2), c.id) < 0.03) this.flashUntil = this.clock + 0.12;
     }
-    if (this.clock < this.flashUntil) {
-      g.fillStyle(0xe8f0ff, 0.25);
-      g.fillRect((view.x - view.half) * s, (view.y - view.half) * s, view.half * 2 * s, view.half * 2 * s);
-    }
+    this.lightning(g, world, s, k, view);
     this.floes(g, world, dt, s, k, view); // LS-5b
     for (const sp of w.spouts) {
       if (Math.abs(sp.x - view.x) > view.half + 100 || Math.abs(sp.y - view.y) > view.half + 100) continue;
@@ -65,6 +60,51 @@ export class WeatherView {
         g.fillStyle(0xffffff, 0.6);
         g.fillCircle(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.2 * k);
       }
+    }
+  }
+
+  /**
+   * HC-5b (your wish 21 Dec): lightning in the heart of a squall or a hard rain: every cell flashes now and then (a slot of 7 s, a flash in about
+   * half of them: a bolt at the cell's centre when it is on the screen, and the whole screen lights up as a double flash, the stronger the
+   * nearer the watcher is). Drawn from the world time (no random numbers), so it is the same on every screen.
+   */
+  private lightning(g: Phaser.GameObjects.Graphics, world: World, s: number, k: number, view: { x: number; y: number; half: number }): void {
+    const w = world.weather;
+    if (!w) return;
+    const t = world.tick / 30;
+    const day = lightNow(world) >= 0.6;
+    let screen = 0;
+    for (const c of w.cells) {
+      if (!(c.kind === 'squall' || (c.kind === 'rain' && c.strength >= 0.75))) continue;
+      const reach = c.radiusM + 800;
+      const d = Math.hypot(c.x - view.x, c.y - view.y);
+      if (d > reach) continue;
+      const slot = Math.floor((t + c.id * 3) / 7);
+      const h = h01(slot, c.id + 11);
+      if (h >= 0.55) continue; // no flash in this slot
+      const dt0 = ((t + c.id * 3) % 7) - h * 8; // seconds since the flash began (the start somewhere in the first 4.4 s of the slot)
+      if (dt0 < 0 || dt0 > 0.5) continue;
+      const v = dt0 < 0.1 ? 1 : dt0 < 0.18 ? 0.15 : dt0 < 0.3 ? 0.8 : Math.max(0, 0.8 * (1 - (dt0 - 0.3) / 0.2));
+      const near = 1 - d / reach;
+      screen = Math.max(screen, v * (0.12 + 0.5 * near) * (day ? 0.6 : 1));
+      if (Math.abs(c.x - view.x) < view.half && Math.abs(c.y - view.y) < view.half) {
+        // the bolt: a jagged line down from the cloud to the sea at the heart of the cell
+        let x = c.x;
+        let y = c.y - 220;
+        g.lineStyle(2.2 * k, 0xf4f8ff, v);
+        g.beginPath();
+        g.moveTo(x * s, y * s);
+        for (let i = 1; i <= 8; i++) {
+          x = c.x + (h01(slot * 9 + i, c.id) - 0.5) * 60;
+          y = c.y - 220 + i * 27.5;
+          g.lineTo(x * s, y * s);
+        }
+        g.strokePath();
+      }
+    }
+    if (screen > 0.01) {
+      g.fillStyle(0xe8f0ff, Math.min(0.6, screen));
+      g.fillRect((view.x - view.half) * s, (view.y - view.half) * s, view.half * 2 * s, view.half * 2 * s);
     }
   }
 

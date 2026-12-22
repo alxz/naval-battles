@@ -1232,7 +1232,7 @@ export class SeaScene extends Phaser.Scene {
         if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()} FOR ${e.pay} GOLD`;
         else if (e.type === 'contractDone') {
           title = 'JOB DONE';
-          line = `${KIND} LANDED AT ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()}: ${e.gold} GOLD PAID`;
+          line = `${KIND} LANDED AT ${(PORTS[e.toPort]?.name ?? '?').toUpperCase()}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
         } else {
           title = 'JOB LOST';
           good = false;

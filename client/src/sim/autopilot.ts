@@ -58,7 +58,9 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     }
     const next = route.points[0];
     if (!next) {
-      commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true }); // the last point: it holds its course
+      // QB-1 (your wish 21 Dec): the last point of a route: the ship stops there (the rudder amidships, the sails furled); the sails are yours again after
+      commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });
+      if (ship.sailLevel > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: 0, auto: true });
       continue;
     }
     route.tackSeconds += thinkSeconds;

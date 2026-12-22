@@ -69,13 +69,15 @@ export class NightView {
    * `ships` with `seen(i)`: the ships the watcher may see (any level); `me`: your ship (its lanterns on the icon);
    * `view`: the centre of the view (metres) and half its size (metres), to draw only the lights on the screen.
    */
-  update(world: World, ships: readonly ShipState[], seen: (i: number) => boolean, _me: ShipState | undefined, s: number, dt: number, screen: { w: number; h: number }, view: { x: number; y: number; half: number }, iconAt: { x: number; y: number }): void {
+  update(world: World, ships: readonly ShipState[], seen: (i: number) => boolean, me: ShipState | undefined, s: number, dt: number, screen: { w: number; h: number }, view: { x: number; y: number; half: number }, iconAt: { x: number; y: number }): void {
     this.clock += dt;
     const light = lightNow(world);
     const shade = nightShade(light);
+    // HC-5b (your wish 21 Dec): without your lanterns the night is darker round you (the sight is shorter in the sim too, sim/daylight.ts)
+    const dark = me && !me.sunk && !lanternsLit(me) ? Math.min(0.8, shade * 1.35) : shade;
     const g = this.glow.clear();
     const diag = Math.hypot(screen.w, screen.h);
-    this.veil.setPosition(screen.w / 2, screen.h / 2).setSize(diag, diag).setOrigin(0.5).setFillStyle(0x0a1838, shade).setVisible(shade > 0.01);
+    this.veil.setPosition(screen.w / 2, screen.h / 2).setSize(diag, diag).setOrigin(0.5).setFillStyle(0x0a1838, dark).setVisible(dark > 0.01);
     if (shade > 0.05) {
       const k = Math.max(1, s);
       const near = (x: number, y: number): boolean => Math.abs(x - view.x) < view.half && Math.abs(y - view.y) < view.half;
@@ -88,12 +90,22 @@ export class NightView {
         const cx = Math.cos(ship.headingRad);
         const cy = Math.sin(ship.headingRad);
         const flick = 0.85 + 0.15 * Math.sin(this.clock * 9 + ship.id);
+        const poolM = Math.max(30, (params?.length ?? 36) * 0.95); // the light of a lamp reaches about a hull length round it
         for (const spot of lanternSpots(lanternCount(ship.shipClass))) {
           // LS-8: the lamp hangs on a short pole outside the hull (the bow and stern lamps past the tips, the side lamps past the rails)
           const f = spot.side === 0 ? spot.f * 1.18 : spot.f * 1.05;
           const sd = spot.side * 1.45;
           const x = (ship.x + cx * len * f - cy * beam * sd) * s;
           const y = (ship.y + cy * len * f + cx * beam * sd) * s;
+          // a pool of warm light on the sea (and the hulls) round the lamp: only the bow and stern lamps throw a big one
+          if (Math.abs(spot.f) >= 0.5) {
+            g.setBlendMode(Phaser.BlendModes.ADD);
+            for (const r of [1, 0.78, 0.58, 0.4, 0.24]) {
+              g.fillStyle(0xff9a40, 0.05 * shade * flick);
+              g.fillCircle(x, y, poolM * r * s);
+            }
+            g.setBlendMode(Phaser.BlendModes.NORMAL);
+          }
           g.fillStyle(0xffa030, 0.26 * shade * flick * 1.7);
           g.fillCircle(x, y, 10 * k);
           g.fillStyle(0xffc860, 0.5 * shade * flick * 1.7);

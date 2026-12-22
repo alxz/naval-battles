@@ -162,7 +162,7 @@ export type SimEvent =
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number } // LS-6
-  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number } // LS-6
+  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number } // LS-6; QB-1: `jobs` = the jobs this ship has done now
   | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' } // LS-6
   | { type: 'whirlpoolBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5: the sea turns (a warning first)
   | { type: 'whirlpoolHit'; shipId: number; id: number; hull: number; men: number } // LS-5: a ship in the core
@@ -633,6 +633,7 @@ export interface World {
   goals?: Record<string, CaptainGoal>;
   /** LS-6: the carry contracts taken from a port's board (one a ship). */
   contracts?: Contract[];
+  jobBook?: JobBook; // QB-1
   goalSeed?: number; // MP-13: mixed into the goal seeds (the host's seed)
   /** MP-12: who hurt which ship (damage ledger, enemies only), the winning points of every ship and the sinkings credited (sim/credit.ts). */
   credit?: { damage: Record<number, Record<number, number>>; points: Record<number, number>; sinks: Record<number, number> };
@@ -1588,6 +1589,14 @@ export interface Contract {
   pay: number;
   acceptedTick: number;
   deadlineTick?: number;
+  /** QB-1: the pay is held back from the giving port's treasury when the job is taken (a sure pay), and goes back to it if the job is lost. */
+  escrow?: boolean;
+}
+
+/** QB-1: the quest book of the world: jobs done by each ship, and the slot a job was last done in (it is off the board for a while). */
+export interface JobBook {
+  done: Record<number, number>;
+  taken: Record<string, number>;
 }
 
 export interface Happening {

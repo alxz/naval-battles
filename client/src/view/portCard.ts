@@ -9,7 +9,7 @@ import { ECONOMY, crownNationOf, crownOf } from '../sim/economy';
 import { lawRange } from '../sim/law';
 import { RELATIONS, feeFor, relationOf, serves } from '../sim/relations';
 import { goodsOf } from '../sim/trade';
-import { contractOf, offersAt } from '../sim/contracts';
+import { contractOf, jobsDone, offersAt } from '../sim/contracts';
 import { isOffenderOf, safePortIndex } from '../sim/law';
 import type { Relation } from '../sim/relations';
 import type { Port } from '../sim/port';
@@ -191,6 +191,8 @@ export function portCardView(input: CardInput): CardView {
     const mine = contractOf(world, viewer.id);
     const here = safePortIndex(viewer.x, viewer.y, ports) === index && !isOffenderOf(viewer, index);
     const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP' };
+    const doneJobs = jobsDone(world, viewer.id);
+    if (doneJobs > 0) board.push({ label: 'Jobs you have done', value: String(doneJobs), tone: 'good' }); // QB-1
     if (mine) {
       board.push({ label: 'Your job', value: '', head: true });
       board.push({ label: KIND[mine.kind] ?? mine.kind, value: `to ${ports[mine.toPort]?.name ?? '?'}` });
