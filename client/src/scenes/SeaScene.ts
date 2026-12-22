@@ -75,6 +75,7 @@ import { chartVillages, hintVillageId, villageHint, villageToast, villageView, s
 import { VILLAGE_SITES, villageGunCount } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
+export const TOAST_FADE_MIN = 0.65;
 const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
 import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
@@ -2457,7 +2458,7 @@ export class SeaScene extends Phaser.Scene {
         this.boardingUi.setToastSlot(other);
       }
     }
-    const goal = r && this.targetUnder(r) ? 0.3 : 1;
+    const goal = r && this.targetUnder(r) ? TOAST_FADE_MIN : 1; // your wish 21 Dec: the text must stay readable (above 50 %)
     this.toastFade += Math.sign(goal - this.toastFade) * Math.min(Math.abs(goal - this.toastFade), 0.1);
     this.boardingUi.setToastAlpha(r ? this.toastFade : 1);
   }
