@@ -9,7 +9,8 @@ describe('the standing orders window', () => {
     const o = ORDER_PRESETS.careful;
     for (const row of orderRows(o)) expect(row.buttons.filter((b) => b.on)).toHaveLength(1);
     const legend = orderRows(o).find((r) => r.label === 'LEGEND')!;
-    expect(legend.buttons.map((b) => b.label)).toEqual(['GO ON', 'EVADE', 'STOP, BELL']);
+    expect(legend.buttons.map((b) => b.label)).toEqual(['GO ON', 'EVADE', 'STOP, BELL', 'ATTACK']);
+    expect(orderRows(o).find((r) => r.label === 'VILLAGE THAT FIRES')!.buttons.map((b) => b.label)).toEqual(['GO ROUND', 'GO ON', 'SILENCE', 'AND LAND']);
     expect(legend.buttons[2]!.next).toEqual({ ...o, legend: 'stop' });
   });
   it('the ready sets: the one in force is pressed, a mix presses none', () => {

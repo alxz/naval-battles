@@ -69,10 +69,11 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     const order = orderStep(world, route, ship, islands, thinkSeconds);
     if (order.callFriends) commands.push({ type: 'callHelp', shipId: ship.id });
     if (order.act !== 'route') {
-      const level = order.act === 'stop' ? 0 : p.sails;
+      const level = order.act === 'stop' ? 0 : order.act === 'attack' ? order.sails : p.sails;
       if (!route.handSails && Math.abs(ship.sailLevel - level) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: level, auto: true });
       let rudder = 0;
-      if (order.act === 'evade') {
+      if (order.act === 'attack' && order.fire) commands.push(order.fire);
+      if (order.act === 'evade' || order.act === 'attack') {
         const beat = route.meet ?? route; // her own tacks: those of the route wait
         beat.tackSeconds += thinkSeconds;
         let away = steerWithTacks(order.headingRad, params, world.wind, beat, bp);

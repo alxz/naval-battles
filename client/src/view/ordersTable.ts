@@ -1,5 +1,5 @@
 // SO-1: the words of the standing orders window (pure, no Phaser; drawn by scenes/OrdersWindow.ts), and the captain's choice kept in the browser.
-import { cleanOrders, ORDER_CHOICES, ORDER_PRESETS, presetOf } from '../sim/orders';
+import { cleanOrders, ORDER_CHOICES, ORDER_PRESETS, presetOf, VILLAGE_CHOICES } from '../sim/orders';
 import type { OrderPreset } from '../sim/orders';
 import type { MeetKind, StandingOrders } from '../sim/types';
 
@@ -17,7 +17,8 @@ export interface OrderRow {
   buttons: OrderButton[];
 }
 
-const ACT_WORDS = { go: 'GO ON', evade: 'EVADE', stop: 'STOP, BELL' } as const;
+const ACT_WORDS = { go: 'GO ON', evade: 'EVADE', stop: 'STOP, BELL', attack: 'ATTACK' } as const;
+const VILLAGE_WORDS = { round: 'GO ROUND', go: 'GO ON', silence: 'SILENCE', land: 'AND LAND' } as const;
 const KIND_WORDS: Record<MeetKind, string> = { merchant: 'MERCHANT', warship: 'FOREIGN WARSHIP', pirate: 'PIRATE, RENEGADE', legend: 'LEGEND' };
 const PRESET_WORDS: Record<OrderPreset, string> = { careful: 'CAREFUL', route: 'KEEP THE ROUTE', hunter: 'HUNTER' };
 
@@ -35,10 +36,7 @@ export function orderRows(o: Orders): OrderRow[] {
   }));
   rows.push({
     label: 'VILLAGE THAT FIRES',
-    buttons: [
-      { label: 'GO ON', on: o.village === 'go', next: { ...o, village: 'go' } },
-      { label: 'GO ROUND', on: o.village === 'round', next: { ...o, village: 'round' } },
-    ],
+    buttons: VILLAGE_CHOICES.map((act) => ({ label: VILLAGE_WORDS[act], on: o.village === act, next: { ...o, village: act } })),
   });
   rows.push({
     label: 'CALL THE FRIENDS',
@@ -63,6 +61,10 @@ export const SHORT_WORDS: Readonly<Record<string, string>> = {
   'CALL THE FRIENDS': 'FRIENDS',
   'KEEP THE ROUTE': 'KEEP ROUTE',
   'STOP, BELL': 'BELL',
+  ATTACK: 'FIGHT',
+  'GO ROUND': 'ROUND',
+  SILENCE: 'GUNS',
+  'AND LAND': 'LAND',
 };
 
 const KEY = 'naval.orders';
@@ -99,7 +101,7 @@ export interface OrdersLayout {
   buttonH: number;
   labelW: number;
   presetW: number;
-  /** The width of one button of a row (every row has room for three). */
+  /** The width of one button of a row (every row has room for four). */
   buttonW: number;
   /** Big letters (16 px) and short words. */
   large: boolean;
@@ -111,7 +113,7 @@ const PAD = 14;
 
 /** Where everything stands: a computer: a sheet in the middle; fingers: the whole screen (your test 22 Dec). `large`: the big letters. */
 export function ordersLayout(width: number, height: number, touch: boolean, large = false): OrdersLayout {
-  const w = touch ? width - 6 : Math.min(width - 8, large ? 520 : 372);
+  const w = touch ? width - 6 : Math.min(width - 8, large ? 600 : 440);
   const titleH = touch ? 30 : 34;
   const gap = 8;
   const rowH = touch ? Math.max(24, Math.min(40, Math.floor((height - 4 - titleH - gap - 6) / 7))) : large ? 28 : 20;
@@ -130,7 +132,7 @@ export function ordersLayout(width: number, height: number, touch: boolean, larg
     buttonH: rowH - 4,
     labelW,
     presetW: Math.floor((w - 2 * PAD - 8) / 3),
-    buttonW: Math.floor((w - 2 * PAD - labelW - 8) / 3),
+    buttonW: Math.floor((w - 2 * PAD - labelW - 12) / 4),
     large,
     notesY: h - (rowsY + 6 * rowH) >= 28 ? rowsY + 6 * rowH + 4 : null,
   };

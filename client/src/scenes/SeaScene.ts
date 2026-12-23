@@ -1253,7 +1253,7 @@ export class SeaScene extends Phaser.Scene {
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
       if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
-      if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade')) {
+      if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) {
         // SO-1: the ship's bell: three strokes for the alarm, one for bearing away
         const mine = this.ship(this.myId);
         if (mine) for (let i = 0; i < (e.what === 'alarm' ? 3 : 1); i++) this.time.delayedCall(i * 500, () => this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 0));

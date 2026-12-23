@@ -2,11 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { thinkAutopilot } from './autopilot';
 import { applyCommand } from './commands';
-import { AUTOPILOT, BOTS, ORDERS } from './data';
+import { AUTOPILOT, BOTS, ORDERS, SHIP_CLASSES } from './data';
 import { DAYLIGHT, darkSpeedFactor } from './daylight';
 import { berthHeading, circlesFor, cleanOrders, kindOfShip, ORDER_PRESETS, orderStep, presetOf } from './orders';
 import { stepWorld, STEP_SECONDS } from './step';
 import { createWorld } from './world';
+import { gunsWorking, makeVillages, sideKey } from './villages';
+import { seawardRad } from './villageGuns';
 import type { AutoRoute, SimEvent, StandingOrders, World } from './types';
 
 /** You at (0, 0) heading east with a route 3 km on, and one other ship at (x, y); the wind from the north. */
@@ -29,7 +31,7 @@ const helm = (w: World): SimEvent[] => w.events.filter((e) => e.type === 'helm')
 describe('the table of orders (SO-1)', () => {
   it('the command keeps one entry a ship, and cleans what it is given', () => {
     const { w } = meeting(3000, 0, spain);
-    applyCommand(w, { type: 'setOrders', shipId: 1, orders: { warship: 'attack', pirate: 'go', village: 7 } as never });
+    applyCommand(w, { type: 'setOrders', shipId: 1, orders: { warship: 'board', pirate: 'go', village: 7 } as never });
     expect(w.orders).toHaveLength(1);
     expect(w.orders![0]).toEqual({ shipId: 1, ...ORDER_PRESETS.careful, pirate: 'go' });
     expect(cleanOrders('nonsense')).toEqual(ORDER_PRESETS.careful);
@@ -257,5 +259,113 @@ describe('a dark ship is a slow ship', () => {
       return me.speed;
     };
     expect(run(false) / run(true)).toBeCloseTo(DAYLIGHT.darkSpeedFactor, 1);
+  });
+});
+
+describe('the attack (SO-2)', () => {
+  const what = (w: World): string[] => helm(w).map((e) => (e as { what: string }).what);
+  /** Run the whole world, so the ships move and the balls fly. Returns every event kind seen. */
+  function run(w: World, seconds: number, each?: () => void): { helm: string[]; shots: number } {
+    const seen: string[] = [];
+    let shots = 0;
+    for (let i = 0; i < seconds * 30; i++) {
+      each?.();
+      w.events = [];
+      for (const c of thinkAutopilot(w, AUTOPILOT, BOTS, [])) applyCommand(w, c);
+      for (const e of w.events) if (e.type === 'helm' && e.shipId === 1) seen.push(e.what); // (the step clears them)
+      stepWorld(w, STEP_SECONDS, { speedScale: 1, windDrift: false }, []);
+      shots = Math.max(shots, w.balls.length);
+    }
+    return { helm: seen, shots };
+  }
+
+  it('the words: attack at sea, silence a village; the hunter takes them all', () => {
+    expect(cleanOrders({ merchant: 'attack', warship: 'attack', village: 'land' })).toMatchObject({ merchant: 'attack', warship: 'attack', village: 'land' });
+    expect(ORDER_PRESETS.hunter).toMatchObject({ merchant: 'attack', warship: 'attack', pirate: 'attack', village: 'silence' });
+  });
+  it('he closes with her, lies broadside on and the bosun fires', () => {
+    const { w, route } = meeting(600, 0, spain, { warship: 'attack' });
+    thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    expect(what(w)).toEqual(['attack']);
+    const r = run(w, 150);
+    expect(r.shots).toBeGreaterThan(0);
+    expect(w.ships[1]!.hull).toBeLessThan(SHIP_CLASSES['brigantine']!.hullPoints);
+    expect(route.meet === undefined || route.meet.act === 'attack').toBe(true);
+  });
+  it('below 60% of your hull he breaks off and evades; the guns are quiet', () => {
+    const { w, route } = meeting(400, 0, spain, { warship: 'attack' });
+    thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    w.ships[0]!.hull = SHIP_CLASSES[w.ships[0]!.shipClass]!.hullPoints * 0.5;
+    w.events = [];
+    const cmds = thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    expect(what(w)).toEqual(['breakoff']);
+    expect(route.meet?.act).toBe('evade');
+    expect(cmds.some((c) => c.type === 'fireAt')).toBe(false);
+  });
+  it('weak from the start: the order to attack is an order to evade', () => {
+    const { w, route } = meeting(600, 0, spain, { warship: 'attack' });
+    w.ships[0]!.hull = 1;
+    for (let i = 0; i < 20; i++) thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    expect(route.meet?.act).toBe('evade');
+    expect(what(w)).toEqual(['evade']); // said once, not at every think
+  });
+  it('a struck ship: he comes alongside and says so, he does not fire and does not board', () => {
+    const { w } = meeting(300, 40, { shipClass: 'fluyt', nation: 'spain' }, { merchant: 'attack' });
+    thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    w.ships[1]!.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
+    const r = run(w, 80);
+    expect(r.helm).toContain('alongside');
+    expect(r.shots).toBe(0);
+    expect(w.ships[1]!.sunk).toBeFalsy();
+    expect(Math.hypot(w.ships[0]!.x - w.ships[1]!.x, w.ships[0]!.y - w.ships[1]!.y)).toBeLessThan(90);
+    expect(w.boardings ?? []).toHaveLength(0);
+  });
+  it('a navy captain leaves a merchant of a nation at peace alone', () => {
+    const { w, route } = meeting(400, 0, { shipClass: 'fluyt', nation: 'holland' }, { merchant: 'attack' });
+    w.captainSide = 'navy';
+    thinkAutopilot(w, AUTOPILOT, BOTS, []);
+    expect(route.meet).toBeUndefined();
+  });
+});
+
+describe('the guns of a village (SO-2)', () => {
+  /** A Spanish village with guns (Great Inagua), you a navy brigantine passing 350 m off. */
+  function passing(village: 'round' | 'silence' | 'land'): { w: World; seen: string[]; v: World['villages'] extends (infer T)[] | undefined ? T : never } {
+    const w = createWorld(7, 1);
+    w.bots = [];
+    delete w.sight;
+    delete w.daylight;
+    w.ships.length = 1;
+    w.captainSide = 'navy';
+    const v = { ...makeVillages(7).find((q) => q.id === 2)!, owner: 'spain' as const, flagUp: true, men: 30 };
+    w.villages = [v];
+    const out = seawardRad(v);
+    const at = (o: number, along: number) => ({ x: v.pierX + Math.cos(out) * o - Math.sin(out) * along, y: v.pierY + Math.sin(out) * o + Math.cos(out) * along });
+    const me = w.ships[0]!;
+    Object.assign(me, { ...at(350, -550), headingRad: out + Math.PI / 2, team: 0, nation: 'england', shipClass: 'brigantine' });
+    me.hull = SHIP_CLASSES['brigantine']!.hullPoints;
+    applyCommand(w, { type: 'addCaptain', shipId: 1, name: 'x', manualBoarding: true });
+    w.villageIntel = { [sideKey(w, me)]: { [v.id]: { shown: 'spain', tick: 0 } } };
+    applyCommand(w, { type: 'setOrders', shipId: 1, orders: { ...ORDER_PRESETS.careful, village } });
+    applyCommand(w, { type: 'setRoute', shipId: 1, points: [at(350, 900)] });
+    const seen: string[] = [];
+    for (let i = 0; i < 30 * 200; i++) {
+      w.events = [];
+      for (const c of thinkAutopilot(w, AUTOPILOT, BOTS)) applyCommand(w, c);
+      for (const e of w.events) if (e.type === 'helm') seen.push(e.what);
+      stepWorld(w, STEP_SECONDS, { speedScale: 1, windDrift: false });
+    }
+    return { w, seen, v };
+  }
+
+  it('silence: he closes, the bosun wrecks every gun and he goes on', () => {
+    const { w, seen, v } = passing('silence');
+    expect(seen.slice(0, 2)).toEqual(['attack', 'silenced']);
+    expect(gunsWorking(v, w.tick)).toBe(0);
+  });
+  it('round: not a shot at them', () => {
+    const { w, seen, v } = passing('round');
+    expect(seen).not.toContain('attack');
+    expect(gunsWorking(v, w.tick)).toBeGreaterThan(0);
   });
 });

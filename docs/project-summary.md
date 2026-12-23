@@ -208,3 +208,6 @@ Frame error fixed (floes drawn with fillEllipse smoothness 0 broke the frame in 
 ## UI-8 (22 Dec 2026)
 
 D127. `scenes/OrdersWindow.ts` (modal, `ORDERS_LAN_SECONDS`, `ordersLayout(..., large)`), `Chart.locked`, `SeaScene.stepDim` / `toggleMessages`; `view/messageLog.ts` (`PAGE_SIZE`, `pageOf`, `LOG_LIMIT` 100), `PaperTable` options `full` and `pager`; `scenes/CornerIcon.ts`; `ShipConsole` on parchment; `sim/friends.ts` `helpersOf` / `helpWouldCome`, `orders.json` `callAgainSeconds`; `make_sounds.py` `title_waves`. Keys: TAB = MESSAGES, B = aimed / broadside.
+
+## SO-2 (22 Dec 2026)
+D128. `sim/attack.ts` (`attackShip`, `attackPlace`, `isBeaten`), chosen by `orderStep` (`actFor`, `villageToSilence`, `stationOff`); `OrderAct` has `attack`, `StandingOrders.village` is `VillageAct`; `route.meet` keeps `broke`, `settle`, `board`, `alongside`. The autopilot queues `fireAt`. Numbers `data/orders.json`. Events `helm`: attack, breakoff, alongside, silenced, giveUp. Next: SO-3 (escort) or TAV-1.

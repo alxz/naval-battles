@@ -265,7 +265,7 @@ export type SimEvent =
   | { type: 'siegeEnded'; shipId: number; enemyId: number } // 3s: a hunter gave up waiting outside a port
   | { type: 'portBlocked'; shipId: number; port: string; seconds: number }
   | { type: 'routePlanned'; shipId: number; stops: { x: number; y: number }[]; kind: 'ports' | 'islands' } // M4b step 5b-1: a bot got its default route
-  | { type: 'helm'; shipId: number; what: 'land' | 'enemy' | 'noWay' | 'aground' | 'evade' | 'alarm' | 'resume' | 'persist' | 'round'; island?: string; kind?: MeetKind; targetId?: number } // M4g (D106): new land on the way (he goes round), or he gives the helm back
+  | { type: 'helm'; shipId: number; what: 'land' | 'enemy' | 'noWay' | 'aground' | 'evade' | 'alarm' | 'resume' | 'persist' | 'round' | 'attack' | 'breakoff' | 'alongside' | 'silenced' | 'giveUp'; island?: string; kind?: MeetKind; targetId?: number } // M4g (D106): new land on the way (he goes round), or he gives the helm back
   | { type: 'routePoint'; shipId: number; left: number } // D73: a route point reached; `left` points still ahead (0: the autopilot is off) // D74: a bot gives up a port it cannot get into
   | { type: 'ramDecision'; shipId: number; enemyId: number; go: boolean; distance: number; desperate?: boolean } // desperate (M3 step 7b): a runner that cannot get away turns to ram
   | { type: 'rammerLearned'; shipId: number; enemyId: number }
@@ -1217,7 +1217,9 @@ export type Command =
 
 /** SO-1: whom the helmsman can meet on the way, and what he may do. */
 export type MeetKind = 'merchant' | 'warship' | 'pirate' | 'legend';
-export type OrderAct = 'go' | 'evade' | 'stop';
+export type OrderAct = 'go' | 'evade' | 'stop' | 'attack';
+/** SO-2: a village that would fire on you: go round it, go on, silence its guns, or silence them and be told to land. */
+export type VillageAct = 'round' | 'go' | 'silence' | 'land';
 
 /** SO-1: the standing orders of one captain (sim/orders.ts). */
 export interface StandingOrders {
@@ -1226,7 +1228,7 @@ export interface StandingOrders {
   warship: OrderAct; // a warship of another nation (at war with you)
   pirate: OrderAct; // a pirate or a renegade
   legend: OrderAct;
-  village: 'round' | 'go'; // a village that would fire on you
+  village: VillageAct; // a village that would fire on you
   friends: boolean; // tell the friends in sight of every armed enemy that comes close
 }
 
@@ -1243,6 +1245,14 @@ export interface OrderParams {
   evadeMaxSeconds: number; // he turns aside for one ship at most this long, then makes for the next point under full sail ...
   ignoreSeconds: number; // ... and lets her be for this long
   callAgainSeconds: number; // the helmsman calls the friends again in the same fight only after this long
+  attackHullShare: number; // SO-2: with less of your hull left than this he breaks the attack off
+  takeHullShare: number; // a trader with less hull than this is not fired on any more: he brings you alongside
+  attackMaxSeconds: number; // this long without coming within attackReachM: he gives her up
+  attackReachM: number;
+  alongsideSeconds: number; // alongside this long and you have not boarded: on with the voyage
+  villageSeeM: number; // a hostile village this close is a meeting when the order is to silence it
+  villageStandM: number; // he lies this far to seaward of her guns
+  villageRoomM: number; // ... with at least this much water round the spot
   portHomeM: number; // the route ends in a port this close: no turning away
   villageRoundM: number; // the way goes round a hostile village at this distance (her guns reach 220 m)
   whirlpoolRoundM: number;
@@ -1268,7 +1278,10 @@ export interface AutoRoute {
   wasAground?: boolean; // aground at the last think
   nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the ship then sails slower, F13)
   // SO-1: the standing orders at work
-  meet?: { kind: MeetKind; act: OrderAct; id: number; x: number; y: number; seconds: number; clear: number; hunted?: number; side?: 1 | -1; hand?: number; tack: -1 | 0 | 1; tackSeconds: number }; // the meeting going on (`hand`: the sails you had set)
+  meet?: {
+    kind: MeetKind | 'village'; act: OrderAct; id: number; x: number; y: number; seconds: number; clear: number; hunted?: number; side?: 1 | -1; hand?: number; tack: -1 | 0 | 1; tackSeconds: number;
+    broke?: boolean; left?: number; settle?: number; rel?: number; board?: 'port' | 'starboard'; alongside?: number; way?: BotState['route']; // SO-2: the attack
+  }; // the meeting going on (`hand`: the sails you had set)
   sailsBack?: number; // set the sails once to this: your own level from before the meeting
   ignore?: { id: number; untilTick: number }; // a ship he could not shake off: let her be for a while
   calledTick?: number; // the helmsman called the friends then (kept until the sea round you is clear)
