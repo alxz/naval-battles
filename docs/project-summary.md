@@ -232,3 +232,6 @@ D134. Audit fixes, rules unchanged (arena fingerprints as in AUD-0). `net/comman
 
 ## AUD-1b (23 Dec 2026)
 D135. `stepWorld(..., before)` starts its event list with what the commands of the step did. `sim/causes.ts`: numbers of the sea (-901 .. -905), `seaCause` names them. `refitShip` = the one list of what sinks with a ship; `forgetCaptain` for a new bot captain; `CAPTAINS_OWN` in `sim/prize.ts` goes with a captain on TAKE. New arena baseline: 5150 `8de84e67daa83eeb`, 777 `6149774a177948cd`. Tests `sim/aud1b.test.ts`. Open: B11 (bots get no bounty for a ship sent as a prize). Next: AUD-1c (B6, B11).
+
+## AUD-1c (23 Dec 2026)
+D136. `world.speedScale` (written by `Simulation.update`, absent at x1) tells the helmsmen the speed factor; `sailsForSpeed` / `harbourSails` take `world`, not the wind. `sim/payouts.ts`: `was` = the ship under the flag she was taken under (B11). Arena baseline: 5150 `32514a4e9fb2046a`, 777 `f6ca35a4b673b301`. Tests `sim/aud1c.test.ts`. All decided AUD-0 fixes are done. Next: linter (ESLint's TypeScript plugin does not support TypeScript 7 yet), then AUD-2.

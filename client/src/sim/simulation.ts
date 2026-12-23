@@ -76,6 +76,8 @@ export class Simulation implements SimulationLike {
       this.previous = this.snapshot();
       // M4e-3 audit: the events of the player's own commands (his grapple, LEAVE, a ransom answer) were cleared with the
       // last step's list and never reached the screen or the log. Now they are kept with the bots' events.
+      if (this.tuning.speedScale === 1) delete this.world.speedScale; // AUD-1c: the helmsmen know how fast ships sail here
+      else this.world.speedScale = this.tuning.speedScale;
       this.world.events = []; // (already copied below last step)
       for (const command of this.queue) applyCommand(this.world, command);
       this.queue = [];

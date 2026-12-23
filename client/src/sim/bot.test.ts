@@ -42,16 +42,16 @@ function run(world: World, seconds: number, islands: readonly Island[] = [], eac
 describe('sailsForSpeed', () => {
   it('gives the sail share that makes the wanted speed', () => {
     const ship = sloopAt(2, 0, 0, 0); // heading east, wind from the north: a beam reach
-    const sails = sailsForSpeed(ship, sloop, fromNorth, 4.5, 0.25);
+    const sails = sailsForSpeed(ship, sloop, { wind: fromNorth }, 4.5, 0.25);
     expect(targetSpeed({ ...ship, sailLevel: sails }, sloop, fromNorth)).toBeCloseTo(4.5, 6);
   });
 
   it('less sail on a fast course, full sail in irons, never below the minimum', () => {
-    const reach = sailsForSpeed(sloopAt(2, 0, 0, 0), sloop, fromNorth, 4.5, 0.25);
-    const closeHauled = sailsForSpeed(sloopAt(2, 0, 0, -Math.PI / 2 + 0.85), sloop, fromNorth, 4.5, 0.25);
+    const reach = sailsForSpeed(sloopAt(2, 0, 0, 0), sloop, { wind: fromNorth }, 4.5, 0.25);
+    const closeHauled = sailsForSpeed(sloopAt(2, 0, 0, -Math.PI / 2 + 0.85), sloop, { wind: fromNorth }, 4.5, 0.25);
     expect(closeHauled).toBeGreaterThan(reach);
-    expect(sailsForSpeed(sloopAt(2, 0, 0, -Math.PI / 2), sloop, fromNorth, 4.5, 0.25)).toBe(1);
-    expect(sailsForSpeed(sloopAt(2, 0, 0, 0), sloop, fromNorth, 0.1, 0.25)).toBe(0.25);
+    expect(sailsForSpeed(sloopAt(2, 0, 0, -Math.PI / 2), sloop, { wind: fromNorth }, 4.5, 0.25)).toBe(1);
+    expect(sailsForSpeed(sloopAt(2, 0, 0, 0), sloop, { wind: fromNorth }, 0.1, 0.25)).toBe(0.25);
   });
 });
 

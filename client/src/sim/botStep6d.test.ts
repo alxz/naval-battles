@@ -76,10 +76,10 @@ describe('avoidHarbour (with a real island set)', () => {
   });
   it('in a harbour the sails are cut to harbourSpeedMps; outside they are left alone', () => {
     const inside = at(1, 100, 0, Math.PI / 2, 3);
-    const s = harbourSails(inside, sloop, fromEast, islands, 1);
+    const s = harbourSails(inside, sloop, { wind: fromEast }, islands, 1);
     expect(s).toBeLessThan(1);
     expect(s).toBeGreaterThanOrEqual(0.1);
-    expect(harbourSails(at(1, 900, 900), sloop, fromEast, islands, 1)).toBe(1);
+    expect(harbourSails(at(1, 900, 900), sloop, { wind: fromEast }, islands, 1)).toBe(1);
   });
 });
 

@@ -588,6 +588,7 @@ export interface World {
   convoyStats?: Record<number, ConvoyStat>; // UI 5: per ship: caravans joined, brought home, fought for, reward gold
   convoyDue?: ConvoyDue[]; // UI 5: voyages that have just ended in port, open for 60 s for the members to arrive
   caravanSeq?: number; // Squadrons 3: how many caravans have been numbered so far
+  speedScale?: number; // AUD-1c: every ship's speed in this battle x this (the simulation writes its tuning here for the helmsmen; absent = 1)
   tick: number; // how many simulation steps have run
   rngState: number; // the seeded random generator (sim/random.ts)
   wind: Wind;

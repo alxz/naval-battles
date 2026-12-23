@@ -51,7 +51,7 @@ import { chestTarget, onPostOrder, raidStep, raidTarget } from './villageBots';
 import { VILLAGES, landingOf } from './villages';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
 import type { Point } from './path';
-import type { AmmoType, BoardingParams, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Side, WindNow, World } from './types';
+import type { AmmoType, BoardingParams, BotParams, BotState, Command, DamageParams, GunParams, Island, ShipParams, ShipState, Tuning, Side, WindNow, World } from './types';
 
 const SIDES: Side[] = ['port', 'starboard'];
 
@@ -154,9 +154,22 @@ export function caravanPace(world: World, leaderId: number, headingRad: number):
     const m = world.ships.find((s) => s.id === b.shipId);
     const mp = m ? SHIP_CLASSES[m.shipClass] : undefined;
     if (!m || !mp || m.sunk || m.struck || m.prizeOf) continue;
-    slowest = Math.min(slowest, targetSpeed({ ...m, headingRad, sailLevel: 1 }, mp, world.wind));
+    slowest = Math.min(slowest, targetSpeed({ ...m, headingRad, sailLevel: 1 }, mp, world.wind, paceOf(world)));
   }
   return slowest;
+}
+
+/**
+ * AUD-1c: how fast ships sail in this battle (LAN x1.5, Solo x1.15, the arena x1). The bots used to reckon with x1 everywhere: in a LAN
+ * game a bot that wanted 4 m/s in a harbour made 6. (Where only courses are compared, fleeHeading and unstickHeading, it does not matter.)
+ */
+interface SailingSea {
+  wind: WindNow;
+  speedScale?: number;
+}
+
+function paceOf(sea: Pick<SailingSea, 'speedScale'>): Tuning {
+  return { speedScale: sea.speedScale ?? 1, windDrift: true };
 }
 
 /**
@@ -164,8 +177,8 @@ export function caravanPace(world: World, leaderId: number, headingRad: number):
  * how much each bit of sail is worth). Downwind a bot needs less sail than on a reach.
  * In irons there is no drive at all, so it keeps full sail to be ready.
  */
-export function sailsForSpeed(ship: ShipState, params: ShipParams, wind: WindNow, wantedSpeed: number, minSails: number): number {
-  const full = targetSpeed({ ...ship, sailLevel: 1 }, params, wind);
+export function sailsForSpeed(ship: ShipState, params: ShipParams, sea: SailingSea, wantedSpeed: number, minSails: number): number {
+  const full = targetSpeed({ ...ship, sailLevel: 1 }, params, sea.wind, paceOf(sea));
   if (full < 0.1) return 1;
   return clamp(wantedSpeed / full, minSails, 1);
 }
@@ -747,9 +760,9 @@ function ageBlockedPorts(bot: BotState, thinkSeconds: number, p: BotParams): voi
  * The sails for a ship in a harbour (M3 step 6d): at most what gives harbourSpeedMps there (the
  * harbour boats still tow it at towMps, so it never stops). Outside a harbour: `sails` unchanged.
  */
-export function harbourSails(ship: ShipState, params: ShipParams, wind: WindNow, islands: readonly Island[], sails: number, p: BotParams = BOTS): number {
+export function harbourSails(ship: ShipState, params: ShipParams, sea: SailingSea, islands: readonly Island[], sails: number, p: BotParams = BOTS): number {
   if (sails <= 0 || islands.length === 0 || !inHarbour(ship.x, ship.y, portsCached(islands))) return sails;
-  return Math.min(sails, Math.max(0.1, sailsForSpeed(ship, params, wind, p.harbourSpeedMps, 0.1)));
+  return Math.min(sails, Math.max(0.1, sailsForSpeed(ship, params, sea, p.harbourSpeedMps, 0.1)));
 }
 
 /**
@@ -1182,7 +1195,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   } else if (bot.mode === 'breakOff') {
     bot.side = null;
     goal = escapeGoal(bot, ship, thinkSeconds, p, via) ?? fleeHeading(ship, params, world.wind, bearing, islands, pursuerOf(enemy)); // away from the enemy (not onto a shore, M3 step 6d)
-    sails = sailsForSpeed(ship, params, world.wind, p.fightSpeed, p.minSails);
+    sails = sailsForSpeed(ship, params, world, p.fightSpeed, p.minSails);
   } else if (bot.mode === 'flee') {
     bot.side = null;
     goal = escapeGoal(bot, ship, thinkSeconds, p, via) ?? fleeHeading(ship, params, world.wind, bearing, islands, pursuerOf(enemy));
@@ -1222,7 +1235,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     const weak = enemy.hull < (SHIP_CLASSES[enemy.shipClass]?.hullPoints ?? Infinity) * p.weakHullShare;
     const runner = distance > mine.preferredRange && opening > p.runnerOpeningMps;
     const pace = runner || weak || bot.mode === 'finish' ? Math.max(p.fightSpeed, enemy.speed + p.chaseSpeedMargin) : p.fightSpeed;
-    sails = sailsForSpeed(ship, params, world.wind, pace, p.minSails);
+    sails = sailsForSpeed(ship, params, world, pace, p.minSails);
     // Much too far for a good broadside (for example it fell to leeward): close in straight
     // at the enemy under full sail, beating against the wind if needed, instead of sailing
     // beam-on and firing at long range (your test, 15 Nov). It still fires when lined up.
@@ -1288,7 +1301,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: id, value: rudder });
   // In a harbour (M3 step 6d, your test: bots circling in the Isla Verde harbour): no faster than harbourSpeedMps.
-  if (!ramming && !finishing) sails = harbourSails(ship, params, world.wind, islands, sails, p);
+  if (!ramming && !finishing) sails = harbourSails(ship, params, world, islands, sails, p);
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: id, value: sails });
 
   // --- Guns: aim with the side that faces the enemy, fire when it is in the arc. ---
@@ -1465,15 +1478,15 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   }
   // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
   let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
-  if (joined && guideNear && station) sails = sailsForSpeed(ship, params, world.wind, Math.max(guideNear.leader.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
+  if (joined && guideNear && station) sails = sailsForSpeed(ship, params, world, Math.max(guideNear.leader.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
   // Squadrons 3c (your question 9 Dec): the leader of a caravan waits for her stragglers: with an escort or a follower farther than
   // regroupM behind (and still in reach), she eases her sails so that it can catch up.
   // E2-1b (your arena test 16 Dec: everybody crept at 3/4 sail): a leader with followers sails at the pace of her slowest follower
   // under full sail on this course (so nobody falls behind and nobody waits for long); only real stragglers slow her more.
   if (!guide && !bot.wait) {
     const pace = caravanPace(world, ship.id, steer);
-    if (Number.isFinite(pace)) sails = Math.min(sails, sailsForSpeed(ship, params, world.wind, pace * (CONVOY.paceShare ?? 1), CONVOY.slowSails));
-    if (stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, Number.isFinite(pace) ? sailsForSpeed(ship, params, world.wind, pace * (CONVOY.stragglerPaceShare ?? 0.75), CONVOY.slowSails) : CONVOY.slowSails);
+    if (Number.isFinite(pace)) sails = Math.min(sails, sailsForSpeed(ship, params, world, pace * (CONVOY.paceShare ?? 1), CONVOY.slowSails));
+    if (stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, Number.isFinite(pace) ? sailsForSpeed(ship, params, world, pace * (CONVOY.stragglerPaceShare ?? 0.75), CONVOY.slowSails) : CONVOY.slowSails);
   }
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
@@ -1494,7 +1507,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
-  sails = harbourSails(ship, params, world.wind, islands, sails, p);
+  sails = harbourSails(ship, params, world, islands, sails, p);
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
   return commands;
 }
@@ -1688,7 +1701,7 @@ function leavePort(world: World, bot: BotState, ship: ShipState, params: ShipPar
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
-  const sails = harbourSails(ship, params, world.wind, islands, 1, p);
+  const sails = harbourSails(ship, params, world, islands, 1, p);
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
   return commands;
 }
@@ -2039,7 +2052,7 @@ function boardApproach(world: World, bot: BotState, ship: ShipState, params: Shi
   const reach = (params.length + (pe?.length ?? params.length)) / 4 + BOARDING.rangeM;
   let steer = interceptBearing(ship, enemy, p);
   const closing = Math.min(6, Math.max(1, (d - reach) / 25));
-  let sails = d < 250 ? sailsForSpeed(ship, params, world.wind, enemy.speed + closing, 0.05) : 1;
+  let sails = d < 250 ? sailsForSpeed(ship, params, world, enemy.speed + closing, 0.05) : 1;
   // M4c-2 (your arena log 7 Dec: #9 circled two struck sloops for 15 minutes): the struck ships lay to windward and the
   // approach steered straight at them, so the brigantine sat in irons. It beats against the wind like a chase does.
   steer = steerWithTacks(steer, params, world.wind, bot, p);

@@ -43,8 +43,8 @@ export function isOutlaw(world: World, ship: ShipState): boolean {
  * E2-4 (bounties): an outlaw who sinks or takes an honest merchant gets `bountyPerMerchant` more on his head (up to `bountyMax`).
  * The price is paid, from the treasury of the winner's nearest port, to the warship of a nation that sinks or takes him.
  */
-function raiseBounty(world: World, killerId: number, victim: ShipState, p: EconomyParams): void {
-  if (!SHIP_CLASSES[victim.shipClass]?.trader || isPirate(victim)) return;
+function raiseBounty(world: World, killerId: number, victim: ShipState, p: EconomyParams, was: ShipState = victim): void {
+  if (!SHIP_CLASSES[victim.shipClass]?.trader || isPirate(was)) return;
   const killer = world.ships.find((s) => s.id === killerId);
   if (!killer || killer.sunk || killer.id === victim.id || !isOutlaw(world, killer)) return;
   const step = p.bountyPerMerchant ?? 0;
@@ -55,13 +55,13 @@ function raiseBounty(world: World, killerId: number, victim: ShipState, p: Econo
   world.events.push({ type: 'bountyRaised', shipId: killer.id, victimId: victim.id, gold: total });
 }
 
-/** Pays the nation warship that beat `victim`: the prize money (a sinking only) and the bounty on an outlaw's head. */
-function prizeMoney(world: World, victim: ShipState, byId: number, p: EconomyParams, ports: readonly Port[], sinking: boolean): void {
+/** `was` (here and in raiseBounty): the ship as she was when she was beaten. Pays the nation warship that beat `victim`: the prize money (a sinking only) and the bounty on an outlaw's head. */
+function prizeMoney(world: World, victim: ShipState, byId: number, p: EconomyParams, ports: readonly Port[], sinking: boolean, was: ShipState = victim): void {
   const winner = world.ships.find((s) => s.id === byId);
   if (!winner || winner.sunk || winner.id === victim.id || !winner.nation || isPirate(winner)) return;
   if (SHIP_CLASSES[winner.shipClass]?.trader || world.bots.some((b) => b.shipId === winner.id && b.renegade)) return;
-  const outlaw = isOutlaw(world, victim);
-  const enemy = outlaw || (!SHIP_CLASSES[victim.shipClass]?.trader && !sameFlag(winner, victim));
+  const outlaw = isOutlaw(world, was);
+  const enemy = outlaw || (!SHIP_CLASSES[victim.shipClass]?.trader && !sameFlag(winner, was));
   if (!enemy) return;
   let at = -1;
   let best = Infinity;
@@ -100,8 +100,10 @@ export function stepPayouts(world: World, p: EconomyParams = ECONOMY, ports: rea
     if (e.type === 'captured') {
       insure(world, ship, p);
       if (!e.retaken) {
-        raiseBounty(world, e.byShipId, ship, p);
-        prizeMoney(world, ship, e.byShipId, p, ports, false); // E2-4: the bounty on a taken outlaw (no prize money: she is sold)
+        // AUD-1c: a bot decides about its prize at once: by now she may fly the winner's flag. What counts is the flag she was taken under.
+        const was = ship.prizeOf ? { ...ship, nation: ship.prizeOf.nation } : ship;
+        raiseBounty(world, e.byShipId, ship, p, was);
+        prizeMoney(world, ship, e.byShipId, p, ports, false, was); // E2-4: the bounty on a taken outlaw (no prize money: she is sold)
       }
       continue;
     }

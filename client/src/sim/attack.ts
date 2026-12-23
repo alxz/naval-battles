@@ -65,7 +65,7 @@ function broadside(world: World, meet: Meet, me: ShipState, at: { x: number; y: 
   const turn = (s: 'port' | 'starboard'): number => Math.abs(normalizeAngle(broadsideHeading(bearing, distance, s, { ...p, preferredRange: rangeM }) - me.headingRad));
   if (!meet.board || turn(meet.board) > turn(meet.board === 'port' ? 'starboard' : 'port') + Math.PI / 3) meet.board = turn('port') <= turn('starboard') ? 'port' : 'starboard';
   const headingRad = broadsideHeading(bearing, distance, meet.board, { ...p, preferredRange: rangeM });
-  return { headingRad, sails: sailsForSpeed(me, params, world.wind, Math.max(p.fightSpeed * 0.6, foeSpeed + p.chaseSpeedMargin), p.minSails) };
+  return { headingRad, sails: sailsForSpeed(me, params, world, Math.max(p.fightSpeed * 0.6, foeSpeed + p.chaseSpeedMargin), p.minSails) };
 }
 
 /** A ship she has struck, or so beaten that another broadside would sink the prize: bring the boats to her. */
@@ -109,7 +109,7 @@ function offShore(world: World, meet: Meet, me: ShipState, at: { x: number; y: n
   const turn = (s: 'port' | 'starboard'): number => Math.abs(normalizeAngle(broadsideHeading(bearing, distance, s, { ...p, preferredRange: rangeM }) - me.headingRad));
   meet.board ??= turn('port') <= turn('starboard') ? 'port' : 'starboard';
   const params = SHIP_CLASSES[me.shipClass]!;
-  return { headingRad: broadsideHeading(bearing, distance, meet.board, { ...p, preferredRange: rangeM }), sails: sailsForSpeed(me, params, world.wind, p.fightSpeed * 0.3, 0.1) };
+  return { headingRad: broadsideHeading(bearing, distance, meet.board, { ...p, preferredRange: rangeM }), sails: sailsForSpeed(me, params, world, p.fightSpeed * 0.3, 0.1) };
 }
 
 /** The attack on a legend or a village gun: a place, no lead. `station`: where to lie while firing (a village: to seaward of its pier). */
