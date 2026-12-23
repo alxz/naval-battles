@@ -214,3 +214,6 @@ D128. `sim/attack.ts` (`attackShip`, `attackPlace`, `isBeaten`), chosen by `orde
 
 ## TAV-1 (22 Dec 2026)
 D129. `sim/tavern.ts` (`tavernOffers`, `buyProblem`, `buyRumour`, `stepTavern`; state `world.tavern`), command `buyRumour`, events `rumourBought` / `rumourOver`, numbers, houses and talk in `data/tavern.json`. `view/tavern.ts` (words), `scenes/TavernWindow.ts` (DOM, full screen; door in `PortCard`), pins and GOALS rows in `view/jobPins.ts` / `goalsPage.ts`. Art: `tools/make_tavern.py` -> layers and sprites in `public/assets/tavern/`; what moves and when `view/tavernStage.ts`, painted by `scenes/tavernStage.ts`. A purchase in paused Solo runs one step (`tavernStep` in `SeaScene`).
+
+## TAV-2 (22 Dec 2026)
+D130. Tavern canvas 312x440 (old room at +48,+40), 40% column, wooden frame; `view/textSize.ts` (three sizes: tavern `csg.tavernFont`, port card `csg.portCardFont`), `view/targetBox.ts` ([a:A] in the chase window, `csg.targetFont`); `TAVERN.nightPrice`, `tavernNight`, `priceNow` in `sim/tavern.ts`. Next by plan: VB-1 village battle.

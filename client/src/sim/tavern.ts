@@ -4,6 +4,7 @@
 // Numbers, houses and people: data/tavern.json. Pure: no random numbers of its own (the choice is a hash of the port and the day).
 import tavernJson from '../data/tavern.json';
 import { goldOf } from './boarding';
+import { DAYLIGHT, lightNow } from './daylight';
 import { purseAt } from './economy';
 import { allied } from './fireLine';
 import { isOffenderOf, safePortIndex } from './law';
@@ -21,6 +22,8 @@ export interface TavernParams {
   minChestGold: number;
   talkPerDay: number;
   price: Record<RumourKind, number>;
+  /** TAV-2: by night tongues are looser and news is cheaper. */
+  nightPrice: Record<RumourKind, number>;
   houses: Record<string, { name: string; keeper: string; sellers: [string, string][] }>;
   talk: string[];
 }
@@ -87,6 +90,16 @@ export interface SellerOffer {
 
 const boughtKey = (world: World, shipId: number, port: number, seller: number): string => `${shipId}:${port}:${seller}:${slotOf(world)}`;
 
+/** The night of the tavern (and of its picture): the light is nearer the night's than the day's. */
+export function tavernNight(world: World): boolean {
+  return lightNow(world) < (1 + DAYLIGHT.nightLight) / 2;
+}
+
+/** What a rumour of this kind costs now. */
+export function priceNow(world: World, kind: RumourKind): number {
+  return (tavernNight(world) ? TAVERN.nightPrice : TAVERN.price)[kind];
+}
+
 export function houseOf(port: Port): TavernParams['houses'][string] {
   return TAVERN.houses[port.name] ?? { name: 'The Anchor', keeper: 'The keeper', sellers: [['An old sailor', 'he has been everywhere'], ['A fishwife', 'nothing passes her stall']] };
 }
@@ -115,7 +128,7 @@ export function tavernOffers(world: World, port: number, me: ShipState, ports: r
     }
     if (kind) taken.push(kind);
     const [name, about] = house.sellers[k] ?? ['A stranger', ''];
-    out.push({ seller: k, name, about, kind, price: kind ? TAVERN.price[kind] : 0, heard });
+    out.push({ seller: k, name, about, kind, price: kind ? priceNow(world, kind) : 0, heard });
   }
   return out;
 }

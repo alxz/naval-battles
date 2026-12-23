@@ -3,8 +3,11 @@
 // The keeper now and then draws a mug and sets it on the counter; after a while it is gone. Pure: a function of the seconds the room has
 // been open. scenes/tavernStage.ts paints it over the layers of tools/make_tavern.py.
 
-export const STAGE_W = 216;
-export const STAGE_H = 360;
+/** The picture, and where the old 216 x 360 room stands in it: all places below are in the room's own coordinates. */
+export const VIEW_W = 312;
+export const VIEW_H = 440;
+export const ROOM_X = 48;
+export const ROOM_Y = 40;
 /** One cell of the waitress sheet and where her feet are in it (tools/make_tavern.py). */
 export const WAITRESS_CELL = { w: 72, h: 132, footX: 40, footY: 128 };
 /** Her walk, picture pixels a second, and how long she stands at a table. */
@@ -13,7 +16,7 @@ export const SERVE_S = 3.5;
 export const AWAY_S = 9;
 
 /** Where the feet of things are: what is lower on the screen is in front. */
-export const DEPTH = { far: 228, right: 312, near: 344, front: 358 };
+export const DEPTH = { far: 228, right: 312, lady: 342, near: 344, front: 358 };
 
 interface Spot {
   x: number;
@@ -28,7 +31,7 @@ const FAR: Spot = { x: 114, y: 240, wait: SERVE_S, back: true };
 const RIGHT: Spot = { x: 122, y: 298, wait: SERVE_S };
 const NEAR: Spot = { x: 124, y: 339, wait: SERVE_S };
 const BAR: Spot = { x: 140, y: 226, wait: 1.2, back: true };
-const DOOR: Spot = { x: STAGE_W + 50, y: 234 };
+const DOOR: Spot = { x: VIEW_W, y: 234 }; // out of sight past the right edge
 
 /** One round from the near table: up to the far one, down past the right one and back. */
 const ROUND: readonly Spot[] = [FAR, RIGHT, NEAR];
@@ -93,9 +96,11 @@ export interface Keeper {
 export const KEEPER_S = 17;
 export function keeperAt(t: number): Keeper {
   const s = t % KEEPER_S;
-  // twice in his round he shakes his head: left, right, left, right
-  for (const from of [0.8, 12]) {
-    if (s >= from && s < from + 1.6) return { pose: Math.floor((s - from) / 0.4) % 2 === 0 ? 'left' : 'right', mug: s >= 7 && s < 14 };
+  // twice in his round he tilts his head, slowly: to one side, upright, to the other
+  for (const from of [0.4, 12]) {
+    const k = s - from;
+    if (k >= 0 && k < 1.1) return { pose: 'left', mug: s >= 7 && s < 14 };
+    if (k >= 1.3 && k < 2.4) return { pose: 'right', mug: s >= 7 && s < 14 };
   }
   if (s < 3) return { pose: 'idle', mug: false };
   if (s < 5.5) return { pose: 'tap', mug: false };
@@ -103,18 +108,22 @@ export function keeperAt(t: number): Keeper {
   return { pose: 'idle', mug: s < 14 };
 }
 
-/** The fiddler plays for a while (the bow goes to and fro), then rests. 0 and 1: the two ends of the bow. */
+/** The fiddler. By day he plays and rests; by night he plays a little, then lowers the fiddle and sleeps on his stool. */
 export const TUNE_S = 14;
-export function fiddlerAt(t: number): 0 | 1 {
-  const s = t % TUNE_S;
-  return s < 10 && Math.floor(s / 0.4) % 2 === 1 ? 1 : 0;
+export const NIGHT_PLAY_S = 5;
+export const NIGHT_SLEEP_S = 15;
+/** 0 and 1: the two ends of the bow; 2: asleep. */
+export function fiddlerAt(t: number, night = false): 0 | 1 | 2 {
+  const s = t % (night ? NIGHT_PLAY_S + NIGHT_SLEEP_S : TUNE_S);
+  if (night && s >= NIGHT_PLAY_S) return 2;
+  return s < (night ? NIGHT_PLAY_S : 10) && Math.floor(s / 0.4) % 2 === 1 ? 1 : 0;
 }
 
 /** The candles on the tables: in which layer, and where the wick is (tools/make_tavern.py). */
 export const CANDLES = [
-  { layer: 'far', x: 56, y: 169 },
-  { layer: 'right', x: 172, y: 250 },
-  { layer: 'near', x: 58, y: 282 },
+  { layer: 'far', x: 56, y: 176 },
+  { layer: 'right', x: 172, y: 260 },
+  { layer: 'near', x: 58, y: 292 },
 ] as const;
 
 export interface Flame {
@@ -150,13 +159,32 @@ export interface Dice {
   shake: -2 | 0 | 2;
   /** The two faces on the table, or null while they are in the cup. */
   faces: [number, number] | null;
+  /** Whose turn: 0 the player in front, 1 his mate behind the table. */
+  who: 0 | 1;
 }
 export function diceAt(t: number): Dice {
   const s = t % DICE_S;
-  if (s < 2.4) return { shake: Math.floor(s * 8) % 2 === 0 ? -2 : 2, faces: null };
+  const who = (Math.floor(t / DICE_S) % 2) as 0 | 1;
+  if (s < 2.4) return { shake: Math.floor(s * 8) % 2 === 0 ? -2 : 2, faces: null, who };
   let n = Math.imul(Math.floor(t / DICE_S) + 7, 2654435761) >>> 0;
   n = (n ^ (n >>> 15)) >>> 0;
-  return { shake: 0, faces: [1 + (n % 6), 1 + ((n >>> 8) % 6)] };
+  return { shake: 0, faces: [1 + (n % 6), 1 + ((n >>> 8) % 6)], who };
+}
+
+/** By night the near table plays cards, then both drink, then cards again. */
+export const CARDS_S = 13;
+export interface Cards {
+  /** 0 cards in hand, 1 the mugs on the way, 2 at the lips. */
+  pose: 0 | 1 | 2;
+  /** Cards laid face up on the table this round. */
+  played: 0 | 1 | 2;
+  round: number;
+}
+export function cardsAt(t: number): Cards {
+  const s = t % CARDS_S;
+  const round = Math.floor(t / CARDS_S);
+  if (s < 8.6) return { pose: 0, played: s < 2.5 ? 0 : s < 5.5 ? 1 : 2, round };
+  return { pose: s < 9 || (s >= 11.4 && s < 11.8) ? 1 : s < 11.4 ? 2 : 0, played: 0, round };
 }
 
 /** The ginger cat of the window sill: to and fro, sits a minute, to and fro, lies a minute. */
@@ -187,16 +215,17 @@ export function catAt(t: number): Cat {
   return { x: SILL.right, frame: (lying ? 4 : 2) + flick, mirrored: true };
 }
 
-export type Piece = { layer: 'back' | 'keeper' | 'counter' | 'mug' } | { layer: 'far' | 'right' | 'near'; sip: 0 | 1 | 2 } | { layer: 'front'; stroke: 0 | 1 } | { layer: 'waitress'; at: Waitress };
+export type Piece = { layer: 'back' | 'keeper' | 'counter' | 'mug' | 'lady' } | { layer: 'far' | 'right' | 'near'; sip: 0 | 1 | 2 } | { layer: 'front'; stroke: 0 | 1 | 2 } | { layer: 'waitress'; at: Waitress };
 
 /** What to paint, from the back to the front. */
-export function stageAt(t: number): { keeper: Keeper['pose']; pieces: Piece[] } {
+export function stageAt(t: number, night = false): { keeper: Keeper['pose']; pieces: Piece[] } {
   const keeper = keeperAt(t);
   const pieces: Piece[] = [{ layer: 'back' }, { layer: 'keeper' }, { layer: 'counter' }];
   if (keeper.mug) pieces.push({ layer: 'mug' });
   const tables = [
     { layer: 'far', y: DEPTH.far },
     { layer: 'right', y: DEPTH.right },
+    ...(night ? [] : [{ layer: 'lady', y: DEPTH.lady } as const]),
     { layer: 'near', y: DEPTH.near },
     { layer: 'front', y: DEPTH.front },
   ] as const;
@@ -207,8 +236,9 @@ export function stageAt(t: number): { keeper: Keeper['pose']; pieces: Piece[] } 
       pieces.push({ layer: 'waitress', at: her! });
       placed = true;
     }
-    if (q.layer === 'front') pieces.push({ layer: 'front', stroke: fiddlerAt(t) });
-    else pieces.push({ layer: q.layer, sip: sipAt(q.layer === 'far' ? 0 : q.layer === 'right' ? 1 : 2, t) });
+    if (q.layer === 'front') pieces.push({ layer: 'front', stroke: fiddlerAt(t, night) });
+    else if (q.layer === 'lady') pieces.push({ layer: 'lady' });
+    else pieces.push({ layer: q.layer, sip: q.layer === 'near' && night ? cardsAt(t).pose : sipAt(q.layer === 'far' ? 0 : q.layer === 'right' ? 1 : 2, t) });
   }
   if (!placed) pieces.push({ layer: 'waitress', at: her! });
   return { keeper: keeper.pose, pieces };

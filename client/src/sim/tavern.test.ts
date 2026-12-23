@@ -5,7 +5,8 @@ import { newEconomy, purseAt } from './economy';
 import { PORTS } from './port';
 import { SLOT_SECONDS } from './contracts';
 import { mapsOf } from './treasure';
-import { SELLERS, TAVERN, buyRumour, rumoursOf, stepTavern, tavernOffers } from './tavern';
+import { DAYLIGHT } from './daylight';
+import { SELLERS, TAVERN, buyRumour, priceNow, rumoursOf, stepTavern, tavernNight, tavernOffers } from './tavern';
 import { createWorld } from './world';
 import type { ShipState, Village, World } from './types';
 
@@ -149,5 +150,21 @@ describe('TAV-1: the rumours of the tavern', () => {
     applyCommand(w, { type: 'buyRumour', shipId: me.id, seller: dayOf(w, me, 'village') });
     expect(rumoursOf(w, me.id)).toHaveLength(1);
     expect(commandProblem({ type: 'buyRumour', shipId: me.id, seller: 0 }, me.id)).toBeNull();
+  });
+  it('TAV-2: by night the news is 10 to 17 percent cheaper, in round numbers', () => {
+    for (const kind of ['treasure', 'merchant', 'village', 'outlaw'] as const) {
+      const share = TAVERN.nightPrice[kind] / TAVERN.price[kind];
+      expect(share).toBeGreaterThanOrEqual(0.82);
+      expect(share).toBeLessThanOrEqual(0.9);
+      expect(TAVERN.nightPrice[kind] % 5).toBe(0);
+    }
+    const w = world();
+    expect(tavernNight(w)).toBe(false);
+    expect(priceNow(w, 'village')).toBe(TAVERN.price.village);
+    w.daylight = { startS: DAYLIGHT.dayLengthS * 0.85 };
+    expect(tavernNight(w)).toBe(true);
+    expect(priceNow(w, 'village')).toBe(TAVERN.nightPrice.village);
+    const me = captain(w);
+    for (const o of tavernOffers(w, HOME, me, PORTS)) expect(o.price).toBe(o.kind ? TAVERN.nightPrice[o.kind] : 0);
   });
 });

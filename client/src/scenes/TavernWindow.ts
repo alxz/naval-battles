@@ -1,12 +1,14 @@
-// TAV-1 (your idea 22 Dec): the tavern, a window over the whole screen. The left third is the room (pixel art, day or night, painted by
-// tools/make_tavern.py); the right two thirds are the house, what goes on in it, the free talk and the two people who sell better news.
+// TAV-1 (your idea 22 Dec): the tavern, a window over the whole screen. The left 40% is the room (pixel art, day or night, painted by
+// tools/make_tavern.py); the rest is the house, what goes on in it, the free talk and the two people who sell better news.
 // A name asks YES / NO, and what you paid for unrolls as a scroll. The words are view/tavern.ts, the rules sim/tavern.ts.
-import { messageSize, setMessageSize } from '../view/messageSize';
+import { TEXT_SIZE_LABELS, loadTextSize, nextTextSize, saveTextSize, type TextSize } from '../view/textSize';
 import type { RumourText, TavernSeller, TavernView } from '../view/tavern';
 import { TavernStage } from './tavernStage';
 
 /** In a LAN battle the window closes by itself after this long without a touch. */
 export const TAVERN_LAN_SECONDS = 30;
+/** Where the tavern's size of letters is kept. */
+export const TAVERN_FONT_KEY = 'csg.tavernFont';
 
 export interface TavernHooks {
   /** The room now; null: you are no longer in this port (the window closes). */
@@ -30,6 +32,7 @@ export class TavernWindow {
   private key = '';
   private lastMade = 0;
   private left = TAVERN_LAN_SECONDS;
+  private size: TextSize = loadTextSize(TAVERN_FONT_KEY);
 
   constructor(hooks: TavernHooks) {
     this.hooks = hooks;
@@ -53,10 +56,7 @@ export class TavernWindow {
     this.scroll = root.querySelector('.tv-scrollbox') as HTMLDivElement;
     this.clock = root.querySelector('.tv-clock') as HTMLDivElement;
     (root.querySelector('.tv-x') as HTMLButtonElement).addEventListener('click', () => this.close());
-    (root.querySelector('.tv-fs') as HTMLButtonElement).addEventListener('click', () => {
-      setMessageSize(messageSize() === 'large' ? 'normal' : 'large');
-      this.applySize();
-    });
+    (root.querySelector('.tv-fs') as HTMLButtonElement).addEventListener('click', () => this.nextSize());
     // The window keeps every touch to itself, and a touch starts the LAN countdown again.
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) {
       root.addEventListener(type, (e) => {
@@ -125,10 +125,7 @@ export class TavernWindow {
     const body = el('div', 'tv-paper-body');
     body.append(el('h2', 'tv-paper-title', text.title), ...text.paragraphs.map((p) => el('p', 'tv-paper-text', p)), el('p', 'tv-paper-note', 'Written into your GOALS and MESSAGES.'));
     const row = el('div', 'tv-buttons');
-    const size = button('tv-act', '', () => {
-      setMessageSize(messageSize() === 'large' ? 'normal' : 'large');
-      this.applySize();
-    });
+    const size = button('tv-act', '', () => this.nextSize());
     size.classList.add('tv-sizer');
     row.append(size, button('tv-act', 'ROLL IT UP', () => (this.scroll.style.display = 'none')));
     paper.append(el('div', 'tv-rod'), body, row, el('div', 'tv-rod'));
@@ -141,10 +138,16 @@ export class TavernWindow {
     this.root.remove();
   }
 
+  private nextSize(): void {
+    this.size = nextTextSize(this.size);
+    saveTextSize(TAVERN_FONT_KEY, this.size);
+    this.applySize();
+  }
+
   private applySize(): void {
-    const large = messageSize() === 'large';
-    this.root.classList.toggle('tv-large', large);
-    const label = large ? 'a:[A]' : '[a]:A';
+    this.root.classList.toggle('tv-s0', this.size === 0);
+    this.root.classList.toggle('tv-s2', this.size === 2);
+    const label = TEXT_SIZE_LABELS[this.size];
     (this.root.querySelector('.tv-fs') as HTMLButtonElement).textContent = label;
     for (const b of this.root.querySelectorAll('.tv-sizer')) b.textContent = label;
   }
@@ -162,7 +165,7 @@ export class TavernWindow {
       el('p', 'tv-scene', view.scene),
       el('h3', 'tv-head', 'Talk at the tables (worth what you pay for it)'),
       talk,
-      el('h3', 'tv-head', `Better news, for a price (your purse: ${view.gold} gold)`),
+      el('h3', 'tv-head', `Better news, ${view.night ? 'cheaper by night' : 'for a price'} (your purse: ${view.gold} gold)`),
       ...view.sellers.map((s) => this.sellerRow(s)),
     );
     this.page.scrollTop = at;
@@ -214,13 +217,16 @@ function button(className: string, text: string, press: () => void): HTMLButtonE
 }
 
 const CSS = `
-.tv-root{position:fixed;inset:0;display:none;z-index:1100;background:#1c1009;color:#f0e2bc;font-family:Silkscreen,monospace;font-size:14px;line-height:1.4;touch-action:pan-y;}
-.tv-root.tv-large{font-size:18px;}
-.tv-left{flex:0 0 33.333%;min-width:0;height:100%;background:#0e0704;border-right:3px solid #c9a24a;display:flex;align-items:center;justify-content:center;overflow:hidden;}
-.tv-pic{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block;}
-.tv-right{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column;background:linear-gradient(135deg,#4a2c18,#2e1a0e 60%,#3a2213);}
-.tv-page{flex:1 1 auto;overflow-y:auto;padding:14px 22px 20px;-webkit-overflow-scrolling:touch;}
-.tv-name{margin:0 110px 4px 0;font:bold 1.25em/1.35 "Press Start 2P",monospace;color:#ffe9b0;text-shadow:2px 2px 0 #160b04;text-transform:uppercase;}
+.tv-root{position:fixed;inset:0;display:none;z-index:1100;color:#f0e2bc;--fr:24px;box-sizing:border-box;gap:calc(var(--fr) * .6);
+  padding:calc(var(--fr) + env(safe-area-inset-top,0px)) calc(var(--fr) + env(safe-area-inset-right,0px)) calc(var(--fr) + env(safe-area-inset-bottom,0px)) calc(var(--fr) + env(safe-area-inset-left,0px));
+  background:radial-gradient(circle at 12px 12px,#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),radial-gradient(circle at calc(100% - 12px) 12px,#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),radial-gradient(circle at 12px calc(100% - 12px),#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),radial-gradient(circle at calc(100% - 12px) calc(100% - 12px),#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),repeating-linear-gradient(0deg,rgba(0,0,0,0) 0 9px,rgba(30,14,4,.35) 9px 11px,rgba(0,0,0,0) 11px 23px,rgba(255,214,150,.08) 23px 26px),linear-gradient(135deg,#8a5a2e,#6b4222 45%,#7d5029 70%,#55331a);
+  box-shadow:inset 0 0 0 3px #160b04,inset 0 0 0 6px #a9743f,inset 0 0 0 8px #160b04;font-family:Silkscreen,monospace;font-size:23px;line-height:1.4;touch-action:pan-y;}
+.tv-root.tv-s0{font-size:18px;}.tv-root.tv-s2{font-size:29px;}
+.tv-left{flex:0 0 40%;min-width:0;height:100%;background:#0e0704;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04,0 0 12px 4px rgba(0,0,0,.5);box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.tv-pic{width:100%;height:100%;object-fit:cover;object-position:75% center;image-rendering:pixelated;display:block;}
+.tv-right{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04,0 0 12px 4px rgba(0,0,0,.5);box-sizing:border-box;background:linear-gradient(135deg,#4a2c18,#2e1a0e 60%,#3a2213);}
+.tv-page{flex:1 1 auto;overflow-y:auto;padding:18px 28px 24px;-webkit-overflow-scrolling:touch;}
+.tv-name{margin:0 210px 4px 0;font:bold 1.1em/1.35 "Press Start 2P",monospace;color:#ffe9b0;text-shadow:2px 2px 0 #160b04;text-transform:uppercase;}
 .tv-keeper{color:#d8bf85;margin-bottom:8px;}
 .tv-scene{margin:0 0 10px;font-style:italic;color:#ead9ad;}
 .tv-head{margin:12px 0 6px;font-size:.95em;color:#ffd84a;text-transform:uppercase;border-bottom:2px solid #8a6a34;padding-bottom:3px;}
@@ -230,20 +236,20 @@ const CSS = `
 .tv-seller:disabled{cursor:default;background:#9d8a66;color:#3a2c1a;}
 .tv-who{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}.tv-who b{color:#6a1c10;}.tv-who small{font-size:.85em;}.tv-who em{font-size:.85em;color:#6a3a10;}
 .tv-price{flex:0 0 auto;font-weight:bold;white-space:nowrap;}
-.tv-x,.tv-fs{position:absolute;top:8px;height:40px;border:2px solid #160b04;cursor:pointer;background:linear-gradient(#e6c35c,#b8902f);color:#2a190c;z-index:2;padding:0;}
-.tv-x{right:10px;width:40px;border-radius:50%;font:bold 14px "Press Start 2P",monospace;}
-.tv-fs{right:58px;width:62px;border-radius:3px;font:bold 14px Silkscreen,monospace;}
-.tv-clock{position:absolute;right:130px;top:20px;font-size:12px;color:#c9b27a;z-index:2;}
+.tv-x,.tv-fs{position:absolute;top:calc(var(--fr) + 12px);height:40px;border:2px solid #160b04;cursor:pointer;background:linear-gradient(#e6c35c,#b8902f);color:#2a190c;z-index:2;padding:0;}
+.tv-x{right:calc(var(--fr) + 12px);width:40px;border-radius:50%;font:bold 14px "Press Start 2P",monospace;}
+.tv-fs{right:calc(var(--fr) + 60px);width:70px;border-radius:3px;font:bold 14px Silkscreen,monospace;}
+.tv-clock{position:absolute;right:calc(var(--fr) + 138px);top:calc(var(--fr) + 24px);font-size:12px;color:#c9b27a;z-index:2;}
 .tv-over{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,5,2,.65);z-index:3;}
-.tv-box{max-width:min(440px,90vw);padding:18px;background:linear-gradient(135deg,#6b4526,#4a2e18);border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;text-align:center;}
+.tv-box{max-width:min(24em,90vw);padding:18px;background:linear-gradient(135deg,#6b4526,#4a2e18);border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;text-align:center;}
 .tv-q{margin-bottom:14px;color:#ffe9b0;}
 .tv-buttons{display:flex;gap:12px;justify-content:center;flex:0 0 auto;padding:6px 0;}
 .tv-act{font:bold .95em Silkscreen,monospace;min-width:92px;min-height:40px;padding:6px 14px;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);border:2px solid #160b04;border-radius:3px;cursor:pointer;}
-.tv-paper{display:flex;flex-direction:column;width:min(620px,88vw);max-height:92%;background:#e8d3a2;color:#3a2410;box-shadow:0 10px 30px rgba(0,0,0,.6);}
+.tv-paper{display:flex;flex-direction:column;width:min(46em,88vw);max-height:92%;background:#e8d3a2;color:#3a2410;box-shadow:0 10px 30px rgba(0,0,0,.6);}
 .tv-rod{flex:0 0 14px;margin:0 -14px;border-radius:7px;background:linear-gradient(#b98446,#8a5a2b 40%,#5a3818);box-shadow:0 2px 4px rgba(0,0,0,.45);}
 .tv-paper-body{flex:1 1 auto;overflow-y:auto;margin:8px 10px 0;padding:6px 16px;border:2px solid #7a5a2a;outline:1px solid #fff4d0;outline-offset:-4px;-webkit-overflow-scrolling:touch;}
 .tv-paper-title{margin:6px 0 10px;text-align:center;font:bold 1.05em/1.4 "Press Start 2P",monospace;color:#8a2a1a;}
 .tv-paper-text{margin:0 0 10px;}
 .tv-paper-note{margin:0 0 6px;font-size:.85em;color:#7a5a34;text-align:center;}
-@media (max-height:520px){.tv-root{font-size:12px;}.tv-root.tv-large{font-size:14px;}.tv-talk li{margin-bottom:0;}.tv-seller{min-height:40px;padding:5px 10px;margin-bottom:6px;}.tv-page{padding:8px 12px 12px;}.tv-name{font-size:1.1em;}.tv-head{margin-top:8px;}}
+@media (max-height:520px){.tv-root{font-size:15px;line-height:1.3;--fr:12px;}.tv-root.tv-s0{font-size:13px;}.tv-root.tv-s2{font-size:18px;}.tv-talk li{margin-bottom:0;}.tv-seller{min-height:40px;padding:5px 10px;margin-bottom:6px;}.tv-page{padding:8px 12px 12px;}.tv-name{font-size:1.1em;margin-right:190px;}.tv-head{margin-top:8px;}}
 `;

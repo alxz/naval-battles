@@ -1,13 +1,13 @@
 import type Phaser from 'phaser';
 import type { Rect } from '../view/hudLayout';
-import { charWidth } from '../view/messageSize';
+import { loadTextSize, saveTextSize } from '../view/textSize';
+import { targetBox } from '../view/targetBox';
 import type { TargetAsk } from '../view/targetInfo';
 import { INK, drawScroll } from './scrollPaper';
 import { paint, textStyle } from './text';
 
-const LABEL_CHARS = 12;
 const PAD = 14;
-const ROW_H = 10;
+const FONT_KEY = 'csg.targetFont';
 
 export interface TargetWindowData {
   title: string;
@@ -17,7 +17,7 @@ export interface TargetWindowData {
 
 /**
  * JOB-1 (your wish 22 Dec): the window behind the target card: what your lookout knows of the ship, and CHASE HER? [Y] [N]. It is small and the
- * game goes on behind it; a tap on the card, the X, N or ESC closes it. The words come from view/targetInfo.ts.
+ * game goes on behind it; a tap on the card, the X, N or ESC closes it. The words come from view/targetInfo.ts. TAV-2: [a:A] switches the letters.
  */
 export class TargetWindow {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -33,13 +33,16 @@ export class TargetWindow {
   private readonly noZone: Phaser.GameObjects.Zone;
   private readonly crossZone: Phaser.GameObjects.Zone;
   private readonly onAnswer: (yes: boolean) => void;
+  private readonly size: Phaser.GameObjects.Text;
+  private readonly sizeZone: Phaser.GameObjects.Zone;
+  private large = loadTextSize(FONT_KEY, 1) > 0;
   private rect: Rect | null = null;
   private key = '';
 
   constructor(scene: Phaser.Scene, onAnswer: (yes: boolean) => void) {
     this.onAnswer = onAnswer;
-    this.g = scene.add.graphics().setScrollFactor(0).setDepth(116).setVisible(false);
-    const text = (kind: 'main' | 'small', colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(117).setVisible(false);
+    this.g = scene.add.graphics().setScrollFactor(0).setDepth(128).setVisible(false);
+    const text = (kind: 'main' | 'small', colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(128.5).setVisible(false);
     this.title = text('main', INK.bad);
     this.labels = text('small', '#7a5a34');
     this.values = text('small', INK.plain);
@@ -55,10 +58,16 @@ export class TargetWindow {
       });
       return z;
     };
-    this.body = zone(117.5, () => undefined);
-    this.yesZone = zone(118, () => this.onAnswer(true));
-    this.noZone = zone(118, () => this.onAnswer(false));
-    this.crossZone = zone(118, () => this.onAnswer(false));
+    this.body = zone(128.7, () => undefined);
+    this.yesZone = zone(129, () => this.onAnswer(true));
+    this.noZone = zone(129, () => this.onAnswer(false));
+    this.crossZone = zone(129, () => this.onAnswer(false));
+    this.size = text('small', '#fff4d0').setOrigin(0.5);
+    this.sizeZone = zone(129, () => {
+      this.large = !this.large;
+      saveTextSize(FONT_KEY, this.large ? 1 : 0);
+      this.key = ''; // drawn again in the next frame
+    });
   }
 
   isOpen(): boolean {
@@ -74,8 +83,8 @@ export class TargetWindow {
     this.rect = null;
     this.key = '';
     this.g.clear().setVisible(false);
-    for (const t of [this.title, this.labels, this.values, this.question, this.yes, this.no, this.cross]) t.setVisible(false);
-    for (const z of [this.body, this.yesZone, this.noZone, this.crossZone]) z.disableInteractive();
+    for (const t of [this.title, this.labels, this.values, this.question, this.yes, this.no, this.cross, this.size]) t.setVisible(false);
+    for (const z of [this.body, this.yesZone, this.noZone, this.crossZone, this.sizeZone]) z.disableInteractive();
   }
 
   /** `card`: the target card; the window stands under it on a computer, over it on a phone. Call every frame while it is open. */
@@ -83,23 +92,28 @@ export class TargetWindow {
     const key = JSON.stringify([width, height, card, d]);
     if (key === this.key) return;
     this.key = key;
-    const longest = Math.max(...d.rows.map((r) => r[1].length), 10);
-    // always the small letters: the window must leave the sea free
-    const w = Math.max(188, Math.ceil((LABEL_CHARS + 1 + longest) * charWidth(8)) + 2 * PAD);
-    const h = 34 + d.rows.length * ROW_H + (d.ask ? 24 : 0) + 12;
+    const box = targetBox(width, height, d.rows, d.ask !== null, this.large, d.title);
+    const { w, h } = box;
     const x = Math.round(Math.max(4, Math.min(width - w - 4, above ? card.x + card.w / 2 - w / 2 : card.x + card.w - w)));
-    const y = Math.round(above ? Math.max(2, card.y - 3 - h) : card.y + card.h + 3);
+    const y = Math.round(Math.max(2, Math.min(height - h - 2, above ? card.y - 3 - h : card.y + card.h + 3)));
     this.rect = { x, y, w, h };
     const g = this.g.clear().setVisible(true);
     drawScroll(g, x, y, w, h, -1, 5);
-    paint(this.title, d.title, INK.bad).setPosition(x + PAD, y + 14).setVisible(true);
-    g.fillStyle(0x7a5a2a, 0.8).fillRect(x + PAD, y + 25, w - 2 * PAD, 1);
+    paint(this.title.setFontSize(box.titlePx), d.title, INK.bad).setPosition(x + PAD, y + 12).setVisible(true);
+    g.fillStyle(0x7a5a2a, 0.8).fillRect(x + PAD, y + box.ruleY, w - 2 * PAD, 1);
     const cx = x + w - 19;
     g.fillStyle(0x8a2a1a, 1).fillRect(cx - 6, y + 9, 13, 13);
     paint(this.cross, 'X').setPosition(cx + 1, y + 16).setVisible(true);
-    this.crossZone.setPosition(cx - 12, y + 3).setSize(26, 24).setInteractive({ useHandCursor: true });
-    paint(this.labels.setLineSpacing(ROW_H - 9), d.rows.map((r) => r[0]).join('\n')).setPosition(x + PAD, y + 29).setVisible(true);
-    paint(this.values.setLineSpacing(ROW_H - 9), d.rows.map((r) => r[1]).join('\n')).setPosition(x + PAD + Math.round((LABEL_CHARS + 1) * charWidth(8)), y + 29).setVisible(true);
+    this.crossZone.setPosition(cx - 9, y + 3).setSize(24, 24).setInteractive({ useHandCursor: true });
+    g.fillStyle(0x6a4a20, 1).fillRect(cx - 40, y + 9, 27, 13);
+    paint(this.size, this.large ? 'a:[A]' : '[a]:A').setPosition(cx - 26, y + 15).setVisible(true);
+    this.sizeZone.setPosition(cx - 42, y + 3).setSize(32, 24).setInteractive({ useHandCursor: true });
+    const column = (t: Phaser.GameObjects.Text, words: string, tx: number): void => {
+      t.setFontSize(box.textPx).setLineSpacing(box.rowH - box.textPx - 1);
+      paint(t, words).setPosition(tx, y + box.ruleY + 4).setVisible(true);
+    };
+    column(this.labels, d.rows.map((r) => r[0]).join('\n'), x + PAD);
+    column(this.values, d.rows.map((r) => r[1]).join('\n'), x + PAD + box.valueX);
     const by = y + h - 30;
     const button = (t: Phaser.GameObjects.Text, z: Phaser.GameObjects.Zone, label: string, bx: number, fill: number): void => {
       g.fillStyle(fill, 1).fillRect(bx, by, 30, 18).lineStyle(1, 0x3a2208, 1).strokeRect(bx + 0.5, by + 0.5, 29, 17);

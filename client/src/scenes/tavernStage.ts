@@ -1,10 +1,10 @@
-// TAV-1: paints the living picture of the tavern (view/tavernStage.ts says what is where) into a canvas of 216 x 360: the layers of
+// TAV-1: paints the living picture of the tavern (view/tavernStage.ts says what is where) into a canvas of 312 x 440: the layers of
 // tools/make_tavern.py from the back to the front, then the map of the light over the whole frame, so those who move are lit too.
 import { assetUrl } from '../assets';
-import { CANDLES, SILL, STAGE_H, STAGE_W, WAITRESS_CELL, catAt, diceAt, flameAt, stageAt, type Cat, type Dice, type Flame } from '../view/tavernStage';
+import { CANDLES, ROOM_X, ROOM_Y, SILL, VIEW_H, VIEW_W, WAITRESS_CELL, cardsAt, catAt, diceAt, flameAt, stageAt, type Cards, type Cat, type Dice, type Flame } from '../view/tavernStage';
 
-const PER_TIME = ['back', 'far0', 'far1', 'far2', 'right0', 'right1', 'right2', 'near0', 'near1', 'near2', 'front0', 'front1', 'cat', 'light'] as const;
-const ALWAYS = ['counter', 'mug', 'keeper-idle', 'keeper-left', 'keeper-right', 'keeper-tap', 'keeper-hold', 'waitress'] as const;
+const PER_TIME = ['back', 'far0', 'far1', 'far2', 'right0', 'right1', 'right2', 'near0', 'near1', 'near2', 'front0', 'front1', 'front2', 'cat', 'light'] as const;
+const ALWAYS = ['counter', 'lady', 'mug', 'keeper-idle', 'keeper-left', 'keeper-right', 'keeper-tap', 'keeper-hold', 'waitress'] as const;
 const CAT_CELL = { w: 30, h: 22 };
 /** Where the pips sit on a die 7 pixels wide. */
 const PIPS: readonly (readonly [number, number])[][] = [
@@ -26,8 +26,8 @@ export class TavernStage {
   private night = false;
 
   constructor(canvas: HTMLCanvasElement) {
-    canvas.width = STAGE_W;
-    canvas.height = STAGE_H;
+    canvas.width = VIEW_W;
+    canvas.height = VIEW_H;
     this.ctx = canvas.getContext('2d', { willReadFrequently: true });
   }
 
@@ -51,26 +51,31 @@ export class TavernStage {
     if ([...this.pictures.values()].some((i) => !i.complete || i.naturalWidth === 0)) return; // still coming
     this.frame = frame;
     this.night = night;
-    const stage = stageAt(frame / RATE);
+    const stage = stageAt(frame / RATE, night);
     const g = this.ctx;
     const whole = (name: string): void => g.drawImage(this.pictures.get(name)!, 0, 0);
-    g.clearRect(0, 0, STAGE_W, STAGE_H);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, VIEW_W, VIEW_H);
+    g.translate(ROOM_X, ROOM_Y);
+    const full = (name: string): void => g.drawImage(this.pictures.get(name)!, -ROOM_X, -ROOM_Y);
     for (const p of stage.pieces) {
       if (p.layer === 'waitress') {
         const { w, h, footX, footY } = WAITRESS_CELL;
         g.drawImage(this.pictures.get('waitress')!, p.at.frame * w, p.at.back ? h : 0, w, h, p.at.x - footX, p.at.y - footY, w, h);
       } else if (p.layer === 'keeper') whole(`keeper-${stage.keeper}`);
-      else if (p.layer === 'counter' || p.layer === 'mug') whole(p.layer);
+      else if (p.layer === 'counter' || p.layer === 'lady') full(p.layer);
+      else if (p.layer === 'mug') whole(p.layer);
       else if (p.layer === 'front') whole(`front${p.stroke}-${time}`);
       else if (p.layer === 'far' || p.layer === 'right' || p.layer === 'near') whole(`${p.layer}${p.sip}-${time}`);
-      else whole(`${p.layer}-${time}`);
+      else full(`${p.layer}-${time}`);
       if (p.layer === 'right') this.dice(diceAt(frame / RATE));
+      if (p.layer === 'near' && night) this.cards(cardsAt(frame / RATE));
       CANDLES.forEach((c, i) => {
         if (c.layer === p.layer) this.flame(c.x, c.y, flameAt(i, frame / RATE));
       });
     }
     const light = this.lightOf(time);
-    const img = g.getImageData(0, 0, STAGE_W, STAGE_H);
+    const img = g.getImageData(0, 0, VIEW_W, VIEW_H);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
       d[i] = (d[i]! * light[i]!) >> 7; // (the array clamps at 255)
@@ -93,11 +98,27 @@ export class TavernStage {
     g.fillRect(x - 1, y - 4, 2, 3);
   }
 
+  /** The cards laid face up in this round of the night's game. */
+  private cards(cards: Cards): void {
+    const g = this.ctx!;
+    for (let i = 0; i < cards.played; i++) {
+      const x = i === 0 ? 44 : 74;
+      const y = 299;
+      g.fillStyle = '#1a100c';
+      g.fillRect(x - 1, y - 1, 8, 10);
+      g.fillStyle = '#f4ecd8';
+      g.fillRect(x, y, 6, 8);
+      g.fillStyle = (cards.round * 3 + i) % 2 === 0 ? '#ba2828' : '#1e1a1e';
+      g.fillRect(x + 2, y + 2, 2, 2);
+      g.fillRect(x + 2, y + 5, 2, 1);
+    }
+  }
+
   /** The dice cup in the player's hand, or standing by him with the two dice thrown. */
   private dice(dice: Dice): void {
     const g = this.ctx!;
-    const x = 159 + dice.shake;
-    const y = dice.faces ? 262 : 259 - Math.abs(dice.shake) / 2;
+    const x = (dice.who === 0 ? 159 : 196) + dice.shake;
+    const y = (dice.faces ? 262 : 259 - Math.abs(dice.shake) / 2) - (dice.who === 0 ? 0 : 6);
     g.fillStyle = '#1a100c';
     g.fillRect(x - 4, y - 5, 9, 11);
     g.fillStyle = '#8a5630';
@@ -105,8 +126,8 @@ export class TavernStage {
     g.fillStyle = '#c08a50';
     g.fillRect(x - 3, y - 4, 7, 2);
     dice.faces?.forEach((face, i) => {
-      const dx = 146 + i * 10;
-      const dy = 269 + i * 2;
+      const dx = 148 + i * 9;
+      const dy = 268 + i * 3;
       g.fillStyle = '#1a100c';
       g.fillRect(dx - 1, dy - 1, 9, 9);
       g.fillStyle = '#f4ecd8';
@@ -147,11 +168,11 @@ export class TavernStage {
     let light = this.lights.get(time);
     if (!light) {
       const c = document.createElement('canvas');
-      c.width = STAGE_W;
-      c.height = STAGE_H;
+      c.width = VIEW_W;
+      c.height = VIEW_H;
       const g = c.getContext('2d', { willReadFrequently: true })!;
       g.drawImage(this.pictures.get(`light-${time}`)!, 0, 0);
-      light = g.getImageData(0, 0, STAGE_W, STAGE_H).data;
+      light = g.getImageData(0, 0, VIEW_W, VIEW_H).data;
       this.lights.set(time, light);
     }
     return light;

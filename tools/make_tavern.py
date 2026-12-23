@@ -18,6 +18,10 @@ def shade(c, k):
     return tuple(max(0, min(255, int(v * k))) for v in c[:3]) + (255,)
 
 
+# the whole picture, and where the old 216 x 360 room stands in it
+VW, VH, OX, OY = 312, 440, 48, 40
+
+
 def layer():
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     return im, ImageDraw.Draw(im)
@@ -77,57 +81,6 @@ def window(d, x, y, w, h, night):
     d.rectangle([x - 6, y + h + 3, x + w + 5, y + h + 6], fill=(122, 80, 44))
 
 
-def room(night):
-    im = Image.new('RGBA', (W, H), (0, 0, 0, 255))
-    d = ImageDraw.Draw(im)
-    # the wall: old plaster above, planks below
-    for y in range(0, 176):
-        d.line([(0, y), (W, y)], fill=(166, 132, 92))
-    for _ in range(1500):
-        x, y = rnd.randrange(W), rnd.randrange(130)
-        d.point((x, y), fill=rnd.choice([(178, 144, 102), (152, 120, 82), (160, 128, 90)]))
-    for x in range(0, W, 13):
-        c = rnd.choice([(108, 68, 40), (100, 62, 36), (116, 74, 42)])
-        d.rectangle([x, 126, x + 12, 178], fill=c)
-        d.line([(x, 126), (x, 178)], fill=(60, 36, 20))
-    d.rectangle([0, 123, W, 127], fill=(72, 44, 26))
-    # beams
-    d.rectangle([0, 0, W, 13], fill=(64, 38, 22))
-    d.line([(0, 13), (W, 13)], fill=(38, 22, 12))
-    for x in (0, 112, W - 7):
-        d.rectangle([x, 0, x + 6, 178], fill=(76, 46, 28))
-        d.line([(x + 1, 0), (x + 1, 178)], fill=(108, 70, 42))
-    # the floor, planks running away from us
-    d.rectangle([0, 178, W, H], fill=(112, 76, 46))
-    y = 178
-    step = 6
-    row = 0
-    while y < H:
-        d.line([(0, y), (W, y)], fill=(74, 46, 28))
-        for x in range((row * 47) % 70 - 40, W, 70):
-            d.line([(x, y), (x, y + step)], fill=(74, 46, 28))
-            d.point((x + 3, y + step // 2), fill=(52, 32, 20))
-        for _ in range(40):
-            gx, gy = rnd.randrange(W), y + 1 + rnd.randrange(max(1, step - 1))
-            d.line([(gx, gy), (gx + rnd.randrange(2, 7), gy)], fill=rnd.choice([(122, 84, 52), (102, 68, 42)]))
-        y += step
-        step = min(17, step + 1)
-        row += 1
-    window(d, 20, 32, 40, 52, night)
-    window(d, 70, 32, 32, 52, night)
-    # a shelf with jugs and a chart on the wall
-    d.rectangle([18, 104, 62, 107], fill=(84, 52, 30))
-    for i, c in enumerate([(120, 130, 140), (150, 90, 60), (90, 110, 80), (170, 150, 120)]):
-        x = 21 + i * 11
-        d.ellipse([x, 95, x + 8, 104], fill=c, outline=INK[:3])
-        d.rectangle([x + 2, 91, x + 6, 96], fill=c, outline=INK[:3])
-    d.rectangle([70, 96, 104, 119], fill=(214, 190, 140), outline=(84, 52, 30))
-    d.polygon([(74, 108), (82, 101), (90, 106), (86, 114), (77, 113)], fill=(150, 160, 100))
-    d.polygon([(92, 102), (100, 105), (97, 112), (93, 109)], fill=(150, 160, 100))
-    d.line([(76, 116), (86, 108), (98, 114)], fill=(150, 50, 40))
-    return im
-
-
 def barrel(d, x, y, r, tap=True):
     d.ellipse([x - r, y - r, x + r, y + r], fill=(132, 84, 46), outline=INK[:3])
     d.ellipse([x - r + 3, y - r + 3, x + r - 3, y + r - 3], fill=(154, 102, 58), outline=(90, 56, 30))
@@ -155,9 +108,12 @@ def head(d, cx, cy, p, look=0):
     for s in (-1, 1):
         ex = cx + s * 3 + look
         d.line([(ex - 1, cy - 3), (ex + 1, cy - 3)], fill=shade(hair, 0.7))
-        d.point((ex - 1, cy - 1), fill=(236, 230, 220))
-        d.point((ex + 1, cy - 1), fill=(236, 230, 220))
-        d.point((ex, cy - 1), fill=(34, 24, 20))
+        if p.get('asleep'):
+            d.line([(ex - 1, cy), (ex + 1, cy)], fill=(70, 44, 32))
+        else:
+            d.point((ex - 1, cy - 1), fill=(236, 230, 220))
+            d.point((ex + 1, cy - 1), fill=(236, 230, 220))
+            d.point((ex, cy - 1), fill=(34, 24, 20))
     d.line([(cx + look, cy), (cx + look, cy + 2)], fill=shade(skin, 0.74))
     d.point((cx + look + 1, cy + 3), fill=shade(skin, 0.7))
     d.line([(cx - 2 + look, cy + 5), (cx + 2 + look, cy + 5)], fill=(146, 72, 62))
@@ -242,16 +198,13 @@ def lady_head(base, cx, cy, p, look=0, lit=1):
         d.point((ex - 1, cy - 1), fill=(244, 240, 232))
         d.point((ex + 1, cy - 1), fill=(244, 240, 232))
         d.point((ex, cy - 1), fill=(60, 90, 120) if p.get('blue') else (44, 26, 18))
-        d.point((cx + s * 4, cy + 2), fill=(224, 118, 110))  # rouge
-        d.point((cx + s * 5, cy + 2), fill=(224, 118, 110))
+        d.point((cx + s * 5, cy + 2), fill=tuple((a * 2 + b) // 3 for a, b in zip(skin, (224, 100, 100))))  # a little colour
         d.point((cx + s * 7, cy + 4), fill=(250, 212, 90))  # earrings
         d.point((cx + s * 7, cy + 5), fill=(250, 212, 90))
     d.point((cx + look, cy + 1), fill=shade(skin, 0.8))
-    red = (196, 52, 62)
-    d.line([(cx - 2 + look, cy + 5), (cx + 2 + look, cy + 5)], fill=red)  # a smile: the corners up
-    d.point((cx - 3 + look, cy + 4), fill=red)
-    d.point((cx + 3 + look, cy + 4), fill=red)
-    d.line([(cx - 1 + look, cy + 4), (cx + 1 + look, cy + 4)], fill=(250, 244, 236))
+    d.line([(cx - 1 + look, cy + 5), (cx + 1 + look, cy + 5)], fill=(180, 80, 78))  # a light smile: the corners barely up
+    d.point((cx - 2 + look, cy + 4), fill=shade(skin, 0.76))
+    d.point((cx + 2 + look, cy + 4), fill=shade(skin, 0.76))
     top = p.get('top')
     if top in ('ribbon', 'flower'):
         deco, d = layer()
@@ -510,22 +463,22 @@ def bar_back(base):
 
 
 def counter(base):
+    """The counter, to the right wall (a full-size layer)."""
     d = ImageDraw.Draw(base)
-    d.rectangle([108, 145, W, 196], fill=(104, 64, 36))
-    d.rectangle([104, 141, W, 148], fill=(164, 112, 64))
-    d.line([(104, 141), (W, 141)], fill=(204, 152, 92))
-    d.line([(104, 149), (W, 149)], fill=INK[:3])
-    for x in range(112, W - 10, 26):
-        d.rectangle([x, 154, x + 20, 188], outline=(70, 42, 24))
-        d.rectangle([x + 3, 157, x + 17, 185], outline=(132, 86, 50))
-    d.line([(108, 149), (108, 196)], fill=INK[:3])
-    d.line([(108, 196), (W, 196)], fill=INK[:3])
-    # beer taps and a mug on the counter
-    for x in (126, 138):
-        d.rectangle([x - 2, 127, x + 1, 141], fill=(206, 164, 64), outline=INK[:3])
-        d.ellipse([x - 4, 121, x + 3, 128], fill=(70, 40, 26), outline=INK[:3])
-        d.line([(x + 1, 133), (x + 5, 133), (x + 5, 136)], fill=(206, 164, 64))
-    mug(base, 205, 131, -1)
+    x0, y0 = OX, OY
+    d.rectangle([108 + x0, 145 + y0, VW, 196 + y0], fill=(104, 64, 36))
+    d.rectangle([104 + x0, 141 + y0, VW, 148 + y0], fill=(164, 112, 64))
+    d.line([(104 + x0, 141 + y0), (VW, 141 + y0)], fill=(204, 152, 92))
+    d.line([(104 + x0, 149 + y0), (VW, 149 + y0)], fill=INK[:3])
+    for x in range(112 + x0, VW - 10, 26):
+        d.rectangle([x, 154 + y0, x + 20, 188 + y0], outline=(70, 42, 24))
+        d.rectangle([x + 3, 157 + y0, x + 17, 185 + y0], outline=(132, 86, 50))
+    d.line([(108 + x0, 149 + y0), (108 + x0, 196 + y0)], fill=INK[:3])
+    d.line([(108 + x0, 196 + y0), (VW, 196 + y0)], fill=INK[:3])
+    for x in (126 + x0, 138 + x0):  # beer taps
+        d.rectangle([x - 2, 127 + y0, x + 1, 141 + y0], fill=(206, 164, 64), outline=INK[:3])
+        d.ellipse([x - 4, 121 + y0, x + 3, 128 + y0], fill=(70, 40, 26), outline=INK[:3])
+        d.line([(x + 1, 133 + y0), (x + 5, 133 + y0), (x + 5, 136 + y0)], fill=(206, 164, 64))
 
 
 # ---------------------------------------------------------------- the keeper: standing, turned to his barrels, holding out a mug
@@ -534,23 +487,29 @@ KEEPER = {'skin': SKIN['ruddy'], 'hair': (116, 76, 50), 'beard': 'full', 'coat':
 
 
 def keeper_head(im, cx, cy, turn):
-    """A thick head of hair, a moustache and a full beard; turn -1, 0, 1: he shakes his head."""
+    """A thick head of hair, a moustache and a full beard; turn -1, 0, 1: he tilts his head a little to the side."""
     hair = KEEPER['hair']
-    cx += turn * 2
+    whole, _ = layer()
     back, d = layer()
     d.ellipse([cx - 11, cy - 12, cx + 11, cy + 4], fill=hair)
     for s in (-1, 1):
         d.ellipse([cx + s * 8 - 4, cy - 3, cx + s * 8 + 4, cy + 8], fill=hair)
-    finish(im, back, -1)
+    finish(whole, back, -1)
     hd, d = layer()
-    head(d, cx, cy, KEEPER, turn)
+    head(d, cx, cy, KEEPER, 0)
     d.chord([cx - 9, cy - 12, cx + 9, cy - 1], 180, 360, fill=hair)
     d.line([(cx - 5, cy - 9), (cx - 1, cy - 10)], fill=shade(hair, 1.4))
     m = shade(hair, 1.3)
-    d.line([(cx - 5 + turn, cy + 4), (cx - 1 + turn, cy + 3), (cx + 1 + turn, cy + 3), (cx + 5 + turn, cy + 4)], fill=m, width=1)
-    d.point((cx - 6 + turn, cy + 5), fill=m)
-    d.point((cx + 6 + turn, cy + 5), fill=m)
-    finish(im, hd, -1)
+    d.line([(cx - 5, cy + 4), (cx - 1, cy + 3), (cx + 1, cy + 3), (cx + 5, cy + 4)], fill=m, width=1)
+    d.point((cx - 6, cy + 5), fill=m)
+    d.point((cx + 6, cy + 5), fill=m)
+    finish(whole, hd, -1)
+    if turn:  # tilted by sliding the rows, the higher the farther: the face keeps its pixels
+        arr = np.array(whole)
+        for y in range(arr.shape[0]):
+            arr[y] = np.roll(arr[y], int(round(turn * max(0, cy + 11 - y) * 0.13)), axis=0)
+        whole = Image.fromarray(arr, 'RGBA')
+    im.alpha_composite(whole)
 
 
 def keeper(pose):
@@ -608,31 +567,47 @@ def waitress(back, step):
     d.rectangle([121, 287 - lift[1], 128, 292 - lift[1]], fill=(44, 28, 20))
     finish(im, skirt, -1)
     who = {'skin': SKIN['fair'], 'hair': (150, 78, 36), 'long': True, 'lips': True, 'hat': 'mob', 'coat': (52, 70, 58), 'dress': True, 'wide': 13, 'sleeves': True}
+    sleeve = who['coat']
+
+    def arms(y):
+        a, d = layer()
+        for s in (-1, 1):
+            d.line([(118 + s * 10, 195), (118 + s * 19, 209), (118 + s * 18, y)], fill=sleeve, width=6, joint='curve')
+        finish(im, a, -1)
+
+    def tray(y):
+        t, d = layer()
+        d.ellipse([96, y - 4, 140, y + 4], fill=(128, 136, 148))
+        d.line([(100, y + 2), (136, y + 2)], fill=(92, 100, 112))
+        finish(im, t, -1)
+        mug(im, 101, y - 12, -1)
+        mug(im, 135, y - 12, -1)
+        mug(im, 118, y - 11, -1)
+
+    def hands(y):
+        h, d = layer()
+        for s in (-1, 1):
+            d.ellipse([118 + s * 18 - 3, y - 3, 118 + s * 18 + 3, y + 3], fill=who['skin'])
+        finish(im, h, -1)
+
     if not back:
-        person(im, 118, 178, who, arms='point', look=1, lit=-1)
-        tray_x = 98
-    else:
+        person(im, 118, 178, who, arms='none', look=0, lit=-1)
+        arms(214)
+        tray(213)
+        hands(215)
+    else:  # she carries it before her: seen from behind, her head and body hide the middle of it
+        tray(211)
         body, d = layer()
         d.polygon([(113, 187), (123, 187), (131, 194), (129, 223), (107, 223), (105, 194)], fill=who['coat'])
         d.line([(118, 191), (118, 221)], fill=shade(who['coat'], 0.6))
         finish(im, body, -1)
-        arm, d = layer()
-        d.line([(128, 195), (135, 209), (131, 217)], fill=who['coat'], width=6, joint='curve')
-        d.line([(108, 195), (99, 209), (99, 196)], fill=who['coat'], width=6, joint='curve')
-        d.ellipse([96, 189, 102, 195], fill=who['skin'])
-        finish(im, arm, -1)
+        arms(212)
         hd, d = layer()
         d.ellipse([109, 170, 127, 187], fill=who['hair'])
         d.polygon([(110, 180), (126, 180), (124, 196), (112, 196)], fill=who['hair'])
         d.ellipse([108, 165, 128, 176], fill=(232, 226, 210))
         d.line([(110, 175), (126, 175)], fill=(186, 178, 162))
         finish(im, hd, -1)
-        tray_x = 98
-    tray, d = layer()
-    d.ellipse([tray_x - 14, 188, tray_x + 14, 196], fill=(128, 136, 148))
-    finish(im, tray, -1)
-    mug(im, tray_x - 5, 180, -1)
-    mug(im, tray_x + 7, 179, -1)
     return im.crop((118 - WAIT_X, 292 - WAIT_Y, 118 - WAIT_X + WW, 292 - WAIT_Y + WH))
 
 
@@ -648,11 +623,12 @@ GUESTS = {
     'redwoman': {'skin': SKIN['tan'], 'hair': (44, 26, 20), 'coat': (164, 52, 56), 'dress': True, 'top': 'flower'},
 }
 # far left, far right, right table back, right table front, near left, near right
-SEATING = {
-    False: ('knit', 'green', 'redwoman', 'rover', 'woman', 'merchant'),
-    True: ('woman', 'rover', 'merchant', 'knit', 'redwoman', 'gentleman'),
+SEATING = {  # far left, far right; the two who dice (always men of the sea); near left, near right
+    False: ('knit', 'merchant', 'green', 'rover', 'woman', 'gentleman'),
+    True: ('woman', 'gentleman', 'knit', 'rover', 'redwoman', 'merchant'),
 }
-# one at each table drinks (sip 0, 1, 2); at the right table the front one plays dice (the game draws the cup and the dice)
+# the candles stand toward the front of each table (view/tavernStage.ts CANDLES)
+CANDLE_AT = ((56, 179), (172, 263), (58, 295))
 
 
 def far_table(night, sip):
@@ -661,7 +637,7 @@ def far_table(night, sip):
     sitting(im, 30, 140, GUESTS[a], look=1, skip=1)
     sitting(im, 82, 144, GUESTS[b], arms='point', look=-1, lit=-1)
     table(im, 56, 184, 34)
-    candle(im, 56, 172)
+    candle(im, *CANDLE_AT[0])
     mug(im, 72, 171, -1)
     drink_arm(im, 30, 140, GUESTS[a], 1, sip)
     return im
@@ -673,9 +649,9 @@ def right_table(night, sip):
     sitting(im, 190, 212, GUESTS[a], look=-1, lit=-1, skip=-1)
     sitting(im, 150, 224, GUESTS[b], look=1, skip=1)
     table(im, 170, 268, 40, -1)
-    candle(im, 172, 253)
-    d = ImageDraw.Draw(im)  # coins on the table
-    for x, y in ((181, 271), (185, 273), (178, 274), (186, 269)):
+    candle(im, *CANDLE_AT[1])
+    d = ImageDraw.Draw(im)  # the stakes on the table
+    for x, y in ((186, 267), (190, 270), (195, 266), (182, 272), (193, 273)):
         d.ellipse([x, y, x + 3, y + 2], fill=(244, 204, 80))
     drink_arm(im, 190, 212, GUESTS[a], -1, sip, -1)
     player = GUESTS[b]
@@ -687,18 +663,109 @@ def right_table(night, sip):
     return im
 
 
+def card_back(d, x, y):
+    d.rectangle([x, y, x + 5, y + 7], fill=(150, 44, 40), outline=(240, 232, 210))
+
+
+def fan(base, cx, cy):
+    """Three cards in the hands of somebody whose head is at (cx, cy)."""
+    for i, (dx, dy) in enumerate(((-7, 2), (-2, 0), (3, 2))):
+        im, d = layer()
+        x, y = cx + dx, cy + 30 + dy
+        d.rectangle([x, y, x + 5, y + 8], fill=(244, 238, 220))
+        d.rectangle([x + 2, y + 3, x + 3, y + 4], fill=(186, 40, 40) if i == 1 else (30, 26, 30))
+        finish(base, im)
+    d = ImageDraw.Draw(base)
+    for s in (-1, 1):
+        d.ellipse([cx + s * 5 - 2, cy + 37, cx + s * 5 + 2, cy + 41], fill=(222, 170, 132), outline=INK[:3])
+
+
 def near_table(night, sip):
     im, _ = layer()
     a, b = SEATING[night][4], SEATING[night][5]
-    sitting(im, 34, 252, GUESTS[a], look=1)
-    sitting(im, 86, 256, GUESTS[b], look=-1, lit=-1, skip=-1)
+    sitting(im, 34, 252, GUESTS[a], look=1, skip=1 if night and sip else 0)
+    sitting(im, 86, 256, GUESTS[b], look=-1, lit=-1, skip=-1 if not night or sip else 0)
     table(im, 60, 300, 46)
-    candle(im, 58, 285)
-    mug(im, 36, 284)
+    candle(im, *CANDLE_AT[2])
     d = ImageDraw.Draw(im)
-    d.ellipse([66, 298, 82, 305], fill=(150, 156, 164), outline=INK[:3])  # a plate with bread
-    d.ellipse([69, 294, 79, 302], fill=(196, 140, 72), outline=INK[:3])
-    drink_arm(im, 86, 256, GUESTS[b], -1, sip, -1)
+    if not night:
+        mug(im, 36, 284)
+        d.ellipse([66, 298, 82, 305], fill=(150, 156, 164), outline=INK[:3])  # a plate with bread
+        d.ellipse([69, 294, 79, 302], fill=(196, 140, 72), outline=INK[:3])
+        drink_arm(im, 86, 256, GUESTS[b], -1, sip, -1)
+        return im
+    for k in range(3):  # the pack, beside the candle
+        card_back(d, 67 - k, 296 - k)
+    card_back(d, 30, 299)
+    card_back(d, 84, 298)
+    if sip == 0:  # cards in their hands, the beer stands
+        mug(im, 24, 286)
+        mug(im, 95, 289, -1)
+        fan(im, 34, 252)
+        fan(im, 86, 256)
+    else:  # both drink
+        card_back(d, 40, 290)
+        card_back(d, 74, 290)
+        drink_arm(im, 34, 252, GUESTS[a], 1, sip)
+        drink_arm(im, 86, 256, GUESTS[b], -1, sip, -1)
+    return im
+
+
+def side_lady():
+    """By day: a young woman on a chair at the right edge of the room, seen from the side, a cup in her hands (full-size layer)."""
+    im = Image.new('RGBA', (VW, VH), (0, 0, 0, 0))
+
+    def part():
+        p = Image.new('RGBA', (VW, VH), (0, 0, 0, 0))
+        return p, ImageDraw.Draw(p)
+
+    cx, cy = 232 + OX, 262 + OY
+    seat, floor, top = cy + 44, cy + 80, cy + 9
+    dress, skin, hair = (58, 116, 92), SKIN['fair'], (168, 90, 40)
+    p, d = part()  # the chair, sideways: the back to the right
+    d.rectangle([cx + 12, cy + 14, cx + 15, floor - 2], fill=(126, 82, 46))
+    d.rectangle([cx - 10, floor - 30, cx - 8, floor - 2], fill=(92, 58, 32))
+    d.rectangle([cx - 13, seat, cx + 15, seat + 4], fill=(126, 82, 46))
+    d.line([(cx - 10, floor - 14), (cx + 13, floor - 14)], fill=(92, 58, 32), width=2)
+    finish(im, p)
+    p, d = part()  # her skirt over the knees, to the floor
+    d.polygon([(cx + 10, seat - 7), (cx - 14, seat - 4), (cx - 19, seat + 6), (cx - 21, floor - 3), (cx + 4, floor - 3), (cx + 8, seat + 8)], fill=dress)
+    for x0, x1 in ((-12, -15), (-5, -6), (1, 0)):
+        d.line([(cx + x0, seat + 5), (cx + x1, floor - 5)], fill=shade(dress, 0.7))
+    d.rectangle([cx - 22, floor - 3, cx - 15, floor], fill=(52, 34, 24))
+    finish(im, p)
+    p, d = part()  # the body, in profile
+    d.polygon([(cx - 3, top), (cx + 6, top), (cx + 10, top + 8), (cx + 9, top + 28), (cx + 12, seat - 3), (cx - 6, seat - 3), (cx - 3, top + 24), (cx - 8, top + 14), (cx - 6, top + 4)], fill=dress)
+    d.line([(cx - 6, top + 5), (cx - 1, top + 9), (cx + 3, top + 2)], fill=(244, 238, 224), width=2)
+    finish(im, p)
+    p, d = part()  # the arm and the cup in her lap
+    d.ellipse([cx - 1, top + 3, cx + 9, top + 13], fill=shade(dress, 1.15))
+    d.line([(cx + 4, top + 11), (cx + 3, top + 23)], fill=shade(dress, 1.15), width=5)
+    d.line([(cx + 3, top + 23), (cx - 11, top + 27)], fill=skin, width=4)
+    d.ellipse([cx, top + 20, cx + 6, top + 26], fill=(244, 238, 224))
+    finish(im, p)
+    p, d = part()
+    d.rectangle([cx - 15, top + 22, cx - 10, top + 29], fill=(176, 132, 90))
+    d.ellipse([cx - 12, top + 25, cx - 8, top + 29], fill=skin)
+    finish(im, p)
+    p, d = part()  # the head, facing left: hair gathered behind with a ribbon
+    d.rectangle([cx - 1, cy + 5, cx + 3, top + 1], fill=shade(skin, 0.9))
+    d.ellipse([cx - 7, cy - 9, cx + 9, cy + 6], fill=hair)
+    d.ellipse([cx + 5, cy - 3, cx + 14, cy + 7], fill=hair)
+    d.ellipse([cx + 7, cy + 4, cx + 12, cy + 14], fill=hair)
+    finish(im, p)
+    p, d = part()
+    d.ellipse([cx - 7, cy - 6, cx + 3, cy + 7], fill=skin)
+    d.polygon([(cx - 7, cy - 1), (cx - 9, cy + 1), (cx - 6, cy + 2)], fill=skin)  # nose
+    d.chord([cx - 8, cy - 10, cx + 7, cy + 2], 180, 345, fill=hair)
+    d.line([(cx + 1, cy - 4), (cx + 2, cy + 3)], fill=hair, width=3)
+    finish(im, p)
+    d = ImageDraw.Draw(im)
+    d.line([(cx - 5, cy - 2), (cx - 3, cy - 2)], fill=(52, 30, 24))
+    d.point((cx - 4, cy - 1), fill=(60, 90, 70))
+    d.line([(cx - 6, cy + 4), (cx - 5, cy + 4)], fill=(180, 80, 78))
+    d.point((cx + 2, cy + 3), fill=(250, 212, 90))
+    d.polygon([(cx + 9, cy - 8), (cx + 13, cy - 6), (cx + 9, cy - 3)], fill=(176, 46, 52))
     return im
 
 
@@ -757,7 +824,7 @@ def cat(pose, night):
 
 
 def front(night, stroke):
-    """A sailor on a stool who plays the fiddle, facing us (stroke 0 and 1: the two ends of his bow), and the dog."""
+    """A sailor on a stool who plays the fiddle, facing us (stroke 0 and 1: the two ends of his bow; 2: asleep), and the dog."""
     im, _ = layer()
     cx, cy = 156, 293
     top = cy + 9
@@ -771,6 +838,8 @@ def front(night, stroke):
         d.rectangle([cx + s * 12 - 4, 353, cx + s * 12 + 4, 357], fill=(48, 30, 20))
     finish(im, legs_)
     person(im, cx, cy, who, arms='none')
+    if stroke == 2:
+        return asleep(im, cx, cy, who)
     d = ImageDraw.Draw(im)
     for y in range(top + 9, top + 36, 6):  # the stripes of his shirt
         d.line([(cx - 13, y), (cx + 13, y)], fill=(70, 88, 130), width=2)
@@ -795,6 +864,39 @@ def front(night, stroke):
     d.ellipse([bow[0] - 3, bow[1] - 3, bow[0] + 3, bow[1] + 3], fill=who['skin'])
     finish(im, arms_)
     ImageDraw.Draw(im).line([bow, (bow[0] + 29, bow[1] - 17)], fill=(240, 232, 204))
+    return dog_beside(im)
+
+
+def asleep(im, cx, cy, who):
+    """The fiddle laid across his knees, his hands in his lap, the head fallen forward."""
+    top = cy + 9
+    # the head drawn by person() is covered: the wall behind it is not ours, so cut it away first
+    a = np.array(im)
+    a[cy - 16:top - 1, cx - 16:cx + 17] = 0
+    im.paste(Image.fromarray(a, 'RGBA'))
+    d = ImageDraw.Draw(im)
+    for y in range(top + 9, top + 36, 6):
+        d.line([(cx - 13, y), (cx + 13, y)], fill=(70, 88, 130), width=2)
+    head_, d = layer()
+    head(d, cx, cy + 6, {**who, 'asleep': True}, 0)
+    finish(im, head_.rotate(-13, resample=Image.NEAREST, center=(cx, cy + 12)))
+    fiddle, d = layer()
+    wood = (168, 88, 34)
+    d.ellipse([cx - 13, 326, cx + 1, 337], fill=wood)
+    d.ellipse([cx - 4, 327, cx + 7, 336], fill=wood)
+    d.line([(cx + 5, 331), (cx + 22, 329)], fill=(70, 40, 24), width=3)
+    d.line([(cx - 9, 331), (cx + 20, 329)], fill=(232, 222, 190))
+    finish(im, fiddle)
+    arms_, d = layer()
+    for s in (-1, 1):
+        d.line([(cx + s * 12, top + 9), (cx + s * 18, top + 25), (cx + s * 6, 333)], fill=who['shirt'], width=7, joint='curve')
+        d.ellipse([cx + s * 6 - 3, 330, cx + s * 6 + 3, 336], fill=who['skin'])
+    finish(im, arms_)
+    ImageDraw.Draw(im).line([(cx + 8, 334), (cx + 30, 352)], fill=(240, 232, 204))
+    return dog_beside(im)
+
+
+def dog_beside(im):
     dog, d = layer()
     d.ellipse([184, 328, 214, 346], fill=(150, 106, 62))
     d.ellipse([176, 334, 194, 348], fill=(164, 118, 70))
@@ -805,28 +907,169 @@ def front(night, stroke):
     return im
 
 
+def wide():
+    return Image.new('RGBA', (VW, VH), (0, 0, 0, 0))
+
+
+def part_of(base, draw):
+    """A thing drawn on the full-size picture, with its light edge and outline."""
+    p = wide()
+    draw(ImageDraw.Draw(p))
+    finish(base, p)
+
+
+def keg(base, x, floor, h=30, w=24):
+    """A barrel standing on the floor."""
+    def body(d):
+        d.ellipse([x - w // 2, floor - 7, x + w // 2, floor], fill=(108, 68, 38))
+        d.rectangle([x - w // 2, floor - h, x + w // 2, floor - 4], fill=(132, 84, 46))
+        for k in range(-w // 2 + 4, w // 2, 5):
+            d.line([(x + k, floor - h + 2), (x + k, floor - 3)], fill=(112, 70, 38))
+        for y in (floor - h + 4, floor - 9):
+            d.line([(x - w // 2, y), (x + w // 2, y)], fill=(70, 72, 78), width=2)
+        d.ellipse([x - w // 2, floor - h - 4, x + w // 2, floor - h + 4], fill=(164, 112, 64))
+    part_of(base, body)
+
+
+def seat_free(base, x, floor):
+    """A three-legged stool that nobody sits on."""
+    def body(d):
+        for dx, dy in ((-8, 0), (8, 0), (1, -3)):
+            d.line([(x + dx // 2, floor - 17), (x + dx, floor + dy)], fill=(92, 58, 32), width=3)
+        d.ellipse([x - 12, floor - 22, x + 12, floor - 13], fill=(142, 94, 54))
+    part_of(base, body)
+
+
+def room_wide(night):
+    """The whole wall and floor, wider and taller than the old picture, which stands in the middle of it."""
+    im = Image.new('RGBA', (VW, VH), (0, 0, 0, 255))
+    d = ImageDraw.Draw(im)
+    wall, floor = 176 + OY, 178 + OY
+    d.rectangle([0, 0, VW, wall], fill=(166, 132, 92))
+    for _ in range(2600):
+        x, y = rnd.randrange(VW), rnd.randrange(130 + OY)
+        d.point((x, y), fill=rnd.choice([(178, 144, 102), (152, 120, 82), (160, 128, 90)]))
+    for x in range(0, VW, 13):
+        c = rnd.choice([(108, 68, 40), (100, 62, 36), (116, 74, 42)])
+        d.rectangle([x, 126 + OY, x + 12, floor], fill=c)
+        d.line([(x, 126 + OY), (x, floor)], fill=(60, 36, 20))
+    d.rectangle([0, 123 + OY, VW, 127 + OY], fill=(72, 44, 26))
+    # beams: the ceiling boards above the big one
+    d.rectangle([0, 0, VW, 13 + OY], fill=(48, 28, 16))
+    for x in range(0, VW, 34):
+        d.line([(x, 0), (x, OY)], fill=(30, 18, 10))
+    d.rectangle([0, OY - 2, VW, OY + 13], fill=(64, 38, 22))
+    d.line([(0, OY + 13), (VW, OY + 13)], fill=(38, 22, 12))
+    for x in (OX, 112 + OX, 209 + OX):
+        d.rectangle([x, 0, x + 6, floor], fill=(76, 46, 28))
+        d.line([(x + 1, 0), (x + 1, floor)], fill=(108, 70, 42))
+    # the floor, planks running away from us
+    d.rectangle([0, floor, VW, VH], fill=(112, 76, 46))
+    y, step, row = floor, 6, 0
+    while y < VH:
+        d.line([(0, y), (VW, y)], fill=(74, 46, 28))
+        for x in range((row * 47) % 70 - 40, VW, 70):
+            d.line([(x, y), (x, y + step)], fill=(74, 46, 28))
+            d.point((x + 3, y + step // 2), fill=(52, 32, 20))
+        for _ in range(58):
+            gx, gy = rnd.randrange(VW), y + 1 + rnd.randrange(max(1, step - 1))
+            d.line([(gx, gy), (gx + rnd.randrange(2, 7), gy)], fill=rnd.choice([(122, 84, 52), (102, 68, 42)]))
+        y += step
+        step = min(17, step + 1)
+        row += 1
+    return im
+
+
 def back(night):
     rnd.seed(7)
-    im = room(night)
-    bar_back(im)
-    lantern(im, 11, 70)
-    lantern(im, 117, 62)
-    lantern(im, 204, 112)
+    im = room_wide(night)
+    old, d = layer()
+    window(d, 20, 32, 40, 52, night)
+    window(d, 70, 32, 32, 52, night)
+    d.rectangle([18, 104, 62, 107], fill=(84, 52, 30))  # a shelf with jugs, a chart on the wall
+    for i, c in enumerate([(120, 130, 140), (150, 90, 60), (90, 110, 80), (170, 150, 120)]):
+        x = 21 + i * 11
+        d.ellipse([x, 95, x + 8, 104], fill=c, outline=INK[:3])
+        d.rectangle([x + 2, 91, x + 6, 96], fill=c, outline=INK[:3])
+    d.rectangle([70, 96, 104, 119], fill=(214, 190, 140), outline=(84, 52, 30))
+    d.polygon([(74, 108), (82, 101), (90, 106), (86, 114), (77, 113)], fill=(150, 160, 100))
+    d.polygon([(92, 102), (100, 105), (97, 112), (93, 109)], fill=(150, 160, 100))
+    d.line([(76, 116), (86, 108), (98, 114)], fill=(150, 50, 40))
+    bar_back(old)
+    im.alpha_composite(old, (OX, OY))
+    d = ImageDraw.Draw(im)
+    # the shelves go on to the right wall
+    d.rectangle([209 + OX, 20 + OY, VW, 130 + OY], fill=(58, 36, 22))
+    for y in (52, 92):
+        d.rectangle([209 + OX, y + 17 + OY, VW, y + 20 + OY], fill=(112, 74, 42))
+    part_of(im, lambda p: [barrel(p, x + OX, 51 + OY, 14) for x in (232, 259)])
+    part_of(im, lambda p: barrel(p, 247 + OX, 90 + OY, 15))
+    for i, c in enumerate([(70, 110, 70), (130, 110, 60), (120, 60, 40)]):
+        x = 218 + OX + i * 7
+        d.rectangle([x, 80 + OY, x + 3, 91 + OY], fill=c, outline=INK[:3])
+        d.rectangle([x + 1, 74 + OY, x + 2, 80 + OY], fill=c)
+    # the left side: the door with its iron, a coat and a hat on pegs, barrels, a stool
+    def door(p):
+        p.pieslice([4, 70 + OY - 16, 40, 70 + OY + 16], 180, 360, fill=(88, 54, 30))
+        p.rectangle([4, 70 + OY, 40, 178 + OY], fill=(88, 54, 30))
+        for x in (13, 22, 31):
+            p.line([(x, 58 + OY), (x, 177 + OY)], fill=(62, 36, 20))
+        for y in (84, 150):
+            p.rectangle([4, y + OY, 28, y + 3 + OY], fill=(66, 68, 76))
+        p.ellipse([31, 118 + OY, 36, 123 + OY], fill=(196, 160, 80))
+    part_of(im, door)
+    def coat(p):
+        p.line([(42, 62 + OY), (66, 62 + OY)], fill=(74, 46, 26), width=3)
+        p.polygon([(46, 66 + OY), (54, 66 + OY), (58, 98 + OY), (42, 98 + OY)], fill=(70, 52, 96))
+        p.ellipse([55, 64 + OY, 67, 70 + OY], fill=(58, 40, 28))
+        p.ellipse([58, 60 + OY, 64, 68 + OY], fill=(58, 40, 28))
+    part_of(im, coat)
+    keg(im, 16, 196 + OY, 34, 26)
+    keg(im, 18, 272 + OY, 30, 24)
+    seat_free(im, 22, 316 + OY)
+    keg(im, 12, 392 + OY, 36, 30)
+    # the right side
+    keg(im, 252 + OX, 214 + OY, 28, 22)
+    if night:  # (by day a lady sits here)
+        seat_free(im, 236 + OX, 306 + OY)
+        keg(im, 244 + OX, 348 + OY, 34, 28)
+    else:
+        seat_free(im, 247 + OX, 366 + OY)
+    # along the bottom and under the ceiling (seen on the taller screens)
+    seat_free(im, 62, 432)
+    keg(im, 148, 446, 30, 28)
+    seat_free(im, 254, 428)
+    def hanging(p):
+        for x, n in ((70, 4), (96, 3), (206, 4)):
+            p.line([(x, 0), (x, 10)], fill=(150, 130, 90))
+            for k in range(n):
+                p.ellipse([x - 4 + (k % 2) * 3, 8 + k * 6, x + 2 + (k % 2) * 3, 15 + k * 6], fill=(198, 150, 74) if x != 96 else (178, 70, 52))
+        for x in (232, 270):  # hams
+            p.line([(x, 0), (x, 12)], fill=(150, 130, 90))
+            p.ellipse([x - 8, 12, x + 8, 34], fill=(150, 70, 56))
+            p.rectangle([x - 2, 32, x + 2, 38], fill=(224, 214, 190))
+    part_of(im, hanging)
+    lantern(im, 11 + OX, 70 + OY)
+    lantern(im, 117 + OX, 62 + OY)
+    lantern(im, 204 + OX, 112 + OY)
+    lantern(im, 150, 24)  # hung from the ceiling
     return im
 
 
 def lightmap(night):
     """How bright each place of the room is (colour x value / 128); the game lays it over the whole picture, moving things too."""
-    yy, xx = np.mgrid[0:H, 0:W].astype(float)
-    glow = np.zeros((H, W))
-    for fx, fy, r, k in [(11, 72, 62, 1.0), (117, 64, 66, 1.0), (204, 114, 60, 0.9)]:  # the lanterns
+    yy, xx = np.mgrid[0:VH, 0:VW].astype(float)
+    xx -= OX  # the coordinates of the old picture
+    yy -= OY
+    glow = np.zeros((VH, VW))
+    for fx, fy, r, k in [(11, 72, 62, 1.0), (117, 64, 66, 1.0), (204, 114, 60, 0.9), (102, -14, 70, 0.8)]:  # the lanterns
         glow += k * np.clip(1 - np.hypot(xx - fx, (yy - fy) * 1.15) / r, 0, 1) ** 1.6
     glow = np.clip(glow, 0, 1.25)
-    candles = np.zeros((H, W))  # warm and wide over the tables and the faces round them (view/tavernStage.ts CANDLES)
-    for fx, fy in ((56, 166), (172, 247), (58, 279)):
-        candles += np.clip(1 - np.hypot(xx - fx, (yy - fy) * 1.1) / 76, 0, 1) ** 1.3
+    candles = np.zeros((VH, VW))  # warm and wide over the tables and the faces round them
+    for fx, fy in CANDLE_AT:
+        candles += np.clip(1 - np.hypot(xx - fx, (yy - fy + 9) * 1.1) / 76, 0, 1) ** 1.3
     candles = np.clip(candles, 0, 1.1)
-    day = np.zeros((H, W))
+    day = np.zeros((VH, VW))
     if not night:
         for wx, wy in ((40, 60), (86, 60)):
             day += np.clip(1 - np.hypot(xx - wx, (yy - wy) * 0.8) / 150, 0, 1)
@@ -836,8 +1079,8 @@ def lightmap(night):
     mul = amb + glow[..., None] * (np.array([0.85, 0.58, 0.28]) if night else np.array([0.28, 0.17, 0.05])) + day[..., None] * np.array([0.26, 0.24, 0.20])
     mul += candles[..., None] * (np.array([1.15, 0.74, 0.30]) if night else np.array([0.24, 0.15, 0.04]))
     for x, w in ((20, 40), (70, 32)):  # the panes are the sky itself
-        mul[32:84, x:x + w] = 1.0
-    mul *= (1 - 0.28 * np.clip(np.hypot((xx - W / 2) / W, (yy - H / 2) / H) * 1.7 - 0.35, 0, 1))[..., None]
+        mul[32 + OY:84 + OY, x + OX:x + OX + w] = 1.0
+    mul *= (1 - 0.28 * np.clip(np.hypot((xx + OX - VW / 2) / VW, (yy + OY - VH / 2) / VH) * 1.7 - 0.35, 0, 1))[..., None]
     return Image.fromarray(np.clip(np.round(mul * 128), 0, 255).astype(np.uint8), 'RGB')
 
 
@@ -852,12 +1095,17 @@ if __name__ == '__main__':
         for i, pose in enumerate(CAT_POSES):
             cats.paste(cat(pose, night), (i * CAT_W, 0))
         cats.save(OUT / f'cat-{name}.png')
-        for stroke in (0, 1):
+        for stroke in (0, 1, 2):
             front(night, stroke).save(OUT / f'front{stroke}-{name}.png')
         lightmap(night).save(OUT / f'light-{name}.png')
-    bar, _ = layer()
+    bar = wide()
     counter(bar)
+    cups, _ = layer()
+    mug(cups, 205, 131, -1)
+    mug(cups, 232, 131, -1)
+    bar.alpha_composite(cups, (OX, OY))
     bar.save(OUT / 'counter.png')
+    side_lady().save(OUT / 'lady.png')
     for pose in ('idle', 'left', 'right', 'tap', 'hold'):
         keeper(pose).save(OUT / f'keeper-{pose}.png')
     cup, _ = layer()

@@ -182,7 +182,7 @@ import { portCardView, portInView, portNear, portPoor, shipsAt } from '../view/p
 import { TavernWindow } from './TavernWindow';
 import { rumourText, tavernView } from '../view/tavern';
 import type { TavernView } from '../view/tavern';
-import { houseOf, rumoursOf } from '../sim/tavern';
+import { houseOf, rumoursOf, tavernNight } from '../sim/tavern';
 import type { CardView } from '../view/portCard';
 import mapPicture from '../data/mapPicture.json';
 import { otherSize, setUiSize, uiSize } from '../view/uiSize';
@@ -556,7 +556,7 @@ export class SeaScene extends Phaser.Scene {
     });
     this.tavern = new TavernWindow({
       view: (i) => this.tavernFor(i),
-      night: () => lightNow(this.sim.world) < (1 + DAYLIGHT.nightLight) / 2,
+      night: () => tavernNight(this.sim.world),
       buy: (seller) => {
         this.sim.queueCommand({ type: 'buyRumour', shipId: this.myId, seller });
         this.tavernStep = true;
@@ -1733,7 +1733,7 @@ export class SeaScene extends Phaser.Scene {
     if (waiting && this.boardToast) this.boardToast.until += seconds * 1000;
     if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    this.boardingUi.update(this.chart.isOpen() || (this.touch !== null && this.targetWindow.isOpen()) ? null : (boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null); // LS-8: a card on the screen hides the little message under it
+    this.boardingUi.update(this.chart.isOpen() || this.targetWindow.isOpen() ? null : (boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null); // LS-8: a card on the screen hides the little message under it
     this.chart.locked = this.ordersWindow.isOpen() || this.messages.windowOpen() || this.roster.isExpanded();
     this.stepDim();
     this.boardingUi.ropes(

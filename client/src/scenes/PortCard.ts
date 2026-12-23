@@ -12,18 +12,12 @@ import { nightPicture } from '../view/night';
 import type { CardRow, CardTab, CardView } from '../view/portCard';
 import { rewardPicture } from '../view/rewardPicture';
 import type { Gazette } from '../view/gazette';
+import { loadTextSize, saveTextSize, type TextSize } from '../view/textSize';
 
-// GN-2d (your test 20 Dec): three text sizes for the card, kept in the browser
-const FONT_STEPS = [0.85, 1, 1.25] as const;
+// GN-2d (your test 20 Dec): three text sizes for the card, kept in the browser. TAV-2 (your test 22 Dec): all three much bigger.
+const FONT_STEPS = [1, 1.3, 1.65] as const;
+const PHONE_FONT_STEPS = [0.9, 1.1, 1.35] as const;
 const FONT_KEY = 'csg.portCardFont';
-function loadFontStep(): number {
-  try {
-    const v = Number(window.localStorage.getItem(FONT_KEY));
-    return v >= 0 && v < FONT_STEPS.length ? Math.floor(v) : 1;
-  } catch {
-    return 1;
-  }
-}
 
 const REFRESH_MS = 330; // the numbers are made again this often
 
@@ -37,6 +31,11 @@ export interface PortCardHooks {
   act?: (id: string, index: number) => void;
   /** TAV-1: the TAVERN button was pressed. */
   tavern?: (index: number) => void;
+}
+
+/** A phone's screen: the card has smaller letters and a narrower picture. */
+function isPhone(): boolean {
+  return window.innerWidth < 900 || window.innerHeight < 520;
 }
 
 export class PortCard {
@@ -57,7 +56,7 @@ export class PortCard {
   private readonly toast: HTMLDivElement;
   private readonly fontButton: HTMLButtonElement;
   private readonly ask: HTMLDivElement;
-  private fontStep = loadFontStep();
+  private fontStep: number = loadTextSize(FONT_KEY);
   private dark = 0;
   private toastTimer = 0;
   private index = -1;
@@ -119,11 +118,7 @@ export class PortCard {
     this.fontButton.addEventListener('click', (e) => {
       e.stopPropagation();
       this.fontStep = (this.fontStep + 1) % FONT_STEPS.length;
-      try {
-        window.localStorage.setItem(FONT_KEY, String(this.fontStep));
-      } catch {
-        // private mode: the size lasts until the page reloads
-      }
+      saveTextSize(FONT_KEY, this.fontStep as TextSize);
       this.applyFont();
       this.touch();
     });
@@ -308,7 +303,8 @@ export class PortCard {
 
   /** GN-2d: the text size of the card (S / M / L): the button shows which is on. */
   private applyFont(): void {
-    this.card.style.setProperty('--pcf', String(FONT_STEPS[this.fontStep] ?? 1));
+    const steps = isPhone() ? PHONE_FONT_STEPS : FONT_STEPS;
+    this.card.style.setProperty('--pcf', String(steps[this.fontStep] ?? 1));
     this.fontButton.innerHTML = ['a', 'A', 'A'].map((t, i) => (i === this.fontStep ? `<b>${t}</b>` : `<i>${t}</i>`)).join('');
   }
 
@@ -432,14 +428,15 @@ export class PortCard {
   private fit(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const phone = w < 900 || h < 520;
-    const share = phone ? 0.95 : 0.9;
+    const phone = isPhone();
+    this.applyFont();
+    const share = phone ? 0.98 : 0.96;
     const cardW = w * share;
     const cardH = h * share;
     this.card.style.width = `${Math.round(cardW)}px`;
     this.card.style.height = `${Math.round(cardH)}px`;
     const dpr = window.devicePixelRatio || 1;
-    const maxW = cardW * (phone ? 0.27 : 0.36) - 24;
+    const maxW = cardW * (phone ? 0.25 : 0.32) - 24;
     const maxH = cardH - (phone ? 110 : 150);
     let k = 1;
     while (((k + 1) * PICTURE_W) / dpr <= maxW && ((k + 1) * PICTURE_H) / dpr <= maxH) k++;
@@ -480,7 +477,7 @@ export class PortCard {
 export { PORT_CARD_MS };
 
 const CSS = `
-.pc-root{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:25;pointer-events:none;font-family:Silkscreen,monospace;}
+.pc-root{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:1090;pointer-events:none;font-family:Silkscreen,monospace;}
 .pc-card{position:relative;pointer-events:auto;display:flex;gap:12px;box-sizing:border-box;padding:14px 14px 18px;color:#2b1d10;
   background:linear-gradient(135deg,#6b4526,#4a2e18 55%,#5d3a1f);border:3px solid #2a190c;border-radius:4px;
   box-shadow:0 0 0 2px #c9a24a,0 0 0 4px #2a190c,0 10px 30px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,220,150,.18);}
@@ -514,7 +511,7 @@ const CSS = `
 .pc-big .pc-row{font-size:20px;padding:9px 0;}.pc-big .pc-tab{font-size:19px;padding:10px 18px;}.pc-big .pc-title{font-size:24px;}.pc-big .pc-who{font-size:20px;}.pc-big .pc-caption{font-size:18px;}.pc-big .pc-head{font-size:20px;}
 .pc-small{gap:8px;padding:10px 10px 14px;}
 .pc-small .pc-title{font-size:14px;}.pc-small .pc-who{font-size:14px;}.pc-small .pc-caption{display:none;}
-.pc-small .pc-tab{font-size:14px;padding:7px 10px;}.pc-small .pc-row{padding:6px 0;}.pc-small .pc-x{width:44px;height:44px;}
+.pc-small .pc-tab{font-size:14px;padding:7px 10px;}.pc-small .pc-row{padding:6px 0;}.pc-small .pc-x{width:40px;height:40px;top:-4px;right:-6px;}.pc-small .pc-fs{top:-4px;}
 .pc-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:26;padding:8px 14px;font:16px Silkscreen,monospace;color:#ffe9b0;background:rgba(42,25,12,.88);border:2px solid #c9a24a;pointer-events:none;}
 .pc-info{position:fixed;left:8px;top:38%;width:44px;height:44px;border-radius:50%;z-index:24;font:bold 20px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);border:3px solid #2a190c;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;padding:0;opacity:.82;}
 @media (pointer:coarse){.pc-info{left:calc(50% + 150px);top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));}}
@@ -523,7 +520,10 @@ const CSS = `
 .pc-fs b{text-decoration:underline;}
 .pc-card .pc-row,.pc-card .pc-head{font-size:calc(16px * var(--pcf,1));}
 .pc-big .pc-row,.pc-big .pc-head{font-size:calc(20px * var(--pcf,1));}
-.pc-card .pc-tab{font-size:calc(16px * var(--pcf,1));}.pc-big .pc-tab{font-size:calc(19px * var(--pcf,1));}.pc-small .pc-tab{font-size:calc(14px * var(--pcf,1));}
+.pc-card .pc-tab{font-size:calc(16px * min(var(--pcf,1),1.35));}.pc-big .pc-tab{font-size:calc(19px * min(var(--pcf,1),1.35));}.pc-small .pc-tab{font-size:calc(14px * min(var(--pcf,1),1.2));}
+.pc-big .pc-tabs{flex-wrap:wrap;}.pc-big .pc-tab.on{top:0;}
+.pc-big .pc-title{font-size:calc(22px * min(var(--pcf,1),1.35));}.pc-big .pc-who{font-size:calc(19px * var(--pcf,1));}.pc-big .pc-caption{font-size:calc(17px * var(--pcf,1));}
+.pc-big .pc-act{font-size:calc(17px * var(--pcf,1));}
 .pc-job{cursor:pointer;}.pc-job:hover{background:rgba(201,162,74,.35);}.pc-job .pc-label{color:#3a2a10;font-weight:bold;}
 .pc-board .pc-row{align-items:center;gap:20px;}.pc-board .pc-label{flex:1 1 auto;min-width:0;}.pc-board .pc-value{flex:0 0 auto;text-align:right;white-space:nowrap;font-weight:bold;}
 .pc-pile{image-rendering:pixelated;vertical-align:middle;margin-right:8px;}

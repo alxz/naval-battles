@@ -1,5 +1,5 @@
 // TAV-1: the words of the tavern window and of the rumour scroll. Pure: no Phaser, no DOM (scenes/TavernWindow.ts draws them).
-import { TAVERN, buyProblem, houseOf, rumoursOf, tavernOffers } from '../sim/tavern';
+import { TAVERN, buyProblem, houseOf, rumoursOf, tavernNight, tavernOffers } from '../sim/tavern';
 import type { BuyRefusal } from '../sim/tavern';
 import type { Port } from '../sim/port';
 import type { Rumour, ShipState, World } from '../sim/types';
@@ -23,6 +23,8 @@ export interface TavernView {
   talk: string[];
   sellers: TavernSeller[];
   gold: number;
+  /** TAV-2: the night's prices are on. */
+  night: boolean;
 }
 
 export interface TavernInput {
@@ -87,7 +89,7 @@ export function tavernView(input: TavernInput): TavernView {
     const why = buyProblem(world, me, index, o, ports);
     return { ...base, state: why ? 'no' : 'buy', note: why ? WHY[why] : '' };
   });
-  return { name: house.name, keeper: house.keeper, scene: sceneText(input), talk: talkFor(index, day), sellers, gold: Math.floor(me.gold ?? 0) };
+  return { name: house.name, keeper: house.keeper, scene: sceneText(input), talk: talkFor(index, day), sellers, gold: Math.floor(me.gold ?? 0), night: tavernNight(world) };
 }
 
 const NATION_ADJ: Record<string, string> = { england: 'English', spain: 'Spanish', france: 'French', netherlands: 'Dutch', pirates: 'pirate' };
