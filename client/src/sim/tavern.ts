@@ -230,6 +230,22 @@ export function buyRumour(world: World, me: ShipState, seller: number, ports: re
   return null;
 }
 
+/**
+ * TAV-4 (your note 23 Dec): you give up a rumour. It leaves your tasks and the man who sold it may sell it again (the same day); its chart to
+ * buried gold goes back with it. What you paid is not given back: you have heard the news. False: you hold no such rumour.
+ */
+export function dropRumour(world: World, shipId: number, rumourId: number): boolean {
+  const t = world.tavern;
+  const r = t?.rumours.find((q) => q.id === rumourId && q.shipId === shipId);
+  if (!t || !r) return false;
+  t.rumours = t.rumours.filter((q) => q !== r);
+  if (r.mapId !== undefined && world.treasure) world.treasure.maps = world.treasure.maps.filter((m) => m.id !== r.mapId);
+  const sold = `${boughtKey(world, shipId, r.port, r.seller)}:${r.kind}`;
+  t.bought = t.bought.filter((k) => k !== sold);
+  world.events.push({ type: 'rumourOver', shipId, rumourId, kind: r.kind, why: 'dropped' });
+  return true;
+}
+
 /** Why a held rumour is of no more use, or null. */
 function spent(world: World, r: Rumour): 'done' | 'stale' | null {
   if (r.kind === 'treasure') return (world.treasure?.maps ?? []).some((m) => m.id === r.mapId) ? null : 'done';

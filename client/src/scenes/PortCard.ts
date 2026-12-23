@@ -156,6 +156,12 @@ export class PortCard {
     };
   }
 
+  /** TAV-4: the (i) button floats at the port's pier (page pixels of its middle). */
+  placeInfoButton(x: number, y: number): void {
+    this.infoButton.style.left = `${x}px`;
+    this.infoButton.style.top = `${y}px`;
+  }
+
   /** A short note over the sea (two seconds), for a key that found nothing. */
   hint(text: string): void {
     this.toast.textContent = text;
@@ -513,8 +519,7 @@ const CSS = `
 .pc-small .pc-title{font-size:14px;}.pc-small .pc-who{font-size:14px;}.pc-small .pc-caption{display:none;}
 .pc-small .pc-tab{font-size:14px;padding:7px 10px;}.pc-small .pc-row{padding:6px 0;}.pc-small .pc-x{width:40px;height:40px;top:-4px;right:-6px;}.pc-small .pc-fs{top:-4px;}
 .pc-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:26;padding:8px 14px;font:16px Silkscreen,monospace;color:#ffe9b0;background:rgba(42,25,12,.88);border:2px solid #c9a24a;pointer-events:none;}
-.pc-info{position:fixed;left:8px;top:38%;width:44px;height:44px;border-radius:50%;z-index:24;font:bold 20px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);border:3px solid #2a190c;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;padding:0;opacity:.82;}
-@media (pointer:coarse){.pc-info{left:calc(50% + 150px);top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));}}
+.pc-info{position:fixed;left:8px;top:38%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;z-index:24;font:bold 20px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);border:3px solid #2a190c;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;padding:0;opacity:.82;}
 .pc-fs{position:absolute;right:38px;top:-10px;height:32px;padding:0 8px;font:14px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);border:2px solid #2a190c;border-radius:6px;cursor:pointer;z-index:3;display:flex;align-items:flex-end;gap:4px;}
 .pc-fs i{font-style:normal;opacity:.45;}.pc-fs i:first-child,.pc-fs b:first-child{font-size:10px;}.pc-fs b:last-child,.pc-fs i:last-child{font-size:18px;}
 .pc-fs b{text-decoration:underline;}

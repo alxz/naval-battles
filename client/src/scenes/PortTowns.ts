@@ -47,7 +47,7 @@ interface Placed {
   portY: number;
   gulls: Phaser.GameObjects.Image[];
   label: Phaser.GameObjects.Text | null;
-  portName: string | null;
+  portName: string | null; pier: readonly number[];
   cannons: { image: Phaser.GameObjects.Image; x: number; y: number; aim: number }[]; // MP 18
 }
 
@@ -115,13 +115,21 @@ export class PortTowns {
         });
       }
       const cannons = guns.map((gun, i) => ({ image: scene.add.image(0, 0, 'cannon_field_1x', 0).setDepth(0.57 + gun.y * 1e-7), ...gunSpot(town, gun), aim: gunBearing(town, i, gun, port) }));
-      this.placed.push({ cannons, image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, portX: port.x, portY: port.y, gulls, label, portName: town.village ? null : town.port });
+      this.placed.push({ cannons, image, box, pole, flag, flagX: town.flag.x, flagY: town.flag.y, centre, portX: port.x, portY: port.y, gulls, label, portName: town.village ? null : town.port, pier: town.pier });
     }
   }
 
   /** HC-4: the ports (not villages) as spots for portHitIndex, in the order of `names`. */
   spots(): { name: string; x: number; y: number; townX: number; townY: number }[] {
     return this.placed.filter((p) => p.portName).map((p) => ({ name: p.portName as string, x: p.portX, y: p.portY, townX: p.centre.x, townY: p.centre.y }));
+  }
+
+  /** TAV-4: the two ends of a port's main pier (world metres): [from the shore], [its head]. */
+  pierOf(name: string): { foot: { x: number; y: number }; head: { x: number; y: number } } | null {
+    const p = this.placed.find((q) => q.portName === name);
+    if (!p) return null;
+    const [x0, y0, x1, y1] = p.pier;
+    return { foot: { x: x0 ?? p.portX, y: y0 ?? p.portY }, head: { x: x1 ?? p.portX, y: y1 ?? p.portY } };
   }
 
   /** 3t: the counters under a port's name (`notes` by port name), or none (null: the name only). */

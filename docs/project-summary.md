@@ -220,3 +220,6 @@ D130. Tavern canvas 312x440 (old room at +48,+40), 40% column, wooden frame; `vi
 
 ## TAV-3 (22 Dec 2026)
 D131. `sim/tavern.ts`: `tableSellers`, `strangerOffer` (seller 2, turn = (world seconds + sitting) / `gossipSeconds`), `tableOffers`; `buyRumour` takes `turn`. `view/tavern.ts` `tables`; `view/tavernStage.ts` `TABLE_SPOTS`, `tableAt`, `coverFit`, keeper pose `nod`, night cat; `TavernWindow` popup `.tv-tip`. Next by plan: VB-1 village battle.
+
+## TAV-4 (23 Dec 2026)
+D132. `dropRumour` (sim/tavern.ts, command and protocol); GOALS buttons (`PaperLine.action`); no sea zoom under GOALS / MESSAGES; `infoButtonSpot` (view/portHit.ts) puts the (i) button at the pier; tavern: two different windows, `hooks.left` returns to the port card, `zoomFit` / `clampFit` for the scene, `stepTextSize` over the text. Parked: crew hiring in the tavern.

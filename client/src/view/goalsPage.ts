@@ -9,6 +9,8 @@ export interface TaskDetails {
   /** GOAL OF THE VOYAGE or JOB FROM THE BOARD. */
   head: string;
   rows: [label: string, value: string][];
+  /** TAV-4: what gives this task up ('job' or 'rumour:<id>'); none: the goal of the voyage stays. */
+  cancel?: string;
 }
 export interface GoalsPage {
   tasks: { no: number; text: string }[];
@@ -24,7 +26,7 @@ export interface GoalsInput {
   /** Where the pin of a task is, in a seaman's words ('' = nowhere known). */
   where: (no: number) => string;
   /** TAV-1: the rumours you follow: the short line of each and the tavern. */
-  rumours?: readonly { kind: Rumour['kind']; line: string; heardAt: string; left: number }[];
+  rumours?: readonly { id: number; kind: Rumour['kind']; line: string; heardAt: string; left: number }[];
 }
 
 const WHAT = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP' } as const;
@@ -106,18 +108,18 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
 export function goalsPage(i: GoalsInput): GoalsPage {
   const n = taskNumbers(i.goal !== null, i.job !== undefined);
   const page: GoalsPage = { tasks: [], details: [] };
-  const add = (no: number, head: string, t: { text: string; rows: [string, string][] }, seek = false): void => {
+  const add = (no: number, head: string, t: { text: string; rows: [string, string][] }, seek = false, cancel?: string): void => {
     const where = i.where(no);
     page.tasks.push({ no, text: t.text });
-    page.details.push({ no, head, rows: where !== '' ? [...t.rows, ['WHERE', where]] : seek ? [...t.rows, ['WHERE', 'NOT SEEN YET: KEEP A LOOKOUT']] : t.rows });
+    page.details.push({ no, head, rows: where !== '' ? [...t.rows, ['WHERE', where]] : seek ? [...t.rows, ['WHERE', 'NOT SEEN YET: KEEP A LOOKOUT']] : t.rows, ...(cancel ? { cancel } : {}) });
   };
   if (n.goal !== null && i.goal) add(n.goal, 'GOAL OF THE VOYAGE', goalTask(i.goal, i), i.goal.status === 'open' && (i.goal.goal.kind === 'sinkPirate' || i.goal.goal.kind === 'sinkBiggest'));
-  if (n.job !== null && i.job) add(n.job, 'JOB FROM THE QUEST BOARD', jobTask(i.job, i));
+  if (n.job !== null && i.job) add(n.job, 'JOB FROM THE QUEST BOARD', jobTask(i.job, i), false, 'job');
   (i.rumours ?? []).forEach((r, k) => {
     const HOW = { treasure: 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)', merchant: 'CATCH HER BEFORE SHE COMES IN', village: 'LAND AT HER PIER AND STORM THE VILLAGE', outlaw: 'SINK OR TAKE HER FOR THE PRICE' }[r.kind];
     const rows: [string, string][] = [['HOW', HOW], ['HEARD AT', r.heardAt]];
     if (r.kind !== 'treasure') rows.push(['GOOD FOR', mmss(r.left)]);
-    add((n.job ?? n.goal ?? 0) + 1 + k, 'RUMOUR FROM A TAVERN', { text: r.line, rows });
+    add((n.job ?? n.goal ?? 0) + 1 + k, 'RUMOUR FROM A TAVERN', { text: r.line, rows }, false, `rumour:${r.id}`);
   });
   return page;
 }

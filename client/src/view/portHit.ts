@@ -28,3 +28,21 @@ export function portHitIndex(spots: readonly PortSpot[], wx: number, wy: number,
   });
   return best;
 }
+
+/** How far past the head of the pier the (i) button stands (screen pixels), and the margins it keeps from the edges. */
+export const INFO_PAST_PIER_PX = 48;
+export const INFO_MARGIN = { side: 28, top: 56, bottom: 76 } as const;
+
+/**
+ * TAV-4 (your note 23 Dec): where the port's (i) button floats, on the page: just past the head of the pier, along the pier, and always on the
+ * screen. `foot` and `head`: the two ends of the pier in page pixels; `w`, `h`: the size of the page.
+ */
+export function infoButtonSpot(foot: { x: number; y: number }, head: { x: number; y: number }, w: number, h: number): { x: number; y: number } {
+  const len = Math.hypot(head.x - foot.x, head.y - foot.y);
+  const k = len > 0 ? INFO_PAST_PIER_PX / len : 0;
+  const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(Math.max(lo, hi), v));
+  return {
+    x: Math.round(clamp(head.x + (head.x - foot.x) * k, INFO_MARGIN.side, w - INFO_MARGIN.side)),
+    y: Math.round(clamp(head.y + (head.y - foot.y) * k, INFO_MARGIN.top, h - INFO_MARGIN.bottom)),
+  };
+}

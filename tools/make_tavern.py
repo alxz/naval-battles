@@ -46,7 +46,9 @@ def finish(base, im, lit=1, outline=True):
 
 # ---------------------------------------------------------------- the room
 
-def window(d, x, y, w, h, night):
+def window(d, x, y, w, h, night, view='roads'):
+    """A pane to the sea. TAV-4 (your note 23 Dec): the two windows look two ways. 'roads': the ship in the roads and, by night, the moon
+    (there is only one). 'shore': the headland with its palm and houses."""
     d.rectangle([x - 4, y - 4, x + w + 3, y + h + 4], fill=(62, 38, 22))
     sky_top, sky_low = ((14, 20, 46), (34, 48, 90)) if night else ((96, 156, 214), (190, 220, 236))
     sea = (18, 34, 66) if night else (40, 112, 150)
@@ -59,26 +61,59 @@ def window(d, x, y, w, h, night):
         sx, sy = x + rnd.randrange(w - 4), hor + 2 + rnd.randrange(max(1, y + h - hor - 3))
         d.line([(sx, sy), (sx + 3, sy)], fill=(150, 170, 200) if night else (170, 214, 224))
     if night:
-        for i in range(12):
+        for i in range(12 if view == 'roads' else 9):
             d.point((x + rnd.randrange(w), y + rnd.randrange(max(1, hor - y - 4))), fill=(240, 236, 200))
-        d.ellipse([x + w - 15, y + 5, x + w - 6, y + 14], fill=(238, 232, 196))
-        d.ellipse([x + w - 18, y + 3, x + w - 10, y + 11], fill=(20, 28, 58))
+        if view == 'roads':
+            d.ellipse([x + w - 15, y + 5, x + w - 6, y + 14], fill=(238, 232, 196))
+            d.ellipse([x + w - 18, y + 3, x + w - 10, y + 11], fill=(20, 28, 58))
     else:
-        for cx, cy in ((x + 8, y + 8), (x + 16, y + 7), (x + 12, y + 5)):
+        for cx, cy in (((x + 8, y + 8), (x + 16, y + 7), (x + 12, y + 5)) if view == 'roads' else ((x + w - 9, y + 13), (x + w - 4, y + 12))):
             d.ellipse([cx - 5, cy - 3, cx + 5, cy + 3], fill=(244, 246, 250))
-    # a ship in the roads
-    mx = x + int(w * 0.35)
-    hull = (8, 10, 22) if night else (58, 36, 24)
-    d.polygon([(mx - 8, hor + 1), (mx + 9, hor + 1), (mx + 6, hor + 5), (mx - 6, hor + 5)], fill=hull)
-    d.line([(mx - 2, hor - 14), (mx - 2, hor)], fill=hull)
-    d.line([(mx + 4, hor - 10), (mx + 4, hor)], fill=hull)
-    sail = (96, 102, 130) if night else (240, 232, 206)
-    d.polygon([(mx - 6, hor - 12), (mx + 1, hor - 12), (mx + 2, hor - 4), (mx - 7, hor - 4)], fill=sail)
-    d.polygon([(mx + 2, hor - 8), (mx + 7, hor - 8), (mx + 8, hor - 3), (mx + 2, hor - 3)], fill=sail)
+    if view == 'roads':
+        # a ship in the roads
+        mx = x + int(w * 0.35)
+        hull = (8, 10, 22) if night else (58, 36, 24)
+        d.polygon([(mx - 8, hor + 1), (mx + 9, hor + 1), (mx + 6, hor + 5), (mx - 6, hor + 5)], fill=hull)
+        d.line([(mx - 2, hor - 14), (mx - 2, hor)], fill=hull)
+        d.line([(mx + 4, hor - 10), (mx + 4, hor)], fill=hull)
+        sail = (96, 102, 130) if night else (240, 232, 206)
+        d.polygon([(mx - 6, hor - 12), (mx + 1, hor - 12), (mx + 2, hor - 4), (mx - 7, hor - 4)], fill=sail)
+        d.polygon([(mx + 2, hor - 8), (mx + 7, hor - 8), (mx + 8, hor - 3), (mx + 2, hor - 3)], fill=sail)
+    else:
+        shore(d, x, y, w, h, hor, night)
     frame = (84, 52, 30)
     d.rectangle([x + w // 2 - 1, y, x + w // 2, y + h], fill=frame)
     d.rectangle([x, y + h // 2 - 1, x + w - 1, y + h // 2], fill=frame)
     d.rectangle([x - 6, y + h + 3, x + w + 5, y + h + 6], fill=(122, 80, 44))
+
+
+def shore(d, x, y, w, h, hor, night):
+    """The headland seen from the other window: a green hill with a fort lamp, two houses, a palm and a little jetty."""
+    hill = (10, 16, 30) if night else (66, 118, 70)
+    d.polygon([(x, hor - 9), (x + 6, hor - 15), (x + 13, hor - 17), (x + 21, hor - 9), (x + 27, hor + 2), (x, hor + 2)], fill=hill)
+    d.line([(x, hor + 3), (x + 27, hor + 3)], fill=(40, 46, 70) if night else (218, 196, 140))  # the beach
+    for hx, hy in ((x + 3, hor - 5), (x + 13, hor - 3)):
+        d.rectangle([hx, hy, hx + 6, hy + 5], fill=(22, 24, 40) if night else (232, 220, 190))
+        d.polygon([(hx - 1, hy), (hx + 3, hy - 4), (hx + 7, hy)], fill=(30, 22, 34) if night else (178, 76, 52))
+        d.point((hx + 2, hy + 2), fill=(255, 196, 90) if night else (70, 50, 40))
+        d.point((hx + 4, hy + 2), fill=(255, 196, 90) if night else (70, 50, 40))
+    if night:  # the fort's lamp on the brow of the hill and its path on the water
+        d.rectangle([x + 12, hor - 20, x + 13, hor - 18], fill=(255, 214, 120))
+        for k in range(4):
+            d.line([(x + 14, hor + 6 + k * 4), (x + 16 + k % 2, hor + 6 + k * 4)], fill=(190, 140, 80))
+    else:
+        d.rectangle([x + 10, hor - 21, x + 15, hor - 17], fill=(150, 140, 128))
+        d.line([(x + 12, hor - 26), (x + 12, hor - 21)], fill=(70, 50, 40))
+        d.rectangle([x + 13, hor - 26, x + 17, hor - 23], fill=(190, 60, 50))
+        for gx, gy in ((x + 20, y + 8), (x + w - 9, y + 22)):  # two gulls
+            d.line([(gx - 3, gy), (gx, gy + 1), (gx + 3, gy)], fill=(240, 244, 248))
+    # the palm, close to the window
+    trunk = (8, 10, 18) if night else (112, 78, 46)
+    leaf = (6, 14, 22) if night else (44, 110, 54)
+    px, py = x + w - 7, hor - 12
+    d.line([(px - 2, y + h), (px - 1, hor + 4), (px, py)], fill=trunk, width=2)
+    for ex, ey in ((-10, -1), (-7, -8), (1, -10), (6, -5), (-9, 6), (6, 4)):
+        d.line([(px, py), (px + ex // 2, py + min(ey, 0) - 1), (px + ex, py + ey)], fill=leaf, width=2)
 
 
 def barrel(d, x, y, r, tap=True):
@@ -1025,7 +1060,7 @@ def back(night):
     im = room_wide(night)
     old, d = layer()
     window(d, 20, 32, 40, 52, night)
-    window(d, 70, 32, 32, 52, night)
+    window(d, 70, 32, 32, 52, night, 'shore')
     d.rectangle([18, 104, 62, 107], fill=(84, 52, 30))  # a shelf with jugs, a chart on the wall
     for i, c in enumerate([(120, 130, 140), (150, 90, 60), (90, 110, 80), (170, 150, 120)]):
         x = 21 + i * 11

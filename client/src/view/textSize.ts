@@ -10,6 +10,11 @@ export function nextTextSize(size: TextSize): TextSize {
   return ((size + 1) % 3) as TextSize;
 }
 
+/** TAV-4: the wheel and two fingers go from the smallest to the largest and stop there. */
+export function stepTextSize(size: TextSize, step: number): TextSize {
+  return Math.max(0, Math.min(2, size + Math.sign(step))) as TextSize;
+}
+
 /** What was saved, or `fallback` (also when the store holds something else or cannot be read). */
 export function loadTextSize(key: string, fallback: TextSize = 1): TextSize {
   try {

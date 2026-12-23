@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { charWidth, messageSize, setMessageSize } from '../view/messageSize';
-import type { Ink, PaperLine } from '../view/paperTable';
+import { CANCEL_SURE, CANCEL_SURE_MS, type Ink, type PaperLine } from '../view/paperTable';
 import { INK, drawScroll } from './scrollPaper';
 import { FONT_SMALL, paint, textStyle } from './text';
 
@@ -25,6 +25,8 @@ export interface PaperTableOptions {
   full?: boolean;
   /** Pages of the table: `page` 0 is the first; `go` is called with -1 or +1. */
   pager?: { page: number; pages: number; go: (step: number) => void };
+  /** TAV-4: a line with an `action` is a button; pressed twice it calls this. */
+  act?: (action: string) => void;
   /** Column heads (MESSAGES: NO. / TIME / WHAT HAPPENED) and where they start (characters), or none. */
   heads?: { words: readonly string[]; at: readonly number[] };
 }
@@ -46,6 +48,10 @@ export class PaperTable {
   private readonly pageText: Phaser.GameObjects.Text;
   private readonly arrows: { text: Phaser.GameObjects.Text; zone: Phaser.GameObjects.Zone }[];
   private pager: PaperTableOptions['pager'];
+  private act: PaperTableOptions['act'];
+  private readonly buttons: { zone: Phaser.GameObjects.Zone; action: string }[] = [];
+  /** TAV-4: the button that waits for the second press, and until when. */
+  private sure: { action: string; until: number } | null = null;
   private readonly scene: Phaser.Scene;
   private readonly onClose: () => void;
   private readonly depth: number;
@@ -148,6 +154,8 @@ export class PaperTable {
     if (!this.shown && !this.g.visible) return;
     this.shown = false;
     this.offset = 0;
+    this.sure = null;
+    for (const b of this.buttons) b.zone.disableInteractive();
     this.g.clear().setVisible(false);
     for (const t of [this.title, this.sizeText, this.cross, this.pageText, ...this.arrows.map((a) => a.text), ...this.heads, ...this.rows.flat()]) t.setVisible(false);
     for (const z of [this.blocker, this.sizeZone, this.closeZone, ...this.arrows.map((a) => a.zone)]) z.disableInteractive();
@@ -156,6 +164,24 @@ export class PaperTable {
   private cell(row: number, col: number): Phaser.GameObjects.Text {
     const line = (this.rows[row] ??= []);
     return (line[col] ??= this.scene.add.text(0, 0, '', { ...textStyle('small', INK.plain), fontSize: `${this.px}px` }).setScrollFactor(0).setDepth(this.depth + 2).setVisible(false));
+  }
+
+  private button(i: number): { zone: Phaser.GameObjects.Zone; action: string } {
+    let b = this.buttons[i];
+    if (!b) {
+      b = { zone: this.scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(this.depth + 3), action: '' };
+      const own = b;
+      own.zone.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+        e.stopPropagation();
+        const now = performance.now();
+        if (this.sure?.action === own.action && now < this.sure.until) {
+          this.sure = null;
+          this.act?.(own.action);
+        } else this.sure = { action: own.action, until: now + CANCEL_SURE_MS };
+      });
+      this.buttons[i] = own;
+    }
+    return b;
   }
 
   /** Call every frame while it is open. */
@@ -185,6 +211,8 @@ export class PaperTable {
     this.total = lines.length;
     this.fit = Math.min(most, Math.max(lines.length, Math.ceil(most * (o.minH ?? 0))));
     this.scroll(0);
+    this.act = o.act;
+    let used = 0;
     const h = o.full ? height - 4 : head + headH + this.fit * this.rowH + foot;
     const x = Math.round((width - w) / 2);
     const y = Math.max(2, Math.round((height - h) / 2));
@@ -243,9 +271,22 @@ export class PaperTable {
       if (line.kind === 'band') g.fillStyle(0xc9ac72, 0.75).fillRect(left - 4, ly - 1 + strip, inner, this.rowH);
       else if (line.shade) g.fillStyle(0xc9ac72, 0.28).fillRect(left - 4, ly - 1 + strip, inner, this.rowH);
       if (line.rule && i > 0) g.fillStyle(0x7a5a2a, 0.35).fillRect(left - 4, ly - 1 + strip, inner, 1);
-      line.cells.forEach((c, k) => paint(this.cell(i, k), c.text, INKS[c.ink]).setPosition(atX(line.at[k]), ly).setVisible(c.text !== ''));
+      if (line.action) {
+        // a button: a dark plate behind the words of its last cell
+        const b = this.button(used++);
+        b.action = line.action;
+        const sure = this.sure?.action === line.action && performance.now() < this.sure.until;
+        const words = sure ? CANCEL_SURE : line.cells[1]!.text;
+        const bx = atX(line.at[1]) - 4;
+        const bw = Math.round(words.length * cw) + 8;
+        g.fillStyle(sure ? 0x8a2a1a : 0x6a3a1a, 1).fillRect(bx, ly - 2 + strip, bw, this.rowH + 2);
+        paint(this.cell(i, 0), '', INKS.dim).setVisible(false);
+        paint(this.cell(i, 1), words, '#fff4d0').setPosition(bx + 4, ly).setVisible(true);
+        b.zone.setPosition(bx - 4, ly - 6).setSize(bw + 8, this.rowH + 10).setInteractive({ useHandCursor: true });
+      } else line.cells.forEach((c, k) => paint(this.cell(i, k), c.text, INKS[c.ink]).setPosition(atX(line.at[k]), ly).setVisible(c.text !== ''));
       for (let k = line.cells.length; k < row.length; k++) row[k]!.setVisible(false);
     }
+    for (const b of this.buttons.slice(used)) b.zone.disableInteractive();
     // the pages: NEWER / PAGE n/m / OLDER at the foot
     const fy = y + h - (this.pager ? PAGER_H / 2 + 5 : 0);
     paint(this.pageText, this.pager ? `${this.pager.page + 1} / ${this.pager.pages}` : '', INK.title).setPosition(mid, fy).setVisible(!!this.pager);

@@ -15,7 +15,7 @@ import { rollSkills } from './skills';
 import { orderBroadside } from './guns';
 import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
-import { buyRumour } from './tavern';
+import { buyRumour, dropRumour } from './tavern';
 import { clamp } from './math';
 import { cleanOrders } from './orders';
 import { nearestOpenWater } from './spawn';
@@ -237,6 +237,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'abandonContract':
       abandonContract(world, ship.id);
+      break;
+    case 'dropRumour':
+      dropRumour(world, ship.id, command.rumourId);
       break;
     case 'buyRumour':
       buyRumour(world, ship, command.seller, undefined, command.turn);

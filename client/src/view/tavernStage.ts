@@ -236,11 +236,42 @@ export function tableAt(x: number, y: number): number {
   return -1;
 }
 
-/** How the picture lies in a box of this size (CSS: object-fit cover, object-position 85% 50%): a picture pixel (px, py) is at
- *  (left + px * scale, top + py * scale). */
-export function coverFit(boxW: number, boxH: number): { scale: number; left: number; top: number } {
+/** Where the picture lies in its box: a picture pixel (px, py) is at (left + px * scale, top + py * scale). */
+export interface RoomFit {
+  scale: number;
+  left: number;
+  top: number;
+}
+
+/** The first look: the picture covers its box, the part by the counter in view (85% from the left, the middle of the height). */
+export function coverFit(boxW: number, boxH: number): RoomFit {
   const scale = Math.max(boxW / VIEW_W, boxH / VIEW_H);
   return { scale, left: (boxW - VIEW_W * scale) * 0.85, top: (boxH - VIEW_H * scale) * 0.5 };
+}
+
+/** TAV-4: how far you may lean in: so many times the first look. Leaning back ends when the whole scene is in view. */
+export const ROOM_ZOOM_MAX = 3;
+/** One notch of the mouse wheel. */
+export const ROOM_ZOOM_STEP = 1.2;
+
+export function scaleLimits(boxW: number, boxH: number): [number, number] {
+  return [Math.min(boxW / VIEW_W, boxH / VIEW_H), Math.max(boxW / VIEW_W, boxH / VIEW_H) * ROOM_ZOOM_MAX];
+}
+
+/** A picture smaller than its box stands in the middle; a larger one leaves no gap at an edge. */
+export function clampFit(f: RoomFit, boxW: number, boxH: number): RoomFit {
+  const [lo, hi] = scaleLimits(boxW, boxH);
+  const scale = Math.max(lo, Math.min(hi, f.scale));
+  const side = (at: number, box: number, pic: number): number => (pic <= box ? (box - pic) / 2 : Math.max(box - pic, Math.min(0, at)));
+  return { scale, left: side(f.left, boxW, VIEW_W * scale), top: side(f.top, boxH, VIEW_H * scale) };
+}
+
+/** TAV-4: zoom by `factor`, the picture pixel at (x, y) of the box staying there as far as the edges allow. */
+export function zoomFit(f: RoomFit, factor: number, x: number, y: number, boxW: number, boxH: number): RoomFit {
+  const [lo, hi] = scaleLimits(boxW, boxH);
+  const scale = Math.max(lo, Math.min(hi, f.scale * factor));
+  const k = scale / f.scale;
+  return clampFit({ scale, left: x - (x - f.left) * k, top: y - (y - f.top) * k }, boxW, boxH);
 }
 
 export type Piece = { layer: 'back' | 'keeper' | 'counter' | 'mug' | 'lady' } | { layer: 'far' | 'right' | 'near'; sip: 0 | 1 | 2 } | { layer: 'front'; stroke: 0 | 1 | 2 } | { layer: 'waitress'; at: Waitress };

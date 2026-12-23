@@ -17,6 +17,8 @@ export interface PaperLine {
   rule?: boolean;
   /** Every second record stands on a slightly darker strip. */
   shade?: boolean;
+  /** TAV-4: the line is a button with this id. */
+  action?: string;
 }
 
 /** The widths of the columns in characters; the last one takes what is left of `chars`. A space of one character stands between two columns. */
@@ -54,6 +56,11 @@ export function messageTable(items: readonly LogMessage[], total: number, chars:
 
 export const TASK_COLUMNS = [2] as const; // the number
 export const DETAIL_COLUMNS = [12] as const; // PAY, WHERE ...
+export const CANCEL_WORDS = 'GIVE IT UP';
+/** TAV-4: the button asks once more before it gives a task up. */
+export const CANCEL_SURE = 'SURE? PRESS AGAIN';
+/** How long the question stands (milliseconds). */
+export const CANCEL_SURE_MS = 3000;
 
 /** GOALS: the current tasks on top, then the details of each. */
 export function goalsTable(page: GoalsPage, chars: number): PaperLine[] {
@@ -72,6 +79,7 @@ export function goalsTable(page: GoalsPage, chars: number): PaperLine[] {
     d.rows.forEach(([label, value], k) => {
       wrapWords(value, valueW).forEach((text, i) => out.push({ kind: 'row', at: detailAt, shade: k % 2 === 1, cells: [{ text: i === 0 ? label.slice(0, labelW) : '', ink: 'dim' }, { text, ink: 'plain' }] }));
     });
+    if (d.cancel) out.push({ kind: 'row', at: detailAt, action: d.cancel, cells: [{ text: '', ink: 'dim' }, { text: CANCEL_WORDS, ink: 'title' }] });
   }
   return out;
 }

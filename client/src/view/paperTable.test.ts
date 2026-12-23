@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalsTable, messageTable } from './paperTable';
+import { CANCEL_WORDS, goalsTable, messageTable } from './paperTable';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'SHORT'): LogMessage => ({ atSeconds: n * 60, title: `M${n}`, line, good: n % 2 === 0 });
@@ -20,5 +20,13 @@ describe('the parchment tables (JOB-1)', () => {
     expect(t.slice(0, 2).map((l) => l.cells[1]!.text)).toEqual(['EARN 4000 GOLD', 'BRING THE SPY TO PORT ROYAL']);
     expect(t.filter((l) => l.kind === 'band').map((l) => l.cells[0]!.text)).toEqual(['1. GOAL', '2. JOB']);
     expect(goalsTable({ tasks: [], details: [] }, 60)).toHaveLength(1);
+  });
+
+  it('TAV-4: a task that may be given up has its button under its details; the goal of the voyage has none', () => {
+    const t = goalsTable({ tasks: [{ no: 1, text: 'A' }, { no: 2, text: 'B' }], details: [{ no: 1, head: 'GOAL', rows: [] }, { no: 2, head: 'JOB', rows: [['PAY', '80 GOLD']], cancel: 'job' }] }, 60);
+    const buttons = t.filter((l) => l.action);
+    expect(buttons.map((l) => l.action)).toEqual(['job']);
+    expect(buttons[0]!.cells[1]!.text).toBe(CANCEL_WORDS);
+    expect(t.at(-1)).toBe(buttons[0]);
   });
 });

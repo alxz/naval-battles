@@ -15,10 +15,10 @@ export class Roster {
   private expanded = false;
   private box = { x: 0, y: 0, w: 0, h: 0 };
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, onCancel: (action: string) => void) {
     this.scene = scene;
     this.icon = new CornerIcon(scene, 'goal');
-    this.scroll = new GoalsScroll(scene, () => void (this.expanded = false));
+    this.scroll = new GoalsScroll(scene, () => void (this.expanded = false), onCancel);
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
     this.zone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();

@@ -2,15 +2,22 @@
 // tools/make_tavern.py); the rest is the house, what goes on in it, the free talk and the two people who sell better news.
 // TAV-3: each table of the picture is also a thing to press: what is to be had there stands in a little window over it.
 // A name asks YES / NO, and what you paid for unrolls as a scroll. The words are view/tavern.ts, the rules sim/tavern.ts.
-import { TEXT_SIZE_LABELS, loadTextSize, nextTextSize, saveTextSize, type TextSize } from '../view/textSize';
+import { TEXT_SIZE_LABELS, loadTextSize, nextTextSize, saveTextSize, stepTextSize, type TextSize } from '../view/textSize';
 import type { RumourText, TavernSeller, TavernTable, TavernView } from '../view/tavern';
-import { ROOM_X, ROOM_Y, TABLE_SPOTS, coverFit, tableAt } from '../view/tavernStage';
+import { ROOM_X, ROOM_Y, ROOM_ZOOM_STEP, TABLE_SPOTS, VIEW_H, VIEW_W, clampFit, coverFit, tableAt, zoomFit, type RoomFit } from '../view/tavernStage';
 import { TavernStage } from './tavernStage';
 
 /** In a LAN battle the window closes by itself after this long without a touch. */
 export const TAVERN_LAN_SECONDS = 30;
 /** Where the tavern's size of letters is kept. */
 export const TAVERN_FONT_KEY = 'csg.tavernFont';
+
+/** A pointer that travelled this far was dragging, not pressing. */
+const DRAG_PX = 8;
+/** Two fingers on the text: so much farther apart (or nearer) is one size of letters. */
+const PINCH_LETTERS = 1.25;
+/** One notch of the wheel over the text is one size, however many events a touchpad sends for it. */
+const WHEEL_LETTERS_MS = 160;
 
 export interface TavernHooks {
   /** The room now; null: you are no longer in this port (the window closes). */
@@ -19,6 +26,8 @@ export interface TavernHooks {
   buy: (seller: number, turn: number) => void;
   /** The rumour you hold from this seller. */
   read: (port: number, seller: number) => RumourText | null;
+  /** TAV-4: you shut the door behind you (the X, ESC, or the LAN countdown): back to the card of the port. */
+  left: (port: number) => void;
 }
 
 export class TavernWindow {
@@ -34,6 +43,14 @@ export class TavernWindow {
   private key = '';
   private readonly canvas: HTMLCanvasElement;
   private readonly tip: HTMLDivElement;
+  private readonly frameBox: HTMLDivElement;
+  /** TAV-4: where you have leaned to (null: the first look), and the box it was made for. */
+  private room: RoomFit | null = null;
+  private boxKey = '';
+  private readonly fingers = new Map<number, { x: number; y: number }>();
+  /** The drag or pinch of the picture: how far it went, so that its end is not taken for a press on a table. */
+  private travelled = 0;
+  private lastWheel = 0;
   private last: TavernView | null = null;
   /** The table whose little window is open (-1: none) and what it showed. */
   private tipTable = -1;
@@ -64,18 +81,17 @@ export class TavernWindow {
     this.canvas = root.querySelector('.tv-pic') as HTMLCanvasElement;
     this.stage = new TavernStage(this.canvas);
     this.tip = root.querySelector('.tv-tip') as HTMLDivElement;
-    this.canvas.addEventListener('pointermove', (e) => {
-      const i = e.pointerType === 'mouse' ? this.tableUnder(e) : -1;
-      this.stage.hover = i;
-      this.canvas.style.cursor = i >= 0 ? 'help' : 'default';
+    this.frameBox = root.querySelector('.tv-left') as HTMLDivElement;
+    this.listenToPicture();
+    this.canvas.addEventListener('click', (e) => {
+      if (this.travelled < DRAG_PX) this.pressTable(this.tableUnder(e));
     });
-    this.canvas.addEventListener('pointerleave', () => (this.stage.hover = -1));
-    this.canvas.addEventListener('click', (e) => this.pressTable(this.tableUnder(e)));
     this.page = root.querySelector('.tv-page') as HTMLDivElement;
     this.ask = root.querySelector('.tv-ask') as HTMLDivElement;
     this.scroll = root.querySelector('.tv-scrollbox') as HTMLDivElement;
     this.clock = root.querySelector('.tv-clock') as HTMLDivElement;
-    (root.querySelector('.tv-x') as HTMLButtonElement).addEventListener('click', () => this.close());
+    this.listenToText(root.querySelector('.tv-right') as HTMLDivElement);
+    (root.querySelector('.tv-x') as HTMLButtonElement).addEventListener('click', () => this.leave());
     (root.querySelector('.tv-fs') as HTMLButtonElement).addEventListener('click', () => this.nextSize());
     // The window keeps every touch to itself, and a touch starts the LAN countdown again.
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) {
@@ -103,6 +119,9 @@ export class TavernWindow {
     this.last = null;
     this.crossUntil.fill(0);
     this.stage.hover = -1;
+    this.room = null;
+    this.boxKey = '';
+    this.fingers.clear();
     this.closeTip();
     this.stage.load();
     this.applySize();
@@ -116,12 +135,20 @@ export class TavernWindow {
     this.root.style.display = 'none';
   }
 
+  /** You go out yourself: the room closes and the port's card comes back. */
+  private leave(): void {
+    const port = this.port;
+    if (port < 0) return;
+    this.close();
+    this.hooks.left(port);
+  }
+
   /** ESC: the sheet on top first, then the room. */
   back(): void {
     if (this.ask.style.display !== 'none') this.ask.style.display = 'none';
     else if (this.tipTable >= 0 && this.scroll.style.display === 'none') this.closeTip();
     else if (this.scroll.style.display !== 'none') this.scroll.style.display = 'none';
-    else this.close();
+    else this.leave();
   }
 
   /** Every frame. A LAN battle goes on behind the window: it counts down and closes. */
@@ -129,11 +156,12 @@ export class TavernWindow {
     if (this.port < 0) return;
     if (lan) {
       this.left -= seconds;
-      if (this.left <= 0) return this.close();
+      if (this.left <= 0) return this.leave();
     }
     this.shown += seconds;
     this.stage.marks = [0, 1, 2].map((i) => (this.shown < this.crossUntil[i]! ? 'cross' : this.last?.tables[i]?.state === 'heard' ? 'tick' : null));
     this.stage.draw(this.shown, this.hooks.night());
+    this.placeRoom();
     this.clock.textContent = lan ? `${Math.ceil(this.left)} S` : 'PAUSED';
     const now = performance.now();
     if (now - this.lastMade < 250) return;
@@ -167,10 +195,144 @@ export class TavernWindow {
     this.root.remove();
   }
 
+  /** The canvas is the whole picture: its box on the page says where every part of it is. */
   private tableUnder(e: MouseEvent): number {
     const box = this.canvas.getBoundingClientRect();
-    const fit = coverFit(box.width, box.height);
-    return tableAt((e.clientX - box.left - fit.left) / fit.scale - ROOM_X, (e.clientY - box.top - fit.top) / fit.scale - ROOM_Y);
+    const k = box.width / VIEW_W;
+    return k > 0 ? tableAt((e.clientX - box.left) / k - ROOM_X, (e.clientY - box.top) / k - ROOM_Y) : -1;
+  }
+
+  /** Lay the picture in its frame as you have leaned. A new size of the frame (a turned phone): the first look again. */
+  private placeRoom(): void {
+    const w = this.frameBox.clientWidth;
+    const h = this.frameBox.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    const key = `${w}x${h}`;
+    if (key !== this.boxKey) {
+      this.boxKey = key;
+      this.room = null;
+    }
+    const fit = this.room ?? coverFit(w, h);
+    const s = this.canvas.style;
+    s.width = `${VIEW_W * fit.scale}px`;
+    s.height = `${VIEW_H * fit.scale}px`;
+    s.left = `${fit.left}px`;
+    s.top = `${fit.top}px`;
+  }
+
+  /** Change the look at the picture: `move` gets the fit, the point of the frame and its size. */
+  private lean(x: number, y: number, move: (fit: RoomFit, x: number, y: number, w: number, h: number) => RoomFit): void {
+    const at = this.frameBox.getBoundingClientRect();
+    const w = this.frameBox.clientWidth;
+    const h = this.frameBox.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    this.room = move(this.room ?? coverFit(w, h), x - at.left - this.frameBox.clientLeft, y - at.top - this.frameBox.clientTop, w, h);
+    this.closeTip();
+    this.placeRoom();
+  }
+
+  /** TAV-4: the wheel or two fingers lean in and back; a drag looks round. */
+  private listenToPicture(): void {
+    const box = this.frameBox;
+    box.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.lean(e.clientX, e.clientY, (f, x, y, w, h) => zoomFit(f, e.deltaY < 0 ? ROOM_ZOOM_STEP : 1 / ROOM_ZOOM_STEP, x, y, w, h));
+      },
+      { passive: false },
+    );
+    box.addEventListener('pointerdown', (e) => {
+      if (this.fingers.size === 0) this.travelled = 0;
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    box.addEventListener('pointermove', (e) => {
+      const was = this.fingers.get(e.pointerId);
+      if (!was || (e.pointerType === 'mouse' && e.buttons === 0)) {
+        this.fingers.delete(e.pointerId);
+        const i = e.pointerType === 'mouse' ? this.tableUnder(e) : -1;
+        this.stage.hover = i;
+        this.canvas.style.cursor = i >= 0 ? 'help' : 'grab';
+        return;
+      }
+      const other = [...this.fingers.entries()].find(([id]) => id !== e.pointerId)?.[1];
+      const dx = e.clientX - was.x;
+      const dy = e.clientY - was.y;
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (other) {
+        const before = Math.hypot(was.x - other.x, was.y - other.y);
+        const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+        this.travelled = DRAG_PX;
+        if (before > 0) this.lean((e.clientX + other.x) / 2, (e.clientY + other.y) / 2, (f, x, y, w, h) => zoomFit({ ...f, left: f.left + dx / 2, top: f.top + dy / 2 }, after / before, x, y, w, h));
+        return;
+      }
+      this.travelled += Math.hypot(dx, dy);
+      if (this.travelled < DRAG_PX) return;
+      this.stage.hover = -1;
+      this.canvas.style.cursor = 'grabbing';
+      this.lean(e.clientX, e.clientY, (f, _x, _y, w, h) => clampFit({ ...f, left: f.left + dx, top: f.top + dy }, w, h));
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) box.addEventListener(type, (e) => this.fingers.delete(e.pointerId));
+    box.addEventListener('pointerleave', (e) => {
+      this.fingers.delete(e.pointerId);
+      this.stage.hover = -1;
+    });
+  }
+
+  /** TAV-4: over the text the wheel and two fingers change the letters; Shift + wheel or a drag of the mouse rolls a long page. */
+  private listenToText(side: HTMLDivElement): void {
+    side.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const by = e.deltaY || e.deltaX;
+        if (e.shiftKey) return void (this.page.scrollTop += by);
+        const now = performance.now();
+        if (by === 0 || now - this.lastWheel < WHEEL_LETTERS_MS) return;
+        this.lastWheel = now;
+        this.setSize(stepTextSize(this.size, -by));
+      },
+      { passive: false },
+    );
+    let apart = 0;
+    const gap = (e: TouchEvent): number => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
+    side.addEventListener('touchstart', (e) => void (apart = e.touches.length === 2 ? gap(e) : 0), { passive: true });
+    side.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length !== 2 || apart <= 0) return;
+        e.preventDefault();
+        const now = gap(e);
+        const ratio = now / apart;
+        if (ratio < PINCH_LETTERS && ratio > 1 / PINCH_LETTERS) return;
+        apart = now;
+        this.setSize(stepTextSize(this.size, ratio > 1 ? 1 : -1));
+      },
+      { passive: false },
+    );
+    let from: number | null = null;
+    let rolled = false;
+    side.addEventListener('pointerdown', (e) => {
+      rolled = false;
+      from = e.pointerType === 'mouse' && e.button === 0 ? e.clientY : null;
+    });
+    side.addEventListener('pointermove', (e) => {
+      if (from === null || e.buttons === 0) return void (from = null);
+      if (!rolled && Math.abs(e.clientY - from) < DRAG_PX) return;
+      rolled = true;
+      this.page.scrollTop -= e.clientY - from;
+      from = e.clientY;
+    });
+    side.addEventListener('pointerup', () => void (from = null));
+    // the end of a drag is no press on a seller
+    side.addEventListener(
+      'click',
+      (e) => {
+        if (rolled) e.stopPropagation();
+        rolled = false;
+      },
+      { capture: true },
+    );
   }
 
   private closeTip(): void {
@@ -228,9 +390,9 @@ export class TavernWindow {
   private placeTip(i: number): void {
     const root = this.root.getBoundingClientRect();
     const box = this.canvas.getBoundingClientRect();
-    const fit = coverFit(box.width, box.height);
+    const k = box.width / VIEW_W;
     const spot = TABLE_SPOTS[i]!;
-    const at = (x: number, y: number): [number, number] => [box.left - root.left + fit.left + (ROOM_X + x) * fit.scale, box.top - root.top + fit.top + (ROOM_Y + y) * fit.scale];
+    const at = (x: number, y: number): [number, number] => [box.left - root.left + (ROOM_X + x) * k, box.top - root.top + (ROOM_Y + y) * k];
     const [cx, top] = at(spot.mark.x, spot.mark.y);
     const [, bottom] = at(spot.mark.x, spot.y + spot.h);
     const w = this.tip.offsetWidth;
@@ -241,7 +403,12 @@ export class TavernWindow {
   }
 
   private nextSize(): void {
-    this.size = nextTextSize(this.size);
+    this.setSize(nextTextSize(this.size));
+  }
+
+  private setSize(size: TextSize): void {
+    if (size === this.size) return;
+    this.size = size;
     saveTextSize(TAVERN_FONT_KEY, this.size);
     this.applySize();
   }
@@ -325,10 +492,10 @@ const CSS = `
   background:radial-gradient(circle at 12px 12px,#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),radial-gradient(circle at calc(100% - 12px) 12px,#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),radial-gradient(circle at 12px calc(100% - 12px),#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),radial-gradient(circle at calc(100% - 12px) calc(100% - 12px),#e6c35c 0 3px,#160b04 4px 5px,transparent 6px),repeating-linear-gradient(0deg,rgba(0,0,0,0) 0 9px,rgba(30,14,4,.35) 9px 11px,rgba(0,0,0,0) 11px 23px,rgba(255,214,150,.08) 23px 26px),linear-gradient(135deg,#8a5a2e,#6b4222 45%,#7d5029 70%,#55331a);
   box-shadow:inset 0 0 0 3px #160b04,inset 0 0 0 6px #a9743f,inset 0 0 0 8px #160b04;font-family:Silkscreen,monospace;font-size:23px;line-height:1.4;touch-action:pan-y;}
 .tv-root.tv-s0{font-size:18px;}.tv-root.tv-s2{font-size:29px;}
-.tv-left{flex:0 0 40%;min-width:0;height:100%;background:#0e0704;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04,0 0 12px 4px rgba(0,0,0,.5);box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;}
-.tv-pic{width:100%;height:100%;object-fit:cover;object-position:85% center;image-rendering:pixelated;display:block;}
+.tv-left{flex:0 0 40%;min-width:0;height:100%;background:#0e0704;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04,0 0 12px 4px rgba(0,0,0,.5);box-sizing:border-box;position:relative;overflow:hidden;touch-action:none;user-select:none;}
+.tv-pic{position:absolute;max-width:none;image-rendering:pixelated;display:block;cursor:grab;}
 .tv-right{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04,0 0 12px 4px rgba(0,0,0,.5);box-sizing:border-box;background:linear-gradient(135deg,#4a2c18,#2e1a0e 60%,#3a2213);}
-.tv-page{flex:1 1 auto;overflow-y:auto;padding:18px 28px 24px;-webkit-overflow-scrolling:touch;}
+.tv-page{flex:1 1 auto;overflow-y:auto;touch-action:pan-y;user-select:none;padding:18px 28px 24px;-webkit-overflow-scrolling:touch;}
 .tv-name{margin:0 210px 4px 0;font:bold 1.1em/1.35 "Press Start 2P",monospace;color:#ffe9b0;text-shadow:2px 2px 0 #160b04;text-transform:uppercase;}
 .tv-keeper{color:#d8bf85;margin-bottom:8px;}
 .tv-scene{margin:0 0 10px;font-style:italic;color:#ead9ad;}

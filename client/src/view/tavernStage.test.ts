@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_S, CAT_BED, CAT_SLEEP_CELL, coverFit, tableAt, VIEW_H, CANDLES, ROOM_X, cardsAt, CAT_REST_S, DEPTH, DICE_S, SILL, catAt, diceAt, sipAt, KEEPER_S, VIEW_W, fiddlerAt, flameAt, keeperAt, stageAt, waitressAt } from './tavernStage';
+import { AWAY_S, CAT_BED, CAT_SLEEP_CELL, coverFit, clampFit, zoomFit, scaleLimits, ROOM_ZOOM_MAX, tableAt, VIEW_H, CANDLES, ROOM_X, cardsAt, CAT_REST_S, DEPTH, DICE_S, SILL, catAt, diceAt, sipAt, KEEPER_S, VIEW_W, fiddlerAt, flameAt, keeperAt, stageAt, waitressAt } from './tavernStage';
 
 const walk = (from: number, to: number, step = 0.25) => Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => from + i * step);
 
@@ -93,6 +93,18 @@ describe('TAV-1: the moving picture of the tavern', () => {
     const wide = coverFit(VIEW_W, VIEW_H / 2);
     expect(wide.scale).toBe(1);
     expect(wide.top).toBe(-VIEW_H / 4);
+  });
+  it('TAV-4: leaning back shows the whole scene, leaning in stops at three times; the point under the finger stays', () => {
+    const [w, h] = [VIEW_W * 2, VIEW_H];
+    const first = coverFit(w, h);
+    expect(scaleLimits(w, h)).toEqual([1, 2 * ROOM_ZOOM_MAX]);
+    const whole = zoomFit(first, 0.01, 0, 0, w, h);
+    expect(whole).toEqual({ scale: 1, left: VIEW_W / 2, top: 0 });
+    const near = zoomFit(first, 1.5, 300, 200, w, h);
+    expect((300 - near.left) / near.scale).toBeCloseTo((300 - first.left) / first.scale);
+    expect((200 - near.top) / near.scale).toBeCloseTo((200 - first.top) / first.scale);
+    expect(zoomFit(first, 100, 0, 0, w, h).scale).toBe(2 * ROOM_ZOOM_MAX);
+    expect(clampFit({ ...near, left: 50, top: -99999 }, w, h)).toMatchObject({ left: 0, top: h - VIEW_H * near.scale });
   });
   it('by night the fiddler plays 5 s and sleeps 15 s', () => {
     expect(walk(0, 5, 0.1).some((t) => fiddlerAt(t, true) === 1)).toBe(true);

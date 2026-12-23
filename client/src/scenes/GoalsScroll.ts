@@ -9,8 +9,10 @@ import { PaperTable } from './PaperTable';
  */
 export class GoalsScroll {
   private readonly table: PaperTable;
+  private readonly act: (action: string) => void;
 
-  constructor(scene: Phaser.Scene, onClose: () => void) {
+  constructor(scene: Phaser.Scene, onClose: () => void, act: (action: string) => void) {
+    this.act = act;
     this.table = new PaperTable(scene, 140, onClose);
   }
 
@@ -31,6 +33,6 @@ export class GoalsScroll {
   }
 
   show(width: number, height: number, page: GoalsPage): void {
-    this.table.show(width, height, { title: 'CURRENT GOALS', maxW: width < 600 ? 0.9 : 0.74, maxH: 0.92, lines: (chars) => goalsTable(page, chars) });
+    this.table.show(width, height, { title: 'CURRENT GOALS', maxW: width < 600 ? 0.9 : 0.74, maxH: 0.92, act: this.act, lines: (chars) => goalsTable(page, chars) });
   }
 }

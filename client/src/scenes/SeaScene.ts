@@ -64,7 +64,7 @@ import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from '../view/soloSpeed';
 import { routeOf, routeTacking, withPoint } from '../sim/autopilot';
 import { clipPolyline, routePolyline } from '../view/routePath';
-import { portHitIndex } from '../view/portHit';
+import { infoButtonSpot, portHitIndex } from '../view/portHit';
 import { nationFor } from '../view/flags';
 import { PerfMeter } from '../view/perfMeter';
 import type { FlagKey, Nation } from '../view/flags';
@@ -561,6 +561,10 @@ export class SeaScene extends Phaser.Scene {
         this.sim.queueCommand({ type: 'buyRumour', shipId: this.myId, seller, turn });
         this.tavernStep = true;
       },
+      left: (port) => {
+        const me = this.ship(this.myId);
+        if (me && !me.sunk && safePortIndex(me.x, me.y) === port) this.openPortCard(port); // TAV-4: back to where you came from
+      },
       read: (port, seller) => {
         const r = rumoursOf(this.sim.world, this.myId).find((q) => q.port === port && q.seller === seller);
         return r ? rumourText(this.sim.world, r, PORTS) : null;
@@ -656,6 +660,7 @@ export class SeaScene extends Phaser.Scene {
     // press the wheel to look through the spyglass.
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
       if (this.paused) return; // LIFE-1: the wheel scrolls the statistics of the pause window
+      if (this.messages.windowOpen() || this.roster.isExpanded()) return; // TAV-4 (your test 23 Dec): under MESSAGES or GOALS the wheel scrolls their list, never the sea
       if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
       if (this.windowRects().some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) && !this.chart.isOpen()) return; // HC-4: the wheel over a card or a window never zooms the sea
       if (this.portCard.isOpen()) return;
@@ -681,7 +686,7 @@ export class SeaScene extends Phaser.Scene {
       const b = this.input.pointer2;
       const w = this.scale.width;
       const h = this.scale.height;
-      if (this.chart.isOpen() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
+      if (this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
       if (step === 0) return;
       this.doubleTap.reset();
@@ -742,7 +747,7 @@ export class SeaScene extends Phaser.Scene {
       this.ringDown = null;
       if (down) this.tapPortRing(down, p);
     });
-    this.roster = new Roster(this);
+    this.roster = new Roster(this, (action) => this.giveUpTask(action));
     this.messages = new Messages(this, () => undefined);
     if (isTouch) {
       this.ammoMenu = new AmmoMenu(this, (type) => this.sim.queueCommand({ type: 'setAmmo', shipId: this.myId, ammo: type }));
@@ -1316,7 +1321,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'rumourOver' && e.shipId === this.myId) {
         const t = this.sim.world.tick / 30;
         const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW' }[e.kind];
-        const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : `${what} IS NO MORE TO BE HAD`;
+        const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : e.why === 'dropped' ? `YOU GIVE UP ${what}` : `${what} IS NO MORE TO BE HAD`;
         this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: false });
         this.battleLog.add(t, `TAVERN: ${line}`);
       }
@@ -1338,14 +1343,14 @@ export class SeaScene extends Phaser.Scene {
           title = 'JOB DONE';
           line = e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
         } else {
-          title = 'JOB LOST';
+          title = e.reason === 'abandoned' ? 'JOB GIVEN UP' : 'JOB LOST';
           good = false;
           line = e.reason === 'gone' ? 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER' : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
         }
         this.messageLog.add({ atSeconds: t, title, line, good });
         this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
         // LS-7b (your test 19 Dec): a card in the middle of the screen, not only a line in the messages
-        if (!this.arena) {
+        if (!this.arena && !this.roster.isExpanded()) { // TAV-4: a job given up in GOALS needs no card over that window
           const pay = e.type === 'contractAccepted' ? e.pay : e.type === 'contractDone' ? e.gold : 0;
           const card =
             e.type === 'contractAccepted'
@@ -1694,7 +1699,7 @@ export class SeaScene extends Phaser.Scene {
         tick: this.sim.world.tick,
         nameOf: (id) => this.goalNameOf(id), // the goal names her from the start, met or not
         portName: (i) => PORTS[i]?.name ?? '?',
-        rumours: rumoursOf(this.sim.world, this.myId).map((r) => ({ kind: r.kind, line: rumourText(this.sim.world, r, PORTS).line, heardAt: `${houseOf(PORTS[r.port]!).name.toUpperCase()}, ${(PORTS[r.port]?.name ?? '?').toUpperCase()}`, left: (r.expireTick - this.sim.world.tick) / 30 })),
+        rumours: rumoursOf(this.sim.world, this.myId).map((r) => ({ id: r.id, kind: r.kind, line: rumourText(this.sim.world, r, PORTS).line, heardAt: `${houseOf(PORTS[r.port]!).name.toUpperCase()}, ${(PORTS[r.port]?.name ?? '?').toUpperCase()}`, left: (r.expireTick - this.sim.world.tick) / 30 })),
         where: (no) => {
           const pin = this.pinsNow.find((p) => p.no === no);
           return pin ? `${pin.note !== undefined ? `${pin.note}: ` : ''}${whereWords(myShip, pin)}` : '';
@@ -3596,6 +3601,14 @@ export class SeaScene extends Phaser.Scene {
     this.openPortCard(index);
   }
 
+  /** TAV-4: a task given up in the GOALS window. Solo stands still under it, so one step runs to carry the order out. */
+  private giveUpTask(action: string): void {
+    if (this.arena) return;
+    if (action === 'job') this.sim.queueCommand({ type: 'abandonContract', shipId: this.myId });
+    else if (action.startsWith('rumour:')) this.sim.queueCommand({ type: 'dropRumour', shipId: this.myId, rumourId: Number(action.slice(7)) });
+    this.tavernStep = true;
+  }
+
   /** LS-6: a button of the BOARD tab: take a job of the port you lie in, or give it up. */
   private boardAct(id: string): void {
     if (this.arena) return;
@@ -3662,7 +3675,28 @@ export class SeaScene extends Phaser.Scene {
     const me = this.arena ? undefined : this.ship(this.myId);
     const inPort = !!me && !me.sunk && this.started && inSafeWater(me.x, me.y);
     this.infoPort = inPort ? safePortIndex(me.x, me.y) : -1;
-    this.portCard.setInfoButton(this.infoPort >= 0 && !this.paused && !this.tavern.isOpen() && !this.roster.isExpanded() && !this.chart.isOpen() && !this.boardScreen.isOpen());
+    let show = this.infoPort >= 0 && !this.paused && !this.tavern.isOpen() && !this.roster.isExpanded() && !this.chart.isOpen() && !this.boardScreen.isOpen() && !this.messages.windowOpen() && !this.ordersWindow.isOpen() && !this.villageScreen.isOpen() && !this.shipConsole.isShown() && !this.banner.isShown();
+    if (show) show = this.placeInfoButton(this.infoPort);
+    this.portCard.setInfoButton(show);
+  }
+
+  /** TAV-4: put the (i) button at the port's pier. False: a card or a window of the sea lies there now (the button is over the canvas, so it hides). */
+  private placeInfoButton(index: number): boolean {
+    const port = PORTS[index];
+    if (!port) return false;
+    const pier = this.portTowns.pierOf(port.name) ?? { foot: port, head: port };
+    const s = this.panel.values.pixelsPerMetre * this.shownZoom;
+    const box = this.game.canvas.getBoundingClientRect();
+    const k = box.width / this.scale.width; // logical pixels to page pixels
+    const page = (p: { x: number; y: number }): { x: number; y: number } => {
+      const q = this.toScreen(p.x, p.y, s);
+      return { x: box.left + q.x * k, y: box.top + q.y * k };
+    };
+    const at = infoButtonSpot(page(pier.foot), page(pier.head), window.innerWidth, window.innerHeight);
+    this.portCard.placeInfoButton(at.x, at.y);
+    const x = (at.x - box.left) / k;
+    const y = (at.y - box.top) / k;
+    return !this.windowRects().some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
   }
 
   /** UI-6 / HC-4: a press and a release in one place on a port's buoy or town open its card (no longer the whole ring). */

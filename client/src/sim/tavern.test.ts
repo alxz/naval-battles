@@ -6,7 +6,7 @@ import { PORTS } from './port';
 import { SLOT_SECONDS } from './contracts';
 import { mapsOf } from './treasure';
 import { DAYLIGHT } from './daylight';
-import { SELLERS, TAVERN, buyRumour, priceNow, rumoursOf, STRANGER, strangerOffer, tableOffers, tableSellers, stepTavern, tavernNight, tavernOffers } from './tavern';
+import { SELLERS, TAVERN, buyRumour, dropRumour, priceNow, rumoursOf, STRANGER, strangerOffer, tableOffers, tableSellers, stepTavern, tavernNight, tavernOffers } from './tavern';
 import { createWorld } from './world';
 import type { ShipState, Village, World } from './types';
 
@@ -126,6 +126,33 @@ describe('TAV-1: the rumours of the tavern', () => {
     w.tick = r.expireTick - (r.expireTick % 30) + 30;
     stepTavern(w);
     expect(w.events.at(-1)).toMatchObject({ type: 'rumourOver', why: 'stale' });
+  });
+
+  it('TAV-4: a rumour you give up leaves your tasks and its man sells it again; no gold back', () => {
+    const w = world();
+    w.villages = [village(1, 200)];
+    const me = captain(w);
+    const seller = dayOf(w, me, 'village');
+    expect(buyRumour(w, me, seller)).toBeNull();
+    const id = rumoursOf(w, me.id)[0]!.id;
+    const paid = me.gold;
+    expect(dropRumour(w, me.id + 1, id)).toBe(false);
+    applyCommand(w, { type: 'dropRumour', shipId: me.id, rumourId: id });
+    expect(rumoursOf(w, me.id)).toHaveLength(0);
+    expect(me.gold).toBe(paid);
+    expect(w.events.at(-1)).toMatchObject({ type: 'rumourOver', why: 'dropped' });
+    expect(tavernOffers(w, HOME, me)[seller]).toMatchObject({ kind: 'village', heard: false });
+    expect(dropRumour(w, me.id, id)).toBe(false);
+    expect(commandProblem({ type: 'dropRumour', shipId: me.id, rumourId: id }, me.id)).toBeNull();
+  });
+
+  it('TAV-4: a chart to buried gold given up goes back with the rumour', () => {
+    const w = world();
+    const me = captain(w);
+    expect(buyRumour(w, me, dayOf(w, me, 'treasure'))).toBeNull();
+    expect(mapsOf(w, me.id)).toHaveLength(1);
+    expect(dropRumour(w, me.id, rumoursOf(w, me.id)[0]!.id)).toBe(true);
+    expect(mapsOf(w, me.id)).toHaveLength(0);
   });
 
   it('a merchant and an outlaw: where they are now; no bounty talk to a pirate', () => {
