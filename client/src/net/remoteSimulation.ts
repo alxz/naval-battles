@@ -197,7 +197,7 @@ export class RemoteSimulation implements SimulationLike {
       world.fog = this.current.fog;
       for (let i = 0; i < tickGap; i++) stepFog(world.fog, world.wind, STEP_SECONDS);
     }
-    const gone = this.received > 0 && this.clock - this.lastArrival > BREAK_SECONDS;
+    const gone = this.received > 0 && this.clock - this.lastArrival > BREAK_SECONDS * this.rate; // AUD-1a: `clock` runs `rate` times faster than real time, the limit is real time
     if (gone) {
       this.samples.length = 0;
       this.frames.length = 0;
@@ -253,7 +253,7 @@ export class RemoteSimulation implements SimulationLike {
       if (this.over > 0) this.guessedFrames += 1;
       if (this.over > NET.extrapolateMaxSteps) this.frozenFrames += 1;
     }
-    return Math.min(this.clock - this.lastArrival, 0.4) / STEP_SECONDS;
+    return Math.min(this.clock - this.lastArrival, 0.4 * this.rate) / STEP_SECONDS;
   }
 
   /** Find the two snapshots around the render tick and how far between them it is. */

@@ -34,4 +34,19 @@ describe('E2-1b: the time speed of the host arena', () => {
     r.setRate(4);
     expect(r.rate).toBe(4);
   });
+
+  it('AUD-1a: at x8 a late snapshot (a quarter of a second) is no broken line; two real seconds are', () => {
+    const world = createWorld();
+    const r = new RemoteSimulation(createWorld(), () => undefined);
+    r.setGap(2);
+    r.setRate(8);
+    const snap = (tick: number): void => r.receive({ t: 'snap', tick, world: JSON.parse(JSON.stringify({ ...world, tick })) as typeof world, events: [] });
+    snap(16);
+    r.update(0.25);
+    snap(76);
+    expect(r.resets).toBe(0);
+    r.update(2);
+    snap(556);
+    expect(r.resets).toBe(1);
+  });
 });

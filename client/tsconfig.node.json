@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    /* AUD-1a: the programs that run in Node: the LAN host, the headless arena and their tests. `npm run build` checks them too. */
+    "types": ["vite/client", "node"]
+  },
+  "include": ["host", "headless"]
+}

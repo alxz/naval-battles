@@ -12,6 +12,7 @@
 
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { decodedPath } from '../host/httpGuard';
 import { join, resolve } from 'node:path';
 import { createArenaWorld } from '../src/sim/arena';
 import { makeFog } from '../src/sim/fog';
@@ -108,7 +109,11 @@ async function main(): Promise<void> {
 /** The web page: the list of logs (newest first), each a download link, and what is running now. */
 if (opt.port > 0) {
   createServer((req, res) => {
-    const url = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+    const url = decodedPath((req.url ?? '/').split('?')[0] ?? '/');
+    if (url === null) {
+      res.writeHead(400).end('bad address'); // AUD-1a: `/%` used to stop the page and the running arena with it
+      return;
+    }
     if (url.startsWith('/logs/')) {
       const name = url.slice('/logs/'.length);
       const path = join(opt.dir, name);

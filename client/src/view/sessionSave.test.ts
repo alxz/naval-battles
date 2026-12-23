@@ -43,6 +43,15 @@ describe('session save (M4f-2)', () => {
     expect(JSON.stringify(b.world)).toBe(JSON.stringify(a.world));
   });
 
+  it('AUD-1a: writes the version itself, so what is saved can always be read; the chart comes back', () => {
+    const store = memory();
+    const { v: _old, ...battle } = snapshot(now); // the scene gives no version (it gave 1, and every battle was thrown away)
+    battle.scene.charted = ['Isla Verde'];
+    saveSession(battle, store);
+    expect((JSON.parse(store.map.get(SESSION_KEY)!) as SessionSnapshot).v).toBe(SESSION_VERSION);
+    expect(loadSession(store, now + 1000)?.scene.charted).toEqual(['Isla Verde']);
+  });
+
   it('the size stays far below the browser limit', () => {
     const text = JSON.stringify(snapshot(now));
     expect(text.length).toBeLessThan(1_500_000);

@@ -90,18 +90,28 @@ export function adminAllowed(address: string | undefined, given: string | null |
   return token.length >= 8 && typeof given === 'string' && given === token;
 }
 
-/** The settings of the last run (file in the log folder), so a restart keeps them: nothing to type at the start any more. */
-export function loadSettings(file: string): Partial<HostSettings> {
+const DEFAULTS: HostSettings = { bots: 0, speed: null, snap: null, seed: null, choice: 'spain', mode: 'battle', rate: 1, finance: false };
+
+/**
+ * The settings of the last run (file in the log folder), so a restart keeps them: nothing to type at the start any more.
+ * AUD-1a: every field is read by itself: one bad value is left out and told to `onProblem`; it used to throw all the others away.
+ */
+export function loadSettings(file: string, onProblem: (why: string) => void = () => undefined): Partial<HostSettings> {
   if (!existsSync(file)) return {};
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-    const r = parseSettings(raw, { bots: 0, speed: null, snap: null, seed: null, choice: 'spain', mode: 'battle', rate: 1, finance: false });
-    if (!r.ok) return {};
-    const out: Partial<HostSettings> = {};
+    if (typeof raw !== 'object' || raw === null) return {};
     const o = raw as Record<string, unknown>;
-    for (const k of ['bots', 'speed', 'snap', 'seed', 'choice', 'mode', 'rate', 'finance'] as const) if (k in o) (out as Record<string, unknown>)[k] = r.settings[k];
-    return out;
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(DEFAULTS) as (keyof HostSettings)[]) {
+      if (!(k in o)) continue;
+      const r = parseSettings({ [k]: o[k] }, DEFAULTS);
+      if (r.ok) out[k] = r.settings[k];
+      else onProblem(r.reason);
+    }
+    return out as Partial<HostSettings>;
   } catch {
+    onProblem('not a JSON file');
     return {};
   }
 }

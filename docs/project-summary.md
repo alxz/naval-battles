@@ -226,3 +226,6 @@ D132. `dropRumour` (sim/tavern.ts, command and protocol); GOALS buttons (`PaperL
 
 ## UI-9 (23 Dec 2026)
 D133. TAB goals, SHIFT+TAB messages (by `keydown-TAB`); `keptInLog` (view/messageLog.ts) keeps passing messages out of MESSAGES. Proposals waiting: `solo-career-plan-{ru,en}.md`, `battle-brief-{ru,en}.md`; new chat start: `next-chat-start-2026-12-23.md`.
+
+## AUD-1a (23 Dec 2026)
+D134. Audit fixes, rules unchanged (arena fingerprints as in AUD-0). `net/commandCheck.ts`: one check per client command (a new command needs a line there); `HostCore.step` catches a step error, `Simulation.recover` drops the queue; host helpers `host/httpGuard.ts` (address, `Origin`), `host/hostOptions.ts` (command line), `host/hostGame.ts` (the one place that makes a sea); `serve.mjs` restarts a host that crashed after 30 s; `host/lanHost.live.test.ts` runs the real host. Save: `saveSession` writes the version, `scene.charted` holds the found islands. `tsconfig.node.json` checks `host/` and `headless/`. Next: AUD-1b (`sim/` rules, new arena baseline), AUD-1c (bots' pace), linter, AUD-2 on (splitting); plan in `audit-aud-0-2026-12-23-{ru,en}.md`.

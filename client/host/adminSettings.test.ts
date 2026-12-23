@@ -81,6 +81,15 @@ describe('E1-5a: the settings file', () => {
     expect(loadSettings(bad)).toEqual({});
   });
 
+  it('AUD-1a: one bad field does not throw the others away, and it is told', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'admin-')), 'mixed.json');
+    writeFileSync(file, JSON.stringify({ ...base, bots: 999 }));
+    const why: string[] = [];
+    const { bots: _bad, ...rest } = base;
+    expect(loadSettings(file, (w) => why.push(w))).toEqual(rest);
+    expect(why).toEqual(['bots: a whole number 0-40']);
+  });
+
   it('keeps only the fields that are in the file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'admin-'));
     const file = join(dir, 'part.json');

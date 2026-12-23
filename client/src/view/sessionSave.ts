@@ -21,6 +21,7 @@ export interface SessionScene {
   navyNation?: string;
   goal: unknown; // GoalState or null (the scene gives it back as it is)
   battleStartedAt: string;
+  charted?: string[]; // AUD-1a: the islands you found (older saves have none: only the big ones are on the chart then)
   log: string[]; // the battle log's lines (its summary counters start again)
   counts: { ballsFired: number; hullHits: number; enemyBalls: number; enemyHullHits: number; myDuelHullHits: number; sunkBy: number; capturedBy: number };
 }
@@ -47,10 +48,11 @@ export function browserStorage(): StorageLike | null {
   }
 }
 
-/** Write the battle. Returns false when it could not be kept (no storage, too big, the browser said no). */
-export function saveSession(snapshot: SessionSnapshot, store: StorageLike | null = browserStorage()): boolean {
+/** Write the battle. The version is written HERE and nowhere else (AUD-1a: the scene wrote 1, the reader wanted 2, and no battle ever came back). Returns false when it could not be kept (no storage, too big, the browser said no). */
+export function saveSession(battle: Omit<SessionSnapshot, 'v'>, store: StorageLike | null = browserStorage()): boolean {
   if (!store) return false;
   try {
+    const snapshot: SessionSnapshot = { ...battle, v: SESSION_VERSION };
     const text = JSON.stringify(snapshot);
     if (text.length > MAX_SAVE_CHARS) return false;
     store.setItem(SESSION_KEY, text);

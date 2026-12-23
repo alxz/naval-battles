@@ -59,6 +59,12 @@ export function discover(state: ChartState, islands: readonly Island[], view: Se
   }
 }
 
+/** AUD-1a: the islands of a kept battle go back on the chart. The names come from a saved text, so only islands of this sea count. */
+export function putBack(state: ChartState, islands: readonly Island[], names: unknown): void {
+  if (!Array.isArray(names)) return;
+  for (const island of islands) if (names.includes(island.name) && !state.known.includes(island.name)) state.known.push(island.name);
+}
+
 /** Is this island on the chart? The reef always is. */
 export function isKnown(state: ChartState, island: Island): boolean {
   return island.kind === 'reef' || state.known.includes(island.name);

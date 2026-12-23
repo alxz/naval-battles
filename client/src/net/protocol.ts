@@ -3,6 +3,7 @@
  * Pure TypeScript: no Phaser, no sockets. Messages are JSON text. The transport (WebSocket now, others later) only carries strings.
  */
 import type { Command, SimEvent, World } from '../sim/types';
+import { fieldProblem, isClientCommand } from './commandCheck';
 import { isSideChoice } from './sideChoice';
 import type { SideChoice } from './sideChoice';
 
@@ -28,34 +29,6 @@ export type HostMessage =
   | { t: 'clock'; rate: number; who?: string } // E2-1b: the arena's time speed now (and who set it)
   | { t: 'reject'; reason: string }; // a join or a command was refused (the host logs it too)
 
-/** The commands a client may send, and only for his own ship. The rest (wind, LAN switch, placing ships, captains, bots) is the host's. */
-const CLIENT_COMMANDS: ReadonlySet<string> = new Set([
-  'villageLand', 'villageAssault', 'villageWithdraw', 'villageCrew', 'villageLeave', // VIL-1
-  'callHelp', // 13c
-  'dig', // LS-4
-  'setRudder',
-  'setCourse', // HC-1
-  'setOrders', // SO-1
-  'setSails',
-  'setLanterns', // LS-2
-  'setElevation',
-  'setAmmo',
-  'fire',
-  'fireAt', // GN-1
-  'jettison', 'acceptContract', 'abandonContract', // LS-6
-  'buyRumour', // TAV-1
-  'dropRumour', // TAV-4
-  'setRoute',
-  'clearRoute',
-  'prizeDecision',
-  'board',
-  'boardPlan',
-  'boardParley',
-  'boardAnswer',
-  'boardLeave',
-  'boardYield',
-]);
-
 /** The longest message the host reads (bytes of text): a route of 5 points and a chart list are far smaller. */
 export const MAX_MESSAGE_BYTES = 16384;
 
@@ -67,9 +40,10 @@ export function commandProblem(command: unknown, shipId: number): string | null 
   if (typeof command !== 'object' || command === null) return 'not an object';
   const c = command as { type?: unknown; shipId?: unknown };
   if (typeof c.type !== 'string') return 'no type';
-  if (!CLIENT_COMMANDS.has(c.type)) return `a client may not send ${c.type}`;
+  if (!isClientCommand(c.type)) return `a client may not send ${c.type}`;
   if (c.shipId !== shipId) return `${c.type} for ship ${String(c.shipId)}, not yours (${shipId})`;
-  return null;
+  const problem = fieldProblem(c.type, c); // AUD-1a: the fields too, not only the type
+  return problem ? `${c.type}: ${problem}` : null;
 }
 
 /** A captain name that is safe to show and log: letters, digits, space, - and _, at most MAX_NAME_LENGTH, never empty. */

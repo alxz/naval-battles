@@ -112,7 +112,7 @@ import { ShipConsole } from './ShipConsole';
 const TRADER_GONE_M = 1500;
 
 import { autoZoom } from '../view/autoZoom';
-import { discover, forget, movePoint, newChart, updateSightings } from '../view/chart';
+import { discover, forget, movePoint, newChart, putBack, updateSightings } from '../view/chart';
 import { wheelAction } from '../view/wheelZoom';
 import { RENEGADE } from '../sim/renegade';
 import { falseFlagFor } from '../sim/nation';
@@ -3452,10 +3452,9 @@ export class SeaScene extends Phaser.Scene {
     }
     const c = { ballsFired: this.ballsFired, hullHits: this.hullHits, enemyBalls: this.enemyBalls, enemyHullHits: this.enemyHullHits, myDuelHullHits: this.myDuelHullHits, sunkBy: this.sunkBy, capturedBy: this.capturedBy };
     saveSession({
-      v: 1,
       savedAt: Date.now(),
       world: this.sim.world,
-      scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, log: this.battleLog.exportLines(), counts: c },
+      scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, charted: [...this.chartState.known], log: this.battleLog.exportLines(), counts: c },
     });
   }
 
@@ -3501,10 +3500,12 @@ export class SeaScene extends Phaser.Scene {
     this.wake.clear();
     this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
     this.lastRudder = 0;
+    this.sim.queueCommand({ type: 'setRudder', shipId: this.myId, value: 0, auto: true }); // AUD-1a: no key is held now: the rudder amidships (auto: a route goes on)
     this.targetCircle = null;
     this.cameraCentre = null;
     this.hitFlash = [];
     this.chartState.sightings = [];
+    putBack(this.chartState, ISLANDS, snap.scene.charted);
     this.setPaused(true);
   }
 

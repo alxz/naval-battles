@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Island, ShipState } from '../sim/types';
-import { boxesOverlap, chartFit, discover, forget, fromChart, isKnown, movePoint, newChart, placeLabel, pointAt, toChart, updateSightings, viewFrame } from './chart';
+import { boxesOverlap, chartFit, discover, forget, fromChart, isKnown, movePoint, newChart, placeLabel, pointAt, putBack, toChart, updateSightings, viewFrame } from './chart';
 
 const square = (name: string, x: number, y: number, kind?: string): Island => ({
   name,
@@ -246,5 +246,18 @@ describe('chart zoom (M4d-3)', () => {
     expect(insideRect({ x: 50, y: 50 }, r)).toBe(true);
     expect(insideRect({ x: 2, y: 50 }, r, 5)).toBe(false);
     expect(insideRect({ x: 150, y: 50 }, r)).toBe(false);
+  });
+});
+
+describe('AUD-1a: the chart of a kept battle', () => {
+  it('takes back the islands that were found, only those of this sea, each once', () => {
+    const sea = [square('Big', 0, 0, 'big'), square('Small', 200, 200, 'small'), square('Other', 400, 200, 'small')];
+    const chart = newChart(sea);
+    const small = sea[1]!;
+    const before = [...chart.known];
+    putBack(chart, sea, [small.name, small.name, before[0], 'ATLANTIS', 7]);
+    expect(chart.known).toEqual([...before, small.name]);
+    putBack(chart, sea, undefined); // an older save
+    expect(chart.known).toHaveLength(before.length + 1);
   });
 });

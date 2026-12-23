@@ -59,6 +59,15 @@ export class Simulation implements SimulationLike {
     this.queue.push(command);
   }
 
+  /**
+   * AUD-1a: a step threw an error (the LAN host catches it). Forget the waiting commands: one of them may be the cause, and the queue is
+   * emptied only after all of them were applied, so the same one would stop every next step too.
+   */
+  recover(): void {
+    this.queue = [];
+    this.accumulator = 0;
+  }
+
   /** Feed in the real time that passed. Returns alpha for drawing. */
   update(deltaSeconds: number): number {
     this.accumulator += deltaSeconds;

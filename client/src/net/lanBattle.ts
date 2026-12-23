@@ -58,6 +58,9 @@ export function createLanWorld(opts: LanOptions): { world: World; navyNation: Na
   return { world, navyNation };
 }
 
+/** AUD-1a: this many steps in a row (3 s) may fail before the host gives up. */
+const MAX_FAILED_STEPS = 90;
+
 interface Connection {
   shipId: number;
   name: string;
@@ -126,6 +129,7 @@ export class HostCore {
   private lastBase: Record<string, unknown> | null = null; // MP-8: the world of the last snapshot, as sent (rounded, no fog)
   private lastTick = -1;
   private keyNext = true;
+  private failedSteps = 0; // steps in a row that threw an error
   /** MP-8: steps between two snapshots (data/net.json, host option --snap). */
   readonly snapEvery: number;
   readonly stats = { commands: 0, rejected: 0, snapshots: 0, keySnapshots: 0, snapshotBytes: 0, steps: 0 };
@@ -207,6 +211,7 @@ export class HostCore {
     const reclaimed = shipId !== undefined;
     if (shipId !== undefined) {
       applyCommand(world, { type: 'setBot', shipId, enemyId: null }); // the ship was a friendly bot while he was away
+      applyCommand(world, { type: 'setRudder', shipId, value: 0, auto: true }); // AUD-1a: ... and the bot's last rudder kept her turning until he touched the helm
     } else if (![...this.claimed.values()].includes(1)) {
       shipId = 1;
     } else {
@@ -252,7 +257,17 @@ export class HostCore {
   /** One simulation step plus the host's duties. False when the world stands still (nobody on board). */
   step(): boolean {
     if (!this.running) return false;
-    this.sim.update(STEP_SECONDS);
+    try {
+      this.sim.update(STEP_SECONDS);
+      this.failedSteps = 0;
+    } catch (e) {
+      // AUD-1a: one error must not end the game of everybody. The orders that waited are dropped and the sea goes on; only when nothing
+      // helps for a while does the error go up (the host writes its log and ends, `npm run serve` starts it again).
+      this.failedSteps += 1;
+      if (this.failedSteps === 1) this.log(`STEP ERROR at tick ${this.world.tick}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+      if (this.failedSteps > MAX_FAILED_STEPS) throw e;
+      this.sim.recover();
+    }
     this.stats.steps += 1;
     const stepEvents = this.sim.takeEvents();
     this.events.push(...stepEvents);
