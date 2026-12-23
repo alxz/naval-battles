@@ -5,6 +5,8 @@
 // Own seeded dice (`world.weather.rngState`). Pure: no Phaser. Numbers: data/weather.json.
 import weatherJson from '../data/weather.json';
 import { humanIds } from './captains';
+import { BY_WATERSPOUT } from './causes';
+import { damageHull } from './damage';
 import { crewOf } from './condition';
 import { DAMAGE, SHIP_CLASSES, WORLD } from './data';
 import { PORTS } from './port';
@@ -185,13 +187,13 @@ function hit(world: World, ship: ShipState, spout: Waterspout, p: WeatherParams)
   const sailsLost = Math.min(ship.sails ?? params.sailPoints, params.sailPoints * p.spoutSails);
   ship.sails = (ship.sails ?? params.sailPoints) - sailsLost;
   const hullLost = Math.min(ship.hull, params.hullPoints * p.spoutHull);
-  ship.hull -= hullLost;
   const men = Math.min(crewOf(ship), Math.round(between(w, p.spoutCrewMin, p.spoutCrewMax)));
   ship.crew = crewOf(ship) - men;
   const spin = ((nextRandom(w) < 0.5 ? -1 : 1) * between(w, 0.5, 1) * p.spoutSpinDeg * Math.PI) / 180;
   ship.headingRad += spin;
   spout.touched.push(ship.id);
   world.events.push({ type: 'spoutHit', shipId: ship.id, spoutId: spout.id, sails: Math.round(sailsLost), hull: Math.round(hullLost), men });
+  damageHull(world, ship, hullLost, BY_WATERSPOUT, PORTS, true); // AUD-1b: the one door for hull damage: at 0 she sinks (she used to sail on with no hull)
 }
 
 /**

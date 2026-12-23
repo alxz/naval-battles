@@ -185,5 +185,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | TAV-4 | Giving tasks up, port button at the pier, tavern windows and zoom | Done 23 Dec, `dev-log-tav-4.md` |
 | UI-9 | TAB goals, SHIFT+TAB messages; MESSAGES keeps only the important | Done 23 Dec, `dev-log-ui-9.md` |
 | AUD-1a | Fixes from the audit: the save, the host and the network | Done 23 Dec, `dev-log-aud-1a.md` |
+| AUD-1b | Rule errors: events of commands, village guns, causes of loss, a new life of a ship | Done 23 Dec, `dev-log-aud-1b.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

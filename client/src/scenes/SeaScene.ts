@@ -1,4 +1,5 @@
 import { loadableAmmo } from '../sim/ammo';
+import { ABANDONED, seaCause } from '../sim/causes';
 import { villageGunSpots, villageOfOwner } from '../sim/villageGuns';
 import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
@@ -1304,7 +1305,7 @@ export class SeaScene extends Phaser.Scene {
         const wasFriend = this.sim.world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === (this.ship(this.myId)?.team ?? 0);
         if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, this.myId, this.myId, afloat))) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
-      if (e.type === 'sunk' && e.shipId !== this.myId && e.byShipId !== -2 && this.goal) {
+      if (e.type === 'sunk' && e.shipId !== this.myId && e.byShipId !== ABANDONED && this.goal) {
         const myTeam = this.ship(this.myId)?.team ?? 0;
         const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.side === 'renegade' || sh.team !== myTeam)).length;
         const wasFriend = this.side !== 'renegade' && this.ship(e.shipId)?.team === myTeam; // M4c-1: a friend that went down is no kill
@@ -1764,7 +1765,7 @@ export class SeaScene extends Phaser.Scene {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
     } else if (this.lanOn()) {
       this.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
-    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? (villageOfOwner(this.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sim.world, this.sunkBy)}`, this.duelStats());
+    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? (seaCause(this.sunkBy) ? `Sunk by ${seaCause(this.sunkBy)}` : villageOfOwner(this.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sim.world, this.sunkBy)}`, this.duelStats());
     else if (!this.sim.world.fleet && v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.
       const sunk = foes.filter((sh) => sh.sunk).length;
@@ -2348,7 +2349,7 @@ export class SeaScene extends Phaser.Scene {
     }
     if (this.respawnTick < 0) {
       this.respawnTick = world.tick + Math.round(NET.respawnSeconds / STEP_SECONDS);
-      this.messageLog.add({ atSeconds: world.tick / 30, title: 'YOUR SHIP IS LOST', line: `A new sloop waits in port: ${NET.respawnSeconds} s`, good: false });
+      this.messageLog.add({ atSeconds: world.tick / 30, title: 'YOUR SHIP IS LOST', line: `Your gold went down with her. A new sloop waits in port: ${NET.respawnSeconds} s`, good: false });
       this.battleLog.add(world.tick * STEP_SECONDS, `LAN: your ship is lost; a new sloop in ${NET.respawnSeconds} s`);
       return;
     }

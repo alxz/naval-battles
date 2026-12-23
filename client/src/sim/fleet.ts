@@ -13,6 +13,7 @@ import { chooseTargets, noteHits, portSpot } from './arena';
 import { newBot, portsFor } from './bot';
 import { humanIds, isHuman } from './captains';
 import { applyCommand } from './commands';
+import { forgetCaptain } from './condition';
 import { releaseEscortsOf } from './convoy';
 import { ISLANDS, SHIP_CLASSES } from './data';
 import { falseFlagFor, isPirate, merchantNationFor, WAR_NATIONS } from './nation';
@@ -216,13 +217,10 @@ function relaunch(world: World, ship: ShipState, lost: { x: number; y: number },
   for (const port of replacementPorts(world, nation, shipClass, lost, p)) {
     const spot = portSpot(port, islands, shipClass, world.ships);
     if (!spot) continue;
-    for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'debt', 'debtSeen', 'repairOwed', 'bounty', 'abandoned', 'boardRopes', 'boardItems', 'lanterns', 'gunReload', 'ammoCarry', 'groundedSteps'] as const) delete ship[key];
     releaseEscortsOf(world, ship.id);
     applyCommand(world, { type: 'placeShip', shipId: ship.id, x: spot.x, y: spot.y, headingRad: 2 * Math.PI * nextRandom(world), shipClass });
+    forgetCaptain(ship); // (the rest of the old life went with placeShip)
     ship.sailLevel = 0;
-    ship.rudder = 0;
-    ship.reloadPort = 0;
-    ship.reloadStarboard = 0;
     ship.nation = nation;
     if (nation === 'pirates' && nextRandom(world) < RENEGADE.falseFlagShare) ship.falseFlag = falseFlagFor(world.fleet!.seed + world.fleet!.lives, ship.id);
     christen(world, ship);

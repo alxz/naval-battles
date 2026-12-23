@@ -122,9 +122,16 @@ describe('LS-2: night and day', () => {
     expect(botWantsLanterns(w, bot, ship)).toBe(false);
     // SO-1: dark costs speed, so a runner in plain view keeps them lit; out of sight she puts them out
     bot.enemyId = w.ships[0]!.id;
-    w.sight = [{ shipId: bot.enemyId, contacts: [{ id: ship.id, level: 2, levelNow: 2, visible: true, x: 0, y: 0, seenTick: 0, firstTick: 0 }] }] as unknown as NonNullable<typeof w.sight>;
+    // AUD-1b: he judges by his own lookout: he sees her 150 m away, so she sees him
+    w.sight = [{ shipId: ship.id, contacts: [{ id: bot.enemyId, level: 2, levelNow: 2, visible: true, x: ship.x + 150, y: ship.y, seenTick: 0, firstTick: 0 }] }] as unknown as NonNullable<typeof w.sight>;
     expect(botWantsLanterns(w, bot, ship)).toBe(true);
+    w.sight[0]!.contacts[0]!.x = ship.x + 5000; // a light far away: she cannot make him out
+    expect(botWantsLanterns(w, bot, ship)).toBe(false);
+    w.sight[0]!.contacts[0]!.x = ship.x + 150;
     w.sight[0]!.contacts[0]!.visible = false;
+    expect(botWantsLanterns(w, bot, ship)).toBe(false);
+    // what only the OTHER ship knows does not reach him
+    w.sight.push({ shipId: bot.enemyId, contacts: [{ id: ship.id, level: 2, levelNow: 2, visible: true, x: 0, y: 0, seenTick: 0, firstTick: 0 }] } as unknown as (typeof w.sight)[number]);
     expect(botWantsLanterns(w, bot, ship)).toBe(false);
     bot.mode = 'chase';
     ship.nation = 'pirates';

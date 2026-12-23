@@ -19,14 +19,16 @@ import type { Port } from './port';
 import { nextGaussian } from './random';
 import type { Ball, DamageParams, GunParams, ShipState, ShoreBattery, ShoreParams, World } from './types';
 
+const MAX_PORTS = 99;
+
 /** Balls of a shore gun carry this "ship id": -1 for port 0, -2 for port 1, ... (never a real ship). */
 export function shoreOwnerId(port: number): number {
   return -(port + 1);
 }
 
-/** The port a ball owner id stands for, or -1 if it is a ship's id. */
+/** The port a ball owner id stands for, or -1 if it is a ship's id (or the sea or a village, sim/causes.ts). */
 export function shorePortOf(ownerId: number): number {
-  return ownerId < 0 ? -ownerId - 1 : -1;
+  return ownerId < 0 && ownerId >= -MAX_PORTS ? -ownerId - 1 : -1;
 }
 
 /** A ball leaving a shore gun at `from`, flying toward `bearingRad`, the barrel raised by `elevationDeg`. */

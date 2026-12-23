@@ -1,3 +1,4 @@
+import { ABANDONED } from './causes';
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld, stepArena } from './arena';
 import { CREDIT, hitWeight, sinkShares, stepCredit } from './credit';
@@ -65,7 +66,7 @@ describe('stepCredit', () => {
     w.events = [{ type: 'sunk', shipId: v.id, byShipId: b.id, x: 0, y: 0 }];
     stepCredit(w);
     expect(w.events.some((e) => e.type === 'credit')).toBe(false);
-    w.events = [{ type: 'sunk', shipId: v.id, byShipId: -2, x: 0, y: 0 }];
+    w.events = [{ type: 'sunk', shipId: v.id, byShipId: ABANDONED, x: 0, y: 0 }];
     stepCredit(w);
     expect(w.events.some((e) => e.type === 'credit')).toBe(false);
   });

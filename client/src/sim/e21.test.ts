@@ -78,7 +78,8 @@ describe('E2-1: the port buys a prize and a cargo out of its treasury', () => {
     Object.assign(prize, { x: PORTS[0]!.x, y: PORTS[0]!.y });
     w.economy.ports[0]!.treasury = 400;
     for (let i = 0; i < PRIZE.auctionArriveSeconds + PRIZE.auctionSeconds + 2; i++) stepPrizes(w, 1);
-    expect(captor.gold).toBe(Math.floor(400 * ECONOMY.prizePayShare!));
+    const paid = Math.floor(400 * ECONOMY.prizePayShare!);
+    expect(captor.gold).toBe(paid - Math.round(paid * ECONOMY.saleDutyShare)); // AUD-1b: less the duty on what is paid
     expect(captor.gold).toBeLessThan(prizeSaleGold({ ...prize.prizeOf! } as never, PRIZE) || 1e9);
     expect(w.economy.ports[0]!.prizesBought).toBe(captor.gold);
   });

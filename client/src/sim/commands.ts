@@ -123,7 +123,6 @@ export function applyCommand(world: World, command: Command): void {
       // A placed ship starts fresh: full hull, afloat (the test target comes back this way).
       ship.hull = SHIP_CLASSES[ship.shipClass]?.hullPoints ?? ship.hull;
       ship.sunk = false;
-      ship.offender = undefined;
       refitShip(ship);
       // A trader (M3 step 7b) comes with a load in its hold.
       const load = SHIP_CLASSES[ship.shipClass]?.cargoMax !== undefined ? rollCargo(SHIP_CLASSES[ship.shipClass]!, nextRandom(world)) : undefined;

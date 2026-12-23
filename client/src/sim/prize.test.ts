@@ -1,4 +1,5 @@
 // M4-3 (D94): prizes.
+import { ABANDONED } from './causes';
 import { describe, expect, it } from 'vitest';
 import { newBot, thinkBot } from './bot';
 import { applyCommand } from './commands';
@@ -213,7 +214,7 @@ describe('M4-3 prizes', () => {
     expect(me.gold).toBe(10);
     expect(w.ships[1]!.sunk).toBe(true);
     expect(w.events.some((e) => e.type === 'oldShipScuttled')).toBe(true);
-    expect(w.events.some((e) => e.type === 'sunk' && e.byShipId === -2)).toBe(true);
+    expect(w.events.some((e) => e.type === 'sunk' && e.byShipId === ABANDONED)).toBe(true);
   });
 });
 

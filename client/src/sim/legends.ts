@@ -10,6 +10,7 @@
 //                   the crew's axes slowly wear a holding tentacle, so nobody is held for ever. Three tentacles cut: it dives and
 //                   the gold is shared by the damage dealt. Left alone it dives without a purse.
 // Own seeded dice (`world.legends.rngState`), so no other dice move. Numbers in data/legends.json. No `Math.random`, no `Date`.
+import { BY_GHOST_SHIP, BY_KRAKEN, BY_WHIRLPOOL } from './causes';
 import legendsJson from '../data/legends.json';
 import { humanIds } from './captains';
 import { crewOf } from './condition';
@@ -139,7 +140,7 @@ function stepWhirlpools(world: World, p: LegendParams): void {
         if (!params) continue;
         ship.sails = Math.max(0, (ship.sails ?? params.sailPoints) - params.sailPoints * wp.sailsPerS * dt);
         const hull = params.hullPoints * wp.hullPerS * dt;
-        damageHull(world, ship, hull, -3, PORTS, true);
+        damageHull(world, ship, hull, BY_WHIRLPOOL, PORTS, true);
         let men = 0;
         if (world.tick % Math.round(wp.manEveryS * TPS) === 0 && crewOf(ship) > 1) {
           ship.crew = crewOf(ship) - 1;
@@ -286,7 +287,7 @@ function stepGhost(world: World, p: LegendParams, islands: readonly Island[]): v
         const hull = params.hullPoints * gp.salvoHull;
         const men = Math.min(crewOf(target), Math.round(between(lg, gp.salvoMen[0], gp.salvoMen[1])));
         target.crew = crewOf(target) - men;
-        damageHull(world, target, hull, -4, PORTS, true);
+        damageHull(world, target, hull, BY_GHOST_SHIP, PORTS, true);
         world.events.push({ type: 'ghostSalvo', ghostId: g.id, shipId: target.id, hull: Math.round(hull), men });
       }
     }
@@ -562,7 +563,7 @@ function stepKraken(world: World, p: LegendParams): void {
       t.y = held.y;
       held.speed = Math.min(held.speed, 0.4);
       const params = SHIP_CLASSES[held.shipClass];
-      if (params) damageHull(world, held, params.hullPoints * kp.hullPerS * dt, -5, PORTS, true);
+      if (params) damageHull(world, held, params.hullPoints * kp.hullPerS * dt, BY_KRAKEN, PORTS, true);
       if (world.tick % Math.round(kp.manEveryS * TPS) === (i * 17) % Math.round(kp.manEveryS * TPS) && crewOf(held) > 1) held.crew = crewOf(held) - 1;
       t.hp -= kp.axePerS * dt;
       if (t.hp <= 0) {

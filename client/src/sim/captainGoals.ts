@@ -3,6 +3,7 @@
 // when somebody reaches his goal, tells everybody (event `goalDone`: a message in the middle of every screen with the winner's name,
 // written to every log). A finished goal is replaced by the next one after `nextGoalSeconds`.
 // Also the table of points of people and bots (`pointsTable`), from the credit ledger of MP-12.
+import { ABANDONED } from './causes';
 import goalsJson from '../data/goals.json';
 import { SHIP_CLASSES } from './data';
 import { chooseGoal, goalLine, goldOfEvent, noteArrived, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from './goals';
@@ -98,7 +99,7 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
         const wasFriend = world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === myTeam;
         if (!wasFriend && (noteCaptured(st) || noteSunk(st, e.shipId, c.shipId, c.shipId, afloat))) changed = true;
       }
-      if (e.type === 'sunk' && e.shipId !== c.shipId && e.byShipId !== -2) {
+      if (e.type === 'sunk' && e.shipId !== c.shipId && e.byShipId !== ABANDONED) {
         const afloat = world.ships.filter((sh) => sh.id !== c.shipId && !sh.sunk && (side === 'renegade' || sh.team !== myTeam)).length;
         const wasFriend = side !== 'renegade' && world.ships.find((sh) => sh.id === e.shipId)?.team === myTeam;
         if (!wasFriend && noteSunk(st, e.shipId, e.byShipId, c.shipId, afloat)) changed = true;

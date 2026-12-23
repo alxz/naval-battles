@@ -119,7 +119,7 @@ export function villageBears(v: Village, spot: GunSpot, ship: { x: number; y: nu
   const dy = ship.y - spot.y;
   if (Math.hypot(dx, dy) > p.guns.rangeM) return false;
   const off = normalizeAngle(Math.atan2(dy, dx) - seawardRad(v));
-  return Math.min(off, Math.abs(off - 2 * Math.PI)) <= degToRad(p.guns.arcDeg / 2);
+  return Math.abs(off) <= degToRad(p.guns.arcDeg / 2); // AUD-1b: the same to both sides (one side reached a half circle)
 }
 
 /** The enemy the village fires at: the nearest to its pier that a gun can bear on and the gunners can see. */

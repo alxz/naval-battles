@@ -40,6 +40,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **TAV-4** (done 23 Dec, D132, `dev-log-tav-4.md`) | fixes from your test: goals window, port button, tavern windows, zoom | hiring a new crew in the tavern (your ideas to come) |
 | **UI-9** (done 23 Dec, D133, `dev-log-ui-9.md`) | keys, only important messages; proposals: `solo-career-plan-en.md`, `battle-brief-en.md` | your answers to their questions |
 | **AUD-1a** (done 23 Dec, D134, `dev-log-aud-1a.md`) | fixes from the audit: the save, the host and the network | AUD-1b rules, AUD-1c pace of the bots, AUD-2... splitting files |
+| **AUD-1b** (done 23 Dec, D135, `dev-log-aud-1b.md`) | rule errors in `sim/`, a new arena baseline | AUD-1c pace of the bots (B6) and bounties of bots (B11) |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

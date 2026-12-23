@@ -139,18 +139,31 @@ export function killCrew(ship: ShipState, men: number): number {
   return before - ship.crew;
 }
 
-/** Back to new: full sails and crew, the starting ammunition (a placed ship, a respawn). */
+/**
+ * AUD-1b: what goes down with a ship. One list for everybody who gets a new one: a captain in a LAN game, a bot of the fleet, a pilot of the
+ * arena (each had a list of its own, and each had forgotten something: a new sloop came with the empty guns, the white flag or the gold
+ * of the lost one). Absent means "as good as new" for all of these fields.
+ */
+const LOST_WITH_THE_SHIP = [
+  'sails', 'crew', 'ammo', 'ammoLeft', 'ammoCarry', // full sails and crew, the starting ammunition
+  'reloadStern', 'reloadBow', 'gunReload', // all guns loaded
+  'cargo', 'consign', 'home', 'gold', 'debtSeen', 'repairOwed', // no old voyage, no old purse (a new one is rolled); no gain to pay a debt from
+  'offender', 'offences', 'tollPaid', 'tollOwed', 'falseFlag', // a new ship has broken no law
+  'struck', 'prizeOf', 'boardCooldown', 'boardRopes', 'boardItems', 'abandoned',
+  'lanterns', 'groundedSteps',
+] as const satisfies readonly (keyof ShipState)[];
+
+/** Back to new (a placed ship, a respawn). The captain is the same man: his debt and the price on his head stay. */
 export function refitShip(ship: ShipState): void {
-  delete ship.sails;
-  delete ship.crew;
-  delete ship.ammo;
-  delete ship.ammoLeft;
-  delete ship.cargo; // a new ship comes with a new load (the arena rolls it again)
-  delete ship.consign; // E1-2: and no old voyage
-  delete ship.home;
-  delete ship.offences; // E1-2b: a new life has broken no law
-  delete ship.tollPaid; // VIL-8
-  delete ship.tollOwed;
-  delete ship.reloadStern;
-  delete ship.reloadBow;
+  for (const key of LOST_WITH_THE_SHIP) delete ship[key];
+  ship.reloadPort = 0;
+  ship.reloadStarboard = 0;
+  ship.rudder = 0;
+  ship.repairing = false;
+}
+
+/** ... and a new captain (a bot): nobody asks him for the old one's debts or head. */
+export function forgetCaptain(ship: ShipState): void {
+  delete ship.debt;
+  delete ship.bounty;
 }

@@ -79,14 +79,10 @@ export class Simulation implements SimulationLike {
       this.world.events = []; // (already copied below last step)
       for (const command of this.queue) applyCommand(this.world, command);
       this.queue = [];
-      const playerEvents = this.world.events;
-      // The bots think after the player's commands and act through commands too.
-      this.world.events = [];
+      // The bots think after the player's commands and act through commands too; what they do joins the same list.
       for (const command of thinkBots(this.world, ISLANDS)) applyCommand(this.world, command);
       for (const command of thinkAutopilot(this.world)) applyCommand(this.world, command); // D73: your route's helmsman
-      const botEvents = [...playerEvents, ...this.world.events]; // a bot works free, decides on a finishing attack, waits for a berth (log only)
-      stepWorld(this.world, STEP_SECONDS, this.tuning);
-      this.world.events.unshift(...botEvents);
+      stepWorld(this.world, STEP_SECONDS, this.tuning, ISLANDS, this.world.events); // AUD-1b: the step hears what the commands did, and keeps it at the head of its list
       stepCredit(this.world); // MP-12: the damage ledger and the shares of a sinking
       stepVillages(this.world); // VIL-1: landings, treasuries, garrisons, flags seen
       stepVillageAlarm(this.world); // VIL-3: the owner's ships answer a landing

@@ -35,7 +35,7 @@ import { stepTolls } from './toll';
 import { touchesLand } from './land';
 import { clamp } from './math';
 import { polarShare } from './polar';
-import type { DamageParams, Island, ShipParams, ShipState, Tuning, WindNow, World } from './types';
+import type { DamageParams, Island, ShipParams, ShipState, SimEvent, Tuning, WindNow, World } from './types';
 import { DEFAULT_TUNING } from './types';
 import { inHarbour, portsCached, stepPortRepair, PORTS } from './port';
 import { driftWind } from './wind';
@@ -174,14 +174,18 @@ export const WIND_DRIFT_TICKS = Math.round(WIND.driftEverySeconds / STEP_SECONDS
  *     back, forward or sideways, whichever way is free, while it turns. So a ship can
  *     always turn away from the shore: with the sails set, in irons, bow or stern on the sand.
  * Hull damage from grounding comes with hull points in M3.
+ *
+ * `before` (AUD-1b): what the commands of this step have already done (a ship taken, scuttled, a village stormed). The rules below read
+ * the list of the step (jobs, bounties, treasure maps, lifeboats ...); before this they never heard of a deed done by a command.
  */
 export function stepWorld(
   world: World,
   dt: number = STEP_SECONDS,
   tuning: Tuning = DEFAULT_TUNING,
   islands: readonly Island[] = ISLANDS,
+  before: readonly SimEvent[] = [],
 ): void {
-  world.events = [];
+  world.events = [...before];
   if (tuning.windDrift && world.tick > 0 && world.tick % WIND_DRIFT_TICKS === 0) driftWind(world, WIND);
   stepStruck(world, dt); // M4-1 (D92): struck ships keep their sails down; left alone, they hoist their colours again
 

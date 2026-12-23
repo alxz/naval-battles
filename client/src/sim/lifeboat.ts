@@ -4,6 +4,7 @@
  * (they join its crew, D64: never above its full crew). Untaken, the boat vanishes. Bots do not look for boats yet (later).
  * Not for a ship that was abandoned by its captain (taking a prize as the player's ship) or that nobody sank at sea.
  */
+import { ABANDONED } from './causes';
 import { crewOf } from './condition';
 import { crewCap, LIFEBOAT, SHIP_CLASSES } from './data';
 import type { Lifeboat, LifeboatParams, ShipState, World } from './types';
@@ -42,7 +43,7 @@ export function canPickUp(ship: ShipState, boat: Lifeboat, p: LifeboatParams = L
 /** Call at the end of a step: launch boats for the ships that sank in it; move the boats; let ships pick them up. */
 export function stepLifeboats(world: World, dt: number, p: LifeboatParams = LIFEBOAT): void {
   for (const e of world.events) {
-    if (e.type !== 'sunk' || e.byShipId === -2) continue; // -2: an abandoned hull (the player took a ship)
+    if (e.type !== 'sunk' || e.byShipId === ABANDONED) continue; // an abandoned hull (the player took a ship)
     const ship = world.ships.find((s) => s.id === e.shipId);
     if (!ship) continue;
     const men = boatMen(crewOf(ship), p);

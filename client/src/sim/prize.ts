@@ -25,6 +25,7 @@ import type { Captain } from './types';
 import { crewCap, NET, PRIZE, SHIP_CLASSES } from './data';
 import { wholeCrew } from './condition';
 import { startReborn } from './truce';
+import { ABANDONED } from './causes';
 import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { nearestPort, PORTS } from './port';
@@ -83,11 +84,21 @@ export function oldShipPlan(captor: ShipState, prize: ShipState, p: PrizeParams 
   return { send, prizeCrew: send ? prizeCrew : 0, menOver: Math.min(send ? crew - prizeCrew : crew, holds) };
 }
 
+/** AUD-1b: what a captain takes with him to another ship, besides his gold, skills and flag. */
+const CAPTAINS_OWN = ['debt', 'debtSeen', 'bounty', 'repairOwed'] as const;
+
+function setHome(ship: ShipState, home: Pick<ShipState, 'homeNation' | 'homeClass'>): void {
+  delete ship.homeNation;
+  delete ship.homeClass;
+  Object.assign(ship, home);
+}
+
 /**
  * M4-4: the player moves to the prize. The ship keeps its id (everything that points at "the player" stays right); its body
  * becomes the prize's and the old body goes to the prize's id. The captain stays: team, flag, skills and gold are his. His
- * men go over (as many as the new ship holds); the beaten crew are put ashore. M4e-5b: the old ship sails to port as a prize
- * with a prize crew when there are men enough (`oldShipPlan`), else it is scuttled (`abandoned`, sunk by nobody: -2).
+ * men go over (as many as the new ship holds); AUD-1b: so do his debt to the Crown and the price on his head (they stayed on the old hull, and
+ * the beaten captain's came with the new one); the beaten crew are put ashore. M4e-5b: the old ship sails to port as a prize
+ * with a prize crew when there are men enough (`oldShipPlan`), else it is scuttled (`abandoned`, sunk by nobody: ABANDONED).
  */
 export function takeShip(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): boolean {
   if (captor.sunk || prize.sunk) return false;
@@ -98,6 +109,8 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0, veterancy: captor.veterancy };
   const oldBody: ShipState = { ...captor };
   const newBody: ShipState = { ...prize };
+  const homeOf = (s: ShipState): Pick<ShipState, 'homeNation' | 'homeClass'> => ({ ...(s.homeNation !== undefined ? { homeNation: s.homeNation } : {}), ...(s.homeClass !== undefined ? { homeClass: s.homeClass } : {}) });
+  const homes = { captor: homeOf(captor), prize: homeOf(prize) };
   world.events.push({ type: 'prizeChoice', shipId: prize.id, byShipId: captor.id, choice: 'take', prizeCrew: plan.prizeCrew });
   setBody(captor, newBody);
   captor.id = oldBody.id;
@@ -113,12 +126,18 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   if (mine.veterancy !== undefined) captor.veterancy = mine.veterancy; // M4e-5c: the veterans are your men, they go over with you
   else delete captor.veterancy;
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'abandoned'] as const) delete captor[key];
+  for (const key of CAPTAINS_OWN) {
+    if (oldBody[key] === undefined) delete captor[key];
+    else captor[key] = oldBody[key];
+  }
+  setHome(captor, homes.captor);
   const prizeId = prize.id;
   setBody(prize, oldBody);
   prize.id = prizeId;
   prize.sailLevel = 0;
   prize.rudder = 0;
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', 'offences'] as const) delete prize[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', 'offences', ...CAPTAINS_OWN] as const) delete prize[key];
+  setHome(prize, homes.prize); // the berth in the fleet belongs to the number: lost, she comes back under the flag she was launched with, not yours
   world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
   retellFlag(world, captor);
   retellFlag(world, prize); // MP 19: your old ship now flies your flag, for all who watch it
@@ -142,7 +161,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   prize.hull = 0;
   prize.sunk = true;
   world.events.push({ type: 'oldShipScuttled', shipId: prizeId, byShipId: captor.id, shipClass: oldBody.shipClass });
-  world.events.push({ type: 'sunk', shipId: prize.id, byShipId: -2, x: prize.x, y: prize.y });
+  world.events.push({ type: 'sunk', shipId: prize.id, byShipId: ABANDONED, x: prize.x, y: prize.y });
   world.bots = world.bots.filter((b) => b.shipId !== prizeId);
   return true;
 }
@@ -335,6 +354,7 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
       // E2-1 (your yes 16 Dec): the port BUYS the prize out of its treasury (at most `prizePayShare` of it): no gold from the air.
       // The ship goes on sale again (the port keeps the duty); a poor port pays little.
       let gold = full - duty;
+      let dutyTaken = duty;
       if (money && PORTS[soldIn]?.haven) {
         // E2-3 (arena 16 Dec: the pirates went broke buying their own prizes): at a haven the fences buy the prize and sell it on
         // abroad: gold comes in from outside, at the black-market price `fenceShare`; the haven keeps its duty.
@@ -342,13 +362,17 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
         money.treasury += duty;
         money.duties = (money.duties ?? 0) + duty;
       } else if (money) {
-        gold = Math.min(gold, Math.floor(money.treasury * (ECONOMY.prizePayShare ?? 1)));
-        money.treasury += duty - gold;
-        money.duties = (money.duties ?? 0) + duty;
+        // AUD-1b (your yes 23 Dec): the duty is a share of what is really paid. It was taken on the full price: a port with 100 gold bought a
+        // prize of 6000 and had 650 afterwards.
+        const paid = Math.min(full, Math.floor(money.treasury * (ECONOMY.prizePayShare ?? 1)));
+        dutyTaken = Math.round(paid * ECONOMY.saleDutyShare);
+        gold = paid - dutyTaken;
+        money.treasury -= gold;
+        money.duties = (money.duties ?? 0) + dutyTaken;
         money.prizesBought = (money.prizesBought ?? 0) + gold;
       }
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
-      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(duty > 0 ? { duty } : {}) });
+      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(dutyTaken > 0 ? { duty: dutyTaken } : {}) });
       delete ship.prizeOf;
       if (!world.arena) renewSold(world, ship, soldIn, prize.captorId); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {

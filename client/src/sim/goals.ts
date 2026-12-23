@@ -60,8 +60,9 @@ export const GOAL_SURVIVE_MINUTES = [6, 8, 10];
  */
 export function chooseGoal(seed: number, ships: readonly ShipState[], playerId: number, side: PlayerSide = 'renegade', ports: readonly Port[] = PORTS, villages = 0, allowCarry = false, at?: { x: number; y: number }): GoalState | null {
   const me = ships.find((s) => s.id === playerId);
+  // AUD-1b: a ship on the bottom is no goal either (the next goal of a battle could name one).
   // Friends (same team) are no goal: the enemies are the bots of the other team (a renegade has only enemies).
-  const bots = ships.filter((s) => s.id !== playerId && (side === 'renegade' || s.team !== me?.team));
+  const bots = ships.filter((s) => s.id !== playerId && !s.sunk && (side === 'renegade' || s.team !== me?.team));
   if (bots.length === 0) return null;
   const kind = Math.abs(Math.floor(seed)) % 6;
   const rest = Math.floor(Math.abs(Math.floor(seed)) / 6);

@@ -3,6 +3,7 @@
 // No gold for a sinking (gold comes from contracts, later). A capture by boarding is worth a whole point to the boarder.
 // Pure rules: no random draw. The ledger is plain JSON in `world.credit`.
 
+import { ABANDONED } from './causes';
 import { SHIP_CLASSES } from './data';
 import { allied } from './fireLine';
 import type { CreditParams, ShipState, World } from './types';
@@ -55,7 +56,7 @@ export function stepCredit(world: World, p: CreditParams = CREDIT): void {
     } else if (e.type === 'sunk') {
       const ledger = c.damage[e.shipId] ?? {};
       delete c.damage[e.shipId];
-      if (e.byShipId === -2) continue; // an abandoned hull (the player took a ship): no win
+      if (e.byShipId === ABANDONED) continue; // an abandoned hull (the player took a ship): no win
       const killer = e.byShipId >= 0 && e.byShipId !== e.shipId && enemies(world, e.byShipId, e.shipId) ? e.byShipId : undefined;
       const shares = sinkShares(ledger, killer, p);
       if (shares.length === 0) continue;

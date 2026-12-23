@@ -1,4 +1,5 @@
 // M4-5 (D84): lifeboats.
+import { ABANDONED } from './causes';
 import { describe, expect, it } from 'vitest';
 import { CREW_SURPLUS, crewCap, LIFEBOAT, SHIP_CLASSES } from './data';
 import { boatMen, menTaken, stepLifeboats } from './lifeboat';
@@ -59,7 +60,7 @@ describe('M4-5 lifeboats', () => {
     stepLifeboats(w, 1 / 30);
     expect(w.events.some((e) => e.type === 'rescued')).toBe(false);
     const v = worldOf([shipOf(1, 'frigate', 0, 0, { sunk: true })]);
-    v.events.push({ type: 'sunk', shipId: 1, byShipId: -2, x: 0, y: 0 });
+    v.events.push({ type: 'sunk', shipId: 1, byShipId: ABANDONED, x: 0, y: 0 });
     stepLifeboats(v, 1 / 30);
     expect(v.lifeboats ?? []).toEqual([]);
   });

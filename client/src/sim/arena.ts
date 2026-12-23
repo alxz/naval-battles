@@ -5,7 +5,7 @@
 
 import { distanceToLand } from './land';
 import { CREDIT } from './credit';
-import { crewShare, refitShip, rollCargo, sailShare } from './condition';
+import { crewShare, forgetCaptain, refitShip, rollCargo, sailShare } from './condition';
 import { isPirate, nationFor, sameFlag, retellFlag } from './nation';
 import { hideSomePirates, rebirthFlag, settleTraderPirates } from './renegade';
 import arenaJson from '../data/arena.json';
@@ -78,7 +78,7 @@ export function stepEscapes(world: World, dt: number, p: ArenaParams = ARENA): v
   const threats = (arena.threats ??= []);
   const done = (arena.escapedFrom ??= []);
   for (const e of world.events) {
-    if (e.type === 'sunk') arena.escapedFrom = done.filter((d) => d.shipId !== e.shipId); // a new life, a new count
+    if (e.type === 'sunk') arena.escapedFrom = (arena.escapedFrom ?? done).filter((d) => d.shipId !== e.shipId); // a new life, a new count (AUD-1b: from the list as it is now: two may sink in one step)
     if (e.type === 'hit' && e.byShipId !== e.shipId && e.byShipId >= 0 && !(arena.escapedFrom ?? done).some((d) => d.shipId === e.shipId && d.byShipId === e.byShipId)) {
       const old = threats.find((t) => t.shipId === e.shipId);
       if (old) {
@@ -455,9 +455,8 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
       offender: undefined,
       team: ship.prizeOf?.team ?? ship.id, // M4-3: a prize goes back to its own colours
     });
-    delete ship.prizeOf;
-    delete ship.struck;
     refitShip(ship); // full sails and crew, the starting ammunition
+    forgetCaptain(ship);
     if (arena.seed !== undefined) rebirthFlag(ship, arena.seed); // M4b 5b-2 (D82): a new crew sails under the birth flag
     if (trader) {
       // E1-3: a new merchant is Dutch, now and then she flies another nation's flag
