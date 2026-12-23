@@ -6,6 +6,7 @@ export type IconKey =
   | 'swords' | 'shield' | 'flag' | 'exit' | 'auto' | 'coin' | 'cross' | 'rush' | 'balance' | 'eye'
   | 'grape' | 'bomb' | 'helmet' | 'bottle' | 'net' | 'anchor' | 'cutlass' | 'sight' | 'axe' | 'lines' | 'check'
   // M4c-3 (the ship card, key I): what is aboard
+  | 'news' | 'goal' // the two corner icons: MESSAGES and GOALS, one size (your wish 22 Dec)
   | 'paper' | 'man' | 'officer' | 'veteran' | 'rope' | 'hull' | 'sail' | 'ball' | 'chain' | 'barrel';
 
 export const ICONS: Record<IconKey, readonly string[]> = {
@@ -30,6 +31,8 @@ export const ICONS: Record<IconKey, readonly string[]> = {
   axe: ['..###.....', '.####.....', '#####.a...', '#####.a...', '.####.a...', '..###.a...', '......a...', '......a...', '......a...', '......a...'],
   lines: ['##########', '..........', '##########', '..........', '##########'],
   paper: ['############', '#aaaa#aaaaa#', '#aaaa#######', '#aaaa#aaaaa#', '############', '#aaaaaaaaaa#', '############', '#aaaaaaaaaa#'],
+  news: ['##########..', '#aaaaaaaa#..', '#aaaaaaaa###', '##########a#', '#aaaa#aaa#a#', '#aaaa#####a#', '#aaaa#aaa#a#', '##########a#', '#aaaaaaaa#a#', '##########a#', '#aaaaaaaa###', '############'],
+  goal: ['a...........', 'a#########..', 'a###########', 'a###########', 'a###########', 'a###########', 'a..#########', 'a...........', 'a...........', 'a...........', 'a...........', 'aaa.........'],
   man: ['..###..', '..###..', '..###..', '.#####.', '#.###.#', '#.###.#', '..###..', '..#.#..', '..#.#..', '.##.##.'],
   officer: ['..######..', '.########.', 'aaaaaaaaaa', '..wwwwww..', '..wwwwww..', '...wwww...', '.aa####aa.', '#a######a#', '#.######.#', '..##..##..'],
   veteran: ['.....#.....', '.....#.....', '....###....', '###########', '.#########.', '..#######..', '...#####...', '..###.###..', '.###...###.'],
@@ -66,6 +69,8 @@ export const ICON_COLOURS: Record<IconKey, { base: number; accent: number }> = {
   check: { base: 0x4fd16a, accent: 0xffffff },
   paper: { base: 0xe8e0c8, accent: 0x59636f },
   man: { base: 0x8fd3ff, accent: 0xffffff },
+  news: { base: 0xf6efd8, accent: 0x6a7480 },
+  goal: { base: 0xf6efd8, accent: 0xc8862b },
   officer: { base: 0x2b2f3a, accent: 0xffd040 },
   veteran: { base: 0xffd040, accent: 0xffffff },
   rope: { base: 0xd8b070, accent: 0xa8742e },

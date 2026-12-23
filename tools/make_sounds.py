@@ -230,6 +230,24 @@ def title_wave() -> np.ndarray:
     return fade_out(normalise(out, 0.6), 0.25)
 
 
+def wave_run(length: float, low: tuple[float, float], high: tuple[float, float], rise: float, hiss_at: float, hiss_decay: float, foam_level: float) -> np.ndarray:
+    """One wave of its own shape (your wish 22 Dec: different buttons, different waves): the low swell and the foam after it."""
+    t = seconds(length)
+    swell = np.sin(np.pi * np.clip(t / rise, 0, 1)) ** 2
+    foam = np.clip((t - hiss_at) / 0.2, 0, 1) * np.exp(-np.maximum(t - hiss_at - 0.2, 0) / hiss_decay)
+    out = band(noise(length), *low) * swell * 1.3 + band(noise(length), *high) * foam * foam_level
+    return fade_out(normalise(out, 0.6), min(0.25, length / 4))
+
+
+def title_waves() -> list[tuple[str, np.ndarray]]:
+    return [
+        ("wave-back", wave_run(1.1, (60, 280), (500, 1800), 0.8, 0.45, 0.2, 0.35)),  # a wave drawing back: low and dull
+        ("wave-splash", wave_run(0.9, (200, 900), (2200, 7000), 0.25, 0.08, 0.16, 0.8)),  # a short bright splash
+        ("wave-lap", wave_run(0.6, (250, 700), (1200, 3200), 0.4, 0.15, 0.1, 0.3)),  # a small lap against the hull
+        ("wave-surf", wave_run(2.2, (50, 420), (700, 3600), 1.3, 0.7, 0.55, 0.7)),  # a long heavy surf
+    ]
+
+
 def ship_bell() -> np.ndarray:
     """JOB-1: a small bright ship's bell, ding-ding, ding: the overtones of a bell are not whole multiples, the high ones die first."""
     t = seconds(2.2)
@@ -261,6 +279,8 @@ def main() -> None:
     if "--title" in sys.argv:  # JOB-1: only the two sounds of the title screen
         write("title-wave", title_wave())
         write("ship-bell", ship_bell())
+        for name, signal in title_waves():
+            write(name, signal)
         return
     # The boarding sounds come last, so the older ones keep their random numbers (the same files as before).
     for name, make in [("cannon", cannon), ("splash", splash), ("hit_wood", hit_wood), ("hit_canvas", hit_canvas), ("sink", sink), ("musket", musket), ("steel", steel), ("roar", roar)]:

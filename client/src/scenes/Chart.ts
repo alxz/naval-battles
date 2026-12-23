@@ -136,7 +136,7 @@ export class Chart {
       this.pinch.end();
       const press = this.press;
       this.press = null;
-      if (!this.open || !press || press.dragged || press.longFired) return;
+      if (!this.open || this.locked || !press || press.dragged || press.longFired) return;
       // M4-7 (your wish 3 Dec): on a computer a click sets or moves a route point even when the chart was opened with M.
       if (!this.routeMode && !touch && this.routeAllowed && this.fit) this.routeMode = true;
       if (this.routeMode && this.fit) this.routeTap(press.x, press.y); // D73
@@ -149,7 +149,7 @@ export class Chart {
       } else if (!touch || !this.routeAllowed) onClose();
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.open) return;
+      if (!this.open || this.locked) return;
       const a = scene.input.pointer1;
       const b = scene.input.pointer2;
       if (a.isDown && b.isDown) {
@@ -169,7 +169,7 @@ export class Chart {
       this.centre = { x: this.centre.x - (p.x - p.prevPosition.x) / scale, y: this.centre.y - (p.y - p.prevPosition.y) / scale };
     });
     scene.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      if (!this.open || !this.paperRect || dy === 0) return;
+      if (!this.open || this.locked || !this.paperRect || dy === 0) return;
       if (!insideRect(p, this.paperRect)) return;
       this.zoomBy(dy < 0 ? 1 : -1, { x: p.x, y: p.y });
     });
@@ -199,6 +199,9 @@ export class Chart {
     for (let i = 0; i < 4; i++) this.pointLabels.push(scene.add.text(0, 0, `${i + 1}`, textStyle('small', '#3d2c17')).setScrollFactor(0).setDepth(122));
     this.setOpen(false);
   }
+
+  /** A window lies over the chart (the orders, MESSAGES): the wheel, a drag and a pinch leave the chart alone. */
+  locked = false;
 
   /** `top`: the first free pixel row under the sound and chart buttons. */
   layout(width: number, height: number, top: number): void {

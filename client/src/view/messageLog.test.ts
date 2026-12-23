@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlaps } from './hudLayout';
 import { hudLayout, touchButtonRects } from './hudLayout';
-import { goalsButton, goalsIconPc, messagesIcon, paperButton, clockText, LOG_LIMIT, MessageLog } from './messageLog';
+import { goalsButton, goalsIconPc, messagesIcon, paperButton, clockText, LOG_LIMIT, MessageLog, PAGE_SIZE, pageCount, pageOf } from './messageLog';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'YOU LOST 5 MEN, THEY LOST 8'): LogMessage => ({ atSeconds: n, title: 'BOARDING WON!', line, good: true });
@@ -24,6 +24,26 @@ describe('messageLog', () => {
     expect(clockText(-3)).toBe('00:00');
   });
 
+});
+
+describe('the pages of MESSAGES (your wish 22 Dec)', () => {
+  const items = Array.from({ length: 45 }, (_, i) => msg(i + 100));
+  it('keeps 100 at most and counts the pages', () => {
+    expect(LOG_LIMIT).toBe(100);
+    expect(pageCount(0, PAGE_SIZE.computer)).toBe(1);
+    expect(pageCount(100, PAGE_SIZE.computer)).toBe(5);
+    expect(pageCount(45, PAGE_SIZE.phone)).toBe(5);
+  });
+  it('page 0 holds the newest, the last page the rest, each with the number of its newest', () => {
+    const first = pageOf(items, 145, 0, 20);
+    expect(first.items.map((m) => m.atSeconds)).toEqual(items.slice(25).map((m) => m.atSeconds));
+    expect(first.last).toBe(145);
+    const last = pageOf(items, 145, 2, 20);
+    expect(last.items.length).toBe(5);
+    expect(last.items[0]!.atSeconds).toBe(100);
+    expect(last.last).toBe(105);
+    expect(pageOf(items, 145, 9, 20)).toEqual(last);
+  });
 });
 
 describe('the GOALS and MESSAGES icons', () => {

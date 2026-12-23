@@ -9,6 +9,8 @@ const ROWS_MAX = 60;
 const HEAD_H = 45; // the roll, the title and the double rule under it
 const FOOT_H = 18;
 const PAD_X = 20;
+const COMPACT_HEAD_H = 30; // a phone: a smaller title, no column heads, so more lines fit
+const PAGER_H = 24;
 
 export interface PaperTableOptions {
   title: string;
@@ -19,6 +21,10 @@ export interface PaperTableOptions {
   minH?: number;
   /** The lines of the table for a room of so many characters. */
   lines: (chars: number) => PaperLine[];
+  /** A phone: the whole screen and a low head (your test 22 Dec). */
+  full?: boolean;
+  /** Pages of the table: `page` 0 is the first; `go` is called with -1 or +1. */
+  pager?: { page: number; pages: number; go: (step: number) => void };
   /** Column heads (MESSAGES: NO. / TIME / WHAT HAPPENED) and where they start (characters), or none. */
   heads?: { words: readonly string[]; at: readonly number[] };
 }
@@ -37,10 +43,14 @@ export class PaperTable {
   private readonly blocker: Phaser.GameObjects.Zone;
   private readonly sizeZone: Phaser.GameObjects.Zone;
   private readonly closeZone: Phaser.GameObjects.Zone;
+  private readonly pageText: Phaser.GameObjects.Text;
+  private readonly arrows: { text: Phaser.GameObjects.Text; zone: Phaser.GameObjects.Zone }[];
+  private pager: PaperTableOptions['pager'];
   private readonly scene: Phaser.Scene;
   private readonly onClose: () => void;
   private readonly depth: number;
   private shown = false;
+  private compact = false;
   private offset = 0; // lines scrolled down from the top
   private total = 0;
   private fit = 1;
@@ -86,6 +96,17 @@ export class PaperTable {
       e.stopPropagation();
       this.close();
     });
+    this.pageText = text('main', INK.title).setOrigin(0.5);
+    this.arrows = [-1, 1].map((step) => {
+      const t = text('main', '#fff4d0').setOrigin(0.5).setText(step < 0 ? '< NEWER' : 'OLDER >');
+      const z = zone(depth + 3);
+      z.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+        e.stopPropagation();
+        this.offset = 0;
+        this.pager?.go(step);
+      });
+      return { text: t, zone: z };
+    });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.dragY === null || !this.shown || !p.isDown) return;
       const steps = Math.trunc((p.y - this.dragY) / this.rowH);
@@ -128,8 +149,8 @@ export class PaperTable {
     this.shown = false;
     this.offset = 0;
     this.g.clear().setVisible(false);
-    for (const t of [this.title, this.sizeText, this.cross, ...this.heads, ...this.rows.flat()]) t.setVisible(false);
-    for (const z of [this.blocker, this.sizeZone, this.closeZone]) z.disableInteractive();
+    for (const t of [this.title, this.sizeText, this.cross, this.pageText, ...this.arrows.map((a) => a.text), ...this.heads, ...this.rows.flat()]) t.setVisible(false);
+    for (const z of [this.blocker, this.sizeZone, this.closeZone, ...this.arrows.map((a) => a.zone)]) z.disableInteractive();
   }
 
   private cell(row: number, col: number): Phaser.GameObjects.Text {
@@ -151,16 +172,20 @@ export class PaperTable {
     }
     const cw = charWidth(px);
     this.rowH = px === 16 ? 19 : 11;
-    const w = Math.floor(width * o.maxW);
+    const w = o.full ? width - 4 : Math.floor(width * o.maxW);
+    const head = o.full ? COMPACT_HEAD_H : HEAD_H;
+    this.pager = o.pager && o.pager.pages > 1 ? o.pager : undefined;
+    const foot = this.pager ? PAGER_H : o.full ? 10 : FOOT_H;
     const chars = Math.floor((w - 2 * PAD_X - 10) / cw);
     const lines = o.lines(chars);
-    const headH = o.heads ? this.rowH + 4 : 0;
-    const room = Math.floor(height * o.maxH) - HEAD_H - FOOT_H - headH;
+    const heads = o.full ? undefined : o.heads;
+    const headH = heads ? this.rowH + 4 : 0;
+    const room = (o.full ? height - 4 : Math.floor(height * o.maxH)) - head - foot - headH;
     const most = Math.min(ROWS_MAX, Math.max(3, Math.floor(room / this.rowH)));
     this.total = lines.length;
     this.fit = Math.min(most, Math.max(lines.length, Math.ceil(most * (o.minH ?? 0))));
     this.scroll(0);
-    const h = HEAD_H + headH + this.fit * this.rowH + FOOT_H;
+    const h = o.full ? height - 4 : head + headH + this.fit * this.rowH + foot;
     const x = Math.round((width - w) / 2);
     const y = Math.max(2, Math.round((height - h) / 2));
     this.rect = { x, y, w, h };
@@ -168,37 +193,44 @@ export class PaperTable {
     const g = this.g.clear().setVisible(true);
     g.fillStyle(0x000000, 0.4).fillRect(0, 0, width, height);
     drawScroll(g, x, y, w, h, -1, 7);
-    // the title: big letters between two flourishes, a double rule under it
-    paint(this.title, o.title, INK.title).setPosition(Math.round(x + w / 2), y + 17).setVisible(true);
-    const half = Math.round(this.title.width / 2) + 8;
+    // the title: big letters between two flourishes, a double rule under it (a phone: smaller letters, one rule)
     const mid = x + Math.round(w / 2);
-    g.fillStyle(0xa8321f, 1);
-    for (const side of [-1, 1]) {
-      const d = mid + side * (half + 2);
-      g.fillTriangle(d - 4, y + 24, d, y + 20, d + 4, y + 24).fillTriangle(d - 4, y + 24, d, y + 28, d + 4, y + 24);
+    if (this.compact !== !!o.full) {
+      this.compact = !!o.full;
+      this.title.setFontSize(o.full ? 8 : 16);
     }
-    g.fillStyle(0x7a5a2a, 0.9).fillRect(x + PAD_X - 4, y + 37, w - 2 * PAD_X + 8, 1).fillRect(x + PAD_X - 4, y + 39, w - 2 * PAD_X + 8, 1);
+    paint(this.title, o.title, INK.title).setPosition(mid, y + (o.full ? 10 : 17)).setVisible(true);
+    if (!o.full) {
+      const half = Math.round(this.title.width / 2) + 8;
+      g.fillStyle(0xa8321f, 1);
+      for (const side of [-1, 1]) {
+        const d = mid + side * (half + 2);
+        g.fillTriangle(d - 4, y + 24, d, y + 20, d + 4, y + 24).fillTriangle(d - 4, y + 24, d, y + 28, d + 4, y + 24);
+      }
+    }
+    g.fillStyle(0x7a5a2a, 0.9).fillRect(x + PAD_X - 4, y + head - 8, w - 2 * PAD_X + 8, 1);
+    if (!o.full) g.fillRect(x + PAD_X - 4, y + head - 6, w - 2 * PAD_X + 8, 1);
     // [a]:A at the left, the X at the right
-    paint(this.sizeText, px === 16 ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + 16, y + 20).setVisible(true);
-    this.sizeZone.setPosition(x + 8, y + 8).setSize(52, 24).setInteractive({ useHandCursor: true });
+    const topY = o.full ? y + 10 : y + 20;
+    paint(this.sizeText, px === 16 ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + 16, topY).setVisible(true);
+    this.sizeZone.setPosition(x + 8, topY - 12).setSize(60, 30).setInteractive({ useHandCursor: true });
     const cx = x + w - 23;
-    g.fillStyle(0x8a2a1a, 1).fillRect(cx - 8, y + 15, 16, 16).lineStyle(1, 0x4a140c, 1).strokeRect(cx - 7.5, y + 15.5, 15, 15);
-    this.cross.setPosition(cx + 1, y + 24).setVisible(true);
-    this.closeZone.setPosition(cx - 14, y + 9).setSize(28, 28).setInteractive({ useHandCursor: true });
+    g.fillStyle(0x8a2a1a, 1).fillRect(cx - 8, topY - 5, 16, 16).lineStyle(1, 0x4a140c, 1).strokeRect(cx - 7.5, topY - 4.5, 15, 15);
+    this.cross.setPosition(cx + 1, topY + 4).setVisible(true);
+    this.closeZone.setPosition(cx - 18, topY - 12).setSize(36, 30).setInteractive({ useHandCursor: true });
 
     const left = x + PAD_X;
     const inner = w - 2 * PAD_X;
     const atX = (c: number | undefined): number => left + Math.round((c ?? 0) * cw);
-    let ty = y + HEAD_H;
-    if (o.heads) {
+    let ty = y + head;
+    if (heads) {
       g.fillStyle(0x6a3a1a, 0.9).fillRect(left - 4, ty - 1 + (px === 16 ? 2 : 0), inner + 8, this.rowH + 1);
-      const heads = o.heads;
       heads.words.forEach((word, i) => {
         const t = (this.heads[i] ??= this.scene.add.text(0, 0, '', { ...textStyle('small', '#f3e4bc'), fontSize: `${px}px` }).setScrollFactor(0).setDepth(this.depth + 2));
         paint(t, word, '#f3e4bc').setPosition(atX(heads.at[i]), ty).setVisible(true);
       });
       ty += headH;
-    }
+    } else for (const t of this.heads) t.setVisible(false);
     const strip = px === 16 ? 2 : 0; // the letters of the large font stand lower in their row
     for (let i = 0; i < Math.max(this.rows.length, this.fit); i++) {
       const line = i < this.fit ? lines[this.offset + i] : undefined;
@@ -214,6 +246,17 @@ export class PaperTable {
       line.cells.forEach((c, k) => paint(this.cell(i, k), c.text, INKS[c.ink]).setPosition(atX(line.at[k]), ly).setVisible(c.text !== ''));
       for (let k = line.cells.length; k < row.length; k++) row[k]!.setVisible(false);
     }
+    // the pages: NEWER / PAGE n/m / OLDER at the foot
+    const fy = y + h - (this.pager ? PAGER_H / 2 + 5 : 0);
+    paint(this.pageText, this.pager ? `${this.pager.page + 1} / ${this.pager.pages}` : '', INK.title).setPosition(mid, fy).setVisible(!!this.pager);
+    this.arrows.forEach((a, i) => {
+      const on = !!this.pager && (i === 0 ? this.pager.page > 0 : this.pager.page < this.pager.pages - 1);
+      const ax = mid + (i === 0 ? -100 : 100);
+      a.text.setPosition(ax, fy).setVisible(on);
+      if (!on) return void a.zone.disableInteractive();
+      g.fillStyle(0x6a3a1a, 1).fillRect(ax - 38, fy - 9, 76, 18);
+      a.zone.setPosition(ax - 44, fy - 13).setSize(88, 26).setInteractive({ useHandCursor: true });
+    });
     if (this.total > this.fit) {
       const bh = this.fit * this.rowH;
       const th = Math.max(10, Math.round((this.fit / this.total) * bh));

@@ -63,15 +63,25 @@ export function callForHelp(world: World, me: ShipState, p: FriendParams = FRIEN
   const foe = fightOf(world, me, p);
   if (!foe) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'noFoe' };
   let called = 0;
-  for (const f of world.ships) {
-    if (!canCome(world, f, me, { ...p, callRangeM: p.helpRangeM })) continue;
-    if (world.sight && !contactOf(world, me.id, f.id)?.visible) continue; // only friends you see
+  for (const f of helpersOf(world, me, p)) {
     const bot = world.bots.find((b) => b.shipId === f.id);
     if (bot && tellFriend(world, bot, f.id, foe)) called++;
   }
   if (called === 0) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'noFriend' };
   (world.helpCalls ??= {})[me.id] = world.tick;
   return { type: 'helpCalled', shipId: me.id, called };
+}
+
+/** The friends a call for help would reach now: able to come, close enough, seen by you. */
+export function helpersOf(world: World, me: ShipState, p: FriendParams = FRIENDS): ShipState[] {
+  return world.ships.filter((f) => canCome(world, f, me, { ...p, callRangeM: p.helpRangeM }) && (!world.sight || !!contactOf(world, me.id, f.id)?.visible) && world.bots.some((b) => b.shipId === f.id) && !!sightOf(world, f.id));
+}
+
+/** Would a call send anyone now (the wait is over, a fight in view, a friend to reach)? The helmsman asks before he calls. */
+export function helpWouldCome(world: World, me: ShipState, p: FriendParams = FRIENDS): boolean {
+  const last = world.helpCalls?.[me.id];
+  if (last !== undefined && world.tick < last + Math.round(p.helpCooldownSeconds / STEP_SECONDS)) return false;
+  return fightOf(world, me, p) !== null && helpersOf(world, me, p).length > 0;
 }
 
 /** Announce your fight to the friends who can come. Returns how many were called (0 off the beat). */

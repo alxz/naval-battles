@@ -12,7 +12,21 @@ export interface LogMessage {
 }
 
 /** The log keeps this many messages (the oldest fall out). */
-export const LOG_LIMIT = 200;
+export const LOG_LIMIT = 100;
+
+/** Messages on one page of the window: a phone's letters are big for its screen, so it gets fewer (your test 22 Dec). */
+export const PAGE_SIZE = { computer: 20, phone: 10 } as const;
+
+export function pageCount(kept: number, size: number): number {
+  return Math.max(1, Math.ceil(kept / size));
+}
+
+/** The messages of a page (page 0 = the newest), oldest first as in the log, and the number of the last one of them counted over `total`. */
+export function pageOf(items: readonly LogMessage[], total: number, page: number, size: number): { items: LogMessage[]; last: number } {
+  const p = Math.max(0, Math.min(pageCount(items.length, size) - 1, page));
+  const end = items.length - p * size;
+  return { items: items.slice(Math.max(0, end - size), end), last: total - p * size };
+}
 
 export class MessageLog {
   readonly items: LogMessage[] = [];
@@ -43,15 +57,15 @@ export function clockText(seconds: number): string {
   return `${mm < 10 ? '0' : ''}${mm}:${ss < 10 ? '0' : ''}${ss}`;
 }
 
-/** Height of a closed MESSAGES block on a computer. */
-const ICON_H_PC = 14;
+/** A computer: the icons of GOALS and MESSAGES are 12 x 12 pictures drawn twice as big. */
+const ICON_H_PC = 24;
 /** A computer: the top edge of the icon column (under the icons at 8..24 and the hint line). */
 export const PC_TOP = 34;
 /** A computer: the closed MESSAGES block is a newspaper icon and the number of unread messages. */
 export const PAPER_W_PC = 50;
 
 /** M4g-5 (your note 9 Dec): a computer: GOALS is the flag icon on top of the column, MESSAGES under it (under the opened goals block too). */
-export const GOALS_ICON_PC = { w: 24, h: 18 };
+export const GOALS_ICON_PC = { w: 24, h: 24 };
 export function goalsIconPc(): Rect {
   return { x: HUD_MARGIN, y: PC_TOP, ...GOALS_ICON_PC };
 }

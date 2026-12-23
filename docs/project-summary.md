@@ -204,3 +204,7 @@ D120: quest board rotates per game day, done-job cooldown 3 days with pay 85-125
 
 ## HC-5 (22 Dec 2026)
 Frame error fixed (floes drawn with fillEllipse smoothness 0 broke the frame in snow); CTRL / Command + click is a route point, + SHIFT adds; CHASE of a far enemy by client `setCourse` commands; ESC / X melt cards and messages (`InfoCard.dismiss`, `closeToast`); message slots top / bottom by `targetsIn`, fade over a target. Parked: gun panel redesign (proposal), cards of legends in slots, one-gun gesture.
+
+## UI-8 (22 Dec 2026)
+
+D127. `scenes/OrdersWindow.ts` (modal, `ORDERS_LAN_SECONDS`, `ordersLayout(..., large)`), `Chart.locked`, `SeaScene.stepDim` / `toggleMessages`; `view/messageLog.ts` (`PAGE_SIZE`, `pageOf`, `LOG_LIMIT` 100), `PaperTable` options `full` and `pager`; `scenes/CornerIcon.ts`; `ShipConsole` on parchment; `sim/friends.ts` `helpersOf` / `helpWouldCome`, `orders.json` `callAgainSeconds`; `make_sounds.py` `title_waves`. Keys: TAB = MESSAGES, B = aimed / broadside.

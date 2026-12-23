@@ -79,6 +79,8 @@ export interface HudData {
   autoZoomOn: boolean; // the automatic combat zoom (its button shows on / off)
   spyglassOn: boolean; // looking through the spyglass (its icon is lit)
   minimapOn: boolean; // on touch screens the minimap sits where the chart button is
+  covered: boolean; // a window or the chart lies over the panels: no hint under the mouse
+  ordersOpen: boolean; // the orders window takes every press: no chart button over it
   repairSeaShare: number; // repair at sea mends up to this share of the hull (a tick on the bar)
   repairPortShare: number; // a port mends up to this share (a second tick); 0 = the sea has no port
   safeWater: boolean; // my ship is in the safe water of a port
@@ -522,7 +524,7 @@ export class Hud {
     this.autoZoomIcon.setTexture(d.autoZoomOn ? 'icon-autozoom-on' : 'icon-autozoom-off');
     this.spyglassIcon.setAlpha(d.spyglassOn ? 1 : 0.85).setTint(d.spyglassOn ? 0xffe066 : 0xffffff);
     const mapOnButton = this.touch && d.minimapOn; // the minimap takes the chart button's place
-    this.chartIcon.setVisible(!mapOnButton);
+    this.chartIcon.setVisible(!mapOnButton && !d.ordersOpen);
     if (this.touch) {
       for (const [b, top] of (mapOnButton ? [[l.sound, true], [l.autoZoom, true]] : [[l.sound, true], [l.autoZoom, true], [l.chart, false]]) as [Rect, boolean][]) {
         // (the chart button is in the minimap's place, bottom right; the sound and auto zoom plates slide with the top panel)
@@ -754,7 +756,7 @@ export class Hud {
       } else k.text.setInteractive();
     }
     const p = this.scene.input.activePointer;
-    const part = gunPanelPartAt(gn, p.x, p.y);
+    const part = d.covered ? null : gunPanelPartAt(gn, p.x, p.y);
     const cls = SHIP_CLASSES[d.ship.shipClass];
     this.gunHint.setVisible(part !== null && !!cls);
     if (!part || !cls) return;
@@ -797,7 +799,7 @@ export function debugLines(info: {
     `version ${VERSION}`,
     'A / D rudder     W / S sails',
     'CLICK the sea: aimed fire, 2x = volley',
-    'TAB aimed / whole side (Q E SPACE BS)',
+    'B aimed / whole side, TAB messages',
     '1 2 3 ammo   + / - guns up / down',
     'G board (close, slow)  window: 1-4',
     'Shift + / - or wheel: zoom',

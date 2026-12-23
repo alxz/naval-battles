@@ -52,6 +52,19 @@ export function orderRows(o: Orders): OrderRow[] {
 
 export const ORDER_NOTES = ['HE OBEYS ON A ROUTE FROM THE CHART.', 'YOUR HAND ON THE HELM ENDS IT.'] as const;
 
+/** A LAN battle does not wait: the window closes by itself this long after the last press in it. */
+export const ORDERS_LAN_SECONDS = 30;
+
+/** Big letters need short words. */
+export const SHORT_WORDS: Readonly<Record<string, string>> = {
+  'FOREIGN WARSHIP': 'WARSHIP',
+  'PIRATE, RENEGADE': 'PIRATE',
+  'VILLAGE THAT FIRES': 'VILLAGE',
+  'CALL THE FRIENDS': 'FRIENDS',
+  'KEEP THE ROUTE': 'KEEP ROUTE',
+  'STOP, BELL': 'BELL',
+};
+
 const KEY = 'naval.orders';
 
 export function loadOrders(): Orders {
@@ -88,28 +101,37 @@ export interface OrdersLayout {
   presetW: number;
   /** The width of one button of a row (every row has room for three). */
   buttonW: number;
+  /** Big letters (16 px) and short words. */
+  large: boolean;
+  /** Where the two notes stand; null = no room for them. */
+  notesY: number | null;
 }
 
 const PAD = 14;
 
-/** Where everything stands: one size for a computer, taller rows for fingers. */
-export function ordersLayout(width: number, height: number, touch: boolean): OrdersLayout {
-  const rowH = touch ? (height < 246 ? 24 : 25) : 20;
-  const w = Math.min(width - 8, 372);
-  const labelW = 128;
-  const rowsY = touch ? 62 : 60;
-  const h = rowsY + 6 * rowH + (touch ? 28 : 32);
+/** Where everything stands: a computer: a sheet in the middle; fingers: the whole screen (your test 22 Dec). `large`: the big letters. */
+export function ordersLayout(width: number, height: number, touch: boolean, large = false): OrdersLayout {
+  const w = touch ? width - 6 : Math.min(width - 8, large ? 520 : 372);
+  const titleH = touch ? 30 : 34;
+  const gap = 8;
+  const rowH = touch ? Math.max(24, Math.min(40, Math.floor((height - 4 - titleH - gap - 6) / 7))) : large ? 28 : 20;
+  const presetY = titleH;
+  const rowsY = presetY + rowH + gap;
+  const h = touch ? height - 4 : rowsY + 6 * rowH + 32;
+  const labelW = large ? 100 : 128;
   return {
     x: Math.round((width - w) / 2),
     y: Math.max(1, Math.round((height - h) / 2)),
     w,
     h,
-    presetY: touch ? 31 : 32,
+    presetY,
     rowsY,
     rowH,
     buttonH: rowH - 4,
     labelW,
     presetW: Math.floor((w - 2 * PAD - 8) / 3),
     buttonW: Math.floor((w - 2 * PAD - labelW - 8) / 3),
+    large,
+    notesY: h - (rowsY + 6 * rowH) >= 28 ? rowsY + 6 * rowH + 4 : null,
   };
 }

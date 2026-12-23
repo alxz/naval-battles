@@ -1,7 +1,7 @@
 // SO-1: the words and the room of the standing orders window.
 import { describe, expect, it } from 'vitest';
 import { ORDER_PRESETS } from '../sim/orders';
-import { loadOrders, orderRows, ordersLayout, presetButtons, sameOrders } from './ordersTable';
+import { loadOrders, SHORT_WORDS, orderRows, ordersLayout, presetButtons, sameOrders } from './ordersTable';
 import { charWidth } from './messageSize';
 
 describe('the standing orders window', () => {
@@ -23,6 +23,21 @@ describe('the standing orders window', () => {
       expect(l.y + l.h).toBeLessThanOrEqual(h);
       expect('STOP, BELL'.length * charWidth(8)).toBeLessThanOrEqual(l.buttonW - 2);
       expect('KEEP THE ROUTE'.length * charWidth(8)).toBeLessThanOrEqual(l.presetW - 4);
+    }
+  });
+  it('big letters: the short words fit, on a phone too; a phone gives the sheet the whole screen', () => {
+    for (const [w, h, touch] of [[520, 240, true], [633, 292, true], [590, 410, true], [640, 360, false]] as const) {
+      const l = ordersLayout(w, h, touch, true);
+      expect(l.x).toBeGreaterThanOrEqual(0);
+      expect(l.y + l.h).toBeLessThanOrEqual(h);
+      expect(l.rowsY + 6 * l.rowH).toBeLessThanOrEqual(l.h);
+      const word = (t: string): number => (SHORT_WORDS[t] ?? t).length * charWidth(16);
+      for (const row of orderRows(ORDER_PRESETS.careful)) {
+        expect(word(row.label)).toBeLessThanOrEqual(l.labelW);
+        for (const b of row.buttons) expect(word(b.label)).toBeLessThanOrEqual(l.buttonW - 4);
+      }
+      for (const b of presetButtons(ORDER_PRESETS.careful)) expect(word(b.label)).toBeLessThanOrEqual(l.presetW - 4);
+      if (touch) expect(l.h).toBe(h - 4);
     }
   });
   it('without a browser store: the careful set', () => {

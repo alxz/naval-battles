@@ -9,10 +9,10 @@
 // Pure rules: no Phaser, no randomness.
 import { fleeHeading, landAhead } from './bot';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
-import { DAMAGE, FRIENDS, ORDERS, polarOf, SHIP_CLASSES } from './data';
+import { DAMAGE, ORDERS, polarOf, SHIP_CLASSES } from './data';
 import { PORTS } from './port';
 import { atWar } from './relations';
-import { canCome } from './friends';
+import { helpWouldCome } from './friends';
 import { contactOf } from './perception';
 import { villageGunCount, sideKey } from './villages';
 import { villageHostile } from './villageGuns';
@@ -140,11 +140,6 @@ function nearlyHome(route: AutoRoute, me: ShipState, p: OrderParams): boolean {
   return PORTS.some((q) => Math.hypot(q.x - end.x, q.y - end.y) <= DAMAGE.port.safeRange);
 }
 
-/** A friend who would come if called now (so the bell is not rung for nothing). */
-function friendAtHand(world: World, me: ShipState): boolean {
-  return world.ships.some((f) => canCome(world, f, me, { ...FRIENDS, callRangeM: FRIENDS.helpRangeM }) && (!world.sight || !!contactOf(world, me.id, f.id)?.visible));
-}
-
 /** End the meeting: the sails go back to what your hand had set, the way is planned afresh from here. */
 function endMeeting(route: AutoRoute): void {
   const m = route.meet;
@@ -196,12 +191,13 @@ export function orderStep(world: World, route: AutoRoute, me: ShipState, islands
   ships.sort((a, b) => a.distance - b.distance);
   const legends = legendsInSight(world, me, p.legendClearM);
 
-  // The friends are told once of each enemy that comes close (the tick beside the table).
+  // The friends (the tick beside the table): called when an armed enemy comes close, and only when somebody would come. Many enemies are one
+  // fight: no new call for callAgainSeconds, unless the sea round you was clear in between (your test 22 Dec: a call for every new nearest enemy).
   const armed = ships.find((s) => s.kind !== 'merchant' && s.distance <= p.meetM);
   let callFriends = false;
-  if (!armed) delete route.toldOf;
-  else if (o.friends && route.toldOf !== armed.id && friendAtHand(world, me)) {
-    route.toldOf = armed.id;
+  if (!ships.some((s) => s.kind !== 'merchant')) delete route.calledTick;
+  if (armed && o.friends && (route.calledTick === undefined || world.tick - route.calledTick >= Math.round(p.callAgainSeconds * 30)) && helpWouldCome(world, me)) {
+    route.calledTick = world.tick;
     callFriends = true;
   }
 

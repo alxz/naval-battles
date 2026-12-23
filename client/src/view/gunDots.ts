@@ -48,7 +48,7 @@ export function batteryDots(part: Rect, guns: number): { x: number; y: number }[
 /** The words of the hint over a part of the strip. `loaded` / `guns`: of that battery; `auto`: the guns lay themselves (aimed fire). */
 export function gunPanelHint(part: GunPanelPart, loaded: number, guns: number, auto: boolean, bow: number, stern: number): string[] {
   if (part !== 'middle') return [`${part === 'port' ? 'Q' : 'E'}: fire the ${part} guns (${loaded} of ${guns} loaded)`];
-  const lines = [auto ? 'Angle: automatic (TAB: by hand)' : '+ / -: raise or lower the guns'];
+  const lines = [auto ? 'Angle: automatic (B: by hand)' : '+ / -: raise or lower the guns'];
   if (bow > 0) lines.push('SPACE: bow gun');
   if (stern > 0) lines.push('SHIFT + SPACE: stern gun');
   return lines;

@@ -9,6 +9,7 @@
   "legendClearM": 1000,
   "evadeMaxSeconds": 180,
   "ignoreSeconds": 150,
+  "callAgainSeconds": 90,
   "portHomeM": 600,
   "villageRoundM": 240,
   "whirlpoolRoundM": 320,

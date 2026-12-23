@@ -1,10 +1,9 @@
 import type Phaser from 'phaser';
-import { PC_TOP, messagesIcon } from '../view/messageLog';
+import { PAGE_SIZE, PC_TOP, messagesIcon, pageCount, pageOf } from '../view/messageLog';
 import type { MessageLog } from '../view/messageLog';
 import { MESSAGE_COLUMNS, columnStarts, messageTable } from '../view/paperTable';
 import type { PaperLine } from '../view/paperTable';
-import { iconSize } from '../view/boardingIcons';
-import { makeIconTextures } from './iconTextures';
+import { CornerIcon } from './CornerIcon';
 import { PaperTable } from './PaperTable';
 import { paint, textStyle } from './text';
 
@@ -14,33 +13,32 @@ import { paint, textStyle } from './text';
  * view/messageLog.ts, the lines of the table from view/paperTable.ts.
  */
 export class Messages {
-  private readonly g: Phaser.GameObjects.Graphics;
-  private readonly paper: Phaser.GameObjects.Image;
+  private readonly icon: CornerIcon;
   private readonly unread: Phaser.GameObjects.Text;
   private readonly zone: Phaser.GameObjects.Zone;
   private readonly table: PaperTable;
   private open = false;
+  private page = 0; // 0 = the newest
   private shown = false;
   private key = '';
   private readTotal = 0; // the messages seen when the page was last open
   private plate = { x: 0, y: 0, w: 0, h: 0 };
+  private readonly onWindow: (open: boolean) => void;
   private lines: PaperLine[] = [];
   private linesKey = '';
 
   constructor(scene: Phaser.Scene, onWindow: (open: boolean) => void) {
-    makeIconTextures(scene);
+    this.onWindow = onWindow;
     this.table = new PaperTable(scene, 150, () => {
       this.open = false;
       onWindow(false);
     });
-    this.g = scene.add.graphics().setScrollFactor(0).setDepth(100);
-    this.paper = scene.add.image(0, 0, 'bi-paper').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
-    this.unread = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false);
+    this.icon = new CornerIcon(scene, 'news');
+    this.unread = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setScrollFactor(0).setDepth(104).setVisible(false).setShadow(1, 1, '#000000', 0, false, true);
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
     this.zone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
-      this.open = true;
-      onWindow(true);
+      this.openWindow();
     });
     this.hide();
   }
@@ -48,6 +46,13 @@ export class Messages {
   /** The page is open (Solo waits). */
   windowOpen(): boolean {
     return this.open;
+  }
+
+  /** The icon or TAB: the newest page. */
+  openWindow(): void {
+    this.open = true;
+    this.page = 0;
+    this.onWindow(true);
   }
 
   closeWindow(): void {
@@ -70,39 +75,15 @@ export class Messages {
   hide(): void {
     this.shown = false;
     this.key = '';
-    this.g.clear();
-    this.paper.setVisible(false);
+    this.icon.hide();
     this.unread.setVisible(false);
     this.zone.disableInteractive();
   }
 
   /** `suppressed`: a message, window or banner of the boarding needs the place (a phone): the icon steps aside. */
   update(log: MessageLog, width: number, height: number, touch: boolean, suppressed = false, pcTop = PC_TOP): void {
-    if (log.items.length === 0) {
-      if (this.open) this.closeWindow();
-      if (this.shown) this.hide();
-      return;
-    }
-    if (this.open) {
-      this.readTotal = log.total;
-      const heads = columnStarts(MESSAGE_COLUMNS);
-      this.table.show(width, height, {
-        title: 'MESSAGES',
-        maxW: width < 600 ? 0.94 : 0.76,
-        maxH: 0.92,
-        minH: 1,
-        heads: { words: ['NO.', 'TIME', 'WHAT HAPPENED'], at: heads },
-        lines: (chars) => {
-          const key = `${log.version}|${chars}`;
-          if (key !== this.linesKey) {
-            this.linesKey = key;
-            this.lines = messageTable(log.items, log.total, chars);
-          }
-          return this.lines;
-        },
-      });
-    }
-    if (suppressed) {
+    if (this.open) this.showPage(log, width, height, touch);
+    if (log.items.length === 0 || suppressed) {
       if (this.shown) this.hide();
       return;
     }
@@ -114,15 +95,37 @@ export class Messages {
     this.shown = true;
     const r = messagesIcon(width, height, touch, pcTop);
     this.plate = r;
-    this.g.clear().fillStyle(0x000000, 0.55).fillRect(r.x, r.y, r.w, r.h).lineStyle(1, 0x6fa8c8, 0.8).strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-    const size = iconSize('paper');
-    const k = touch && r.h >= size.h * 2 + 2 ? 2 : 1;
-    const ix = touch ? r.x + Math.round((r.w - size.w * k) / 2) : r.x + 4;
-    this.paper.setPosition(ix, r.y + Math.round((r.h - size.h * k) / 2)).setScale(k).setTint(unread > 0 ? 0xffffff : 0x9fb4c4).setVisible(true);
+    const drawn = this.icon.place(r, touch ? 'centre' : 'left', unread > 0 ? 0xffe066 : 0xffffff);
     paint(this.unread, unread > 0 ? `${unread}` : '', '#ffe066');
-    if (touch) this.unread.setPosition(r.x + r.w - this.unread.width - 1, r.y + r.h - 9);
-    else this.unread.setPosition(ix + size.w + 4, r.y + 3);
+    if (touch) this.unread.setPosition(drawn.x + drawn.w - 4, drawn.y + drawn.h - 7);
+    else this.unread.setPosition(drawn.x + drawn.w + 4, r.y + 8);
     this.unread.setVisible(unread > 0);
     this.zone.setPosition(r.x, r.y).setSize(r.w, r.h).setInteractive({ useHandCursor: true });
+  }
+
+  private showPage(log: MessageLog, width: number, height: number, touch: boolean): void {
+    this.readTotal = log.total;
+    const size = touch ? PAGE_SIZE.phone : PAGE_SIZE.computer;
+    const pages = pageCount(log.items.length, size);
+    this.page = Math.min(this.page, pages - 1);
+    const shown = pageOf(log.items, log.total, this.page, size);
+    const phone = touch && height < 320;
+    this.table.show(width, height, {
+      title: 'MESSAGES',
+      maxW: width < 600 ? 0.94 : 0.76,
+      maxH: 0.92,
+      minH: 1,
+      full: phone,
+      pager: { page: this.page, pages, go: (step) => void (this.page = Math.max(0, Math.min(pages - 1, this.page + step))) },
+      heads: { words: ['NO.', 'TIME', 'WHAT HAPPENED'], at: columnStarts(MESSAGE_COLUMNS) },
+      lines: (chars) => {
+        const key = `${log.version}|${chars}|${this.page}|${size}`;
+        if (key !== this.linesKey) {
+          this.linesKey = key;
+          this.lines = shown.items.length > 0 ? messageTable(shown.items, shown.last, chars) : [{ kind: 'band', at: [0], cells: [{ text: 'NO MESSAGES YET', ink: 'plain' }] }];
+        }
+        return this.lines;
+      },
+    });
   }
 }

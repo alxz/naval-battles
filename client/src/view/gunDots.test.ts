@@ -34,6 +34,6 @@ describe('HC-6b: the thin gun strip', () => {
     expect(gunPanelPartAt(panel, 200, 335)).toBeNull();
     expect(gunPanelHint('port', 3, 4, true, 1, 0)).toEqual(['Q: fire the port guns (3 of 4 loaded)']);
     expect(gunPanelHint('middle', 0, 0, false, 1, 0)).toEqual(['+ / -: raise or lower the guns', 'SPACE: bow gun']);
-    expect(gunPanelHint('middle', 0, 0, true, 0, 2)).toEqual(['Angle: automatic (TAB: by hand)', 'SHIFT + SPACE: stern gun']);
+    expect(gunPanelHint('middle', 0, 0, true, 0, 2)).toEqual(['Angle: automatic (B: by hand)', 'SHIFT + SPACE: stern gun']);
   });
 });

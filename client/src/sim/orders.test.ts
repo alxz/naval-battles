@@ -169,12 +169,26 @@ describe('the helmsman obeys', () => {
     thinkAutopilot(w, AUTOPILOT, BOTS, []);
     expect(helm(w)).toHaveLength(0);
   });
-  it('friends: one call for each enemy, and only when a friend is there to come', () => {
+  it('friends: many enemies are one fight; a call only when somebody would come, the next one much later', () => {
     const { w, route } = meeting(600, 0, spain);
-    expect(orderStep(w, route, w.ships[0]!, [], 0.1).callFriends).toBe(false);
+    const me = w.ships[0]!;
+    const ask = (): boolean => orderStep(w, route, me, [], 0.1).callFriends;
+    expect(ask()).toBe(false); // nobody to come
     w.ships.push({ ...w.ships[1]!, id: 3, team: 0, x: -300 });
-    expect(orderStep(w, route, w.ships[0]!, [], 0.1).callFriends).toBe(true);
-    expect(orderStep(w, route, w.ships[0]!, [], 0.1).callFriends).toBe(false);
+    w.bots = [{ ...(w.bots[0] ?? ({} as World['bots'][number])), shipId: 3 }];
+    w.sight ??= [];
+    if (!w.sight.some((v) => v.shipId === 1)) w.sight.push({ shipId: 1, contacts: [] } as unknown as NonNullable<World['sight']>[number]);
+    w.sight.push({ shipId: 3, contacts: [] } as unknown as NonNullable<World['sight']>[number]);
+    w.sight.find((v) => v.shipId === 1)!.contacts.push({ id: 3, level: 3, levelNow: 3, visible: true, x: -300, y: 0, seenTick: 0, firstTick: 0 }, { id: 2, level: 3, levelNow: 3, visible: true, shipClass: 'brigantine', nation: 'spain', x: 600, y: 0, seenTick: 0, firstTick: 0 });
+    expect(ask()).toBe(true);
+    w.ships.push({ ...w.ships[1]!, id: 4, x: 400 }); // a second enemy, nearer
+    w.sight.find((v) => v.shipId === 1)!.contacts.push({ id: 4, level: 3, levelNow: 3, visible: true, shipClass: 'brigantine', nation: 'spain', x: 400, y: 0, seenTick: 0, firstTick: 0 });
+    for (let i = 0; i < 40; i++) {
+      w.tick += 30;
+      expect(ask()).toBe(false);
+    }
+    w.tick += (ORDERS.callAgainSeconds - 40) * 30;
+    expect(ask()).toBe(true);
   });
 });
 

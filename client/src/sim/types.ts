@@ -1242,6 +1242,7 @@ export interface OrderParams {
   legendClearM: number;
   evadeMaxSeconds: number; // he turns aside for one ship at most this long, then makes for the next point under full sail ...
   ignoreSeconds: number; // ... and lets her be for this long
+  callAgainSeconds: number; // the helmsman calls the friends again in the same fight only after this long
   portHomeM: number; // the route ends in a port this close: no turning away
   villageRoundM: number; // the way goes round a hostile village at this distance (her guns reach 220 m)
   whirlpoolRoundM: number;
@@ -1270,7 +1271,7 @@ export interface AutoRoute {
   meet?: { kind: MeetKind; act: OrderAct; id: number; x: number; y: number; seconds: number; clear: number; hunted?: number; side?: 1 | -1; hand?: number; tack: -1 | 0 | 1; tackSeconds: number }; // the meeting going on (`hand`: the sails you had set)
   sailsBack?: number; // set the sails once to this: your own level from before the meeting
   ignore?: { id: number; untilTick: number }; // a ship he could not shake off: let her be for a while
-  toldOf?: number; // the friends know of this ship
+  calledTick?: number; // the helmsman called the friends then (kept until the sea round you is clear)
   circles?: string; // the circles the plan goes round (a key: a change means a new plan)
   course?: number; // HC-1: a course by a click (radians): no points, no plan round the land, the sails stay yours
 }
