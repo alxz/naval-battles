@@ -486,8 +486,8 @@ def counter(base):
 KEEPER = {'skin': SKIN['ruddy'], 'hair': (116, 76, 50), 'beard': 'full', 'coat': (120, 92, 60), 'shirt': (226, 216, 190), 'sleeves': True, 'wide': 19}
 
 
-def keeper_head(im, cx, cy, turn):
-    """A thick head of hair, a moustache and a full beard; turn -1, 0, 1: he tilts his head a little to the side."""
+def keeper_head(im, cx, cy):
+    """A thick head of hair, a moustache and a full beard; a nod is the same head a little lower."""
     hair = KEEPER['hair']
     whole, _ = layer()
     back, d = layer()
@@ -504,20 +504,15 @@ def keeper_head(im, cx, cy, turn):
     d.point((cx - 6, cy + 5), fill=m)
     d.point((cx + 6, cy + 5), fill=m)
     finish(whole, hd, -1)
-    if turn:  # tilted by sliding the rows, the higher the farther: the face keeps its pixels
-        arr = np.array(whole)
-        for y in range(arr.shape[0]):
-            arr[y] = np.roll(arr[y], int(round(turn * max(0, cy + 11 - y) * 0.13)), axis=0)
-        whole = Image.fromarray(arr, 'RGBA')
     im.alpha_composite(whole)
 
 
 def keeper(pose):
     im, _ = layer()
     cx, cy = 165, 104
-    if pose in ('idle', 'left', 'right', 'hold'):
+    if pose in ('idle', 'nod', 'hold'):
         person(im, cx, cy, {**KEEPER, 'bald': True, 'beard': None}, arms='point' if pose == 'hold' else 'table', lit=-1)
-        keeper_head(im, cx, cy, {'left': -1, 'right': 1}.get(pose, 0))
+        keeper_head(im, cx, cy + (3 if pose == 'nod' else 0))
         if pose == 'hold':  # the full mug in his hand, on its way to the counter
             mug(im, cx - 24, cy + 6, -1)
         return im
@@ -772,6 +767,7 @@ def side_lady():
 # ---------------------------------------------------------------- the ginger cat of the window sill: a sheet of cells, facing right
 
 CAT_W, CAT_H = 30, 22
+SLEEP_W, SLEEP_H = 42, 28  # the sleeping cat has its own, bigger picture
 CAT_POSES = ('walk0', 'walk1', 'sit0', 'sit1', 'lie0', 'lie1')
 
 
@@ -812,6 +808,50 @@ def cat(pose, night):
         d.point((hx + 1, hy - 1), fill=(150, 220, 90))
         d.point((hx + 3, hy - 1), fill=(150, 220, 90))
     d.point((hx + 4, hy + 1), fill=(214, 100, 110))
+    return outlined(im, night)
+
+
+def cat_asleep(breath):
+    """The cat asleep on the counter, curled: the head on the white paws, the ringed tail round in front of them."""
+    im = Image.new('RGBA', (SLEEP_W, SLEEP_H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fur, dark, pale, light = (232, 132, 44), (164, 74, 22), (250, 224, 184), (248, 164, 72)
+    pink, line = (222, 104, 112), (92, 40, 14)
+    g = SLEEP_H - 3  # the counter (a row left for the outline under his paws)
+    top = 5 - breath  # the back rises as he breathes
+    d.ellipse([11, top, 39, g - 1], fill=fur)  # the round of the back
+    d.arc([14, top + 1, 36, g - 5], 205, 300, fill=light, width=1)
+    for x, h in ((22, 6), (27, 7), (32, 6)):  # stripes over the back
+        d.line([(x, top + 1), (x + 2, top + h)], fill=dark, width=2)
+    d.arc([24, top + 6, 40, g + 6], 190, 285, fill=line)  # the hind leg drawn up
+    # the head, lying at the left, a little lower than the back
+    d.polygon([(3, g - 11), (4, g - 20), (10, g - 14)], fill=fur)  # ears
+    d.polygon([(13, g - 14), (19, g - 20), (20, g - 11)], fill=fur)
+    d.polygon([(5, g - 13), (5, g - 17), (8, g - 14)], fill=pink)
+    d.polygon([(15, g - 14), (18, g - 17), (18, g - 13)], fill=pink)
+    d.ellipse([2, g - 15, 21, g - 1], fill=line)
+    d.ellipse([3, g - 14, 20, g - 2], fill=fur)
+    for x in (9, 11, 13):  # the marks on the forehead
+        d.line([(x, g - 13), (x, g - 11)], fill=dark)
+    d.ellipse([7, g - 8, 16, g - 3], fill=pale)  # muzzle
+    for x in (5, 14):  # eyes shut: two little bows
+        d.line([(x, g - 9), (x + 1, g - 8), (x + 2, g - 8), (x + 3, g - 9)], fill=INK[:3])
+    d.line([(11, g - 7), (12, g - 7)], fill=pink)
+    d.point((11, g - 5), fill=line)
+    d.point((12, g - 5), fill=line)
+    for x in (5, 14):  # white paws under the chin
+        d.ellipse([x - 1, g - 3, x + 6, g + 1], fill=line)
+        d.ellipse([x, g - 2, x + 5, g], fill=pale)
+    # the tail comes round the back and lies along the front
+    d.line([(37, g - 7), (38, g - 3), (33, g - 1), (22, g - 1)], fill=line, width=6, joint='curve')
+    d.line([(37, g - 7), (38, g - 3), (33, g - 1), (23, g - 1)], fill=fur, width=4, joint='curve')
+    for x in (27, 32):
+        d.line([(x, g - 2), (x, g)], fill=dark, width=2)
+    d.ellipse([20, g - 3, 25, g + 1], fill=pale)  # the tip
+    return outlined(im, False)
+
+
+def outlined(im, night):
     a = np.array(im)
     m = a[..., 3] > 0
     near = np.zeros_like(m)
@@ -1086,6 +1126,10 @@ def lightmap(night):
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
+    catbed = Image.new('RGBA', (SLEEP_W * 2, SLEEP_H), (0, 0, 0, 0))
+    for i in (0, 1):
+        catbed.paste(cat_asleep(i), (i * SLEEP_W, 0))
+    catbed.save(OUT / 'cat-asleep.png', optimize=True)
     for name, night in (('day', False), ('night', True)):
         back(night).save(OUT / f'back-{name}.png')
         for part, draw in (('far', far_table), ('right', right_table), ('near', near_table)):
@@ -1106,7 +1150,7 @@ if __name__ == '__main__':
     bar.alpha_composite(cups, (OX, OY))
     bar.save(OUT / 'counter.png')
     side_lady().save(OUT / 'lady.png')
-    for pose in ('idle', 'left', 'right', 'tap', 'hold'):
+    for pose in ('idle', 'nod', 'tap', 'hold'):
         keeper(pose).save(OUT / f'keeper-{pose}.png')
     cup, _ = layer()
     mug(cup, 152, 131, -1)

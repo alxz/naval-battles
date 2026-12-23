@@ -1234,7 +1234,7 @@ export type Command =
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in
   | { type: 'abandonContract'; shipId: number } // LS-6
-  | { type: 'buyRumour'; shipId: number; seller: number } // TAV-1: pay one of the two people of the tavern
+  | { type: 'buyRumour'; shipId: number; seller: number; turn?: number } // TAV-1: pay a man of the tavern (TAV-3: 2 is the passing guest, turn which of his stories)
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
   | { type: 'setAmmo'; shipId: number; ammo: AmmoType }
   // Test setup (lil-gui): let the computer steer this ship against `enemyId`, or stop (null).

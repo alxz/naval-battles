@@ -239,7 +239,7 @@ export function applyCommand(world: World, command: Command): void {
       abandonContract(world, ship.id);
       break;
     case 'buyRumour':
-      buyRumour(world, ship, command.seller);
+      buyRumour(world, ship, command.seller, undefined, command.turn);
       break;
     case 'jettison':
       // M3 step 7b: a trader throws its cargo over the side to run faster (the hold is empty afterwards).

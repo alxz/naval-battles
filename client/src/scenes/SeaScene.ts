@@ -555,10 +555,10 @@ export class SeaScene extends Phaser.Scene {
       tavern: (index) => this.openTavern(index), // TAV-1
     });
     this.tavern = new TavernWindow({
-      view: (i) => this.tavernFor(i),
+      view: (i, sitting) => this.tavernFor(i, sitting),
       night: () => tavernNight(this.sim.world),
-      buy: (seller) => {
-        this.sim.queueCommand({ type: 'buyRumour', shipId: this.myId, seller });
+      buy: (seller, turn) => {
+        this.sim.queueCommand({ type: 'buyRumour', shipId: this.myId, seller, turn });
         this.tavernStep = true;
       },
       read: (port, seller) => {
@@ -3626,12 +3626,12 @@ export class SeaScene extends Phaser.Scene {
     this.tavern.open(index);
   }
 
-  private tavernFor(index: number): TavernView | null {
+  private tavernFor(index: number, sitting: number): TavernView | null {
     const me = this.ship(this.myId);
     const port = PORTS[index];
     if (!port || !me || me.sunk || safePortIndex(me.x, me.y) !== index) return null;
     const world = this.sim.world;
-    return tavernView({ world, ports: PORTS, index, me, phase: phaseAt(dayClockS(world)), day: dayNumber(world), docked: shipsAt(world, port).docked });
+    return tavernView({ world, ports: PORTS, index, me, phase: phaseAt(dayClockS(world)), day: dayNumber(world), docked: shipsAt(world, port).docked, sitting });
   }
 
   /** GN-2d: the town gazette of a port, from what this page saw (the log's port visits and news) and the world. */

@@ -217,3 +217,6 @@ D129. `sim/tavern.ts` (`tavernOffers`, `buyProblem`, `buyRumour`, `stepTavern`; 
 
 ## TAV-2 (22 Dec 2026)
 D130. Tavern canvas 312x440 (old room at +48,+40), 40% column, wooden frame; `view/textSize.ts` (three sizes: tavern `csg.tavernFont`, port card `csg.portCardFont`), `view/targetBox.ts` ([a:A] in the chase window, `csg.targetFont`); `TAVERN.nightPrice`, `tavernNight`, `priceNow` in `sim/tavern.ts`. Next by plan: VB-1 village battle.
+
+## TAV-3 (22 Dec 2026)
+D131. `sim/tavern.ts`: `tableSellers`, `strangerOffer` (seller 2, turn = (world seconds + sitting) / `gossipSeconds`), `tableOffers`; `buyRumour` takes `turn`. `view/tavern.ts` `tables`; `view/tavernStage.ts` `TABLE_SPOTS`, `tableAt`, `coverFit`, keeper pose `nod`, night cat; `TavernWindow` popup `.tv-tip`. Next by plan: VB-1 village battle.

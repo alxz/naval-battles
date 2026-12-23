@@ -21,6 +21,9 @@ export interface TavernParams {
   maxHeld: number;
   minChestGold: number;
   talkPerDay: number;
+  /** TAV-3: how long a passing guest sits before the talk at his table changes. */
+  gossipSeconds: number;
+  strangers: string[];
   price: Record<RumourKind, number>;
   /** TAV-2: by night tongues are looser and news is cheaper. */
   nightPrice: Record<RumourKind, number>;
@@ -30,6 +33,10 @@ export interface TavernParams {
 
 export const TAVERN = tavernJson as unknown as TavernParams;
 export const SELLERS = 2;
+/** TAV-3: the three tables of the room (0 far, 1 right, 2 near). Two hold the sellers, one a passing guest. */
+export const TABLES = 3;
+/** The number of the passing guest among the sellers. */
+export const STRANGER = 2;
 const TICKS = 30;
 const ORDER: readonly RumourKind[] = ['treasure', 'merchant', 'village', 'outlaw'];
 
@@ -133,6 +140,41 @@ export function tavernOffers(world: World, port: number, me: ShipState, ports: r
   return out;
 }
 
+export function strangerName(port: number): string {
+  return TAVERN.strangers[port % TAVERN.strangers.length] ?? 'A stranger';
+}
+
+/** TAV-3: the passing guest. What he knows changes with `turn` (one turn is gossipSeconds); now and then he knows nothing. */
+export function strangerOffer(world: World, port: number, me: ShipState, turn: number, ports: readonly Port[] = PORTS): SellerOffer {
+  const day = slotOf(world);
+  const key = boughtKey(world, me.id, port, STRANGER);
+  const sold = (world.tavern?.bought ?? []).find((q) => q.startsWith(`${key}:`));
+  const base = { seller: STRANGER, name: strangerName(port), about: 'passing through' };
+  if (sold !== undefined) return { ...base, kind: null, price: 0, heard: true };
+  const taken = tavernOffers(world, port, me, ports).map((o) => o.kind);
+  for (const q of (world.tavern?.bought ?? [])) if (q.startsWith(`${me.id}:${port}:`) && q.split(':')[3] === String(day)) taken.push(q.split(':')[4] as RumourKind);
+  const roll = hash(port * 97 + 11, day * 1009 + turn);
+  let kind: RumourKind | null = null;
+  if (roll % 3 !== 0) {
+    const free = ORDER.filter((q) => !taken.includes(q) && canSell(world, me, q));
+    kind = free.length > 0 ? free[(roll >>> 3) % free.length]! : null;
+  }
+  return { ...base, kind, price: kind ? priceNow(world, kind) : 0, heard: false };
+}
+
+/** Who sits at each table today: a permutation of the two sellers and the passing guest. */
+export function tableSellers(world: World, port: number): number[] {
+  const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  return perms[hash(port * 53 + 5, slotOf(world)) % perms.length]!;
+}
+
+/** TAV-3: what each table has for this ship, in the order of the tables. */
+export function tableOffers(world: World, port: number, me: ShipState, turn: number, ports: readonly Port[] = PORTS): SellerOffer[] {
+  if (!ports[port]) return [];
+  const all = [...tavernOffers(world, port, me, ports), strangerOffer(world, port, me, turn, ports)];
+  return tableSellers(world, port).map((k) => all[k]!);
+}
+
 export type BuyRefusal = 'sunk' | 'port' | 'offender' | 'nothing' | 'full' | 'gold';
 
 /** May this ship buy from this seller here and now? Null: yes. */
@@ -147,11 +189,11 @@ export function buyProblem(world: World, me: ShipState, port: number, offer: Sel
 }
 
 /** Pay a seller of the port you lie in and hear what he knows. */
-export function buyRumour(world: World, me: ShipState, seller: number, ports: readonly Port[] = PORTS): BuyRefusal | null {
+export function buyRumour(world: World, me: ShipState, seller: number, ports: readonly Port[] = PORTS, turn = 0): BuyRefusal | null {
   const port = safePortIndex(me.x, me.y, ports);
   if (port < 0) return 'port';
-  const offer = tavernOffers(world, port, me, ports)[seller];
-  if (!offer) return 'nothing';
+  const offer = seller === STRANGER ? strangerOffer(world, port, me, Number.isFinite(turn) ? Math.max(0, Math.floor(turn)) : 0, ports) : tavernOffers(world, port, me, ports)[seller];
+  if (!offer || offer.heard) return 'nothing';
   const problem = buyProblem(world, me, port, offer, ports);
   if (problem) return problem;
   if (goldOf(world, me) < offer.price) return 'gold';

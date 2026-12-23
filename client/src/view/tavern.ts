@@ -1,6 +1,6 @@
 // TAV-1: the words of the tavern window and of the rumour scroll. Pure: no Phaser, no DOM (scenes/TavernWindow.ts draws them).
-import { TAVERN, buyProblem, houseOf, rumoursOf, tavernNight, tavernOffers } from '../sim/tavern';
-import type { BuyRefusal } from '../sim/tavern';
+import { STRANGER, TAVERN, buyProblem, houseOf, rumoursOf, strangerName, strangerOffer, tableOffers, tavernNight, tavernOffers } from '../sim/tavern';
+import type { BuyRefusal, SellerOffer } from '../sim/tavern';
 import type { Port } from '../sim/port';
 import type { Rumour, ShipState, World } from '../sim/types';
 import { calledShip } from './arenaLog';
@@ -16,7 +16,17 @@ export interface TavernSeller {
   note: string;
 }
 
+/** TAV-3: a table of the room as a source of talk. `empty`: nothing to be had there. */
+export interface TavernTable extends Omit<TavernSeller, 'state'> {
+  state: TavernSeller['state'] | 'empty';
+  teaser: string;
+}
+
 export interface TavernView {
+  /** Far, right, near. */
+  tables: TavernTable[];
+  /** Which round of the passing guest's talk this is. */
+  turn: number;
   name: string;
   keeper: string;
   scene: string;
@@ -37,6 +47,8 @@ export interface TavernInput {
   day: number;
   /** Ships lying in the harbour. */
   docked: number;
+  /** TAV-3: seconds you have sat here (the passing guest changes his story). */
+  sitting?: number;
 }
 
 const WHY: Record<BuyRefusal, string> = {
@@ -46,6 +58,13 @@ const WHY: Record<BuyRefusal, string> = {
   nothing: 'Has nothing worth your gold today.',
   full: `You follow ${TAVERN.maxHeld} rumours already.`,
   gold: 'Your purse is too light.',
+};
+
+const TEASER: Record<string, string> = {
+  treasure: '"I know where a man put his gold in the ground."',
+  merchant: '"There is a fat merchantman about, and I know her road."',
+  village: '"A village up the coast has not sent its chest away."',
+  outlaw: '"There is a price on a certain captain. I saw her."',
 };
 
 const WHEN: Record<string, string> = {
@@ -63,7 +82,9 @@ export function sceneText(input: TavernInput): string {
   const wet = (world.weather?.cells ?? []).find((c) => Math.hypot(c.x - port.x, c.y - port.y) < 900);
   const crowd = docked >= 5 ? 'Every bench is taken: the harbour is full of ships.' : docked >= 2 ? 'Crews from the ships in harbour share the long tables.' : 'With few ships in, there is room to stretch your legs.';
   const sky = wet ? (wet.kind === 'squall' ? ' A squall rattles the shutters and nobody is in a hurry to leave.' : wet.kind === 'snow' ? ' Snow, of all things, and the whole room is at the window.' : ' Rain drums on the roof and wet coats steam by the wall.') : '';
-  return `${WHEN[phase] ?? WHEN.day}. ${crowd}${sky} ${house.keeper} watches the room from behind the counter.`;
+  // the words go with the picture: it turns by the light, not by the name of the hour
+  const hour = tavernNight(world) ? 'night' : phase; // never morning words over a night picture
+  return `${WHEN[hour] ?? WHEN.day}. ${crowd}${sky} ${house.keeper} watches the room from behind the counter.`;
 }
 
 /** The free talk of the day: worth nothing, the same all day, others tomorrow and next door. */
@@ -82,14 +103,24 @@ export function tavernView(input: TavernInput): TavernView {
   const { world, ports, index, me, day } = input;
   const house = houseOf(ports[index]!);
   const held = rumoursOf(world, me.id);
-  const sellers = tavernOffers(world, index, me, ports).map((o): TavernSeller => {
+  const row = (o: SellerOffer): TavernSeller => {
     const mine = held.find((r) => r.port === index && r.seller === o.seller);
     const base = { seller: o.seller, name: o.name, about: o.about, price: o.price };
     if (o.heard) return { ...base, state: mine ? 'heard' : 'no', note: mine ? 'Told you already. Tap to read it again.' : 'Has said all he will today.' };
     const why = buyProblem(world, me, index, o, ports);
     return { ...base, state: why ? 'no' : 'buy', note: why ? WHY[why] : '' };
+  };
+  const turn = Math.floor((world.tick / 30 + (input.sitting ?? 0)) / TAVERN.gossipSeconds);
+  const sellers = tavernOffers(world, index, me, ports).map(row);
+  // what you bought from the passing guest stands with the others, marked as heard
+  const guest = strangerOffer(world, index, me, turn, ports);
+  if (guest.heard) sellers.push(row(guest));
+  const tables = tableOffers(world, index, me, turn, ports).map((o): TavernTable => {
+    const r = row(o);
+    const empty = o.heard ? r.state !== 'heard' : !o.kind;
+    return { ...r, state: empty ? 'empty' : r.state, teaser: o.kind ? TEASER[o.kind]! : '' };
   });
-  return { name: house.name, keeper: house.keeper, scene: sceneText(input), talk: talkFor(index, day), sellers, gold: Math.floor(me.gold ?? 0), night: tavernNight(world) };
+  return { tables, turn, name: house.name, keeper: house.keeper, scene: sceneText(input), talk: talkFor(index, day), sellers, gold: Math.floor(me.gold ?? 0), night: tavernNight(world) };
 }
 
 const NATION_ADJ: Record<string, string> = { england: 'English', spain: 'Spanish', france: 'French', netherlands: 'Dutch', pirates: 'pirate' };
@@ -110,7 +141,7 @@ export interface RumourText {
 export function rumourText(world: World, r: Rumour, ports: readonly Port[]): RumourText {
   const here = ports[r.port]!;
   const house = houseOf(here);
-  const seller = house.sellers[r.seller]?.[0] ?? 'A stranger';
+  const seller = r.seller === STRANGER ? strangerName(r.port) : (house.sellers[r.seller]?.[0] ?? 'A stranger');
   const open = `${seller} looks round the room, takes your coins and leans close.`;
   if (r.kind === 'treasure') {
     return {

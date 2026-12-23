@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_S, CANDLES, ROOM_X, cardsAt, CAT_REST_S, DEPTH, DICE_S, SILL, catAt, diceAt, sipAt, KEEPER_S, VIEW_W, fiddlerAt, flameAt, keeperAt, stageAt, waitressAt } from './tavernStage';
+import { AWAY_S, CAT_BED, CAT_SLEEP_CELL, coverFit, tableAt, VIEW_H, CANDLES, ROOM_X, cardsAt, CAT_REST_S, DEPTH, DICE_S, SILL, catAt, diceAt, sipAt, KEEPER_S, VIEW_W, fiddlerAt, flameAt, keeperAt, stageAt, waitressAt } from './tavernStage';
 
 const walk = (from: number, to: number, step = 0.25) => Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => from + i * step);
 
@@ -47,9 +47,9 @@ describe('TAV-1: the moving picture of the tavern', () => {
     expect(walk(0, 3, 0.125).map((t) => flameAt(1, t))).not.toEqual(shapes);
     expect(flameAt(2, 1.5)).toEqual(flameAt(2, 1.5));
   });
-  it('the keeper shakes his head left and right', () => {
-    const poses = new Set(walk(0.45, 2.35, 0.1).filter((t) => t < 1.45 || t > 1.75).map((t) => keeperAt(t).pose));
-    expect([...poses].sort()).toEqual(['left', 'right']);
+  it('the keeper nods: two short dips, then he holds his head up', () => {
+    expect([0.7, 1.2, 1.5].map((t) => keeperAt(t).pose)).toEqual(['nod', 'idle', 'nod']);
+    expect(keeperAt(2.5).pose).not.toBe('nod');
   });
   it('each table has a drinker: the mug goes up to the lips and back, not all at once', () => {
     for (const table of [0, 1, 2] as const) expect(new Set(walk(0, 20, 0.1).map((t) => sipAt(table, t)))).toEqual(new Set([0, 1, 2]));
@@ -77,9 +77,22 @@ describe('TAV-1: the moving picture of the tavern', () => {
     const sitting = walk(0, 100, 0.5).filter((t) => [2, 3].includes(catAt(t).frame));
     expect(sitting.length * 0.5).toBeCloseTo(CAT_REST_S, -1);
   });
-  it('the keeper tilts slowly: each side lasts about a second', () => {
-    expect(walk(0.45, 1.45, 0.1).every((t) => keeperAt(t).pose === 'left')).toBe(true);
-    expect(walk(1.75, 2.75, 0.1).every((t) => keeperAt(t).pose === 'right')).toBe(true);
+  it('by night the cat sleeps curled on the counter, right of the keeper', () => {
+    for (const t of walk(0, 100, 0.5)) {
+      const c = catAt(t, true);
+      expect(c).toMatchObject({ x: CAT_BED.x, y: CAT_BED.y });
+      expect([0, 1]).toContain(c.frame);
+      expect(c.x - CAT_SLEEP_CELL.w / 2).toBeGreaterThan(206); // clear of the mug
+    }
+  });
+  it('each table and those at it are one thing to press', () => {
+    expect([tableAt(56, 184), tableAt(170, 268), tableAt(60, 300), tableAt(34, 252), tableAt(120, 60)]).toEqual([0, 1, 2, 2, -1]);
+  });
+  it('the picture covers its box as the style sheet lays it', () => {
+    expect(coverFit(VIEW_W * 2, VIEW_H * 2)).toEqual({ scale: 2, left: 0, top: 0 });
+    const wide = coverFit(VIEW_W, VIEW_H / 2);
+    expect(wide.scale).toBe(1);
+    expect(wide.top).toBe(-VIEW_H / 4);
   });
   it('by night the fiddler plays 5 s and sleeps 15 s', () => {
     expect(walk(0, 5, 0.1).some((t) => fiddlerAt(t, true) === 1)).toBe(true);

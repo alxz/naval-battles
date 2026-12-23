@@ -4,6 +4,8 @@
   "minChestGold": 40,
   "talkPerDay": 4,
   "price": { "treasure": 150, "merchant": 80, "village": 100, "outlaw": 60 },
+  "gossipSeconds": 40,
+  "strangers": ["A tarry topman", "A pilot between ships", "A one-legged cook", "A deserter in a borrowed coat"],
   "nightPrice": { "treasure": 130, "merchant": 70, "village": 85, "outlaw": 50 },
   "houses": {
     "Port Royal": { "name": "The Three Tuns", "keeper": "Widow Margery Hale", "sellers": [["One-Eyed Jack Morrow", "a gunner who lost more than an eye"], ["Sukey Bramble", "she washes the officers' shirts and hears it all"]] },

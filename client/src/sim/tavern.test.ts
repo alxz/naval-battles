@@ -6,7 +6,7 @@ import { PORTS } from './port';
 import { SLOT_SECONDS } from './contracts';
 import { mapsOf } from './treasure';
 import { DAYLIGHT } from './daylight';
-import { SELLERS, TAVERN, buyRumour, priceNow, rumoursOf, stepTavern, tavernNight, tavernOffers } from './tavern';
+import { SELLERS, TAVERN, buyRumour, priceNow, rumoursOf, STRANGER, strangerOffer, tableOffers, tableSellers, stepTavern, tavernNight, tavernOffers } from './tavern';
 import { createWorld } from './world';
 import type { ShipState, Village, World } from './types';
 
@@ -35,6 +35,18 @@ function dayOf(w: World, me: ShipState, kind: string): number {
     if (o) return o.seller;
   }
   throw new Error(`no ${kind} offered`);
+}
+
+/** A world where all four kinds of news are to be had, so that there is something left for the passing guest. */
+function rich(): { w: World; me: ShipState } {
+  const w = createWorld(5150, 8);
+  w.economy = newEconomy(PORTS.length);
+  w.villages = [village(1, 300)];
+  const me = captain(w);
+  const [, a, b] = w.ships;
+  Object.assign(a!, { shipClass: 'fluyt', nation: 'spain', team: 1, consign: { from: 1, to: 2, good: 'sugar' }, x: 3000, y: 3000 });
+  Object.assign(b!, { nation: 'pirates', team: 1, bounty: 180 });
+  return { w, me };
 }
 
 describe('TAV-1: the rumours of the tavern', () => {
@@ -166,5 +178,31 @@ describe('TAV-1: the rumours of the tavern', () => {
     expect(priceNow(w, 'village')).toBe(TAVERN.nightPrice.village);
     const me = captain(w);
     for (const o of tavernOffers(w, HOME, me, PORTS)) expect(o.price).toBe(o.kind ? TAVERN.nightPrice[o.kind] : 0);
+  });
+  it('TAV-3: each table has one source: the two sellers and a passing guest, the same all day', () => {
+    const w = world();
+    const seats = tableSellers(w, HOME);
+    expect([...seats].sort()).toEqual([0, 1, 2]);
+    const me = captain(w);
+    for (const turn of [0, 1, 7]) expect(tableOffers(w, HOME, me, turn, PORTS).map((o) => o.seller)).toEqual(seats);
+  });
+  it('TAV-3: the passing guest changes his story and now and then has none, never one that the sellers have', () => {
+    const { w, me } = rich();
+    const sellers = tavernOffers(w, HOME, me, PORTS).map((o) => o.kind);
+    const kinds = Array.from({ length: 30 }, (_, turn) => strangerOffer(w, HOME, me, turn, PORTS).kind);
+    expect(kinds).toContain(null);
+    expect(kinds.some((k) => k !== null)).toBe(true);
+    for (const k of kinds) if (k) expect(sellers).not.toContain(k);
+  });
+  it('TAV-3: paying the passing guest gives a rumour once a day', () => {
+    const { w, me } = rich();
+    const turn = Array.from({ length: 40 }, (_, i) => i).find((i) => strangerOffer(w, HOME, me, i, PORTS).kind !== null)!;
+    const price = strangerOffer(w, HOME, me, turn, PORTS).price;
+    const gold = me.gold!;
+    expect(buyRumour(w, me, STRANGER, PORTS, turn)).toBeNull();
+    expect(me.gold).toBe(gold - price);
+    expect(rumoursOf(w, me.id)[0]?.seller).toBe(STRANGER);
+    expect(strangerOffer(w, HOME, me, turn + 1, PORTS)).toMatchObject({ heard: true, kind: null });
+    expect(buyRumour(w, me, STRANGER, PORTS, turn + 1)).toBe('nothing');
   });
 });

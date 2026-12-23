@@ -1,10 +1,10 @@
 // TAV-1: paints the living picture of the tavern (view/tavernStage.ts says what is where) into a canvas of 312 x 440: the layers of
 // tools/make_tavern.py from the back to the front, then the map of the light over the whole frame, so those who move are lit too.
 import { assetUrl } from '../assets';
-import { CANDLES, ROOM_X, ROOM_Y, SILL, VIEW_H, VIEW_W, WAITRESS_CELL, cardsAt, catAt, diceAt, flameAt, stageAt, type Cards, type Cat, type Dice, type Flame } from '../view/tavernStage';
+import { CANDLES, ROOM_X, ROOM_Y, VIEW_H, VIEW_W, WAITRESS_CELL, cardsAt, catAt, CAT_SLEEP_CELL, diceAt, flameAt, stageAt, TABLE_SPOTS, type Cards, type Cat, type Dice, type Flame } from '../view/tavernStage';
 
 const PER_TIME = ['back', 'far0', 'far1', 'far2', 'right0', 'right1', 'right2', 'near0', 'near1', 'near2', 'front0', 'front1', 'front2', 'cat', 'light'] as const;
-const ALWAYS = ['counter', 'lady', 'mug', 'keeper-idle', 'keeper-left', 'keeper-right', 'keeper-tap', 'keeper-hold', 'waitress'] as const;
+const ALWAYS = ['counter', 'lady', 'mug', 'keeper-idle', 'keeper-nod', 'cat-asleep', 'keeper-tap', 'keeper-hold', 'waitress'] as const;
 const CAT_CELL = { w: 30, h: 22 };
 /** Where the pips sit on a die 7 pixels wide. */
 const PIPS: readonly (readonly [number, number])[][] = [
@@ -18,12 +18,19 @@ const PIPS: readonly (readonly [number, number])[][] = [
 /** Frames a second. */
 const RATE = 10;
 
+/** The table layers in the order of the tables' numbers. */
+const TABLE_LAYERS: readonly string[] = ['far', 'right', 'near'];
+
 export class TavernStage {
   private readonly pictures = new Map<string, HTMLImageElement>();
   private readonly lights = new Map<string, Uint8ClampedArray>();
   private readonly ctx: CanvasRenderingContext2D | null;
   private frame = -1;
   private night = false;
+  private shownExtra = '';
+  /** TAV-3: the table under the pointer (-1: none) and the signs over the tables: a tick for talk you bought, a red cross for none. */
+  hover = -1;
+  marks: readonly ('tick' | 'cross' | null)[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.width = VIEW_W;
@@ -46,11 +53,13 @@ export class TavernStage {
   /** `t`: seconds since the room was opened. */
   draw(t: number, night: boolean): void {
     const frame = Math.floor(t * RATE);
-    if (!this.ctx || (frame === this.frame && night === this.night)) return;
+    const extra = `${this.hover}:${this.marks.join()}`;
+    if (!this.ctx || (frame === this.frame && night === this.night && extra === this.shownExtra)) return;
     const time = night ? 'night' : 'day';
     if ([...this.pictures.values()].some((i) => !i.complete || i.naturalWidth === 0)) return; // still coming
     this.frame = frame;
     this.night = night;
+    this.shownExtra = extra;
     const stage = stageAt(frame / RATE, night);
     const g = this.ctx;
     const whole = (name: string): void => g.drawImage(this.pictures.get(name)!, 0, 0);
@@ -63,10 +72,17 @@ export class TavernStage {
         const { w, h, footX, footY } = WAITRESS_CELL;
         g.drawImage(this.pictures.get('waitress')!, p.at.frame * w, p.at.back ? h : 0, w, h, p.at.x - footX, p.at.y - footY, w, h);
       } else if (p.layer === 'keeper') whole(`keeper-${stage.keeper}`);
-      else if (p.layer === 'counter' || p.layer === 'lady') full(p.layer);
+      else if (p.layer === 'counter') {
+        full(p.layer);
+        if (night) this.cat(catAt(frame / RATE, true), 'cat-asleep', CAT_SLEEP_CELL); // on the counter, lit by the room's light like all else
+      } else if (p.layer === 'lady') full(p.layer);
       else if (p.layer === 'mug') whole(p.layer);
       else if (p.layer === 'front') whole(`front${p.stroke}-${time}`);
-      else if (p.layer === 'far' || p.layer === 'right' || p.layer === 'near') whole(`${p.layer}${p.sip}-${time}`);
+      else if (p.layer === 'far' || p.layer === 'right' || p.layer === 'near') {
+        whole(`${p.layer}${p.sip}-${time}`);
+        // the table under the pointer brightens at once, so whoever walks in front of it stays in front
+        if (TABLE_LAYERS[this.hover] === p.layer) this.brighten(`${p.layer}${p.sip}-${time}`);
+      }
       else full(`${p.layer}-${time}`);
       if (p.layer === 'right') this.dice(diceAt(frame / RATE));
       if (p.layer === 'near' && night) this.cards(cardsAt(frame / RATE));
@@ -84,7 +100,36 @@ export class TavernStage {
     }
     g.putImageData(img, 0, 0);
     this.glow(frame / RATE, night);
-    this.cat(catAt(frame / RATE), time);
+    if (!night) this.cat(catAt(frame / RATE), `cat-${time}`, CAT_CELL);
+    this.tables();
+  }
+
+  /** The signs stand over their tables. */
+  private brighten(name: string): void {
+    const g = this.ctx!;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.42;
+    g.drawImage(this.pictures.get(name)!, 0, 0);
+    g.restore();
+  }
+
+  private tables(): void {
+    const g = this.ctx!;
+    const t = this.shownExtra ? Math.max(this.frame, 0) / RATE : 0;
+    this.marks.forEach((mark, i) => {
+      if (!mark) return;
+      const { x, y } = TABLE_SPOTS[i]!.mark;
+      const at = y - (Math.floor(t * 2) % 2);
+      g.fillStyle = '#1a100c';
+      g.fillRect(x - 7, at - 8, 15, 17);
+      g.fillRect(x - 8, at - 7, 17, 15);
+      g.fillStyle = mark === 'tick' ? '#2f8a3a' : '#b3271e';
+      g.fillRect(x - 6, at - 6, 13, 13);
+      g.fillStyle = '#fff4d0';
+      const dots = mark === 'tick' ? [[-4, 0], [-3, 1], [-2, 2], [-1, 3], [0, 2], [1, 1], [2, 0], [3, -1], [4, -2]] : [[-4, -4], [-3, -3], [-2, -2], [-1, -1], [0, 0], [1, 1], [2, 2], [3, 3], [-4, 3], [-3, 2], [-2, 1], [-1, 0], [0, -1], [1, -2], [2, -3], [3, -4]];
+      for (const [dx, dy] of dots) g.fillRect(x + dx!, at + dy!, 2, 2);
+    });
   }
 
   private flame(x: number, y: number, f: Flame): void {
@@ -137,12 +182,12 @@ export class TavernStage {
     });
   }
 
-  private cat(cat: Cat, time: string): void {
+  private cat(cat: Cat, sheet: string, cell: { w: number; h: number }): void {
     const g = this.ctx!;
     g.save();
-    g.translate(cat.x, SILL.y - CAT_CELL.h + 2);
+    g.translate(cat.x, cat.y - cell.h);
     if (cat.mirrored) g.scale(-1, 1);
-    g.drawImage(this.pictures.get(`cat-${time}`)!, cat.frame * CAT_CELL.w, 0, CAT_CELL.w, CAT_CELL.h, -CAT_CELL.w / 2, 0, CAT_CELL.w, CAT_CELL.h);
+    g.drawImage(this.pictures.get(sheet)!, cat.frame * cell.w, 0, cell.w, cell.h, -cell.w / 2, 0, cell.w, cell.h);
     g.restore();
   }
 

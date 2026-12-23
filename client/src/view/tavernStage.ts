@@ -87,7 +87,7 @@ export function waitressAt(t: number): Waitress | null {
 }
 
 export interface Keeper {
-  pose: 'idle' | 'left' | 'right' | 'tap' | 'hold';
+  pose: 'idle' | 'nod' | 'tap' | 'hold';
   /** A full mug stands on the counter. */
   mug: boolean;
 }
@@ -96,11 +96,10 @@ export interface Keeper {
 export const KEEPER_S = 17;
 export function keeperAt(t: number): Keeper {
   const s = t % KEEPER_S;
-  // twice in his round he tilts his head, slowly: to one side, upright, to the other
-  for (const from of [0.4, 12]) {
+  // twice in his round he nods, two short dips of the head
+  for (const from of [0.6, 12]) {
     const k = s - from;
-    if (k >= 0 && k < 1.1) return { pose: 'left', mug: s >= 7 && s < 14 };
-    if (k >= 1.3 && k < 2.4) return { pose: 'right', mug: s >= 7 && s < 14 };
+    if ((k >= 0 && k < 0.45) || (k >= 0.8 && k < 1.25)) return { pose: 'nod', mug: s >= 7 && s < 14 };
   }
   if (s < 3) return { pose: 'idle', mug: false };
   if (s < 5.5) return { pose: 'tap', mug: false };
@@ -193,26 +192,55 @@ export const CAT_PXS = 7;
 export const CAT_REST_S = 60;
 export interface Cat {
   x: number;
-  /** A column of the cat sheet: 0 and 1 walking, 2 and 3 sitting, 4 and 5 lying. */
+  y: number;
+  /** A column of the cat sheet: 0 and 1 walking, 2 and 3 sitting, 4 and 5 lying; by night the two breaths of the sleeping sheet. */
   frame: number;
   /** He faces left (the sheet faces right). */
   mirrored: boolean;
 }
-export function catAt(t: number): Cat {
+/** By night he sleeps curled up on the counter, to the right of the keeper. */
+export const CAT_BED = { x: 231, y: 149 } as const; // on the counter, right of the mug, well clear of the keeper
+export const CAT_SLEEP_CELL = { w: 42, h: 28 } as const;
+export function catAt(t: number, night = false): Cat {
+  if (night) return { x: CAT_BED.x, y: CAT_BED.y, frame: t % 3.6 < 1.8 ? 0 : 1, mirrored: false }; // he breathes
   const leg = (SILL.right - SILL.left) / CAT_PXS;
   const walking = leg * 2; // right to left and back
   let s = t % ((walking + CAT_REST_S) * 2);
   const lying = s >= walking + CAT_REST_S;
   if (lying) s -= walking + CAT_REST_S;
+  const y = SILL.y + 2;
   if (s < walking) {
     const toLeft = s < leg;
     const k = toLeft ? s / leg : (s - leg) / leg;
     const x = toLeft ? SILL.right - (SILL.right - SILL.left) * k : SILL.left + (SILL.right - SILL.left) * k;
-    return { x: Math.round(x), frame: Math.floor(t * 3.5) % 2, mirrored: toLeft };
+    return { x: Math.round(x), y, frame: Math.floor(t * 3.5) % 2, mirrored: toLeft };
   }
   // at rest: the tail flicks now and then
   const flick = (s - walking) % 7 < 0.6 ? 1 : 0;
-  return { x: SILL.right, frame: (lying ? 4 : 2) + flick, mirrored: true };
+  return { x: SILL.right, y, frame: (lying ? 4 : 2) + flick, mirrored: true };
+}
+
+/** TAV-3: a table with those at it is one thing to press (room coordinates); `mark` is where its sign stands, above the heads. */
+export const TABLE_SPOTS = [
+  { x: 6, y: 124, w: 104, h: 96, mark: { x: 56, y: 112 } }, // far
+  { x: 126, y: 196, w: 90, h: 112, mark: { x: 170, y: 186 } }, // right
+  { x: 6, y: 236, w: 108, h: 110, mark: { x: 60, y: 226 } }, // near
+] as const;
+
+/** The table under a point of the room, or -1. */
+export function tableAt(x: number, y: number): number {
+  for (let i = TABLE_SPOTS.length - 1; i >= 0; i--) {
+    const t = TABLE_SPOTS[i]!;
+    if (x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h) return i;
+  }
+  return -1;
+}
+
+/** How the picture lies in a box of this size (CSS: object-fit cover, object-position 85% 50%): a picture pixel (px, py) is at
+ *  (left + px * scale, top + py * scale). */
+export function coverFit(boxW: number, boxH: number): { scale: number; left: number; top: number } {
+  const scale = Math.max(boxW / VIEW_W, boxH / VIEW_H);
+  return { scale, left: (boxW - VIEW_W * scale) * 0.85, top: (boxH - VIEW_H * scale) * 0.5 };
 }
 
 export type Piece = { layer: 'back' | 'keeper' | 'counter' | 'mug' | 'lady' } | { layer: 'far' | 'right' | 'near'; sip: 0 | 1 | 2 } | { layer: 'front'; stroke: 0 | 1 | 2 } | { layer: 'waitress'; at: Waitress };
