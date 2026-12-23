@@ -179,5 +179,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | SO-1 | Your idea 22 Dec: standing orders for the helmsman on a route; slower at night without lanterns | Done 22 Dec, `dev-log-so-1.md` |
 | UI-8 | Your test 22 Dec: modal orders sheet, TAB for MESSAGES with pages, one parchment style, quieter title waves, fewer calls for help | Done 22 Dec, `dev-log-ui-8.md` |
 | SO-2 | The order "attack": ships, legends, village guns | Done 22 Dec, `dev-log-so-2.md` |
+| TAV-1 | The tavern: the room, free talk, rumours for gold as tasks with pins | Done 22 Dec, `dev-log-tav-1.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

@@ -1,0 +1,201 @@
+// TAV-1 (your idea 22 Dec): the tavern of a port. Two people in it sell a rumour that is worth something: a chart to buried gold, a laden
+// merchant on her way, a village whose chest is full, an outlaw with a price on his head. A rumour is taken from what is true in the world at
+// the moment you pay; you keep it as a task until it is used up or goes stale. The sim keeps the facts; the words are view/tavern.ts.
+// Numbers, houses and people: data/tavern.json. Pure: no random numbers of its own (the choice is a hash of the port and the day).
+import tavernJson from '../data/tavern.json';
+import { goldOf } from './boarding';
+import { purseAt } from './economy';
+import { allied } from './fireLine';
+import { isOffenderOf, safePortIndex } from './law';
+import { SHIP_CLASSES } from './data';
+import { isOutlaw } from './payouts';
+import { PORTS } from './port';
+import type { Port } from './port';
+import { giveMap, mapsOf, SECRETS, spotsOf, treasureOf } from './treasure';
+import { slotOf } from './contracts';
+import type { Rumour, RumourKind, ShipState, World } from './types';
+
+export interface TavernParams {
+  lifeSeconds: number;
+  maxHeld: number;
+  minChestGold: number;
+  talkPerDay: number;
+  price: Record<RumourKind, number>;
+  houses: Record<string, { name: string; keeper: string; sellers: [string, string][] }>;
+  talk: string[];
+}
+
+export const TAVERN = tavernJson as unknown as TavernParams;
+export const SELLERS = 2;
+const TICKS = 30;
+const ORDER: readonly RumourKind[] = ['treasure', 'merchant', 'village', 'outlaw'];
+
+function hash(a: number, b: number): number {
+  let h = (Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+export function rumoursOf(world: World, shipId: number): Rumour[] {
+  return (world.tavern?.rumours ?? []).filter((r) => r.shipId === shipId);
+}
+
+/** A ship of another flag that is still sailing under her own people. */
+function prey(world: World, me: ShipState, s: ShipState): boolean {
+  return s.id !== me.id && !s.sunk && !s.abandoned && !s.prizeOf && !s.struck && !allied(world, me, s);
+}
+
+function merchants(world: World, me: ShipState): ShipState[] {
+  return world.ships.filter((s) => prey(world, me, s) && !!SHIP_CLASSES[s.shipClass]?.trader && !!s.consign && safePortIndex(s.x, s.y) < 0).sort((a, b) => a.id - b.id);
+}
+
+function outlaws(world: World, me: ShipState): ShipState[] {
+  return world.ships.filter((s) => prey(world, me, s) && isOutlaw(world, s) && (s.bounty ?? 0) > 0).sort((a, b) => (b.bounty ?? 0) - (a.bounty ?? 0) || a.id - b.id);
+}
+
+/** Villages with a full chest that are not yours, the fullest first. */
+function chests(world: World, me: ShipState): NonNullable<World['villages']> {
+  const mine = me.nation ?? '';
+  return (world.villages ?? []).filter((v) => v.treasury >= TAVERN.minChestGold && v.owner !== mine && v.owner !== `ship:${me.id}`).sort((a, b) => b.treasury - a.treasury || a.id - b.id);
+}
+
+function canSell(world: World, me: ShipState, kind: RumourKind): boolean {
+  if (kind === 'treasure') {
+    const mine = mapsOf(world, me.id);
+    if (mine.length >= SECRETS.maxMapsPerShip) return false;
+    const dug = world.treasure?.dug ?? [];
+    return spotsOf().some((s, i) => !s.special && !dug.includes(i) && !mine.some((m) => m.spot === i));
+  }
+  const held = rumoursOf(world, me.id);
+  if (kind === 'merchant') return merchants(world, me).some((s) => !held.some((r) => r.targetId === s.id));
+  // E2-4: the price is paid to a captain under a nation's flag, so nobody tells a pirate about it
+  if (kind === 'outlaw' && (!me.nation || me.nation === 'pirates' || isOutlaw(world, me))) return false;
+  if (kind === 'outlaw') return outlaws(world, me).some((s) => !held.some((r) => r.targetId === s.id));
+  return chests(world, me).some((v) => !held.some((r) => r.villageId === v.id));
+}
+
+export interface SellerOffer {
+  seller: number;
+  name: string;
+  about: string;
+  /** What he has today; null: nothing worth selling. */
+  kind: RumourKind | null;
+  price: number;
+  /** You bought from him today. */
+  heard: boolean;
+}
+
+const boughtKey = (world: World, shipId: number, port: number, seller: number): string => `${shipId}:${port}:${seller}:${slotOf(world)}`;
+
+export function houseOf(port: Port): TavernParams['houses'][string] {
+  return TAVERN.houses[port.name] ?? { name: 'The Anchor', keeper: 'The keeper', sellers: [['An old sailor', 'he has been everywhere'], ['A fishwife', 'nothing passes her stall']] };
+}
+
+/** What the two people of this port's tavern have to sell this ship today. Each keeps his trade for the day when he can. */
+export function tavernOffers(world: World, port: number, me: ShipState, ports: readonly Port[] = PORTS): SellerOffer[] {
+  const at = ports[port];
+  if (!at) return [];
+  const house = houseOf(at);
+  const day = slotOf(world);
+  const out: SellerOffer[] = [];
+  // (what was sold today counts first, whichever man sold it)
+  const taken: RumourKind[] = (world.tavern?.bought ?? []).flatMap((q) => (q.startsWith(`${me.id}:${port}:`) && q.split(':')[3] === String(day) ? [q.split(':')[4] as RumourKind] : []));
+  for (let k = 0; k < SELLERS; k++) {
+    const start = hash(port * 31 + k * 7 + 3, day) % ORDER.length;
+    const key = boughtKey(world, me.id, port, k);
+    const sold = (world.tavern?.bought ?? []).find((q) => q.startsWith(`${key}:`));
+    const heard = sold !== undefined;
+    let kind: RumourKind | null = null;
+    for (let i = 0; i < ORDER.length && !heard; i++) {
+      const q = ORDER[(start + i) % ORDER.length]!;
+      if (!taken.includes(q) && canSell(world, me, q)) {
+        kind = q;
+        break;
+      }
+    }
+    if (kind) taken.push(kind);
+    const [name, about] = house.sellers[k] ?? ['A stranger', ''];
+    out.push({ seller: k, name, about, kind, price: kind ? TAVERN.price[kind] : 0, heard });
+  }
+  return out;
+}
+
+export type BuyRefusal = 'sunk' | 'port' | 'offender' | 'nothing' | 'full' | 'gold';
+
+/** May this ship buy from this seller here and now? Null: yes. */
+export function buyProblem(world: World, me: ShipState, port: number, offer: SellerOffer, ports: readonly Port[] = PORTS): BuyRefusal | null {
+  if (me.sunk) return 'sunk';
+  if (safePortIndex(me.x, me.y, ports) !== port) return 'port';
+  if (isOffenderOf(me, port)) return 'offender';
+  if (!offer.kind) return 'nothing';
+  if (rumoursOf(world, me.id).length >= TAVERN.maxHeld) return 'full';
+  if (me.gold !== undefined && me.gold < offer.price) return 'gold'; // (not rolled yet: buyRumour looks again)
+  return null;
+}
+
+/** Pay a seller of the port you lie in and hear what he knows. */
+export function buyRumour(world: World, me: ShipState, seller: number, ports: readonly Port[] = PORTS): BuyRefusal | null {
+  const port = safePortIndex(me.x, me.y, ports);
+  if (port < 0) return 'port';
+  const offer = tavernOffers(world, port, me, ports)[seller];
+  if (!offer) return 'nothing';
+  const problem = buyProblem(world, me, port, offer, ports);
+  if (problem) return problem;
+  if (goldOf(world, me) < offer.price) return 'gold';
+  const kind = offer.kind!;
+  const t = (world.tavern ??= { rumours: [], bought: [], seq: 0 });
+  const r: Rumour = { id: t.seq + 1, shipId: me.id, kind, port, seller, price: offer.price, x: 0, y: 0, boughtTick: world.tick, expireTick: world.tick + TAVERN.lifeSeconds * TICKS };
+  const held = rumoursOf(world, me.id);
+  const pick = hash(port * 13 + seller, slotOf(world));
+  if (kind === 'treasure') {
+    treasureOf(world);
+    const map = giveMap(world, me.id, 'tavern');
+    if (!map) return 'nothing';
+    Object.assign(r, { x: map.cx, y: map.cy, mapId: map.id, radiusM: map.fuzzM, place: spotsOf()[map.spot]?.island ?? '' });
+  } else if (kind === 'merchant') {
+    const list = merchants(world, me).filter((s) => !held.some((q) => q.targetId === s.id));
+    const s = list[pick % list.length]!;
+    Object.assign(r, { x: Math.round(s.x), y: Math.round(s.y), targetId: s.id, good: s.consign!.good, fromPort: s.consign!.from, toPort: s.consign!.to });
+  } else if (kind === 'outlaw') {
+    const s = outlaws(world, me).find((q) => !held.some((h) => h.targetId === q.id))!;
+    Object.assign(r, { x: Math.round(s.x), y: Math.round(s.y), targetId: s.id, gold: s.bounty ?? 0 });
+  } else {
+    const v = chests(world, me).find((q) => !held.some((h) => h.villageId === q.id))!;
+    Object.assign(r, { x: Math.round(v.pierX), y: Math.round(v.pierY), villageId: v.id, place: v.name, gold: Math.floor(v.treasury), men: v.men, owner: v.owner });
+  }
+  const have = goldOf(world, me);
+  me.gold = have - offer.price;
+  if (me.debtSeen !== undefined) me.debtSeen = me.gold;
+  const purse = purseAt(world, port);
+  if (purse) purse.treasury += offer.price;
+  t.seq = r.id;
+  t.rumours.push(r);
+  t.bought = [...t.bought.filter((k) => k.split(':')[3] === String(slotOf(world))), `${boughtKey(world, me.id, port, seller)}:${kind}`];
+  world.events.push({ type: 'rumourBought', shipId: me.id, rumourId: r.id, kind, gold: offer.price, port });
+  return null;
+}
+
+/** Why a held rumour is of no more use, or null. */
+function spent(world: World, r: Rumour): 'done' | 'stale' | null {
+  if (r.kind === 'treasure') return (world.treasure?.maps ?? []).some((m) => m.id === r.mapId) ? null : 'done';
+  if (world.tick >= r.expireTick) return 'stale';
+  if (r.targetId !== undefined) {
+    const s = world.ships.find((q) => q.id === r.targetId);
+    if (!s || s.sunk || s.abandoned || s.prizeOf) return 'done';
+    if (r.kind === 'merchant' && (!s.consign || s.consign.to !== r.toPort || s.consign.from !== r.fromPort)) return 'stale'; // her voyage is over
+    return null;
+  }
+  const v = (world.villages ?? []).find((q) => q.id === r.villageId);
+  return !v || v.owner !== r.owner || v.treasury < (r.gold ?? 0) / 2 ? 'done' : null;
+}
+
+/** Once a second: rumours that are used up or old leave the list. */
+export function stepTavern(world: World): void {
+  const t = world.tavern;
+  if (!t || t.rumours.length === 0 || world.tick % TICKS !== 0) return;
+  t.rumours = t.rumours.filter((r) => {
+    const why = spent(world, r);
+    if (why && r.kind !== 'treasure') world.events.push({ type: 'rumourOver', shipId: r.shipId, rumourId: r.id, kind: r.kind, why });
+    return !why;
+  });
+}

@@ -5,7 +5,7 @@ import { AGENT_CENTRE_M } from '../sim/contracts';
 import { LEGENDS } from '../sim/legends';
 import { VILLAGES } from '../sim/villages';
 import type { GoalState } from '../sim/goals';
-import type { Contract, World } from '../sim/types';
+import type { Contract, Rumour, World } from '../sim/types';
 
 export interface TaskPin {
   /** The number of the task in the GOALS scroll. */
@@ -31,6 +31,8 @@ export interface PinInput {
   world: Pick<World, 'villages' | 'legends'>;
   goal: GoalState | null;
   job: Contract | undefined;
+  /** TAV-1: the rumours you bought, numbered after the goal and the job. */
+  rumours?: readonly Rumour[];
   ports: readonly Place[];
   sightings: readonly Seen[];
   me: Place;
@@ -76,7 +78,18 @@ export function taskNumbers(hasGoal: boolean, hasJob: boolean): { goal: number |
   return { goal: hasGoal ? 1 : null, job: hasJob ? (hasGoal ? 2 : 1) : null };
 }
 
+/** TAV-1: where a rumour points. A ship has her last sighting, or the place the tavern named. */
+function rumourPin(no: number, r: Rumour, i: PinInput): TaskPin | null {
+  if (r.kind === 'merchant' || r.kind === 'outlaw') {
+    const p = shipPin(no, r.targetId, i.sightings, r);
+    return p && p.note === 'THE PORT\'S TIP' ? { ...p, note: 'THE RUMOUR' } : p;
+  }
+  if (r.kind === 'village') return { no, x: r.x, y: r.y, radiusM: VILLAGES.landRadiusM };
+  return { no, x: r.x, y: r.y, note: 'THE CHART' };
+}
+
 export function taskPins(i: PinInput): TaskPin[] {
   const n = taskNumbers(i.goal !== null, i.job !== undefined);
-  return [n.goal === null ? null : goalPin(n.goal, i), n.job === null ? null : jobPin(n.job, i)].filter((p): p is TaskPin => p !== null);
+  const first = (n.job ?? n.goal ?? 0) + 1; // the rumours come after them
+  return [n.goal === null ? null : goalPin(n.goal, i), n.job === null ? null : jobPin(n.job, i), ...(i.rumours ?? []).map((r, k) => rumourPin(first + k, r, i))].filter((p): p is TaskPin => p !== null);
 }

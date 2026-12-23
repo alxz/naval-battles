@@ -34,7 +34,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **JOB-1 Pins** (done 22 Dec, D124, `dev-log-job-1.md`) | port, village, the agent's circle; for a hunt the last known place, not a live mark; an arrow at the screen edge | several jobs at once |
 | **HC-6b PC gun panel** (done 22 Dec, together with LIFE-1) | as proposed on 21 Dec | |
 | **SO-1 Standing orders** (done 22 Dec, D126, `dev-log-so-1.md`) | the table of section 4: go on, evade, stop with an alarm; the "call friends" tick; speed without lanterns | SO-2 attack (done 22 Dec, D128, `dev-log-so-2.md`), SO-3 escort a merchant |
-| **TAV-1 Tavern** | a TAVERN tab: 2-3 people to talk to, lines in JSON; a rumour sets a pin, news for gold, the governor gives a task | reputation by nation |
+| **TAV-1 Tavern** (done 22 Dec, D129, `dev-log-tav-1.md`; the governor task is left for later) | a TAVERN tab: 2-3 people to talk to, lines in JSON; a rumour sets a pin, news for gold, the governor gives a task | reputation by nation |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

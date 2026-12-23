@@ -1,7 +1,7 @@
 // JOB-1 (your test 22 Dec: the goals card was poor and hard to read): the page of the GOALS scroll. On top only the current tasks, numbered,
 // one short line each; under them the details of every task as a small table. Pure: no Phaser (scenes/GoalsScroll.ts draws it).
 import type { GoalState } from '../sim/goals';
-import type { Contract } from '../sim/types';
+import type { Contract, Rumour } from '../sim/types';
 import { taskNumbers } from './jobPins';
 
 export interface TaskDetails {
@@ -23,6 +23,8 @@ export interface GoalsInput {
   portName: (i: number) => string;
   /** Where the pin of a task is, in a seaman's words ('' = nowhere known). */
   where: (no: number) => string;
+  /** TAV-1: the rumours you follow: the short line of each and the tavern. */
+  rumours?: readonly { kind: Rumour['kind']; line: string; heardAt: string; left: number }[];
 }
 
 const WHAT = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP' } as const;
@@ -111,5 +113,11 @@ export function goalsPage(i: GoalsInput): GoalsPage {
   };
   if (n.goal !== null && i.goal) add(n.goal, 'GOAL OF THE VOYAGE', goalTask(i.goal, i), i.goal.status === 'open' && (i.goal.goal.kind === 'sinkPirate' || i.goal.goal.kind === 'sinkBiggest'));
   if (n.job !== null && i.job) add(n.job, 'JOB FROM THE QUEST BOARD', jobTask(i.job, i));
+  (i.rumours ?? []).forEach((r, k) => {
+    const HOW = { treasure: 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)', merchant: 'CATCH HER BEFORE SHE COMES IN', village: 'LAND AT HER PIER AND STORM THE VILLAGE', outlaw: 'SINK OR TAKE HER FOR THE PRICE' }[r.kind];
+    const rows: [string, string][] = [['HOW', HOW], ['HEARD AT', r.heardAt]];
+    if (r.kind !== 'treasure') rows.push(['GOOD FOR', mmss(r.left)]);
+    add((n.job ?? n.goal ?? 0) + 1 + k, 'RUMOUR FROM A TAVERN', { text: r.line, rows });
+  });
   return page;
 }

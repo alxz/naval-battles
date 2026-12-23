@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand } from './commands';
+import { commandProblem } from '../net/protocol';
+import { newEconomy, purseAt } from './economy';
+import { PORTS } from './port';
+import { SLOT_SECONDS } from './contracts';
+import { mapsOf } from './treasure';
+import { SELLERS, TAVERN, buyRumour, rumoursOf, stepTavern, tavernOffers } from './tavern';
+import { createWorld } from './world';
+import type { ShipState, Village, World } from './types';
+
+const HOME = 0;
+function world(): World {
+  const w = createWorld(5150, 1);
+  w.economy = newEconomy(PORTS.length);
+  return w;
+}
+function captain(w: World, gold = 1000): ShipState {
+  const s = w.ships[0]!;
+  s.x = PORTS[HOME]!.x;
+  s.y = PORTS[HOME]!.y;
+  s.sunk = false;
+  s.nation = 'england';
+  s.gold = gold;
+  delete s.offender;
+  return s;
+}
+const village = (id: number, treasury: number, owner = 'spain'): Village => ({ id, name: `Village ${id}`, x: 0, y: 0, pierX: 500, pierY: 600, owner, flagUp: true, men: 12, room: 40, treasury });
+/** A day on which seller 0 or 1 offers a rumour of this kind. */
+function dayOf(w: World, me: ShipState, kind: string): number {
+  for (let d = 0; d < 40; d++) {
+    w.tick = d * SLOT_SECONDS * 30;
+    const o = tavernOffers(w, HOME, me).find((q) => q.kind === kind);
+    if (o) return o.seller;
+  }
+  throw new Error(`no ${kind} offered`);
+}
+
+describe('TAV-1: the rumours of the tavern', () => {
+  it('two sellers, two different kinds, priced from the data', () => {
+    const w = world();
+    w.villages = [village(1, 200)];
+    const offers = tavernOffers(w, HOME, captain(w));
+    expect(offers).toHaveLength(SELLERS);
+    expect(offers[0]!.kind).not.toBe(offers[1]!.kind);
+    for (const o of offers) expect(o.price).toBe(o.kind ? TAVERN.price[o.kind] : 0);
+  });
+
+  it('a village chest: the gold leaves your purse for the port, the pier is the place', () => {
+    const w = world();
+    w.villages = [village(1, 90), village(2, 300)];
+    const me = captain(w);
+    const seller = dayOf(w, me, 'village');
+    const before = purseAt(w, HOME)!.treasury;
+    expect(buyRumour(w, me, seller)).toBeNull();
+    const r = rumoursOf(w, me.id)[0]!;
+    expect(r).toMatchObject({ kind: 'village', villageId: 2, x: 500, y: 600, gold: 300, men: 12, place: 'Village 2' });
+    expect(me.gold).toBe(1000 - TAVERN.price.village);
+    expect(purseAt(w, HOME)!.treasury).toBe(before + TAVERN.price.village);
+    expect(w.events.at(-1)).toMatchObject({ type: 'rumourBought', kind: 'village' });
+    expect(tavernOffers(w, HOME, me)[seller]!.heard).toBe(true); // one a day from one man
+    expect(buyRumour(w, me, seller)).toBe('nothing');
+    expect(tavernOffers(w, HOME, me)[1 - seller]!.kind).not.toBe('village'); // the other man does not sell the same news
+  });
+
+  it('a treasure rumour puts a map on your chart and lives as long as the map', () => {
+    const w = world();
+    const me = captain(w);
+    const seller = dayOf(w, me, 'treasure');
+    expect(buyRumour(w, me, seller)).toBeNull();
+    const r = rumoursOf(w, me.id)[0]!;
+    expect(mapsOf(w, me.id).map((m) => m.id)).toContain(r.mapId);
+    w.tick = r.expireTick + 30 - (r.expireTick % 30);
+    stepTavern(w);
+    expect(rumoursOf(w, me.id)).toHaveLength(1);
+    w.treasure!.maps = [];
+    stepTavern(w);
+    expect(rumoursOf(w, me.id)).toHaveLength(0);
+  });
+
+  it('refuses: away from a port, too poor, three held, wanted by the fort', () => {
+    const w = world();
+    w.villages = [village(1, 200)];
+    const me = captain(w, 10);
+    const seller = dayOf(w, me, 'village');
+    expect(buyRumour(w, me, seller)).toBe('gold');
+    me.gold = 1000;
+    me.x += 100000;
+    expect(buyRumour(w, me, seller)).toBe('port');
+    captain(w);
+    me.offender = { port: HOME, forgiveLeft: 60 };
+    expect(buyRumour(w, me, seller)).toBe('offender');
+    captain(w);
+    const held = { shipId: me.id, kind: 'village' as const, port: HOME, seller: 0, price: 1, x: 0, y: 0, boughtTick: 0, expireTick: 1e9, villageId: 99, owner: 'spain' };
+    w.tavern = { rumours: [1, 2, 3].map((id) => ({ ...held, id })), bought: [], seq: 3 };
+    expect(buyRumour(w, me, seller)).toBe('full');
+    expect(me.gold).toBe(1000);
+  });
+
+  it('a village rumour goes stale in time and is over when the chest is gone', () => {
+    const w = world();
+    w.villages = [village(1, 200)];
+    const me = captain(w);
+    expect(buyRumour(w, me, dayOf(w, me, 'village'))).toBeNull();
+    const r = rumoursOf(w, me.id)[0]!;
+    w.villages[0]!.treasury = 0;
+    w.tick = 30;
+    stepTavern(w);
+    expect(rumoursOf(w, me.id)).toHaveLength(0);
+    expect(w.events.at(-1)).toMatchObject({ type: 'rumourOver', why: 'done' });
+    w.villages[0]!.treasury = 200;
+    w.tavern!.rumours = [{ ...r }];
+    w.tick = r.expireTick - (r.expireTick % 30) + 30;
+    stepTavern(w);
+    expect(w.events.at(-1)).toMatchObject({ type: 'rumourOver', why: 'stale' });
+  });
+
+  it('a merchant and an outlaw: where they are now; no bounty talk to a pirate', () => {
+    const w = createWorld(5150, 8);
+    w.economy = newEconomy(PORTS.length);
+    const me = captain(w);
+    const [, a, b] = w.ships;
+    a!.shipClass = 'fluyt';
+    a!.nation = 'spain';
+    a!.team = 1;
+    a!.consign = { from: 1, to: 2, good: 'sugar' };
+    a!.x = 3000;
+    a!.y = 3000;
+    b!.nation = 'pirates';
+    b!.team = 1;
+    b!.bounty = 180;
+    expect(buyRumour(w, me, dayOf(w, me, 'merchant'))).toBeNull();
+    expect(rumoursOf(w, me.id)[0]).toMatchObject({ kind: 'merchant', targetId: a!.id, good: 'sugar', fromPort: 1, toPort: 2, x: 3000, y: 3000 });
+    w.tavern = undefined;
+    expect(buyRumour(w, me, dayOf(w, me, 'outlaw'))).toBeNull();
+    expect(rumoursOf(w, me.id)[0]).toMatchObject({ kind: 'outlaw', targetId: b!.id, gold: 180 });
+    w.tavern = undefined;
+    me.nation = 'pirates';
+    for (let d = 0; d < 40; d++) {
+      w.tick = d * SLOT_SECONDS * 30;
+      expect(tavernOffers(w, HOME, me).some((o) => o.kind === 'outlaw')).toBe(false);
+    }
+  });
+
+  it('the command goes through the world and through a LAN client', () => {
+    const w = world();
+    w.villages = [village(1, 200)];
+    const me = captain(w);
+    applyCommand(w, { type: 'buyRumour', shipId: me.id, seller: dayOf(w, me, 'village') });
+    expect(rumoursOf(w, me.id)).toHaveLength(1);
+    expect(commandProblem({ type: 'buyRumour', shipId: me.id, seller: 0 }, me.id)).toBeNull();
+  });
+});

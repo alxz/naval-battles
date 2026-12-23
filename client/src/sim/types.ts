@@ -161,6 +161,8 @@ export type SimEvent =
   | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
+  | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
+  | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' }
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
   | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string } // LS-6; QB-1: `jobs` = the jobs this ship has done now
   | { type: 'contractStage'; shipId: number; kind: ContractKind; toName: string } // QB-4: the epic's first half is done: now bring it to the port
@@ -196,7 +198,7 @@ export type SimEvent =
   | { type: 'happeningLost'; id: number; kind: HappeningKind } // LS-1: nobody came in time
   | { type: 'rumour'; shipId: number; fromId: number; targetId: number; kind: HappeningKind; x: number; y: number } // LS-1: a letter in a bottle told of another find
   | { type: 'lifeboatLost'; shipId: number; men: number } // M4e-3: nobody took the boat in time
-  | { type: 'treasureMap'; shipId: number; spot: number; cx: number; cy: number; source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' } // LS-4: a ship got a treasure map (the X lies within `fuzzM` of the centre)
+  | { type: 'treasureMap'; shipId: number; spot: number; cx: number; cy: number; source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' | 'tavern' } // LS-4: a ship got a treasure map (the X lies within `fuzzM` of the centre)
   | { type: 'treasureX'; shipId: number; spot: number; x: number; y: number } // LS-4: the lookout sees the mark of the map
   | { type: 'digStart'; shipId: number; what: 'dig' | 'salvage'; target: number; seconds: number } // LS-4: a landing party goes ashore to dig (or divers to the wreck)
   | { type: 'digStop'; shipId: number; what: 'dig' | 'salvage'; why: 'moved' | 'enemy' | 'sunk' } // LS-4: the work was broken off
@@ -579,6 +581,7 @@ export interface FleetState {
 }
 
 export interface World {
+  tavern?: TavernState; // TAV-1: the rumours bought (sim/tavern.ts)
   fleet?: FleetState;
   lamps?: { ports: number[]; houses: number[] }; // LS-3b: the harbour lamps and lighthouses now (0 out, 0.5 dim, 1 burning), once a second (sim/daylight.ts stepLamps)
   economy?: Economy; // E1-1: made at the first step (sim/economy.ts)
@@ -692,6 +695,40 @@ export interface ShoreParams {
 
 /** One bot of the arena and its score. */
 /** UI 5: what a ship did in caravans. */
+export type RumourKind = 'treasure' | 'merchant' | 'village' | 'outlaw';
+
+/** TAV-1: a rumour you paid for: the facts as they were when you heard it. */
+export interface Rumour {
+  id: number;
+  shipId: number;
+  kind: RumourKind;
+  port: number; // the tavern
+  seller: number;
+  price: number;
+  x: number; // where to look
+  y: number;
+  radiusM?: number;
+  boughtTick: number;
+  expireTick: number;
+  targetId?: number; // the merchant or the outlaw
+  villageId?: number;
+  mapId?: number;
+  place?: string; // the island or the village
+  good?: string;
+  fromPort?: number;
+  toPort?: number;
+  gold?: number; // the bounty, or the chest
+  men?: number;
+  owner?: string;
+}
+
+export interface TavernState {
+  rumours: Rumour[];
+  /** "ship:port:seller:day:kind": nobody sells you two rumours in a day. */
+  bought: string[];
+  seq: number;
+}
+
 export interface ConvoyStat {
   joined: number; // caravans it sailed in (a new caravan number counts)
   done: number; // voyages it brought home (arrived within a minute of the leader)
@@ -1197,6 +1234,7 @@ export type Command =
   | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
   | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in
   | { type: 'abandonContract'; shipId: number } // LS-6
+  | { type: 'buyRumour'; shipId: number; seller: number } // TAV-1: pay one of the two people of the tavern
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
   | { type: 'setAmmo'; shipId: number; ammo: AmmoType }
   // Test setup (lil-gui): let the computer steer this ship against `enemyId`, or stop (null).

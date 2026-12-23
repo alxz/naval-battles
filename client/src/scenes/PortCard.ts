@@ -35,6 +35,8 @@ export interface PortCardHooks {
   onClose?: () => void;
   /** LS-6: a button of the BOARD tab was pressed (`accept:N` / `abandon`). */
   act?: (id: string, index: number) => void;
+  /** TAV-1: the TAVERN button was pressed. */
+  tavern?: (index: number) => void;
 }
 
 export class PortCard {
@@ -241,7 +243,7 @@ export class PortCard {
     }
     this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.tab, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
+    const key = JSON.stringify([this.tab, view.tavern, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     const tabScroll = this.tabs.scrollLeft;
@@ -260,6 +262,17 @@ export class PortCard {
         return b;
       }),
     );
+    if (view.tavern) {
+      const door = document.createElement('button');
+      door.textContent = 'Tavern';
+      door.className = 'pc-tab pc-door';
+      door.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.touch();
+        this.hooks.tavern?.(this.index);
+      });
+      this.tabs.children[0]?.after(door);
+    }
     this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => { this.hooks.act?.(a.id, this.index); this.lastKey = ''; this.lastMade = -1e9; this.touch(); } })) : []);
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -482,6 +495,7 @@ const CSS = `
 .pc-right{flex:1;min-width:0;display:flex;flex-direction:column;background:#ead8a6;background-image:radial-gradient(rgba(120,80,20,.12) 1px,transparent 1px),linear-gradient(#f0e2b6,#e2cd92);background-size:5px 5px,100% 100%;border:2px solid #2a190c;box-shadow:inset 0 0 14px rgba(110,70,20,.45);}
 .pc-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:8px 8px 0;border-bottom:3px solid #8a6a34;scrollbar-width:none;-webkit-overflow-scrolling:touch;}.pc-tabs::-webkit-scrollbar{display:none;}
 .pc-tab{flex:0 0 auto;white-space:nowrap;font:16px Silkscreen,monospace;text-transform:uppercase;padding:8px 14px;color:#5a4020;background:#d9c286;border:2px solid #8a6a34;border-bottom:none;cursor:pointer;border-radius:3px 3px 0 0;}
+.pc-tab.pc-door{background:linear-gradient(#e6c35c,#b8902f);color:#2a190c;border-color:#2a190c;font-weight:bold;}
 .pc-tab.on{background:#f4e8c2;color:#2b1d10;font-weight:bold;position:relative;top:3px;}
 .pc-wrap{position:relative;flex:1;min-height:0;display:flex;}
 .pc-wrap.pc-more::after{content:"MORE \\25BC";position:absolute;left:0;right:16px;bottom:0;height:30px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;font:12px Silkscreen,monospace;color:#6a4a20;background:linear-gradient(rgba(234,216,166,0),#e2cd92 80%);pointer-events:none;}

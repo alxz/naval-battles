@@ -178,7 +178,11 @@ import { Wake } from './Wake';
 import { screenToWorld, turnAngle, worldToScreen, halfDiagonal } from '../view/worldTurn';
 import { setWorldTurns, worldTurns } from '../view/turnMode';
 import { PortCard } from './PortCard';
-import { portCardView, portInView, portNear, portPoor } from '../view/portCard';
+import { portCardView, portInView, portNear, portPoor, shipsAt } from '../view/portCard';
+import { TavernWindow } from './TavernWindow';
+import { rumourText, tavernView } from '../view/tavern';
+import type { TavernView } from '../view/tavern';
+import { houseOf, rumoursOf } from '../sim/tavern';
 import type { CardView } from '../view/portCard';
 import mapPicture from '../data/mapPicture.json';
 import { otherSize, setUiSize, uiSize } from '../view/uiSize';
@@ -321,6 +325,8 @@ export class SeaScene extends Phaser.Scene {
   private lighthouses!: Lighthouses;
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
+  private tavern!: TavernWindow; // TAV-1: the room over the whole screen
+  private tavernStep = false; // ... Solo stands still under it: one step for what you paid for
   private portCard!: PortCard; // UI-6: the port card (a tap on a name or a ring, the (i) button, U)
   private weatherFailed = false; // HC-5
   private toastSlot: 'top' | 'bottom' = 'top'; // HC-5
@@ -546,7 +552,21 @@ export class SeaScene extends Phaser.Scene {
       view: (i) => this.portCardFor(i),
       size: (i) => TOWN_INFO.get(PORTS[i]?.name ?? '')?.size ?? 'small',
       act: (id) => this.boardAct(id), // LS-6: the quest board's buttons
+      tavern: (index) => this.openTavern(index), // TAV-1
     });
+    this.tavern = new TavernWindow({
+      view: (i) => this.tavernFor(i),
+      night: () => lightNow(this.sim.world) < (1 + DAYLIGHT.nightLight) / 2,
+      buy: (seller) => {
+        this.sim.queueCommand({ type: 'buyRumour', shipId: this.myId, seller });
+        this.tavernStep = true;
+      },
+      read: (port, seller) => {
+        const r = rumoursOf(this.sim.world, this.myId).find((q) => q.port === port && q.seller === seller);
+        return r ? rumourText(this.sim.world, r, PORTS) : null;
+      },
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tavern.destroy());
     this.portCard.setInfoButton(false, () => this.openPortCard(this.infoPort));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.portCard.destroy());
     this.lighthouses = new Lighthouses(this);
@@ -1048,7 +1068,9 @@ export class SeaScene extends Phaser.Scene {
     if (lan) this.decisionPending = false;
     const meNow = this.ship(this.myId);
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
-    const alpha = this.sim.update(lan ? seconds : oneStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const paidStep = this.tavernStep;
+    this.tavernStep = false;
+    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.tavern.isOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
     this.consoleClock += seconds;
     if (this.shipConsole.isShown() && this.consoleClock >= 0.4) {
@@ -1280,6 +1302,24 @@ export class SeaScene extends Phaser.Scene {
         if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
+      if (e.type === 'rumourBought' && e.shipId === this.myId) { // TAV-1: the scroll, the message, the task
+        const r = rumoursOf(this.sim.world, this.myId).find((q) => q.id === e.rumourId);
+        if (r) {
+          const text = rumourText(this.sim.world, r, PORTS);
+          const t = this.sim.world.tick / 30;
+          const line = `${text.line} (PAID ${e.gold} GOLD)`;
+          this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: true });
+          this.battleLog.add(t, `TAVERN: ${line}`);
+          this.tavern.tell(text);
+        }
+      }
+      if (e.type === 'rumourOver' && e.shipId === this.myId) {
+        const t = this.sim.world.tick / 30;
+        const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW' }[e.kind];
+        const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : `${what} IS NO MORE TO BE HAD`;
+        this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: false });
+        this.battleLog.add(t, `TAVERN: ${line}`);
+      }
       if (e.type === 'contractStage' && e.shipId === this.myId) this.say(e.kind === 'epicMap' ? `YOU HAVE THE MAP: BRING IT TO ${e.toName.toUpperCase()}` : `THE BEAK IS YOURS: BRING IT TO ${e.toName.toUpperCase()}`, true, 6000);
       if (e.type === 'contractWait' && e.shipId === this.myId) this.say('THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE', true, 5000);
       if ((e.type === 'contractAccepted' || e.type === 'contractDone' || e.type === 'contractFailed') && e.shipId === this.myId) {
@@ -1484,7 +1524,7 @@ export class SeaScene extends Phaser.Scene {
     this.chart.setTreasure(treasureMarks(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-4
     this.chart.setLegends(legendMarks(this.sim.world, this.ship(this.myId), this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-5b
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
-    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip }); // JOB-1
+    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip }); // JOB-1
     this.chart.setPins(this.pinsNow);
     this.minimap.setPins(this.pinsNow);
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
@@ -1654,6 +1694,7 @@ export class SeaScene extends Phaser.Scene {
         tick: this.sim.world.tick,
         nameOf: (id) => this.goalNameOf(id), // the goal names her from the start, met or not
         portName: (i) => PORTS[i]?.name ?? '?',
+        rumours: rumoursOf(this.sim.world, this.myId).map((r) => ({ kind: r.kind, line: rumourText(this.sim.world, r, PORTS).line, heardAt: `${houseOf(PORTS[r.port]!).name.toUpperCase()}, ${(PORTS[r.port]?.name ?? '?').toUpperCase()}`, left: (r.expireTick - this.sim.world.tick) / 30 })),
         where: (no) => {
           const pin = this.pinsNow.find((p) => p.no === no);
           return pin ? `${pin.note !== undefined ? `${pin.note}: ` : ''}${whereWords(myShip, pin)}` : '';
@@ -2463,7 +2504,7 @@ export class SeaScene extends Phaser.Scene {
   /** HC-4: did this press begin on the interface? `over` = what Phaser found under the pointer BEFORE any handler ran (a window that closes on this very press still counts). */
   private pressOnUi(p: Phaser.Input.Pointer, over: readonly unknown[] = [], toastsPass = false): boolean {
     const hits = toastsPass ? over.filter((o) => !this.boardingUi.isToast(o)) : over; // a plain click that only fires goes through a game message (your wish 21 Dec: a message must not hide the enemy)
-    if (hits.length > 0 || this.time.now < this.uiLockUntil || this.portCard.isOpen()) return true;
+    if (hits.length > 0 || this.time.now < this.uiLockUntil || this.portCard.isOpen() || this.tavern.isOpen()) return true;
     const rects = this.windowRects();
     const toast = this.boardingUi.toastBounds();
     if (toast && !toastsPass) rects.push(toast);
@@ -2560,7 +2601,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** HC-4: every frame: when the last open window closes, the sea ignores clicks for a moment (a tap that closes a card must not steer). */
   private stepUiLock(): void {
-    const open = this.chart.isOpen() || this.anyCardOpen() || this.portCard.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.pauseMenu.isShown();
+    const open = this.chart.isOpen() || this.anyCardOpen() || this.portCard.isOpen() || this.tavern.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.pauseMenu.isShown();
     if (this.uiWasOpen && !open) this.uiLockUntil = this.time.now + 300;
     this.uiWasOpen = open;
   }
@@ -3457,6 +3498,7 @@ export class SeaScene extends Phaser.Scene {
   private onPauseKey(): void {
     if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
     else if (this.boardToast && this.boardToast.until > this.time.now) this.closeToast(); // HC-5: ... and a game message
+    else if (this.tavern.isOpen()) this.tavern.back(); // TAV-1
     else if (this.portCard.isOpen()) this.portCard.close();
     else if (this.shipConsole.isShown()) this.toggleConsole();
     else if (this.messages.windowOpen()) this.messages.closeWindow();
@@ -3571,7 +3613,25 @@ export class SeaScene extends Phaser.Scene {
     if (!port) return null;
     const me = this.arena ? undefined : this.ship(this.myId);
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
-    return portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
+    const card = portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
+    return { ...card, tavern: !this.arena };
+  }
+
+  /** TAV-1: go into the tavern of the port you lie in. */
+  private openTavern(index: number): void {
+    const me = this.arena ? undefined : this.ship(this.myId);
+    if (!me || me.sunk || !this.started) return;
+    if (safePortIndex(me.x, me.y) !== index) return this.portCard.hint('COME INTO THE PORT TO VISIT THE TAVERN');
+    this.portCard.close();
+    this.tavern.open(index);
+  }
+
+  private tavernFor(index: number): TavernView | null {
+    const me = this.ship(this.myId);
+    const port = PORTS[index];
+    if (!port || !me || me.sunk || safePortIndex(me.x, me.y) !== index) return null;
+    const world = this.sim.world;
+    return tavernView({ world, ports: PORTS, index, me, phase: phaseAt(dayClockS(world)), day: dayNumber(world), docked: shipsAt(world, port).docked });
   }
 
   /** GN-2d: the town gazette of a port, from what this page saw (the log's port visits and news) and the world. */
@@ -3597,10 +3657,12 @@ export class SeaScene extends Phaser.Scene {
   private updatePortCard(): void {
     if (this.paused || this.ended) this.portCard.close();
     this.portCard.update();
+    if (this.paused || this.ended) this.tavern.close();
+    this.tavern.update(this.game.loop.delta / 1000, this.lanOn());
     const me = this.arena ? undefined : this.ship(this.myId);
     const inPort = !!me && !me.sunk && this.started && inSafeWater(me.x, me.y);
     this.infoPort = inPort ? safePortIndex(me.x, me.y) : -1;
-    this.portCard.setInfoButton(this.infoPort >= 0 && !this.paused && !this.chart.isOpen() && !this.boardScreen.isOpen());
+    this.portCard.setInfoButton(this.infoPort >= 0 && !this.paused && !this.tavern.isOpen() && !this.roster.isExpanded() && !this.chart.isOpen() && !this.boardScreen.isOpen());
   }
 
   /** UI-6 / HC-4: a press and a release in one place on a port's buoy or town open its card (no longer the whole ring). */

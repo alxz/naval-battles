@@ -148,7 +148,7 @@ export function mapsOf(world: World, shipId: number): TreasureMap[] {
 }
 
 /** Hand a map to this ship: the X of a spot not yet dug and not already on this ship's maps. Null when there is none to give. */
-export function giveMap(world: World, shipId: number, source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal', islands: readonly Island[] = ISLANDS, p: SecretsParams = SECRETS): TreasureMap | null {
+export function giveMap(world: World, shipId: number, source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' | 'tavern', islands: readonly Island[] = ISLANDS, p: SecretsParams = SECRETS): TreasureMap | null {
   const t = treasureOf(world);
   const ship = world.ships.find((s) => s.id === shipId);
   if (!ship || ship.sunk) return null;

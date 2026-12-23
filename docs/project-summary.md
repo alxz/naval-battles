@@ -211,3 +211,6 @@ D127. `scenes/OrdersWindow.ts` (modal, `ORDERS_LAN_SECONDS`, `ordersLayout(..., 
 
 ## SO-2 (22 Dec 2026)
 D128. `sim/attack.ts` (`attackShip`, `attackPlace`, `isBeaten`), chosen by `orderStep` (`actFor`, `villageToSilence`, `stationOff`); `OrderAct` has `attack`, `StandingOrders.village` is `VillageAct`; `route.meet` keeps `broke`, `settle`, `board`, `alongside`. The autopilot queues `fireAt`. Numbers `data/orders.json`. Events `helm`: attack, breakoff, alongside, silenced, giveUp. Next: SO-3 (escort) or TAV-1.
+
+## TAV-1 (22 Dec 2026)
+D129. `sim/tavern.ts` (`tavernOffers`, `buyProblem`, `buyRumour`, `stepTavern`; state `world.tavern`), command `buyRumour`, events `rumourBought` / `rumourOver`, numbers, houses and talk in `data/tavern.json`. `view/tavern.ts` (words), `scenes/TavernWindow.ts` (DOM, full screen; door in `PortCard`), pins and GOALS rows in `view/jobPins.ts` / `goalsPage.ts`. Art: `tools/make_tavern.py` -> layers and sprites in `public/assets/tavern/`; what moves and when `view/tavernStage.ts`, painted by `scenes/tavernStage.ts`. A purchase in paused Solo runs one step (`tavernStep` in `SeaScene`).

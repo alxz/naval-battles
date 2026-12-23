@@ -49,7 +49,7 @@ export function treasureMarks(world: World, shipId: number, seeAll = false): Tre
 export function treasureMessage(e: SimEvent, me: ShipState | undefined): { title: string; line: string; good: boolean } | null {
   if (!me) return null;
   if (e.type === 'treasureMap' && e.shipId === me.id) {
-    const from = e.source === 'captured' ? 'FOUND IN THE PLUNDER' : e.source === 'village' ? 'TAKEN IN THE VILLAGE' : e.source === 'bottle' ? 'THE LETTER IS A MAP' : e.source === 'clue' ? 'A SCRAP LEFT IN THE HOLE' : 'YOUR CHART HAS A NEW MARK';
+    const from = e.source === 'captured' ? 'FOUND IN THE PLUNDER' : e.source === 'village' ? 'TAKEN IN THE VILLAGE' : e.source === 'bottle' ? 'THE LETTER IS A MAP' : e.source === 'clue' ? 'A SCRAP LEFT IN THE HOLE' : e.source === 'tavern' ? 'BOUGHT IN A TAVERN' : 'YOUR CHART HAS A NEW MARK';
     return { title: 'A TREASURE MAP', line: `${from}: A CIRCLE ON YOUR CHART, ${relativeWords(me, { x: e.cx, y: e.cy })}. SAIL IN, WATCH THE SHORE`, good: true };
   }
   if (e.type === 'treasureX' && e.shipId === me.id) return { title: 'LOOKOUT', line: `THE MARK OF THE MAP: AN X ON THE BEACH, ${relativeWords(me, e)}. LIE STILL OFF IT AND DIG`, good: true };

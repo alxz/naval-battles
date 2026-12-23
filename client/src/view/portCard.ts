@@ -66,6 +66,8 @@ export interface CardInput {
 }
 
 export interface CardView {
+  /** TAV-1: a TAVERN button beside the tabs (not for the arena's watcher). */
+  tavern?: boolean;
   title: string;
   nation: string; // the flag picture's key
   ownerName: string;

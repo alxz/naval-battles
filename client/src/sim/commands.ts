@@ -15,6 +15,7 @@ import { rollSkills } from './skills';
 import { orderBroadside } from './guns';
 import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
+import { buyRumour } from './tavern';
 import { clamp } from './math';
 import { cleanOrders } from './orders';
 import { nearestOpenWater } from './spawn';
@@ -236,6 +237,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'abandonContract':
       abandonContract(world, ship.id);
+      break;
+    case 'buyRumour':
+      buyRumour(world, ship, command.seller);
       break;
     case 'jettison':
       // M3 step 7b: a trader throws its cargo over the side to run faster (the hold is empty afterwards).

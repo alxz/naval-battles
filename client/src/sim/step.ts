@@ -1,4 +1,5 @@
 import { stepContracts } from './contracts';
+import { stepTavern } from './tavern';
 import { stepPayouts } from './payouts';
 import { stepTowFree } from './towFree';
 import { stepEconomy, stepPortBudget } from './economy';
@@ -239,6 +240,7 @@ export function stepWorld(
   if (tuning.seaEvents !== false) stepTreasure(world, islands); // LS-4 (D110): treasure maps, digging, secret places
   if (tuning.seaEvents !== false) stepLegends(world, islands); // LS-5 (D110): whirlpool, the Flying Dutchman, the kraken
   stepContracts(world); // LS-6: the quest board's carry jobs
+  stepTavern(world); // TAV-1: rumours that are used up or old
   stepLamps(world); // LS-3b: harbour lamps and lighthouses, once a second
   stepWeather(world, dt); // LS-3 (D110): rain, squalls, snow, waterspouts
   const phase = phaseChange(world); // LS-2: night falls, dawn breaks (for the log and the screen)
