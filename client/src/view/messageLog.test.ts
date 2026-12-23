@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlaps } from './hudLayout';
 import { hudLayout, touchButtonRects } from './hudLayout';
-import { goalsButton, goalsIconPc, messagesIcon, paperButton, clockText, LOG_LIMIT, MessageLog, PAGE_SIZE, pageCount, pageOf } from './messageLog';
+import { goalsButton, goalsIconPc, messagesIcon, paperButton, clockText, LOG_LIMIT, MessageLog, PAGE_SIZE, pageCount, pageOf, keptInLog } from './messageLog';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'YOU LOST 5 MEN, THEY LOST 8'): LogMessage => ({ atSeconds: n, title: 'BOARDING WON!', line, good: true });
@@ -79,4 +79,16 @@ describe('M4g-5 the icon column on a phone', () => {
       expect(overlaps(g, t)).toBe(false);
     });
   }
+});
+
+describe('UI-9: only the important messages are kept', () => {
+  it('the night, a sighting, the helmsman and a port fee are not kept', () => {
+    const log = new MessageLog();
+    for (const title of ['NIGHT FALLS', 'ENEMY IN SIGHT', 'LOOKOUT', 'ALARM!', 'PORT FEE: 10 GOLD', 'NASSAU FIRES ON YOU']) log.add({ atSeconds: 1, title, line: '', good: true });
+    expect(log.items).toHaveLength(0);
+    expect(log.total).toBe(0);
+  });
+  it('gold, jobs, boarding, a village lost and anything new are kept', () => {
+    for (const title of ['JOB TAKEN', 'CARGO SOLD: +80 GOLD', 'BOARDED!', 'PRIZE SOLD!', 'WANTED!', 'NASSAU LOST', 'RUMOUR', 'SOMETHING NEW']) expect(keptInLog(title)).toBe(true);
+  });
 });

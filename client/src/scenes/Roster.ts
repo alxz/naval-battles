@@ -49,6 +49,10 @@ export class Roster {
     return this.box.y + this.box.h;
   }
 
+  expand(): void {
+    this.expanded = true;
+  }
+
   isExpanded(): boolean {
     return this.expanded;
   }

@@ -28,6 +28,30 @@ export function pageOf(items: readonly LogMessage[], total: number, page: number
   return { items: items.slice(Math.max(0, end - size), end), last: total - p * size };
 }
 
+/**
+ * UI-9 (your note 23 Dec): two questions are asked of a message. Is it urgent? Then it pops up (the scene decides that). Is it important,
+ * will you want to read it later? Only then it goes into MESSAGES. Not kept: the hour and the weather, what you see with your own eyes, the
+ * helmsman's running word, answers to a key you have just pressed, and steps of something still going on.
+ * A new message is kept unless it is named here.
+ */
+export const PASSING_TITLES: ReadonlySet<string> = new Set([
+  // the hour, the lanterns, the weather
+  'NIGHT FALLS', 'DAWN', 'LANTERNS', 'SHIP CLOCK', 'SQUALL', 'RAIN', 'SNOW', 'BOSUN',
+  // what is in sight
+  'ENEMY IN SIGHT', 'LOOKOUT', 'THE SEA TURNS!', 'WHIRLPOOL!', 'CREW',
+  // the helmsman
+  'LAND AHEAD!', 'BEARING AWAY!', 'ALARM!', 'CLEAR FOR ACTION!', 'BREAK OFF!', 'SHE IS OURS FOR THE TAKING', 'THE GUNS ARE SILENT', 'WE LET HER BE', 'ALL CLEAR', 'SHE IS STILL THERE', 'DANGER ON THE WAY', 'AGROUND AGAIN!', 'NO WAY ROUND!',
+  // answers to your call, and the routine of a port
+  'WAIT', 'NO ENEMY IN SIGHT', 'NO FRIENDS NEAR', 'HELP CALLED!',
+  // still going on
+  'GUN HIT', 'GUN SILENCED', 'THE PARTY IS ASHORE', 'THE DIVERS ARE DOWN', 'DIGGING STOPPED', 'DIVING STOPPED',
+]);
+
+/** Titles that carry a name: "PORT FEE: 10 GOLD", "<VILLAGE> FIRES ON YOU", "<VILLAGE> FIGHTING". */
+export function keptInLog(title: string): boolean {
+  return !PASSING_TITLES.has(title) && !title.startsWith('PORT FEE:') && !title.endsWith(' FIRES ON YOU') && !title.endsWith(' FIGHTING');
+}
+
 export class MessageLog {
   readonly items: LogMessage[] = [];
   /** Grows with every change, so the scene redraws only when something happened. */
@@ -36,6 +60,7 @@ export class MessageLog {
   total = 0;
 
   add(m: LogMessage): void {
+    if (!keptInLog(m.title)) return;
     this.total++;
     this.items.push(m);
     if (this.items.length > LOG_LIMIT) this.items.shift();

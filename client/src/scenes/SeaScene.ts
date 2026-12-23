@@ -354,7 +354,6 @@ export class SeaScene extends Phaser.Scene {
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
   private fireMode: 'aimed' | 'broadside' = 'aimed'; // GN-1: AIMED (a click aims the guns, the default) or BROADSIDE (the old way: a whole side at once)
-  private tabKey: Phaser.Input.Keyboard.Key | null = null;
   private aimNote!: Phaser.GameObjects.Text; // GN-1: a short word under the icon row: OUT OF ARC, RELOADING, AIMED FIRE ...
   private aimNoteUntil = 0;
   // GN-2: the aim. PC: while SHIFT is held the cross follows the mouse; touch: a first tap sets it for AIM_TOUCH_MS, a second tap on it fires.
@@ -612,7 +611,7 @@ export class SeaScene extends Phaser.Scene {
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
     this.choiceKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE, Phaser.Input.Keyboard.KeyCodes.FOUR].map((code) => keyboard.addKey(code)); // M4-4: the plunder window
     this.backspaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
-    this.tabKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
+    keyboard.addCapture(Phaser.Input.Keyboard.KeyCodes.TAB); // the browser must not move the focus
     this.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.escKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     keyboard.on('keydown-PAGEUP', () => this.hud.scrollDebug(-this.hud.debugPage())); // Squadrons 3: the help list (H) scrolls by pages
@@ -654,6 +653,12 @@ export class SeaScene extends Phaser.Scene {
     );
     this.targetWindow = new TargetWindow(this, (yes) => this.answerTarget(yes));
     this.taskPins = new TaskPins(this);
+    // UI-9 (your wish 23 Dec): TAB shows the goals, SHIFT + TAB the messages. By the key event, so a quick press is never lost.
+    this.input.keyboard?.on('keydown-TAB', (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.shiftKey) this.toggleMessages();
+      else this.toggleGoals();
+    });
     this.input.keyboard?.on('keydown-N', () => this.targetWindow.isOpen() && this.answerTarget(false)); // JOB-1: CHASE HER? [N]
     // Mouse wheel: roll to zoom in and out (this turns the automatic combat zoom off: you took over; rolling out at
     // the lowest zoom opens the spyglass for a few seconds);
@@ -1032,7 +1037,6 @@ export class SeaScene extends Phaser.Scene {
       if (this.villageScreen.isOpen()) this.villageScreen.key('esc'); // VIL-2: Esc = WITHDRAW / DONE
       else this.onPauseKey();
     }
-    if (this.tabKey && Phaser.Input.Keyboard.JustDown(this.tabKey)) this.toggleMessages();
     if (this.paused) {
       // Paused: no orders and no simulation; the picture stays as it is.
     } else if (this.arena) this.readArenaInput(seconds);
@@ -1940,7 +1944,7 @@ export class SeaScene extends Phaser.Scene {
 
     // H shows or hides the debug text (keys and all the numbers).
     if (Phaser.Input.Keyboard.JustDown(this.keys.H)) this.panel.toggleDebugText();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.B)) this.toggleFireMode(); // your wish 22 Dec: B (TAB is for MESSAGES)
+    if (Phaser.Input.Keyboard.JustDown(this.keys.B)) this.toggleFireMode(); // your wish 22 Dec: B (TAB is for GOALS and MESSAGES)
     if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.toggleConsole();
     // L saves the battle log (M3 step 7d), as in the arena.
     if (Phaser.Input.Keyboard.JustDown(this.keys.L)) this.downloadLog();
@@ -2575,10 +2579,20 @@ export class SeaScene extends Phaser.Scene {
     this.boardingUi.setToastAlpha(r ? this.toastFade : 1);
   }
 
-  /** TAB: the MESSAGES page, open and shut (your wish 22 Dec). */
+  /** TAB: the GOALS window, open and shut; it takes the place of MESSAGES. */
+  private toggleGoals(): void {
+    if (this.roster.isExpanded()) return this.roster.collapse();
+    if (!this.started || this.arena || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.tavern.isOpen()) return;
+    this.messages.closeWindow();
+    this.ordersWindow.close();
+    this.roster.expand();
+  }
+
+  /** SHIFT + TAB: the MESSAGES page, open and shut. */
   private toggleMessages(): void {
     if (this.messages.windowOpen()) return this.messages.closeWindow();
-    if (!this.started || this.arena || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.roster.isExpanded()) return;
+    if (!this.started || this.arena || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.tavern.isOpen()) return;
+    this.roster.collapse();
     this.ordersWindow.close();
     this.messages.openWindow();
   }

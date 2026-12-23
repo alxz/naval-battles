@@ -223,3 +223,6 @@ D131. `sim/tavern.ts`: `tableSellers`, `strangerOffer` (seller 2, turn = (world 
 
 ## TAV-4 (23 Dec 2026)
 D132. `dropRumour` (sim/tavern.ts, command and protocol); GOALS buttons (`PaperLine.action`); no sea zoom under GOALS / MESSAGES; `infoButtonSpot` (view/portHit.ts) puts the (i) button at the pier; tavern: two different windows, `hooks.left` returns to the port card, `zoomFit` / `clampFit` for the scene, `stepTextSize` over the text. Parked: crew hiring in the tavern.
+
+## UI-9 (23 Dec 2026)
+D133. TAB goals, SHIFT+TAB messages (by `keydown-TAB`); `keptInLog` (view/messageLog.ts) keeps passing messages out of MESSAGES. Proposals waiting: `solo-career-plan-{ru,en}.md`, `battle-brief-{ru,en}.md`; new chat start: `next-chat-start-2026-12-23.md`.

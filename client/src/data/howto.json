@@ -17,7 +17,8 @@
       "G              GRAPPLE AND BOARD (CLOSE AND SLOW),",
       "               LAND AT A PIER, DIG AT AN X",
       "C              CALL THE FRIENDS YOU SEE",
-      "B / TAB        AIMED FIRE, BROADSIDE / MESSAGES",
+      "B              AIMED FIRE OR BROADSIDE",
+      "TAB / SH+TAB   GOALS / MESSAGES",
       "ESC            PAUSE, CLOSES THE OPEN WINDOW"
     ],
     [

@@ -183,5 +183,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | TAV-2 | Bigger, livelier tavern, bigger letters, night prices | Done 22 Dec, `dev-log-tav-2.md` |
 | TAV-3 | Clickable tavern tables with rumours; nodding keeper, sleeping cat | Done 22 Dec, `dev-log-tav-3.md` |
 | TAV-4 | Giving tasks up, port button at the pier, tavern windows and zoom | Done 23 Dec, `dev-log-tav-4.md` |
+| UI-9 | TAB goals, SHIFT+TAB messages; MESSAGES keeps only the important | Done 23 Dec, `dev-log-ui-9.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.
