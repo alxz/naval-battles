@@ -1,17 +1,16 @@
 // `npm run build:test`: one HTML file with everything inside (code, pictures, sounds, fonts),
 // for testers. It opens from the disk with a double click: no web server, no Python, no Node.
 // No tuning panel; the version shows in a corner. Output: dist-test/naval-battles-test-<date>.html
-import { readFileSync, renameSync } from 'node:fs';
+import { renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { BUILD_LABEL } from './src/view/buildLabel';
 
 const two = (n: number): string => String(n).padStart(2, '0');
 const now = new Date();
 const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`;
-// The step name comes from the arena log's build label (view/arenaLog.ts), e.g. "M3 step 6d".
-const label = /BUILD_LABEL = '([^(']*)/.exec(readFileSync('src/view/arenaLog.ts', 'utf8'))?.[1]?.trim() ?? 'test';
-const info = `${label} · ${stamp.slice(0, 10)} ${stamp.slice(11, 13)}:${stamp.slice(13)}`;
+const info = `${BUILD_LABEL} · ${stamp.slice(0, 10)} ${stamp.slice(11, 13)}:${stamp.slice(13)}`;
 
 export default defineConfig({
   define: {

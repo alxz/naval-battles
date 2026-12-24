@@ -23,7 +23,7 @@ Paste into the Project instruction field (replaces the 21 Dec text). Details liv
 
 ## Delivery (every step that changes code)
 1. Start from `origin/main`. The developer commits by hand; never commit or push. Commit messages never mention AI.
-2. Bump `view/version.ts` and prepend to `BUILD_LABEL` in `view/arenaLog.ts` (huge string, no apostrophes).
+2. Change `VERSION` in `view/version.ts` and `BUILD_NOTE` in `view/buildLabel.ts` (one sentence, no apostrophes); add the same note on top of the list in `docs/build-history.md`.
 3. `npm test`, `npx tsc --noEmit`, `npm run build`, `npm run build:test`, `npx vite build --config vite.host.config.ts`. If `sim/` changed: headless build and two 90-minute arenas (seeds 5150, 777), warnings 0; no full `npm test` meanwhile.
 4. Test screens yourself: PC 1280x720 and phone 844x390; report.
 5. Docs: dev log EN+RU, game plan `naval-game-plan-v0.8-{en,ru}` (last decision D133), living-sea and solo-depth plans, `project-summary.md`; sync Project copies.

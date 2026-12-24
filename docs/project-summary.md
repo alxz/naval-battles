@@ -238,3 +238,6 @@ D136. `world.speedScale` (written by `Simulation.update`, absent at x1) tells th
 
 ## LAN-1 (23 Dec 2026)
 D137. The town on LAN. `PortMoney.noWork` (made by `unpaidOffers` in `net/lanBattle.ts`) tells a page which offers a port cannot pay, because the host hides the purses. Several captains may hold the same job (`jobKey`, `rivalsFor` in `sim/contracts.ts`; the escrow is held once) or rumour (`toldToday` in `sim/tavern.ts`, `Rumour.by`, `Rumour.spot`); the first one wins, the others get reason `taken` with `byShipId`. Bots: `narrowSails` and `lookSeconds` (`sim/bot.ts`) work from `fastSeaScale` 1.3 on (LAN only). Arena baseline: 5150 `cf3cc29613dfe322`, 777 `8595713b69fec875` (play as in AUD-1c). Tests `net/lanTown.test.ts`, `sim/lanConvoy.test.ts`. Next: AUD-2.
+
+## AUD-2 (23 Dec 2026)
+D138. `view/buildLabel.ts`: `BUILD_LABEL` = `VERSION` + `BUILD_NOTE`, one short line; old notes in `docs/build-history.md`. With every delivery change `VERSION`, `BUILD_NOTE` and add the note on top of the history (`view/buildLabel.test.ts` checks that they agree). `shortBuildLabel` is gone. Arena baseline as in LAN-1. Next: AUD-3 (audit plan), linter.

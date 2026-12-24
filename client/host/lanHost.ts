@@ -40,7 +40,7 @@ import { NET } from '../src/sim/data';
 import { MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
 import type { HostMessage } from '../src/net/protocol';
 import { STEP_SECONDS } from '../src/sim/step';
-import { BUILD_LABEL } from '../src/view/arenaLog';
+import { BUILD_LABEL } from '../src/view/buildLabel';
 
 const typed = hostOptions(process.argv.slice(2));
 const opt = { ...typed, dist: resolve(typed.dist), dir: resolve(typed.dir) };

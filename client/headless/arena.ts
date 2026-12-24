@@ -20,7 +20,8 @@ import { startDaylight } from '../src/sim/daylight';
 import { startWeather } from '../src/sim/weather';
 import { Simulation } from '../src/sim/simulation';
 import { STEP_SECONDS } from '../src/sim/step';
-import { ArenaLog, BUILD_LABEL, headerLines } from '../src/view/arenaLog';
+import { ArenaLog, headerLines } from '../src/view/arenaLog';
+import { BUILD_LABEL } from '../src/view/buildLabel';
 
 interface Options {
   minutes: number; // game minutes per run
