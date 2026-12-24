@@ -60,8 +60,8 @@ const known: Check = (f) => {
 };
 
 // `satisfies` with every key of the plan: a new field of a plan must get its check here too.
-const ATTACK = { ropes: count('ropes'), boarders: count('boarders'), snipers: count('snipers'), holders: count('holders'), style: word('style', STYLES), grape: flag('grape'), grenades: flag('grenades'), armour: flag('armour'), rum: flag('rum') } satisfies Record<keyof AttackPlan, Check>;
-const DEFENCE = { line1: count('line1'), line2: count('line2'), snipers: count('snipers'), cutters: count('cutters'), style: word('style', STYLES), nets: flag('nets'), grenades: flag('grenades'), armour: flag('armour'), rum: flag('rum') } satisfies Record<keyof DefencePlan, Check>;
+const ATTACK = { ropes: count('ropes'), boarders: count('boarders'), snipers: count('snipers'), holders: count('holders'), style: word('style', STYLES), grape: flag('grape'), grenades: flag('grenades'), armour: flag('armour'), rum: flag('rum'), aim: maybe('aim', word('aim', ['cutters', 'officer'])) } satisfies Record<keyof AttackPlan, Check>;
+const DEFENCE = { line1: count('line1'), line2: count('line2'), snipers: count('snipers'), cutters: count('cutters'), style: word('style', STYLES), nets: flag('nets'), grenades: flag('grenades'), armour: flag('armour'), rum: flag('rum'), aim: maybe('aim', word('aim', ['boarders', 'officer'])) } satisfies Record<keyof DefencePlan, Check>;
 const attackPlan = all(...Object.values(ATTACK));
 const defencePlan = all(...Object.values(DEFENCE));
 const plan: Check = (f) => {
@@ -91,7 +91,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   board: whole('targetId'),
   boardPlan: plan,
   boardParley: number('share'),
-  boardAnswer: word('answer', ['accept', 'refuse']),
+  boardAnswer: all(word('answer', ['accept', 'refuse', 'counter']), maybe('share', number('share'))),
   boardLeave: nothing,
   boardYield: nothing,
   acceptContract: whole('offer'),

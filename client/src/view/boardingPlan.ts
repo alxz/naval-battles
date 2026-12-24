@@ -20,6 +20,7 @@ export interface PlanContext {
   items: number; // boarding items in the hold
   ropesNow: number; // ropes still holding (after the first wave)
   thrown: boolean; // the first wave has thrown the ropes
+  nests?: number; // BS-1a: places in the mast tops (absent: no limit)
 }
 
 /** The largest value each slider may take now, given the others. */
@@ -31,7 +32,7 @@ export function sliderMax(plan: AttackPlan, c: PlanContext, key: SliderKey): num
     case 'boarders':
       return Math.max(0, limit - plan.snipers - plan.holders);
     case 'snipers':
-      return Math.max(0, limit - plan.boarders - plan.holders);
+      return Math.min(c.nests ?? Infinity, Math.max(0, limit - plan.boarders - plan.holders));
     case 'holders':
       return Math.max(0, Math.min(c.thrown ? c.ropesNow : plan.ropes, limit - plan.boarders - plan.snipers));
   }
@@ -51,7 +52,7 @@ export function setSlider(plan: AttackPlan, c: PlanContext, key: SliderKey, valu
     next.ropes = Math.min(Math.max(next.ropes, r.min), r.max);
   }
   if (key !== 'holders') next.holders = Math.min(next.holders, c.thrown ? c.ropesNow : next.ropes);
-  return fitAttack(next, c.crew, c.ropeStock, c.items, c.ropesNow, c.thrown);
+  return fitAttack(next, c.crew, c.ropeStock, c.items, c.ropesNow, c.thrown, WAVE, c.nests);
 }
 
 /** Turn an item on or off; on only while the hold has one more for it. */
@@ -69,7 +70,7 @@ export function nextStyle(style: WaveStyle): WaveStyle {
 /** A preset's plan, with the style that beats the enemy's last one (or the preset's own at the first wave). */
 export function presetPlan(preset: Preset, c: PlanContext, lastEnemy: WaveStyle | undefined): AttackPlan {
   const style = lastEnemy ? counterStyle(lastEnemy) : preset === 'careful' ? 'hold' : preset === 'balanced' ? 'volley' : 'rush';
-  return presetAttack(preset, c.crew, c.ropeStock, c.items, c.ropesNow, c.thrown, style);
+  return presetAttack(preset, c.crew, c.ropeStock, c.items, c.ropesNow, c.thrown, style, WAVE, c.nests);
 }
 
 /** AUTO: the bosun's plan, by the strength ratio and the morale (the bots' own preset rule). */
@@ -142,6 +143,7 @@ export interface DefContext {
   items: number;
   ropes: number; // their ropes that hold (0 before the first wave: they have not thrown yet)
   thrown: boolean;
+  nests?: number; // BS-1a: places in the mast tops
 }
 
 /** Cutters: at most 2 a rope once the ropes are out; before the first wave, at most CUTTERS_BEFORE of the crew (a guess). */
@@ -150,6 +152,7 @@ export const CUTTERS_BEFORE = 0.25;
 export function defSliderMax(plan: DefencePlan, c: DefContext, key: DefSliderKey): number {
   const others = plan.line1 + plan.line2 + plan.snipers + plan.cutters - plan[key];
   const room = Math.max(0, Math.floor(c.crew) - others);
+  if (key === 'snipers') return Math.min(room, c.nests ?? Infinity);
   if (key !== 'cutters') return room;
   const cap = c.thrown ? 2 * c.ropes : Math.floor(c.crew * CUTTERS_BEFORE);
   return Math.min(room, cap);
@@ -157,7 +160,7 @@ export function defSliderMax(plan: DefencePlan, c: DefContext, key: DefSliderKey
 
 export function setDefSlider(plan: DefencePlan, c: DefContext, key: DefSliderKey, value: number): DefencePlan {
   const v = Math.max(0, Math.min(Math.round(value), defSliderMax(plan, c, key)));
-  return fitDefence({ ...plan, [key]: v }, c.crew, c.items);
+  return fitDefence({ ...plan, [key]: v }, c.crew, c.items, c.nests);
 }
 
 export function toggleDefItem(plan: DefencePlan, c: DefContext, key: DefItemKey): DefencePlan {
@@ -169,7 +172,8 @@ export function toggleDefItem(plan: DefencePlan, c: DefContext, key: DefItemKey)
 /** A preset's defence, with the style that beats the attacker's last one (HOLD at the first wave: it beats a RUSH). */
 export function presetDefencePlan(preset: Preset, c: DefContext, lastEnemy: WaveStyle | undefined): DefencePlan {
   const style = lastEnemy ? counterStyle(lastEnemy) : 'hold';
-  const p = presetDefence(preset, c.crew, c.ropes, c.items, style);
+  // BS-1a: before the first wave no rope is out yet: expect ropesGuess of them (0 meant ONE cutter, and it was carried on).
+  const p = presetDefence(preset, c.crew, c.thrown ? c.ropes : WAVE.ropesGuess, c.items, style, c.nests);
   return setDefSlider(p, c, 'cutters', p.cutters);
 }
 

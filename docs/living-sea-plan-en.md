@@ -191,5 +191,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | AUD-2 | The build label in its own file | Done 23 Dec, `dev-log-aud-2.md` |
 | CV-1 | On a LAN a merchant waits for her guard | Done 23 Dec, `dev-log-cv-1.md` |
 | AUD-3 | The types of `sim/` by topic | Done 23 Dec, `dev-log-aud-3.md` |
+| BS-1a | New rules of boarding: the cry, mast tops, officers, pikes, the counter-sum | Done 24 Dec, `dev-log-bs-1a.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

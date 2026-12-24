@@ -22,7 +22,7 @@ import upwindJson from '../data/upwind.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { NetParams, AmmoParams, AmmoType, AutopilotParams, OrderParams, BotParams, FriendFireParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, PrizeParams, LifeboatParams, WorldBounds } from './types';
+import type { NetParams, AmmoParams, AmmoType, AutopilotParams, OrderParams, BotParams, FriendFireParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, WaveStyle, PrizeParams, LifeboatParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -37,6 +37,7 @@ export const SURRENDER: SurrenderParams = boardingJson.surrender;
 export const BOARDING: BoardingParams = boardingJson.boarding;
 /** M4e-2 (D102): boarding wave numbers. */
 export const WAVE: WaveParams = boardingJson.wave;
+export const BOARD_CRIES: Record<WaveStyle, readonly string[]> = boardingJson.cries; // BS-1a: what a captain cries before a wave
 /** M4-3 (D94): prize numbers. */
 export const PRIZE: PrizeParams = boardingJson.prize;
 

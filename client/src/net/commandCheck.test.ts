@@ -5,8 +5,8 @@ import type { ClientCommandType } from './commandCheck';
 import { HostCore } from './lanBattle';
 import { commandProblem } from './protocol';
 
-const attack: AttackPlan = { ropes: 3, boarders: 20, snipers: 4, holders: 3, style: 'rush', grape: true, grenades: false, armour: false, rum: true };
-const defence: DefencePlan = { line1: 20, line2: 10, snipers: 4, cutters: 3, style: 'hold', nets: true, grenades: false, armour: false, rum: false };
+const attack: AttackPlan = { ropes: 3, boarders: 20, snipers: 4, holders: 3, style: 'rush', grape: true, grenades: false, armour: false, rum: true, aim: 'officer' };
+const defence: DefencePlan = { line1: 20, line2: 10, snipers: 4, cutters: 3, style: 'hold', nets: true, grenades: false, armour: false, rum: false, aim: 'boarders' };
 
 /** One good command of every kind a client may send (the type makes sure that none is missing). */
 const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
@@ -28,7 +28,7 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   board: { type: 'board', shipId: 1, targetId: 2 },
   boardPlan: { type: 'boardPlan', shipId: 1, plan: attack },
   boardParley: { type: 'boardParley', shipId: 1, share: 0.5 },
-  boardAnswer: { type: 'boardAnswer', shipId: 1, answer: 'refuse' },
+  boardAnswer: { type: 'boardAnswer', shipId: 1, answer: 'counter', share: 0.75 },
   boardLeave: { type: 'boardLeave', shipId: 1 },
   boardYield: { type: 'boardYield', shipId: 1 },
   acceptContract: { type: 'acceptContract', shipId: 1, offer: 0 },

@@ -49,9 +49,33 @@ export interface Boarding {
   parleys: number;
   parleyAskedWave?: number; // the wave a bot already thought about a ransom in
   report?: WaveReport;
+  // BS-1a: a bot (or AUTO) side picks its style of the coming wave BEFORE the other side plans, and its captain cries out.
+  calledRound?: number; // the round the styles and the cries below were made for
+  nextA?: WaveStyle; // the style the attacker's bot will fight the coming wave with
+  nextD?: WaveStyle;
+  cryA?: BoardCry; // what the attacker's captain cries before the coming wave (true or a lie)
+  cryD?: BoardCry;
+  downA?: number; // officers shot in this boarding (each weakens his crew until its end)
+  downD?: number;
+  woundedA?: number; // of the men lost: wounded, not killed (for the surgeon of a later step; today both are out)
+  woundedD?: number;
 }
 
 export type WaveStyle = 'rush' | 'volley' | 'hold';
+
+/** BS-1a: the cry of a captain before a wave: it names a style (perhaps not the real one). */
+export interface BoardCry {
+  style: WaveStyle;
+  line: number; // which of the lines of data/boarding.json "cries" for this style
+}
+
+/** BS-1a: where most of the men go. Attack: over the side, to the ropes, to the mast tops. */
+export type AttackPost = 'board' | 'guard' | 'masts';
+/** Defence: to the rail with pikes and nets, to the axes, to the mast tops. */
+export type DefencePost = 'pikes' | 'cut' | 'masts';
+export type AttackAim = 'cutters' | 'officer';
+export type DefenceAim = 'boarders' | 'officer';
+export type CrewKind = 'trader' | 'pirate' | 'navy';
 
 /** The attacker's plan for one wave (M4e-2). Men: boarders + snipers + holders at most the committed share of the crew. */
 export interface AttackPlan {
@@ -64,6 +88,7 @@ export interface AttackPlan {
   grenades: boolean;
   armour: boolean;
   rum: boolean;
+  aim?: AttackAim; // BS-1a: whom the men in the tops shoot at (none: the cutters)
 }
 
 /** The defender's plan for one wave. */
@@ -77,12 +102,14 @@ export interface DefencePlan {
   grenades: boolean;
   armour: boolean;
   rum: boolean;
+  aim?: DefenceAim; // BS-1a: none: the holders and the boarders
 }
 
 /** A ransom offer: the attacker asks `share` of the defender's gold; the defender answers (M4e-2). */
 export interface Parley {
   share: number;
   from: 'attacker' | 'defender'; // M4e-4: the defender may offer a ransom too; the other side answers
+  counter?: boolean; // BS-1a: the attacker's own sum in answer to an offer (still the same talk of the two)
 }
 
 /** What a wave did (the screen's report; enemy numbers it shows are bands, see sim/boarding2.ts `scoutBand`). */
@@ -100,6 +127,9 @@ export interface WaveReport {
   styleA: WaveStyle;
   styleD: WaveStyle;
   styleWinner: 'attacker' | 'defender' | null;
+  woundedA?: number; // BS-1a: of lostA, the wounded
+  woundedD?: number;
+  pikesBroken?: number;
 }
 
 /** M4-2 (D93): boarding numbers (data/boarding.json "boarding"). */
@@ -188,7 +218,7 @@ export interface WaveParams {
   boardersPerRope: number; // calibration 5 Dec: a plan may throw one rope per this many boarders (more ropes than the crossing needs)
   deckReserve: number; // share of the defender's reserve that joins the fight on the decks after a breakthrough
   decksCaptureRatio: number; // decks taken and the defender's men below this x the boarders left: the ship is taken (no surrender roll)
-  offerPoorRatio: number; // M4e-4: a bot attacker below this men ratio takes half the defender's gold as a ransom
+  offerPoorRatio: number; // M4e-4, BS-1a: a bot attacker below this men ratio takes half the defender's gold as a ransom
   offerFairRatio: number; // ... below this, three quarters; above, only all of it with low morale
   repelLossShare: number; // the attacker is thrown back after losing this share of the men he could commit
   defenderBonus: number; // calibration 5 Dec: the defender's own-deck bonus in a wave (the old rounds used boarding.defenderBonus 1.1)
@@ -236,5 +266,23 @@ export interface WaveParams {
   rebornSeconds: number; // UI 4: a sold prize and its old captor may not hit or board each other for this long (or until she is far from the port, or the captor did another deed)
   rebornPortFactor: number; // ... or until she is this many safe-zone radii from the port she was sold at
   truceSeconds: number; // M4f-2: after a boarding that ends without a capture the two ships may not hit each other this long
-  stock: Record<string, { ropes: number; items: number }>;
+  stock: Record<string, { ropes: number; items: number; pikes: number }>;
+  // BS-1a
+  offerMinGold: number; // a bot attacker takes no ransom under this many gold
+  cutterHit: number; // cutters one hit from the tops puts out (they stand in the open at the rail)
+  coverHit: number; // ... other men per hit (they have cover): attackers' shots at line 1
+  coverHitD: number; // ... defenders' shots at holders and boarders
+  officerAim: number; // chance per hit that the officer falls when the tops aim at him
+  botOfficerAim: number; // a bot in the tops aims at the officer with this chance
+  nests: Record<string, number>; // places in the mast tops
+  nestMin: number; // this many shooters always go up
+  officers: Record<string, { count: number; loss: number }>; // officers aboard, and the share of the crew's power each one lost takes away
+  pikesNone: number; // power of a defence without a single pike (with a pike for every man of line 1: 1)
+  pikeBreak: number; // share of the pikes in use that break in a wave
+  woundedShare: number; // of the men lost
+  ropesSpare: number; // ropes a bot throws above what its boarders need
+  ropesGuess: number; // ropes a defender expects before they are thrown
+  cryTruth: Record<CrewKind, number>; // how often a bot captain's cry is true
+  postAttack: Record<AttackPost, { holders: number }>; // holders per rope
+  postDefence: Record<DefencePost, { line1: number; line2: number; cutters: number }>; // shares of the crew (cutters: at most 2 a rope)
 }

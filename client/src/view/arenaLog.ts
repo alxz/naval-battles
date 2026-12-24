@@ -705,7 +705,7 @@ export class ArenaLog {
         this.add(now, `BOARDS: ${who(world, e.shipId)} grapples ${who(world, e.targetId)}${e.struck ? ' (struck: taken without a fight)' : ''} (${e.attackers} men against ${e.defenders})`);
       } else if (e.type === 'boardWave') {
         this.waves++;
-        this.add(now, `WAVE ${e.wave}: ${who(world, e.shipId)} against ${who(world, e.targetId)}: lost ${e.lostAttackers} / ${e.lostDefenders} men, ropes cut ${e.ropesCut}, ${e.ropesLeft} hold${e.report ? `; styles ${e.report.styleA} / ${e.report.styleD}${e.report.styleWinner ? ` (${e.report.styleWinner} edge)` : ''}, ${e.report.crossed} crossed${e.report.decks ? ', decks reached' : ''}${e.report.broke ? ', a line broke' : ''}` : ''}`);
+        this.add(now, `WAVE ${e.wave}: ${who(world, e.shipId)} against ${who(world, e.targetId)}: lost ${e.lostAttackers} / ${e.lostDefenders} men, ropes cut ${e.ropesCut}, ${e.ropesLeft} hold${e.report ? `; styles ${e.report.styleA} / ${e.report.styleD}${e.report.styleWinner ? ` (${e.report.styleWinner} edge)` : ''}, ${e.report.crossed} crossed${e.report.decks ? ', decks reached' : ''}${e.report.broke ? ', a line broke' : ''}${e.report.officerA ? ', the boarders lost an officer' : ''}${e.report.officerD ? ', the defenders lost an officer' : ''}` : ''}`);
       } else if (e.type === 'parted') {
         this.parted++;
         this.add(now, `PARTED: every rope of ${who(world, e.shipId)} was cut by ${who(world, e.targetId)} after ${e.waves} waves`);
@@ -736,6 +736,10 @@ export class ArenaLog {
         this.add(now, `TIME UP (LAN): ${who(world, e.shipId)} vs ${who(world, e.otherId)}: ${what}`);
       } else if (e.type === 'parleyRefused') {
         this.add(now, `RANSOM REFUSED: ${who(world, e.shipId)} refuses ${Math.round(e.share * 100)}% (${e.from === 'attacker' ? 'asked by' : 'offered by'} ${who(world, e.targetId)})`);
+      } else if (e.type === 'boardCry') {
+        this.add(now, `CRY (wave ${e.wave}): the captain of ${who(world, e.shipId)} shouts "${e.text}" (${e.style.toUpperCase()}) at ${who(world, e.targetId)}`);
+      } else if (e.type === 'parleyCounter') {
+        this.add(now, `RANSOM: ${who(world, e.shipId)} wants ${Math.round(e.share * 100)}% (${e.gold} gold) from ${who(world, e.targetId)}, not less`);
       } else if (e.type === 'withdrew') {
         this.add(now, `WITHDRAWS: ${who(world, e.shipId)} casts off from ${who(world, e.targetId)} after ${e.waves} waves`);
       } else if (e.type === 'lifeboatLost') {

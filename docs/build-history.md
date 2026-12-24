@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- BS-1a: new rules of boarding: before a wave the enemy captain shouts (true or a lie), shooters have places in the mast tops and may aim at the officer, pikes, axes ready in the first wave, a ransom may be offered before the fight and he may name his own sum; the old screen shows the shout in its log
 - AUD-3: the types of the rules are sorted by topic in sim/types, sim/types.ts only passes them on; the game itself is unchanged
 - CV-1: on a LAN a merchant waits at sea up to 3 minutes for a guard who fell behind, but not close to her port
 - AUD-2: the build label has a file of its own and is short, the history of the builds is in docs/build-history.md; the game itself is unchanged

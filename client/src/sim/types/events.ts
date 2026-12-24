@@ -110,6 +110,8 @@ export type SimEvent =
   | { type: 'ransom'; shipId: number; targetId: number; gold: number; waves: number }
   | { type: 'yielded'; shipId: number; byShipId: number; waves: number } // M4e-4: the defender struck in a boarding (then 'captured')
   | { type: 'parleyRefused'; shipId: number; targetId: number; share: number; from: 'attacker' | 'defender' } // M4e-4: a ransom offer or demand was refused
+  | { type: 'parleyCounter'; shipId: number; targetId: number; share: number; gold: number } // BS-1a: the attacker (shipId) answers an offer with his own sum
+  | { type: 'boardCry'; shipId: number; targetId: number; wave: number; style: WaveStyle; text: string } // BS-1a: the captain of shipId cries before a wave (only to a living captain)
   | { type: 'helpCalled'; shipId: number; called: number; refused?: 'cooldown' | 'noFoe' | 'noFriend'; wait?: number } // 13c: the answer to a call for help
   | { type: 'netTimeout'; shipId: number; otherId: number; what: 'plan' | 'answer' | 'prize' } // MP-2: a captain did not answer in time; the default was taken
   // M4-3 (D94): what the captor did with its prize, and how a prize voyage ended.

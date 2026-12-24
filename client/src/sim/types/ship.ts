@@ -104,6 +104,7 @@ export interface ShipState {
   lanterns?: boolean; // LS-2: false = lanterns put out (dark at night); undefined or true = lit
   veterancy?: number; // M4e-2: the crew's boarding veterancy 0..1 (snipers aim better)
   boardRopes?: number; // M4e-2: grapples aboard (refilled free in port until the M5 market)
+  boardPikes?: number; // BS-1a: pikes aboard (some break in a boarding; refilled free in port)
   boardItems?: number; // M4e-2: boarding items aboard (grape, grenades, nets, armour, rum; one each per wave)
   boardCooldown?: number; // M4-2: seconds until it may try to board again (after a boarding was repelled)
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */

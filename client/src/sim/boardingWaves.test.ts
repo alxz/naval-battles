@@ -1,7 +1,7 @@
 // M4e-2 (D102): waves in the world: plans by commands, the player's side waiting, ransom, ropes, stock, bots.
 import { describe, expect, it } from 'vitest';
 import { boardStock, goldOf, startBoarding, stepBoarding } from './boarding';
-import { botAcceptsOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
+import { botAnswersOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
 import { newBot } from './bot';
 import { applyCommand } from './commands';
 import { crewOf } from './condition';
@@ -114,7 +114,8 @@ describe('M4e-2 waves in the world', () => {
     applyCommand(w, { type: 'boardPlan', shipId: 1, plan: { ...RUSH, ropes: 3, boarders: 20, snipers: 0, holders: 0 } });
     expect(w.boardings?.[0]?.attPlan?.ropes).toBe(3);
     run(w, WAVE.waveSeconds + 1);
-    expect(w.boardings?.[0]?.ropes).toBeLessThanOrEqual(3);
+    const wave = w.events.find((e) => e.type === 'boardWave');
+    expect(wave?.type === 'boardWave' ? wave.ropesCut + wave.ropesLeft : 0).toBe(3); // (all three may be cut in this wave: then the ships have parted)
     expect(w.boardings?.[0]?.attPlan).toBeUndefined();
   });
   it('a defence plan is taken for the defender and an attack plan is ignored from it', () => {
@@ -274,12 +275,18 @@ describe('M4e-4 the defender: offers, answers, striking', () => {
     return { w, att, me };
   }
   it('a bot attacker takes half when its odds are poor, three quarters when fair, only all of it when strong and shaken; no gold: no deal', () => {
-    expect(botAcceptsOffer(30, 30, 0.7, 0.5, 100)).toBe('accept');
-    expect(botAcceptsOffer(50, 30, 0.7, 0.5, 100)).toBe('refuse');
-    expect(botAcceptsOffer(50, 30, 0.7, 0.75, 100)).toBe('accept');
-    expect(botAcceptsOffer(90, 30, 0.7, 1, 100)).toBe('refuse');
-    expect(botAcceptsOffer(90, 30, 0.4, 1, 100)).toBe('accept');
-    expect(botAcceptsOffer(30, 30, 0.7, 1, 0)).toBe('refuse');
+    expect(botAnswersOffer(30, 30, 0.7, 0.5, 400)).toEqual({ answer: 'accept' });
+    expect(botAnswersOffer(45, 30, 0.7, 0.75, 400)).toEqual({ answer: 'accept' });
+    expect(botAnswersOffer(90, 30, 0.7, 1, 400)).toEqual({ answer: 'refuse' });
+    expect(botAnswersOffer(90, 30, 0.4, 1, 400)).toEqual({ answer: 'accept' });
+    expect(botAnswersOffer(30, 30, 0.7, 1, 0)).toEqual({ answer: 'refuse' });
+  });
+  it('BS-1a: one step too little: he names his own sum (your fight, 60 against 47: half is not enough, he wants 75%); two steps: no; under 100 gold: no', () => {
+    expect(botAnswersOffer(60, 47, 0.7, 0.5, 3747)).toEqual({ answer: 'counter', share: 0.75 });
+    expect(botAnswersOffer(90, 30, 0.4, 0.75, 400)).toEqual({ answer: 'counter', share: 1 });
+    expect(botAnswersOffer(90, 30, 0.4, 0.5, 400)).toEqual({ answer: 'refuse' });
+    expect(botAnswersOffer(30, 30, 0.7, 0.5, 190)).toEqual({ answer: 'refuse' });
+    expect(botAnswersOffer(60, 47, 0.7, 0.5, 120)).toEqual({ answer: 'refuse' });
   });
   it('the player as defender waits for his plan: no wave comes by itself', () => {
     const { w } = defending();
@@ -294,7 +301,8 @@ describe('M4e-4 the defender: offers, answers, striking', () => {
     run(w, 0.1);
     const accepted = w.events.some((e) => e.type === 'ransom');
     const refused = w.events.some((e) => e.type === 'parleyRefused' && e.from === 'defender');
-    expect(accepted || refused).toBe(true);
+    const countered = w.events.some((e) => e.type === 'parleyCounter' && e.targetId === 2); // BS-1a: or he names his own sum
+    expect(accepted || refused || countered).toBe(true);
     if (accepted) expect(att.gold).toBeGreaterThan(0);
     else expect(me.gold).toBe(400);
   });

@@ -97,17 +97,17 @@
     "boardersPerRope": 4,
     "deckReserve": 0.5,
     "decksCaptureRatio": 1.6,
-    "defenderBonus": 1.0,
+    "defenderBonus": 1.22,
     "rollMin": 0.65,
     "rollMax": 1.35,
     "repelLossShare": 0.6,
-    "offerPoorRatio": 1.3,
-    "offerFairRatio": 2,
+    "offerPoorRatio": 1.1,
+    "offerFairRatio": 1.6,
     "maxRopes": 12,
     "shots": 2,
-    "snipeBase": 0.12,
+    "snipeBase": 0.25,
     "snipeVet": 0.28,
-    "snipeMax": 0.4,
+    "snipeMax": 0.53,
     "vetWin": 0.05,
     "vetPower": 0.2,
     "vetBotMax": 0.4,
@@ -115,9 +115,9 @@
     "rumAim": 0.8,
     "rumPower": 1.1,
     "officerChance": 0.05,
-    "cutLow": 0.55,
-    "cutHigh": 0.8,
-    "holderFactor": 0.7,
+    "cutLow": 0.5,
+    "cutHigh": 0.75,
+    "holderFactor": 0.3,
     "exchanges": 4,
     "deckExchanges": 3,
     "breakShare": 0.4,
@@ -152,24 +152,120 @@
     "stock": {
       "sloop": {
         "ropes": 12,
-        "items": 4
+        "items": 4,
+        "pikes": 24
       },
       "brigantine": {
         "ropes": 20,
-        "items": 8
+        "items": 8,
+        "pikes": 40
       },
       "caravel": {
         "ropes": 16,
-        "items": 6
+        "items": 6,
+        "pikes": 30
       },
       "fluyt": {
         "ropes": 14,
-        "items": 4
+        "items": 4,
+        "pikes": 20
       },
       "frigate": {
         "ropes": 40,
-        "items": 12
+        "items": 12,
+        "pikes": 80
+      }
+    },
+    "offerMinGold": 100,
+    "cutterHit": 2,
+    "coverHit": 0.5,
+    "coverHitD": 0.8,
+    "officerAim": 0.4,
+    "botOfficerAim": 0.3,
+    "nests": {
+      "sloop": 6,
+      "caravel": 8,
+      "fluyt": 8,
+      "brigantine": 10,
+      "frigate": 16
+    },
+    "nestMin": 2,
+    "officers": {
+      "sloop": {
+        "count": 1,
+        "loss": 0.1
+      },
+      "caravel": {
+        "count": 2,
+        "loss": 0.08
+      },
+      "fluyt": {
+        "count": 2,
+        "loss": 0.08
+      },
+      "brigantine": {
+        "count": 2,
+        "loss": 0.08
+      },
+      "frigate": {
+        "count": 3,
+        "loss": 0.05
+      }
+    },
+    "pikesNone": 0.9,
+    "pikeBreak": 0.2,
+    "woundedShare": 0.5,
+    "ropesSpare": 2,
+    "ropesGuess": 6,
+    "cryTruth": {
+      "trader": 0.8,
+      "pirate": 0.65,
+      "navy": 0.6
+    },
+    "postAttack": {
+      "board": {
+        "holders": 0
+      },
+      "guard": {
+        "holders": 0.7
+      },
+      "masts": {
+        "holders": 0
+      }
+    },
+    "postDefence": {
+      "pikes": {
+        "line1": 0.6,
+        "line2": 0.2,
+        "cutters": 0.05
+      },
+      "cut": {
+        "line1": 0.45,
+        "line2": 0.15,
+        "cutters": 0.3
+      },
+      "masts": {
+        "line1": 0.5,
+        "line2": 0.15,
+        "cutters": 0.1
       }
     }
+  },
+  "cries": {
+    "rush": [
+      "OVER THE RAIL, LADS!",
+      "CUTLASSES OUT!",
+      "AT THEM! AT THEM!"
+    ],
+    "volley": [
+      "PRIME YOUR MUSKETS!",
+      "PICK YOUR MARK!",
+      "GIVE THEM LEAD!"
+    ],
+    "hold": [
+      "CLOSE RANKS!",
+      "LET THEM COME!",
+      "STAND FAST, ALL!"
+    ]
   }
 }

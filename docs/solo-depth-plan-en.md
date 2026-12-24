@@ -46,6 +46,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **AUD-2** (done 23 Dec, D138, `dev-log-aud-2.md`) | the build label in its own file, the history of builds in the docs | AUD-3... splitting files |
 | **CV-1** (done 23 Dec, D139, `dev-log-cv-1.md`) | on a LAN a merchant waits up to 3 minutes for her guard | |
 | **AUD-3** (done 23 Dec, D140, `dev-log-aud-3.md`) | the types of `sim/` sorted by topic | boarding BS-1a..d, then the rest of the audit |
+| **BS-1a** (done 24 Dec, D141, `dev-log-bs-1a.md`) | new rules of boarding | BS-1b: the new screen |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

@@ -3,7 +3,7 @@ import { giveMap, startDig } from './treasure';
 import { landAt, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
-import { boardingOf, canPayRansom, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
+import { boardingOf, canPayRansom, counterOffer, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
 import { WAVE } from './data';
 import { applyPrizeChoice } from './prize';
 import { addCaptain, isHuman, prizeWindowOf, removeCaptain } from './captains';
@@ -184,6 +184,14 @@ export function applyCommand(world: World, command: Command): void {
       const answering = b.parley.from === 'attacker' ? b.defenderId : b.attackerId;
       if (answering !== ship.id) break;
       const { share, from } = b.parley;
+      if (command.answer === 'counter') {
+        // BS-1a: only the attacker answers an offer with his own sum, and only with a larger one the payer can pay.
+        const more = clamp(command.share ?? 0, 0, 1);
+        if (from !== 'defender' || more <= share || !canPayRansom(world, def, more)) break;
+        delete b.waiting;
+        counterOffer(world, b, att, def, more);
+        break;
+      }
       delete b.parley;
       delete b.waiting;
       if (command.answer === 'accept' && canPayRansom(world, def, share)) payRansom(world, b, att, def, share); // UI 3: not with an empty purse

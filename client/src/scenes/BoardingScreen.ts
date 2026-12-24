@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import artJson from '../data/shipArt.json';
 import { boardStock, boardingOf } from '../sim/boarding';
 import { crewOf } from '../sim/condition';
-import { NET, WAVE } from '../sim/data';
+import { BOARD_CRIES, NET, WAVE } from '../sim/data';
 import type { AttackPlan, Boarding, DefencePlan, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
 import { boardingLayout, inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { BoardingLayout, Rect } from '../view/boardingLayout';
@@ -34,6 +34,7 @@ import {
   waveResultCard,
 } from '../view/boardingPlan';
 import type { DefContext, DefItemKey, DefSliderKey, ItemKey, PlanContext, SliderKey } from '../view/boardingPlan';
+import { nestPlaces } from '../sim/boarding2';
 import type { Preset } from '../sim/boarding2';
 import { iconSize } from '../view/boardingIcons';
 import { makeIconTextures } from './iconTextures';
@@ -183,6 +184,7 @@ export class BoardingScreen {
   private waitingStep = false; // a plan or a parley was sent; the next step answers
   private waitSince = 0; // M4g-5: seconds the screen has waited for that step (a failsafe frees the buttons)
   private parleyAsked: number | null = null;
+  private refusedDemand = false; // BS-1a: we said FIGHT ON; without a plan under way no wave follows, so the closed talk ends the wait
   private anim = { t: 0, lostA: 0, lostD: 0, ropesCut: 0, crossed: 0, decks: false, seed: 1 };
   private end: EndCard | null = null;
   private pendingEnd: EndCard | null = null;
@@ -201,7 +203,7 @@ export class BoardingScreen {
   // What the screen knows of the fight (refreshed from the world between waves).
   private me: ShipState | null = null;
   private foe: ShipState | null = null;
-  private info = { round: 0, ropes: 0, thrown: false, myMorale: 0.75, foeMorale: 0.75, parleys: 0, lastEnemy: undefined as WaveStyle | undefined, myMen: 0, foeMen: 0, ropeStock: 0, items: 0 };
+  private info = { round: 0, ropes: 0, thrown: false, myMorale: 0.75, foeMorale: 0.75, parleys: 0, lastEnemy: undefined as WaveStyle | undefined, heard: undefined as WaveStyle | undefined, myMen: 0, foeMen: 0, ropeStock: 0, items: 0 };
   private tints = { a: 0xffffff, d: 0xffffff };
   private nations = { a: 'pirates', d: 'pirates' };
 
@@ -264,6 +266,7 @@ export class BoardingScreen {
     this.resultCard = null;
     this.waitingStep = false;
     this.parleyAsked = null;
+    this.refusedDemand = false;
     this.demand = null;
     this.strikeArmed = 0;
     this.officerLostA = false;
@@ -289,6 +292,7 @@ export class BoardingScreen {
     this.foe = foe;
     this.vetAtOpen = Math.round((me.veterancy ?? 0) * 100);
     this.readWorld(world);
+    this.hearCry(world);
     this.freshPlan();
     this.autoClock = 0;
     this.zone.setSize(this.width, this.height).setInteractive();
@@ -371,8 +375,10 @@ export class BoardingScreen {
       const fought = this.pendingReport !== null;
       const answered = this.parleyAsked !== null && (!b || !b.parley);
       const asked = this.mode === 'defence' && !!b && b.parley?.from === 'attacker';
-      if (ended || fought || answered || asked) {
+      const settled = this.refusedDemand && !!b && !b.parley && !(this.mode === 'attack' ? b.attPlan : b.defPlan);
+      if (ended || fought || answered || asked || settled) {
         this.waitingStep = false;
+        this.refusedDemand = false;
         if (this.parleyAsked !== null && !this.pendingEnd && b && this.refused) this.logLines.push(`THEY REFUSE ${Math.round(this.parleyAsked * 100)}%!`);
         this.parleyAsked = null;
         this.refused = false;
@@ -433,6 +439,7 @@ export class BoardingScreen {
         else {
           this.phase = 'plan';
           this.readWorld(world);
+          this.hearCry(world);
           if (this.lastReport) this.resultCard = { ...waveResultCard(this.lastReport, this.mode === 'attack' ? 'attacker' : 'defender', this.info), left: RESULT_SECONDS };
           if (this.auto) this.freshPlan();
           else this.keepPlan();
@@ -454,29 +461,29 @@ export class BoardingScreen {
   // --- actions ------------------------------------------------------------------------------------------------------
 
   private ctx(): PlanContext {
-    return { crew: this.info.myMen, ropeStock: this.info.ropeStock, items: this.info.items, ropesNow: this.info.ropes, thrown: this.info.thrown };
+    return { crew: this.info.myMen, ropeStock: this.info.ropeStock, items: this.info.items, ropesNow: this.info.ropes, thrown: this.info.thrown, nests: nestPlaces(this.me?.shipClass ?? '') };
   }
 
   private dctx(): DefContext {
-    return { crew: this.info.myMen, items: this.info.items, ropes: this.info.ropes, thrown: this.info.thrown };
+    return { crew: this.info.myMen, items: this.info.items, ropes: this.info.ropes, thrown: this.info.thrown, nests: nestPlaces(this.me?.shipClass ?? '') };
   }
 
   /** A new plan for this mode: AUTO's, or the chosen preset's. */
   private freshPlan(): void {
     if (this.mode === 'attack') {
-      this.plan = this.auto ? autoPlan(this.ctx(), this.info.foeMen, this.info.myMorale, this.info.lastEnemy) : presetPlan(this.preset, this.ctx(), this.info.lastEnemy);
+      this.plan = this.auto ? autoPlan(this.ctx(), this.info.foeMen, this.info.myMorale, this.info.heard ?? this.info.lastEnemy) : presetPlan(this.preset, this.ctx(), this.info.heard ?? this.info.lastEnemy);
     } else {
-      this.dplan = this.auto ? autoDefence(this.dctx(), this.info.foeMen, this.info.myMorale, this.info.lastEnemy) : presetDefencePlan(this.preset, this.dctx(), this.info.lastEnemy);
+      this.dplan = this.auto ? autoDefence(this.dctx(), this.info.foeMen, this.info.myMorale, this.info.heard ?? this.info.lastEnemy) : presetDefencePlan(this.preset, this.dctx(), this.info.heard ?? this.info.lastEnemy);
     }
   }
 
   /** The last plan carried to the next wave, fitted to the men and ropes left. */
   private keepPlan(): void {
     if (this.mode === 'attack') {
-      const p = this.plan ?? presetPlan(this.preset, this.ctx(), this.info.lastEnemy);
+      const p = this.plan ?? presetPlan(this.preset, this.ctx(), this.info.heard ?? this.info.lastEnemy);
       this.plan = setSlider(p, this.ctx(), 'boarders', p.boarders);
     } else {
-      const p = this.dplan ?? presetDefencePlan(this.preset, this.dctx(), this.info.lastEnemy);
+      const p = this.dplan ?? presetDefencePlan(this.preset, this.dctx(), this.info.heard ?? this.info.lastEnemy);
       this.dplan = setDefSlider(p, this.dctx(), 'cutters', p.cutters);
     }
   }
@@ -519,6 +526,7 @@ export class BoardingScreen {
     if (!this.demand) return;
     this.logLines.push(a === 'accept' ? 'YOU PAY THE RANSOM' : 'YOU REFUSE TO PAY!');
     this.demand = null;
+    this.refusedDemand = a === 'refuse';
     this.waitingStep = true;
     this.waitSince = 0;
     this.host.onAnswer(a);
@@ -563,6 +571,13 @@ export class BoardingScreen {
     this.phase = 'wave';
   }
 
+  /** BS-1a: the log shows what their captain cries before the coming wave (it may be a lie). The new screen will show it by him. */
+  private hearCry(world: World): void {
+    const b = this.me ? boardingOf(world, this.me.id) : undefined;
+    const cry = this.mode === 'attack' ? b?.cryD : b?.cryA;
+    if (cry) this.logLines.push(`THEY SHOUT: ${BOARD_CRIES[cry.style][cry.line] ?? ''}`);
+  }
+
   private readWorld(world: World): void {
     const me = this.me ? world.ships.find((s) => s.id === this.me!.id) : undefined;
     const foe = this.foe ? world.ships.find((s) => s.id === this.foe!.id) : undefined;
@@ -579,6 +594,7 @@ export class BoardingScreen {
       foeMorale: b ? (att ? b.moraleD : b.moraleA) : this.info.foeMorale,
       parleys: b?.parleys ?? this.info.parleys,
       lastEnemy: att ? b?.styleD : b?.styleA,
+      heard: (att ? b?.cryD : b?.cryA)?.style, // BS-1a: what their captain cries now
       myMen: me ? Math.floor(crewOf(me)) : 0,
       foeMen: foe ? Math.floor(crewOf(foe)) : 0,
       ropeStock: stock.ropes,
@@ -681,7 +697,7 @@ export class BoardingScreen {
     }
     const share = nextRansomShare(this.info.parleys);
     if (inside(l.ransom, x, y)) {
-      if (share !== null && this.info.round >= 1 && !this.demand && (this.mode === 'attack' || (this.me?.gold ?? 0) >= 1)) {
+      if (share !== null && (this.info.round >= 1 || this.mode === 'defence') && !this.demand && (this.mode === 'attack' || (this.me?.gold ?? 0) >= 1)) {
         this.parleyAsked = share;
         this.refused = false;
         this.logLines.push(this.mode === 'attack' ? `YOU DEMAND ${Math.round(share * 100)}% OF THEIR GOLD` : `YOU OFFER ${Math.round(share * 100)}% OF YOUR GOLD`);
@@ -1706,7 +1722,7 @@ export class BoardingScreen {
     this.plate(u, l.auto, this.auto ? COLOURS.on : COLOURS.plate, this.auto ? 0x9be08b : COLOURS.edge, 0.95);
     this.labelled(l.auto, 'auto', ['AUTO', ''], this.auto ? '#ffffff' : '#cfe6f7', false, big);
     const share = nextRansomShare(this.info.parleys);
-    const canParley = share !== null && this.info.round >= 1 && (this.mode === 'attack' || (this.me?.gold ?? 0) >= 1); // UI 3: no gold, nothing to offer
+    const canParley = share !== null && (this.info.round >= 1 || this.mode === 'defence') && (this.mode === 'attack' || (this.me?.gold ?? 0) >= 1); // BS-1a: an offer may come before the first wave; UI 3: no gold, nothing to offer
     this.plate(u, l.ransom, COLOURS.plate, canParley ? COLOURS.edge : COLOURS.dim, 0.95);
     const verb = this.mode === 'attack' ? 'RANSOM' : 'OFFER';
     const pct = share !== null ? `${Math.round(share * 100)}%` : '';

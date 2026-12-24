@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'the types of the rules are sorted by topic in sim/types, sim/types.ts only passes them on; the game itself is unchanged';
+export const BUILD_NOTE = 'new rules of boarding: before a wave the enemy captain shouts (true or a lie), shooters have places in the mast tops and may aim at the officer, pikes, axes ready in the first wave, a ransom may be offered before the fight and he may name his own sum; the old screen shows the shout in its log';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

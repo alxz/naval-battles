@@ -31,19 +31,19 @@ describe('M4e-2 styles', () => {
 });
 
 describe('M4e-2 numbers', () => {
-  it('a sniper hits 0.12 + 0.28 x veterancy, at most 0.40; rum x0.8', () => {
-    expect(snipeChance(0, false)).toBeCloseTo(0.12);
-    expect(snipeChance(1, false)).toBeCloseTo(0.4);
-    expect(snipeChance(5, false)).toBeCloseTo(0.4);
-    expect(snipeChance(0, true)).toBeCloseTo(0.12 * WAVE.rumAim);
+  it('a sniper hits snipeBase + snipeVet x veterancy (0.25 .. 0.53), at most snipeMax; rum x0.8', () => {
+    expect(snipeChance(0, false)).toBeCloseTo(0.25);
+    expect(snipeChance(1, false)).toBeCloseTo(0.53);
+    expect(snipeChance(5, false)).toBeCloseTo(0.53);
+    expect(snipeChance(0, true)).toBeCloseTo(0.25 * WAVE.rumAim);
   });
-  it('a rope is cut with chance 0 / cutLow / cutHigh for 0 / 1 / 2 cutters, x0.7 with a holder on every rope', () => {
+  it('a rope is cut with chance 0 / cutLow / cutHigh for 0 / 1 / 2 cutters, x holderFactor with a holder on every rope', () => {
     expect(cutChance(0, 0)).toBe(0);
     expect(cutChance(1, 0)).toBeCloseTo(WAVE.cutLow);
     expect(cutChance(2, 0)).toBeCloseTo(WAVE.cutHigh);
     expect(cutChance(3, 0)).toBeCloseTo(WAVE.cutHigh);
-    expect(cutChance(1, 1)).toBeCloseTo(WAVE.cutLow * 0.7);
-    expect(cutChance(1, 0.5)).toBeCloseTo(WAVE.cutLow * 0.85);
+    expect(cutChance(1, 1)).toBeCloseTo(WAVE.cutLow * WAVE.holderFactor);
+    expect(cutChance(1, 0.5)).toBeCloseTo(WAVE.cutLow * (1 + WAVE.holderFactor) / 2);
   });
   it('the line power: men x skill x morale x items x style', () => {
     expect(linePower(10, 0, 1, 1, 1)).toBeCloseTo(10);
