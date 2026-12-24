@@ -48,7 +48,7 @@ export type Command =
   | { type: 'grantMap'; shipId: number } // LS-4: Solo / goal: the captain is handed a treasure map (the goal "find the treasure")
   | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
   // VB-1a: the battle for three roads (sim/villageAssault.ts). `men` and `means` are [left, centre, right].
-  | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style: WaveStyle }
+  | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style?: WaveStyle }
   | { type: 'villageRound'; shipId: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice } // the next round
   | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy
   | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)

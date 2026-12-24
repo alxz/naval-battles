@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'bots now storm villages over three roads at once, with a square and a strong house; your village screen stays the old one until VB-1b';
+export const BUILD_NOTE = 'the village battle now has its own screen: secret deeds before it, your plan for three roads, rounds with their shout and READY, the strong house with terms, and an end card, on PC and phone';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

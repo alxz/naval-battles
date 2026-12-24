@@ -10,7 +10,7 @@ import mapPicture from '../data/mapPicture.json';
 import villagesJson from '../data/villages.json';
 import { refillAmmo } from './ammo';
 import { boardingOf, boardStock, goldOf } from './boarding';
-import { humanIds } from './captains';
+import { humanIds, isHuman } from './captains';
 import { crewOf, wholeCrew } from './condition';
 import { nightStormFactor } from './daylight';
 import { SHIP_CLASSES, WAVE, crewCap } from './data';
@@ -224,7 +224,7 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
     ship.gold = goldOf(world, ship) + gold;
     ammo = refillAmmo(ship);
   }
-  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, untilTick: world.tick + Math.round((own ? p.ownWindowSeconds : p.decideSeconds) * 30), estimate, shown });
+  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, untilTick: world.tick + Math.round((own || isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * 30), estimate, shown });
   learn(world, key, v, estimate);
   const relation = own ? 'own' : shown === 'none' ? 'unknown' : 'foe';
   world.events.push({ type: 'villageLanded', shipId: ship.id, villageId: v.id, relation, shown, estimate, gold, ammo });

@@ -83,6 +83,7 @@ import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
+import { assaultView } from '../view/assaultView';
 import { chartVillages, hintVillageId, villageHint, villageToast, villageView, spectatorVillages } from '../view/villageUi';
 import { VILLAGE_SITES, villageGunCount } from '../sim/villages';
 
@@ -856,8 +857,16 @@ export class SeaScene extends Phaser.Scene {
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
     this.announce = new Announce(this);
     this.villageScreen = new VillageScreen(this, {
-      onStorm: (men, items, style) => {
-        this.sim.queueCommand({ type: 'villageAssault', shipId: this.myId, men, items, style });
+      onAttack: (men, means) => {
+        this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means });
+        this.decisionPending = true;
+      },
+      onRound: (style, help, citadel) => {
+        this.sim.queueCommand({ type: 'villageRound', shipId: this.myId, style, help, citadel });
+        this.decisionPending = true;
+      },
+      onDeed: (deed, road) => {
+        this.sim.queueCommand({ type: 'villageDeed', shipId: this.myId, deed, road });
         this.decisionPending = true;
       },
       onWithdraw: () => {
@@ -1456,7 +1465,10 @@ export class SeaScene extends Phaser.Scene {
     }
     this.boardScreen.update(this.sim.world, seconds);
     this.announce.update(seconds);
-    if (!this.arena) this.villageScreen.update(this.boardScreen.isOpen() ? null : villageView(this.sim.world, this.myId), seconds, this.lanOn());
+    if (!this.arena) {
+      const away = this.boardScreen.isOpen();
+      this.villageScreen.update(away ? null : villageView(this.sim.world, this.myId), away ? null : assaultView(this.sim.world, this.myId), seconds, this.lanOn());
+    }
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.rings.update(me.x, me.y, me.headingRad, s);
@@ -3563,7 +3575,7 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     const me = this.ship(this.myId);
-    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen()) return;
+    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
     this.roster.collapse(); // one window at a time: the card never opens behind GOALS or MESSAGES
     this.messages.closeWindow();
     this.shipConsole.show(shipCard(this.sim.world, me), this.touch !== null);

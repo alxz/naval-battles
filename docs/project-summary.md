@@ -269,3 +269,7 @@ D145. `sim/towFree.ts`: a captain aground for `damage.json` `aground.offerSecond
 ## VB-1a (24 Dec 2026)
 
 D146. The village battle, rules only. `sim/assault.ts` (pure: `fight`, `assaultRound`, `judge`, three roads, width, help, breakthrough, square, strong house, terms), `sim/villageAssault.ts` (world: `attackVillage`, `fightRound`, `doDeed`, flag and chest), numbers in `data/assault.json`. Commands `villageAttack`, `villageRound`, `villageDeed`; events `villageRound`, `villageDeed`. `Landing.assault` / `Landing.deeds`. Bots use it (`sim/villageBots.ts`); the captain's screen still sends the old `villageAssault` (one crowd, waves) until VB-1b. Hamlets 9-15 men. `dev-log-vb-1a.md`. Next: VB-1b.
+
+## VB-1b (24 Dec 2026)
+
+D147. The battle screen: `scenes/AssaultScreen.ts` (deeds, plan, rounds, terms, end card), `scenes/AssaultField.ts` (the field drawn by code), `view/assaultView.ts` (pure numbers and places, tests). `VillageScreen` dispatches: own village = garrison window, foreign = assault. `villageAttack.style` optional (no style = land and hear the shout); human captains get `ownWindowSeconds`; `nextD` stripped in `slimWorld`. The old `villageAssault` one-crowd storm stays in `sim/`, unused. `dev-log-vb-1b.md`. Next: VB-1c.

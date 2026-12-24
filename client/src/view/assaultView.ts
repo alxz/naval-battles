@@ -1,0 +1,304 @@
+// VB-1b: what the village battle screen shows and where. Pure: no Phaser (scenes/AssaultScreen.ts draws it). Reads the world only.
+// The captain sees what a man at the pier would: a guess of the garrison, his own men, the shout of their captain. The exact
+// watch of each road is told only by a spy.
+import boardingData from '../data/boarding.json';
+import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
+import { boardStock, goldOf } from '../sim/boarding';
+import { wholeCrew } from '../sim/condition';
+import { hashUnit } from '../sim/renegade';
+import type { AssaultKind, AssaultMeans, VillageDeed, WaveStyle, World } from '../sim/types';
+import { isNight, kindOf, watchOf } from '../sim/villageAssault';
+import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
+import type { Rect } from './boardingLayout';
+import { boxes } from './boardLayout';
+
+export const MEANS_ORDER: readonly AssaultMeans[] = ['axes', 'fire', 'smoke', 'grenades', 'powder'];
+export const MEANS_WORDS: Record<AssaultMeans, string> = { axes: 'AXES', fire: 'FIRE POTS', smoke: 'SMOKE POTS', grenades: 'GRENADES', powder: 'POWDER KEG' };
+export const ROAD_WORDS = ['LEFT', 'CENTRE', 'RIGHT'] as const;
+/** READY? counts this long, then the chosen style goes by itself. */
+export const READY_SECONDS = 15;
+
+export interface DeedCard {
+  deed: VillageDeed;
+  title: string;
+  price: string;
+  chance: string;
+  open: boolean;
+  why: string; // why it is shut ('' when open)
+}
+
+export interface AssaultView {
+  villageId: number;
+  name: string;
+  kind: AssaultKind;
+  enemy: string; // the flag's name, or LOCALS
+  nation: string; // whose coats the defenders wear
+  mine: string; // whose coats your men wear
+  night: boolean;
+  stage: 'landed' | 'fight';
+  phase: 'roads' | 'square' | 'citadel';
+  round: number; // the round to come (1 = the first)
+  you: number; // your men ashore (before the attack: the men you may land)
+  youSpirit: number; // 0..1
+  them: number; // a guess
+  themSpirit: number; // 0..1
+  canLand: number;
+  items: number;
+  fee: number;
+  gold: number;
+  yours: number[]; // [left, centre, right, square] men on each
+  theirs: (number | null)[]; // the same for the defenders; null = not known
+  exact: boolean; // theirs are exact (a spy)
+  means: AssaultMeans[];
+  repelled: boolean[];
+  cry: string | null;
+  offered: boolean;
+  alarmed: boolean;
+  deeds: DeedCard[];
+  gateOpen: boolean;
+  secondsLeft: number; // the LAN clock of the landing
+}
+
+const cries = boardingData.cries as Record<WaveStyle, string[]>;
+
+/** The words their captain shouts: the same line while the round lasts. */
+export function cryLine(cry: WaveStyle, seed: number, villageId: number, round: number): string {
+  const lines = cries[cry];
+  return lines[Math.floor(hashUnit(seed, villageId, round * 7 + 3) * lines.length)] ?? lines[0] ?? '';
+}
+
+/** The default split: by the gate the most; a small party all by the gate. */
+export function defaultSplit(men: number): number[] {
+  return men < ASSAULT.bot.feintMen * 3 ? [0, men, 0] : splitMen(men, [30, 40, 30]);
+}
+
+/** A sensible party: about 1.6 of the guess, never more than may land. */
+export function defaultParty(estimate: number, canLand: number): number {
+  return Math.min(canLand, Math.max(1, Math.ceil(estimate * 1.6)));
+}
+
+/** One step of the + and - buttons. */
+export function menStep(canLand: number): number {
+  return Math.max(1, Math.round(canLand / 30));
+}
+
+/** + or - on one road, within the men that may land. */
+export function movedMen(split: readonly number[], road: number, sign: 1 | -1, canLand: number): number[] {
+  const out = [...split];
+  const total = out.reduce((s, n) => s + n, 0);
+  const step = menStep(canLand);
+  const d = sign > 0 ? Math.min(step, canLand - total) : -Math.min(step, out[road] ?? 0);
+  out[road] = (out[road] ?? 0) + d;
+  return out;
+}
+
+/** The next means for a road: the ones that cost a boarding item are offered only while items are left for them. */
+export function nextMeans(means: readonly AssaultMeans[], road: number, items: number): AssaultMeans[] {
+  const out = [...means];
+  const used = out.filter((m, i) => i !== road && m !== 'axes').length;
+  if (used >= items) out[road] = 'axes';
+  else out[road] = MEANS_ORDER[(MEANS_ORDER.indexOf(out[road] ?? 'axes') + 1) % MEANS_ORDER.length]!;
+  return out;
+}
+
+function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: number, canLand: number): DeedCard[] {
+  const me = world.ships.find((s) => s.id === shipId)!;
+  const l = landingOf(world, shipId)!;
+  const d = l.deeds;
+  const night = isNight(world);
+  const gold = me.gold ?? goldOf(world, me);
+  const card = (deed: VillageDeed, title: string, price: number, about: boolean, chance: number): DeedCard => {
+    let why = '';
+    if (d?.done.includes(deed)) why = 'TRIED';
+    else if (d?.alarmed) why = 'THE VILLAGE IS UP';
+    else if ((d?.done.length ?? 0) >= ASSAULT.maxDeeds) why = 'NO MORE TONIGHT';
+    else if (deed === 'gate' && !ASSAULT.kinds[kind].gate) why = 'NO GATE HERE';
+    else if (deed === 'gate' && chance <= 0) why = 'ONLY AT NIGHT';
+    else if (gold < price) why = 'TOO LITTLE GOLD';
+    return { deed, title, price: `${about ? '~' : ''}${price} GOLD`, chance: `${about ? '~' : ''}${Math.round(chance * 100)}%`, open: why === '', why };
+  };
+  const when = (x: { night: number; day: number }): number => (night ? x.night : x.day);
+  const p = ASSAULT.deeds;
+  const buy = ASSAULT.kinds[kind].buy * Math.max(0, Math.min(1, p.buy.slope * (canLand / Math.max(1, estimate) - 0.5)));
+  return [
+    card('spy', 'SPY', p.spy.gold, false, when(p.spy)),
+    card('bribe', 'BRIBE A GUARD', p.bribe.gold, false, when(p.bribe)),
+    card('gate', 'PAY A PEASANT', p.gate.gold, false, when(p.gate)),
+    card('buy', 'BUY SURRENDER', p.buy.goldPerMan * estimate, true, buy),
+  ];
+}
+
+/** The screen's numbers while your boats lie at a village that is not yours, else null. */
+export function assaultView(world: World, myId: number): AssaultView | null {
+  const me = world.ships.find((s) => s.id === myId);
+  const l = me && landingOf(world, myId);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!me || !l || !v) return null;
+  const key = sideKey(world, me);
+  if (v.owner === key) return null;
+  const s = l.assault;
+  const kind = s?.kind ?? kindOf(v, new Set([key]));
+  const shown = l.shown;
+  const nationOf = (x: string): string => (x === 'none' || x === 'locals' ? 'netherlands' : x.startsWith('renegade:') || x === 'pirates' ? 'pirates' : x);
+  const canLand = menToLand(me);
+  const spied = !!l.deeds?.spied;
+  const guess = (n: number, i: number): number => (n <= 0 ? 0 : Math.max(1, Math.round(n * (0.85 + 0.3 * hashUnit(s?.defStart ?? 0, v.id * 8 + i, s?.round ?? 0)))));
+  let yours = [0, 0, 0, 0];
+  let theirs: (number | null)[] = [null, null, null, null];
+  if (s) {
+    yours = [...s.roads.map((r) => r.a), s.square.a];
+    theirs = [...s.roads.map((r) => r.d), s.square.d].map(guess);
+  } else if (spied) {
+    const watch = splitMen(v.men, watchOf(v));
+    const bribed = l.deeds?.bribedRoad;
+    if (bribed !== undefined) watch[bribed]! -= Math.floor(watch[bribed]! / 2);
+    theirs = [...watch, 0];
+  }
+  const full = ASSAULT.kinds[kind].spirit;
+  const vet = (me.veterancy ?? 0) > 0.2 ? ASSAULT.veteranSpirit : 0;
+  return {
+    villageId: v.id,
+    name: v.name.toUpperCase(),
+    kind,
+    enemy: shown === 'none' ? 'LOCALS?' : shown.startsWith('renegade:') ? 'RENEGADE' : shown.toUpperCase(),
+    nation: nationOf(shown),
+    mine: nationOf(key),
+    night: isNight(world),
+    stage: s ? 'fight' : 'landed',
+    phase: s?.phase ?? 'roads',
+    round: (s?.round ?? 0) + 1,
+    you: s ? attackersAshore(s) : canLand,
+    youSpirit: Math.min(1, (s?.aSpirit ?? ASSAULT.attackerSpirit + vet) / 100),
+    them: s ? (spied ? defendersLeft(s) : l.estimate) : spied ? theirs.reduce<number>((n, x) => n + (x ?? 0), 0) : l.estimate,
+    themSpirit: Math.min(1, (s?.dSpirit ?? full + (l.deeds?.alarmed ? ASSAULT.alarmSpirit : 0)) / Math.max(1, full)),
+    canLand,
+    items: boardStock(me).items,
+    fee: Math.min(VILLAGES.withdrawFee, me.gold ?? VILLAGES.withdrawFee),
+    gold: me.gold ?? goldOf(world, me),
+    yours,
+    theirs,
+    exact: spied && !s,
+    means: s ? s.roads.map((r) => r.means) : ['axes', 'axes', 'axes'],
+    repelled: s ? s.roads.map((r) => r.repelled) : [false, false, false],
+    cry: s ? cryLine(s.cry, s.defStart, v.id, s.round) : null,
+    offered: !!s?.offered,
+    alarmed: !!l.deeds?.alarmed,
+    deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand),
+    gateOpen: !!l.deeds?.gateOpen,
+    secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
+  };
+}
+
+/** Men aboard who stay with the ship (the landing keeps a share back). */
+export function staying(world: World, myId: number): number {
+  const me = world.ships.find((s) => s.id === myId);
+  return me ? Math.max(0, wholeCrew(me) - menToLand(me)) : 0;
+}
+
+// --- where things are ---
+
+export interface AssaultLayout {
+  big: boolean;
+  header: Rect;
+  field: Rect;
+  panel: Rect;
+  styles: Rect[]; // RUSH VOLLEY HOLD
+  ready: Rect;
+  terms: Rect; // OFFER TERMS (the strong house)
+  cards: Rect[]; // the four secret deeds
+  onward: Rect; // PLAN THE STORM / START / CONTINUE
+  roads: { minus: Rect; count: Rect; plus: Rect; means: Rect }[];
+  helps: Rect[]; // over the field, for the thrown back groups
+  leave: Rect;
+  cry: Rect;
+  line: Rect; // the last round in words
+}
+
+export function assaultLayout(width: number, height: number): AssaultLayout {
+  const w = Math.floor(width);
+  const h = Math.floor(height);
+  const big = h >= 330;
+  const headH = big ? 30 : 22;
+  const panelH = big ? 62 : 50;
+  const gap = big ? 5 : 3;
+  const header = { x: 0, y: 0, w, h: headH };
+  const panel = { x: 0, y: h - panelH, w, h: panelH };
+  const field = { x: 0, y: headH, w, h: h - headH - panelH };
+  const by = panel.y + gap;
+  const bh = panelH - 2 * gap;
+  const readyW = Math.max(80, Math.floor(w * 0.17));
+  const ready = { x: w - gap - readyW, y: by, w: readyW, h: bh };
+  const styles = boxes(3, gap, by, ready.x - 2 * gap, bh, gap);
+  const four = boxes(4, gap, by, ready.x - 2 * gap, bh, gap);
+  const onward = ready;
+  const groupW = Math.floor((ready.x - gap - 2 * gap * 2) / 3);
+  const stepW = big ? 24 : 18;
+  const roads = [0, 1, 2].map((i) => {
+    const x = gap + i * (groupW + 2 * gap);
+    const meansW = Math.floor((groupW - 2 * stepW - 3) * 0.55);
+    const countW = groupW - 2 * stepW - 3 - meansW;
+    return {
+      minus: { x, y: by, w: stepW, h: bh },
+      count: { x: x + stepW + 1, y: by, w: countW, h: bh },
+      plus: { x: x + stepW + countW + 2, y: by, w: stepW, h: bh },
+      means: { x: x + 2 * stepW + countW + 3, y: by, w: meansW, h: bh },
+    };
+  });
+  const leave = { x: gap, y: field.y + field.h - (big ? 24 : 20) - gap, w: big ? 92 : 74, h: big ? 24 : 20 };
+  const helpW = big ? 104 : 86;
+  const helps = [0.2, 0.5, 0.8].map((k) => ({ x: Math.round(w * k - helpW / 2), y: field.y + field.h - (big ? 24 : 20) - gap, w: helpW, h: big ? 24 : 20 }));
+  const cryW = Math.min(230, Math.floor(w * 0.36));
+  const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
+  const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 16 : 14 };
+  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, cry, line };
+}
+
+/** In the strong house the three styles make room for OFFER TERMS. */
+export function stylesWithTerms(l: AssaultLayout): Rect[] {
+  return l.cards.slice(0, 3);
+}
+
+// --- the field ---
+
+export interface FieldPoints {
+  yours: { x: number; y: number }[]; // [left, centre, right, square]
+  theirs: { x: number; y: number }[];
+  barricade: { x: number; y: number }[];
+  flag: { x: number; y: number };
+  house: { x: number; y: number };
+  fenceY: number;
+  shoreY: number;
+}
+
+/** Where things stand on the field (screen px). The roads climb from the boats at the bottom to the square. */
+export function fieldPoints(f: Rect): FieldPoints {
+  const at = (x: number, y: number): { x: number; y: number } => ({ x: Math.round(f.x + f.w * x), y: Math.round(f.y + f.h * y) });
+  return {
+    barricade: [at(0.2, 0.5), at(0.5, 0.55), at(0.8, 0.5)],
+    yours: [at(0.2, 0.7), at(0.5, 0.74), at(0.8, 0.7), at(0.5, 0.42)],
+    theirs: [at(0.2, 0.38), at(0.5, 0.42), at(0.8, 0.38), at(0.5, 0.27)],
+    flag: at(0.6, 0.25),
+    house: at(0.5, 0.13),
+    fenceY: at(0, 0.55).y,
+    shoreY: at(0, 0.9).y,
+  };
+}
+
+/** How many little men stand for `men` (at most `most`; one figure per man while they fit). */
+export function figures(men: number, most: number): number {
+  return men <= 0 ? 0 : Math.min(most, Math.max(1, Math.round(men <= most ? men : most * Math.min(1, 0.6 + men / 150))));
+}
+
+/** The end of a battle for the card. */
+export interface AssaultResult {
+  title: string;
+  lines: string[];
+  good: boolean;
+}
+
+export function assaultResult(name: string, e: { won: boolean; lostAttackers: number; lostDefenders: number; gold: number; men: number }, terms: boolean): AssaultResult {
+  const gold = e.gold > 0 ? [`PLUNDER ${e.gold} GOLD`] : [];
+  if (e.won && e.men === 0) return { title: `${name} IS YOURS`, lines: ['BOUGHT WITHOUT A SHOT', ...gold], good: true };
+  if (e.won) return { title: terms ? 'THEY ACCEPT THE TERMS' : `${name} TAKEN`, lines: [`LOST ${e.lostAttackers} OF ${e.men}, THEY LOST ${e.lostDefenders}`, ...gold], good: true };
+  return { title: `REPELLED AT ${name}`, lines: [`LOST ${e.lostAttackers} OF ${e.men}, THE REST ROW BACK`], good: false };
+}

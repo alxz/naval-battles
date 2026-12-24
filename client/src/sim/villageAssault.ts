@@ -3,7 +3,7 @@
 import { ASSAULT, assaultRound, attackersAshore, defendersLeft, newRoad, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
 import { boardStock, goldOf } from './boarding';
 import { gainVeterancy } from './boarding2';
-import { humanIds } from './captains';
+import { humanIds, isHuman } from './captains';
 import { crewOf } from './condition';
 import { nightStormFactor, DAYLIGHT } from './daylight';
 import { nextRandom } from './random';
@@ -38,6 +38,11 @@ function openLanding(world: World, ship: ShipState): { l: Landing; v: Village } 
   if (!l || !v || l.assault || l.storm || v.owner === sideKey(world, ship) || v.men <= 0) return undefined;
   if (world.landings?.some((o) => o !== l && o.villageId === v.id && (o.assault || o.storm))) return undefined; // one battle at a time
   return { l, v };
+}
+
+/** How long the next decision may take: a captain at his screen gets the longer window (a LAN game does not wait for him). */
+function decideTicks(world: World, ship: ShipState, p: VillageParams): number {
+  return Math.round((isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * 30);
 }
 
 /** The village changes hands: the flag, the chest (less what burnt or left with the defenders), the new garrison. */
@@ -93,7 +98,7 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
   else if (deed === 'spy') deeds.spied = true;
   else if (deed === 'bribe') deeds.bribedRoad = road;
   else if (deed === 'gate') deeds.gateOpen = true;
-  l.untilTick = world.tick + Math.round(vp.decideSeconds * 30);
+  l.untilTick = world.tick + decideTicks(world, ship, vp);
   learn(world, sideKey(world, ship), v, l.estimate);
   world.events.push({ type: 'villageDeed', shipId: ship.id, villageId: v.id, deed, ok, gold: price });
   if (ok && deed === 'buy') {
@@ -129,10 +134,11 @@ function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: Vi
 }
 
 /**
- * The command `villageAttack`: the party goes ashore on three roads and the first round is fought.
+ * The command `villageAttack`: the party goes ashore on three roads. With a style the first round is fought at once (the bots);
+ * without one the party waits for the defenders' shout and the first `villageRound` (the captain's screen).
  * Fire, smoke, grenades and powder cost one boarding item each (when there is none left, the group takes axes).
  */
-export function attackVillage(world: World, ship: ShipState, menAsked: readonly number[], meansAsked: readonly AssaultMeans[], style: WaveStyle, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES): boolean {
+export function attackVillage(world: World, ship: ShipState, menAsked: readonly number[], meansAsked: readonly AssaultMeans[], style: WaveStyle | undefined, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES): boolean {
   const open = openLanding(world, ship);
   if (!open) return false;
   const { l, v } = open;
@@ -192,7 +198,9 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   };
   l.assault = s;
   shout(world, v, s, p, vp);
-  return fightRound(world, ship, { style }, p, vp);
+  if (style) return fightRound(world, ship, { style }, p, vp);
+  l.untilTick = world.tick + decideTicks(world, ship, vp);
+  return true;
 }
 
 /** The command `villageRound`: one round of the battle. */
@@ -202,7 +210,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   const s = l?.assault;
   if (!l || !v || !s) return false;
   const phase = s.phase;
-  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD, cry: s.cry };
+  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry };
   const end: AssaultEnd = assaultRound(s, settingOf(world, ship, v, l, vp), orders, () => nextRandom(world), p);
   v.men = defendersLeft(s);
   world.events.push({
@@ -225,7 +233,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     shout(world, v, s, p, vp);
     const err = vp.estimateError * (2 * nextRandom(world) - 1);
     l.estimate = Math.max(0, Math.round(v.men * (1 + err)));
-    l.untilTick = world.tick + Math.round(vp.decideSeconds * 30);
+    l.untilTick = world.tick + decideTicks(world, ship, vp);
     learn(world, key, v, l.estimate);
     return true;
   }

@@ -184,7 +184,7 @@ function citadel(s: Assault, set: AssaultSetting, orders: AssaultOrders, roll: (
   if (!means.includes('powder') && kind.citadel === 'house' && means.includes('fire')) s.fires++;
   const menA = s.square.a;
   const menD = s.square.d;
-  const lost = fight({ a: menA, d: menD, width: p.widthSquare, styleA: orders.style, styleD: s.nextD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: set.worth * (open ? 1 : p.citadelBonus) }, roll, p);
+  const lost = fight({ a: menA, d: menD, width: p.widthSquare, styleA: orders.style, styleD: s.nextD ?? 'hold', spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: set.worth * (open ? 1 : p.citadelBonus) }, roll, p);
   const lostA = Math.round(lost.lostA);
   const lostD = Math.round(lost.lostD);
   s.square.a -= lostA;
@@ -206,7 +206,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
   s.lastA = orders.style;
   const first = s.round === 1;
   const styleA = orders.style;
-  const styleD = s.nextD;
+  const styleD = s.nextD ?? 'hold';
   const rushIntoPikes = kind.pikes && styleA === 'rush' ? 1 / p.pikesRushFactor : 1;
   const surprised = first && set.surprise ? p.surpriseFactor : 1;
   let lostA = 0;

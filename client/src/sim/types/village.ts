@@ -182,7 +182,7 @@ export interface Assault {
   defStart: number;
   aSpirit: number; // 0..~110, one bar a side
   dSpirit: number;
-  nextD: WaveStyle; // the defenders' style of the coming round, chosen before the attacker plans
+  nextD?: WaveStyle; // the defenders' style (stays on a LAN host);  of the coming round, chosen before the attacker plans
   cry: WaveStyle; // what their captain shouts (true or a lie)
   lastA?: WaveStyle;
   away: number; // defenders who left the watch (bribed): they are back if the village holds

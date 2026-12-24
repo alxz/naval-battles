@@ -109,7 +109,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   villageLand: whole('villageId'),
   villageAssault: all(count('men'), count('items'), maybe('style', word('style', STYLES))),
   villageWithdraw: nothing,
-  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), word('style', STYLES)),
+  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), maybe('style', word('style', STYLES))),
   villageRound: all(word('style', STYLES), maybe('help', three('help', (v) => typeof v === 'boolean')), maybe('citadel', word('citadel', ['terms', 'storm']))),
   villageDeed: all(word('deed', ['spy', 'bribe', 'gate', 'buy']), maybe('road', count('road'))),
   villageCrew: whole('ashore'),
