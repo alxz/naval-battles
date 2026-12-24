@@ -50,6 +50,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **BS-1b** (done 24 Dec, D142, `dev-log-bs-1b.md`) | the new boarding screen | BS-1c: the full animation and the sounds |
 | **BS-1c** (done 24 Dec, D143, `dev-log-bs-1c.md`) | the animation and sounds of boarding | BS-1d: the cry and bluff on a LAN |
 | **BS-1d** (done 24 Dec, D144, `dev-log-bs-1d.md`) | the secret of the bot stays on the LAN host | VB-1: the village fight; the captains duel waits |
+| **AG-1** (done 24 Dec, D145, `dev-log-ag-1.md`) | the boats pull a grounded captain off | VB-1: the village fight |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

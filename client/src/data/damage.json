@@ -23,6 +23,11 @@
     "sailsMaxShare": 0.9,
     "sailsPerSecond": 0.01
   },
+  "aground": {
+    "offerSeconds": 15,
+    "towSeconds": 10,
+    "clearSeconds": 2
+  },
   "port": {
     "safeRange": 255,
     "dockRange": 90,

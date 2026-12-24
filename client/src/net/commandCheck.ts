@@ -94,6 +94,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   boardAnswer: all(word('answer', ['accept', 'refuse', 'counter']), maybe('share', number('share'))),
   boardLeave: nothing,
   boardYield: nothing,
+  callBoats: nothing,
   acceptContract: whole('offer'),
   abandonContract: nothing,
   buyRumour: all(whole('seller'), maybe('turn', number('turn'))),

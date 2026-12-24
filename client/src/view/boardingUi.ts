@@ -1,3 +1,4 @@
+import { boatsLeftSeconds, boatsOffered } from '../sim/towFree';
 // M4-4: what the screen says about boarding: the hint (G / BOARD), the fight bar, the plunder window.
 // Pure: no Phaser (scenes/BoardingUi.ts draws it). Reads the world only.
 import { ECONOMY } from '../sim/economy';
@@ -31,6 +32,15 @@ export function boatHint(world: World, me: ShipState | undefined): BoardHint | n
   const label =
     best.room <= 0 ? 'LIFEBOAT: NO ROOM ABOARD' : speed > LIFEBOAT.maxSpeedMs ? `SLOW DOWN: LIFEBOAT ${best.men} MEN ${best.left} S` : `LIFEBOAT ${best.men} MEN: ALONGSIDE ${best.left} S`;
   return { targetId: -1, gapM: best.gap, speedMps: speed, struck: false, reason: 'blocked', label };
+}
+
+/** AG-1: aground long enough, a captain can have his boats pull her off; while they pull, the seconds left. */
+export function agroundHint(world: World, me: ShipState | undefined, touch: boolean): BoardHint | null {
+  if (!me) return null;
+  const left = boatsLeftSeconds(me);
+  if (left === null && !boatsOffered(world, me)) return null;
+  const label = left !== null ? `THE BOATS PULL HER OFF: ${left} S` : touch ? 'BOATS: PULL HER OFF' : 'G BOATS: PULL HER OFF';
+  return { targetId: -1, gapM: 0, speedMps: 0, struck: false, reason: left === null ? 'ok' : 'blocked', label };
 }
 
 /** Show the hint for an enemy this near (hull gap, metres): the player sees what to do to get alongside. */

@@ -28,7 +28,8 @@ import { COURSE_PRESS_SECONDS, COURSE_PRESS_SLOP_PX, DOUBLE_TAP_SECONDS, DoubleT
 import { elevationForRange } from '../view/strips';
 import { GunArcs } from './GunArcs';
 import { rangeMarkShown } from '../view/gunArcs';
-import { boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
+import { agroundHint, boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
+import type { BoardHint } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
 import { captainOf } from '../sim/captains';
@@ -101,7 +102,7 @@ import { STEP_SECONDS, sailingInfo } from '../sim/step';
 import { GUNS } from '../sim/data';
 import { gunPosition, gunsOn, predictLanding, reloadLeft } from '../sim/guns';
 import { foeInChaserArc, turnAbout } from '../view/chaserAim';
-import type { ShipParams, ShipState, Side, SimEvent } from '../sim/types';
+import type { ShipParams, ShipState, Side, SimEvent, World } from '../sim/types';
 import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../sim/world';
 import { FLEET, launchFleet } from '../sim/fleet';
 import { shipCard } from '../view/shipConsole';
@@ -1747,7 +1748,7 @@ export class SeaScene extends Phaser.Scene {
     if (waiting && this.boardToast) this.boardToast.until += seconds * 1000;
     if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    this.boardingUi.update(this.chart.isOpen() || this.targetWindow.isOpen() ? null : (boardHint(world, myShip, this.touch !== null) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null); // LS-8: a card on the screen hides the little message under it
+    this.boardingUi.update(this.chart.isOpen() || this.targetWindow.isOpen() ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null); // LS-8: a card on the screen hides the little message under it
     this.chart.locked = this.ordersWindow.isOpen() || this.messages.windowOpen() || this.roster.isExpanded();
     this.stepDim();
     this.boardingUi.ropes(
@@ -2385,10 +2386,17 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** M4-4: G or the BOARD button: grapple the nearest enemy when the rules allow (the hint says what is missing). */
+  /** The button under the ship: a grapple that would hold comes first, then the boats of a ship aground, then what to do to board. */
+  private actionHint(world: World, me: ShipState | undefined): BoardHint | null {
+    const board = boardHint(world, me, this.touch !== null);
+    return board?.reason === 'ok' ? board : (agroundHint(world, me, this.touch !== null) ?? board);
+  }
+
   private boardPlayer(): void {
     const me = this.ship(this.myId);
     const hint = boardHint(this.sim.world, me, this.touch !== null);
     if (hint?.reason === 'ok') this.sim.queueCommand({ type: 'board', shipId: this.myId, targetId: hint.targetId });
+    else if (agroundHint(this.sim.world, me, this.touch !== null)?.reason === 'ok') this.sim.queueCommand({ type: 'callBoats', shipId: this.myId }); // AG-1
     else if (!hint) {
       // LS-4: a map's landing (or the wreck) at hand: dig
       const dh = digBoardHint(this.sim.world, me, this.touch !== null);

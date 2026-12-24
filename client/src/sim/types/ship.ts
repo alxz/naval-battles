@@ -62,7 +62,9 @@ export interface ShipState {
   rudder: number; // -1 (turn left) .. +1 (turn right)
   sailLevel: number; // 0 .. 1
   aground: boolean; // true after the last step hit land
-  groundedSteps?: number; // E1-4: steps in a row aground (a bot's: sim/towFree.ts)
+  groundedSteps?: number; // E1-4: steps in a row aground (sim/towFree.ts)
+  clearSteps?: number; // AG-1: a captain: steps afloat since he last touched (a short float does not start the count again)
+  towSteps?: number; // AG-1: a captain: steps his own boats have been pulling
   elevationDeg: number; // gun elevation, 0 .. maxElevationDeg
   reloadPort: number; // seconds until the port battery is ready (0 = ready)
   reloadStarboard: number;
@@ -179,6 +181,8 @@ export interface DamageParams {
     crowdPerMetre: number; // a ball kills guns.crewKill men on a deck this crowded (men per metre of length); fewer on an emptier deck
     grapeCoverHeightM: number; // grape kills fewer men behind sides higher than this (x this / hullHeight)
   };
+  /** AG-1: a captain aground: the boats are offered after offerSeconds, pull for towSeconds; afloat for clearSeconds ends it. */
+  aground: { offerSeconds: number; towSeconds: number; clearSeconds: number };
   /** A neutral port ("Open Sea" package C). */
   port: {
     safeRange: number; // metres round the anchorage: no ship here can fire or be damaged

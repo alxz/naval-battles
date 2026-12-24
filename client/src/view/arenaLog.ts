@@ -662,6 +662,7 @@ export class ArenaLog {
         this.add(now, `CREDIT: ${who(world, e.shipId)}: ${parts.join(', ')}${e.shares.length > 4 ? ', ...' : ''}`);
       } else if (e.type === 'peace') this.add(now, `PEACE after ${e.totalWins} wins: nobody attacks any more; hurt ships sail to port`);
       // Bots (M3 step 4c / 5).
+      else if (e.type === 'boatsCalled') this.add(now, `BOATS: ${who(world, e.shipId)} calls them after ${e.seconds} s aground`);
       else if (e.type === 'towedFree') this.add(now, `TOWED FREE: ${who(world, e.shipId)} was aground ${e.seconds} s at ${placeText(e.x, e.y)}: the boats tow her to ${placeText(e.toX, e.toY)}`);
       else if (e.type === 'botUnstick') {
         const ship = world.ships.find((x) => x.id === e.shipId);

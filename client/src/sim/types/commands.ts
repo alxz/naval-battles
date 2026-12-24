@@ -23,6 +23,7 @@ export type Command =
   | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)
   | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' | 'counter'; share?: number } // M4e-2: the defender answers the ransom; BS-1a: 'counter': the attacker names his own share in answer to an offer
   | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
+  | { type: 'callBoats'; shipId: number } // AG-1: a captain aground has his boats pull the ship off
   | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
   | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean; settle?: number; single?: boolean } // GN-2d: single = one gun only. GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
   | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)

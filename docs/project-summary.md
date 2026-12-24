@@ -261,3 +261,7 @@ D143, look and sound only, `sim/` unchanged. `view/boardFx.ts` (wave moments `WA
 ## BS-1d (24 Dec 2026)
 
 D144. `slimWorld` (`net/lanBattle.ts`) removes `nextA` / `nextD` from every wire copy (`net/lanBoarding.test.ts`). `LanTools.setShown` puts the LAN button away under the boarding and village screens. The cry duel of two living captains waits: LAN people are all team 0 and `canBoard` refuses one team. `dev-log-bs-1d.md`. Next: VB-1.
+
+## AG-1 (24 Dec 2026)
+
+D145. `sim/towFree.ts`: a captain aground for `damage.json` `aground.offerSeconds` (15) is offered his boats; command `callBoats`, `towSeconds` (10), then `nearestOpenWater`, sails in, route dropped; event `boatsCalled`. Not while a landing or dig is on, or in a boarding. Button: `agroundHint` (`view/boardingUi.ts`), key G. `dev-log-ag-1.md`. Next: VB-1a.

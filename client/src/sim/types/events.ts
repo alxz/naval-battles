@@ -147,6 +147,7 @@ export type SimEvent =
   | { type: 'peace'; totalWins: number }
   // Bots (M3 step 4c / 5): for the arena log.
   | { type: 'botUnstick'; shipId: number; x: number; y: number; headingRad: number }
+  | { type: 'boatsCalled'; shipId: number; seconds: number } // AG-1: seconds aground when the captain called them
   | { type: 'towedFree'; shipId: number; x: number; y: number; toX: number; toY: number; seconds: number } // E1-4
   | { type: 'finishDecision'; shipId: number; enemyId: number; go: boolean; canFinish: boolean; expected: number; enemyHull: number }
   | { type: 'berthWait'; shipId: number; port: string; occupied: number; berths: number }

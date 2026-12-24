@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AG-1: a captain aground can have his boats pull her off (key G or the button), after 15 seconds on the sand, and it takes 10
 - BS-1d: on a LAN the style a bot has already chosen stays on the host, the browsers get only what its captain cries, and the LAN button no longer lies on the boarding screen
 - BS-1c: the boarding screen comes alive: the captain sounds a horn and shouts, the hurt cry out, a grenade flies and leaves a fire, officers fall, splinters fly from cut ropes and sharks come for men in the sea
 - BS-1b: the new boarding screen: two ships seen from above with their crews at the rail and in the mast tops, one choice a wave (RUSH, VOLLEY or HOLD), READY with 15 seconds to think, places for the men, an offer of gold with a choice of the sum, buttons at the edges and a closer look with two fingers on a phone

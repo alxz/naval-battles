@@ -195,5 +195,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | BS-1b | The new boarding screen: styles, posts, READY, a phone layout | Done 24 Dec, `dev-log-bs-1b.md` |
 | BS-1c | The wave animation and the battle sounds | Done 24 Dec, `dev-log-bs-1c.md` |
 | BS-1d | Boarding on a LAN: the secret of the bot stays on the host | Done 24 Dec, `dev-log-bs-1d.md` |
+| AG-1 | A captain aground calls his boats | Done 24 Dec, `dev-log-ag-1.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.
