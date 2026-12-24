@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'on a LAN a merchant waits at sea up to 3 minutes for a guard who fell behind, but not close to her port';
+export const BUILD_NOTE = 'the types of the rules are sorted by topic in sim/types, sim/types.ts only passes them on; the game itself is unchanged';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

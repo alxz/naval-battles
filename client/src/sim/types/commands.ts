@@ -1,0 +1,50 @@
+// AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
+import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
+import type { AmmoType, Side } from './guns';
+import type { StandingOrders } from './orders';
+
+/** Everything the player or a bot may do goes through a command. */
+export type Command =
+  | { type: 'setRudder'; shipId: number; value: number; auto?: boolean } // auto: from the autopilot; a rudder input without it switches the autopilot off (D73)
+  | { type: 'setLanterns'; shipId: number; on: boolean } // LS-2: light or put out the lanterns
+  | { type: 'setSails'; shipId: number; value: number; auto?: boolean } // auto: from the autopilot; a sail input without it keeps the sails in your hand while the route lasts (M4b 5b-2)
+  // Test setup only (scale test, later scenario tests): put a ship somewhere, stopped.
+  | { type: 'placeShip'; shipId: number; x: number; y: number; headingRad: number; shipClass?: string }
+  // Test setup now (lil-gui); later sea events can change the wind the same way.
+  | { type: 'setWind'; fromRad: number; strength: number }
+  | { type: 'setElevation'; shipId: number; valueDeg: number }
+  | { type: 'prizeDecision'; shipId: number; prizeId: number; choice: PrizeChoice } // M4-3: the captor decides (the player from M4-4; bots by prizeChoiceFor)
+  | { type: 'addCaptain'; shipId: number; name: string; manualBoarding: boolean } // MP-1: a living person steers this ship (his captures ask for a decision)
+  | { type: 'removeCaptain'; shipId: number } // MP-1: the person left; the ship is nobody's
+  | { type: 'callHelp'; shipId: number } // 13c (your wish 12 Dec): call the friends you see (within helpRangeM) to your fight
+  | { type: 'setNet'; on: boolean } // MP-2: LAN rules on / off (the host sets them; Solo can test them)
+  | { type: 'board'; shipId: number; targetId: number } // M4-2 (D93): grapple and board the target when canBoard allows
+  | { type: 'boardPlan'; shipId: number; plan: AttackPlan | DefencePlan } // M4e-2 (D102): the plan of the next wave (the attacker's or the defender's by the ship)
+  | { type: 'boardParley'; shipId: number; share: number } // M4e-2: the attacker asks a ransom (a share of the defender's gold)
+  | { type: 'boardAnswer'; shipId: number; answer: 'accept' | 'refuse' } // M4e-2: the defender answers the ransom
+  | { type: 'boardLeave'; shipId: number } // M4e-3: the attacker casts off his own ropes and leaves the fight
+  | { type: 'boardYield'; shipId: number } // M4e-4: the defender strikes in a boarding (your capitulation)
+  | { type: 'fireAt'; shipId: number; x: number; y: number; targetId?: number; volley?: boolean; settle?: number; single?: boolean } // GN-2d: single = one gun only. GN-1: the guns that bear train on the point (metres) and fire; targetId gives the lead; volley = all at once
+  | { type: 'fire'; shipId: number; side: Side; trainDeg?: number } // trainDeg: chasers only (stern 7b, bow 7c)
+  | { type: 'jettison'; shipId: number } // M3 step 7b: throw the cargo over the side (faster)
+  | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in
+  | { type: 'abandonContract'; shipId: number } // LS-6
+  | { type: 'dropRumour'; shipId: number; rumourId: number } // TAV-4: give a rumour up
+  | { type: 'buyRumour'; shipId: number; seller: number; turn?: number } // TAV-1: pay a man of the tavern (TAV-3: 2 is the passing guest, turn which of his stories)
+  // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
+  | { type: 'setAmmo'; shipId: number; ammo: AmmoType }
+  // Test setup (lil-gui): let the computer steer this ship against `enemyId`, or stop (null).
+  | { type: 'setBot'; shipId: number; enemyId: number | null; skilled?: boolean } // skilled: draw bot skills (M3 step 7c)
+  // D73: the ship's route (up to maxPoints, the next point first), or none.
+  | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[]; known?: string[] } // M4g: `known` = the islands on your chart
+  | { type: 'clearRoute'; shipId: number }
+  | { type: 'setOrders'; shipId: number; orders: Omit<StandingOrders, 'shipId'> } // SO-1: what the helmsman does at a meeting
+  | { type: 'setCourse'; shipId: number; headingRad: number } // HC-1: a click on the sea: the helmsman holds this heading (beats to windward along it); your hand on the helm ends it
+  // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
+  | { type: 'villageLand'; shipId: number; villageId: number }
+  | { type: 'dig'; shipId: number } // LS-4: dig up the chest of the map at hand (or dive on the wreck at hand)
+  | { type: 'grantMap'; shipId: number } // LS-4: Solo / goal: the captain is handed a treasure map (the goal "find the treasure")
+  | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
+  | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
+  | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
+  | { type: 'villageLeave'; shipId: number } // your village: done, the boats come back

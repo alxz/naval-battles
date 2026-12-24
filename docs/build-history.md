@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AUD-3: the types of the rules are sorted by topic in sim/types, sim/types.ts only passes them on; the game itself is unchanged
 - CV-1: on a LAN a merchant waits at sea up to 3 minutes for a guard who fell behind, but not close to her port
 - AUD-2: the build label has a file of its own and is short, the history of the builds is in docs/build-history.md; the game itself is unchanged
 - LAN-1 the town works in a LAN game: the board shows its jobs, several captains may take the same job or pay for the same rumour and the first one has it, the others are told who was faster; a fast guard passes a strait after her merchant and does not turn round;

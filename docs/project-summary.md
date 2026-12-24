@@ -244,3 +244,6 @@ D138. `view/buildLabel.ts`: `BUILD_LABEL` = `VERSION` + `BUILD_NOTE`, one short 
 
 ## CV-1 (23 Dec 2026)
 D139. `stepHold` (`sim/convoy.ts`, called by `stepConvoys` once a second) keeps `BotState.hold`; `thinkBot` and `cruise` slow the leader to `holdSpeedMps`. Numbers `hold*` in `data/convoy.json`; only from `holdFromScale` 1.3 on (LAN). Log lines `waits at sea for her guard` / `sails on after`. Tests `sim/hold.test.ts`. Arena baseline as in LAN-1. Order agreed: AUD-3, then boarding BS-1a..d, then the rest of the audit.
+
+## AUD-3 (23 Dec 2026)
+D140. `sim/types.ts` is a barrel (`export *`) of `sim/types/`: ship, guns, sight, sea, treasure, legends, economy, town, village, boarding, bot, orders, events, commands, world. Imports stay `./types`. A new type goes into the file of its topic. No type changed. Arena baseline as in LAN-1. Next: BS-1a (`boarding-screen-plan-ru.md`); its new fields go into `types/boarding.ts`.

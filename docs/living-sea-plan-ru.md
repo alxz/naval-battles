@@ -190,5 +190,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | LAN-1 | Город в LAN, гонка за задания и слухи, охрана в проливах | Сделано 23 дек, `dev-log-lan-1-ru.md` |
 | AUD-2 | Метка сборки в своём файле | Сделано 23 дек, `dev-log-aud-2-ru.md` |
 | CV-1 | В LAN купец ждёт отставшую охрану | Сделано 23 дек, `dev-log-cv-1-ru.md` |
+| AUD-3 | Типы `sim/` по темам | Сделано 23 дек, `dev-log-aud-3-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.
