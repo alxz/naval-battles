@@ -10,6 +10,7 @@ import { applyCommand } from '../sim/commands';
 import { ARENA, createArenaWorld } from '../sim/arena';
 import { ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
 import { ECONOMY } from '../sim/economy';
+import { EPIC_AFTER_JOBS, offersAt } from '../sim/contracts';
 import { makeFog } from '../sim/fog';
 import { startDaylight } from '../sim/daylight';
 import { startWeather } from '../sim/weather';
@@ -78,13 +79,25 @@ export function roundNumbers(_key: string, value: unknown): unknown {
  * UI-6: the economy as the captains of a battle get it when the host keeps the money back: no purse holds a number (only whether
  * the port is poor, which its guns show anyway), and the Crowns and the Dutch purse are left out.
  */
-export function hideMoney(economy: NonNullable<World['economy']>): NonNullable<World['economy']> {
+export function hideMoney(economy: NonNullable<World['economy']>, noWork: readonly number[][] = []): NonNullable<World['economy']> {
   const below = ECONOMY.poorBelow ?? 0;
   return {
-    ports: economy.ports.map((m) => ({ treasury: 0, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, poor: m.treasury < below })),
+    ports: economy.ports.map((m, i) => ({ ...(noWork[i]?.length ? { noWork: noWork[i] } : {}), treasury: 0, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, poor: m.treasury < below })),
     calls: economy.calls,
     hidden: true,
   };
+}
+
+/**
+ * LAN-1: the board of every port without the money: which offers it could not pay now. Without this the captains saw a purse of 0 gold and
+ * so an empty board in every port. (The highest number of done jobs is assumed: the great jobs are checked too.)
+ */
+export function unpaidOffers(world: World): number[][] {
+  const { economy: _purses, ...rich } = world; // a world without purses offers everything
+  return PORTS.map((_, i) => {
+    const real = new Set(offersAt(world, i, PORTS, EPIC_AFTER_JOBS).map((o) => o.index));
+    return offersAt(rich, i, PORTS, EPIC_AFTER_JOBS).map((o) => o.index).filter((k) => !real.has(k));
+  });
 }
 
 /** A copy of the world for the wire: the same shape, less in it. The host's own world is not touched. */
@@ -101,7 +114,7 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
   if (!withFog) delete slim.fog;
   if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
   if (world.treasure && !arena) slim.treasure = { ...world.treasure, maps: world.treasure.maps.filter((m) => humans.has(m.shipId)), known: world.treasure.known.filter(([id]) => humans.has(id)), salvaged: world.treasure.salvaged.filter(([id]) => humans.has(id)), coveReady: {}, diggers: [] }; // LS-4: what the bots hold stays on the host
-  if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy); // UI-6: the money is the host's to show
+  if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy, unpaidOffers(world)); // UI-6: the money is the host's to show
   return slim;
 }
 

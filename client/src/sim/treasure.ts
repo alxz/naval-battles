@@ -148,7 +148,7 @@ export function mapsOf(world: World, shipId: number): TreasureMap[] {
 }
 
 /** Hand a map to this ship: the X of a spot not yet dug and not already on this ship's maps. Null when there is none to give. */
-export function giveMap(world: World, shipId: number, source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' | 'tavern', islands: readonly Island[] = ISLANDS, p: SecretsParams = SECRETS): TreasureMap | null {
+export function giveMap(world: World, shipId: number, source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' | 'tavern', islands: readonly Island[] = ISLANDS, p: SecretsParams = SECRETS, like?: TreasureMap): TreasureMap | null {
   const t = treasureOf(world);
   const ship = world.ships.find((s) => s.id === shipId);
   if (!ship || ship.sunk) return null;
@@ -157,6 +157,14 @@ export function giveMap(world: World, shipId: number, source: 'captured' | 'vill
   if (mine.length >= p.maxMapsPerShip) return null;
   const free = spots.map((_, i) => i).filter((i) => !t.dug.includes(i) && !mine.some((m) => m.spot === i) && !spots[i]!.special);
   if (free.length === 0) return null;
+  if (like && free.includes(like.spot)) {
+    // LAN-1: a copy of a chart another captain holds (the same tavern sold it to both): the same X in the same circle
+    t.seq += 1;
+    const copy: TreasureMap = { ...like, id: t.seq, shipId };
+    t.maps.push(copy);
+    world.events.push({ type: 'treasureMap', shipId, spot: copy.spot, cx: Math.round(copy.cx), cy: Math.round(copy.cy), source });
+    return copy;
+  }
   const spot = free[Math.floor(nextRandom(t) * free.length)]!;
   const s = spots[spot]!;
   // the circle's centre: open water within 80% of the fuzz of the X

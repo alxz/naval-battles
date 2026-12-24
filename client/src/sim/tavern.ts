@@ -13,7 +13,8 @@ import { isOutlaw } from './payouts';
 import { PORTS } from './port';
 import type { Port } from './port';
 import { giveMap, mapsOf, SECRETS, spotsOf, treasureOf } from './treasure';
-import { slotOf } from './contracts';
+import { SLOT_SECONDS, slotOf } from './contracts';
+import { isHuman } from './captains';
 import type { Rumour, RumourKind, ShipState, World } from './types';
 
 export interface TavernParams {
@@ -188,6 +189,12 @@ export function buyProblem(world: World, me: ShipState, port: number, offer: Sel
   return null;
 }
 
+/** LAN-1 (your wish 23 Dec): what this man told another captain today, if it still holds. He tells the next one who pays the same story. */
+function toldToday(world: World, port: number, seller: number, kind: RumourKind, me: number): Rumour | undefined {
+  const day = slotOf(world);
+  return (world.tavern?.rumours ?? []).find((r) => r.shipId !== me && r.port === port && r.seller === seller && r.kind === kind && Math.floor(r.boughtTick / TICKS / SLOT_SECONDS) === day && !spent(world, r));
+}
+
 /** Pay a seller of the port you lie in and hear what he knows. */
 export function buyRumour(world: World, me: ShipState, seller: number, ports: readonly Port[] = PORTS, turn = 0): BuyRefusal | null {
   const port = safePortIndex(me.x, me.y, ports);
@@ -202,20 +209,23 @@ export function buyRumour(world: World, me: ShipState, seller: number, ports: re
   const r: Rumour = { id: t.seq + 1, shipId: me.id, kind, port, seller, price: offer.price, x: 0, y: 0, boughtTick: world.tick, expireTick: world.tick + TAVERN.lifeSeconds * TICKS };
   const held = rumoursOf(world, me.id);
   const pick = hash(port * 13 + seller, slotOf(world));
+  const told = toldToday(world, port, seller, kind, me.id);
   if (kind === 'treasure') {
     treasureOf(world);
-    const map = giveMap(world, me.id, 'tavern');
+    const map = giveMap(world, me.id, 'tavern', undefined, undefined, told ? world.treasure?.maps.find((m) => m.id === told.mapId) : undefined);
     if (!map) return 'nothing';
-    Object.assign(r, { x: map.cx, y: map.cy, mapId: map.id, radiusM: map.fuzzM, place: spotsOf()[map.spot]?.island ?? '' });
+    Object.assign(r, { x: map.cx, y: map.cy, mapId: map.id, spot: map.spot, radiusM: map.fuzzM, place: spotsOf()[map.spot]?.island ?? '' });
   } else if (kind === 'merchant') {
     const list = merchants(world, me).filter((s) => !held.some((q) => q.targetId === s.id));
-    const s = list[pick % list.length]!;
+    const s = list.find((q) => q.id === told?.targetId) ?? list[pick % list.length]!;
     Object.assign(r, { x: Math.round(s.x), y: Math.round(s.y), targetId: s.id, good: s.consign!.good, fromPort: s.consign!.from, toPort: s.consign!.to });
   } else if (kind === 'outlaw') {
-    const s = outlaws(world, me).find((q) => !held.some((h) => h.targetId === q.id))!;
+    const list = outlaws(world, me).filter((q) => !held.some((h) => h.targetId === q.id));
+    const s = list.find((q) => q.id === told?.targetId) ?? list[0]!;
     Object.assign(r, { x: Math.round(s.x), y: Math.round(s.y), targetId: s.id, gold: s.bounty ?? 0 });
   } else {
-    const v = chests(world, me).find((q) => !held.some((h) => h.villageId === q.id))!;
+    const list = chests(world, me).filter((q) => !held.some((h) => h.villageId === q.id));
+    const v = list.find((q) => q.id === told?.villageId) ?? list[0]!;
     Object.assign(r, { x: Math.round(v.pierX), y: Math.round(v.pierY), villageId: v.id, place: v.name, gold: Math.floor(v.treasury), men: v.men, owner: v.owner });
   }
   const have = goldOf(world, me);
@@ -260,13 +270,30 @@ function spent(world: World, r: Rumour): 'done' | 'stale' | null {
   return !v || v.owner !== r.owner || v.treasury < (r.gold ?? 0) / 2 ? 'done' : null;
 }
 
-/** Once a second: rumours that are used up or old leave the list. */
+/** LAN-1: who did in this step what a rumour tells of (every captain who paid for it may; the first one has it). */
+function noteDeeds(world: World, rumours: readonly Rumour[]): void {
+  for (const e of world.events) {
+    const mark = (by: number, mine: (r: Rumour) => boolean): void => {
+      if (by >= 0) for (const r of rumours) if (mine(r)) r.by = by;
+    };
+    if (e.type === 'sunk' || (e.type === 'prizeChoice' && e.choice !== 'release')) mark(e.byShipId, (r) => r.targetId === e.shipId);
+    else if (e.type === 'treasureDug') mark(e.shipId, (r) => r.spot === e.spot);
+    else if (e.type === 'villageStormed' && e.won) mark(e.shipId, (r) => r.villageId === e.villageId);
+  }
+}
+
+/** Every step: who was first; once a second: rumours that are used up or old leave the list. */
 export function stepTavern(world: World): void {
   const t = world.tavern;
-  if (!t || t.rumours.length === 0 || world.tick % TICKS !== 0) return;
+  if (!t || t.rumours.length === 0) return;
+  noteDeeds(world, t.rumours);
+  if (world.tick % TICKS !== 0) return;
   t.rumours = t.rumours.filter((r) => {
     const why = spent(world, r);
-    if (why && r.kind !== 'treasure') world.events.push({ type: 'rumourOver', shipId: r.shipId, rumourId: r.id, kind: r.kind, why });
-    return !why;
+    if (!why) return true;
+    const rival = why === 'done' && r.by !== undefined && r.by !== r.shipId && isHuman(world, r.by) ? r.by : undefined;
+    if (rival !== undefined) world.events.push({ type: 'rumourOver', shipId: r.shipId, rumourId: r.id, kind: r.kind, why: 'taken', byShipId: rival });
+    else if (r.kind !== 'treasure') world.events.push({ type: 'rumourOver', shipId: r.shipId, rumourId: r.id, kind: r.kind, why });
+    return false;
   });
 }

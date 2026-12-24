@@ -757,6 +757,24 @@ function ageBlockedPorts(bot: BotState, thinkSeconds: number, p: BotParams): voi
 }
 
 /**
+ * LAN-1 (your question 23 Dec: does the guard leave her merchants?): sails for narrow water. A bot looks `landLookaheadSeconds` ahead, so
+ * a sloop at 25 m/s in a LAN game looked 250 m ahead: in a strait of 200 m she saw land on every tack, turned round and ran back down the
+ * wind, for ten minutes and more, while the slow fluyt she guarded sailed through. Now she eases her sails:
+ *  - beating to windward near land: the less open water around her, the slower;
+ *  - land turned her back (90 degrees or more off the way she wants): slow, so that she can turn in the room she has.
+ * Only a guard does it, and only in a fast sea (`fastSeaScale`: a LAN game): at x1 the test arenas had a quarter fewer voyages with it.
+ */
+export function narrowSails(ship: ShipState, params: ShipParams, sea: SailingSea, islands: readonly Island[], bot: Pick<BotState, 'tack' | 'escortOf'>, wantedRad: number, awayRad: number | null, sails: number, p: BotParams = BOTS): number {
+  if (sails <= 0 || islands.length === 0 || bot.escortOf === undefined || (sea.speedScale ?? 1) < p.fastSeaScale) return sails;
+  const turnedBack = awayRad !== null && Math.abs(normalizeAngle(awayRad - wantedRad)) > Math.PI / 2 - 0.01;
+  if (!turnedBack && bot.tack === 0) return sails;
+  const room = turnedBack ? 0 : landClearM(waterGridFor(islands), ship.x, ship.y);
+  const most = Math.max(p.narrowMinMps, room / p.beatRoomSeconds);
+  if (most >= params.maxSpeed * (sea.speedScale ?? 1)) return sails;
+  return Math.min(sails, sailsForSpeed(ship, params, sea, most, 0.15));
+}
+
+/**
  * The sails for a ship in a harbour (M3 step 6d): at most what gives harbourSpeedMps there (the
  * harbour boats still tow it at towMps, so it never stops). Outside a harbour: `sails` unchanged.
  */
@@ -1266,7 +1284,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
   let steer = towed ? goal : steerWithTacks(goal, params, world.wind, bot, p);
   // Beating along a shore (M3 step 6c): go about early when land is ahead on this tack.
-  if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * p.landLookaheadSeconds))) {
+  if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * lookSeconds(world, p)))) {
     bot.tack = bot.tack === 1 ? -1 : 1;
     bot.tackSeconds = 0;
     steer = closeHauled(params, world.wind, bot.tack, p);
@@ -1285,7 +1303,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     }
   }
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
-  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
+  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p), world.wind);
   if (away !== null) steer = away;
   // M3b 3k/3l: a ship keeps its hull off the shore (also on a planned way: a bend cut too close grounded a fluyt 40 times; not near a port, not when ramming).
   if (!nearPort && !ramming && bot.mode !== 'port') {
@@ -1471,7 +1489,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   if (!routed) delete bot.route;
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
   let steer = towed ? goal : steerWithTacks(goal, params, world.wind, bot, p);
-  if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * p.landLookaheadSeconds))) {
+  if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * lookSeconds(world, p)))) {
     bot.tack = bot.tack === 1 ? -1 : 1;
     bot.tackSeconds = 0;
     steer = closeHauled(params, world.wind, bot.tack, p);
@@ -1500,7 +1518,8 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
       sails = Math.min(sails, p.minSails);
     }
   }
-  const away = avoidLand(ship, params, islands, steer, landLook(routed, bot, p), world.wind);
+  const away = avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p), world.wind);
+  if (!towed) sails = narrowSails(ship, params, world, islands, bot, steer, away, sails, p);
   if (away !== null) steer = away;
   const keepOut = avoidHarbour(ship, islands, steer, params);
   if (keepOut !== null) steer = keepOut;
@@ -1680,8 +1699,19 @@ const ROUTE_LOOK: BotParams = { ...BOTS, landLookaheadMinM: 25, landLookaheadSec
  * (headless arena: a frigate beating along the north coast of Cuba ran aground 30 times in 3 minutes): on a
  * tack the bot is off its way (close-hauled, with leeway towards a lee shore), so it looks the full distance.
  */
-function landLook(onRoute: boolean, bot: BotState, p: BotParams): BotParams {
-  return onRoute && bot.tack === 0 ? ROUTE_LOOK : p;
+function landLook(sea: Pick<SailingSea, 'speedScale'>, onRoute: boolean, bot: BotState, p: BotParams): BotParams {
+  const look = onRoute && bot.tack === 0 ? ROUTE_LOOK : p;
+  return (sea.speedScale ?? 1) < p.fastSeaScale ? look : { ...look, landLookaheadSeconds: lookSeconds(sea, look) };
+}
+
+/**
+ * LAN-1 (your question 23 Dec: does the guard leave her merchants?): how many seconds ahead a bot looks for land. The number in bots.json was
+ * found at speed x1. Ships sail 1.5 times faster on a LAN, so a sloop looked 280 m ahead instead of 190: in a strait of 200 m she saw land on
+ * every tack, turned round and ran back down the wind for ten minutes, while the slow fluyt she guarded sailed through. The metres count.
+ */
+function lookSeconds(sea: Pick<SailingSea, 'speedScale'>, p: BotParams): number {
+  const scale = sea.speedScale ?? 1;
+  return scale < p.fastSeaScale ? p.landLookaheadSeconds : p.landLookaheadSeconds / scale;
 }
 
 /** Bots hold their fire when the aim point is this close to a port's safe water (balls scatter). */
@@ -1696,7 +1726,7 @@ function leavePort(world: World, bot: BotState, ship: ShipState, params: ShipPar
   let steer = inHarbour(ship.x, ship.y, [port]) ? outGoal : steerWithTacks(outGoal, params, world.wind, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  const away = avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p), world.wind);
+  const away = avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
@@ -1807,7 +1837,7 @@ function sailToPort(
   if (towed) bot.tack = 0;
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(bot.route !== undefined, bot, p), world.wind);
+  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
   // M3b 3l (log 1 Dec: a fluyt ran aground 40 times at the same bend on its way to Leogane, 31 m off a 32.5 m reach, on its route): the shore guard on the way into a port too.
   if (!course.nearPort) {
@@ -2058,7 +2088,7 @@ function boardApproach(world: World, bot: BotState, ship: ShipState, params: Shi
   steer = steerWithTacks(steer, params, world.wind, bot, p);
   // A ship beating to windward needs way on to come about: it keeps its sails full until the last stretch.
   if (bot.tack !== 0 && d > reach + 60) sails = 1;
-  const away = avoidLand(ship, params, islands, steer, landLook(false, bot, p), world.wind);
+  const away = avoidLand(ship, params, islands, steer, landLook(world, false, bot, p), world.wind);
   if (away !== null) steer = away;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));

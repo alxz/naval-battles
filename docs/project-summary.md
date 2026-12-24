@@ -235,3 +235,6 @@ D135. `stepWorld(..., before)` starts its event list with what the commands of t
 
 ## AUD-1c (23 Dec 2026)
 D136. `world.speedScale` (written by `Simulation.update`, absent at x1) tells the helmsmen the speed factor; `sailsForSpeed` / `harbourSails` take `world`, not the wind. `sim/payouts.ts`: `was` = the ship under the flag she was taken under (B11). Arena baseline: 5150 `32514a4e9fb2046a`, 777 `f6ca35a4b673b301`. Tests `sim/aud1c.test.ts`. All decided AUD-0 fixes are done. Next: linter (ESLint's TypeScript plugin does not support TypeScript 7 yet), then AUD-2.
+
+## LAN-1 (23 Dec 2026)
+D137. The town on LAN. `PortMoney.noWork` (made by `unpaidOffers` in `net/lanBattle.ts`) tells a page which offers a port cannot pay, because the host hides the purses. Several captains may hold the same job (`jobKey`, `rivalsFor` in `sim/contracts.ts`; the escrow is held once) or rumour (`toldToday` in `sim/tavern.ts`, `Rumour.by`, `Rumour.spot`); the first one wins, the others get reason `taken` with `byShipId`. Bots: `narrowSails` and `lookSeconds` (`sim/bot.ts`) work from `fastSeaScale` 1.3 on (LAN only). Arena baseline: 5150 `cf3cc29613dfe322`, 777 `8595713b69fec875` (play as in AUD-1c). Tests `net/lanTown.test.ts`, `sim/lanConvoy.test.ts`. Next: AUD-2.

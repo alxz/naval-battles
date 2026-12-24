@@ -9,7 +9,8 @@ import { ECONOMY, crownNationOf, crownOf } from '../sim/economy';
 import { lawRange } from '../sim/law';
 import { RELATIONS, feeFor, relationOf, serves } from '../sim/relations';
 import { goodsOf } from '../sim/trade';
-import { contractOf, jobsDone, offersAt } from '../sim/contracts';
+import { captainOf } from '../sim/captains';
+import { contractOf, jobsDone, offersAt, rivalsFor } from '../sim/contracts';
 import { isOffenderOf, safePortIndex } from '../sim/law';
 import type { Relation } from '../sim/relations';
 import type { Port } from '../sim/port';
@@ -131,6 +132,12 @@ export function financeShown(world: World, allowed: boolean): boolean {
 
 const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP', agent: 'An agent abroad', scout: 'A scout', hunt: 'Hunt the outlaw', epicMap: 'EPIC: the pirates map', epicBeak: 'EPIC: the kraken beak' };
 
+/** LAN-1: the captains who are after the same job, by name ("" = nobody). */
+function rivalNames(world: World, port: number, job: Parameters<typeof rivalsFor>[2], me: number, before = '', after = ''): string {
+  const names = rivalsFor(world, port, job, me).map((id) => captainOf(world, id)?.name ?? `ship ${id}`);
+  return names.length > 0 ? `${before}${names.join(', ')}${after}` : '';
+}
+
 /** LIFE-1: a job of the board in words: what, where, and its conditions. */
 export function jobWords(kind: string, to: string, nightOnly = false, stage?: string): string {
   const what = KIND[kind] ?? kind;
@@ -206,7 +213,9 @@ export function portCardView(input: CardInput): CardView {
     if (doneJobs > 0) board.push({ label: 'Jobs you have done', value: String(doneJobs), tone: 'good' }); // QB-1
     if (mine) {
       board.push({ label: 'Your job', value: '', head: true });
-board.push({ label: jobWords(mine.kind, mine.toName ?? ports[mine.toPort]?.name ?? '?', mine.nightOnly, mine.stage), value: '' });
+      board.push({ label: jobWords(mine.kind, mine.toName ?? ports[mine.toPort]?.name ?? '?', mine.nightOnly, mine.stage), value: '' });
+      const race = rivalNames(world, mine.fromPort, mine, viewer.id);
+      if (race) board.push({ label: 'In the race', value: `${race}: the first one is paid`, tone: 'warn' }); // LAN-1
       board.push({ label: 'Pay', value: `${mine.pay} gold` });
       if (mine.deadlineTick !== undefined) {
         const left = Math.max(0, Math.ceil((mine.deadlineTick - world.tick) / 30));
@@ -221,7 +230,7 @@ board.push({ label: jobWords(mine.kind, mine.toName ?? ports[mine.toPort]?.name 
       for (const o of offers) {
         // GN-2d (your test 20 Dec): a tap on the job itself takes it (the card asks YES / NO); no more TAKE buttons under the list
         // LIFE-1 (your note 22 Dec): the job in the wide column, the pay (and the time) in the narrow one
-        board.push({ label: `${o.index + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
+        board.push({ label: `${o.index + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}${rivalNames(world, index, o, viewer.id, ' (RACE: ', ')')}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
       }
     }
     tabs.push({ id: 'board', label: 'Board', rows: board });

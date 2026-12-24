@@ -1326,7 +1326,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'rumourOver' && e.shipId === this.myId) {
         const t = this.sim.world.tick / 30;
         const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW' }[e.kind];
-        const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : e.why === 'dropped' ? `YOU GIVE UP ${what}` : `${what} IS NO MORE TO BE HAD`;
+        const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : e.why === 'dropped' ? `YOU GIVE UP ${what}` : e.why === 'taken' ? `${what}: ${this.captainName(e.byShipId)} WAS FASTER` : `${what} IS NO MORE TO BE HAD`;
         this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: false });
         this.battleLog.add(t, `TAVERN: ${line}`);
       }
@@ -1350,7 +1350,7 @@ export class SeaScene extends Phaser.Scene {
         } else {
           title = e.reason === 'abandoned' ? 'JOB GIVEN UP' : 'JOB LOST';
           good = false;
-          line = e.reason === 'gone' ? 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER' : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
+          line = e.reason === 'taken' ? `${this.captainName(e.byShipId)} DID THE JOB FIRST: NO PAY FOR YOU` : e.reason === 'gone' ? 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER' : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
         }
         this.messageLog.add({ atSeconds: t, title, line, good });
         this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
@@ -2077,6 +2077,11 @@ export class SeaScene extends Phaser.Scene {
       this.announce.show('GOAL REACHED!', `${e.name}: ${e.text.replace('GOAL DONE: ', '')}`, pointsTable(world), me);
       this.messageLog.add({ atSeconds: world.tick / 30, title: mine ? 'GOAL DONE' : `${e.name} REACHED A GOAL`, line: e.text.replace('GOAL DONE: ', ''), good: mine });
     } else if (mine) this.messageLog.add({ atSeconds: world.tick / 30, title: 'GOAL LOST', line: e.text.replace('GOAL LOST: ', ''), good: false });
+  }
+
+  /** LAN-1: another captain by his name, for a message. */
+  private captainName(shipId: number | undefined): string {
+    return (shipId === undefined ? undefined : captainOf(this.sim.world, shipId)?.name) ?? 'ANOTHER CAPTAIN';
   }
 
   /** MP-13: the goal on the screen: in a LAN game the host's goal of this captain (in the world), else Solo's own. */

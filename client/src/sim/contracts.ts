@@ -14,6 +14,8 @@ import { PORTS } from './port';
 import type { Port } from './port';
 import type { Contract, ContractKind, ContractOffer, ShipState, World } from './types';
 
+// LAN-1 (your wish 23 Dec): several captains may take the same job (the same port, kind and goal). It is a race: the first one to do it is paid,
+// for the others the job is over. The port holds back the pay once, however many are after it.
 export const OFFERS_PER_PORT = 3;
 export const SLOT_SECONDS = 720; // QB-1: new offers every game day (12 minutes, the length of a day, D42)
 /** QB-1: a job that was done is off the board for this many slots, then it may come back with another pay. */
@@ -44,6 +46,22 @@ export const TREASURY_COVER = 1.2;
 /** QB-1: the key of a job (the same port, kind and goal are "the same job"). */
 export function jobKey(from: number, kind: ContractKind, to: number): string {
   return `${from}:${kind}:${to}`;
+}
+
+/** LAN-1: which job this is. */
+function keyOf(c: Contract): string {
+  return jobKey(c.fromPort, c.kind, goalKeyOf(c));
+}
+
+/** LAN-1: the gold a port holds back for a job: the highest pay it has promised to a captain who is after it. */
+function potOf(world: World, key: string): number {
+  return Math.max(0, ...(world.contracts ?? []).filter((c) => c.escrow && keyOf(c) === key).map((c) => c.pay));
+}
+
+/** LAN-1: the other captains who are after the same job (for the board: who races you). */
+export function rivalsFor(world: World, fromPort: number, offer: Pick<Contract, 'kind' | 'toPort' | 'toVillage' | 'targetId'>, shipId: number): number[] {
+  const key = jobKey(fromPort, offer.kind, goalKeyOf(offer));
+  return (world.contracts ?? []).filter((c) => c.shipId !== shipId && keyOf(c) === key).map((c) => c.shipId);
 }
 
 /** QB-1: the jobs a ship has done so far. */
@@ -85,6 +103,8 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
   const outlaws = from.haven || !from.owner ? [] : world.ships.filter((s) => !s.sunk && !s.abandoned && !s.prizeOf && isOutlaw(world, s) && !!SHIP_CLASSES[s.shipClass]).sort((a, b) => a.id - b.id);
   const slot = slotOf(world);
   const money = purseAt(world, index);
+  // LAN-1: a captain on a LAN does not see the purse; the host tells which offers it cannot pay (net/lanBattle.ts hideMoney)
+  const poorFor = (k: number, key: string, pay: number): boolean => (world.economy?.hidden ? !!money?.noWork?.includes(k) : !!money && money.treasury + potOf(world, key) < pay * TREASURY_COVER);
   const out: ContractOffer[] = [];
   const seen = new Set<string>();
   for (let k = 0; k < OFFERS_PER_PORT; k++) {
@@ -131,7 +151,7 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
     // QB-1: the conditions change from day to day: the pay is 85..125 % of the road's worth
     const base = kind === 'hunt' ? Math.max(MIN_PAY, huntPay) : Math.max(MIN_PAY, Math.round(((metres / 100) * RATE_PER_100M[kind]) / 10) * 10) * (nightOnly ? NIGHT_PAY_FACTOR : 1);
     const pay = Math.max(MIN_PAY, Math.round((base * (0.85 + ((h >>> 9) % 41) / 100)) / 10) * 10);
-    if (money && money.treasury < pay * TREASURY_COVER) continue; // a poor port offers less
+    if (poorFor(k, jobKey(index, kind, goalKey), pay)) continue; // a poor port offers less
     out.push({ index: k, kind, toPort, toName, pay, ...(toVillage !== undefined ? { toVillage } : {}), ...(targetId !== undefined ? { targetId } : {}), ...(nightOnly ? { nightOnly } : {}), ...(kind === 'vip' ? { limitMin: vipMinutes(from, ports[toPort]!) } : {}) });
   }
   // QB-4: after EPIC_AFTER_JOBS done jobs a port may call you for a great one (a fourth offer, drawn from the slot)
@@ -141,8 +161,9 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
     const kind: 'epicMap' | 'epicBeak' = village ? 'epicMap' : 'epicBeak';
     const [lo, hi] = EPIC_PAY[kind];
     const pay = Math.round((lo + ((h >>> 8) % (hi - lo + 1))) / 50) * 50;
-    const taken = world.jobBook?.taken[jobKey(index, kind, village ? VILLAGE_KEY + village.id : -1)];
-    if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !(money && money.treasury < pay * TREASURY_COVER)) {
+    const key = jobKey(index, kind, village ? VILLAGE_KEY + village.id : -1);
+    const taken = world.jobBook?.taken[key];
+    if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !poorFor(OFFERS_PER_PORT, key, pay)) {
       out.push({ index: OFFERS_PER_PORT, kind, toPort: -1, toName: village ? village.name : 'THE KRAKEN', pay, limitMin: EPIC_MINUTES[kind], ...(village ? { toVillage: village.id } : {}) });
     }
   }
@@ -168,8 +189,9 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   const offer = offersAt(world, at, ports, jobsDone(world, ship.id)).find((o) => o.index === offerIndex);
   if (!offer) return 'gone';
   const purse = purseAt(world, at);
-  if (purse && purse.treasury < offer.pay) return 'poor'; // QB-1: the pay is held back, the port must have it
-  if (purse) purse.treasury -= offer.pay; // ... (escrow)
+  const more = Math.max(0, offer.pay - potOf(world, jobKey(at, offer.kind, goalKeyOf(offer)))); // LAN-1: what is held back for a rival serves for both
+  if (purse && purse.treasury < more) return 'poor'; // QB-1: the pay is held back, the port must have it
+  if (purse) purse.treasury -= more; // ... (escrow)
   const prey = offer.targetId !== undefined ? world.ships.find((s) => s.id === offer.targetId) : undefined;
   const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, toName: offer.toName, ...(offer.toVillage !== undefined ? { toVillage: offer.toVillage } : {}), ...(offer.targetId !== undefined ? { targetId: offer.targetId } : {}), ...(prey ? { tipX: Math.round(prey.x), tipY: Math.round(prey.y) } : {}), ...(offer.kind === 'epicMap' || offer.kind === 'epicBeak' ? { stage: 'fetch' as const } : {}), ...(offer.nightOnly ? { nightOnly: true } : {}), ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
   (world.contracts ??= []).push(c);
@@ -180,61 +202,80 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
 export function abandonContract(world: World, shipId: number): void {
   const c = contractOf(world, shipId);
   if (!c) return;
-  world.contracts = world.contracts!.filter((x) => x !== c);
-  refund(world, c);
+  drop(world, c);
   world.events.push({ type: 'contractFailed', shipId, kind: c.kind, reason: 'abandoned' });
 }
 
-/** QB-1: a lost job gives the held-back pay back to the port that offered it. */
-function refund(world: World, c: Contract): void {
-  if (!c.escrow) return;
+/** Takes a job off the list. QB-1: the held-back pay goes back to the port, less what it still holds for a rival (LAN-1) and less `paid`. */
+function drop(world: World, c: Contract, paid = 0): void {
+  const key = keyOf(c);
+  const before = potOf(world, key);
+  world.contracts = (world.contracts ?? []).filter((x) => x !== c);
   const purse = purseAt(world, c.fromPort);
-  if (purse) purse.treasury += c.pay;
+  if (purse && c.escrow) purse.treasury += before - potOf(world, key) - paid;
+}
+
+/**
+ * LAN-1: whose deed was it that this ship is beaten: her captor (a prize taken, sent home or scuttled) or the one who sank her in this step.
+ */
+function beatenBy(world: World, target: ShipState): number | undefined {
+  for (const e of world.events) if (e.type === 'prizeChoice' && e.shipId === target.id && e.choice !== 'release') return e.byShipId;
+  if (!target.sunk) return target.prizeOf?.captorId;
+  for (const e of world.events) if (e.type === 'sunk' && e.shipId === target.id) return e.byShipId;
+  return undefined;
 }
 
 /** Every step: land the load (pay), lose it with the ship, lose a VIP who waited too long; QB-3 / QB-4: hunts and epics. */
 export function stepContracts(world: World, ports: readonly Port[] = PORTS): void {
   const list = world.contracts;
   if (!list || list.length === 0) return;
-  const keep: Contract[] = [];
-  for (const c of list) {
+  const fail = (c: Contract, reason: 'lost' | 'late' | 'gone' | 'taken', byShipId?: number): void => {
+    drop(world, c);
+    world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason, ...(byShipId !== undefined ? { byShipId } : {}) });
+  };
+  const done: Contract[] = [];
+  for (const c of [...list]) {
     const ship = world.ships.find((s) => s.id === c.shipId);
-    if (!ship || ship.sunk) {
-      refund(world, c);
-      world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason: 'lost' });
-      continue;
+    if (!ship || ship.sunk) fail(c, 'lost');
+    else if (c.deadlineTick !== undefined && world.tick > c.deadlineTick) fail(c, 'late');
+    else {
+      const state = progress(world, c, ship, ports);
+      if (state === 'gone') fail(c, 'gone');
+      else if (state === 'done') done.push(c);
     }
-    if (c.deadlineTick !== undefined && world.tick > c.deadlineTick) {
-      refund(world, c);
-      world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason: 'late' });
-      continue;
-    }
-    const state = progress(world, c, ship, ports);
-    if (state === 'gone') {
-      refund(world, c);
-      world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason: 'gone' });
-      continue;
-    }
-    if (state === 'done') {
-      // QB-1: the pay was held back when the job was taken: you get all of it (an old contract without the escrow is paid from what the port has)
-      const purse = purseAt(world, c.fromPort);
-      const paid = c.escrow ? c.pay : Math.max(0, Math.min(c.pay, purse ? purse.treasury : c.pay));
-      if (purse && !c.escrow) purse.treasury -= paid;
-      ship.gold = (ship.gold ?? 0) + paid;
-      const book = (world.jobBook ??= { done: {}, taken: {} });
-      book.done[c.shipId] = (book.done[c.shipId] ?? 0) + 1;
-      book.taken[jobKey(c.fromPort, c.kind, goalKeyOf(c))] = slotOf(world);
-      if (c.kind === 'epicMap') giveMap(world, c.shipId, 'village'); // QB-4: the pirates' own map is worth a treasure
-      world.events.push({ type: 'contractDone', shipId: c.shipId, kind: c.kind, toPort: c.toPort, gold: paid, jobs: book.done[c.shipId], toName: c.toName });
-      continue;
-    }
-    keep.push(c);
   }
-  world.contracts = keep;
+  while (done.length > 0) {
+    // LAN-1: one winner for each job. In a hunt it is the captain who beat her himself; if a friend did it, or two land in the same step,
+    // the one who took the job first.
+    const key = keyOf(done[0]!);
+    const same = done.filter((c) => keyOf(c) === key);
+    const target = same[0]!.targetId !== undefined ? world.ships.find((s) => s.id === same[0]!.targetId) : undefined;
+    const deed = target ? beatenBy(world, target) : undefined;
+    const winner = same.find((c) => c.shipId === deed) ?? same[0]!;
+    pay(world, winner);
+    for (const c of [...(world.contracts ?? [])]) if (keyOf(c) === key) fail(c, 'taken', winner.shipId);
+    for (const c of same) done.splice(done.indexOf(c), 1);
+  }
+}
+
+/** The job is done: the pay, the captain's book, and the job is off the board for a while. */
+function pay(world: World, c: Contract): void {
+  const ship = world.ships.find((s) => s.id === c.shipId)!;
+  // QB-1: the pay was held back when the job was taken: you get all of it (an old contract without the escrow is paid from what the port has)
+  const purse = purseAt(world, c.fromPort);
+  const paid = c.escrow ? c.pay : Math.max(0, Math.min(c.pay, purse ? purse.treasury : c.pay));
+  if (purse && !c.escrow) purse.treasury -= paid;
+  drop(world, c, c.escrow ? paid : 0);
+  ship.gold = (ship.gold ?? 0) + paid;
+  const book = (world.jobBook ??= { done: {}, taken: {} });
+  book.done[c.shipId] = (book.done[c.shipId] ?? 0) + 1;
+  book.taken[keyOf(c)] = slotOf(world);
+  if (c.kind === 'epicMap') giveMap(world, c.shipId, 'village'); // QB-4: the pirates' own map is worth a treasure
+  world.events.push({ type: 'contractDone', shipId: c.shipId, kind: c.kind, toPort: c.toPort, gold: paid, jobs: book.done[c.shipId], toName: c.toName });
 }
 
 /** The goal of a job in the number space of the job key (a port, a village, a hunted ship, or -1 for the kraken). */
-function goalKeyOf(c: Contract): number {
+function goalKeyOf(c: Pick<Contract, 'targetId' | 'toVillage' | 'toPort'>): number {
   if (c.targetId !== undefined) return 2 * VILLAGE_KEY + c.targetId;
   if (c.toVillage !== undefined) return VILLAGE_KEY + c.toVillage;
   return c.toPort;
@@ -254,10 +295,9 @@ function progress(world: World, c: Contract, ship: ShipState, ports: readonly Po
     const target = world.ships.find((s) => s.id === c.targetId);
     if (!target) return 'gone';
     if (target.sunk || target.team === ship.team) {
-      const bySomeone = world.events.find((e) => e.type === 'sunk' && e.shipId === target.id);
-      const byId = bySomeone && bySomeone.type === 'sunk' ? bySomeone.byShipId : undefined;
-      const by = byId === undefined ? undefined : world.ships.find((s) => s.id === byId);
       if (target.team === ship.team && !target.sunk) return 'done'; // taken as a prize
+      const byId = beatenBy(world, target);
+      const by = byId === undefined ? undefined : world.ships.find((s) => s.id === byId);
       return by && by.team === ship.team ? 'done' : 'gone';
     }
     return 'going';

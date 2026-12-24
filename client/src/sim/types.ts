@@ -162,12 +162,12 @@ export type SimEvent =
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
   | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
-  | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' }
+  | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' | 'taken'; byShipId?: number } // LAN-1: taken = another captain (byShipId) was faster
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
   | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string } // LS-6; QB-1: `jobs` = the jobs this ship has done now
   | { type: 'contractStage'; shipId: number; kind: ContractKind; toName: string } // QB-4: the epic's first half is done: now bring it to the port
   | { type: 'contractWait'; shipId: number } // QB-2: at the centre of the port, but the contact meets you only in the dark
-  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' | 'gone' } // LS-6
+  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' | 'gone' | 'taken'; byShipId?: number } // LS-6; LAN-1: taken = another captain did the same job first
   | { type: 'whirlpoolBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5: the sea turns (a warning first)
   | { type: 'whirlpoolHit'; shipId: number; id: number; hull: number; men: number } // LS-5: a ship in the core
   | { type: 'whirlpoolGone'; id: number } // LS-5
@@ -551,6 +551,7 @@ export interface PortMoney {
   repaid?: number; // E2-3: a Crown: debts paid back
   repairSold?: number; // E2-3: a port: gold taken for repair
   bounties?: number; // E2-4: paid to warships for outlaws beaten
+  noWork?: number[]; // LAN-1: ... and the numbers of the board's offers the port could not pay now
   poor?: boolean; // UI-6: set only in the copy a host sends to people who may not see the purse: poor or not
 }
 
@@ -714,6 +715,8 @@ export interface Rumour {
   targetId?: number; // the merchant or the outlaw
   villageId?: number;
   mapId?: number;
+  spot?: number; // LAN-1: the X of that map (sim/treasure.ts)
+  by?: number; // LAN-1: the ship that did what the rumour tells of (sank the outlaw, dug up the chest ...)
   place?: string; // the island or the village
   good?: string;
   fromPort?: number;
@@ -1096,6 +1099,9 @@ export interface BotParams {
   fireRangeShare: number; // fire up to this share of the longest range
   landLookaheadSeconds: number; // look this far ahead for land
   landLookaheadMinM: number; // and at least this many metres
+  fastSeaScale: number; // LAN-1: from this speed factor on (LAN 1.5; not Solo 1.15, not the arena) the bots look less far ahead in time and guards ease their sails in narrow water
+  beatRoomSeconds: number; // LAN-1: beating to windward near land: no faster than the open water around her divided by this
+  narrowMinMps: number; // ... but never slower than this (m/s): a ship needs way on to come about
   patienceMinSeconds: number; // a chase that gains less than giveUpGainM in this long (each bot its own value)...
   patienceMaxSeconds: number; // ...between min and max...
   giveUpGainM: number; // ...is given up
