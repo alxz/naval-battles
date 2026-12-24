@@ -12,7 +12,7 @@ describe('boarding pictograms', () => {
       expect(rows.length, k).toBeLessThanOrEqual(12);
       for (const r of rows) {
         expect(r.length, k).toBe(rows[0]!.length);
-        expect(/^[.#aw]+$/.test(r), k).toBe(true);
+        expect(/^[.#awb]+$/.test(r), k).toBe(true);
       }
       expect(iconSize(k).w, k).toBeLessThanOrEqual(12);
       expect(ICON_COLOURS[k], k).toBeDefined();

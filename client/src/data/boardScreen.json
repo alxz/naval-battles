@@ -1,0 +1,16 @@
+{
+  "readySeconds": 15,
+  "autoPickSeconds": 0.5,
+  "autoGoSeconds": 1.4,
+  "waveSeconds": 5,
+  "resultSeconds": 7,
+  "endSeconds": 20,
+  "strikeSeconds": 3,
+  "offerShares": [0.5, 0.75, 1],
+  "figures": { "big": 15, "small": 10 },
+  "ropesDrawn": { "big": 12, "small": 6 },
+  "gapOpenM": 10.5,
+  "gapClosedM": 3.2,
+  "gapFreeM": 19,
+  "maxZoom": 3
+}

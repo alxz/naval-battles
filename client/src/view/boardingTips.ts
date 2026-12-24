@@ -6,10 +6,10 @@ import { WAVE } from '../sim/data';
 export type TipKey =
   | 'ropes' | 'boarders' | 'snipers' | 'holders'
   | 'line1' | 'line2' | 'defSnipers' | 'cutters'
-  | 'style'
   | 'grape' | 'grenades' | 'armour' | 'rum' | 'nets'
-  | 'rush' | 'balanced' | 'careful'
-  | 'auto' | 'ransom' | 'offer' | 'leave' | 'strike' | 'attack' | 'hold'
+  | 'cardRush' | 'cardVolley' | 'cardHold' // BS-1b: the three big cards
+  | 'pikes' | 'cut' | 'mastsD' | 'board' | 'guard' | 'mastsA' | 'men' | 'aim'
+  | 'auto' | 'ransom' | 'offer' | 'leave' | 'strike' | 'ready' | 'details' | 'back' | 'menu' | 'sum' | 'pay' | 'fight'
   | 'labels' | 'log' | 'sound';
 
 /** A computer: the mouse rests this long on a control before its tip shows. */
@@ -41,8 +41,6 @@ export function tipText(key: TipKey): string {
       return `MUSKETS UP IN THE RIGGING: ${WAVE.shots} SHOTS EACH AT THEIR BOARDERS. A HIT MAY KILL AN OFFICER.`;
     case 'cutters':
       return 'MEN WITH AXES AT THEIR ROPES. EVERY ROPE CUT: FEWER MEN CROSS. ALL ROPES CUT: THE SHIPS PART.';
-    case 'style':
-      return `TAP TO CHANGE. RUSH BEATS VOLLEY, VOLLEY BEATS HOLD, HOLD BEATS RUSH (+${pct(WAVE.styleWin - 1)}). THEY: THEIR STYLE IN THE LAST WAVE.`;
     case 'grape':
       return `A LOAD OF GRAPE BEFORE THE WAVE: THEIR FIRST LINE STARTS ${pct(WAVE.grapeShare)} WEAKER. USES ONE ITEM.`;
     case 'grenades':
@@ -53,26 +51,52 @@ export function tipText(key: TipKey): string {
       return `RUM: +${pct(WAVE.rumPower - 1)} STRENGTH, BUT YOUR SNIPERS AIM ${pct(1 - WAVE.rumAim)} WORSE. USES ONE ITEM.`;
     case 'nets':
       return `BOARDING NETS: THE FIRST WAVE OF BOARDERS IS ${pct(1 - WAVE.netsFactor)} WEAKER. USES ONE ITEM.`;
-    case 'rush':
-      return 'A READY PLAN: MANY MEN FORWARD, FEW KEPT BACK. FAST, BUT COSTLY.';
-    case 'balanced':
-      return 'A READY PLAN: AN EVEN SHARE OF MEN IN EVERY ROLE.';
-    case 'careful':
-      return 'A READY PLAN: FEWER MEN FORWARD, MORE SNIPERS AND GUARDS. SLOW, BUT SAFE.';
+    case 'cardRush':
+      return `RUSH: OVER THE RAIL WITH COLD STEEL. BEATS VOLLEY, LOSES TO HOLD. THE WINNER FIGHTS +${pct(WAVE.styleWin - 1)}, THE LOSER -${pct(1 - WAVE.styleLose)}.`;
+    case 'cardVolley':
+      return `VOLLEY: ALL MUSKETS AT ONCE. BEATS HOLD, LOSES TO RUSH. THE WINNER FIGHTS +${pct(WAVE.styleWin - 1)}, THE LOSER -${pct(1 - WAVE.styleLose)}.`;
+    case 'cardHold':
+      return `HOLD: CLOSE RANKS AND LET THEM COME. BEATS RUSH, LOSES TO VOLLEY. THE WINNER FIGHTS +${pct(WAVE.styleWin - 1)}, THE LOSER -${pct(1 - WAVE.styleLose)}.`;
+    case 'pikes':
+      return 'MOST MEN AT THE RAIL WITH PIKES, THE NETS UP. MEETS THEIR BOARDERS HARD, BUT FEW CUT THE ROPES.';
+    case 'cut':
+      return 'MANY MEN WITH AXES AT THEIR ROPES. ALL ROPES CUT: THE SHIPS PART AND YOU ARE FREE.';
+    case 'mastsD':
+      return `EVERY PLACE IN THE MAST TOPS FILLED: ${WAVE.shots} SHOTS EACH. PRESS AGAIN TO CHOOSE THE TARGET: THEIR BOARDERS OR THEIR OFFICER.`;
+    case 'board':
+      return 'ALL MEN OVER THE RAIL. NOBODY GUARDS THE ROPES.';
+    case 'guard':
+      return `MEN STAND BY THE ROPES: A GUARDED ROPE IS CUT ${pct(1 - WAVE.holderFactor)} LESS OFTEN. MORE ROPES, FEWER BOARDERS.`;
+    case 'mastsA':
+      return `EVERY PLACE IN THE MAST TOPS FILLED: ${WAVE.shots} SHOTS EACH. PRESS AGAIN TO CHOOSE THE TARGET: THEIR ROPE CUTTERS OR THEIR OFFICER.`;
+    case 'men':
+      return 'WHERE MOST OF THE MEN GO. THE BOSUN CHOOSES UNTIL YOU DO. YOUR CHOICE STAYS FOR THE NEXT WAVES.';
+    case 'aim':
+      return 'WHOM THE MEN IN THE TOPS SHOOT AT. AN OFFICER DOWN: HIS CREW FIGHTS WORSE TO THE END.';
     case 'auto':
-      return 'THE BOSUN PLANS AND FIGHTS EVERY WAVE FOR YOU. TAP AGAIN TO TAKE BACK COMMAND.';
+      return 'THE BOSUN CHOOSES AND FIGHTS EVERY WAVE FOR YOU. TOUCH ANY CHOICE TO TAKE BACK COMMAND.';
     case 'ransom':
       return 'DEMAND A SHARE OF THEIR GOLD. IF THEY PAY, THE SHIPS PART. FROM THE SECOND WAVE.';
     case 'offer':
-      return 'OFFER A SHARE OF YOUR GOLD. IF THEY TAKE IT, THEY CAST OFF. FROM THE SECOND WAVE.';
+      return 'OFFER A SHARE OF YOUR GOLD. IF THEY TAKE IT, THEY CAST OFF. THEY MAY NAME THEIR OWN SUM.';
     case 'leave':
       return 'CAST OFF YOUR ROPES AND SAIL AWAY. YOU LOSE NOTHING MORE.';
     case 'strike':
-      return 'STRIKE YOUR COLOURS: GIVE UP THE SHIP. TAP TWICE TO BE SURE.';
-    case 'attack':
-      return 'SEND THIS WAVE WITH THE PLAN ABOVE. ENTER OR SPACE DOES THE SAME.';
-    case 'hold':
-      return 'MEET THIS WAVE WITH THE PLAN ABOVE. ENTER OR SPACE DOES THE SAME.';
+      return 'STRIKE YOUR COLOURS: GIVE UP THE SHIP. PRESS TWICE TO BE SURE.';
+    case 'ready':
+      return 'CHOOSE A STYLE FIRST. READY STARTS THE WAVE AT ONCE; WHEN THE COUNT ENDS IT STARTS BY ITSELF. ENTER OR SPACE DOES THE SAME.';
+    case 'details':
+      return 'THE EXACT NUMBERS OF MEN AND THE ITEMS FOR THE NEXT WAVE.';
+    case 'back':
+      return 'BACK TO THE STYLES. YOUR NUMBERS STAY.';
+    case 'menu':
+      return 'MORE BUTTONS: AUTO, GOLD, THE LOG, THE NUMBERS, SOUND.';
+    case 'sum':
+      return 'THE SHARE OF THE GOLD. A STRONGER ENEMY WANTS MORE.';
+    case 'pay':
+      return 'PAY, AND THE SHIPS PART. THE FIGHT IS OVER.';
+    case 'fight':
+      return 'NO GOLD CHANGES HANDS. THE FIGHT GOES ON.';
     case 'labels':
       return 'BUTTON LABELS: I+A = ICONS AND WORDS, I = ICONS ONLY, A = WORDS ONLY. TAP TO SWITCH.';
     case 'log':

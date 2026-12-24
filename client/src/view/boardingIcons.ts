@@ -1,12 +1,14 @@
-// M4e-5: pictograms for the boarding screen (pure data; scenes/BoardingScreen.ts turns them into textures). One colour,
+// M4e-5: pictograms for the boarding screen (pure data; scenes/iconTextures.ts turns them into textures). One colour,
 // drawn white and tinted by the screen (white = ready, gold = chosen, grey = not now). '#' is a pixel, '.' is empty.
-// Each icon is at most 12 x 12 logical pixels. Colours: '#' the icon's base colour, 'a' its accent, 'w' white (ICON_COLOURS).
+// Each icon is at most 12 x 12 logical pixels. Colours: '#' the icon's base colour, 'a' its accent, 'w' white, 'b' brown wood (ICON_COLOURS).
 
 export type IconKey =
   | 'swords' | 'shield' | 'flag' | 'exit' | 'auto' | 'coin' | 'cross' | 'rush' | 'balance' | 'eye'
   | 'grape' | 'bomb' | 'helmet' | 'bottle' | 'net' | 'anchor' | 'cutlass' | 'sight' | 'axe' | 'lines' | 'check'
   // M4c-3 (the ship card, key I): what is aboard
   | 'news' | 'goal' // the two corner icons: MESSAGES and GOALS, one size (your wish 22 Dec)
+  // BS-1b: the new boarding screen
+  | 'volley' | 'pikes' | 'ropes' | 'sliders' | 'speaker' | 'menu'
   | 'paper' | 'man' | 'officer' | 'veteran' | 'rope' | 'hull' | 'sail' | 'ball' | 'chain' | 'barrel';
 
 export const ICONS: Record<IconKey, readonly string[]> = {
@@ -43,6 +45,12 @@ export const ICONS: Record<IconKey, readonly string[]> = {
   chain: ['###....###', '####..####', '###....###', '.#.####.#.', '###....###', '####..####'],
   barrel: ['.########.', '##########', 'aaaaaaaaaa', '##########', '##########', 'aaaaaaaaaa', '##########', '.########.'],
   check: ['..........#', '.........##', '........##.', '#......##..', '##....##...', '.##..##....', '..####.....', '...##......'],
+  volley: ['.........w..', '.......w.a.w', '........aaa.', '.......waaaw', '........aaa.', '......#w.a.w', '.....##..w..', '....##......', '...##.......', '.bb#........', 'bbbb........', 'bb..........'],
+  pikes: ['.w...w...w..', 'www.www.www.', '.w...w...w..', '.b...b...b..', '.b...b...b..', '.b...b...b..', '.b...b...b..', '.b...b...b..', '.b...b...b..', '.b...b...b..', '.b...b...b..', '.b...b...b..'],
+  ropes: ['#..........#', '.#........#.', '.##......##.', '..########..', '....####....', '............', '#..........#', '.#........#.', '.##......##.', '..########..', '....####....'],
+  sliders: ['...aa.......', '#..aa#######', '...aa.......', '............', '.......aa...', '######.aa.##', '.......aa...', '............', '.aa.........', '.aa.########', '.aa.........'],
+  speaker: ['....#...a...', '...##....a..', '####..a...a.', '####...a..a.', '####...a..a.', '####..a...a.', '...##....a..', '....#...a...'],
+  menu: ['##.##.##', '##.##.##', '........', '##.##.##', '##.##.##'],
 };
 
 export const ICON_COLOURS: Record<IconKey, { base: number; accent: number }> = {
@@ -79,6 +87,12 @@ export const ICON_COLOURS: Record<IconKey, { base: number; accent: number }> = {
   ball: { base: 0x59636f, accent: 0xffffff },
   chain: { base: 0xa8742e, accent: 0xffffff },
   barrel: { base: 0xb07a45, accent: 0xffd040 },
+  volley: { base: 0xc3ccd6, accent: 0xffb52e },
+  pikes: { base: 0xffffff, accent: 0xffffff },
+  ropes: { base: 0xe8d3a0, accent: 0xffffff },
+  sliders: { base: 0x9fb6c9, accent: 0xffe066 },
+  speaker: { base: 0xffffff, accent: 0x7be08b },
+  menu: { base: 0xffffff, accent: 0xffffff },
 };
 
 export interface IconSize {

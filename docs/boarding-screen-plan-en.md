@@ -6,8 +6,8 @@ English digest of `boarding-screen-plan-ru.md` (kept in the Project, the full te
 | Step | What | State |
 |---|---|---|
 | BS-1a Rules | the cry, posts, shooters with places and an aim, officers, pikes, wounded, axes by default, the attacker's own sum | done 24 Dec, `dev-log-bs-1a.md` |
-| BS-1b Screen | wide decks, posts, styles, READY, DETAILS, phone, zoom; new files | next |
-| BS-1c Beauty | the animation of a wave, uniforms, smoke, fire, sharks, sounds | |
+| BS-1b Screen | wide decks, posts, styles, READY, DETAILS, phone, zoom; new files | done 24 Dec, `dev-log-bs-1b.md` |
+| BS-1c Beauty | the animation of a wave, uniforms, smoke, fire, sharks, sounds | next |
 | BS-1d LAN | a living captain picks a cry (true, false or none), two countdowns; hide `nextA` / `nextD` from the pages | |
 
 ## The screen (BS-1b)

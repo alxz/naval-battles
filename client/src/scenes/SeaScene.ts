@@ -165,7 +165,8 @@ import type { Gazette } from '../view/gazette';
 import { cellAt, spoutNear, startWeather, windAt } from '../sim/weather';
 import { findMessage, knownFinds, relativeWords } from '../view/finds';
 import { digBoardHint, treasureMarks, treasureMessage } from '../view/treasureUi';
-import { BoardingScreen } from './BoardingScreen';
+import { BoardScreen } from './BoardScreen';
+import { loadBoardArt } from './BoardStage';
 import { shownNation } from '../sim/nation';
 import { boardingOf } from '../sim/boarding';
 import { RangeRings } from './RangeRings';
@@ -378,7 +379,7 @@ export class SeaScene extends Phaser.Scene {
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
-  private boardScreen!: BoardingScreen; // M4e-3: the full boarding screen when you grapple (Solo)
+  private boardScreen!: BoardScreen; // M4e-3: the full boarding screen when you grapple (Solo)
   private villageScreen!: VillageScreen; // VIL-2: your boats at a village: storm, withdraw, garrison
   private villageMarks!: VillageMarks; // VIL-2: the landing rings, piers and seen flags of the villages
   private pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
@@ -476,6 +477,7 @@ export class SeaScene extends Phaser.Scene {
 
   preload(): void {
     loadShipSheets(this);
+    loadBoardArt(this);
     loadDutchmanSheets(this); // LS-7
     loadCannonSheets(this); // MP 18
     loadSounds(this);
@@ -665,6 +667,7 @@ export class SeaScene extends Phaser.Scene {
     // the lowest zoom opens the spyglass for a few seconds);
     // press the wheel to look through the spyglass.
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (this.boardScreen.isOpen()) return; // BS-1b: there the wheel looks closer at the two ships
       if (this.paused) return; // LIFE-1: the wheel scrolls the statistics of the pause window
       if (this.messages.windowOpen() || this.roster.isExpanded()) return; // TAV-4 (your test 23 Dec): under MESSAGES or GOALS the wheel scrolls their list, never the sea
       if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
@@ -823,7 +826,7 @@ export class SeaScene extends Phaser.Scene {
       },
     );
     // M4e-3 (D102): your grapple opens the boarding screen; each wave is one step of the sea with your plan.
-    this.boardScreen = new BoardingScreen(this, {
+    this.boardScreen = new BoardScreen(this, {
       onPlan: (plan) => {
         this.sim.queueCommand({ type: 'boardPlan', shipId: this.myId, plan });
         this.decisionPending = true;
@@ -1875,14 +1878,12 @@ export class SeaScene extends Phaser.Scene {
     const me = this.ship(this.myId);
     const foe = this.ship(attacking ? b.defenderId : b.attackerId);
     if (!me || !foe) return;
-    const trader = (s: ShipState): boolean => (SHIP_CLASSES[s.shipClass]?.trader ?? false) === true;
-    const tint = (s: ShipState): number => sailTint(this.arenaSeed, s.id, trader(s), this.sim.world.bots.some((b) => b.renegade && b.shipId === s.id));
-    this.boardScreen.open(world, me, foe, { a: tint(me), d: tint(foe) }, { a: me.nation ?? 'pirates', d: this.sim.world.bots.some((b) => b.renegade && b.shipId === foe.id) && (foe.nation === 'pirates') ? 'renegade' : shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
+    this.boardScreen.open(world, me, foe, { a: me.nation ?? 'pirates', d: this.sim.world.bots.some((b) => b.renegade && b.shipId === foe.id) && (foe.nation === 'pirates') ? 'renegade' : shownNation(foe, 0, 0) ?? 'pirates' }, attacking ? 'attack' : 'defence');
   }
 
   /** Keys -> commands. Rudder and elevation are held; sails change one step per key press. */
   private readInput(seconds: number): void {
-    // M4e-3: the boarding screen takes Enter / Space (ATTACK!), 1-3 (presets), 4 (AUTO); the ship takes no order meanwhile.
+    // M4e-3: the boarding screen takes Enter / Space (READY), 1-3 (styles), Q W E (where the men go), 4 (AUTO); the ship takes no order meanwhile.
     if (this.villageScreen.isOpen()) {
       // VIL-2: the village screen takes Enter / Esc and the arrows; the ship takes no order meanwhile.
       const KD = Phaser.Input.Keyboard;
@@ -1898,12 +1899,14 @@ export class SeaScene extends Phaser.Scene {
     }
     if (this.boardScreen.isOpen()) {
       const KD = Phaser.Input.Keyboard;
-      if ((this.enterKey && KD.JustDown(this.enterKey)) || KD.JustDown(this.keys.SPACE)) this.boardScreen.key('attack');
+      if ((this.enterKey && KD.JustDown(this.enterKey)) || KD.JustDown(this.keys.SPACE)) this.boardScreen.key('ready');
       this.choiceKeys.forEach((k, i) => {
         if (!KD.JustDown(k)) return;
         this.boardScreen.key(i === 3 ? 'auto' : (i as 0 | 1 | 2));
       });
-      [this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
+      // BS-1b: Q W E: where the men go
+      ([['post0', this.keys.Q], ['post1', this.keys.W], ['post2', this.keys.E]] as const).forEach(([k, key]) => key && KD.JustDown(key) && this.boardScreen.key(k));
+      [this.keys.Z, this.keys.S, this.keys.G, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
       return;
     }
     // M4-4: the plunder window: keys 1..4 decide; the ship takes no other order meanwhile (the sea waits).

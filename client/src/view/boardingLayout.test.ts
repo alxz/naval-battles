@@ -1,71 +1,12 @@
-// M4e-3: the boarding screen's layout and the rules of its controls.
+// M4e-3: rows, sliders and the rules of the boarding controls (the layout: boardLayout.test.ts).
 import { describe, expect, it } from 'vitest';
 import { committedMax, itemsUsed } from '../sim/boarding2';
 import { WAVE } from '../sim/data';
-import { boardingLayout, inside, row, sliderKnobX, sliderValueAt } from './boardingLayout';
-import type { Rect } from './boardingLayout';
+import { inside, row, sliderKnobX, sliderValueAt } from './boardingLayout';
 import { autoPlan, enemyBand, menPerFigure, nextRansomShare, nextStyle, presetPlan, reportLines, setSlider, sliderMax, toggleItem, waveResultCard } from './boardingPlan';
 import type { PlanContext } from './boardingPlan';
 
-function overlap(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-describe('M4e-3 boarding layout', () => {
-  for (const [w, h] of [[519, 240], [400, 240], [711, 400], [1024, 400]] as const) {
-    it(`${w} x ${h}: everything on the screen, no control over another, the scene tall enough`, () => {
-      const l = boardingLayout(w, h);
-      const controls = [...l.sliders, l.style, ...l.items, ...l.presets, l.auto, l.ransom, l.leave, l.action, l.header, l.logButton, l.soundButton, l.modeButton];
-      for (const r of [...controls, l.scene]) {
-        expect(r.x).toBeGreaterThanOrEqual(0);
-        expect(r.y).toBeGreaterThanOrEqual(0);
-        expect(r.x + r.w).toBeLessThanOrEqual(w);
-        expect(r.y + r.h).toBeLessThanOrEqual(h);
-        expect(r.w).toBeGreaterThan(10);
-      }
-      for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) expect(overlap(controls[i]!, controls[j]!)).toBe(false);
-      expect(l.scene.h).toBeGreaterThan(h * 0.4);
-      expect(l.big).toBe(h >= 330);
-    });
-  }
-  for (const [w, h] of [[519, 240], [400, 240], [568, 320]] as const) {
-    it(`M4c-5 phone ${w} x ${h}: ONE preset button, the items in a column inside the scene, the preset list on the screen`, () => {
-      const l = boardingLayout(w, h);
-      expect(l.presets.length).toBe(1);
-      expect(l.presetMenu.length).toBe(3);
-      for (const r of l.items) {
-        expect(r.x).toBeGreaterThanOrEqual(l.scene.x);
-        expect(r.x + r.w).toBeLessThanOrEqual(l.scene.x + l.scene.w);
-        expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
-        expect(r.y + r.h).toBeLessThanOrEqual(l.scene.y + l.scene.h);
-        expect(r.x).toBeGreaterThanOrEqual(l.log.x + l.log.w); // the log line is left of the column
-        expect(r.w).toBeGreaterThanOrEqual(39);
-        expect(r.x).toBe(l.items[0]!.x); // one column
-      }
-      for (let i = 1; i < l.items.length; i++) expect(l.items[i]!.y).toBeGreaterThan(l.items[i - 1]!.y + l.items[i - 1]!.h - 1);
-      for (const r of l.presetMenu) {
-        expect(r.x + r.w).toBeLessThanOrEqual(w);
-        expect(r.y).toBeGreaterThanOrEqual(l.scene.y);
-      }
-      expect(l.sliders[0]!.h).toBeGreaterThanOrEqual(46);
-      // M4c-7: the three buttons in a column at the left edge of the scene (log, sound, labels), as big as the items
-      const col = [l.logButton, l.soundButton, l.modeButton];
-      for (let i = 0; i < 3; i++) {
-        const b = col[i]!;
-        expect(b.x).toBe(l.scene.x + 2);
-        expect(b.w).toBe(l.items[0]!.w);
-        expect(b.h).toBe(l.items[0]!.h);
-        expect(b.y + b.h).toBeLessThanOrEqual(l.scene.y + l.scene.h);
-        if (i > 0) expect(b.y).toBeGreaterThan(col[i - 1]!.y + col[i - 1]!.h - 1);
-      }
-      expect(col[2]!.y + col[2]!.h).toBeLessThanOrEqual(l.log.y); // above the log bar
-    });
-  }
-  it('a big screen keeps its three preset buttons and no list', () => {
-    const l = boardingLayout(1024, 400);
-    expect(l.presets.length).toBe(3);
-    expect(l.presetMenu.length).toBe(0);
-  });
+describe('rows and sliders', () => {
   it('a row fills its width exactly', () => {
     const r = row(10, 0, 300, 20, [1, 2, 1], 4);
     expect(r[0]!.x).toBe(10);
