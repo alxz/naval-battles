@@ -241,3 +241,6 @@ D137. The town on LAN. `PortMoney.noWork` (made by `unpaidOffers` in `net/lanBat
 
 ## AUD-2 (23 Dec 2026)
 D138. `view/buildLabel.ts`: `BUILD_LABEL` = `VERSION` + `BUILD_NOTE`, one short line; old notes in `docs/build-history.md`. With every delivery change `VERSION`, `BUILD_NOTE` and add the note on top of the history (`view/buildLabel.test.ts` checks that they agree). `shortBuildLabel` is gone. Arena baseline as in LAN-1. Next: AUD-3 (audit plan), linter.
+
+## CV-1 (23 Dec 2026)
+D139. `stepHold` (`sim/convoy.ts`, called by `stepConvoys` once a second) keeps `BotState.hold`; `thinkBot` and `cruise` slow the leader to `holdSpeedMps`. Numbers `hold*` in `data/convoy.json`; only from `holdFromScale` 1.3 on (LAN). Log lines `waits at sea for her guard` / `sails on after`. Tests `sim/hold.test.ts`. Arena baseline as in LAN-1. Order agreed: AUD-3, then boarding BS-1a..d, then the rest of the audit.

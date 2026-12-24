@@ -28,6 +28,13 @@ import type { BotState, Island, ShipState, World } from './types';
 export interface ConvoyParams {
   leashM: number; // VIL-9: an escort farther than this from its caravan sails back
   returnM: number; // VIL-9: ... until it is this close again
+  holdFromScale: number; // CV-1: leaders wait only in a sea at least this fast (LAN 1.5; not Solo 1.15, not the arena)
+  holdFromM: number; // CV-1: a leader at sea waits when her nearest guard is farther than this
+  holdUntilM: number; // ... until the guard is this close
+  holdMaxM: number; // ... a guard farther than this is not waited for (she could not come up in time)
+  holdSeconds: number; // ... and at most this long for one separation
+  holdNearPortM: number; // ... never this close to the port she sails to
+  holdSpeedMps: number; // ... the speed she keeps meanwhile (a ship needs a little way on to steer)
   finishHullShare: number; // VIL-9: an enemy with this share of hull left (or struck) may be finished off
   finishRangeM: number; // VIL-9: ... when it is this close
   defendM: number; // VIL-9: an enemy that hit the escort and is this close is fought
@@ -130,6 +137,42 @@ export function recallEscort(world: World, ship: ShipState, bot: BotState, enemy
   const hull = SHIP_CLASSES[enemy.shipClass]?.hullPoints ?? 0;
   const beaten = !!enemy.struck || enemy.hull <= hull * p.finishHullShare;
   return !(beaten && d <= p.finishRangeM && far <= p.leashM * 2);
+}
+
+/**
+ * CV-1 (your decision 23 Dec): should this leader wait at sea for her guard? Yes when no guard is near and one that can come is not too far
+ * off. No close to the port she sails to, and not longer than `holdSeconds`: then she sails on, and waits again only after a guard was with
+ * her. A guard that runs, goes for repair or is badly hurt is not waited for. Only on a LAN (`holdFromScale`): at x1 six test arenas had
+ * 141 voyages instead of 175, and the guards were no closer. Called once a second; keeps `bot.hold` of the leader.
+ */
+export function stepHold(world: World, lb: BotState, leader: ShipState, inPort = false, p: ConvoyParams = CONVOY): 'hold' | 'sailOn' | null {
+  if ((world.speedScale ?? 1) < p.holdFromScale) {
+    delete lb.hold;
+    return null;
+  }
+  let near = Infinity; // the nearest guard of all
+  let coming = Infinity; // ... and of those that can come
+  for (const b of world.bots) {
+    if (b.escortOf !== leader.id) continue;
+    const g = shipOf(world, b.shipId);
+    if (!alive(g)) continue;
+    const d = dist(g, leader);
+    near = Math.min(near, d);
+    const hull = SHIP_CLASSES[g.shipClass]?.hullPoints ?? 0;
+    if (b.mode !== 'port' && b.mode !== 'repair' && b.mode !== 'flee' && g.hull >= hull * 0.5) coming = Math.min(coming, d);
+  }
+  const was = lb.hold?.on === true;
+  if (near <= p.holdUntilM) {
+    delete lb.hold;
+    return was ? 'sailOn' : null;
+  }
+  const spent = lb.hold?.seconds ?? 0;
+  const toPort = lb.tradeTo ? dist(lb.tradeTo, leader) : Infinity;
+  const on =
+    !inPort && lb.mode === 'trade' && !lb.wait && lb.caravanOf === undefined && spent < p.holdSeconds && toPort > p.holdNearPortM && coming <= p.holdMaxM && coming > (was ? p.holdUntilM : p.holdFromM) && near > (was ? p.holdUntilM : p.holdFromM);
+  if (!on && !lb.hold) return null;
+  lb.hold = { seconds: spent + (on ? 1 : 0), on };
+  return on === was ? null : on ? 'hold' : 'sailOn';
 }
 
 /** The leader a ship keeps station on: for an escort the leader it guards, for a follower her leader. `follower`: true for a trader. */
@@ -358,7 +401,7 @@ function nearPort(islands: readonly Island[], s: { x: number; y: number }, p: Co
  * joins and merges caravans, breaks them up at the end of a voyage. Events `convoyNote` tell the log.
  */
 export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyParams = CONVOY): void {
-  const note = (what: 'wait' | 'escort' | 'join' | 'merge' | 'depart' | 'end' | 'leader', shipId: number, extra: { otherId?: number; n?: number; m?: number; text?: string } = {}): void => {
+  const note = (what: 'wait' | 'escort' | 'join' | 'merge' | 'depart' | 'end' | 'leader' | 'hold' | 'sailOn', shipId: number, extra: { otherId?: number; n?: number; m?: number; text?: string } = {}): void => {
     world.events.push({ type: 'convoyNote', what, shipId, ...extra });
   };
   for (const b of world.bots) {
@@ -582,6 +625,20 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
         }
       }
     }
+  }
+
+  // --- 9. CV-1: a leader at sea waits for a guard who fell behind ---
+  for (const lb of world.bots) {
+    const l = shipOf(world, lb.shipId);
+    if (!alive(l) || !isTrader(l)) continue;
+    const before = lb.hold?.seconds ?? 0;
+    const said = stepHold(world, lb, l, nearPort(islands, l, p) !== undefined, p);
+    if (!said) continue;
+    const guards = escortsOf(l.id).map((g) => shipOf(world, g.shipId)).filter(alive);
+    const g = guards.sort((a, b) => dist(a, l) - dist(b, l))[0];
+    const d = g ? Math.round(dist(g, l)) : 0;
+    if (said === 'hold') note('hold', l.id, { otherId: g?.id, n: d });
+    else note('sailOn', l.id, { n: lb.hold?.seconds ?? before, text: g && d <= p.holdUntilM ? 'the guard is back' : `the guard is ${d} m away` });
   }
 
   numberCaravans(world);

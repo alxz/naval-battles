@@ -526,6 +526,8 @@ export class ArenaLog {
           : e.what === 'join' ? `${who(world, e.shipId)} joins the ${e.text} of ${o} in port`
           : e.what === 'merge' ? `${who(world, e.shipId)} (${e.text}, ${e.n} ship${e.n === 1 ? '' : 's'}) merges into the caravan of ${o}`
           : e.what === 'depart' ? `the caravan of ${who(world, e.shipId)} sails (${e.n} trader${e.n === 1 ? '' : 's'}, ${e.m} escort${e.m === 1 ? '' : 's'}): ${e.text}`
+          : e.what === 'hold' ? `${who(world, e.shipId)} waits at sea for her guard ${o} (${e.n} m behind)`
+          : e.what === 'sailOn' ? `${who(world, e.shipId)} sails on after ${e.n} s: ${e.text}`
           : e.what === 'leader' ? `${who(world, e.shipId)} leads the caravan now (${o} is gone; ${e.n} follower${e.n === 1 ? '' : 's'}, ${e.m} escort${e.m === 1 ? '' : 's'})`
           : `caravan of ${who(world, e.shipId)} ends: ${e.text}${o ? ` (${o})` : ''}`;
         this.add(now, `CONVOY: ${line}`);

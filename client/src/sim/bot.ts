@@ -1192,6 +1192,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     goal = bot.tradeTo ? via(bot.tradeTo) : ship.headingRad;
     sails = p.traderCruiseSails;
     if (!bot.wait && stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, CONVOY.slowSails); // E1-4b: the leader waits for her stragglers also with an enemy known
+    if (bot.hold?.on) sails = Math.min(sails, sailsForSpeed(ship, params, world, CONVOY.holdSpeedMps, 0)); // CV-1
   } else if (bot.mode === 'idle') {
     // The enemy is in safe water: keep clear of the port and wait almost stopped.
     // (Out of a harbour up an inlet: out through the inlet, not straight at the shore.)
@@ -1505,6 +1506,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
     const pace = caravanPace(world, ship.id, steer);
     if (Number.isFinite(pace)) sails = Math.min(sails, sailsForSpeed(ship, params, world, pace * (CONVOY.paceShare ?? 1), CONVOY.slowSails));
     if (stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, Number.isFinite(pace) ? sailsForSpeed(ship, params, world, pace * (CONVOY.stragglerPaceShare ?? 0.75), CONVOY.slowSails) : CONVOY.slowSails);
+    if (bot.hold?.on) sails = Math.min(sails, sailsForSpeed(ship, params, world, CONVOY.holdSpeedMps, 0)); // CV-1: she waits for her guard
   }
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);

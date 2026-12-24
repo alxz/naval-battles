@@ -253,7 +253,7 @@ export type SimEvent =
   | { type: 'skills'; shipId: number } // M3 step 7c: a battle's bot got its skills (for the log)
   | { type: 'respawn'; shipId: number; x: number; y: number; port?: string } // `port` (LIFE-1): the port the new ship sails from
   | { type: 'convoy'; shipId: number; traderId: number } // Squadrons: this warship escorts that trader
-  | { type: 'convoyNote'; what: 'wait' | 'escort' | 'join' | 'merge' | 'depart' | 'end' | 'leader'; shipId: number; otherId?: number; n?: number; m?: number; text?: string } // Squadrons 2: the life of a caravan (log lines)
+  | { type: 'convoyNote'; what: 'wait' | 'escort' | 'join' | 'merge' | 'depart' | 'end' | 'leader' | 'hold' | 'sailOn'; shipId: number; otherId?: number; n?: number; m?: number; text?: string } // Squadrons 2: the life of a caravan (log lines)
   | { type: 'escaped'; shipId: number; byShipId: number; how: 'port' | 'away'; points?: number } // M3 step 7a (arena): hurt, and got away alive; 7b: the points it earned
   | { type: 'botLeaves'; shipId: number; enemyId: number; reason: 'fear' | 'odds' | 'trader'; fear: number; odds: number } // M3 step 7b: a bot leaves a fight early
   | { type: 'jettison'; shipId: number; cargo: number; left: number; x: number; y: number } // M3 step 7b: cargo over the side (M4-3: a part of it, where)
@@ -1001,6 +1001,7 @@ export interface BotState {
   wait?: { seconds: number }; // Squadrons 2: a trader lying in port for an escort (up to waitS)
   waitCooldown?: number; // Squadrons 2: seconds before this trader may wait again (after it left the port)
   caravanNo?: number; // Squadrons 3: the serial number of the caravan this ship belongs to (view only: the badge and the colour)
+  hold?: { seconds: number; on: boolean }; // CV-1: a leader at sea waits for her guard: how long this time, and whether she waits now
   escortRecall?: boolean; // VIL-9: this escort has gone too far from its caravan and is sailing back
   collectId?: number; // VIL-9: the village of its own side whose chest this bot is fetching
   escortAway?: number; // Squadrons 2: seconds this escort has been out of reach of its caravan
