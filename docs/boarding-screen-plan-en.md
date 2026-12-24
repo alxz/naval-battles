@@ -8,7 +8,8 @@ English digest of `boarding-screen-plan-ru.md` (kept in the Project, the full te
 | BS-1a Rules | the cry, posts, shooters with places and an aim, officers, pikes, wounded, axes by default, the attacker's own sum | done 24 Dec, `dev-log-bs-1a.md` |
 | BS-1b Screen | wide decks, posts, styles, READY, DETAILS, phone, zoom; new files | done 24 Dec, `dev-log-bs-1b.md` |
 | BS-1c Beauty | the animation of a wave, uniforms, smoke, fire, sharks, sounds | done 24 Dec, `dev-log-bs-1c.md` |
-| BS-1d LAN | a living captain picks a cry (true, false or none), two countdowns; hide `nextA` / `nextD` from the pages | |
+| BS-1d LAN | `nextA` / `nextD` hidden from the pages, tested against a bot | done 24 Dec, `dev-log-bs-1d.md` |
+| Later | the cry duel of two living captains; needs captains on opposite sides | waits |
 
 ## The screen (BS-1b)
 - Three big cards RUSH / VOLLEY / HOLD, each says whom it beats. Pick one: READY? counts 15 s; READY starts the wave at once, the end of the count starts it too. A change of style or men restarts the count. Solo: no count before a pick.
@@ -28,5 +29,7 @@ English digest of `boarding-screen-plan-ru.md` (kept in the Project, the full te
 - Smoke drifts with the wind; a small fire where a grenade fell, until the end of the wave; one shark a side at most, only after men fell into the sea.
 - Sounds: a short horn (its own tune for each style), then the words of the cry; the wounded: a short cry in four voices, at most three a wave; at most 6-8 sounds at once. In the game the words are spoken by Flite (a free licence), see `dev-log-bs-1c.md`.
 
-## LAN (BS-1d)
+## LAN duel (waits)
+All LAN people are one team today, so two captains cannot board each other. When they can:
+
 Each captain picks his cry (10 s), both are shown, then the style in secret (20 s). Both READY: the wave at once. Late: silence and AUTO. An answer to a ransom: 15 s, silence is a refusal.

@@ -257,3 +257,7 @@ D142. The new boarding screen; `scenes/BoardingScreen.ts` is deleted. `scenes/Bo
 ## BS-1c (24 Dec 2026)
 
 D143, look and sound only, `sim/` unchanged. `view/boardFx.ts` (wave moments `WAVE_T`, `BATTLE_SOUNDS`, `crySound`, `soundSlot` with `maxSounds` 7, `screams`, `flames`, `sharkAt`), `scenes/BoardEffects.ts` (grenade, fire, splinters, sharks), sounds `bs-*.wav` by `tools/make_battle_sounds.py` (words by Flite, `assets/sounds/VOICES.txt`). `BoardScreen.hearCry` plays the cry; every screen sound goes through `BoardScreen.sound`. `dev-log-bs-1c.md`. Next: BS-1d LAN, then VB-1.
+
+## BS-1d (24 Dec 2026)
+
+D144. `slimWorld` (`net/lanBattle.ts`) removes `nextA` / `nextD` from every wire copy (`net/lanBoarding.test.ts`). `LanTools.setShown` puts the LAN button away under the boarding and village screens. The cry duel of two living captains waits: LAN people are all team 0 and `canBoard` refuses one team. `dev-log-bs-1d.md`. Next: VB-1.

@@ -58,6 +58,14 @@ export class LanTools {
     this.newSea.addEventListener('click', () => this.askNewSea());
   }
 
+  /** BS-1d: put away while a full screen is open (a boarding, a village), the button would lie on its controls. */
+  setShown(shown: boolean): void {
+    const display = shown ? 'flex' : 'none';
+    if (this.root.style.display === display) return;
+    if (!shown) this.close();
+    this.root.style.display = display;
+  }
+
   /** A short word under the buttons (LOG SENT ...), gone after 4 s. */
   setNote(text: string): void {
     this.note.textContent = text;

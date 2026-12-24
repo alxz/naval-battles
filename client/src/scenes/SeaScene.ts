@@ -1457,6 +1457,7 @@ export class SeaScene extends Phaser.Scene {
     this.announce.update(seconds);
     if (!this.arena) this.villageScreen.update(this.boardScreen.isOpen() ? null : villageView(this.sim.world, this.myId), seconds, this.lanOn());
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
+    this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
