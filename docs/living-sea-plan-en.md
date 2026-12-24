@@ -193,5 +193,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | AUD-3 | The types of `sim/` by topic | Done 23 Dec, `dev-log-aud-3.md` |
 | BS-1a | New rules of boarding: the cry, mast tops, officers, pikes, the counter-sum | Done 24 Dec, `dev-log-bs-1a.md` |
 | BS-1b | The new boarding screen: styles, posts, READY, a phone layout | Done 24 Dec, `dev-log-bs-1b.md` |
+| BS-1c | The wave animation and the battle sounds | Done 24 Dec, `dev-log-bs-1c.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

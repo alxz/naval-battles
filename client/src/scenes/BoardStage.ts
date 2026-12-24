@@ -8,6 +8,9 @@ import {
 import type { CrewPost, Pose, ShipPlace, Side, StageSize, StageView, Standing } from '../view/boardStage';
 import type { Rect } from '../view/boardingLayout';
 import type { WaveStyle } from '../sim/types';
+import { WAVE_T as T, screams } from '../view/boardFx';
+import { BoardEffects } from './BoardEffects';
+import type { SoundKey } from './Sounds';
 
 /** What stands on the stage between two waves. */
 export interface StageCrew extends CrewPost {
@@ -40,12 +43,14 @@ export interface StageWave {
   hurtD: number;
   styleA: WaveStyle;
   styleD: WaveStyle;
-  grenades: boolean;
+  grenades: boolean; // yours: they land on their deck
+  officerA: boolean; // an officer falls in this wave
+  officerD: boolean;
   seed: number;
 }
 
 export interface StageSounds {
-  sfx(key: 'musket' | 'steel' | 'roar' | 'cannon' | 'hit_wood', loudness: number, pan: number): void;
+  sfx(key: SoundKey, loudness: number, pan: number): void;
 }
 
 interface Puff {
@@ -68,9 +73,6 @@ interface Drawn {
 
 const POOL = 72;
 const PEOPLE = artJson.people;
-/** The parts of a wave, seconds (a wave lasts tune.waveSeconds). */
-const T = { throwEnd: 0.6, fire: 0.5, close: 1.1, jump: 1.7, over: 2.2, fightEnd: 3.7, back: 4.2, open: 4.8 };
-
 const ease = (u: number): number => {
   const k = Math.min(1, Math.max(0, u));
   return k * k * (3 - 2 * k);
@@ -156,6 +158,9 @@ export class BoardStage {
   private view: StageView = { ...WHOLE_VIEW };
   private gap = tune.gapOpenM;
   private dirty = true;
+  private readonly fx = new BoardEffects();
+  private shake = 0;
+  private smokeClock = 0;
 
   constructor(scene: Phaser.Scene, depth: number, sounds: StageSounds) {
     this.sounds = sounds;
@@ -187,6 +192,7 @@ export class BoardStage {
     this.wind = wind;
     this.wave = null;
     this.puffs = [];
+    this.fx.reset();
     this.gap = tune.gapOpenM;
     this.view = { ...WHOLE_VIEW };
     this.place();
@@ -200,6 +206,7 @@ export class BoardStage {
     this.wave = null;
     this.state = null;
     this.puffs = [];
+    this.fx.reset();
   }
 
   setState(s: StageState): void {
@@ -226,7 +233,7 @@ export class BoardStage {
   }
 
   private place(): void {
-    this.box.setScale(this.view.zoom).setPosition(Math.round(this.rect.x + this.view.x), Math.round(this.rect.y + this.view.y));
+    this.box.setScale(this.view.zoom).setPosition(Math.round(this.rect.x + this.view.x + this.shake), Math.round(this.rect.y + this.view.y));
   }
 
   // --- drawing --------------------------------------------------------------------------------------------------------
@@ -238,6 +245,8 @@ export class BoardStage {
       this.dirty = true;
       if (this.t >= tune.waveSeconds) this.wave = null;
     }
+    if (this.fx.update(dt)) this.dirty = true;
+    this.smoulder(dt);
     const want = this.state.free ? tune.gapFreeM : tune.gapOpenM;
     if (!this.wave && Math.abs(this.gap - want) > 0.01) {
       this.gap += Math.sign(want - this.gap) * Math.min(Math.abs(want - this.gap), 7 * dt);
@@ -276,7 +285,7 @@ export class BoardStage {
   }
 
   private puff(x: number, y: number, r: number, life = 2): void {
-    if (this.puffs.length < 40) this.puffs.push({ x, y, age: 0, life, r });
+    if (this.puffs.length < (this.size === 'big' ? 64 : 32)) this.puffs.push({ x, y, age: 0, life, r });
   }
 
   private draw(s: StageState): void {
@@ -296,13 +305,20 @@ export class BoardStage {
     this.high.clear();
     const men: Drawn[] = [];
     const tops: Drawn[] = [];
+    this.fx.drawWater(this.low, this.size === 'big' ? 1.5 : 1);
     this.ropes(ships, s, w, t);
     for (const side of ['a', 'd'] as const) this.crew(ships, side, s, w, t, men, tops);
     if (w) this.battle(ships, s, w, t);
     men.sort((a, b) => a.y - b.y);
     this.show([...men, ...tops]);
     for (const side of ['a', 'd'] as const) if (s[side].nets && s.attacker !== side) this.net(ships[side], w ? Math.min(1, t / 0.5) : 1);
+    this.fx.drawOver(this.high, this.size === 'big' ? 1.5 : 1);
     this.smoke();
+    const shake = w && w.grenades && t >= T.grenade && t < T.grenade + 0.3 ? (Math.floor(t * 40) % 2 === 0 ? 3 : -3) : 0;
+    if (shake !== this.shake) {
+      this.shake = shake;
+      this.place();
+    }
   }
 
   private hull(im: Phaser.GameObjects.Image, s: ShipPlace, owner: 'player' | 'enemy', turned: boolean): void {
@@ -387,7 +403,14 @@ export class BoardStage {
           // Over the rail into the water between the ships, turning as he falls.
           const rail = pointOf(ship, p.x, deckAt(ship.shipClass, p.x).half + 1.2, 0);
           if (u < 1) men.push(this.man(side, at.x + (rail.x - at.x) * u, at.y + (rail.y - at.y) * u - Math.sin(Math.PI * u) * 12 * k, pose, p.kind, (side === 'a' ? 200 : -200) * u));
-          else if (u < 1.8) this.splash(rail.x, rail.y, (u - 1) / 0.8);
+          else {
+            this.once(`sea-${side}-${n}`, () => {
+              const nth = [...this.fired].filter((f) => f.startsWith('sea-')).length;
+              if (nth <= 3) this.sounds.sfx('splash', 0.45, this.pan(rail.x));
+              this.once(`shark-${side}`, () => this.fx.shark(this.rect.w / 2 + (side === 'a' ? -5 : 5), Math.min(this.rect.h - 14, rail.y + 6), side === 'a' ? 1 : 4));
+            });
+            if (u < 1.8) this.splash(rail.x, rail.y, (u - 1) / 0.8);
+          }
           return;
         }
       }
@@ -407,10 +430,14 @@ export class BoardStage {
         men.push(this.man(side, p.x, p.y, 'sabre', i % 3));
       });
     }
-    for (const o of officerPlaces(ship.shipClass, c.officers)) {
+    // An officer shot in this wave is the last of the row: he reels, then lies where he stood.
+    const shot = w !== null && (side === 'a' ? w.officerA : w.officerD);
+    officerPlaces(ship.shipClass, c.officers).forEach((o, i, all) => {
       const p = onDeck(ship, o.x, o.inner);
-      men.push(this.man(side, p.x, p.y, 'sabre', PEOPLE.kinds - 1));
-    }
+      const u = shot && i === all.length - 1 ? (t - T.over - 0.4) / 0.6 : 0;
+      if (u >= 1) men.push(this.man(side, p.x, p.y, 'lie', PEOPLE.kinds - 1));
+      else men.push(this.man(side, p.x, p.y, 'sabre', PEOPLE.kinds - 1, u > 0 ? (side === 'a' ? -80 : 80) * u : 0));
+    });
     this.masts(ship, side, share.tops, shape, k, w, t, men, tops);
   }
 
@@ -471,7 +498,11 @@ export class BoardStage {
       const isCut = w !== null && Math.floor(((i + 1) * cut) / drawn) > Math.floor((i * cut) / drawn);
       const cutAt = 1.4 + 0.25 * i;
       if (isCut && t > cutAt) {
-        this.once(`cut-${i}`, () => this.sounds.sfx('hit_wood', 0.35, this.pan((a.x + d.x) / 2)));
+        this.once(`cut-${i}`, () => {
+          const hold = from === a ? d : a; // the axe falls at the rail that is grappled
+          this.fx.splinters(hold.x, hold.y);
+          if (i < 5) this.sounds.sfx(i % 2 === 0 ? 'bs-snap' : 'bs-chop', 0.45, this.pan(hold.x));
+        });
         for (const [p, q] of [[a, 1], [d, -1]] as const) {
           g.fillStyle(0xff7a5c, 1);
           for (let j = 0; j < 6 * k; j++) g.fillRect(Math.round(p.x + q * j * 0.7), Math.round(p.y + (j * j * 0.24) / k), 1, 1);
@@ -545,7 +576,8 @@ export class BoardStage {
         const mx = p.x + 13 * k * q;
         const my = p.y - 7 * k;
         if (t >= at) this.once(`volley-${side}-${i}`, () => {
-          this.puff(mx, my, 6 * k);
+          this.puff(mx, my, 7 * k, 2.4);
+          if (this.size === 'big') this.puff(mx + 9 * k * q, my - 3, 5 * k, 3);
           if (i % 2 === 0) this.sounds.sfx('musket', 0.5, this.pan(mx));
         });
         if (t >= at && t < at + 0.12) this.flash(mx, my, 5 * k);
@@ -553,15 +585,25 @@ export class BoardStage {
     }
     const toDefender = s.attacker === 'a' ? 'd' : 'a';
     if (w.grenades) {
-      const foe = ships[toDefender];
+      const foe = ships.d;
       const range = lineRange(foe, this.rect.h);
       const p = onDeck(foe, (range.from + range.to) / 2, 0.5);
-      if (t >= 1.35) this.once('grenade', () => {
-        this.puff(p.x, p.y - 5, 11 * k, 2.6);
-        this.sounds.sfx('cannon', 0.3, this.pan(p.x));
+      const mine = lineRange(ships.a, this.rect.h);
+      const hand = onDeck(ships.a, (mine.from + mine.to) / 2, deckAt(ships.a.shipClass, (mine.from + mine.to) / 2).half - 1);
+      this.fx.drawGrenade(this.high, t, { x: hand.x, y: hand.y - 10 * k }, p, k);
+      if (t >= T.grenade) this.once('grenade', () => {
+        this.puff(p.x, p.y - 5, 12 * k, 2.8);
+        this.puff(p.x - 10 * k, p.y - 2, 8 * k, 2.4);
+        if (this.size === 'big') this.puff(p.x + 9 * k, p.y - 10, 8 * k, 3);
+        this.sounds.sfx('bs-grenade', 0.6, this.pan(p.x));
+        this.sounds.sfx('bs-fire', 0.45, this.pan(p.x));
+        this.fx.burn(Math.round(p.x), Math.round(p.y), Math.max(0, tune.waveSeconds - this.t));
       });
-      if (t >= 1.35 && t < 1.55) this.flash(p.x, p.y - 5, 14 * k);
+      if (t >= T.grenade && t < T.grenade + 0.2) this.flash(p.x, p.y - 5, 14 * k);
     }
+    if (w.throws && w.ropes > 0) [0.04, 0.24, 0.46].forEach((at, i) => t >= at && this.once(`hook-${i}`, () => this.sounds.sfx('bs-hook', 0.5, i === 1 ? 0.2 : -0.2)));
+    if (w.cut > 0) [0.85, 1.12].forEach((at, i) => t >= at && this.once(`chop-${i}`, () => this.sounds.sfx('bs-chop', 0.45, toDefender === 'a' ? -0.4 : 0.4)));
+    for (const [i, c] of screams(w.lostA, w.lostD, w.seed).entries()) if (t >= c.at) this.once(`scream-${i}`, () => this.sounds.sfx(c.key, 0.55, c.side === 'a' ? -0.45 : 0.45));
     if (t >= T.close) this.once('roar', () => this.sounds.sfx('roar', 0.6, 0));
     if (t >= T.over && w.cross > 0) this.once('steel1', () => this.sounds.sfx('steel', 0.55, toDefender === 'a' ? -0.3 : 0.3));
     if (t >= T.over + 0.7 && w.cross > 0) this.once('steel2', () => this.sounds.sfx('steel', 0.45, toDefender === 'a' ? -0.4 : 0.4));
@@ -576,6 +618,16 @@ export class BoardStage {
         this.flash(p.x, p.y - 9 * k, 3 * k);
       }
     }
+  }
+
+  /** The fire of a grenade sends up smoke as long as it burns. */
+  private smoulder(dt: number): void {
+    const f = this.fx.burning;
+    if (!f) return;
+    this.smokeClock -= dt;
+    if (this.smokeClock > 0) return;
+    this.smokeClock = this.size === 'big' ? 0.4 : 0.7;
+    this.puff(f.x, f.y - 10, this.size === 'big' ? 6 : 4, 1.8);
   }
 
   private smoke(): void {

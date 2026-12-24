@@ -7,7 +7,7 @@ English digest of `boarding-screen-plan-ru.md` (kept in the Project, the full te
 |---|---|---|
 | BS-1a Rules | the cry, posts, shooters with places and an aim, officers, pikes, wounded, axes by default, the attacker's own sum | done 24 Dec, `dev-log-bs-1a.md` |
 | BS-1b Screen | wide decks, posts, styles, READY, DETAILS, phone, zoom; new files | done 24 Dec, `dev-log-bs-1b.md` |
-| BS-1c Beauty | the animation of a wave, uniforms, smoke, fire, sharks, sounds | next |
+| BS-1c Beauty | the animation of a wave, uniforms, smoke, fire, sharks, sounds | done 24 Dec, `dev-log-bs-1c.md` |
 | BS-1d LAN | a living captain picks a cry (true, false or none), two countdowns; hide `nextA` / `nextD` from the pages | |
 
 ## The screen (BS-1b)
@@ -26,7 +26,7 @@ English digest of `boarding-screen-plan-ru.md` (kept in the Project, the full te
 - Officers: a feather and a badge, white wig, gold epaulettes (no wig for pirates, Spaniards and Dutchmen). Spaniards in armour, English red, French blue and white, pirates in striped shirts and black jackets, Dutchmen like civilians. Your side or theirs: the colour of the rail.
 - Shooters stand high in the tops. The dead fall into the sea, the wounded lie near the middle of the deck with a big bandage; behind the foot of the mast they are drawn behind it.
 - Smoke drifts with the wind; a small fire where a grenade fell, until the end of the wave; one shark a side at most, only after men fell into the sea.
-- Sounds: a short horn (its own tune for each style), then the words of the cry; the wounded: a short cry in four voices, at most three a wave; at most 6-8 sounds at once. The words were made with espeak-ng (GPL-3): check the licence of its output before BS-1c, or record a voice.
+- Sounds: a short horn (its own tune for each style), then the words of the cry; the wounded: a short cry in four voices, at most three a wave; at most 6-8 sounds at once. In the game the words are spoken by Flite (a free licence), see `dev-log-bs-1c.md`.
 
 ## LAN (BS-1d)
 Each captain picks his cry (10 s), both are shown, then the style in secret (20 s). Both READY: the wave at once. Late: silence and AUTO. An answer to a ransom: 15 s, silence is a refusal.

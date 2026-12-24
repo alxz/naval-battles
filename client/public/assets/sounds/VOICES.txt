@@ -1,0 +1,9 @@
+The spoken words and cries of the boarding screen (bs-cry-*.wav, bs-agh-*.wav) were made with Flite 2.2 and its voices
+awb, rms and kal16, by tools/make_battle_sounds.py. http://cmuflite.org
+
+Flite: Copyright (c) 1999-2016 Carnegie Mellon University, all rights reserved.
+Permission is granted, free of charge, to use and distribute this software and its documentation without restriction,
+including the rights to copy, modify, merge, publish, distribute, sublicense and sell, keeping the copyright notice.
+THE SOFTWARE IS PROVIDED WITHOUT ANY WARRANTY.
+
+All other sounds of the game are made by code from noise and sine waves.

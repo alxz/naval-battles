@@ -24,6 +24,8 @@ import type { TipKey } from '../view/boardingTips';
 import { labelMode, labelModeName, nextLabelMode, setLabelMode } from '../view/labelMode';
 import { BoardPainter, INK } from './BoardPainter';
 import { BoardStage } from './BoardStage';
+import { crySound, soundFirst, soundSeconds, soundSlot } from '../view/boardFx';
+import type { SoundKey } from './Sounds';
 import type { StageCrew, StageSounds, StageState } from './BoardStage';
 import { makeIconTextures } from './iconTextures';
 import type { TextKind } from './text';
@@ -159,7 +161,7 @@ export class BoardScreen {
     this.scene = scene;
     this.host = host;
     makeIconTextures(scene);
-    this.stage = new BoardStage(scene, DEPTH, host);
+    this.stage = new BoardStage(scene, DEPTH, { sfx: (key, loudness, pan) => this.sound(key, loudness, pan) });
     this.ui = new BoardPainter(scene, DEPTH + 4);
     this.tips = new BoardPainter(scene, DEPTH + 7);
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 6);
@@ -556,6 +558,8 @@ export class BoardScreen {
       styleA: att ? r.styleA : r.styleD,
       styleD: att ? r.styleD : r.styleA,
       grenades: (att ? this.plan?.grenades : this.dplan?.grenades) === true,
+      officerA: att ? r.officerA : r.officerD,
+      officerD: att ? r.officerD : r.officerA,
       seed: r.wave * 7919 + Math.round(r.lostA) * 31 + Math.round(r.lostD),
     });
     this.stageThrown = true;
@@ -624,8 +628,21 @@ export class BoardScreen {
   }
 
   private hearCry(): void {
-    if (this.info.cry) this.log.push(`THEY SHOUT: ${this.info.cry}`);
+    if (!this.info.cry || !this.info.heard) return;
+    this.log.push(`THEY SHOUT: ${this.info.cry}`);
+    // BS-1c: the horn and the words, from their side (the right).
+    const key = crySound(this.info.heard, BOARD_CRIES[this.info.heard].indexOf(this.info.cry));
+    if (key) this.sound(key, 0.9, 0.5);
   }
+
+  /** Every sound of this screen goes through here, so that no more than a few are heard at once. */
+  private sound(key: SoundKey, loudness: number, pan: number): void {
+    const ends = soundSlot(this.soundEnds, this.scene.time.now / 1000, soundSeconds(key), tune.maxSounds, soundFirst(key));
+    if (!ends) return;
+    this.soundEnds = ends;
+    this.host.sfx(key, loudness, pan);
+  }
+  private soundEnds: number[] = [];
 
   private readWorld(world: World): void {
     const me = this.me ? world.ships.find((s) => s.id === this.me!.id) : undefined;

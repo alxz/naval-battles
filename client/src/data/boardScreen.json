@@ -12,5 +12,6 @@
   "gapOpenM": 10.5,
   "gapClosedM": 3.2,
   "gapFreeM": 19,
-  "maxZoom": 3
+  "maxZoom": 3,
+  "maxSounds": 7
 }

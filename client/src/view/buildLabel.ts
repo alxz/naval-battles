@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'the new boarding screen: two ships seen from above with their crews at the rail and in the mast tops, one choice a wave (RUSH, VOLLEY or HOLD), READY with 15 seconds to think, places for the men, an offer of gold with a choice of the sum, buttons at the edges and a closer look with two fingers on a phone';
+export const BUILD_NOTE = 'the boarding screen comes alive: the captain sounds a horn and shouts, the hurt cry out, a grenade flies and leaves a fire, officers fall, splinters fly from cut ropes and sharks come for men in the sea';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

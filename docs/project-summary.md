@@ -253,3 +253,7 @@ D141. Boarding rules for the new screen (`boarding-screen-plan-*.md`). `callStyl
 
 ## BS-1b (24 Dec 2026)
 D142. The new boarding screen; `scenes/BoardingScreen.ts` is deleted. `scenes/BoardScreen.ts` (state, talk with the simulation, buttons; `buttons()` is the one list for taps and tips), `scenes/BoardStage.ts` (ships and crews in one Container, a wave of 5 s), `scenes/BoardPainter.ts` (plates, texts, icons from pools). Pure: `view/boardLayout.ts`, `view/boardChoice.ts` (READY count, bosun, words), `view/boardStage.ts` (points on a deck, places of the men, zoom). Numbers of the screen: `data/boardScreen.json`. Art by code: `tools/render_boarding.py` -> `public/assets/boarding/*.png` and `data/boardingArt.json` (do not edit by hand). `view/boardingLayout.ts` keeps only Rect, row, inside and the sliders (VillageScreen uses them). Presets in `view/boardingPlan.ts` are used only by tests now. `sim/` unchanged, arena baseline as in BS-1a. Next: BS-1c.
+
+## BS-1c (24 Dec 2026)
+
+D143, look and sound only, `sim/` unchanged. `view/boardFx.ts` (wave moments `WAVE_T`, `BATTLE_SOUNDS`, `crySound`, `soundSlot` with `maxSounds` 7, `screams`, `flames`, `sharkAt`), `scenes/BoardEffects.ts` (grenade, fire, splinters, sharks), sounds `bs-*.wav` by `tools/make_battle_sounds.py` (words by Flite, `assets/sounds/VOICES.txt`). `BoardScreen.hearCry` plays the cry; every screen sound goes through `BoardScreen.sound`. `dev-log-bs-1c.md`. Next: BS-1d LAN, then VB-1.

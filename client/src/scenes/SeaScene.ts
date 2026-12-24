@@ -849,7 +849,7 @@ export class SeaScene extends Phaser.Scene {
       },
       onClosed: () => undefined,
       onSound: () => this.panel.toggleSound(),
-      sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan),
+      sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan, key.startsWith('bs-cry') ? 0 : 120), // BS-1c: the words of a captain keep their pitch
       soundOn: () => this.panel.values.sound,
     });
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
