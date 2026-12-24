@@ -5,12 +5,14 @@
 //   - the ALARM: while boats lie ashore at a village that has an owner, the owner's warships near enough turn on the ship at the
 //     pier (the village's smoke and drums, as a friend is called to your fight, sim/friends.ts). Humans' villages are guarded too.
 // Pure and deterministic (the world's seeded random numbers only).
-import { boardingOf, boardStock } from './boarding';
+import { ASSAULT, attackersAshore, splitMen } from './assault';
+import { boardingOf, boardStock, goldOf } from './boarding';
+import { isNight, kindOf } from './villageAssault';
 import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
-import type { BotState, Command, ShipState, Village, VillageParams, WaveStyle, World } from './types';
+import type { Assault, AssaultMeans, BotState, Command, ShipState, Village, VillageParams, WaveStyle, World } from './types';
 import { isHuman } from './captains';
 import { normalizeAngle } from './angles';
 import { counterStyle } from './boarding2';
@@ -83,6 +85,43 @@ function firstStyle(world: World, v: Village): WaveStyle {
   return FIRST_STYLES[(world.tick + v.id * 7 + 0) % 3] ?? 'rush';
 }
 
+const captainKeys = (world: World): Set<string> => new Set(world.ships.filter((s) => isHuman(world, s.id)).map((s) => sideKey(world, s)));
+
+/** VB-1a: the bot's plan of attack: how it splits the party and what each road gets. */
+function attackOrder(world: World, ship: ShipState, v: Village, men: number, items: number): Command {
+  const splits = ASSAULT.bot.splits;
+  const gate = ASSAULT.kinds[kindOf(v, captainKeys(world))].gate;
+  // A small party does not split: under three times the feint it goes by the gate.
+  const shares = men < ASSAULT.bot.feintMen * 3 ? [0, 1, 0] : (splits[(world.tick + v.id * 3) % splits.length] ?? [1, 1, 1]);
+  const parts = splitMen(men, shares);
+  let left = items;
+  const means: AssaultMeans[] = ['axes', 'axes', 'axes'];
+  for (const i of [1, 0, 2]) {
+    if (left <= 0 || parts[i]! <= 0) continue;
+    means[i] = i === 1 && gate ? 'powder' : 'fire';
+    left--;
+  }
+  return { type: 'villageAttack', shipId: ship.id, men: parts, means, style: firstStyle(world, v) };
+}
+
+/**
+ * VB-1a: the battle is on. The bot knows what a captain knows: the cry (maybe a lie), its own men and its guess of the garrison.
+ * It goes on while it still has men enough, else calls the boats back.
+ */
+function nextRound(world: World, bot: BotState, ship: ShipState, s: Assault, estimate: number, p: VillageParams): Command[] {
+  const ashore = attackersAshore(s);
+  const enough = s.phase === 'citadel' ? s.square.a >= estimate * ASSAULT.bot.stormCitadelRatio : ashore >= estimate * p.botKeepOn * ASSAULT.bot.ratio;
+  if (!enough) {
+    delete bot.villageId;
+    delete bot.raidTick;
+    delete bot.stormed;
+    return [{ type: 'villageWithdraw', shipId: ship.id }];
+  }
+  const style = nextRandom(world) < ASSAULT.bot.trustCry ? counterStyle(s.cry) : (FIRST_STYLES[Math.min(2, Math.floor(nextRandom(world) * 3))] ?? 'rush');
+  if (s.phase === 'citadel') return [{ type: 'villageRound', shipId: ship.id, style, citadel: s.offered ? 'storm' : 'terms' }];
+  return [{ type: 'villageRound', shipId: ship.id, style, help: s.roads.map((r) => r.repelled) }];
+}
+
 export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLAGES): Command[] | null {
   if (bot.villageId === undefined) return null;
   const v = world.villages?.find((x) => x.id === bot.villageId);
@@ -114,20 +153,11 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     const most = menToLand(ship);
     const items = Math.min(boardStock(ship).items, p.maxItems);
     const worth = (landing.shown === 'none' ? p.strength.locals : landing.shown === 'pirates' ? p.strength.pirates : p.strength.navy) * gunDefence(gunsWorking(v, world.tick, p), p); // VIL-7: live guns help them
-    const st = landing.storm;
-    if (st) {
-      // A storm is on (VIL-4): go on while the men ashore outnumber the guess of the garrison, in the style that beats its last one.
-      if (st.men >= landing.estimate * p.botKeepOn) {
-        const style = st.lastD ? counterStyle(st.lastD) : 'rush';
-        const add = st.men + most < landing.estimate * p.botStormWish ? most : 0;
-        return [{ type: 'villageAssault', shipId: ship.id, men: add, items: Math.max(0, Math.min(items, p.maxItems - st.items)), style }];
-      }
-      delete bot.villageId;
-      delete bot.raidTick;
-      delete bot.stormed;
-      return [{ type: 'villageWithdraw', shipId: ship.id }];
-    }
+    if (landing.assault) return nextRound(world, bot, ship, landing.assault, landing.estimate, p);
     if (most > 0 && stormChance(most, items, landing.estimate, worth, p) >= p.botStormMin) {
+      // A dark night and gold to spare: a peasant may open the gate (VB-1a). No draw, no second try.
+      if (!landing.deeds && isNight(world) && goldOf(world, ship) >= ASSAULT.deeds.gate.gold * 2 && ASSAULT.kinds[kindOf(v, captainKeys(world))].gate)
+        return [{ type: 'villageDeed', shipId: ship.id, deed: 'gate' }];
       let men = most; // as few men as reach the wish (a sloop must not strip herself for a hut)
       const floor = bot.postId === v.id ? Math.min(most, p.toll.garrisonMen) : 1; // VIL-8: a post is to be held: leave a garrison
       for (let n = floor; n < most; n++)
@@ -136,7 +166,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
           break;
         }
       bot.stormed = true;
-      return [{ type: 'villageAssault', shipId: ship.id, men, items, style: firstStyle(world, v) }];
+      return [attackOrder(world, ship, v, men, items)];
     }
     delete bot.villageId; // whatever it decides, this raid ends
     delete bot.raidTick;

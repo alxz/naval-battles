@@ -2,6 +2,7 @@ import { callForHelp } from './friends';
 import { callBoats } from './towFree';
 import { giveMap, startDig } from './treasure';
 import { landAt, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
+import { attackVillage, doDeed, fightRound } from './villageAssault';
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
 import { boardingOf, canPayRansom, counterOffer, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
@@ -230,6 +231,15 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageLand': // VIL-1: the boats go ashore at a village (sim/villages.ts)
       landAt(world, ship, command.villageId);
+      break;
+    case 'villageAttack':
+      attackVillage(world, ship, command.men, command.means, command.style);
+      break;
+    case 'villageRound':
+      fightRound(world, ship, { style: command.style, help: command.help, citadel: command.citadel });
+      break;
+    case 'villageDeed':
+      doDeed(world, ship, command.deed, command.road);
       break;
     case 'villageAssault':
       stormVillage(world, ship, command.men, command.items, command.style);

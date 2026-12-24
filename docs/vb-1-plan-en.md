@@ -1,5 +1,7 @@
 # VB-1: the village battle, version 2 (23 Dec 2026, under discussion)
 
+Accepted version 3 of 23 Dec is kept in the Project copy of vb-1-plan-ru.md; the text below is version 2. VB-1a (rules and bots) is done: dev-log-vb-1a.md.
+
 Sketches (four screens, one decision each, captions in Russian): `docs/art/vb-1-step1..4.png`.
 
 ## In short

@@ -67,38 +67,45 @@ describe('VIL-3: bots raid villages', () => {
     expect(raidStep(w, b, bot)).toEqual([]);
     w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
     const decide = raidStep(w, b, bot)!;
-    expect(decide[0]!.type).toBe('villageAssault');
-    const sent = (decide[0] as { men: number }).men;
-    expect(sent).toBeLessThan(menToLand(bot)); // only as many as the wish takes: 4 locals need a handful of men
+    expect(decide[0]!.type).toBe('villageAttack'); // VB-1a: the battle for three roads
+    const sent = (decide[0] as { men: number[] }).men.reduce((n, x) => n + x, 0);
+    expect(sent).toBeLessThan(menToLand(bot)); // only as many as the wish takes
     expect(sent).toBeGreaterThan(0);
     expect(b.stormed).toBe(true); // VIL-4: the raid goes on until the landing ends
     for (const c of decide) applyCommand(w, c);
-    expect(w.villages![0]!.owner).toBe('spain'); // 45+ men against 4 locals: the odds are very good
+    for (let i = 0; i < 8 && landingOf(w, 2)?.assault; i++) {
+      w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
+      for (const c of raidStep(w, b, bot)!) applyCommand(w, c);
+    }
+    expect(w.villages![0]!.owner).toBe('spain'); // the odds are very good
     expect(w.villages![0]!.flagUp).toBe(true);
     expect(raidStep(w, b, bot)).toEqual([{ type: 'villageLeave', shipId: 2 }]); // taken: it leaves, the raid is over
     expect(b.villageId).toBeUndefined();
     expect(b.stormed).toBeUndefined();
   });
 
-  it('VIL-4: after a wave that did not end the storm the bot goes on in the style that beats the last one, or withdraws when too weak', () => {
-    const w = raidWorld('france', 50);
+  it('VB-1a: between rounds the bot goes on while it has men enough (it answers the cry), else calls the boats back', () => {
+    const w = raidWorld('france', 40);
     const bot = w.ships[1]!;
+    bot.crew = SHIP_CLASSES['brigantine']!.crew;
     const b = w.bots[0]!;
     for (const c of raidStep(w, b, bot)!) applyCommand(w, c);
     w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
+    const l = landingOf(w, 2)!;
+    l.estimate = 20;
     const first = raidStep(w, b, bot)!;
-    expect(first[0]!.type).toBe('villageAssault');
+    expect(first[0]!.type).toBe('villageAttack');
     for (const c of first) applyCommand(w, c);
-    const l = landingOf(w, 2);
-    if (!l?.storm) return; // this seed ended the storm in one wave (covered above)
+    expect(l.assault).toBeDefined();
+    expect(raidStep(w, b, bot)).toEqual([]); // it takes a moment between rounds
     w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
-    const next = raidStep(w, b, bot)!;
-    if (l.storm.men >= l.estimate * VILLAGES.botKeepOn) {
-      expect(next[0]!.type).toBe('villageAssault');
-      expect(next[0]).toMatchObject({ style: { rush: 'hold', volley: 'rush', hold: 'volley' }[l.storm.lastD!] });
-    } else expect(next[0]!.type).toBe('villageWithdraw');
-    expect(b.villageId === undefined).toBe(next[0]!.type === 'villageWithdraw');
+    l.estimate = 1;
+    expect(raidStep(w, b, bot)![0]!.type).toBe('villageRound');
+    l.estimate = 1000;
+    expect(raidStep(w, b, bot)![0]!.type).toBe('villageWithdraw');
+    expect(b.villageId).toBeUndefined();
   });
+
   it('with poor odds by its own guess the bot calls the boats back instead', () => {
     const w = raidWorld('spain', 5);
     w.villages![0]!.owner = 'france';

@@ -639,6 +639,14 @@ export class ArenaLog {
         } else if (e.type === 'villageWithdraw') this.add(now, `VILLAGE: ${by} calls the boats back from ${at}${e.fee > 0 ? `, pays ${e.fee} gold` : ''}`);
         else if (e.type === 'villageCrew') this.add(now, `VILLAGE: ${by} ${e.ashore > 0 ? `puts ${e.ashore} men ashore at` : `takes ${-e.ashore} men aboard from`} ${at}; garrison ${e.garrison}`);
         else if (e.reason !== 'done') this.add(now, `VILLAGE: ${by} leaves ${at} (${e.reason})`);
+      } else if (e.type === 'villageRound') {
+        // VB-1a: one round of the battle for three roads
+        const v = world.villages?.find((x) => x.id === e.villageId);
+        this.villageWaves++;
+        this.add(now, `VILLAGE: round ${e.round} at ${v?.name ?? 'village ' + e.villageId} by ${who(world, e.shipId)} (${e.phase}): ${e.aStyle} v ${e.dStyle} (cry ${e.cry}), left/centre/right/square ${e.a.join('/')} v ${e.d.join('/')}, lost ${e.lostA} v ${e.lostD} -> ${e.end}`);
+      } else if (e.type === 'villageDeed') {
+        const v = world.villages?.find((x) => x.id === e.villageId);
+        this.add(now, `VILLAGE: ${who(world, e.shipId)} tries ${e.deed} at ${v?.name ?? 'village ' + e.villageId} for ${e.gold} gold: ${e.ok ? 'done' : 'failed, the village is up'}`);
       } else if (e.type === 'villageWave') {
         // VIL-4: one wave of a storm
         const v = world.villages?.find((x) => x.id === e.villageId);

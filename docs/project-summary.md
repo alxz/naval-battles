@@ -265,3 +265,7 @@ D144. `slimWorld` (`net/lanBattle.ts`) removes `nextA` / `nextD` from every wire
 ## AG-1 (24 Dec 2026)
 
 D145. `sim/towFree.ts`: a captain aground for `damage.json` `aground.offerSeconds` (15) is offered his boats; command `callBoats`, `towSeconds` (10), then `nearestOpenWater`, sails in, route dropped; event `boatsCalled`. Not while a landing or dig is on, or in a boarding. Button: `agroundHint` (`view/boardingUi.ts`), key G. `dev-log-ag-1.md`. Next: VB-1a.
+
+## VB-1a (24 Dec 2026)
+
+D146. The village battle, rules only. `sim/assault.ts` (pure: `fight`, `assaultRound`, `judge`, three roads, width, help, breakthrough, square, strong house, terms), `sim/villageAssault.ts` (world: `attackVillage`, `fightRound`, `doDeed`, flag and chest), numbers in `data/assault.json`. Commands `villageAttack`, `villageRound`, `villageDeed`; events `villageRound`, `villageDeed`. `Landing.assault` / `Landing.deeds`. Bots use it (`sim/villageBots.ts`); the captain's screen still sends the old `villageAssault` (one crowd, waves) until VB-1b. Hamlets 9-15 men. `dev-log-vb-1a.md`. Next: VB-1b.

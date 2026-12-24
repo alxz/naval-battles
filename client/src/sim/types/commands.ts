@@ -1,5 +1,6 @@
 // AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
+import type { AssaultMeans, CitadelChoice, VillageDeed } from './village';
 import type { AmmoType, Side } from './guns';
 import type { StandingOrders } from './orders';
 
@@ -46,6 +47,10 @@ export type Command =
   | { type: 'dig'; shipId: number } // LS-4: dig up the chest of the map at hand (or dive on the wreck at hand)
   | { type: 'grantMap'; shipId: number } // LS-4: Solo / goal: the captain is handed a treasure map (the goal "find the treasure")
   | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
+  // VB-1a: the battle for three roads (sim/villageAssault.ts). `men` and `means` are [left, centre, right].
+  | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style: WaveStyle }
+  | { type: 'villageRound'; shipId: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice } // the next round
+  | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy
   | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
   | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
   | { type: 'villageLeave'; shipId: number } // your village: done, the boats come back

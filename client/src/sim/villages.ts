@@ -18,6 +18,7 @@ import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';
 import { gainVeterancy } from './boarding2';
+import { attackersAshore, defendersLeft } from './assault';
 import { counterOf, defenderStyle, resolveStormWave, stormEnd } from './villageWaves';
 import type { Landing, ShipState, Storm, Village, VillageParams, WaveStyle, World } from './types';
 
@@ -171,16 +172,23 @@ export function landingOf(world: World, shipId: number): Landing | undefined {
   return world.landings?.find((l) => l.shipId === shipId);
 }
 
-function learn(world: World, key: string, v: Village, men?: number): void {
+export function learn(world: World, key: string, v: Village, men?: number): void {
   const intel = ((world.villageIntel ??= {})[key] ??= {});
   intel[v.id] = { shown: shownOwner(v, key), ...(men !== undefined ? { men } : {}), tick: world.tick };
 }
 
-function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' | 'moved' | 'lost'): void {
+export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' | 'moved' | 'lost'): void {
   if (l.storm && l.storm.men > 0 && reason !== 'lost') {
     // A storm cut short (withdraw, time up, the ship moved off): the men ashore row back.
     const ship = world.ships.find((x) => x.id === l.shipId);
     if (ship) ship.crew = crewOf(ship) + l.storm.men;
+  }
+  if (l.assault) {
+    // VB-1a: a battle cut short: the men ashore and in the boats come back, the bribed guards return to their watch.
+    const ship = world.ships.find((x) => x.id === l.shipId);
+    if (ship && reason !== 'lost') ship.crew = crewOf(ship) + attackersAshore(l.assault) + l.assault.inBoats;
+    const v = world.villages?.find((x) => x.id === l.villageId);
+    if (v) v.men = Math.min(v.room, defendersLeft(l.assault) + l.assault.away);
   }
   world.landings = (world.landings ?? []).filter((x) => x !== l);
   world.events.push({ type: 'villageLeft', shipId: l.shipId, villageId: l.villageId, reason });
@@ -231,7 +239,7 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
 export function stormVillage(world: World, ship: ShipState, menAsked: number, itemsAsked: number, style: WaveStyle = 'rush', p: VillageParams = VILLAGES): boolean {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
-  if (!l || !v) return false;
+  if (!l || !v || l.assault) return false;
   const key = sideKey(world, ship);
   if (v.owner === key) return false;
   const more = Math.max(0, Math.min(Math.floor(menAsked), menToLand(ship, p)));

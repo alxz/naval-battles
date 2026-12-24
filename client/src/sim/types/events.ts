@@ -1,5 +1,6 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
+import type { VillageDeed } from './village';
 import type { AmmoType, Side } from './guns';
 import type { MeetKind } from './orders';
 import type { HappeningKind, WeatherKind } from './sea';
@@ -32,6 +33,8 @@ export type SimEvent =
   | { type: 'goalFailed'; shipId: number; name: string; text: string } // MP-13: a captain's goal is lost
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
+  | { type: 'villageRound'; shipId: number; villageId: number; round: number; phase: 'roads' | 'square' | 'citadel'; aStyle: WaveStyle; dStyle: WaveStyle; cry: WaveStyle; a: number[]; d: number[]; lostA: number; lostD: number; end: 'next' | 'won' | 'terms' | 'lost' } // VB-1a: a, d = [left, centre, right, square]
+  | { type: 'villageDeed'; shipId: number; villageId: number; deed: VillageDeed; ok: boolean; gold: number } // VB-1a
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
   | { type: 'villageLeft'; shipId: number; villageId: number; reason: 'done' | 'timeout' | 'moved' | 'lost' }
   | { type: 'credit'; shipId: number; topId: number; shares: { id: number; share: number }[] } // MP-12: who gets the winning points of this sinking (the biggest share first)

@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'a captain aground can have his boats pull her off (key G or the button), after 15 seconds on the sand, and it takes 10';
+export const BUILD_NOTE = 'bots now storm villages over three roads at once, with a square and a strong house; your village screen stays the old one until VB-1b';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

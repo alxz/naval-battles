@@ -7,7 +7,7 @@
  * The good messages are the same as before; only broken ones are refused. Pure TypeScript.
  */
 import { AMMO } from '../sim/data';
-import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, WaveStyle } from '../sim/types';
+import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
 
 /** The host's own commands: a client may never send them. */
 type HostOnly = 'setWind' | 'setNet' | 'placeShip' | 'addCaptain' | 'removeCaptain' | 'setBot' | 'grantMap';
@@ -42,6 +42,13 @@ const all = (...checks: readonly Check[]): Check => (f) => {
   return null;
 };
 const nothing: Check = () => null;
+/** One entry for each of the three roads of a village. */
+const three = (key: string, ok: (v: unknown) => boolean): Check => (f) => {
+  const list = f[key];
+  return Array.isArray(list) && list.length === 3 && list.every(ok) ? null : `${key} is not a list of three`;
+};
+const isCount = (v: unknown): boolean => isNumber(v) && v >= 0;
+const MEANS: readonly AssaultMeans[] = ['axes', 'fire', 'smoke', 'grenades', 'powder'];
 
 const SIDES_OF_FIRE: readonly Side[] = ['port', 'starboard', 'stern', 'bow'];
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -102,6 +109,9 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   villageLand: whole('villageId'),
   villageAssault: all(count('men'), count('items'), maybe('style', word('style', STYLES))),
   villageWithdraw: nothing,
+  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), word('style', STYLES)),
+  villageRound: all(word('style', STYLES), maybe('help', three('help', (v) => typeof v === 'boolean')), maybe('citadel', word('citadel', ['terms', 'storm']))),
+  villageDeed: all(word('deed', ['spy', 'bribe', 'gate', 'buy']), maybe('road', count('road'))),
   villageCrew: whole('ashore'),
   villageLeave: nothing,
 };

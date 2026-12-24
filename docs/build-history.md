@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- VB-1a: bots now storm villages over three roads at once, with a square and a strong house; your village screen stays the old one until VB-1b
 - AG-1: a captain aground can have his boats pull her off (key G or the button), after 15 seconds on the sand, and it takes 10
 - BS-1d: on a LAN the style a bot has already chosen stays on the host, the browsers get only what its captain cries, and the LAN button no longer lies on the boarding screen
 - BS-1c: the boarding screen comes alive: the captain sounds a horn and shouts, the hurt cry out, a grenade flies and leaves a fire, officers fall, splinters fly from cut ropes and sharks come for men in the sea

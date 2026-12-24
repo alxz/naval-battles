@@ -116,6 +116,8 @@ export interface Landing {
   shown: string; // the owner as seen: the flag, or 'none' (locals and hidden pirates look the same)
   alarmed?: boolean; // VIL-3: the owner's ships were called (the 'villageAlarm' event came out)
   storm?: Storm; // VIL-4: the storm is on: waves done, men ashore, what the defenders did
+  assault?: Assault; // VB-1a: the battle for three roads (sim/assault.ts)
+  deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
 }
 
 /** VIL-4: a storm in progress. Waves like the boarding's; between waves the captain may add men, change style, or withdraw. */
@@ -141,4 +143,89 @@ export interface VillageIntel {
   shown: string;
   men?: number;
   tick: number;
+}
+
+// --- VB-1a: the battle for the village: three roads at once, a square, a strong house (sim/assault.ts) ---
+
+export type AssaultKind = 'hamlet' | 'stockade' | 'garrison';
+export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder';
+export type VillageDeed = 'spy' | 'bribe' | 'gate' | 'buy';
+export type CitadelChoice = 'terms' | 'storm';
+
+export interface VillageDeeds {
+  done: VillageDeed[]; // each once; at most maxDeeds
+  alarmed: boolean; // one failed: the defenders are up and no more deeds
+  spied: boolean; // the split of the watch is known
+  bribedRoad?: number; // half of this road's watch has gone
+  gateOpen: boolean; // a peasant opens the gate at night
+}
+
+/** One of the three roads (0 left, 1 centre, 2 right). */
+export interface AssaultRoad {
+  a: number; // attackers on it
+  aStart: number; // ... as they started (helpers added)
+  d: number; // defenders
+  dStart: number;
+  means: AssaultMeans;
+  idle: number; // rounds the defenders have stood with nobody coming
+  repelled: boolean; // the group was thrown back and waits for your word: help a neighbour, or to the boats
+}
+
+export interface Assault {
+  kind: AssaultKind;
+  phase: 'roads' | 'square' | 'citadel';
+  round: number;
+  roads: AssaultRoad[];
+  square: { a: number; d: number };
+  coming: { men: number; to: number }[]; // groups on the way: to a road (0..2) or the square (-1); they arrive after the next round
+  sent: number;
+  defStart: number;
+  aSpirit: number; // 0..~110, one bar a side
+  dSpirit: number;
+  nextD: WaveStyle; // the defenders' style of the coming round, chosen before the attacker plans
+  cry: WaveStyle; // what their captain shouts (true or a lie)
+  lastA?: WaveStyle;
+  away: number; // defenders who left the watch (bribed): they are back if the village holds
+  inBoats: number; // attackers who went back to the boats
+  fires: number; // houses set alight: each takes a share of the loot
+  offered: boolean; // terms were offered once
+  lostA: number;
+  lostD: number;
+}
+
+export interface AssaultParams {
+  exchanges: number;
+  widthSide: number;
+  widthGate: number;
+  widthSquare: number;
+  gateBonus: number;
+  barricadeBonus: number;
+  cartsBonus: number;
+  citadelBonus: number;
+  forestFactor: number; // round 1: the men on a side road come out of the bushes
+  surpriseFactor: number; // round 1 at night with no alarm
+  smokeFactor: number;
+  pikesRushFactor: number;
+  cannonShare: number; // grape at the gate in round 1: this share of the front falls
+  brokenShare: number;
+  repelledShare: number;
+  takenSpirit: number;
+  repelledSpirit: number;
+  alarmSpirit: number;
+  attackerSpirit: number;
+  veteranSpirit: number;
+  fireLootLoss: number;
+  citadelMin: number;
+  termsShare: number; // defenders who leave on terms take this share of the chest
+  maxDeeds: number;
+  splits: number[][];
+  kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
+  deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };
+  bot: { ratio: number; wishRatio: number; trustCry: number; stormCitadelRatio: number; feintMen: number; splits: number[][] };
+}
+
+export interface DeedChance {
+  gold: number;
+  night: number;
+  day: number;
 }

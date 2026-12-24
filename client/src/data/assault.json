@@ -1,0 +1,39 @@
+{
+  "exchanges": 3,
+  "widthSide": 8,
+  "widthGate": 10,
+  "widthSquare": 16,
+  "gateBonus": 1.3,
+  "barricadeBonus": 1.15,
+  "cartsBonus": 1.05,
+  "citadelBonus": 1.4,
+  "forestFactor": 0.85,
+  "surpriseFactor": 0.5,
+  "smokeFactor": 0.8,
+  "pikesRushFactor": 0.9,
+  "cannonShare": 0.2,
+  "brokenShare": 0.3,
+  "repelledShare": 0.4,
+  "takenSpirit": 25,
+  "repelledSpirit": 5,
+  "alarmSpirit": 10,
+  "attackerSpirit": 90,
+  "veteranSpirit": 10,
+  "fireLootLoss": 0.1,
+  "citadelMin": 3,
+  "termsShare": 0.25,
+  "maxDeeds": 2,
+  "splits": [[30, 40, 30], [20, 60, 20], [40, 20, 40]],
+  "kinds": {
+    "hamlet": { "spirit": 60, "cryTruth": 0.8, "gate": false, "citadel": "none", "pikes": false, "cannon": false, "bell": [3, 6], "maxRounds": 4, "terms": 0.9, "buy": 1.0 },
+    "stockade": { "spirit": 80, "cryTruth": 0.65, "gate": true, "citadel": "house", "pikes": true, "cannon": false, "bell": [0, 0], "maxRounds": 6, "terms": 0.6, "buy": 0.6 },
+    "garrison": { "spirit": 100, "cryTruth": 0.55, "gate": true, "citadel": "church", "pikes": true, "cannon": true, "bell": [0, 0], "maxRounds": 7, "terms": 0.35, "buy": 0.15 }
+  },
+  "deeds": {
+    "spy": { "gold": 40, "night": 0.75, "day": 0.4 },
+    "bribe": { "gold": 80, "night": 0.6, "day": 0.25 },
+    "gate": { "gold": 150, "night": 0.5, "day": 0 },
+    "buy": { "goldPerMan": 20, "slope": 0.8 }
+  },
+  "bot": { "ratio": 1.0, "wishRatio": 1.6, "trustCry": 0.75, "stormCitadelRatio": 1.0, "feintMen": 3, "splits": [[35, 30, 35], [50, 0, 50], [20, 60, 20]] }
+}
