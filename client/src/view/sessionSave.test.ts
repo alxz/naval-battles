@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../sim/simulation';
 import { createWorld, enemiesFor } from '../sim/world';
-import { clearSession, hasSession, loadSession, MAX_AGE_MS, saveSession, SESSION_KEY, SESSION_VERSION } from './sessionSave';
+import { clearSession, hasSession, lastBattleStore, lastBattleWords, loadLast, loadSession, MAX_AGE_MS, saveSession, SESSION_KEY, SESSION_VERSION } from './sessionSave';
 import type { SessionSnapshot, StorageLike } from './sessionSave';
 
 function memory(): StorageLike & { map: Map<string, string> } {
@@ -75,5 +75,21 @@ describe('session save (M4f-2)', () => {
     expect(saveSession(snapshot(now), null)).toBe(false);
     expect(loadSession(null, now)).toBeNull();
     expect(() => clearSession(null)).not.toThrow();
+  });
+
+  it('VB-1f: the last battle outlives the tab (an iPad closes the browser in its sleep), for two weeks', () => {
+    const tab = memory();
+    const lasting = memory();
+    const snap = snapshot(now);
+    saveSession(snap, tab);
+    saveSession(snap, lastBattleStore(lasting));
+    const newTab = memory(); // the browser was closed: the memory of the tab is empty
+    expect(loadSession(newTab, now)).toBeNull();
+    expect(loadLast(lasting, now + 3 * 24 * 3600 * 1000)?.scene.seed).toBe(4242);
+    expect(loadLast(lasting, now + 15 * 24 * 3600 * 1000)).toBeNull();
+    saveSession(snap, lastBattleStore(lasting));
+    expect(lastBattleWords(snap, now + 30 * 60000)).toBe('0 MIN AT SEA, LEFT 30 MIN AGO');
+    clearSession(lastBattleStore(lasting));
+    expect(loadLast(lasting, now)).toBeNull();
   });
 });

@@ -49,6 +49,7 @@ export function lobbyView(i: LobbyViewInput): LobbyView {
   if (!iLead) lines.push(`WAITING FOR ${i.leader} TO START`);
   else if (i.players.length < 2) lines.push('YOU CAN START NOW, OR WAIT FOR MORE');
   else lines.push('PRESS START WHEN ALL ARE HERE');
+  if (i.choice === 'renegade') lines.push('RIVALS: EACH CAPTAIN FOR HIMSELF'); // LAN-2
   if (i.reason !== '') lines.push(i.reason.toUpperCase());
   const sideButton = i.choice ? { label: `SIDE: ${choiceLabel(i.choice)}${iLead ? ' (TAP TO CHANGE)' : ''}`, canChange: iLead } : null;
   return { heading: 'LAN LOBBY', lines, roster, askName: false, action: iLead ? 'start' : null, actionLabel: 'START', sideButton };

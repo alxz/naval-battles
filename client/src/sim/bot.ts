@@ -35,6 +35,7 @@ import { ballBlocked, terrainFor } from './terrain';
 import { isOffenderOf, offenderNear, protectedByPort, safePortIndex } from './law';
 import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWaypoint, portsCached, portsOf, PORTS } from './port';
 import type { Port } from './port';
+import { paramsOfCharacter } from './character';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
 import { CONVOY, escortSpares, recallEscort, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
 import { BOTS, DAMAGE, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
@@ -267,6 +268,12 @@ export function broadsideHeading(bearingRad: number, distance: number, side: Sid
   const bend = clamp((distance - p.preferredRange) / p.rangeBand, -1, 1);
   const b = degToRad(p.rangeBendDeg) * bend; // > 0: turn the bow toward the enemy
   return side === 'port' ? normalizeAngle(bearingRad + Math.PI / 2 - b) : normalizeAngle(bearingRad - Math.PI / 2 + b);
+}
+
+/** ST-1: the side to turn to the enemy so that the course leads toward her stern (bearing to her, her heading). */
+export function sternSide(bearingRad: number, enemyHeadingRad: number): Side {
+  // Enemy to port = our course is the bearing + 90 degrees. Take it when that points against her heading.
+  return Math.cos(bearingRad + Math.PI / 2 - enemyHeadingRad) < 0 ? 'port' : 'starboard';
 }
 
 /**
@@ -864,7 +871,9 @@ function groundingCare(world: World, bot: BotState, ship: ShipState, params: Shi
  * One bot thinks and returns its commands. Called every step; it really thinks only every
  * `thinkEveryTicks` steps (reaction time), the rest of the time it returns nothing.
  */
-export function thinkBot(world: World, bot: BotState, islands: readonly Island[], p: BotParams = BOTS): Command[] {
+export function thinkBot(world: World, bot: BotState, islands: readonly Island[], base: BotParams = BOTS): Command[] {
+  const p = paramsOfCharacter(base, bot.personality.character); // ST-1
+  const character = bot.personality.character ? p.characters[bot.personality.character] : undefined;
   if ((world.tick + bot.shipId) % p.thinkEveryTicks !== 0) return [];
   const ship = world.ships.find((s) => s.id === bot.shipId);
   const params = ship ? SHIP_CLASSES[ship.shipClass] : undefined;
@@ -1054,7 +1063,11 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   }
   if (bot.mode !== 'port') bot.waitingBerth = false;
   // A rammer (M3 step 6c) fights closer: chain shot to slow the enemy, grape to clear its deck, then the ram.
-  const mine: BotParams = { ...p, preferredRange: bot.rammer ? Math.min(bot.personality.preferredRange, p.rammerRangeM) : bot.personality.preferredRange };
+  // ST-1: a gunner farther off, a boarder close; a gunner comes nearer only while he tears her sails with chain.
+  const own = bot.personality.preferredRange + (character?.rangeShiftM ?? 0);
+  const tearing = character?.chainRangeM !== undefined && sailShare(enemy) > p.chainMinEnemySails && ammoLeftOf(ship, 'chain') > 0;
+  const likes = tearing ? Math.min(own, character.chainRangeM!) : own;
+  const mine: BotParams = { ...p, preferredRange: bot.rammer ? Math.min(likes, p.rammerRangeM) : likes };
   // Port law: an enemy the port protects is left alone; the bot waits outside.
   // (An offender has lost that protection: the bot goes for him even in safe water.)
   const enemySafe = protectedByPort(enemy, ports);
@@ -1237,6 +1250,9 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
       const loaded = SIDES.filter((s) => reloadLeft(ship, s) <= 0);
       const choices = loaded.length > 0 ? loaded : SIDES;
       bot.side = choices.reduce((a, b) => (turn(a) <= turn(b) ? a : b));
+      // ST-1: a gunner takes the side whose course leads past the stern of the enemy, unless that is a long turn: from there his balls rake her.
+      const astern = character?.seeksStern && choices.length > 1 ? sternSide(aimBearing, enemy.headingRad) : null;
+      if (astern && turn(astern) < Math.PI / 2) bot.side = astern;
     } else if (reloadLeft(ship, bot.side) > 0 && reloadLeft(ship, other) <= 0 && turn(other) < Math.PI / 2) {
       bot.side = other;
     }
@@ -1331,7 +1347,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // A trader on its run (M3 step 7b) does not start a fight: its guns are for defence.
   if (bot.mode === 'trade' || !seen) return commands; // (no shot at a ship that cannot be seen)
   if (!mayFight(world, bot, ship, enemy.id)) return commands; // MP 19: a fleeing trader holds her fire until fired upon
-  const ammo = chooseAmmo(ship, params, enemy, distance, p, bot.rammer === true);
+  const ammo = chooseAmmo(ship, params, enemy, distance, p, bot.rammer === true, character?.chainFirst === true);
   if (ammo !== ammoOf(ship)) commands.push({ type: 'setAmmo', shipId: id, ammo });
   if (enemySafe && !goIn) return commands;
   const myPort = safePortIndex(ship.x, ship.y, ports);
@@ -1407,7 +1423,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     delete bot.blockedSeconds;
     commands.push({ type: 'fireAt', shipId: id, x: aimX, y: aimY, targetId: enemy.id });
     bot.quietSeconds = 0;
-    bot.aimErrorDeg = nextGaussian(world) * bot.personality.aimErrorSigmaDeg; // a new misjudgement for the next broadside
+    bot.aimErrorDeg = nextGaussian(world) * bot.personality.aimErrorSigmaDeg * (character?.aimErrorFactor ?? 1); // a new misjudgement for the next broadside
   }
   return commands;
 }
@@ -1680,14 +1696,15 @@ export function shotClear(ship: ShipState, to: Point, elevationDeg: number, isla
  *   chain  the enemy is chainSpeedGap faster and its sails still draw, and it is within the chain shot's reach
  *   round  otherwise (and whenever the wanted kind has run out)
  */
-export function chooseAmmo(ship: ShipState, params: ShipParams, enemy: ShipState, distance: number, p: BotParams = BOTS, rammer = false): AmmoType {
+export function chooseAmmo(ship: ShipState, params: ShipParams, enemy: ShipState, distance: number, p: BotParams = BOTS, rammer = false, chainFirst = false): AmmoType {
   const now = ammoOf(ship);
   const grapeLimit = rammer ? p.rammerGrapeM : now === 'grape' ? p.grapeLeaveM : p.grapeRangeM;
   if (distance < grapeLimit && ammoLeftOf(ship, 'grape') > 0) return 'grape';
   const chainTable = reachTable(ship, params, 'port', GUNS.maxElevationDeg, ammoGuns('chain'));
   const reach = chainTable[chainTable.length - 1]!;
   // A rammer tears the sails first (a slow enemy is easy to ram), whatever its speed.
-  if (rammer && sailShare(enemy) > p.chainMinEnemySails && distance < reach * p.rammerChainShare && ammoLeftOf(ship, 'chain') > 0) return 'chain';
+  // ST-1: a gunner too: a ship without sails cannot keep her stern away from him.
+  if ((rammer || chainFirst) && sailShare(enemy) > p.chainMinEnemySails && distance < reach * p.rammerChainShare && ammoLeftOf(ship, 'chain') > 0) return 'chain';
   const runner = enemy.speed > ship.speed + p.chainSpeedGap && sailShare(enemy) > p.chainMinEnemySails;
   if (runner && distance < reach * p.chainRangeShare && ammoLeftOf(ship, 'chain') > 0) return 'chain';
   return 'round';
@@ -2050,8 +2067,9 @@ export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, 
   const d = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
   if (enemy.struck) return d <= b.struckRangeM;
   if (params.trader || enemy.crew === undefined) return false;
+  const ratio = b.botCrewRatio * (mine?.personality.character ? (BOTS.characters[mine.personality.character].boardRatioFactor ?? 1) : 1); // ST-1
   const slow = sailShare(enemy) < b.botSlowSails || enemy.speed < b.botSlowMps;
-  const outnumbers = crewOf(ship) >= b.botCrewRatio * crewOf(enemy);
+  const outnumbers = crewOf(ship) >= ratio * crewOf(enemy);
   const ep0 = SHIP_CLASSES[enemy.shipClass];
   if (!isPirate(ship)) {
     // M4g-2 (your question 8 Dec, D101): a warship of a nation also takes prizes: a pirate (the bounty) or an enemy trader,

@@ -161,6 +161,7 @@ describe('bot scenarios (headless)', () => {
 
   it('from leeward it closes in to its preferred range and stays there (no hovering at long range)', () => {
     const w = duel(0, 240, -Math.PI / 2); // 240 m straight downwind of you
+    delete w.bots[0]!.personality.character; // ST-1: the usual bot, with no taste of its own
     const late: number[] = [];
     run(w, 150, [], (world) => {
       world.ships[0]!.hull = sloop.hullPoints; // keep you afloat for the whole test
@@ -171,7 +172,8 @@ describe('bot scenarios (headless)', () => {
     // M4c-2: close to the wind a ship now crawls (sim/upwind.ts) instead of stopping, so the bot may swing nearer than its
     // preferred range now and then; what matters is that it does not hover at long range.
     expect(average).toBeLessThan(preferred + BOTS.rangeBand);
-    expect(average).toBeGreaterThan(preferred / 3);
+    // ST-1: raking hits change this fight a little (39 m on average, before 43 m or more).
+    expect(average).toBeGreaterThan(preferred / 4);
   });
 
   it('keeps clear of an island between it and the enemy', () => {

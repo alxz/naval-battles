@@ -49,7 +49,7 @@ export function hostOptions(argv: readonly string[]): HostOptions {
   if (sideText !== null && side === null) problems.push(`--side ${sideText}: ${SIDES.join(', ')}`);
   const nationText = text('nation');
   const nation = isSideChoice(nationText) ? nationText : null;
-  if (nationText !== null && nation === null) problems.push(`--nation ${nationText}: spain, france, england or pirate`);
+  if (nationText !== null && nation === null) problems.push(`--nation ${nationText}: spain, france, england, pirate or renegade`);
   const snap = number('snap', (n) => n >= 1, 'a number from 1');
   return {
     port: number('port', whole(1, 65535), 'a whole number 1-65535') ?? 4200,

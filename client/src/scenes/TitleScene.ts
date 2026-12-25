@@ -3,6 +3,7 @@ import howto from '../data/howto.json';
 import { assetUrl } from '../assets';
 import { codeMatches, dayKey } from '../view/arenaCode';
 import { devUnlocked, takeHandOff, unlockDev } from '../view/devUnlock';
+import { lastBattleWords, loadLast } from '../view/sessionSave';
 import sidesJson from '../data/sides.json';
 import viewJson from '../data/view.json';
 import { MOTION, SPLASH_LABELS, TITLE_LINES, artSize, patrol, randomSide, scrollWords, splashLayout } from '../view/splash';
@@ -71,6 +72,9 @@ export class TitleScene extends Phaser.Scene {
   private turnKey = '';
   private howTouch = false;
   private howPage = 0; // E1-4b: the help has pages
+  private lastWords = ''; // VB-1f: what CONTINUE goes on with ('' = nothing kept)
+  private contTitle!: Phaser.GameObjects.Text;
+  private contLine!: Phaser.GameObjects.Text;
   private wrong = 0; // seconds a WRONG CODE note stays
   private width = 640;
   private height = 400;
@@ -151,6 +155,10 @@ export class TitleScene extends Phaser.Scene {
     this.footer = text('main', GOLD).setOrigin(0.5, 0);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
     this.howText = text('main', '#ffffff');
+    const last = this.lanBackdrop ? null : loadLast();
+    this.lastWords = last ? lastBattleWords(last) : '';
+    this.contTitle = text('main', '#ffffff').setOrigin(0.5, 0).setText('CONTINUE YOUR BATTLE').setVisible(false);
+    this.contLine = this.add.text(0, 0, this.lastWords, textStyle('small', '#d8ffd8')).setDepth(12).setOrigin(0.5, 0).setVisible(false);
     this.sideHead = text('big', GOLD).setOrigin(0.5, 0).setText(sidesJson.header).setVisible(false);
     for (let i = 0; i < sidesJson.sides.length; i++) this.sideTexts.push(text('main', '#cfe6f7').setVisible(false));
     this.codeHead = text('big', GOLD).setOrigin(0.5, 0).setText('ARENA CODE');
@@ -264,7 +272,17 @@ export class TitleScene extends Phaser.Scene {
       g.fillStyle(BAND, 1).fillRect(l.band.x, l.band.y, l.band.w, l.band.h);
       g.fillStyle(BTN_EDGE, 0.6).fillRect(l.band.x, l.band.y, l.band.w, 1);
     }
-    show('SOLO', l.buttons.solo, this.state === 'menu', true);
+    show('SOLO', l.buttons.solo, this.state === 'menu', this.lastWords === '');
+    const cont = this.state === 'menu' && this.lastWords !== '';
+    this.contTitle.setVisible(cont);
+    this.contLine.setVisible(cont);
+    if (cont) {
+      const r = this.continueRect();
+      g.fillStyle(0x2f8a45, 1).fillRect(r.x, r.y, r.w, r.h);
+      g.lineStyle(2, 0xffe066, 1).strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+      this.contTitle.setPosition(Math.round(r.x + r.w / 2), r.y + 6);
+      this.contLine.setPosition(Math.round(r.x + r.w / 2), r.y + 20);
+    }
     show('HOW', l.buttons.how, this.state === 'menu');
     show('ARENA', l.buttons.arena, this.state === 'menu');
     show('LAN', l.buttons.lan, this.state === 'menu');
@@ -323,7 +341,8 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     if (this.state === 'menu') {
-      if (inside(l.buttons.solo, x, y)) this.setState('side');
+      if (this.lastWords !== '' && inside(this.continueRect(), x, y)) this.startGame(false, undefined, true);
+      else if (inside(l.buttons.solo, x, y)) this.setState('side');
       else if (inside(l.buttons.how, x, y)) this.setState('how');
       else if (inside(l.buttons.arena, x, y)) this.openArena();
       else if (inside(l.buttons.lan, x, y)) this.openLan();
@@ -356,7 +375,8 @@ export class TitleScene extends Phaser.Scene {
     if (this.state === 'tap') {
       if (k === 'enter' || k === ' ') this.setState('menu');
     } else if (this.state === 'menu') {
-      if (k === 'enter' || k === 'b' || k === 's') this.setState('side');
+      if (this.lastWords !== '' && (k === 'enter' || k === 'c')) this.startGame(false, undefined, true);
+      else if (k === 'enter' || k === 'b' || k === 's') this.setState('side');
       else if (k === 'h') this.setState('how');
       else if (k === 'a') {
         e.preventDefault(); // the letter must not land in the code field that opens
@@ -435,10 +455,17 @@ export class TitleScene extends Phaser.Scene {
     this.setState('menu');
   }
 
-  private startGame(arena: boolean, side?: PlayerSide): void {
+  private startGame(arena: boolean, side?: PlayerSide, resume = false): void {
     this.codeBox.hide();
     this.sfx('ship-bell');
-    this.scene.start('Sea', { arena, side });
+    this.scene.start('Sea', { arena, side, resume });
+  }
+
+  /** VB-1f: the plate CONTINUE over the buttons, when a Solo battle is kept in this browser. */
+  private continueRect(): Rect {
+    const l = this.spl;
+    const w = Math.max(170, Math.min(250, l.scrollR.x - (l.scrollL.x + l.scrollL.w) - 12));
+    return { x: Math.round((this.width - w) / 2), y: l.band.y - 40, w, h: 34 };
   }
 
   // ---------------------------------------------------------------- the moving sea

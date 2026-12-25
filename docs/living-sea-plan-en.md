@@ -201,5 +201,7 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | VB-1c | The village battle: look, animation, sounds | Done 24 Dec, `dev-log-vb-1c.md` |
 | VB-1d | A captain defends his village | Done 24 Dec, `dev-log-vb-1d.md` |
 | VB-1e | A new window of your own village | Done 24 Dec, `dev-log-vb-1e.md` |
+| VB-1f, ST-1 | No deadlock in a storm, CONTINUE, the elder; position in a sea fight | Done 24 Dec, `dev-log-vb-1f.md`, `dev-log-st-1.md` |
+| LAN-2 | Rivals over the network: village, boarding, sea | Done 24 Dec, `dev-log-lan-2.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

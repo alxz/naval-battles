@@ -5,6 +5,7 @@ import { wholeCrew } from '../sim/condition';
 import type { AssaultKind, WatchKind, World } from '../sim/types';
 import { isNight, kindOf, watchOf } from '../sim/villageAssault';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
+import type { ArmsChoice, WatchChoice } from './defenceView';
 import { coatOf } from './assaultView';
 import { boxes } from './boardLayout';
 import type { Rect } from './boardingLayout';
@@ -22,7 +23,8 @@ export interface HomeView {
   takeRoom: number; // men your ship can still take
   least: number; // the garrison you may set: from
   most: number; // to
-  watch: WatchKind | null; // null: the village's own habit
+  watch: WatchChoice;
+  arms: ArmsChoice;
   shares: number[]; // of the guard on the three roads
   chest: number;
   secondsLeft: number;
@@ -50,7 +52,8 @@ export function homeView(world: World, myId: number): HomeView | null {
     takeRoom,
     least: Math.max(0, v.men - takeRoom),
     most: Math.max(v.men, Math.min(v.room, v.men + menToLand(me))),
-    watch: v.watch ?? null,
+    watch: v.watch ?? 'auto',
+    arms: v.arms ?? 'auto',
     shares: watchOf(v),
     chest: Math.floor(v.treasury),
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
@@ -65,13 +68,6 @@ export function watchBars(watch: WatchKind): number[] {
   const s = ASSAULT.watches[watch];
   const top = Math.max(...s);
   return s.map((x) => x / top);
-}
-
-/** The guard closest to what the village does now (the habit of a village just taken). */
-export function watchLike(shares: readonly number[]): WatchKind {
-  const kinds = Object.keys(ASSAULT.watches) as WatchKind[];
-  const far = (k: WatchKind): number => ASSAULT.watches[k].reduce((n, x, i) => n + Math.abs(x - (shares[i] ?? 0)), 0);
-  return kinds.reduce((a, b) => (far(b) < far(a) ? b : a));
 }
 
 /** A tap on a post in the picture: the guard gathers there. */
@@ -95,7 +91,9 @@ export interface HomeLayout {
   slide: Rect; // the whole plate takes a finger
   bar: Rect; // the drawn bar in it
   plus: Rect;
-  guards: Rect[];
+  guards: Rect[]; // AUTO and five
+  arms: Rect[]; // AUTO and three, in the corner of the picture
+  armsPlate: Rect;
   done: Rect;
 }
 
@@ -109,11 +107,12 @@ export function homeLayout(width: number, height: number): HomeLayout {
   const panel = { x: 0, y: h - panelH, w, h: panelH };
   const by = panel.y + gap;
   const bh = panelH - 2 * gap;
-  const doneW = Math.max(80, Math.floor(w * 0.17));
+  const doneW = Math.max(70, Math.floor(w * 0.15));
   const done = { x: w - gap - doneW, y: by, w: doneW, h: bh };
-  const guardW = Math.floor(w * 0.38);
-  const guards = boxes(5, done.x - 2 * gap - guardW, by, guardW, bh, 2);
+  const guardW = Math.floor(w * 0.42);
+  const guards = boxes(6, done.x - 2 * gap - guardW, by, guardW, bh, 2);
   const step = big ? 30 : 28;
+  const armsPlate = { x: w - 5 - 204, y: headH + 4, w: 204, h: 42 };
   const slideW = guards[0]!.x - 2 * gap - gap - 2 * (step + 2);
   const slide = { x: gap + step + 2, y: by, w: slideW, h: bh };
   return {
@@ -126,6 +125,8 @@ export function homeLayout(width: number, height: number): HomeLayout {
     bar: { x: slide.x + 6, y: slide.y + Math.round(bh / 2) - 5, w: slide.w - 12, h: 10 },
     plus: { x: slide.x + slideW + 2, y: by, w: step, h: bh },
     guards,
+    armsPlate,
+    arms: boxes(4, armsPlate.x + 4, armsPlate.y + 14, armsPlate.w - 8, 24, 2),
     done,
   };
 }

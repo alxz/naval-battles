@@ -139,7 +139,19 @@ export interface SkillParams {
 }
 
 /** Collisions and repair (data/damage.json). */
+/** ST-1: which end of the ship a ball came in at when it flies along the deck. */
+export type RakeEnd = 'bow' | 'stern';
+
+/** ST-1: what a ball along the deck does more than a ball across it. */
+export interface RakeEffect {
+  crew: number; // men lost x this
+  hull: number; // hull points x this
+  gunChance: number; // round shot: the chance that a loaded gun is thrown over and must be loaded anew
+}
+
 export interface DamageParams {
+  /** ST-1: raking fire: a ball within arcDeg of the keel. signArcDeg: the RAKE sign is a little stricter, so it never promises too much. */
+  rake: { arcDeg: number; signArcDeg: number; stern: RakeEffect; bow: RakeEffect };
   collision: {
     minClosingSpeed: number; // m/s: slower contacts do only the scrape (scrapeHull), not the ram formula
     scrapeHull: number; // M3b 3i: hull points of every touch, however slow (shared by mass: the lighter ship loses more)

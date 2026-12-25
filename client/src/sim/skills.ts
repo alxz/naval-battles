@@ -9,6 +9,7 @@
 // knowledge: a bot still knows only what it sees.
 
 import { BOTS, SHIP_CLASSES, SKILLS } from './data';
+import { characterFor } from './character';
 import { birthVeterancy } from './boarding2';
 import { courageOf } from './morale';
 import { nextRandom } from './random';
@@ -26,6 +27,9 @@ export function rollSkills(ship: ShipState, bot: BotState, rng: { rngState: numb
   // M4e-5c: boarding veterancy by the gunners' skill (no new random draw, so a seed plays as before).
   ship.veterancy = birthVeterancy(ship.battleSkill, s.gunneryMin, s.gunneryMax, SHIP_CLASSES[ship.shipClass]?.trader === true);
   bot.personality.loner = nextRandom(rng) < s.lonerShare;
+  // ST-1: a warship captain has a character. No new random draw: it comes from the number that already made his favourite distance different
+  // from others (its fine digits), so a seed still gives the same ships and skills as before.
+  if (SHIP_CLASSES[ship.shipClass]?.trader !== true) bot.personality.character = characterFor((bot.personality.preferredRange * 997) % 1);
   bot.personality.courage = undefined;
   courageOf(bot, SHIP_CLASSES[ship.shipClass], rng, BOTS);
 }
@@ -57,5 +61,5 @@ export function skillsText(ship: ShipState | undefined, bot: BotState | undefine
   const courage = bot?.personality.courage;
   const kind = bot?.personality.loner === undefined ? '' : bot.personality.loner ? ' loner' : ' pack';
   const vet = ship.veterancy ? ` vet ${ship.veterancy.toFixed(2)}` : ''; // M4e-5c
-  return `sea ${ship.seamanship.toFixed(2)} gun ${ship.battleSkill}${courage === undefined ? '' : ` heart ${courage.toFixed(2)}`}${kind}${vet}`;
+  return `sea ${ship.seamanship.toFixed(2)} gun ${ship.battleSkill}${courage === undefined ? '' : ` heart ${courage.toFixed(2)}`}${kind}${bot?.personality.character ? ` ${bot.personality.character}` : ''}${vet}`;
 }

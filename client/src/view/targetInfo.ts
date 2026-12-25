@@ -2,6 +2,7 @@
 // Only what is known is written: a silhouette gives a presumed class ("FRIGATE?"), from the flag distance on the class is sure, a dark dot is
 // only a large or a small ship. Pure: no Phaser (scenes/Hud.ts and scenes/TargetWindow.ts draw it).
 import { SHIP_CLASSES } from '../sim/data';
+import type { CaptainCharacter } from '../sim/types';
 import { compassWords } from './placeWords';
 
 export interface TargetFacts {
@@ -21,6 +22,8 @@ export interface TargetFacts {
   /** The flag was seen so near that a false one would have come down. */
   flagSure: boolean;
   name?: string;
+  /** ST-1: how her captain fights: a word once you have looked at her through the spyglass, null when you have not, absent: she has none (a trader, a person). */
+  character?: CaptainCharacter | null;
   sunk: boolean;
   repairing: boolean;
   friend: boolean;
@@ -44,6 +47,16 @@ export function classWords(f: Pick<TargetFacts, 'shipClass' | 'best'>): string {
   return `${(cls?.name ?? f.shipClass).toString().toUpperCase()}${k === 'presumed' ? '?' : ''}`;
 }
 
+/** ST-1: what each character means for you, in a few words (the window). */
+export const CHARACTER_WORDS: Record<CaptainCharacter, string> = {
+  gunner: 'GUNNER: KEEPS OFF, HITS WELL',
+  boarder: 'BOARDER: COMES CLOSE',
+  careful: 'CAREFUL: LEAVES EARLY',
+};
+
+/** ST-1: through the spyglass a captain is read from this level of sight on (the flag). */
+export const CHARACTER_LEVEL = 3;
+
 const tens = (share: number): number => Math.round(share * 10) * 10;
 const exact = (share: number): number => Math.round(share * 100);
 
@@ -55,6 +68,7 @@ export function targetRows(f: TargetFacts): [label: string, value: string][] {
   rows.push(['CLASS', k === 'sure' ? classWords(f) : k === 'presumed' ? `${classWords(f)} (BY HER SHAPE)` : `NOT KNOWN, A ${classWords(f).replace('?', '')}`]);
   rows.push(['NAME', f.name ? f.name.toUpperCase() : 'NOT READ YET']);
   rows.push(['FLAG', f.flag ? `${f.flag.toUpperCase()}${f.flagSure ? '' : ' (MAY BE FALSE)'}` : 'NOT SEEN YET']);
+  if (f.character !== undefined && !f.sunk) rows.push(['CAPTAIN', f.character ? CHARACTER_WORDS[f.character] : 'LOOK AT HER: SPYGLASS']);
   if (k === 'size' || !cls) rows.push(['GUNS', 'NOT KNOWN']);
   else {
     const q = k === 'presumed' ? 'ABOUT ' : '';

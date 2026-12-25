@@ -259,6 +259,7 @@ export class ArenaLog {
   private holdLogAt = new Map<number, number>();
   private ammoHits: Record<string, number> = { round: 0, chain: 0, grape: 0 };
   private menLost = 0;
+  private raked = { stern: 0, bow: 0, side: 0, men: 0, guns: 0 }; // ST-1: hull hits by where they came in
   private sailsTorn = 0;
   private collisionDamage = 0;
   private warnings = 0;
@@ -457,6 +458,11 @@ export class ArenaLog {
         }
         this.ammoHits[e.ammo] = (this.ammoHits[e.ammo] ?? 0) + 1;
         this.menLost += e.crewLost;
+        if (e.zone === 'hull') {
+          this.raked[e.rake ?? 'side']++;
+          if (e.rake) this.raked.men += e.crewLost;
+          if (e.gunLost) this.raked.guns++;
+        }
         this.sailsTorn += e.sailsLost;
         if (e.zone === 'hull') this.shotsOf(e.byShipId).hits++;
         this.shotsOf(e.shipId).hullLost += e.hullLost;
@@ -1128,6 +1134,7 @@ export class ArenaLog {
       out.push(`   lost fights ${kind.padEnd(12)} ${String(lost).padStart(3)} (sunk ${t.losses}, taken ${t.captured}); struck at sea ${String(atSea).padStart(3)} = ${pct(atSea)}%, in a boarding ${t.strikesInBoarding} = ${pct(t.strikesInBoarding)}%`);
     }
     out.push(`   hits by ammunition: round ${this.ammoHits.round}, chain ${this.ammoHits.chain}, grape ${this.ammoHits.grape}; men lost ${Math.round(this.menLost)}, sail points torn ${Math.round(this.sailsTorn)}`);
+    out.push(`   raking fire: hull hits into the stern ${this.raked.stern}, into the bow ${this.raked.bow}, into a side ${this.raked.side}; men lost to raking ${this.raked.men}, guns thrown over ${this.raked.guns}`);
     out.push(...this.villageSummary(), ...this.tollSummary(world), ...this.moneySummary(world));
     out.push(`   credit by contribution: ${this.creditLines} sinkings shared; the biggest share went to someone other than the last ball's shooter in ${this.creditNotLast}`);
     out.push(`   friendly fire: ${this.friendlyHits} hits on a friend (${Math.round(this.friendlyHull)} hull points); shots held back ${this.holdsFire}, fired through a friend ${this.throughShots}`);

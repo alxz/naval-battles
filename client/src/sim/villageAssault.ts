@@ -9,7 +9,7 @@ import { nightStormFactor, DAYLIGHT } from './daylight';
 import { nextRandom } from './random';
 import { counterOf, defenderStyle } from './villageWaves';
 import { VILLAGES, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
-import type { Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
+import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -36,8 +36,8 @@ const keysOf = (world: World): Set<string> => new Set(humanIds(world).map((id) =
 function openLanding(world: World, ship: ShipState): { l: Landing; v: Village } | undefined {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
-  if (!l || !v || l.assault || l.storm || v.owner === sideKey(world, ship) || v.men <= 0) return undefined;
-  if (world.landings?.some((o) => o !== l && o.villageId === v.id && (o.assault || o.storm))) return undefined; // one battle at a time
+  if (!l || !v || l.assault || l.storm || v.owner === sideKey(world, ship)) return undefined;
+  if (battleAt(world, v.id, ship.id)) return undefined; // one battle at a time
   return { l, v };
 }
 
@@ -56,6 +56,7 @@ function takeVillage(world: World, ship: ShipState, l: Landing, v: Village, men:
   v.flagUp = true;
   v.held = true;
   delete v.watch;
+  delete v.arms;
   v.men = Math.min(v.room, men);
   ship.crew = crewOf(ship) + (men - v.men);
   v.growSeconds = 0;
@@ -164,7 +165,16 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   ship.crew = Math.max(0, crewOf(ship) - sent);
   const keys = keysOf(world);
   const kind = kindOf(v, keys);
-  const watch = splitMen(v.men, watchOf(v, p));
+  if (v.men <= 0) {
+    // VB-1f: nobody is there: the village is yours without a fight (before, such a storm was refused without a word).
+    const ownerBefore = v.owner;
+    const gold = takeVillage(world, ship, l, v, sent, 1, vp);
+    world.events.push({ type: 'villageStormed', shipId: ship.id, villageId: v.id, men: sent, items: 0, chance: 1, won: true, lostAttackers: 0, lostDefenders: 0, ownerBefore, gold });
+    learn(world, sideKey(world, ship), v, v.men);
+    return true;
+  }
+  const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p) : null;
+  const watch = splitMen(v.men, elder ? elder.shares : watchOf(v, p));
   let away = 0;
   const bribed = l.deeds?.bribedRoad;
   if (bribed !== undefined) {
@@ -199,6 +209,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     lostA: sent - landed,
     lostD: 0,
   };
+  if (elder) s.arms = elder.arms;
   l.assault = s;
   shout(world, v, s, p, vp);
   if (style) return fightRound(world, ship, { style }, p, vp);
@@ -296,13 +307,52 @@ export function holderOf(world: World, v: Village, attackerId: number): ShipStat
 }
 
 /** The command `villageWatch`: the guard of your village, while your boats lie there or the alarm is up and no fight has begun. */
-export function postWatch(world: World, ship: ShipState, villageId: number, watch: WatchKind, p: AssaultParams = ASSAULT): boolean {
-  const v = world.villages?.find((x) => x.id === villageId);
-  if (!v || ship.sunk || v.owner !== sideKey(world, ship) || !p.watches[watch]) return false;
-  const here = (world.landings ?? []).filter((l) => l.villageId === v.id);
-  if (here.length === 0 || here.some((l) => l.assault || l.storm)) return false;
-  v.watch = watch;
+export function postWatch(world: World, ship: ShipState, villageId: number, watch: WatchKind | 'auto', p: AssaultParams = ASSAULT): boolean {
+  const v = commanded(world, ship, villageId);
+  if (!v || (watch !== 'auto' && !p.watches[watch])) return false;
+  if (watch === 'auto') delete v.watch;
+  else v.watch = watch;
   return true;
+}
+
+/** VB-1f, the command `villageArms`: what the guard takes; the same rights as for the guard. */
+export function giveArms(world: World, ship: ShipState, villageId: number, arms: ArmsKind | 'auto'): boolean {
+  const v = commanded(world, ship, villageId);
+  if (!v) return false;
+  if (arms === 'auto') delete v.arms;
+  else v.arms = arms;
+  return true;
+}
+
+/** The village this captain may give orders to now. */
+function commanded(world: World, ship: ShipState, villageId: number): Village | undefined {
+  const v = world.villages?.find((x) => x.id === villageId);
+  if (!v || ship.sunk || v.owner !== sideKey(world, ship)) return undefined;
+  const here = (world.landings ?? []).filter((l) => l.villageId === v.id);
+  return here.length === 0 || here.some((l) => l.assault || l.storm) ? undefined : v;
+}
+
+/**
+ * VB-1f: the elder of a captain's village decides what the captain left to him (AUTO). He stands on the wall: often he sees which
+ * road most of them take and what they carry, and answers it; else he does as the village always does.
+ */
+export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'>, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT): { shares: number[]; arms: ArmsKind } {
+  const sees = roll() < p.elder.sees;
+  const total = Math.max(1, men.reduce((s, n) => s + n, 0));
+  const share = men.map((n) => n / total);
+  let shares = watchOf(v, p);
+  if (!v.watch && sees) {
+    const main = share.findIndex((x) => x >= p.elder.heavy);
+    shares = main === 0 ? p.watches.left : main === 1 ? p.watches.gate : main === 2 ? p.watches.right : share[1]! < 0.2 ? p.watches.sides : p.watches.even;
+  }
+  let arms: ArmsKind = v.arms ?? (total > v.men ? 'pikes' : 'muskets');
+  if (!v.arms && sees && means.some((m) => m === 'fire' || m === 'grenades')) arms = 'water';
+  return { shares, arms };
+}
+
+/** The ship that fights for this village now (not `except`), if there is one. */
+export function battleAt(world: World, villageId: number, except: number): number | undefined {
+  return world.landings?.find((o) => o.shipId !== except && o.villageId === villageId && (o.assault || o.storm))?.shipId;
 }
 
 /**
@@ -330,8 +380,9 @@ export function answerTerms(world: World, holder: ShipState, villageId: number, 
   return fightRound(world, attacker, { style: s.asked.style, citadel: 'terms', answer: accept }, p, vp);
 }
 
-/** One step: no answer in time means the storm. */
+/** One step: no answer in time means the storm. Who has to wait for another's battle keeps his time. */
 export function stepTerms(world: World): void {
+  for (const l of world.landings ?? []) if (!l.assault && !l.storm && isHuman(world, l.shipId) && battleAt(world, l.villageId, l.shipId) !== undefined) l.untilTick = Math.max(l.untilTick, world.tick + 30 * 20);
   for (const l of [...(world.landings ?? [])]) {
     const asked = l.assault?.asked;
     const v = asked && world.villages?.find((x) => x.id === l.villageId);

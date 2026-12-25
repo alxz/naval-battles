@@ -66,6 +66,14 @@ export function coverOf(kind: Assault['kind'], road: number, means: AssaultMeans
   return full;
 }
 
+/** VB-1f: pikes tell against a rush, muskets in a volley of their own. */
+export function armsFactor(arms: Assault['arms'], styleA: WaveStyle, styleD: WaveStyle, p: AssaultParams = ASSAULT): number {
+  return (arms === 'pikes' && styleA === 'rush') || (arms === 'muskets' && styleD === 'volley') ? p.armsBonus : 1;
+}
+
+/** VB-1f: water and earth put out fire pots and grenades: the group fights as with axes. */
+export const meansAgainst = (means: AssaultMeans, arms: Assault['arms']): AssaultMeans => (arms === 'water' && (means === 'fire' || means === 'grenades') ? 'axes' : means);
+
 export interface FightInput {
   a: number;
   d: number;
@@ -180,12 +188,12 @@ function citadel(s: Assault, set: AssaultSetting, orders: AssaultOrders, roll: (
     s.offered = true;
     if (orders.answer ?? roll() < kind.terms) return 'terms';
   }
-  const means = s.roads.map((r) => r.means);
+  const means = s.roads.map((r) => meansAgainst(r.means, s.arms));
   const open = means.includes('powder') || (kind.citadel === 'house' && means.includes('fire'));
   if (!means.includes('powder') && kind.citadel === 'house' && means.includes('fire')) s.fires++;
   const menA = s.square.a;
   const menD = s.square.d;
-  const lost = fight({ a: menA, d: menD, width: p.widthSquare, styleA: orders.style, styleD: s.nextD ?? 'hold', spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: set.worth * (open ? 1 : p.citadelBonus) }, roll, p);
+  const lost = fight({ a: menA, d: menD, width: p.widthSquare, styleA: orders.style, styleD: s.nextD ?? 'hold', spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: set.worth * armsFactor(s.arms, orders.style, s.nextD ?? 'hold', p) * (open ? 1 : p.citadelBonus) }, roll, p);
   const lostA = Math.round(lost.lostA);
   const lostD = Math.round(lost.lostD);
   s.square.a -= lostA;
@@ -209,13 +217,14 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
   const styleA = orders.style;
   const styleD = s.nextD ?? 'hold';
   const rushIntoPikes = kind.pikes && styleA === 'rush' ? 1 / p.pikesRushFactor : 1;
+  const armed = armsFactor(s.arms, styleA, styleD, p);
   const surprised = first && set.surprise ? p.surpriseFactor : 1;
   let lostA = 0;
   let lostD = 0;
   const menA = attackersAshore(s);
   const menD = defendersLeft(s);
   const clash = (a: number, d: number, width: number, defence: number): { a: number; d: number } => {
-    const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes }, roll, p);
+    const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes * armed }, roll, p);
     const la = Math.min(a, Math.round(lost.lostA));
     const ld = Math.min(d, Math.round(lost.lostD));
     lostA += la;
@@ -230,10 +239,11 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
         road.a -= grape;
         lostA += grape;
       }
-      let defence = coverOf(s.kind, i, road.means, s.round, set.gateOpen, p);
+      const means = meansAgainst(road.means, s.arms);
+      let defence = coverOf(s.kind, i, means, s.round, set.gateOpen, p);
       if (first && i !== CENTRE) defence *= p.forestFactor;
       if (first && road.means === 'smoke') defence *= p.smokeFactor;
-      if (first && road.means === 'fire') s.fires++;
+      if (first && means === 'fire') s.fires++;
       const left = clash(road.a, road.d, roadWidth(i, p), defence);
       road.a = left.a;
       road.d = left.d;

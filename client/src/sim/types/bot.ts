@@ -4,12 +4,27 @@ import type { Side } from './guns';
 /** What a bot is doing now (plan 4.9: a state machine). */
 export type BotMode = 'chase' | 'engage' | 'breakOff' | 'flee' | 'repair' | 'port' | 'outlaw' | 'idle' | 'finish' | 'ram' | 'trade' | 'board';
 
+/** ST-1: how a bot captain likes to fight: with guns from afar, close and over the rail, or without risk. */
+export type CaptainCharacter = 'gunner' | 'boarder' | 'careful';
+
+/** ST-1: how a character differs from the usual bot (data/bots.json `characters`); what is absent is as usual. */
+export interface CharacterParams extends Partial<Pick<BotParams, 'grapeRangeM' | 'grapeLeaveM' | 'ramChance' | 'leaveOdds' | 'leaveChance' | 'fleeHullShare'>> {
+  share: number; // of the warship captains
+  rangeShiftM: number; // metres added to the distance the bot likes
+  aimErrorFactor?: number; // its error of the range x this
+  seeksStern?: boolean; // of two loaded sides it takes the one whose course leads past the stern of the enemy
+  chainFirst?: boolean; // chain shot into the sails first, while they still draw
+  chainRangeM?: number; // ... from this close (chain flies about 140 m); with her sails torn it goes back to its own distance
+  boardRatioFactor?: number; // the crew advantage it asks for before boarding x this
+}
+
 /** What makes one bot different from another, drawn once when it is created (seeded random). */
 export interface BotPersonality {
   preferredRange: number; // metres it likes for a broadside fight
   patienceSeconds: number; // how long it chases without gaining before it gives up
   aimErrorSigmaDeg: number; // how well it judges the elevation (smaller = better gunner)
   courage?: number; // M3 step 7b: 0..1; it leaves a fight when its fear grows above this (absent = 0.7)
+  character?: CaptainCharacter; // ST-1: warships only (absent = the usual bot)
   loner?: boolean; // M3 step 7c: true = avoids enemies others hunt, false = joins them (a pack bot), absent = neither
 }
 
@@ -88,6 +103,7 @@ export interface BotState {
 
 /** Bot behaviour numbers (data/bots.json). */
 export interface BotParams {
+  characters: Record<CaptainCharacter, CharacterParams>; // ST-1
   grapeRangeM: number; // closer than this the bot loads grape shot (if it has any)
   grapeLeaveM: number; // ... and goes back to round shot beyond this (a gap: no flip-flop)
   chainSpeedGap: number; // m/s: an enemy this much faster than the bot gets chain shot (stop the runner)

@@ -31,6 +31,11 @@ export class VillageScreen {
     return this.assault.isOpen() || this.home.isOpen();
   }
 
+  /** The sea must run although a window is open (Solo). */
+  waits(): boolean {
+    return this.assault.waits();
+  }
+
   layout(width: number, height: number): void {
     this.assault.layout(width, height);
     this.home.layout(width, height);

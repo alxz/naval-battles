@@ -106,6 +106,7 @@ export interface Village {
   gunDownUntil?: number[]; // VIL-7: the tick each wrecked gun is back (0 = working)
   held?: boolean; // VIL-8: taken in a storm: its garrison grows, a bot's too
   look?: AssaultKind; // VB-1e: how it looked when it was taken (for the picture only)
+  arms?: ArmsKind; // VB-1f: what its holder gave the guard (none: the elder decides)
   watch?: WatchKind; // VB-1d: how its holder posted the guard (none: the village's own habit)
 }
 
@@ -152,6 +153,9 @@ export interface VillageIntel {
 /** VB-1d: how a guard is posted on the three roads (shares in data/assault.json `watches`). */
 export type WatchKind = 'even' | 'gate' | 'sides' | 'left' | 'right';
 
+/** VB-1f: what the guard takes: pikes against a rush, muskets for a volley, water and earth against fire and grenades. */
+export type ArmsKind = 'pikes' | 'muskets' | 'water';
+
 export type AssaultKind = 'hamlet' | 'stockade' | 'garrison';
 export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder';
 export type VillageDeed = 'spy' | 'bribe' | 'gate' | 'buy';
@@ -194,6 +198,7 @@ export interface Assault {
   inBoats: number; // attackers who went back to the boats
   fires: number; // houses set alight: each takes a share of the loot
   offered: boolean; // terms were offered once
+  arms?: ArmsKind; // VB-1f: a living captain's village only
   asked?: { untilTick: number; style: WaveStyle }; // VB-1d: a living holder thinks about the terms; no answer = the storm, in this style
   lostA: number;
   lostD: number;
@@ -226,6 +231,8 @@ export interface AssaultParams {
   maxDeeds: number;
   splits: number[][];
   watches: Record<WatchKind, number[]>;
+  armsBonus: number; // the right arms at the right moment
+  elder: { sees: number; heavy: number }; // VB-1f: the chance that he sees where they go; the share of men that makes a road the main one
   termsSeconds: number; // a living holder answers the terms within this time
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;

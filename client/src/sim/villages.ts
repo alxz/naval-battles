@@ -202,6 +202,7 @@ export function landProblem(world: World, ship: ShipState, v: Village | undefine
   if (landingOf(world, ship.id)) return 'the boats are already ashore';
   if (Math.hypot(v.pierX - ship.x, v.pierY - ship.y) > p.landRadiusM) return 'too far from the pier';
   if (Math.abs(ship.speed) > p.maxLandSpeedMps) return 'too fast: slow down';
+  if (world.landings?.some((l) => l.villageId === v.id && l.assault)) return 'a battle is on there: wait'; // VB-1f: one battle at a time
   // Your own village: you come for the treasury, the ammunition and your men, so no landing party is needed (11 Dec, your test).
   if (v.owner !== sideKey(world, ship) && menToLand(ship, p) <= 0) return `too few men to storm: ${minAboard(ship, p) + 1} needed`;
   return null;

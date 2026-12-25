@@ -77,6 +77,7 @@ export class AssaultScreen {
   private terms = false;
   private asked = false; // terms were offered with this round
   private round = 0;
+  private tried = 0; // seconds since an order that nothing has answered yet: then the screen says so
   private held: { b: Button; wait: number } | null = null;
   private readonly host: AssaultScreenHost;
 
@@ -92,6 +93,11 @@ export class AssaultScreen {
 
   isOpen(): boolean {
     return this.shown;
+  }
+
+  /** VB-1f: another ship fights for this village: the sea must go on, or that battle never ends. */
+  waits(): boolean {
+    return this.shown && !this.result && (this.view?.blockedBy ?? '') !== '';
   }
 
   layout(width: number, height: number): void {
@@ -129,6 +135,7 @@ export class AssaultScreen {
     this.ending = null;
     this.terms = false;
     this.round = view.round;
+    this.tried = 0;
     this.held = null;
   }
 
@@ -155,6 +162,7 @@ export class AssaultScreen {
       this.showEnd();
     } else if (e.type === 'villageDeed') {
       this.waiting = 0;
+      this.tried = 0;
       this.bribing = false;
       const words: Record<VillageDeed, string> = { spy: 'THE SPY IS BACK: YOU SEE THEIR WATCH', bribe: 'HALF THAT WATCH SLIPS AWAY', gate: 'THE GATE WILL STAND OPEN', buy: 'THEY TAKE YOUR GOLD AND LEAVE' };
       this.note = { text: e.ok ? words[e.deed] : 'CAUGHT! THE VILLAGE IS UP', colour: e.ok ? '#9be89a' : '#ff8a7a', left: NOTE_SECONDS };
@@ -188,6 +196,7 @@ export class AssaultScreen {
       if (view.round !== this.round || view.stage !== this.view?.stage) {
         this.round = view.round;
         this.waiting = 0;
+        this.tried = 0;
       }
       this.view = view;
       this.fitPlan(view);
@@ -196,6 +205,7 @@ export class AssaultScreen {
     }
     if (!this.shown || !this.view) return;
     this.waiting = Math.max(0, this.waiting - seconds);
+    if (this.tried > 0 && (this.tried -= seconds) <= 0) this.note = { text: 'NOT POSSIBLE NOW: TRY AGAIN OR LEAVE', colour: '#ffe066', left: NOTE_SECONDS };
     if (this.note && (this.note.left -= seconds) <= 0) this.note = null;
     if (this.held && (this.held.wait -= seconds) <= 0) {
       this.held.wait = HOLD_EVERY;
@@ -282,6 +292,7 @@ export class AssaultScreen {
       return;
     }
     if (k === 'rush' || k === 'volley' || k === 'hold') this.style = k;
+    else if (k === 'enter' && v.blockedBy !== '') return;
     else if (k === 'enter') {
       if (v.stage === 'fight') this.go(v.phase === 'citadel' ? 'storm' : undefined);
       else if (this.tab === 'deeds') this.tab = 'plan';
@@ -296,6 +307,7 @@ export class AssaultScreen {
   private attack(): void {
     if (this.waiting > 0 || this.split.every((n) => n <= 0)) return;
     this.waiting = 1;
+    this.tried = 1.5;
     this.count = READY_SECONDS;
     this.host.onAttack([...this.split], [...this.means]);
   }
@@ -405,7 +417,8 @@ export class AssaultScreen {
     }
     if (v.stage === 'landed') {
       this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
-      if (this.tab === 'deeds') this.drawDeeds(v);
+      if (v.blockedBy !== '') this.drawWait(v);
+      else if (this.tab === 'deeds') this.drawDeeds(v);
       else this.drawPlan(v);
     } else this.drawRound(v);
     u.end();
@@ -494,6 +507,14 @@ export class AssaultScreen {
     if (act) this.buttons.push({ r, act });
   }
 
+  /** VB-1f: somebody else storms this village: his battle first. */
+  private drawWait(v: AssaultView): void {
+    const l = this.lay;
+    const u = this.ui;
+    u.text('big', [`${v.blockedBy} STORMS THIS VILLAGE`, `${v.blockedBy} STORMS IT`], l.panel.w / 2, l.panel.y + l.panel.h / 2 - 18, '#ffe066', 0.5, l.panel.w - 16);
+    u.text('main', ['YOUR BOATS WAIT. YOUR TURN COMES WHEN HIS BATTLE ENDS', 'YOUR TURN COMES WHEN HIS BATTLE ENDS'], l.panel.w / 2, l.panel.y + l.panel.h / 2 + 6, '#ffffff', 0.5, l.panel.w - 16);
+  }
+
   private drawDeeds(v: AssaultView): void {
     const l = this.lay;
     if (this.bribing) {
@@ -510,6 +531,7 @@ export class AssaultScreen {
   private send(deed: VillageDeed, road?: number): void {
     if (this.waiting > 0) return;
     this.waiting = 0.5;
+    this.tried = 1.5;
     this.host.onDeed(deed, road);
   }
 

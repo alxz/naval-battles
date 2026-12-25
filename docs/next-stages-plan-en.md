@@ -1,6 +1,6 @@
-# What comes next: sea fights, career, village strategy (proposal, 24 Dec 2026)
+# What comes next: sea fights, career, village strategy (approved 24 Dec 2026)
 
-Status: **proposal, waits for decisions**; no code. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
+Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), next ST-2. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
 
 | No | Step | What the player gets |
 |---|---|---|
@@ -11,7 +11,8 @@ Status: **proposal, waits for decisions**; no code. Russian original: `next-stag
 | 5 | SH-1 Shipyard | hull, guns, sails: two levels each, every one with a drawback |
 | 6 | CR-2 Experience | skills |
 | 7 | VB-2 Village strategy | a quick storm for the impatient, a deep plan for the rest |
-| 8 | ST-3, CR-3, CR-4 | manoeuvre orders, governor, squadron |
+| 8 | MIS-1 More kinds of missions (new, place proposed) | Solo and Career: not only "go there" and "catch her" |
+| 9 | ST-3, CR-3, CR-4 | manoeuvre orders, governor, squadron |
 
 Why: career stands on the sea fight; upgrades matter once a ship is saved between sessions; the village is playable already.
 
@@ -19,4 +20,24 @@ Why: career stands on the sea fight; upgrades matter once a ship is saved betwee
 
 **New ideas for the career (not planned until chosen):** a rival captain who remembers you; officers with names; a home harbour; a ship journal that writes itself; retirement with a score.
 
-**Questions:** the order; the five career proposals (own mode; witnesses; a new ship clears you when nobody saw; keep the Combat skill; no wages at first); whether the player picks the order of repairs.
+## MIS-1: more kinds of missions (wish of 24 Dec)
+There are: valuables, spy, VIP, agent, scout, hunt and two epics (the pirates' map, the kraken's beak). At heart all are "go there" or "catch her". Ideas where something else counts:
+
+| Mission | What you do | What is different |
+|---|---|---|
+| **Run the blockade** | enter a port watched by two foreign ships | night, fog and wind decide |
+| **Cover the retreat** | hold out N minutes while merchants get away | a win without sinking |
+| **Take him alive** | capture a captain, not sink him | chain, grape, boarding |
+| **Relief of a village** | reach a village under siege in time | sea and village fight together |
+| **False flag** | come up to the target under another flag | cunning and the risk of being found out |
+| **A quarrel of captains** | a duel before witnesses, equal ships | pure skill; fits reputation |
+| **Castaways** | find the boats after a storm before the sharks and the enemy | a search against time |
+| **A letter in two halves** | the other half is with another captain: buy, steal or take it | a choice of ways |
+
+Solo: one evening each. Career: the same missions, but the nations remember the choice (CR-1). Advice: first three: blockade, alive, relief; after CR-1.
+
+## Decisions (24 Dec)
+1. The order: yes.
+2. Career, five proposals: yes (own mode; a nation learns only from witnesses; a new ship clears the name if nobody saw; the Combat skill stays; no wages for now).
+3. Wounds: the crew repairs by itself, the player picks what first.
+4. LAN: every new step of a fight works and is checked over the network (the side RIVALS, LAN-2). Career stays Solo only.

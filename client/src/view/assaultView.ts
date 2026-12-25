@@ -7,7 +7,7 @@ import { boardStock, goldOf } from '../sim/boarding';
 import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
 import type { AssaultKind, AssaultMeans, VillageDeed, WaveStyle, World } from '../sim/types';
-import { isNight, kindOf, watchOf } from '../sim/villageAssault';
+import { battleAt, isNight, kindOf, watchOf } from '../sim/villageAssault';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
@@ -55,6 +55,7 @@ export interface AssaultView {
   cryStyle: WaveStyle | null; // the style they shout (it may be a lie)
   offered: boolean;
   asked: number; // VB-1d: seconds left for a living holder to answer your terms (0: nobody is thinking)
+  blockedBy: string; // VB-1f: another ship fights for this village now: wait ('' = nobody)
   alarmed: boolean;
   deeds: DeedCard[];
   gateOpen: boolean;
@@ -141,6 +142,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   if (!me || !l || !v) return null;
   const key = sideKey(world, me);
   if (v.owner === key) return null;
+  const fighter = battleAt(world, l.villageId, myId);
   const s = l.assault;
   const kind = s?.kind ?? kindOf(v, new Set([key]));
   const shown = l.shown;
@@ -188,6 +190,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     cryStyle: s ? s.cry : null,
     offered: !!s?.offered,
     asked: s?.asked ? Math.max(1, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
+    blockedBy: s || fighter === undefined ? '' : `${(world.ships.find((x) => x.id === fighter)?.shipClass ?? 'ship').toUpperCase()} ${fighter}`,
     alarmed: !!l.deeds?.alarmed,
     deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand),
     gateOpen: !!l.deeds?.gateOpen,

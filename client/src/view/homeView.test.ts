@@ -5,7 +5,7 @@ import type { World } from '../sim/types';
 import { sideKey } from '../sim/villages';
 import { createWorld } from '../sim/world';
 import { AssaultFight } from './assaultFight';
-import { heldStep, homeFacts, homeLayout, homeView, posted, watchBars, watchLike, watchOfRoad } from './homeView';
+import { heldStep, homeFacts, homeLayout, homeView, posted, watchBars, watchOfRoad } from './homeView';
 
 function home(): World {
   const w = createWorld(11, 0);
@@ -28,7 +28,7 @@ describe('VB-1e: your own village', () => {
     expect(v.least).toBe(Math.max(0, 20 - v.takeRoom));
     expect(v.most).toBeGreaterThan(20);
     expect(v.most).toBeLessThanOrEqual(v.room);
-    expect(v.watch).toBeNull();
+    expect(v.watch).toBe('auto');
     w.villages![0]!.look = 'garrison';
     applyCommand(w, { type: 'villageWatch', shipId: 1, villageId: v.villageId, watch: 'right' });
     expect(homeView(w, 1)).toMatchObject({ kind: 'garrison', watch: 'right', shares: [20, 20, 60] });
@@ -37,7 +37,6 @@ describe('VB-1e: your own village', () => {
   it('the guard: the posts, the bars of a button, the nearest kind, a tap on a road', () => {
     expect(posted(20, [60, 20, 20])).toEqual([12, 4, 4]);
     expect(watchBars('gate')).toEqual([1 / 3, 1, 1 / 3]);
-    expect(watchLike([20, 60, 20])).toBe('gate');
     expect([0, 1, 2].map(watchOfRoad)).toEqual(['left', 'gate', 'right']);
     expect([heldStep(0.5), heldStep(2)]).toEqual([1, 3]);
     expect(homeFacts({ chest: 5 }, 90)[0]).toBe('+90 GOLD CAME ABOARD');
@@ -47,6 +46,7 @@ describe('VB-1e: your own village', () => {
     for (const [w, h] of [[640, 360], [563, 260], [466, 215]] as const) {
       const l = homeLayout(w, h);
       const row = [l.minus, l.slide, l.plus, ...l.guards, l.done];
+      for (const r of [l.armsPlate, ...l.arms]) expect(r.x >= 0 && r.x + r.w <= w && r.y + r.h <= l.panel.y).toBe(true);
       row.forEach((r, i) => {
         expect(r.x >= 0 && r.x + r.w <= w && r.y + r.h <= h && r.w >= 28).toBe(true);
         if (i > 0) expect(r.x).toBeGreaterThanOrEqual(row[i - 1]!.x + row[i - 1]!.w);

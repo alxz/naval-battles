@@ -36,4 +36,19 @@ describe('side choice (MP-6)', () => {
       expect(me.team).toBe(0);
     }
   });
+
+  it('LAN-2: each for himself: every captain has a team of his own; in a navy all share one', () => {
+    expect(isSideChoice('renegade')).toBe(true);
+    expect(choiceLabel('renegade')).toBe('RIVALS');
+    const teams = (choice: 'renegade' | 'spain'): number[] => {
+      const { side, nation } = sideOfChoice(choice);
+      const core = new HostCore({ seed: 5150, side, bots: 6, nation });
+      const ids = [1, 2, 3].map((n) => core.join(n, `C${n}`)).map((r) => (r.ok ? r.shipId : -1));
+      const own = ids.map((id) => core.world.ships.find((x) => x.id === id)!.team);
+      if (choice === 'renegade') for (const bot of core.world.ships.filter((x) => !ids.includes(x.id))) expect(own).not.toContain(bot.team);
+      return own;
+    };
+    expect(new Set(teams('renegade')).size).toBe(3);
+    expect(teams('spain')).toEqual([0, 0, 0]);
+  });
 });

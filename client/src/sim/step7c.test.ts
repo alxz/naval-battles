@@ -174,7 +174,7 @@ describe('bot skills (M3 step 7c)', () => {
     const w = createArenaWorld(123);
     for (const s of w.ships) expect(s.seamanship).toBeDefined();
     const text = skillsText(w.ships[0], w.bots[0]);
-    expect(text).toMatch(/^sea \d\.\d\d gun \d heart \d\.\d\d (loner|pack)( vet \d\.\d\d)?$/);
+    expect(text).toMatch(/^sea \d\.\d\d gun \d heart \d\.\d\d (loner|pack)( gunner| boarder| careful)?( vet \d\.\d\d)?$/);
   });
 
   it('a battle bot gets skills only when asked (setBot skilled), with a skills event', () => {

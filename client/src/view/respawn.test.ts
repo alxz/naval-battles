@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { friendlyPort, respawnSpot, seaHeading, RENEGADE_CLEAR_M } from './respawn';
+import { friendlyPort, respawnSpot, seaHeading, RENEGADE_CLEAR_M, rivalSpot, RIVALS_APART_M } from './respawn';
 
 const ports = [
   { name: 'Haven', owner: 'pirates', haven: true, x: 0, y: 0 },
@@ -30,5 +30,15 @@ describe('where a new ship appears (M4c-8)', () => {
     const wallEast = (x: number): boolean => x > 100; // land to the east
     const h = seaHeading(0, 0, (x, y) => wallEast(x) || Math.abs(y) > 3000);
     expect(Math.cos(h)).toBeLessThanOrEqual(0.0001);
+  });
+
+  it('LAN-2: four rivals on the real map: all far apart, off a port', () => {
+    const ports = [{ x: -9000, y: -2000 }, { x: -6000, y: 1500 }, { x: -1000, y: -500 }, { x: 3000, y: 1400 }, { x: 7000, y: 1900 }].map((p, i) => ({ ...p, name: `P${i}`, owner: 'spain' }));
+    const at: { x: number; y: number }[] = [];
+    for (let i = 0; i < 4; i++) at.push(rivalSpot({ x: 0, y: 0 }, at, ports));
+    for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i]!.x - at[j]!.x, at[i]!.y - at[j]!.y)).toBeGreaterThanOrEqual(RIVALS_APART_M);
+    // nowhere is far enough: the farthest place there is
+    const crowd = rivalSpot({ x: 0, y: 0 }, [{ x: 0, y: 0 }], [{ x: 0, y: 0, name: 'A', owner: 'spain' }]);
+    expect(Math.hypot(crowd.x, crowd.y)).toBeCloseTo(700);
   });
 });

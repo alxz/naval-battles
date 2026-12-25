@@ -52,6 +52,26 @@ export function respawnSpot(side: PlayerSide, navyNation: string, from: { x: num
   return { x: near.x + Math.cos(a) * RENEGADE_CLEAR_M, y: near.y + Math.sin(a) * RENEGADE_CLEAR_M, port: null };
 }
 
+/** LAN-2: rivals start and come back at least this far from each other. */
+export const RIVALS_APART_M = 2500;
+
+/**
+ * LAN-2: every captain for himself: the open sea off a port, never beside a rival (the plain rule would put a new sloop where the old one
+ * went down, under the guns of the winner). The port nearest to `from` that is far enough from all `rivals`; if there is none, the port
+ * farthest from the nearest rival. Four points are tried
+ * round every port, the one towards the middle of the map first; the host moves the ship to open water near it.
+ */
+export function rivalSpot(from: { x: number; y: number }, rivals: readonly { x: number; y: number }[], ports: readonly RespawnPort[]): Respawn {
+  const spots = ports.flatMap((p) => [0, 1, 2, 3].map((k) => {
+    const a = Math.atan2(-p.y, -p.x) + (k * Math.PI) / 2;
+    return { x: p.x + Math.cos(a) * RENEGADE_CLEAR_M, y: p.y + Math.sin(a) * RENEGADE_CLEAR_M, port: null };
+  }));
+  if (spots.length === 0) return { x: from.x, y: from.y, port: null };
+  const gap = (s: { x: number; y: number }): number => rivals.reduce((d, r) => Math.min(d, Math.hypot(r.x - s.x, r.y - s.y)), Infinity);
+  const free = spots.filter((s) => gap(s) >= RIVALS_APART_M);
+  return nearest(free, from) ?? spots.reduce((a, b) => (gap(b) > gap(a) ? b : a));
+}
+
 /** The heading with the longest free water ahead (16 directions, steps of 25 m up to 800 m); `blocked` tells land or the edge. */
 export function seaHeading(x: number, y: number, blocked: (x: number, y: number) => boolean): number {
   let best = 0;

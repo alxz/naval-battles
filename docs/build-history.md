@@ -6,6 +6,8 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- LAN-2: LAN: a new side RIVALS in the lobby, each captain for himself: people can fight each other at sea, board each other and storm or defend villages; rivals start far apart, a beaten captain always gets a new sloop
+- ST-1: a shot into the bow or the stern (raking fire) hurts more, with a sign when you can do it; bot captains are gunners, boarders or careful men, seen in the spyglass; a village storm no longer gets stuck, a battle can be continued after the browser was closed, the village elder arranges the defence (AUTO)
 - VB-1e: your own village has a new window on the same field as the battle: the men stand on their posts, a slider with - and + for the garrison, five guard buttons, and a card with buttons when your village is attacked
 - VB-1d: a captain defends his village: he posts the guard on the three roads, a card over the sea tells of an attack, and he answers the terms himself in 20 seconds
 - VB-1c: the village battle looks as in the accepted sketch (houses, church, palisade, gate, carts, mill, woods) and is acted out: men run up, fire, throw grenades, smoke and fire pots, fall, break through to the square; styles have signs and big letters

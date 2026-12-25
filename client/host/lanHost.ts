@@ -63,7 +63,7 @@ const settings: HostSettings = {
   mode: saved.mode ?? 'battle',
   rate: saved.rate ?? 1,
   finance: saved.finance ?? false,
-  choice: opt.nation ?? (opt.side !== null ? (opt.side === 'pirate' ? 'pirate' : 'spain') : (saved.choice ?? 'spain')),
+  choice: opt.nation ?? (opt.side !== null ? (opt.side === 'navy' ? 'spain' : opt.side) : (saved.choice ?? 'spain')),
 };
 // The token of the admin page: typed, or the one in the file (made at the first start), so a bookmark keeps working.
 const tokenFile = join(opt.dir, 'admin-token.txt');

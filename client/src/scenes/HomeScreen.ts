@@ -1,20 +1,22 @@
 // VB-1e: your own village, on the same field as the battle for it: your men stand on their posts and run when you post the guard
 // anew. The garrison: - and + (hold: faster; right button: 10 men), or the slider. What you set is done at once.
-// Keys: left / right = a man (Shift: 10), 1-5 = the guard, Enter or Esc = sail on. A tap on a post gathers the guard there.
+// Keys: left / right = a man (Shift: 10), 0 = the elder decides, 1-5 = the guard, Enter or Esc = sail on. A tap on a post gathers the guard there.
 import Phaser from 'phaser';
-import type { SimEvent, WatchKind } from '../sim/types';
+import type { SimEvent } from '../sim/types';
 import { tagPlaces } from '../view/assaultView';
 import { inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
-import { WATCH_ORDER, WATCH_WORDS } from '../view/defenceView';
-import { heldStep, homeFacts, homeLayout, posted, watchBars, watchLike, watchOfRoad } from '../view/homeView';
+import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS, WATCH_ORDER, WATCH_WORDS } from '../view/defenceView';
+import type { ArmsChoice, WatchChoice } from '../view/defenceView';
+import { heldStep, homeFacts, homeLayout, posted, watchBars, watchOfRoad } from '../view/homeView';
 import type { HomeLayout, HomeView } from '../view/homeView';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
 
 export interface HomeScreenHost {
   onCrew(ashore: number): void; // + men ashore, - men aboard
-  onWatch(villageId: number, watch: WatchKind): void;
+  onWatch(villageId: number, watch: WatchChoice): void;
+  onArms(villageId: number, arms: ArmsChoice): void;
   onDone(): void;
 }
 
@@ -54,7 +56,7 @@ export class HomeScreen {
       this.held = null;
     });
     scene.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      const watch = WATCH_ORDER[Number(e.key) - 1];
+      const watch = /^[0-5]$/.test(e.key) ? WATCH_ORDER[Number(e.key)] : undefined;
       if (this.view && watch) this.host.onWatch(this.view.villageId, watch);
     });
   }
@@ -174,7 +176,9 @@ export class HomeScreen {
     }
     const guard = l.guards.findIndex((r) => inside(r, x, y));
     if (guard >= 0) return this.host.onWatch(v.villageId, WATCH_ORDER[guard]!);
-    if (!inside(l.field, x, y)) return;
+    const arms = l.arms.findIndex((r) => inside(r, x, y));
+    if (arms >= 0) return this.host.onArms(v.villageId, ARMS_ORDER[arms]!);
+    if (!inside(l.field, x, y) || inside(l.armsPlate, x, y)) return;
     // A tap on a post: the guard gathers there.
     [121, 320, 517].forEach((px, road) => {
       const c = this.field.toScreen({ x: px, y: 155 });
@@ -210,13 +214,21 @@ export class HomeScreen {
       u.text('main', String(n), c.x, c.y + 3, '#ffffff');
     });
     if (!this.touch && l.big) {
-      const hint = 'LEFT / RIGHT: MEN   1-5: GUARD   ENTER: SAIL ON';
+      const hint = 'LEFT / RIGHT: MEN   0-5: GUARD   ENTER: SAIL ON';
       u.plate({ x: Math.round(l.field.w / 2) - 150, y: l.panel.y - 16, w: 300, h: 13 }, INK.panel, INK.edge, 0.8);
       u.text('small', hint, l.field.w / 2, l.panel.y - 13, '#c5d2de', 0.5, 292);
     }
     this.drawGarrison(v);
-    const now = v.watch ?? watchLike(v.shares);
-    WATCH_ORDER.forEach((w, i) => this.drawGuard(l.guards[i]!, w, w === now));
+    WATCH_ORDER.forEach((w, i) => this.drawGuard(l.guards[i]!, w, w === v.watch));
+    // What the guard takes.
+    u.plate(l.armsPlate, INK.panel, INK.edge, 0.86);
+    u.text('small', `ARMS: ${ARMS_HELP[v.arms]}`, l.armsPlate.x + l.armsPlate.w / 2, l.armsPlate.y + 4, '#ffffff', 0.5, l.armsPlate.w - 8);
+    ARMS_ORDER.forEach((a, i) => {
+      const r = l.arms[i]!;
+      const on = v.arms === a;
+      u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
+      u.text('main', ARMS_WORDS[a], r.x + r.w / 2, r.y + r.h / 2 - 4, INK.dark, 0.5, r.w - 4);
+    });
     u.plate(l.done, INK.green, INK.light);
     u.text('big', ['SAIL ON', 'SAIL'], l.done.x + l.done.w / 2, l.done.y + l.done.h / 2 - 8, '#ffffff', 0.5, l.done.w - 6);
     u.end();
@@ -251,11 +263,12 @@ export class HomeScreen {
   }
 
   /** A guard: three bars (left, gate, right) and its word. */
-  private drawGuard(r: Rect, w: WatchKind, on: boolean): void {
+  private drawGuard(r: Rect, w: WatchChoice, on: boolean): void {
     const u = this.ui;
     u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
     const high = r.h - 24;
-    watchBars(w).forEach((k, i) => {
+    if (w === 'auto') u.icon('man', r.x + r.w / 2, r.y + 6 + high / 2, 2);
+    else watchBars(w).forEach((k, i) => {
       const h = Math.max(3, Math.round(high * k));
       u.g.fillStyle(k === 1 ? 0xb8281f : 0x5b6a7a, 1).fillRect(Math.round(r.x + r.w / 2) - 12 + i * 9, r.y + 6 + high - h, 6, h);
     });

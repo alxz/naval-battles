@@ -154,5 +154,10 @@
   "traderIslandOffsetM": 250,
   "fearNearMissWarship": 0.004,
   "traderSafeM": 900,
-  "traderMouthOffM": 200
+  "traderMouthOffM": 200,
+  "characters": {
+    "gunner": { "share": 0.35, "rangeShiftM": 25, "aimErrorFactor": 0.8, "seeksStern": true, "chainFirst": true, "chainRangeM": 125 },
+    "boarder": { "share": 0.3, "rangeShiftM": -55, "grapeRangeM": 95, "grapeLeaveM": 115, "ramChance": 0.3, "leaveOdds": 0.35, "boardRatioFactor": 0.85 },
+    "careful": { "share": 0.35, "rangeShiftM": 15, "fleeHullShare": 0.42, "leaveOdds": 0.6, "leaveChance": 0.5, "ramChance": 0.05 }
+  }
 }

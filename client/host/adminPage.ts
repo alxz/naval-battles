@@ -28,7 +28,7 @@ table{border-collapse:collapse} td{padding:2px 14px 2px 0}
 <div><label for="speed">Ship speed x</label><input id="speed" placeholder="default"> <span class="note">0.5 - 4, empty = default</span></div>
 <div><label for="snap">Snapshot every</label><input id="snap" placeholder="default"> <span class="note">steps, 1 - 6 (1 = 30 a second)</span></div>
 <div><label for="seed">Seed</label><input id="seed" placeholder="random"> <span class="note">empty = a random seed at every new sea</span></div>
-<div><label for="choice">Start side</label><select id="choice"><option value="spain">Spanish navy</option><option value="france">French navy</option><option value="england">English navy</option><option value="pirate">Pirates</option></select></div>
+<div><label for="choice">Start side</label><select id="choice"><option value="spain">Spanish navy</option><option value="france">French navy</option><option value="england">English navy</option><option value="pirate">Pirates</option><option value="renegade">Each for himself</option></select></div>
 <button id="save">SAVE</button><button id="new" class="warn">SAVE + NEW SEA</button>
 <div class="note">NEW SEA sends everybody back to the lobby. The settings are kept in host-settings.json: the next start needs no options.</div>
 </fieldset>

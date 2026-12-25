@@ -4,7 +4,7 @@ import { checkSurrender } from './surrender';
 import { reloadWeatherFactor } from './weather';
 import { crewExposure, crewOf, damageSails, gunsManned, killCrew, reloadFactor } from './condition';
 import { degToRad } from './angles';
-import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
+import { DAMAGE, GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { ballBlocked, terrainFor } from './terrain';
 import { frighten, hitFear, nearMiss } from './morale';
 import { damageHull } from './damage';
@@ -13,6 +13,7 @@ import { ballHitsGun, strikeGun, villageHostile, villageOfOwner } from './villag
 import { ballDamage, isOffenderOf, onBallDown, onGunFired } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
+import { rakeEnd, upsetGun } from './rake';
 import { gunneryReload } from './skills';
 import { inTruce } from './truce';
 import type { HitZone } from './hits';
@@ -305,6 +306,7 @@ function firstHit(world: World, ball: Ball, from: { x: number; y: number; z: num
 /**
  * What a ball does (plan 4.4 and 4.5, M3 step 4), by the zone it hit and its kind:
  *   hull zone:    hull points (guns.damage x hull share) and sailors (guns.crewKill x crew share)
+ *   (ST-1: a ball along the deck, from the bow or the stern, does more: sim/rake.ts)
  *   rigging zone: sail points (guns.sailDamage x sails share)
  * At 0 hull the ship sinks. The port law may halve all of it and mark the shooter (sim/law.ts).
  */
@@ -316,19 +318,23 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
   let hullLost = 0;
   let sailsLost = 0;
   let crewLost = 0;
+  const rake = zone === 'hull' ? rakeEnd(ship.headingRad, Math.atan2(ball.vy, ball.vx)) : null;
+  const more = rake ? DAMAGE.rake[rake] : null;
+  let gunLost = false;
   if (zone === 'hull') {
-    const amount = (ball.damage ?? g.damage) * kind.hull * factor;
+    const amount = (ball.damage ?? g.damage) * kind.hull * factor * (more?.hull ?? 1);
     hullLost = Math.min(ship.hull, amount);
     // M3 step 7a: fewer men fall on an emptier deck and behind high sides (grape). A share of a man
     // is a chance: 0.3 of a man kills one in three hits (seeded, like every random thing in the world).
     const params = SHIP_CLASSES[ship.shipClass];
-    const men = g.crewKill * kind.crew * factor * (ball.crewFactor ?? 1) * (params ? crewExposure(ship, params, ammo) : 1);
+    const men = g.crewKill * kind.crew * factor * (more?.crew ?? 1) * (ball.crewFactor ?? 1) * (params ? crewExposure(ship, params, ammo) : 1);
     const whole = Math.floor(men);
     crewLost = killCrew(ship, whole + (nextRandom(world) < men - whole ? 1 : 0));
+    if (rake && ammo === 'round') gunLost = upsetGun(world, ship, rake);
   } else {
     sailsLost = damageSails(ship, g.sailDamage * kind.sails * factor);
   }
-  world.events.push({ type: 'hit', shipId: ship.id, byShipId: ball.shipId, zone, ...point, ammo, hullLost, sailsLost, crewLost });
+  world.events.push({ type: 'hit', shipId: ship.id, byShipId: ball.shipId, zone, ...point, ammo, hullLost, sailsLost, crewLost, ...(rake ? { rake } : {}), ...(gunLost ? { gunLost: true as const } : {}) });
   // M3 step 7b: every hit frightens the crew a little (the share of hull and men it cost).
   const hitParams = SHIP_CLASSES[ship.shipClass];
   if (hitParams) frighten(world, ship.id, hitFear(hitParams, hullLost, crewLost), ball.shipId);

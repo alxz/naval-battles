@@ -5,7 +5,8 @@ import { GUNS } from '../sim/data';
 import { gunsOn, landingSpread, predictLanding, reloadLeft, sideAngleRad } from '../sim/guns';
 import { turnAbout } from '../view/chaserAim';
 import { STEP_SECONDS } from '../sim/step';
-import type { ShipParams, ShipState, Side } from '../sim/types';
+import type { RakeEnd, ShipParams, ShipState, Side } from '../sim/types';
+import { rakeCones } from '../view/rakeView';
 
 const ELLIPSE_POINTS = 32;
 
@@ -22,7 +23,7 @@ export class LandingMarkers {
   /** GN-1b: red crosses where a click was refused. */
   private readonly refusals: { x: number; y: number; age: number; life: number }[] = [];
   /** GN-2: the aim shown while SHIFT is held (PC) or for 5 s after a tap (touch). */
-  private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number } } | null = null;
+  private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number }; rake?: { headingRad: number; end: RakeEnd | null } } | null = null;
   private readonly ghosts: { x: number; y: number; age: number; life: number }[] = [];
   /** HC-1: the course set by a click: a dashed line ahead along it, and a ring where you clicked (fades). */
   private course: { x: number; y: number; headingRad: number } | null = null;
@@ -65,7 +66,7 @@ export class LandingMarkers {
     this.refusals.push({ x, y, age: 0, life: seconds });
   }
 
-  setAim(a: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number } } | null): void {
+  setAim(a: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number }; rake?: { headingRad: number; end: RakeEnd | null } } | null): void {
     this.aim = a;
   }
 
@@ -206,6 +207,20 @@ export class LandingMarkers {
       g.beginPath();
       g.arc(x0, y0, reach, mid - half, mid + half, false);
       g.strokePath();
+    }
+    if (aim.rake) {
+      // ST-1: the two cones at her bow and stern: from inside them your balls fly along her deck. The one you stand in is bright.
+      const cones = rakeCones(aim.rake.headingRad);
+      const near = 26 * s;
+      const far = 95 * s;
+      for (const end of ['stern', 'bow'] as RakeEnd[]) {
+        const on = aim.rake.end === end;
+        const c = cones[end];
+        g.fillStyle(0xffd24a, on ? 0.3 : 0.12);
+        g.slice(aim.x * s, aim.y * s, far, c - cones.half, c + cones.half, false).fillPath();
+        g.lineStyle(on ? 2 : 1, 0xffd24a, on ? 0.95 : 0.45);
+        for (const a of [c - cones.half, c + cones.half]) g.lineBetween(aim.x * s + Math.cos(a) * near, aim.y * s + Math.sin(a) * near, aim.x * s + Math.cos(a) * far, aim.y * s + Math.sin(a) * far);
+      }
     }
     const colour = !aim.ok ? 0xff5a4a : aim.settle >= 1 ? 0x9fe870 : 0xffe066;
     const x = aim.x * s;

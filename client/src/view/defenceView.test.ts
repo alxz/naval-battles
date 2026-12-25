@@ -26,7 +26,7 @@ describe('VB-1d: the card of an attack on your village', () => {
     const w = siege();
     expect(defenceView(w, 2)).toBeNull();
     applyCommand(w, { type: 'villageLand', shipId: 1, villageId: w.villages![0]!.id });
-    expect(defenceView(w, 2)).toMatchObject({ stage: 'alarm', men: 20, watch: null });
+    expect(defenceView(w, 2)).toMatchObject({ stage: 'alarm', men: 20, watch: 'auto', arms: 'auto', foes: null });
     expect(defenceView(w, 1)).toBeNull();
     applyCommand(w, { type: 'villageAttack', shipId: 1, men: [5, 5, 5], means: ['axes', 'axes', 'axes'] });
     expect(defenceView(w, 2)!.line).toBe('AT THE BARRICADES: YOURS 20, THEIRS 15');
@@ -38,7 +38,7 @@ describe('VB-1d: the card of an attack on your village', () => {
     for (const [w, h] of [[640, 360], [563, 260], [466, 215]] as const) {
       for (const stage of ['alarm', 'fight', 'terms'] as const) {
         const l = defenceLayout(w, h, stage);
-        for (const r of [l.card, ...l.buttons]) expect(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h).toBe(true);
+        for (const r of [l.card, l.map, ...l.watch, ...l.arms, ...l.answers]) expect(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h).toBe(true);
       }
     }
   });

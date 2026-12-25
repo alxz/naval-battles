@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'your own village has a new window on the same field as the battle: the men stand on their posts, a slider with - and + for the garrison, five guard buttons, and a card with buttons when your village is attacked';
+export const BUILD_NOTE = 'LAN: a new side RIVALS in the lobby, each captain for himself: people can fight each other at sea, board each other and storm or defend villages; rivals start far apart, a beaten captain always gets a new sloop';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

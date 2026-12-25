@@ -65,6 +65,8 @@ The plan also had **Combat** (reload, accuracy, boarding). Advice: keep it, or f
 Career is Solo only; LAN stays.
 
 ## 6. Questions
+**Decided 24 Dec: yes to all five proposals** (own mode, after ST-1 and ST-2; witnesses; a new ship clears the name if nobody saw; the Combat skill stays; no wages for now). The questions as asked:
+
 1. A separate career mode: yes? Before or after sea fights and boarding?
 2. Does the witness rule suit you?
 3. Ship change: option 1, 2 or 3?

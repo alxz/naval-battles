@@ -51,4 +51,70 @@ describe('VB-1d: a village fight between two captains in a LAN game', () => {
     expect(v.owner).toBe(sideKey(w, ship(a.shipId)));
     expect(defenceView(screen.world, b.shipId)).toBeNull();
   });
+
+  /** Two renegade captains (each for himself) and a browser that sees only what the host sends. */
+  function two() {
+    const core = new HostCore({ seed: 4242, side: 'renegade', bots: 0 });
+    const a = core.join(1, 'ANNA');
+    const b = core.join(2, 'BORIS');
+    if (!a.ok || !b.ok) throw new Error('not joined');
+    const screen = new RemoteSimulation(createWorld(), () => undefined);
+    const events: HostMessage[] = [];
+    const play = (steps: number): void => {
+      for (let i = 0; i < steps; i++) {
+        core.step();
+        if (!core.snapshotDue()) continue;
+        const m = JSON.parse(core.snapshot()) as HostMessage;
+        events.push(m);
+        screen.receive(m);
+      }
+    };
+    play(5);
+    const w = core.world;
+    const ship = (id: number) => w.ships.find((s) => s.id === id)!;
+    const v = w.villages![0]!;
+    const lie = (id: number): void => void Object.assign(ship(id), { x: v.pierX, y: v.pierY, speed: 0, sailLevel: 0, crew: 60, gold: 500, shipClass: 'brigantine' });
+    return { core, a: a.shipId, b: b.shipId, screen, play, w, ship, v, lie, events };
+  }
+
+  it('VB-1f: the arms and AUTO of the holder go through the host; the attacker cannot give them', () => {
+    const t = two();
+    Object.assign(t.v, { owner: sideKey(t.w, t.ship(t.b)), men: 20, gunDownUntil: [1e9, 1e9, 1e9] });
+    t.lie(t.a);
+    t.core.command(1, { type: 'villageLand', shipId: t.a, villageId: t.v.id });
+    t.core.command(1, { type: 'villageArms', shipId: t.a, villageId: t.v.id, arms: 'water' });
+    t.core.command(2, { type: 'villageArms', shipId: t.b, villageId: t.v.id, arms: 'pikes' });
+    t.core.command(2, { type: 'villageWatch', shipId: t.b, villageId: t.v.id, watch: 'gate' });
+    t.play(4);
+    expect(defenceView(t.screen.world, t.b)).toMatchObject({ stage: 'alarm', watch: 'gate', arms: 'pikes' });
+    t.core.command(2, { type: 'villageWatch', shipId: t.b, villageId: t.v.id, watch: 'auto' });
+    t.play(4);
+    expect(defenceView(t.screen.world, t.b)).toMatchObject({ watch: 'auto', arms: 'pikes' });
+    t.core.command(1, { type: 'villageAttack', shipId: t.a, men: [20, 5, 5], means: ['fire', 'axes', 'axes'] });
+    t.play(4);
+    expect(defenceView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', arms: 'pikes', foes: [20, 5, 5, 0] });
+    expect(assaultView(t.screen.world, t.a)).not.toBeNull();
+  });
+
+  it('VB-1f: two captains at one village of the locals: the second waits and is told for whom, then it is his turn', () => {
+    const t = two();
+    Object.assign(t.v, { owner: 'locals', men: 12, gunDownUntil: [1e9, 1e9, 1e9] });
+    t.lie(t.a);
+    t.lie(t.b);
+    t.core.command(1, { type: 'villageLand', shipId: t.a, villageId: t.v.id });
+    t.core.command(2, { type: 'villageLand', shipId: t.b, villageId: t.v.id });
+    t.play(4);
+    t.core.command(1, { type: 'villageAttack', shipId: t.a, men: [5, 5, 5], means: ['axes', 'axes', 'axes'] });
+    t.play(4);
+    expect(assaultView(t.screen.world, t.b)!.blockedBy).toContain(String(t.a));
+    t.core.command(2, { type: 'villageDeed', shipId: t.b, deed: 'spy' });
+    t.play(4);
+    expect(t.ship(t.b).gold).toBe(500);
+    t.w.landings = t.w.landings!.filter((l) => l.shipId !== t.a);
+    t.play(4);
+    expect(assaultView(t.screen.world, t.b)!.blockedBy).toBe('');
+    t.core.command(2, { type: 'villageAttack', shipId: t.b, men: [5, 5, 5], means: ['axes', 'axes', 'axes'] });
+    t.play(4);
+    expect(landingOf(t.w, t.b)!.assault).toBeDefined();
+  });
 });

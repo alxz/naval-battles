@@ -285,3 +285,15 @@ D149. `Village.watch` (five kinds, `assault.json` `watches`), commands `villageW
 ## VB-1e (24 Dec 2026)
 
 D150. `scenes/HomeScreen.ts` + `view/homeView.ts`: your own village on the shared `AssaultField` (owned by `VillageScreen`, lent to `AssaultScreen` and `HomeScreen`); `AssaultFight.settle` turns the winners into the garrison; `Village.look` (picture only). `VillageBattle.ts`, `battlePicture.ts` removed. `villageView` in `view/villageUi.ts` is used by tests only now: to be removed with the old `villageAssault` storm. `dev-log-vb-1e.md`.
+
+## VB-1f (24 Dec 2026)
+
+D151. `sim/villageAssault.ts` `battleAt`, `elderPlan`, `giveArms`; `Village.arms`, `Assault.arms`, command `villageArms`, `villageWatch` with `'auto'`; `landProblem` refuses while a battle is on; `sim/assault.ts` `armsFactor`, `meansAgainst`. `view/sessionSave.ts` `lastBattleStore`, `loadLast` (localStorage, 14 days), `TitleScene` CONTINUE. `dev-log-vb-1f.md`.
+
+## ST-1 (24 Dec 2026)
+
+D152. `sim/rake.ts` (`rakeEnd`, `rakeFrom`, `upsetGun`), `damage.json` `rake`; event `hit` has `rake`, `gunLost`. `sim/character.ts`, `bots.json` `characters`, `BotPersonality.character` (warships only, no new random draw). Screen: `view/rakeView.ts`, cones in `LandingMarkers`, the plate in `SeaScene.drawRakeSign`, row CAPTAIN in `view/targetInfo.ts`. `dev-log-st-1.md`. Next: ST-2 wounds (`next-stages-plan-en.md`, approved).
+
+## LAN-2 (24 Dec 2026)
+
+D153. `net/sideChoice.ts` choice `renegade` (label RIVALS); `HostCore.addShip` gives each person a team of his own (`OWN_TEAM_FROM` 1000); `view/respawn.ts` `rivalSpot`; `slimWorld` empties `attPlan` / `defPlan`; `sim/prize.ts`: a person's ship cannot be sent as a prize, taken = he is sunk and gets a new sloop, released = at least a sailing crew. Tests `net/lanDuel.test.ts`, `lanVillage.test.ts`. Rule from now on: every step that touches a fight is also checked in LAN. `dev-log-lan-2.md`.

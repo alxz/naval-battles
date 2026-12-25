@@ -9,7 +9,7 @@ import { hullGap } from '../sim/collide';
 import { crewOf, wholeCrew } from '../sim/condition';
 import { PORTS } from '../sim/port';
 import { oldShipPlan, prizeCrewFor, prizeOptions, prizeSecondsLeft, prizeValue } from '../sim/prize';
-import { captainOf, prizeWindowOf } from '../sim/captains';
+import { captainOf, isHuman, prizeWindowOf } from '../sim/captains';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
 
 /** M4e-3: BOARD warns "FEW MEN!" below this x the repel line (boarding.repelShare of the full crew). */
@@ -137,20 +137,21 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
   const me = world.ships.find((s) => s.id === captainId);
   const prize = world.ships.find((s) => s.id === w.prizeId);
   if (!me || !prize) return null;
-  const options = prizeOptions(me, prize);
+  const person = isHuman(world, prize.id); // LAN-2
+  const options = prizeOptions(me, prize, undefined, person);
   const name = prize.shipClass.toUpperCase();
   const worth = prizeValue(prize.shipClass);
-  const old = oldShipPlan(me, prize);
+  const old = oldShipPlan(me, prize, undefined, person);
   const mine = me.shipClass.toUpperCase();
   const labels: Record<PrizeChoice, [string, (crewAfter: number) => string]> = {
-    take: ['TAKE THE SHIP', (n) => (old.send ? `${n} MEN GO OVER. OLD ${mine} TO PORT: ~${prizeValue(me.shipClass)} GOLD` : `${n} MEN GO OVER. OLD ${mine} SCUTTLED: FEW MEN`)],
+    take: ['TAKE THE SHIP', (n) => (old.send ? `${n} MEN GO OVER. OLD ${mine} TO PORT: ~${prizeValue(me.shipClass)} GOLD` : `${n} MEN GO OVER. OLD ${mine} SCUTTLED${person ? '' : ': FEW MEN'}`)],
     prize: ['SEND AS PRIZE', (n) => `${prizeCrewFor(prize.shipClass)} MEN GO, ${n} STAY. SOLD AT PORT FOR ~${worth} GOLD`],
     sink: ['SINK IT', () => `SALVAGE ~${salvageGold(prize.shipClass, prize.gold)} GOLD`],
     release: ['LET IT GO', () => 'IT SAILS ON'],
   };
   const choices = options.map((o, i) => {
     const [label, note] = labels[o.choice];
-    return { key: String(i + 1), choice: o.choice, ok: o.ok, label, note: o.ok ? note(o.crewAfter) : o.choice === 'prize' ? 'TOO FEW MEN FOR A PRIZE CREW' : 'NOT POSSIBLE' };
+    return { key: String(i + 1), choice: o.choice, ok: o.ok, label, note: o.ok ? note(o.crewAfter) : person && o.choice === 'prize' ? 'NOT THE SHIP OF A REAL PLAYER' : o.choice === 'prize' ? 'TOO FEW MEN FOR A PRIZE CREW' : 'NOT POSSIBLE' };
   });
   const bits = plunder ? [`+${plunder.gold} GOLD`, plunder.cargoT > 0 ? `${plunder.cargoT} T CARGO` : '', plunder.joined > 0 ? `${plunder.joined} MEN JOIN` : ''].filter((x) => x !== '') : [];
   const loser = prize.prizeOf?.nation ?? prize.nation ?? 'pirates';
@@ -170,15 +171,16 @@ export interface ChoiceNote {
   lines: string[];
 }
 
-export function choiceNote(me: ShipState, prize: ShipState, choice: PrizeChoice): ChoiceNote {
+export function choiceNote(me: ShipState, prize: ShipState, choice: PrizeChoice, person = false): ChoiceNote {
   const name = prize.shipClass.toUpperCase();
   const worth = prizeValue(prize.shipClass);
   switch (choice) {
     case 'take':
       return {
         title: `YOU TAKE THE ${name}`,
-        lines: oldShipPlan(me, prize).send
-          ? [`YOUR CREW MOVES TO THE ${name}.`, `${oldShipPlan(me, prize).prizeCrew} MEN SAIL YOUR OLD ${me.shipClass.toUpperCase()} TO PORT.`, `SOLD THERE FOR ~${prizeValue(me.shipClass)} GOLD. GOLD, FAME AND SKILL STAY WITH YOU.`]
+        lines: oldShipPlan(me, prize, undefined, person).send
+          ? [`YOUR CREW MOVES TO THE ${name}.`, `${oldShipPlan(me, prize, undefined, person).prizeCrew} MEN SAIL YOUR OLD ${me.shipClass.toUpperCase()} TO PORT.`, `SOLD THERE FOR ~${prizeValue(me.shipClass)} GOLD. GOLD, FAME AND SKILL STAY WITH YOU.`]
+          : person ? [`YOUR CREW MOVES TO THE ${name}.`, `YOUR OLD ${me.shipClass.toUpperCase()} IS SCUTTLED.`, 'HER CAPTAIN GETS AWAY AND COMES BACK IN A SLOOP.', 'GOLD, FAME AND SKILL STAY WITH YOU.']
           : [`YOUR CREW MOVES TO THE ${name}.`, `TOO FEW MEN TO SAIL YOUR OLD ${me.shipClass.toUpperCase()} TO PORT:`, `SHE IS SCUTTLED. KEEP ${prizeCrewFor(me.shipClass) + (SHIP_CLASSES[prize.shipClass]?.sailCrew ?? 0)} MEN TO SEND HER.`, 'GOLD, FAME AND SKILL STAY WITH YOU.'],
       };
     case 'prize':

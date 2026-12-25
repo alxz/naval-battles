@@ -18,6 +18,9 @@ import { restartServer } from '../net/restartServer';
 import { economyReport } from '../view/economyReport';
 import { ShipBars } from './ShipBars';
 import type { ShipLabel } from './ShipBars';
+import { RAKE_COLOUR, rakeCry, rakeNow, rakeWords } from '../view/rakeView';
+import { characterOf } from '../sim/character';
+import { rakeFrom } from '../sim/rake';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { forgetShip, newRosterMemory, updateRosterMemory } from '../view/roster';
@@ -32,7 +35,7 @@ import { agroundHint, boardHint, boatHint, boardingBar, boardingToast, choiceFor
 import type { BoardHint } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
-import { captainOf } from '../sim/captains';
+import { isHuman, captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
 import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
 import { contractOf, huntName } from '../sim/contracts';
@@ -41,9 +44,10 @@ import { contactOf } from '../sim/perception';
 import { goalsPage } from '../view/goalsPage';
 import { taskPins } from '../view/jobPins';
 import type { TaskPin } from '../view/jobPins';
-import { classWords, pickTarget, targetAsk, targetRows } from '../view/targetInfo';
+import { CHARACTER_LEVEL, classWords, pickTarget, targetAsk, targetRows } from '../view/targetInfo';
 import type { TargetFacts } from '../view/targetInfo';
 import { TargetWindow } from './TargetWindow';
+import { BoardPainter } from './BoardPainter';
 import { OrdersWindow } from './OrdersWindow';
 import { loadOrders, sameOrders, saveOrders } from '../view/ordersTable';
 import { ordersOf } from '../sim/orders';
@@ -110,7 +114,7 @@ import type { ShipParams, ShipState, Side, SimEvent, World } from '../sim/types'
 import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../sim/world';
 import { FLEET, launchFleet } from '../sim/fleet';
 import { shipCard } from '../view/shipConsole';
-import { SAVE_EVERY_SECONDS, clearSession, loadSession, saveSession } from '../view/sessionSave';
+import { SAVE_EVERY_SECONDS, clearSession, lastBattleStore, loadLast, loadSession, saveSession } from '../view/sessionSave';
 import type { SessionSnapshot } from '../view/sessionSave';
 import { ShipConsole } from './ShipConsole';
 
@@ -406,6 +410,9 @@ export class SeaScene extends Phaser.Scene {
   private arenaSeed = 1; // the arena's seed: it also picks the bots' flags (view/flags.ts)
   private spyglassLeft = 0; // seconds of looking through the spyglass left (0 = not looking)
   private spyglass!: Spyglass;
+  private readonly captainsRead = new Set<number>(); // ST-1: ships whose captain you have looked at through the spyglass
+  private rakeSign!: BoardPainter; // ST-1: the plate RAKE HER STERN! under the short words at the top
+  private rakeCryUntil = 0;
   private zoomGoal = 1; // the whole zoom step we are heading for
   private shownZoom = 1; // the zoom on the screen now (between steps only while changing)
   private targetCircle: Circle | null = null; // the circle the moving target sails round
@@ -468,6 +475,7 @@ export class SeaScene extends Phaser.Scene {
   private arenaModes = new Map<number, string>(); // the last bot mode written to the log
   private logSaveSeconds = 0;
 
+  private resumeLast = false; // VB-1f: CONTINUE on the title screen
   private startInArena = false; // M4e-1 (D105): the title screen's ARENA button starts the scene in the arena
 
   constructor() {
@@ -477,8 +485,9 @@ export class SeaScene extends Phaser.Scene {
   private side: PlayerSide = 'renegade'; // M4c-1 (D97): the side you sail for in Solo, chosen on the title screen
   private navyNation: SimNation = 'england';
 
-  init(data?: { arena?: boolean; side?: PlayerSide }): void {
+  init(data?: { arena?: boolean; side?: PlayerSide; resume?: boolean }): void {
     this.startInArena = !!data?.arena;
+    this.resumeLast = !!data?.resume;
     if (data?.side) this.side = data.side;
   }
 
@@ -553,6 +562,7 @@ export class SeaScene extends Phaser.Scene {
     this.wake = new Wake(this);
     this.islands = new Islands(this);
     this.spyglass = new Spyglass(this);
+    this.rakeSign = new BoardPainter(this, 105);
     this.portMarks = new PortMarks(this);
     this.villageMarks = new VillageMarks(this);
     this.shipBars = new ShipBars(this);
@@ -892,10 +902,15 @@ export class SeaScene extends Phaser.Scene {
         this.sim.queueCommand({ type: 'villageWatch', shipId: this.myId, villageId, watch });
         this.decisionPending = true;
       },
+      onArms: (villageId, arms) => {
+        this.sim.queueCommand({ type: 'villageArms', shipId: this.myId, villageId, arms });
+        this.decisionPending = true;
+      },
     });
     // VB-1d: somebody attacks your village while you sail.
     this.defenceCard = new DefenceCard(this, {
       onWatch: (villageId, watch) => this.sim.queueCommand({ type: 'villageWatch', shipId: this.myId, villageId, watch }),
+      onArms: (villageId, arms) => this.sim.queueCommand({ type: 'villageArms', shipId: this.myId, villageId, arms }),
       onAnswer: (villageId, accept) => this.sim.queueCommand({ type: 'villageAnswer', shipId: this.myId, villageId, accept }),
     });
     this.banner = new Banner(this, () => this.sailAgain(), () => this.downloadLog()); // last: drawn on top of everything
@@ -1010,7 +1025,7 @@ export class SeaScene extends Phaser.Scene {
     this.screenFit.apply();
     // M4f-2: a battle kept in the browser's session (the page was thrown out of memory while the phone was locked) goes on;
     // else the first duel: bots at random places.
-    const kept = this.startInArena || this.lanClient ? null : loadSession();
+    const kept = this.startInArena || this.lanClient ? null : (loadSession() ?? (this.resumeLast ? loadLast() : null));
     if (kept) this.restoreSession(kept);
     else if (!this.lanClient) this.restart(); // a LAN client starts when the host has sent the world (see joinLan)
     const hide = (): void => {
@@ -1095,7 +1110,7 @@ export class SeaScene extends Phaser.Scene {
       this.hud.setLantern(showLantern, !!lanternShip && lanternsLit(lanternShip));
     }
     if (!this.arena) this.openBoardingScreen();
-    const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen() || this.villageScreen.isOpen());
+    const asking = !this.arena && (prizeWindowOf(this.sim.world, this.myId) !== undefined || this.choiceNote !== null || this.boardScreen.isOpen() || (this.villageScreen.isOpen() && !this.villageScreen.waits()));
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
@@ -1187,6 +1202,15 @@ export class SeaScene extends Phaser.Scene {
     // (The arena draws its own names, with the same WANTED rule, in ArenaHud.)
     const wanted = (i: number): ShipLabel => {
       const sh = ships[i];
+      if (!this.arena && sh && !sh.sunk && known[i]?.shown && i !== this.focusIndex) {
+        // ST-1: through the spyglass: how her captain fights.
+        const meNow = this.ship(this.myId);
+        const character = this.spyglassLeft > 0 && sh.team !== meNow?.team && (known[i]?.level ?? 0) >= CHARACTER_LEVEL ? characterOf(this.sim.world, sh) : undefined;
+        if (character) {
+          this.captainsRead.add(sh.id);
+          return { text: character.toUpperCase(), colour: '#9fe8ff' };
+        }
+      }
       const person = sh && this.lanClient ? this.captainNames().get(sh.id) : undefined; // MP 3b: the name of a human captain
       const name = !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, person ?? battleName(sh, this.myId), '#ffffff') : null;
       // MP 3b: a person's name in yellow over his ship (from the silhouette level on, for as long as the ship is drawn); not over your own ship.
@@ -1692,6 +1716,7 @@ export class SeaScene extends Phaser.Scene {
         : [],
     });
     this.stepTargetWindow(facts && target ? { id: target.id, facts } : null);
+    this.drawRakeSign(myShip, facts && target && !facts.friend && !this.arena ? target : null);
     // 3l: snow and baubles on the plates, the minimap frame and the open chart; a garland on PAUSED / ARENA RESULTS.
     {
       const frames: Rect[] = [...this.hud.plateRects()];
@@ -2410,7 +2435,7 @@ export class SeaScene extends Phaser.Scene {
   private decide(choice: PrizeChoice): void {
     const me = this.ship(this.myId);
     const prize = this.ship(prizeWindowOf(this.sim.world, this.myId)?.prizeId ?? -1);
-    if (me && prize) this.choiceNote = makeChoiceNote(me, prize, choice);
+    if (me && prize) this.choiceNote = makeChoiceNote(me, prize, choice, isHuman(this.sim.world, prize.id));
     this.sim.queueCommand({ type: 'prizeDecision', shipId: this.myId, prizeId: prizeWindowOf(this.sim.world, this.myId)?.prizeId ?? -1, choice });
     this.decisionPending = true;
   }
@@ -3019,7 +3044,7 @@ export class SeaScene extends Phaser.Scene {
     // GN-2c: on a locked ship, the point the balls fall on (her course x the gunners' share of the lead x the flight time)
     const flight = plan.guns[0]?.seconds;
     const fall = target && flight !== undefined ? { x: world.x + Math.cos(target.headingRad) * target.speed * leadShareOf(me) * flight, y: world.y + Math.sin(target.headingRad) * target.speed * leadShareOf(me) * flight } : undefined;
-    this.markers2.setAim({ fall, x: world.x, y: world.y, side: plan.side, ok: plan.reason === 'ok', settle: this.aimK, alongM: Math.max(1.5, halfDepth + spread.alongM * k), acrossM: Math.max(1.5, halfStrip + spread.acrossM * k), dirRad });
+    this.markers2.setAim({ ...(target ? { rake: { headingRad: target.headingRad, end: rakeFrom(me, target) } } : {}), fall, x: world.x, y: world.y, side: plan.side, ok: plan.reason === 'ok', settle: this.aimK, alongM: Math.max(1.5, halfDepth + spread.alongM * k), acrossM: Math.max(1.5, halfStrip + spread.acrossM * k), dirRad });
   }
 
   /** GN-1: a click (or tap) at screen (x, y): every gun of the side that faces it trains on that point and fires when loaded. */
@@ -3111,6 +3136,11 @@ export class SeaScene extends Phaser.Scene {
     const shake = (how: { ms: number; intensity: number }): void => {
       if (v.screenShake) cam.shake(how.ms, how.intensity);
     };
+    const cry = myId >= 0 && this.time.now >= this.rakeCryUntil ? rakeCry(events, myId) : null; // ST-1
+    if (cry) {
+      this.rakeCryUntil = this.time.now + 5000;
+      this.say(cry.words, cry.good, 2200);
+    }
     for (const e of events) {
       switch (e.type) {
         case 'gunFired':
@@ -3272,10 +3302,25 @@ export class SeaScene extends Phaser.Scene {
       flag: seen === 'struck' ? 'white: she struck' : seen,
       flagSure: friend || seen === 'struck' || seen === 'pirates' || seen === 'renegade' || distanceM <= RENEGADE.hoistM,
       ...(seen && t.name !== undefined ? { name: t.name } : {}),
+      ...(!friend && characterOf(this.sim.world, t) ? { character: this.captainsRead.has(t.id) ? characterOf(this.sim.world, t)! : null } : {}),
       sunk: t.sunk,
       repairing: t.repairing,
       friend,
     };
+  }
+
+  /** ST-1: you lie at the bow or the stern of the ship on your card and a side bears on her: say so, always at the same place. */
+  private drawRakeSign(me: ShipState, target: ShipState | null): void {
+    const end = target && !this.anyCardOpen() && !this.chart.isOpen() && !this.targetWindow.isOpen() && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() ? rakeNow(me, target) : null;
+    this.rakeSign.begin();
+    if (end) {
+      const words = rakeWords(end);
+      const w = words.length * 8 + 14;
+      const y = Math.round(this.aimNote.y + (this.touch ? -19 : 14)); // (touch: above the word, so that it does not lie on your ship)
+      this.rakeSign.plate({ x: Math.round(this.scale.width / 2 - w / 2), y, w, h: 15 }, 0x10161c, 0xffd24a, 0.85);
+      this.rakeSign.text('main', words, Math.round(this.scale.width / 2), y + 4, RAKE_COLOUR);
+    }
+    this.rakeSign.end();
   }
 
   /** JOB-1: the window behind the target card follows its ship; it closes when she is no longer on the card. */
@@ -3390,6 +3435,7 @@ export class SeaScene extends Phaser.Scene {
     this.pendingToast = null;
     this.messageLog.clear();
     this.rosterMemory = newRosterMemory();
+    this.captainsRead.clear();
     this.goalFlashUntil = -1;
     this.bosun = newBosunMemory();
     this.storeBattleLog(); // the battle that just ended stays downloadable (L) until the next one ends
@@ -3496,14 +3542,17 @@ export class SeaScene extends Phaser.Scene {
     if (!this.started || this.arena || this.lanClient) return;
     if (this.ended || this.banner.isShown()) {
       clearSession();
+      clearSession(lastBattleStore());
       return;
     }
     const c = { ballsFired: this.ballsFired, hullHits: this.hullHits, enemyBalls: this.enemyBalls, enemyHullHits: this.enemyHullHits, myDuelHullHits: this.myDuelHullHits, sunkBy: this.sunkBy, capturedBy: this.capturedBy };
-    saveSession({
+    const battle = {
       savedAt: Date.now(),
       world: this.sim.world,
       scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, charted: [...this.chartState.known], log: this.battleLog.exportLines(), counts: c },
-    });
+    };
+    saveSession(battle);
+    saveSession(battle, lastBattleStore()); // VB-1f: this one outlives the browser (iPad asleep)
   }
 
   /** Go on with a kept battle: the same world, paused, so you can look round before the sea moves again. */
@@ -3536,6 +3585,7 @@ export class SeaScene extends Phaser.Scene {
     this.m4 = newM4Tally();
     this.messageLog.clear();
     this.rosterMemory = newRosterMemory();
+    this.captainsRead.clear();
     this.bosun = newBosunMemory();
     this.goalFlashUntil = -1;
     this.pendingToast = null;
@@ -3849,7 +3899,8 @@ export class SeaScene extends Phaser.Scene {
     const verdict = battleVerdict(me, foes, mine);
     const words = endWords(verdict.winner, verdict.dealt, verdict.taken);
     this.ended = true;
-    clearSession(); // M4f-2: the battle is over: a reload starts a new one
+    clearSession();
+    clearSession(lastBattleStore()); // M4f-2: the battle is over: a reload starts a new one
     this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `END GAME pressed: ${words.title} ${words.line}`);
     this.banner.request(verdict.winner === 'you' ? 'win' : verdict.winner === 'enemy' ? 'lose' : 'draw', words.line, this.duelStats(), words.title, true);
   }

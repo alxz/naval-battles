@@ -2,7 +2,7 @@ import { nextRandom } from './random';
 import { touchesLand } from './land';
 import type { Island } from './types';
 import { normalizeAngle } from './angles';
-import { closePrizeWindows, tidyPrizeWindows } from './captains';
+import { closePrizeWindows, isHuman, tidyPrizeWindows } from './captains';
 import { christen } from './fleet';
 import type { Captain } from './types';
 /**
@@ -53,12 +53,12 @@ export function prizeChoiceFor(world: World, captor: ShipState, prize: ShipState
 }
 
 /** M4-4: the choices the plunder window offers (the same checks as `applyPrizeChoice`), in the order of keys 1..4. */
-export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
+export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE, person = false): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
   const crew = wholeCrew(captor);
   const prizeCrew = prizeCrewFor(prize.shipClass, p);
   return [
-    { choice: 'take', ok: crew >= 1, crewAfter: oldShipPlan(captor, prize, p).menOver }, // your men go over (as many as the ship holds), less a crew for the old ship
-    { choice: 'prize', ok: crew - prizeCrew >= 1, crewAfter: crew - prizeCrew },
+    { choice: 'take', ok: crew >= 1, crewAfter: oldShipPlan(captor, prize, p, person).menOver }, // your men go over (as many as the ship holds), less a crew for the old ship
+    { choice: 'prize', ok: !person && crew - prizeCrew >= 1, crewAfter: crew - prizeCrew },
     { choice: 'sink', ok: true, crewAfter: crew },
     { choice: 'release', ok: true, crewAfter: crew },
   ];
@@ -75,12 +75,13 @@ function setBody(ship: ShipState, body: Partial<ShipState>): void {
  * M4e-5b (your test 6 Dec: "why did my old sloop just sink?"): what becomes of your old ship when you take a prize as your
  * new one. If you keep at least the new ship's sailing crew after a prize crew for the old one, the old ship sails to the
  * nearest port as your prize and is sold there (like any prize); else it is scuttled where it lies.
+ * LAN-2: `person`: the prize belongs to another person. Her number stays his (he gets a new sloop), so your old ship cannot sail under it.
  */
-export function oldShipPlan(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): { send: boolean; prizeCrew: number; menOver: number } {
+export function oldShipPlan(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE, person = false): { send: boolean; prizeCrew: number; menOver: number } {
   const crew = wholeCrew(captor);
   const holds = SHIP_CLASSES[prize.shipClass]?.crew ?? crew;
   const prizeCrew = prizeCrewFor(captor.shipClass, p);
-  const send = crew - prizeCrew >= (SHIP_CLASSES[prize.shipClass]?.sailCrew ?? 1);
+  const send = !person && crew - prizeCrew >= (SHIP_CLASSES[prize.shipClass]?.sailCrew ?? 1);
   return { send, prizeCrew: send ? prizeCrew : 0, menOver: Math.min(send ? crew - prizeCrew : crew, holds) };
 }
 
@@ -102,7 +103,7 @@ function setHome(ship: ShipState, home: Pick<ShipState, 'homeNation' | 'homeClas
  */
 export function takeShip(world: World, captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE): boolean {
   if (captor.sunk || prize.sunk) return false;
-  const plan = oldShipPlan(captor, prize, p);
+  const plan = oldShipPlan(captor, prize, p, isHuman(world, prize.id));
   const men = plan.menOver;
   if (men < 1) return false;
   const left = wholeCrew(captor) - men; // the men who stay on the old ship (the prize crew, and any the new ship cannot hold)
@@ -134,6 +135,12 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   const prizeId = prize.id;
   setBody(prize, oldBody);
   prize.id = prizeId;
+  if (isHuman(world, prizeId)) {
+    // LAN-2: a person keeps his own side, flag and skill when his ship is taken (the hull that goes down at his number was yours)
+    prize.team = newBody.team;
+    prize.battleSkill = newBody.battleSkill;
+    if (newBody.nation !== undefined) prize.nation = newBody.nation;
+  }
   prize.sailLevel = 0;
   prize.rudder = 0;
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', 'offences', ...CAPTAINS_OWN] as const) delete prize[key];
@@ -191,6 +198,7 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
   }
   let prizeCrew = 0;
   if (choice === 'prize') {
+    if (isHuman(world, prize.id)) return false; // LAN-2: a person cannot be sold: his ship is taken, sunk or let go
     prizeCrew = prizeCrewFor(prize.shipClass, p);
     if (wholeCrew(captor) - prizeCrew < 1) return false;
     captor.crew = wholeCrew(captor) - prizeCrew;
@@ -213,6 +221,8 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
   } else if (choice === 'release') {
     delete prize.struck;
     delete prize.prizeOf;
+    // LAN-2: a person who is let go must be able to sail: the hurt get up again, at least a sailing crew.
+    if (isHuman(world, prize.id)) prize.crew = Math.max(wholeCrew(prize), SHIP_CLASSES[prize.shipClass]?.sailCrew ?? 1);
     const mine = world.bots.find((b) => b.shipId === captor.id);
     if (mine) mine.ignore = { enemyId: prize.id, seconds: p.releaseIgnoreSeconds };
   }

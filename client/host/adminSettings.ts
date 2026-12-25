@@ -73,7 +73,7 @@ export function parseSettings(body: unknown, current: HostSettings): ParseResult
     next.mode = b.mode;
   }
   if ('choice' in b) {
-    if (!isSideChoice(b.choice)) return { ok: false, reason: 'side: pirate, spain, france or england' };
+    if (!isSideChoice(b.choice)) return { ok: false, reason: 'side: pirate, spain, france, england or renegade' };
     next.choice = b.choice;
   }
   return { ok: true, settings: next };

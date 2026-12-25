@@ -28,7 +28,7 @@ import { STEP_SECONDS } from '../sim/step';
 import type { Command, ShipState, SimEvent, World } from '../sim/types';
 import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';
 import { launchFleet } from '../sim/fleet';
-import { easternmostPort, respawnSpot, seaHeading } from '../view/respawn';
+import { easternmostPort, respawnSpot, rivalSpot, seaHeading } from '../view/respawn';
 import { commandProblem } from './protocol';
 import type { HostMessage } from './protocol';
 
@@ -42,6 +42,9 @@ export interface LanOptions {
   arena?: boolean; // E1-5b: a bots-only arena; the people who come only watch (no ship, no orders)
 }
 
+
+/** LAN-2: teams of captains who sail for themselves start here: far above the numbers of the nations and of single ships. */
+const OWN_TEAM_FROM = 1000;
 
 /** The world of a LAN battle, ready for the first captain: Solo's world with flags by side, bots in place, the LAN rules on. */
 export function createLanWorld(opts: LanOptions): { world: World; navyNation: Nation } {
@@ -113,7 +116,12 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
   if (world.sight && !arena) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
   if (!withFog) delete slim.fog;
   // BS-1d: the style a bot has already chosen for the coming wave stays on the host; a browser gets only what its captain cries.
-  if (world.boardings) slim.boardings = world.boardings.map(({ nextA: _a, nextD: _d, ...seen }) => seen);
+  if (world.boardings) slim.boardings = world.boardings.map(({ nextA: _a, nextD: _d, attPlan, defPlan, ...seen }) => ({
+    ...seen,
+    // LAN-2: two people fight: that a plan has been given is known, what is in it is not.
+    ...(attPlan ? { attPlan: {} as typeof attPlan } : {}),
+    ...(defPlan ? { defPlan: {} as typeof defPlan } : {}),
+  }));
   // VB-1b: the same for the defenders of a village.
   if (world.landings) slim.landings = world.landings.map((l) => (l.assault ? { ...l, assault: { ...l.assault, nextD: undefined } } : l));
   if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
@@ -382,7 +390,7 @@ export class HostCore {
     const world = this.world;
     const id = world.ships.reduce((m, s) => Math.max(m, s.id), 0) + 1;
     const fresh = createWorld(this.seed, 1).ships[0]!;
-    const ship: ShipState = { ...fresh, id, nation: playerNationFor(this.side, this.navyNation), team: 0 };
+    const ship: ShipState = { ...fresh, id, nation: playerNationFor(this.side, this.navyNation), team: this.side === 'renegade' ? OWN_TEAM_FROM + id : 0 }; // LAN-2: each for himself: a team of his own (the first captain is 0)
     world.ships.push(ship);
     this.place(ship, easternmostPort(this.side, this.navyNation, PORTS) ?? fresh); // LS-5c: a new captain starts in the easternmost port of his side (the trade wind makes the way west easy)
     return id;
@@ -391,7 +399,8 @@ export class HostCore {
   /** Put a sloop of this ship into a port of the side (what Solo does after a loss). */
   private place(ship: ShipState, from: { x: number; y: number }): void {
     const sloop = SHIP_CLASSES['sloop'];
-    const spot = respawnSpot(this.side, this.navyNation, from, PORTS);
+    const rivals = humanIds(this.world).filter((id) => id !== ship.id).flatMap((id) => this.world.ships.filter((s) => s.id === id && !s.sunk));
+    const spot = this.side === 'renegade' && rivals.length > 0 ? rivalSpot(from, rivals, PORTS) : respawnSpot(this.side, this.navyNation, from, PORTS);
     const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...ship, x, y, headingRad: 0 }, sloop, ISLANDS);
     applyCommand(this.world, { type: 'placeShip', shipId: ship.id, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
   }
