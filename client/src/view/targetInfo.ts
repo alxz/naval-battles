@@ -24,6 +24,8 @@ export interface TargetFacts {
   name?: string;
   /** ST-1: how her captain fights: a word once you have looked at her through the spyglass, null when you have not, absent: she has none (a trader, a person). */
   character?: CaptainCharacter | null;
+  /** ST-2: her open wounds in words (shown when every detail can be seen). */
+  wounds?: string;
   sunk: boolean;
   repairing: boolean;
   friend: boolean;
@@ -78,6 +80,7 @@ export function targetRows(f: TargetFacts): [label: string, value: string][] {
   }
   rows.push(['HULL', f.sunk ? 'SUNK' : f.detail === 2 ? `${exact(f.hullShare)}%${f.repairing ? ', REPAIRING' : ''}` : f.detail === 1 ? `ABOUT ${tens(f.hullShare)}%` : 'TOO FAR TO SEE']);
   if (f.detail === 2 && !f.sunk) rows.push(['SAILS, CREW', `${exact(f.sailShare)}%, ${exact(f.crewShare)}%`]);
+  if (f.detail === 2 && !f.sunk && f.wounds) rows.push(['DAMAGE', f.wounds]);
   if (!f.sunk) rows.push(['COURSE', compassWords({ x: 0, y: 0 }, { x: Math.cos(f.headingRad), y: Math.sin(f.headingRad) })]);
   rows.push(['DISTANCE', `${Math.round(f.distanceM / 10) * 10} M`]);
   return rows;

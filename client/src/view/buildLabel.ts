@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'LAN: a new side RIVALS in the lobby, each captain for himself: people can fight each other at sea, board each other and storm or defend villages; rivals start far apart, a beaten captain always gets a new sloop';
+export const BUILD_NOTE = 'a hard hit may leave a wound: fire, leak, rudder or mast; the crew mends one at a time, press a sign beside your ship panel (or J) to choose what goes first; burning ships show flames and smoke';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

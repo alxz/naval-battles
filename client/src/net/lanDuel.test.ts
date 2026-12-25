@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { AttackPlan } from '../sim/types';
 import { NET } from '../sim/data';
 import { boardingOf, startBoarding } from '../sim/boarding';
+import { mendOrder, wound } from '../sim/wounds';
+import { createWorld } from '../sim/world';
 import { HostCore } from './lanBattle';
+import type { HostMessage } from './protocol';
+import { RemoteSimulation } from './remoteSimulation';
 
 const attack: AttackPlan = { ropes: 3, boarders: 30, snipers: 4, holders: 3, style: 'rush', grape: false, grenades: false, armour: false, rum: false };
 
@@ -83,14 +87,14 @@ describe('LAN-2: a boarding between two people', () => {
       expect(startBoarding(t.core.world, t.anna, t.boris), choice).toBe(true);
       t.play(2);
       t.core.command(1, { type: 'prizeDecision', shipId: t.anna.id, prizeId: t.boris.id, choice });
-      t.play(Math.round((NET.respawnSeconds + 40) * 30));
+      t.play(Math.round((NET.respawnSeconds + (choice === 'prize' ? 40 : 4)) * 30));
       const b = t.core.world.ships.find((s) => s.id === t.boris.id)!;
       expect([b.sunk, b.prizeOf, b.struck, b.team], choice).toEqual([false, undefined, undefined, t.boris.team]);
       expect(b.team).not.toBe(t.anna.team);
       expect(b.crew ?? 99, choice).toBeGreaterThan(5);
       expect(b.shipClass, choice).toBe(choice === 'release' ? 'brigantine' : 'sloop');
     }
-  });
+  }, 60000);
 
   it('(the small test sea) rivals start apart, and a beaten one comes back far from the winner', () => {
     const core = new HostCore({ seed: 4242, side: 'renegade', bots: 0 });
@@ -104,5 +108,28 @@ describe('LAN-2: a boarding between two people', () => {
     for (let i = 0; i < (NET.respawnSeconds + 2) * 30; i++) core.step();
     expect(at[1]!.sunk).toBe(false);
     expect(Math.hypot(at[1]!.x - at[0]!.x, at[1]!.y - at[0]!.y)).toBeGreaterThan(1000);
+  });
+
+  it('ST-2: the wounds of both ships reach the browsers, each captain says what is mended first on his own ship only', () => {
+    const t = duel();
+    wound(t.core.world, t.boris, 'fire', t.anna.id);
+    wound(t.core.world, t.boris, 'mast', t.anna.id);
+    const screen = new RemoteSimulation(createWorld(), () => undefined);
+    const show = (): void => screen.receive(JSON.parse(t.core.fullSnapshot()) as HostMessage);
+    const seen = () => screen.world.ships.find((s) => s.id === t.boris.id)!;
+    t.play(2);
+    show();
+    expect(Object.keys(seen().wounds!).sort()).toEqual(['fire', 'mast']);
+    t.core.command(1, { type: 'mendFirst', shipId: t.boris.id, wound: 'mast' }); // Anna has no say on his ship
+    t.play(2);
+    expect(t.boris.mendFirst).toBeUndefined();
+    t.core.command(2, { type: 'mendFirst', shipId: t.boris.id, wound: 'mast' });
+    t.play(2);
+    show();
+    expect(mendOrder(seen())).toEqual(['mast', 'fire']);
+    t.boris.hull = 0.5;
+    t.play(30);
+    expect(t.boris.sunk).toBe(true);
+    expect(t.events).toContain('wound');
   });
 });

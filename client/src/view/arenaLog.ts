@@ -259,6 +259,7 @@ export class ArenaLog {
   private holdLogAt = new Map<number, number>();
   private ammoHits: Record<string, number> = { round: 0, chain: 0, grape: 0 };
   private menLost = 0;
+  private wounds: Record<string, number> = {}; // ST-2: 'fire hit', 'fire mended', 'fire sank' ...
   private raked = { stern: 0, bow: 0, side: 0, men: 0, guns: 0 }; // ST-1: hull hits by where they came in
   private sailsTorn = 0;
   private collisionDamage = 0;
@@ -466,6 +467,11 @@ export class ArenaLog {
         this.sailsTorn += e.sailsLost;
         if (e.zone === 'hull') this.shotsOf(e.byShipId).hits++;
         this.shotsOf(e.shipId).hullLost += e.hullLost;
+      }
+      if (e.type === 'wound') {
+        const key = `${e.kind} ${e.stage}`;
+        this.wounds[key] = (this.wounds[key] ?? 0) + 1;
+        if (e.stage === 'sank') this.add(now, `WOUNDS: ${who(world, e.shipId)} goes down by ${e.kind === 'fire' ? 'fire' : 'a leak'} (made by ${who(world, e.byShipId)})`);
       }
       if (e.type === 'villageFired') {
         this.villageShots++;
@@ -1134,6 +1140,7 @@ export class ArenaLog {
       out.push(`   lost fights ${kind.padEnd(12)} ${String(lost).padStart(3)} (sunk ${t.losses}, taken ${t.captured}); struck at sea ${String(atSea).padStart(3)} = ${pct(atSea)}%, in a boarding ${t.strikesInBoarding} = ${pct(t.strikesInBoarding)}%`);
     }
     out.push(`   hits by ammunition: round ${this.ammoHits.round}, chain ${this.ammoHits.chain}, grape ${this.ammoHits.grape}; men lost ${Math.round(this.menLost)}, sail points torn ${Math.round(this.sailsTorn)}`);
+    out.push(`   wounds: ${(['fire', 'leak', 'rudder', 'mast'] as const).map((k) => `${k} ${this.wounds[`${k} hit`] ?? 0} (mended ${this.wounds[`${k} mended`] ?? 0}${this.wounds[`${k} sank`] ? `, sank ${this.wounds[`${k} sank`]}` : ''})`).join(', ')}`);
     out.push(`   raking fire: hull hits into the stern ${this.raked.stern}, into the bow ${this.raked.bow}, into a side ${this.raked.side}; men lost to raking ${this.raked.men}, guns thrown over ${this.raked.guns}`);
     out.push(...this.villageSummary(), ...this.tollSummary(world), ...this.moneySummary(world));
     out.push(`   credit by contribution: ${this.creditLines} sinkings shared; the biggest share went to someone other than the last ball's shooter in ${this.creditNotLast}`);

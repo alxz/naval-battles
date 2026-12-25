@@ -297,3 +297,7 @@ D152. `sim/rake.ts` (`rakeEnd`, `rakeFrom`, `upsetGun`), `damage.json` `rake`; e
 ## LAN-2 (24 Dec 2026)
 
 D153. `net/sideChoice.ts` choice `renegade` (label RIVALS); `HostCore.addShip` gives each person a team of his own (`OWN_TEAM_FROM` 1000); `view/respawn.ts` `rivalSpot`; `slimWorld` empties `attPlan` / `defPlan`; `sim/prize.ts`: a person's ship cannot be sent as a prize, taken = he is sunk and gets a new sloop, released = at least a sailing crew. Tests `net/lanDuel.test.ts`, `lanVillage.test.ts`. Rule from now on: every step that touches a fight is also checked in LAN. `dev-log-lan-2.md`.
+
+## ST-2 (25 Dec 2026)
+
+D154. `sim/wounds.ts` (`rollWound`, `stepWounds`, `mendOrder`, `rudderFactor`, `mastFactor`), `data/wounds.json`; `ShipState.wounds`, `mendFirst`, `woundedBy`; command `mendFirst`, event `wound`. Screen: `view/woundView.ts`, `scenes/WoundBar.ts` (key J), `Cannonballs.burn`, row DAMAGE in `targetInfo`. Follow-up: more collisions in the arena (pairs rubbing), look in ST-3. `dev-log-st-2.md`. Next: CR-0 free captain (own mode CAREER, neutral to the nations, saving).

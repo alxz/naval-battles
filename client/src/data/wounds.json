@@ -1,0 +1,12 @@
+{
+  "chance": { "fire": 0.02, "leak": 0.045, "rudderStern": 0.15, "mastRound": 0.04, "mastChain": 0.1 },
+  "fireStart": 0.4,
+  "fireGrowsPerSecond": 0.015,
+  "fireHullPerSecond": 0.004,
+  "fireSailsPerSecond": 0.01,
+  "leakHullPerSecond": 0.003,
+  "rudderTurn": 0.45,
+  "mastSpeed": 0.65,
+  "mendSeconds": { "fire": 20, "leak": 30, "rudder": 30, "mast": 45 },
+  "leastWork": 0.4
+}

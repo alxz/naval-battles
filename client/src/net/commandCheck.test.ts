@@ -42,6 +42,7 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   villageRound: { type: 'villageRound', shipId: 1, style: 'hold', help: [true, false, false], citadel: 'terms' },
   villageDeed: { type: 'villageDeed', shipId: 1, deed: 'bribe', road: 2 },
   villageWatch: { type: 'villageWatch', shipId: 1, villageId: 3, watch: 'gate' },
+  mendFirst: { type: 'mendFirst', shipId: 1, wound: 'leak' },
   villageArms: { type: 'villageArms', shipId: 1, villageId: 3, arms: 'pikes' },
   villageAnswer: { type: 'villageAnswer', shipId: 1, villageId: 3, accept: true },
   villageWithdraw: { type: 'villageWithdraw', shipId: 1 },

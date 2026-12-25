@@ -59,6 +59,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **VB-1f** (done 24 Dec, D151, `dev-log-vb-1f.md`) | iPad fixes, the defence plan, arms, AUTO | |
 | **ST-1** (done 24 Dec, D152, `dev-log-st-1.md`) | raking fire, three characters of captains | |
 | **LAN-2** (done 24 Dec, D153, `dev-log-lan-2.md`) | rivals over the network | |
+| **ST-2** (done 25 Dec, D154, `dev-log-st-2.md`) | wounds of a ship | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

@@ -48,6 +48,8 @@ import { CHARACTER_LEVEL, classWords, pickTarget, targetAsk, targetRows } from '
 import type { TargetFacts } from '../view/targetInfo';
 import { TargetWindow } from './TargetWindow';
 import { BoardPainter } from './BoardPainter';
+import { WoundBar } from './WoundBar';
+import { nextWound, woundCry, woundList, woundRow } from '../view/woundView';
 import { OrdersWindow } from './OrdersWindow';
 import { loadOrders, sameOrders, saveOrders } from '../view/ordersTable';
 import { ordersOf } from '../sim/orders';
@@ -413,6 +415,7 @@ export class SeaScene extends Phaser.Scene {
   private readonly captainsRead = new Set<number>(); // ST-1: ships whose captain you have looked at through the spyglass
   private rakeSign!: BoardPainter; // ST-1: the plate RAKE HER STERN! under the short words at the top
   private rakeCryUntil = 0;
+  private woundBar!: WoundBar; // ST-2
   private zoomGoal = 1; // the whole zoom step we are heading for
   private shownZoom = 1; // the zoom on the screen now (between steps only while changing)
   private targetCircle: Circle | null = null; // the circle the moving target sails round
@@ -563,6 +566,12 @@ export class SeaScene extends Phaser.Scene {
     this.islands = new Islands(this);
     this.spyglass = new Spyglass(this);
     this.rakeSign = new BoardPainter(this, 105);
+    this.woundBar = new WoundBar(this, (wound) => this.sim.queueCommand({ type: 'mendFirst', shipId: this.myId, wound }));
+    this.input.keyboard?.on('keydown-J', () => {
+      const me = this.ship(this.myId); // ST-2: the next wound goes first
+      const wound = me && !this.arena ? nextWound(me) : null;
+      if (wound) this.sim.queueCommand({ type: 'mendFirst', shipId: this.myId, wound });
+    });
     this.portMarks = new PortMarks(this);
     this.villageMarks = new VillageMarks(this);
     this.shipBars = new ShipBars(this);
@@ -1454,6 +1463,7 @@ export class SeaScene extends Phaser.Scene {
     const seenEvents = events.filter((e) => e.type !== 'gunFired' || shotSeen(known, this.sim.world, e.shipId, seeAll));
     this.playJuice(seenEvents, halfW);
     this.cannonballs.play(seenEvents, s, this.sim.world.wind, (id) => this.ship(id)?.headingRad);
+    this.cannonballs.burn(this.sim.world.ships.filter((sh, i) => (known[i]?.shown ?? true) && !sh.sunk), s, this.sim.world.wind, this.paused ? 0 : seconds); // ST-2
     this.cannonballs.update(this.sim.world.balls.filter((b) => shotSeen(known, this.sim.world, b.shipId, seeAll)), alpha * STEP_SECONDS, s, seconds);
 
     const me = poses[this.focusIndex];
@@ -1509,6 +1519,7 @@ export class SeaScene extends Phaser.Scene {
       const away = this.boardScreen.isOpen();
       this.villageScreen.update(away ? null : homeView(this.sim.world, this.myId), away ? null : assaultView(this.sim.world, this.myId), seconds, this.lanOn());
       const covered = away || this.arena || !this.started || this.paused || this.ended || this.villageScreen.isOpen() || this.chart.isOpen() || this.portCard.isOpen() || this.tavern.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.shipConsole.isShown() || this.banner.isShown();
+      this.woundBar.update(covered || this.arena ? null : woundRow(myShip, hudLayout(this.scale.width, this.scale.height, this.touch !== null, this.hud.isShipOpen()), this.touch !== null), this.time.now / 1000);
       this.defenceCard.update(covered ? null : defenceView(this.sim.world, this.myId), this.scale.width, this.scale.height);
     }
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
@@ -2570,6 +2581,7 @@ export class SeaScene extends Phaser.Scene {
   /** HC-4: the screen rectangles of the windows, cards and messages that are up now (a click on them is never a click on the sea). */
   private windowRects(): { x: number; y: number; w: number; h: number }[] {
     const list: ({ x: number; y: number; w: number; h: number } | null)[] = [
+      this.woundBar.bounds(), // ST-2
       this.legendCard.bounds(),
       this.legendStory.bounds(),
       this.jobCard.bounds(),
@@ -3136,6 +3148,11 @@ export class SeaScene extends Phaser.Scene {
     const shake = (how: { ms: number; intensity: number }): void => {
       if (v.screenShake) cam.shake(how.ms, how.intensity);
     };
+    const hurt = myId >= 0 ? woundCry(events, myId) : null; // ST-2: it matters more than a raking hit
+    if (hurt) {
+      this.rakeCryUntil = this.time.now + 2500;
+      this.say(hurt.words, hurt.good, 2400);
+    }
     const cry = myId >= 0 && this.time.now >= this.rakeCryUntil ? rakeCry(events, myId) : null; // ST-1
     if (cry) {
       this.rakeCryUntil = this.time.now + 5000;
@@ -3303,6 +3320,7 @@ export class SeaScene extends Phaser.Scene {
       flagSure: friend || seen === 'struck' || seen === 'pirates' || seen === 'renegade' || distanceM <= RENEGADE.hoistM,
       ...(seen && t.name !== undefined ? { name: t.name } : {}),
       ...(!friend && characterOf(this.sim.world, t) ? { character: this.captainsRead.has(t.id) ? characterOf(this.sim.world, t)! : null } : {}),
+      wounds: woundList(t),
       sunk: t.sunk,
       repairing: t.repairing,
       friend,

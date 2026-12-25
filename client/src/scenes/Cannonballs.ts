@@ -3,7 +3,8 @@ import artJson from '../data/shipArt.json';
 import { sideAngleRad } from '../sim/guns';
 import { ballSpinTurnsPerSecond, ballTexture } from '../view/ballLook';
 import { flotsamCount } from '../view/cargoLook';
-import type { Ball, SimEvent, WindNow } from '../sim/types';
+import { SHIP_CLASSES } from '../sim/data';
+import type { Ball, ShipState, SimEvent, WindNow } from '../sim/types';
 
 /** Screen pixels up per metre of height: the same number the ship pictures were drawn with. */
 const HEIGHT_SCALE = artJson.heightScale;
@@ -185,6 +186,21 @@ export class Cannonballs {
     }
   }
 
+  /** ST-2: ships on fire: flames on the deck and dark smoke that the wind takes. More of both for a bigger fire. */
+  burn(ships: readonly ShipState[], s: number, wind: { fromRad: number; strength: number }, dt: number): void {
+    const downwind = wind.fromRad + Math.PI;
+    for (const ship of ships) {
+      const fire = ship.wounds?.fire ?? 0;
+      const length = SHIP_CLASSES[ship.shipClass]?.length ?? 30;
+      if (fire <= 0 || Math.random() > dt * (8 + 16 * fire)) continue;
+      const along = (Math.random() - 0.5) * length * 0.6;
+      const x = ship.x + Math.cos(ship.headingRad) * along;
+      const y = ship.y + Math.sin(ship.headingRad) * along;
+      this.addFading('flame', x, y - 2, s, 0.5 + Math.random() * 0.4, 0.4, { vx: Math.cos(downwind) * 2, vy: Math.sin(downwind) * 2 - 4, alpha: 0.95 });
+      if (Math.random() < 0.45) this.addFading('soot', x, y - 5, s, 2.2 + Math.random(), 1.8, { vx: Math.cos(downwind) * (3 + 5 * wind.strength), vy: Math.sin(downwind) * (3 + 5 * wind.strength) - 1, alpha: 0.55, delay: 0.15 });
+    }
+  }
+
   private addFading(
     key: string,
     x: number,
@@ -195,7 +211,7 @@ export class Cannonballs {
     more: { vx?: number; vy?: number; alpha?: number; delay?: number; rotation?: number } = {},
   ): void {
     const delay = more.delay ?? 0;
-    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' ? 3.5 : key === 'flash' || key === 'muzzle' ? 4 : key === 'barrel' || key.startsWith('crate') ? 1 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
+    const image = this.scene.add.image(x * s, y * s, key).setDepth(key === 'smoke' || key === 'soot' ? 3.5 : key === 'flame' ? 3.6 : key === 'flash' || key === 'muzzle' ? 4 : key === 'barrel' || key.startsWith('crate') ? 1 : 3).setScale(Math.max(1, s)).setVisible(delay <= 0).setRotation(more.rotation ?? 0);
     if (key === 'flash' || key === 'muzzle') image.setBlendMode(Phaser.BlendModes.ADD); // fire adds light to the sea
     this.fading.push({ image, x, y, vx: more.vx ?? 0, vy: more.vy ?? 0, age: -delay, life, grow, alpha: more.alpha ?? 1 });
   }
@@ -206,6 +222,15 @@ export class Cannonballs {
     g.fillStyle(0x1a1a1a, 1);
     g.fillRect(0, 0, 3, 3);
     g.generateTexture('ball', 3, 3);
+    g.clear();
+    // ST-2: a tongue of flame (5 x 7) and a puff of soot (7 x 7).
+    g.fillStyle(0xe0402a, 1).fillRect(2, 0, 1, 2).fillRect(1, 2, 3, 2).fillRect(0, 4, 5, 3);
+    g.fillStyle(0xff9a2e, 1).fillRect(2, 2, 1, 2).fillRect(1, 4, 3, 3);
+    g.fillStyle(0xffe066, 1).fillRect(2, 4, 1, 3);
+    g.generateTexture('flame', 5, 7);
+    g.clear();
+    g.fillStyle(0x2b2724, 1).fillRect(2, 0, 3, 7).fillRect(0, 2, 7, 3).fillRect(1, 1, 5, 5);
+    g.generateTexture('soot', 7, 7);
     g.clear();
     // Chain shot: two brown half-balls joined by a chain (5 x 3), it tumbles in flight.
     g.fillStyle(0x8a5226, 1);

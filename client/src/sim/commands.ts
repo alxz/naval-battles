@@ -14,6 +14,7 @@ import { nextRandom } from './random';
 import { AMMO, AUTOPILOT, GUNS, ISLANDS, SHIP_CLASSES, WORLD, BOTS } from './data';
 import { newBot } from './bot';
 import { rollSkills } from './skills';
+import { woundSize } from './wounds';
 import { orderBroadside } from './guns';
 import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
@@ -133,6 +134,10 @@ export function applyCommand(world: World, command: Command): void {
     }
     case 'setElevation':
       ship.elevationDeg = clamp(command.valueDeg, 0, GUNS.maxElevationDeg);
+      break;
+    case 'mendFirst': // ST-2
+      if (command.wound === 'auto') delete ship.mendFirst;
+      else if (woundSize(ship, command.wound) > 0) ship.mendFirst = command.wound;
       break;
     case 'setAmmo':
       if (AMMO.types[command.ammo]) ship.ammo = command.ammo;

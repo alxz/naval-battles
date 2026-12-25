@@ -76,6 +76,9 @@ export interface ShipState {
   sunk: boolean; // a sunk ship stays in the list (for the picture) but takes no part any more
   battleSkill: number; // the captain's Battle skill 0..10 (plan 4.4 and 4.7); 4 for everyone until captains come (M6)
   team: number; // ships of different teams are enemies (0 = you, 1 = the bots, for now)
+  wounds?: Partial<Record<WoundKind, number>>; // ST-2: open wounds and their size 0..1 (absent = none)
+  mendFirst?: WoundKind; // ST-2: what the captain wants mended first (absent = the usual order)
+  woundedBy?: number; // ST-2: who made the last wound (she sinks by it: his win)
   repairing: boolean; // the crew is mending the hull this step (sim/repair.ts); set by the simulation
   /**
    * Port law (D40): set when this ship broke the peace of a port. `port` = index into the list of ports.
@@ -139,6 +142,23 @@ export interface SkillParams {
 }
 
 /** Collisions and repair (data/damage.json). */
+/** ST-2: what a hard hit may leave besides the hull points (sim/wounds.ts). */
+export type WoundKind = 'fire' | 'leak' | 'rudder' | 'mast';
+
+/** ST-2: the numbers of the wounds (data/wounds.json). Shares are of the full hull or the full sails. */
+export interface WoundParams {
+  chance: { fire: number; leak: number; rudderStern: number; mastRound: number; mastChain: number }; // for one ball that hits there
+  fireStart: number; // the size of a new fire (it grows)
+  fireGrowsPerSecond: number;
+  fireHullPerSecond: number; // at size 1
+  fireSailsPerSecond: number;
+  leakHullPerSecond: number;
+  rudderTurn: number; // the turning left with a fresh rudder wound
+  mastSpeed: number; // the speed left with a fresh mast wound
+  mendSeconds: Record<WoundKind, number>; // a full crew, from size 1
+  leastWork: number; // the slowest a short crew works (share of a full one)
+}
+
 /** ST-1: which end of the ship a ball came in at when it flies along the deck. */
 export type RakeEnd = 'bow' | 'stern';
 

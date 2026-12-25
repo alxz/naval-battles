@@ -5,6 +5,7 @@ import netJson from '../data/net.json';
 import botsJson from '../data/bots.json';
 import friendFireJson from '../data/friendFire.json';
 import damageJson from '../data/damage.json';
+import woundsJson from '../data/wounds.json';
 import gunsJson from '../data/guns.json';
 import autopilotJson from '../data/autopilot.json';
 import ordersJson from '../data/orders.json';
@@ -22,7 +23,7 @@ import upwindJson from '../data/upwind.json';
 import shipsJson from '../data/ships.json';
 import windJson from '../data/wind.json';
 import worldJson from '../data/world.json';
-import type { NetParams, AmmoParams, AmmoType, AutopilotParams, OrderParams, BotParams, FriendFireParams, DamageParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, WaveStyle, PrizeParams, LifeboatParams, WorldBounds } from './types';
+import type { NetParams, AmmoParams, AmmoType, AutopilotParams, OrderParams, BotParams, FriendFireParams, DamageParams, WoundParams, GunParams, Island, Polar, ShipParams, ShoreParams, SkillParams, UpwindParams, SurrenderParams, BoardingParams, WaveParams, WaveStyle, PrizeParams, LifeboatParams, WorldBounds } from './types';
 
 /** The three kinds of ammunition (plan 4.5), in the order of the keys 1 / 2 / 3. */
 export const AMMO: { order: AmmoType[]; types: Record<AmmoType, AmmoParams>; startBroadsides: { chain: number; grape: number } } = {
@@ -165,6 +166,7 @@ export const FRIEND_FIRE: FriendFireParams = friendFireJson;
 
 /** Collisions between ships and repair at sea. */
 export const DAMAGE: DamageParams = damageJson;
+export const WOUNDS: WoundParams = woundsJson;
 
 /** The shore guns of a port (port law, D40). */
 export const SHORE: ShoreParams = shoreJson;

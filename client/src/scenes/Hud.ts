@@ -160,6 +160,10 @@ export class Hud {
   private l: HudLayout = this.base;
   private targetShown = false; // M4b step 4: the target card is drawn this frame (Hud.targetRect)
   private covered = 0;
+  /** ST-2: the phone's ship panel is open (what stands under it moves down). */
+  isShipOpen(): boolean {
+    return this.shipOpen;
+  }
   private shipOpen = false; // phone: the full ship panel (compass, sails, bars) is open; closed = a mini panel (M3 step 7e)
   private lastSize = { w: 640, h: 360 };
   private shipZone?: Phaser.GameObjects.Zone;

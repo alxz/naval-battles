@@ -25,6 +25,7 @@ import { pushShip } from './storm';
 import { cargoSpeedFactor, crewAccelFactor, crewSpeedFactor, crewTurnFactor, sailSpeedFactor } from './condition';
 import { collideShips } from './collide';
 import { stepRepair } from './repair';
+import { mastFactor, rudderFactor, stepWounds } from './wounds';
 import { normalizeAngle, twaDeg } from './angles';
 import { DAMAGE, ISLANDS, polarOf, SHIP_CLASSES, WIND } from './data';
 import { stepGunsAndBalls } from './guns';
@@ -72,6 +73,7 @@ export function windFactor(strength: number): number {
  *   x (0.2 + 0.8 x sail condition)   (M3 step 4: shot-away sails slow the ship)
  *   x crew factor                     (M3 step 4b, 7a: only below the sailing crew it falls much)
  *   x (1 - ladenSlowdown x cargo)     (M3 step 7a: a full hold)
+ *   x mast factor                     (ST-2: a hurt mast)
  *   x seamanship                      (M3 step 7c: bot skills, 0.85..1.2; the Navigation skill joins in M6)
  */
 export function targetSpeed(ship: ShipState, params: ShipParams, wind: WindNow, tuning: Tuning = DEFAULT_TUNING): number {
@@ -81,7 +83,7 @@ export function targetSpeed(ship: ShipState, params: ShipParams, wind: WindNow, 
   // where the polar is higher. Only the near-wind part (up to the no-go angle plus a little) is lifted.
   // it fades out over UPWIND_BLEND_DEG beyond the no-go angle, so the speed does not jump where the polar takes over
   const crawl = twa < noGoDeg + UPWIND_BLEND_DEG ? upwindMps(twa, noGoDeg, ship) * Math.min(1, (noGoDeg + UPWIND_BLEND_DEG - twa) / UPWIND_BLEND_DEG) : 0;
-  const speed = Math.max(polarMps, crawl) * ship.sailLevel * windFactor(wind.strength) * sailSpeedFactor(ship) * crewSpeedFactor(ship) * cargoSpeedFactor(ship);
+  const speed = Math.max(polarMps, crawl) * ship.sailLevel * windFactor(wind.strength) * sailSpeedFactor(ship) * crewSpeedFactor(ship) * cargoSpeedFactor(ship) * mastFactor(ship);
   return damagedSpeed(speed, ship.hull / params.hullPoints);
 }
 
@@ -105,7 +107,7 @@ export function damageSpeedFactor(ship: ShipState, params: ShipParams, d: Damage
   const s = d.slowdown;
   const hullShare = ship.hull / params.hullPoints;
   const hull = hullShare >= s.startShare ? 1 : s.minFactor + (1 - s.minFactor) * Math.max(0, hullShare) / s.startShare;
-  return hull * sailSpeedFactor(ship) * crewSpeedFactor(ship, d);
+  return hull * sailSpeedFactor(ship) * crewSpeedFactor(ship, d) * mastFactor(ship);
 }
 
 /** How much of the turn rate the rudder gives at this speed: minSteerShare at a standstill, 1 from half of top speed. */
@@ -132,7 +134,7 @@ export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt:
 
   // Aground, the crew warps the ship round with boats and anchors: it turns at the full rate.
   // A short-handed ship turns slower (M3 step 4b), aground or not.
-  const steer = (ship.aground ? 1 : steerShare(ship, params, tuning)) * crewTurnFactor(ship) * seamanshipTurn(ship);
+  const steer = (ship.aground ? 1 : steerShare(ship, params, tuning)) * crewTurnFactor(ship) * seamanshipTurn(ship) * rudderFactor(ship);
   ship.headingRad = normalizeAngle(ship.headingRad + params.turnRate * ship.rudder * steer * dt);
 
   ship.x += Math.cos(ship.headingRad) * ship.speed * dt;
@@ -214,6 +216,7 @@ export function stepWorld(
   collideShips(world, islands); // ships cannot sail through each other
   stepBoarding(world, dt); // M4-2 (D93): locked pairs drift together; their crews fight in rounds
   stepPrizes(world, dt, undefined, islands); // M4-3 (D94): prizes reaching a port are sold; too slow, they are lost
+  stepWounds(world, dt); // ST-2: fire, leaks, and the men who fight them
   stepRepair(world, dt); // crews mend the hull when it is safe
   stepEconomy(world, PORTS); // E1-1: who came into a port pays its fee
   stepPortBudget(world, PORTS); // E2-1: production in, upkeep out, once a minute

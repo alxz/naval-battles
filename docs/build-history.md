@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- ST-2: a hard hit may leave a wound: fire, leak, rudder or mast; the crew mends one at a time, press a sign beside your ship panel (or J) to choose what goes first; burning ships show flames and smoke
 - LAN-2: LAN: a new side RIVALS in the lobby, each captain for himself: people can fight each other at sea, board each other and storm or defend villages; rivals start far apart, a beaten captain always gets a new sloop
 - ST-1: a shot into the bow or the stern (raking fire) hurts more, with a sign when you can do it; bot captains are gunners, boarders or careful men, seen in the spyglass; a village storm no longer gets stuck, a battle can be continued after the browser was closed, the village elder arranges the defence (AUTO)
 - VB-1e: your own village has a new window on the same field as the battle: the men stand on their posts, a slider with - and + for the garrison, five guard buttons, and a card with buttons when your village is attacked

@@ -14,6 +14,7 @@ import { ballDamage, isOffenderOf, onBallDown, onGunFired } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
 import { rakeEnd, upsetGun } from './rake';
+import { rollWound } from './wounds';
 import { gunneryReload } from './skills';
 import { inTruce } from './truce';
 import type { HitZone } from './hits';
@@ -338,6 +339,7 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
   // M3 step 7b: every hit frightens the crew a little (the share of hull and men it cost).
   const hitParams = SHIP_CLASSES[ship.shipClass];
   if (hitParams) frighten(world, ship.id, hitFear(hitParams, hullLost, crewLost), ball.shipId);
+  rollWound(world, ship, zone, ammo, rake, ball.shipId); // ST-2
   if (hullLost > 0) damageHull(world, ship, hullLost, ball.shipId, undefined, true);
   // M4-1 (D92): men fell: the crew may strike its colours.
   if (crewLost > 0 && !ship.sunk) checkSurrender(world, ship, ball.shipId, 'hit');

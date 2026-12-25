@@ -1,6 +1,6 @@
 # What comes next: sea fights, career, village strategy (approved 24 Dec 2026)
 
-Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), next ST-2. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
+Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), ST-2 is done (`dev-log-st-2.md`), next CR-0. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
 
 | No | Step | What the player gets |
 |---|---|---|
@@ -8,10 +8,10 @@ Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.
 | 2 | ST-2 Wounds of a ship | rudder, mast, leak, fire; the crew repairs, the player picks what first |
 | 3 | CR-0 Free captain | a CAREER mode and saving |
 | 4 | CR-1 Reputation | nations learn of attacks from witnesses |
-| 5 | SH-1 Shipyard | hull, guns, sails: two levels each, every one with a drawback |
-| 6 | CR-2 Experience | skills |
-| 7 | VB-2 Village strategy | a quick storm for the impatient, a deep plan for the rest |
-| 8 | MIS-1 More kinds of missions (new, place proposed) | Solo and Career: not only "go there" and "catch her" |
+| 5 | MIS-1 More kinds of missions | first three: blockade, alive, relief |
+| 6 | SH-1 Shipyard | hull, guns, sails: two levels each, every one with a drawback |
+| 7 | CR-2 Experience | skills |
+| 8 | VB-2 Village strategy | a quick storm for the impatient, a deep plan for the rest |
 | 9 | ST-3, CR-3, CR-4 | manoeuvre orders, governor, squadron |
 
 Why: career stands on the sea fight; upgrades matter once a ship is saved between sessions; the village is playable already.
@@ -41,3 +41,4 @@ Solo: one evening each. Career: the same missions, but the nations remember the 
 2. Career, five proposals: yes (own mode; a nation learns only from witnesses; a new ship clears the name if nobody saw; the Combat skill stays; no wages for now).
 3. Wounds: the crew repairs by itself, the player picks what first.
 4. LAN: every new step of a fight works and is checked over the network (the side RIVALS, LAN-2). Career stays Solo only.
+5. MIS-1: the first three missions, after CR-1: yes (25 Dec).
