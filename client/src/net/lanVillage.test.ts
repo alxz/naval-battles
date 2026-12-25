@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../sim/world';
 import { landingOf, sideKey } from '../sim/villages';
+import { wallsView } from '../view/wallsView';
 import { assaultView } from '../view/assaultView';
 import { defenceView } from '../view/defenceView';
 import { HostCore } from './lanBattle';
@@ -36,6 +37,7 @@ describe('VB-1d: a village fight between two captains in a LAN game', () => {
     core.command(2, { type: 'villageWatch', shipId: b.shipId, villageId: v.id, watch: 'right' });
     play(4);
     expect(v.watch).toBe('right');
+    landingOf(w, a.shipId)!.since = -9999; // LAN-4: the men stand to arms
     core.command(1, { type: 'villageAttack', shipId: a.shipId, men: [5, 20, 5], means: ['axes', 'axes', 'axes'] });
     play(4);
     const s = landingOf(w, a.shipId)!.assault!;
@@ -90,6 +92,7 @@ describe('VB-1d: a village fight between two captains in a LAN game', () => {
     t.core.command(2, { type: 'villageWatch', shipId: t.b, villageId: t.v.id, watch: 'auto' });
     t.play(4);
     expect(defenceView(t.screen.world, t.b)).toMatchObject({ watch: 'auto', arms: 'pikes' });
+    t.w.landings![0]!.since = -9999;
     t.core.command(1, { type: 'villageAttack', shipId: t.a, men: [20, 5, 5], means: ['fire', 'axes', 'axes'] });
     t.play(4);
     expect(defenceView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', arms: 'pikes', foes: [20, 5, 5, 0] });
@@ -116,5 +119,37 @@ describe('VB-1d: a village fight between two captains in a LAN game', () => {
     t.core.command(2, { type: 'villageAttack', shipId: t.b, men: [5, 5, 5], means: ['axes', 'axes', 'axes'] });
     t.play(4);
     expect(landingOf(t.w, t.b)!.assault).toBeDefined();
+  });
+
+  it('LAN-4: the captain is at his village: both choose in secret, the round comes when both are ready', () => {
+    const t = two();
+    Object.assign(t.v, { owner: sideKey(t.w, t.ship(t.b)), captain: t.b, men: 20, gunDownUntil: [1e9, 1e9, 1e9] });
+    t.lie(t.a);
+    t.lie(t.b);
+    t.core.command(1, { type: 'villageLand', shipId: t.a, villageId: t.v.id });
+    t.play(4);
+    expect(wallsView(t.screen.world, t.b)).toBeNull();
+    expect(defenceView(t.screen.world, t.b)).toMatchObject({ stage: 'alarm', canCommand: true });
+    t.core.command(2, { type: 'villageCommand', shipId: t.b, villageId: t.v.id, on: true });
+    t.core.command(2, { type: 'villagePosts', shipId: t.b, villageId: t.v.id, men: [2, 16, 2] });
+    t.play(4);
+    expect(t.w.landings![0]!.posts).toEqual([2, 16, 2]);
+    expect(t.screen.world.landings![0]!.posts).toBeUndefined(); // the attacker's browser must not hold it
+    expect(wallsView(t.screen.world, t.b)).toMatchObject({ stage: 'posts', men: 20 });
+    expect(assaultView(t.screen.world, t.a)).toMatchObject({ captain: 'BORIS', onWalls: true });
+    t.w.landings![0]!.since = -9999;
+    t.core.command(1, { type: 'villageAttack', shipId: t.a, men: [10, 10, 10], means: ['axes', 'axes', 'axes'] });
+    t.play(4);
+    expect(assaultView(t.screen.world, t.a)).toMatchObject({ stage: 'fight', cry: null });
+    expect(wallsView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', yours: [2, 16, 2, 0], theirs: [10, 10, 10, 0], theyWait: 0 });
+    t.core.command(1, { type: 'villageRound', shipId: t.a, style: 'rush' });
+    t.play(4);
+    expect(wallsView(t.screen.world, t.b)!.theyWait).toBeGreaterThan(5);
+    expect(t.screen.world.landings![0]!.assault!.waiting!.style).toBe('hold'); // not what Anna chose
+    t.core.command(2, { type: 'villageDefend', shipId: t.b, villageId: t.v.id, style: 'volley' });
+    t.play(4);
+    const rounds = t.events.flatMap((m) => (m.t === 'snap' ? m.events : [])).filter((e) => e.type === 'villageRound');
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0]).toMatchObject({ aStyle: 'rush', dStyle: 'volley' });
   });
 });

@@ -11,6 +11,7 @@ export interface DefenceCardHost {
   onWatch(villageId: number, watch: WatchChoice): void;
   onArms(villageId: number, arms: ArmsChoice): void;
   onAnswer(villageId: number, accept: boolean): void;
+  onCommand(villageId: number): void; // LAN-4: to the walls yourself
 }
 
 const DEPTH = 150; // over the sea and its buttons, under every window
@@ -44,8 +45,9 @@ export class DefenceCard {
     const l = defenceLayout(width, height, v.stage);
     const u = this.ui;
     const c = l.card;
-    this.zone.setPosition(c.x, c.y).setSize(c.w, c.h).setInteractive();
-    this.zone.input?.hitArea.setTo(0, 0, c.w, c.h);
+    const zh = v.canCommand ? l.command.y + l.command.h - c.y : c.h;
+    this.zone.setPosition(c.x, c.y).setSize(c.w, zh).setInteractive();
+    this.zone.input?.hitArea.setTo(0, 0, c.w, zh);
     u.begin();
     u.plate(c, INK.panel, v.stage === 'terms' ? INK.gold : INK.mine, 0.94, 2);
     this.plan(l.map, v);
@@ -81,6 +83,12 @@ export class DefenceCard {
       button(1, INK.gold, INK.dark, 'FIGHT ON', ['THEY STORM THE HOUSE', 'THEY STORM'], false);
     }
     if (v.stage !== 'terms') this.answered = '';
+    if (v.canCommand) {
+      const r = l.command;
+      u.plate(r, INK.green, INK.gold, 1, 2);
+      u.text('main', 'TO THE WALLS: I COMMAND', r.x + r.w / 2, r.y + r.h / 2 - 4, '#ffffff', 0.5, r.w - 8);
+      this.acts.push({ r, act: () => this.host.onCommand(v.villageId) });
+    }
     u.end();
   }
 

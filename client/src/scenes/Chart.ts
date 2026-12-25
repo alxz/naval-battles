@@ -644,7 +644,7 @@ export class Chart {
         if (flag.texture.key !== key) flag.setTexture(key);
         flag.setPosition(x + 3, y - 3).setVisible(true);
       } else flag.setVisible(false);
-      const words = v.shown === null ? '?' : v.own && v.men !== undefined ? String(v.men) : '';
+      const words = v.shown === null ? '?' : [v.own && v.men !== undefined ? String(v.men) : '', v.captain ?? ''].filter((w) => w !== '').join(' ');
       if (mark.text !== words) mark.setText(words).setColor(v.own ? '#1f6e2a' : '#3d2c17');
       mark.setPosition(x + (key ? 16 : 5), y).setVisible(words !== '');
     });

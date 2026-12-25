@@ -21,7 +21,10 @@ function two(): World {
   w.ships.forEach((s, i) => Object.assign(s, { nation: i === 0 ? 'france' : 'england', shipClass: 'brigantine', crew: SHIP_CLASSES['brigantine']!.crew, gold: 500, x: v.pierX + 20 * i, y: v.pierY, speed: 0 }));
   return w;
 }
-const land = (w: World, id: number): void => applyCommand(w, { type: 'villageLand', shipId: id, villageId: w.villages![0]!.id });
+const land = (w: World, id: number): void => {
+  applyCommand(w, { type: 'villageLand', shipId: id, villageId: w.villages![0]!.id });
+  for (const l of w.landings ?? []) l.since = -9999;
+};
 const storm = (w: World, id: number): void => applyCommand(w, { type: 'villageAttack', shipId: id, men: [5, 5, 5], means: ['axes', 'axes', 'axes'] });
 
 describe('VB-1f: the storm that could not start (iPad, 24 Dec)', () => {

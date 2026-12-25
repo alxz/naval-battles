@@ -4,7 +4,8 @@ import { crewCap } from '../sim/data';
 import { wholeCrew } from '../sim/condition';
 import type { AssaultKind, WatchKind, World } from '../sim/types';
 import { isNight, kindOf, watchOf } from '../sim/villageAssault';
-import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
+import { captainOf } from '../sim/captains';
+import { VILLAGES, commanderOf, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { ArmsChoice, WatchChoice } from './defenceView';
 import { coatOf } from './assaultView';
 import { boxes } from './boardLayout';
@@ -17,6 +18,7 @@ export interface HomeView {
   night: boolean;
   mine: string; // the coats of your men
   nation: string; // the same: they are the watch here
+  captain: string; // LAN-4: another captain of your side commands here ('' = you do): you may only add men
   garrison: number;
   room: number;
   aboard: number;
@@ -38,7 +40,9 @@ export function homeView(world: World, myId: number): HomeView | null {
   if (!me || !l || !v) return null;
   const key = sideKey(world, me);
   if (v.owner !== key) return null;
-  const takeRoom = Math.max(0, crewCap(me.shipClass) - wholeCrew(me));
+  const boss = commanderOf(world, v);
+  const captain = boss && boss.id !== me.id ? (captainOf(world, boss.id)?.name ?? '').toUpperCase() : '';
+  const takeRoom = captain ? 0 : Math.max(0, crewCap(me.shipClass) - wholeCrew(me));
   return {
     villageId: v.id,
     name: v.name.toUpperCase(),
@@ -46,6 +50,7 @@ export function homeView(world: World, myId: number): HomeView | null {
     night: isNight(world),
     mine: coatOf(key),
     nation: coatOf(key),
+    captain,
     garrison: v.men,
     room: v.room,
     aboard: wholeCrew(me),

@@ -9,6 +9,8 @@ import {
 } from '../view/assaultView';
 import type { AssaultLayout, AssaultResult, AssaultView, FieldShot } from '../view/assaultView';
 import { FIGHT_T } from '../view/assaultFight';
+import { asShares, rememberedPlan } from '../view/settings';
+import type { PostingSettings } from '../view/settings';
 import { crySound, soundFirst, soundSeconds, soundSlot } from '../view/boardFx';
 import type { IconKey } from '../view/boardingIcons';
 import { inside } from '../view/boardingLayout';
@@ -24,6 +26,8 @@ export interface AssaultScreenHost {
   onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice): void;
   onDeed(deed: VillageDeed, road?: number): void;
   onWithdraw(): void;
+  /** SET-1: how the captain liked his men split the last time (the screen reads and writes it). */
+  posting: PostingSettings;
   sfx(key: SoundKey, loudness: number, pan: number): void;
 }
 
@@ -118,8 +122,10 @@ export class AssaultScreen {
     this.view = view;
     this.tab = view.stage === 'fight' ? 'plan' : 'deeds';
     this.bribing = false;
-    this.split = defaultSplit(defaultParty(view.them, view.canLand));
-    this.means = ['axes', 'axes', 'axes'];
+    const party = defaultParty(view.them, view.canLand);
+    const plan = rememberedPlan(this.host.posting.storm, party, view.items);
+    this.split = plan?.split ?? defaultSplit(party);
+    this.means = plan?.means ?? ['axes', 'axes', 'axes'];
     this.style = 'hold';
     this.help = [true, true, true];
     this.count = READY_SECONDS;
@@ -190,6 +196,7 @@ export class AssaultScreen {
     }
     if (view && !this.shown) this.open(view);
     this.think = Math.max(0, this.think - seconds);
+    if (view?.thinking) this.waiting = Math.max(this.waiting, 0.3); // LAN-4: you are ready, their captain still chooses
     if (view?.asked) this.think = Math.max(this.think, 0.2); // VB-1d: a living holder thinks as long as he has time
     if (this.fought && this.think <= 0 && this.view) this.act(this.fought, this.view, view);
     if (view && !this.result && !this.acting) {
@@ -305,10 +312,11 @@ export class AssaultScreen {
   }
 
   private attack(): void {
-    if (this.waiting > 0 || this.split.every((n) => n <= 0)) return;
+    if (this.waiting > 0 || this.split.every((n) => n <= 0) || (this.view?.toArms ?? 0) > 0) return;
     this.waiting = 1;
     this.tried = 1.5;
     this.count = READY_SECONDS;
+    this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
     this.host.onAttack([...this.split], [...this.means]);
   }
 
@@ -404,6 +412,14 @@ export class AssaultScreen {
         u.icon(STYLE_ICONS[v.cryStyle], l.cry.x + 12, l.cry.y + l.cry.h / 2, 1);
       }
       u.text('main', v.cry, l.cry.x + 24 + (l.cry.w - 28) / 2, l.cry.y + l.cry.h / 2 - 4, '#16202e', 0.5, l.cry.w - 32);
+    }
+    if (v.onWalls && v.phase !== 'citadel') {
+      // LAN-4: no shout to hear: their captain is there himself and chooses in secret, as you do
+      u.plate(l.cry, INK.blue, INK.gold, 1, 2);
+      u.text('main', [`CAPTAIN ${v.captain} COMMANDS THEM`, `${v.captain} COMMANDS`], l.cry.x + l.cry.w / 2, l.cry.y + l.cry.h / 2 - 4, '#ffffff', 0.5, l.cry.w - 8);
+    } else if (v.captain && !fighting) {
+      u.plate(l.cry, INK.plate, INK.edge, 0.92);
+      u.text('main', [`VILLAGE OF CAPTAIN ${v.captain}`, `OF ${v.captain}`], l.cry.x + l.cry.w / 2, l.cry.y + l.cry.h / 2 - 4, '#ffe066', 0.5, l.cry.w - 8);
     }
     if (this.note) {
       u.plate(l.line, INK.panel, INK.edge, 0.9);
@@ -552,7 +568,8 @@ export class AssaultScreen {
     const used = this.means.filter((m) => m !== 'axes').length;
     u.plate({ x: Math.round(l.panel.w / 2) - 100, y: l.panel.y - 14, w: 200, h: 13 }, INK.panel, INK.edge, 0.9);
     u.text('small', `ITEMS LEFT ${Math.max(0, v.items - used)}   MEN ${this.split.reduce((s, n) => s + n, 0)} OF ${v.canLand}`, l.panel.w / 2, l.panel.y - 11, '#ffffff', 0.5);
-    this.button(l.onward, 'START', '', INK.green, this.split.some((n) => n > 0) ? () => this.attack() : null);
+    if (v.toArms > 0) this.button(l.onward, `${v.toArms} S`, 'THEY RUN TO ARMS', INK.green, null);
+    else this.button(l.onward, 'START', v.onWalls ? 'HE WAITS FOR YOU' : '', INK.green, this.split.some((n) => n > 0) ? () => this.attack() : null);
   }
 
   private drawRound(v: AssaultView): void {
@@ -568,8 +585,13 @@ export class AssaultScreen {
       u.plate(l.ready, INK.green, INK.light);
       const cx = l.ready.x + l.ready.w / 2;
       const cy = l.ready.y + l.ready.h / 2;
-      u.text('big', 'READY?', cx, cy - 17, '#ffffff', 0.5, l.ready.w - 6);
-      u.text('main', `${Math.max(0, Math.ceil(this.count))} S`, cx, cy + 6, '#ffffff');
+      if (v.thinking) {
+        u.text('main', 'YOU ARE READY', cx, cy - 12, '#ffffff', 0.5, l.ready.w - 6);
+        u.text('small', [`${v.captain} CHOOSES`, 'HE CHOOSES'], cx, cy + 3, '#ffffff', 0.5, l.ready.w - 6);
+      } else {
+        u.text('big', 'READY?', cx, cy - 17, '#ffffff', 0.5, l.ready.w - 6);
+        u.text('main', `${Math.max(0, Math.ceil(this.count))} S`, cx, cy + 6, '#ffffff');
+      }
       if (this.waiting <= 0) this.buttons.push({ r: l.ready, act: () => this.go() });
     }
     if (v.phase === 'roads') {

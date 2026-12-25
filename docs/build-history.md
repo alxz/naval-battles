@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- LAN-4: your settings are kept for the next session (sound, volume, auto zoom, Christmas look, how you post your men in a storm, a guard and a boarding); LAN: a village belongs to the captain who took it, he alone gets the alarm and answers the terms, and when he is at his village he commands the defence from the walls himself
 - LAN-3: LAN: every captain chooses his own flag in the lobby (Spain, France, England, Jolly Roger, or the red Bloody Flag of a renegade), also when he enters a running game; the same flag = allies, different flags = enemies; captains never start at one point; the renegade flag is red now
 - ST-2: a hard hit may leave a wound: fire, leak, rudder or mast; the crew mends one at a time, press a sign beside your ship panel (or J) to choose what goes first; burning ships show flames and smoke
 - LAN-2: LAN: a new side RIVALS in the lobby, each captain for himself: people can fight each other at sea, board each other and storm or defend villages; rivals start far apart, a beaten captain always gets a new sloop

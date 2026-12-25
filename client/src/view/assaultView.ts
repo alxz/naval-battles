@@ -4,10 +4,11 @@
 import boardingData from '../data/boarding.json';
 import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
 import { boardStock, goldOf } from '../sim/boarding';
+import { captainOf } from '../sim/captains';
 import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
 import type { AssaultKind, AssaultMeans, VillageDeed, WaveStyle, World } from '../sim/types';
-import { battleAt, isNight, kindOf, watchOf } from '../sim/villageAssault';
+import { battleAt, defenderNow, holderOf, isNight, kindOf, toArmsLeft, watchOf } from '../sim/villageAssault';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
@@ -56,6 +57,10 @@ export interface AssaultView {
   offered: boolean;
   asked: number; // VB-1d: seconds left for a living holder to answer your terms (0: nobody is thinking)
   blockedBy: string; // VB-1f: another ship fights for this village now: wait ('' = nobody)
+  toArms: number; // LAN-4: seconds till the men of a living captain stand to arms (no storm before)
+  captain: string; // LAN-4: the living captain who commands this village ('' = nobody)
+  onWalls: boolean; // LAN-4: ... and he stands on the walls himself: no shout to hear
+  thinking: boolean; // LAN-4: you are ready, he still gives his order
   alarmed: boolean;
   deeds: DeedCard[];
   gateOpen: boolean;
@@ -104,7 +109,7 @@ export function nextMeans(means: readonly AssaultMeans[], road: number, items: n
   return out;
 }
 
-function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: number, canLand: number): DeedCard[] {
+function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: number, canLand: number, held: boolean): DeedCard[] {
   const me = world.ships.find((s) => s.id === shipId)!;
   const l = landingOf(world, shipId)!;
   const d = l.deeds;
@@ -117,6 +122,7 @@ function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: nu
     else if ((d?.done.length ?? 0) >= ASSAULT.maxDeeds) why = 'NO MORE TONIGHT';
     else if (deed === 'gate' && !ASSAULT.kinds[kind].gate) why = 'NO GATE HERE';
     else if (deed === 'gate' && chance <= 0) why = 'ONLY AT NIGHT';
+    else if (deed === 'buy' && held) why = 'ASK ITS CAPTAIN';
     else if (gold < price) why = 'TOO LITTLE GOLD';
     return { deed, title, price: `${about ? '~' : ''}${price} GOLD`, chance: `${about ? '~' : ''}${Math.round(chance * 100)}%`, open: why === '', why };
   };
@@ -144,7 +150,8 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   if (v.owner === key) return null;
   const fighter = battleAt(world, l.villageId, myId);
   const s = l.assault;
-  const kind = s?.kind ?? kindOf(v, new Set([key]));
+  const holder = holderOf(world, v, myId);
+  const kind = s?.kind ?? kindOf(v, new Set(holder ? [key, v.owner] : [key]));
   const shown = l.shown;
   const canLand = menToLand(me);
   const spied = !!l.deeds?.spied;
@@ -155,11 +162,13 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     yours = [...s.roads.map((r) => r.a), s.square.a];
     theirs = [...s.roads.map((r) => r.d), s.square.d].map(guess);
   } else if (spied) {
-    const watch = splitMen(v.men, watchOf(v));
+    const watch = splitMen(v.men, l.posts ?? watchOf(v));
     const bribed = l.deeds?.bribedRoad;
     if (bribed !== undefined) watch[bribed]! -= Math.floor(watch[bribed]! / 2);
     theirs = [...watch, 0];
   }
+  const captain = holder ? (captainOf(world, holder.id)?.name ?? '').toUpperCase() : '';
+  const onWalls = defenderNow(world, l, v) !== undefined;
   const full = ASSAULT.kinds[kind].spirit;
   const vet = (me.veterancy ?? 0) > 0.2 ? ASSAULT.veteranSpirit : 0;
   return {
@@ -186,13 +195,17 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     exact: spied && !s,
     means: s ? s.roads.map((r) => r.means) : ['axes', 'axes', 'axes'],
     repelled: s ? s.roads.map((r) => r.repelled) : [false, false, false],
-    cry: s ? cryLine(s.cry, s.defStart, v.id, s.round) : null,
-    cryStyle: s ? s.cry : null,
+    cry: s && !onWalls ? cryLine(s.cry, s.defStart, v.id, s.round) : null,
+    cryStyle: s && !onWalls ? s.cry : null,
     offered: !!s?.offered,
     asked: s?.asked ? Math.max(1, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
     blockedBy: s || fighter === undefined ? '' : `${(world.ships.find((x) => x.id === fighter)?.shipClass ?? 'ship').toUpperCase()} ${fighter}`,
+    toArms: s ? 0 : toArmsLeft(world, l, v),
+    captain,
+    onWalls,
+    thinking: !!s?.waiting,
     alarmed: !!l.deeds?.alarmed,
-    deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand),
+    deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand, holderOf(world, v, myId) !== undefined),
     gateOpen: !!l.deeds?.gateOpen,
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
   };

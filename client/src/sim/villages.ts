@@ -154,6 +154,36 @@ export function defenderWorth(v: Village, captainKeys: ReadonlySet<string>, p: V
   return p.strength.navy;
 }
 
+/** LAN-4: the village has a new commander: the living captain who took it (a bot's prize has none). */
+export function setCaptain(world: World, v: Village, ship: ShipState): void {
+  if (isHuman(world, ship.id)) v.captain = ship.id;
+  else delete v.captain;
+}
+
+/**
+ * LAN-4: the living captain who gives the orders at this village now. The one who took it, wherever he sails; only while he is away from the
+ * game, sunk, or under another flag does the nearest captain of the same side stand in for him. `except`: the attacker.
+ */
+export function commanderOf(world: World, v: Village, except = -1): ShipState | undefined {
+  const fit = (id: number): ShipState | undefined => {
+    const s = id === except ? undefined : world.ships.find((x) => x.id === id);
+    return s && !s.sunk && isHuman(world, id) && sideKey(world, s) === v.owner ? s : undefined;
+  };
+  const own = v.captain !== undefined ? fit(v.captain) : undefined;
+  if (own) return own;
+  let best: ShipState | undefined;
+  let bestD = Infinity;
+  for (const id of humanIds(world)) {
+    const s = fit(id);
+    const d = s ? Math.hypot(s.x - v.x, s.y - v.y) : Infinity;
+    if (s && d < bestD) {
+      best = s;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 /** The village whose landing place is near this ship, or undefined. */
 export function villageNear(world: World, ship: ShipState, p: VillageParams = VILLAGES): Village | undefined {
   let best: Village | undefined;
@@ -220,12 +250,12 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
   let gold = 0;
   let ammo = false;
   if (own) {
-    gold = Math.floor(v.treasury);
+    gold = commanderOf(world, v)?.id === ship.id || !isHuman(world, ship.id) ? Math.floor(v.treasury) : 0; // LAN-4: the chest of a friend is not yours
     v.treasury -= gold;
     ship.gold = goldOf(world, ship) + gold;
     ammo = refillAmmo(ship);
   }
-  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, untilTick: world.tick + Math.round((own || isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * 30), estimate, shown });
+  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, since: world.tick, untilTick: world.tick + Math.round((own || isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * 30), estimate, shown });
   learn(world, key, v, estimate);
   const relation = own ? 'own' : shown === 'none' ? 'unknown' : 'foe';
   world.events.push({ type: 'villageLanded', shipId: ship.id, villageId: v.id, relation, shown, estimate, gold, ammo });
@@ -298,6 +328,7 @@ export function stormVillage(world: World, ship: ShipState, menAsked: number, it
     v.owner = key;
     v.flagUp = true;
     v.held = true; // VIL-8: its new garrison grows
+    setCaptain(world, v, ship);
     v.men = Math.min(v.room, storm.men);
     ship.crew = crewOf(ship) + (storm.men - v.men); // VIL-9: those who do not fit in the village row back
     v.growSeconds = 0;
@@ -342,10 +373,12 @@ export function moveCrew(world: World, ship: ShipState, ashore: number, p: Villa
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   if (!l || !v || v.owner !== sideKey(world, ship)) return false;
   let n = Math.trunc(ashore);
+  if (n < 0 && isHuman(world, ship.id) && commanderOf(world, v)?.id !== ship.id) return false; // LAN-4: you may help a friend's garrison, not take his men
   if (n > 0) n = Math.min(n, menToLand(ship, p), v.room - v.men);
   else n = -Math.min(-n, v.men, Math.max(0, crewCap(ship.shipClass) - wholeCrew(ship)));
   if (n === 0) return false;
   v.men += n;
+  if (n > 0 && v.captain === undefined) setCaptain(world, v, ship); // LAN-4: who puts men into a village without a commander commands it
   ship.crew = crewOf(ship) - n;
   learn(world, sideKey(world, ship), v, v.men);
   world.events.push({ type: 'villageCrew', shipId: ship.id, villageId: v.id, ashore: n, garrison: v.men });

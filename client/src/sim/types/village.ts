@@ -107,6 +107,7 @@ export interface Village {
   held?: boolean; // VIL-8: taken in a storm: its garrison grows, a bot's too
   look?: AssaultKind; // VB-1e: how it looked when it was taken (for the picture only)
   arms?: ArmsKind; // VB-1f: what its holder gave the guard (none: the elder decides)
+  captain?: number; // LAN-4: the ship of the living captain who took it (or put men into it): he alone gives the orders here
   watch?: WatchKind; // VB-1d: how its holder posted the guard (none: the village's own habit)
 }
 
@@ -120,6 +121,9 @@ export interface Landing {
   alarmed?: boolean; // VIL-3: the owner's ships were called (the 'villageAlarm' event came out)
   storm?: Storm; // VIL-4: the storm is on: waves done, men ashore, what the defenders did
   assault?: Assault; // VB-1a: the battle for three roads (sim/assault.ts)
+  since?: number; // LAN-4: the tick the boats came in (a captain's village has time to stand to arms)
+  defender?: number; // LAN-4: the ship of the captain who commands the defence himself, on the spot
+  posts?: number[]; // LAN-4: ... and how he posted his men on the three roads (shares)
   deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
 }
 
@@ -199,6 +203,8 @@ export interface Assault {
   fires: number; // houses set alight: each takes a share of the loot
   offered: boolean; // terms were offered once
   arms?: ArmsKind; // VB-1f: a living captain's village only
+  dOrder?: WaveStyle; // LAN-4: the style the defending captain has ordered for the coming round (stays on a LAN host)
+  waiting?: { untilTick: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice }; // LAN-4: the attacker is ready, the defending captain still chooses
   asked?: { untilTick: number; style: WaveStyle }; // VB-1d: a living holder thinks about the terms; no answer = the storm, in this style
   lostA: number;
   lostD: number;
@@ -234,6 +240,8 @@ export interface AssaultParams {
   armsBonus: number; // the right arms at the right moment
   elder: { sees: number; heavy: number }; // VB-1f: the chance that he sees where they go; the share of men that makes a road the main one
   termsSeconds: number; // a living holder answers the terms within this time
+  toArmsSeconds: number; // LAN-4: nobody storms a living captain's village sooner than this after his boats came in
+  orderSeconds: number; // LAN-4: a captain on the walls has this long for his order when the attacker is ready
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
   deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };

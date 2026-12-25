@@ -1,6 +1,6 @@
 // VB-1d: your village is attacked while you sail: the small card over the sea. Pure (scenes/DefenceCard.ts draws it).
 import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
-import { kindOf, watchOf } from '../sim/villageAssault';
+import { atTheWalls, attackAt, holderOf, kindOf, watchOf } from '../sim/villageAssault';
 import type { ArmsKind, WatchKind, World } from '../sim/types';
 import { sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
@@ -30,6 +30,7 @@ export interface DefenceView {
   gate: boolean; // a palisade with a gate
   keepGold: number; // with the terms accepted
   men: number; // your men in the strong house
+  canCommand: boolean; // LAN-4: you lie at this village: you may command the defence yourself
 }
 
 /** The most urgent attack on a village of your side by somebody else: terms first, then an alarm, then a fight. */
@@ -42,7 +43,7 @@ export function defenceView(world: World, myId: number): DefenceView | null {
   for (const l of world.landings ?? []) {
     const v = world.villages?.find((x) => x.id === l.villageId);
     const foe = world.ships.find((s) => s.id === l.shipId);
-    if (!v || !foe || v.owner !== key || foe.id === myId || sideKey(world, foe) === key) continue;
+    if (!v || !foe || v.owner !== key || foe.id === myId || sideKey(world, foe) === key || holderOf(world, v, foe.id)?.id !== myId) continue; // LAN-4: only its captain is asked
     const s = l.assault;
     const stage = s?.asked ? 'terms' : s ? 'fight' : 'alarm';
     if (best && rank[best.stage] >= rank[stage]) continue;
@@ -62,6 +63,7 @@ export function defenceView(world: World, myId: number): DefenceView | null {
       gate: ASSAULT.kinds[s?.kind ?? kindOf(v, new Set([key]))].gate,
       keepGold: Math.floor(v.treasury * ASSAULT.termsShare),
       men: s?.square.d ?? v.men,
+      canCommand: atTheWalls(me, v) && attackAt(world, v) === l,
     };
   }
   return best;
@@ -73,6 +75,7 @@ export interface DefenceLayout {
   text: { x: number; w: number; y: number }; // title and line, right of the map
   watch: Rect[]; // AUTO and five guards (an alarm)
   arms: Rect[]; // AUTO and three kinds (an alarm)
+  command: Rect; // LAN-4: TAKE COMMAND, under the card
   answers: Rect[]; // ACCEPT and FIGHT ON (terms)
 }
 
@@ -89,6 +92,7 @@ export function defenceLayout(width: number, height: number, stage: DefenceView[
     card,
     map,
     text: { x, w: right, y: card.y + 6 },
+    command: { x: Math.round(width / 2 - 110), y: card.y + h + 4, w: 220, h: 28 },
     watch: stage === 'alarm' ? boxes(6, x, card.y + 32, right, 24, 2) : [],
     arms: stage === 'alarm' ? boxes(4, x, card.y + 70, right, 24, 2) : [],
     answers: stage === 'terms' ? boxes(2, x, card.y + 52, right, 38, 4) : [],

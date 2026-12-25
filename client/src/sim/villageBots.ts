@@ -149,7 +149,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
       return [{ type: 'villageLeave', shipId: ship.id }];
     }
     const waited = world.tick - (landing.untilTick - Math.round(p.decideSeconds * 30));
-    if (landing.assault?.asked) return sails(ship, 0); // VB-1d: the holder thinks about the terms
+    if (landing.assault?.asked || landing.assault?.waiting) return sails(ship, 0); // VB-1d: the holder thinks about the terms
     // VB-1d: a living captain's village: the bot takes longer, so that he can post his guard.
     const wait = !landing.assault && holderOf(world, v, ship.id) ? ASSAULT.alarmSeconds : p.botDecideSeconds;
     if (waited < Math.round(wait * 30)) return sails(ship, 0);

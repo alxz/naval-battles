@@ -305,3 +305,7 @@ D154. `sim/wounds.ts` (`rollWound`, `stepWounds`, `mendOrder`, `rudderFactor`, `
 ## LAN-3 (25 Dec 2026)
 
 D155, replaces the RIVALS side of D153. `Captain.side` / `Captain.navy` in the world; `sideOfCaptain(world, id)`, `navyNations`, `captainTeam`; never read `world.captainSide` for a person in LAN (it is only the fallback of Solo). Network: `hello {pick?, choice?}`, lobby `people[]`, `running`; `HostCore.join(conn, name, choice)`, `portSpot` (no two captains at one point). Screen: `view/bigFlags.ts` (36x24 flags), `scenes/LobbyPanel.ts`; the small `renegade` flag is red. `dev-log-lan-3.md`. Next: CR-0.
+
+## LAN-4 (25 Dec 2026)
+
+D156. **Settings:** `view/settings.ts` (`SettingsKeeper`, key `naval.settings`): panel switches and `posting` (storm plan as shares, guard, arms, boarding AUTO and posts); the scene hands the values in once a second and on `pagehide`, only a change is written. **One captain for a village:** `Village.captain` (a ship id; ids of people are stable), `commanderOf(world, v, except)` is the only way to ask who commands (stand-in: the nearest captain of the side while the owner is away, sunk or under another flag). **The walls:** `Landing.since / defender / posts`, `Assault.dOrder / waiting`; commands `villageCommand`, `villagePosts`, `villageDefend`; screen `scenes/WallsScreen.ts` + `view/wallsView.ts` on the same `AssaultField`. Numbers `toArmsSeconds`, `orderSeconds` in `data/assault.json`. `slimWorld` hides the orders and the posts. `dev-log-lan-4.md`.

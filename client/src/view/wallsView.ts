@@ -1,0 +1,129 @@
+// LAN-4: the captain is at his own village when they come: the battle seen from the walls. Pure (scenes/WallsScreen.ts draws it).
+// He sees what a man on the wall sees: how many come down each road (not what they carry), never which style they have chosen.
+import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
+import { captainOf } from '../sim/captains';
+import type { AssaultKind, World } from '../sim/types';
+import { defenderNow, isNight, kindOf, toArmsLeft, watchOf } from '../sim/villageAssault';
+import { sideKey } from '../sim/villages';
+import type { AssaultResult } from './assaultView';
+import { assaultLayout, coatOf } from './assaultView';
+import type { Rect } from './boardingLayout';
+import { boxes } from './boardLayout';
+import type { ArmsChoice } from './defenceView';
+
+export interface WallsView {
+  villageId: number;
+  attackerId: number;
+  name: string;
+  foe: string; // who comes: the captain's name, or the class of the ship
+  kind: AssaultKind;
+  night: boolean;
+  mine: string; // for the field: the coats of those who storm ...
+  nation: string; // ... and of those who defend (your men)
+  stage: 'posts' | 'fight' | 'terms';
+  phase: 'roads' | 'square' | 'citadel';
+  round: number; // the round to come
+  men: number; // your garrison
+  usual: number[]; // the guard as the village posts it itself: your start
+  yours: number[]; // left, centre, right, square
+  theirs: number[];
+  them: number;
+  youSpirit: number; // 0..1
+  themSpirit: number;
+  arms: ArmsChoice;
+  toArms: number; // seconds they give you before they can storm
+  ordered: boolean; // your order for the coming round is given
+  theyWait: number; // they are ready: seconds till the elder orders for you (0: they still choose)
+  secondsLeft: number; // to answer the terms
+  keepGold: number;
+}
+
+/** The battle you command from the walls now, or null. */
+export function wallsView(world: World, myId: number): WallsView | null {
+  const l = world.landings?.find((x) => x.defender === myId);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  const foe = l && world.ships.find((s) => s.id === l.shipId);
+  if (!l || !v || !foe || defenderNow(world, l, v)?.id !== myId) return null;
+  const s = l.assault;
+  const kind = s?.kind ?? kindOf(v, new Set([v.owner]));
+  const left = (tick: number): number => Math.max(1, Math.ceil((tick - world.tick) / 30));
+  return {
+    villageId: v.id,
+    attackerId: foe.id,
+    name: v.name.toUpperCase(),
+    foe: (captainOf(world, foe.id)?.name ?? foe.shipClass).toUpperCase(),
+    kind,
+    night: isNight(world),
+    mine: coatOf(sideKey(world, foe)),
+    nation: coatOf(v.owner),
+    stage: s?.asked ? 'terms' : s ? 'fight' : 'posts',
+    phase: s?.phase ?? 'roads',
+    round: (s?.round ?? 0) + 1,
+    men: s ? defendersLeft(s) : v.men,
+    usual: splitMen(v.men, watchOf(v)),
+    yours: s ? [...s.roads.map((r) => r.d), s.square.d] : [0, 0, 0, 0],
+    theirs: s ? [...s.roads.map((r) => r.a), s.square.a] : [0, 0, 0, 0],
+    them: s ? attackersAshore(s) : 0,
+    youSpirit: Math.min(1, (s?.dSpirit ?? ASSAULT.kinds[kind].spirit) / Math.max(1, ASSAULT.kinds[kind].spirit)),
+    themSpirit: Math.min(1, (s?.aSpirit ?? ASSAULT.attackerSpirit) / 100),
+    arms: s?.arms ?? v.arms ?? 'auto',
+    toArms: s ? 0 : toArmsLeft(world, l, v),
+    ordered: s?.dOrder !== undefined,
+    theyWait: s?.waiting ? left(s.waiting.untilTick) : 0,
+    secondsLeft: s?.asked ? left(s.asked.untilTick) : 0,
+    keepGold: Math.floor(v.treasury * ASSAULT.termsShare),
+  };
+}
+
+/** A man moved to this road (+) or from it (-): the others give or take evenly, nobody is lost. */
+export function movedPost(split: readonly number[], road: number, by: 1 | -1): number[] {
+  const out = [...split];
+  const others = [0, 1, 2].filter((i) => i !== road).sort((a, b) => (by > 0 ? out[b]! - out[a]! : out[a]! - out[b]!));
+  const from = by > 0 ? others[0]! : road;
+  const to = by > 0 ? road : others[0]!;
+  if (out[from]! <= 0) return out;
+  out[from]!--;
+  out[to]!++;
+  return out;
+}
+
+export interface WallsLayout {
+  big: boolean;
+  header: Rect;
+  field: Rect;
+  panel: Rect;
+  roads: { minus: Rect; count: Rect; plus: Rect }[];
+  state: Rect; // the plate at the right: what they do
+  styles: Rect[];
+  answers: Rect[];
+  armsPlate: Rect;
+  arms: Rect[];
+  leave: Rect;
+  note: Rect;
+}
+
+export function wallsLayout(width: number, height: number): WallsLayout {
+  const a = assaultLayout(width, height);
+  const armsPlate = { x: a.header.w - 5 - 204, y: a.field.y + 4, w: 204, h: 42 };
+  return {
+    big: a.big,
+    header: a.header,
+    field: a.field,
+    panel: a.panel,
+    roads: a.roads.map((r) => ({ minus: r.minus, count: { x: r.count.x, y: r.count.y, w: r.means.x + r.means.w - r.count.x - r.plus.w - 1, h: r.count.h }, plus: { ...r.plus, x: r.means.x + r.means.w - r.plus.w } })),
+    state: a.ready,
+    styles: a.styles,
+    answers: boxes(2, a.styles[0]!.x, a.styles[0]!.y, a.ready.x - 2 * a.styles[0]!.x, a.styles[0]!.h, 4),
+    armsPlate,
+    arms: boxes(4, armsPlate.x + 4, armsPlate.y + 14, armsPlate.w - 8, 24, 2),
+    leave: { ...a.leave, w: a.leave.w + 20 },
+    note: a.line,
+  };
+}
+
+/** The end card for the captain on the walls. */
+export function wallsResult(name: string, e: { won: boolean; lostAttackers: number; lostDefenders: number; men: number; terms?: boolean }): AssaultResult {
+  if (e.terms) return { title: `${name} GIVEN UP`, lines: ['YOUR MEN WALK FREE WITH THEIR SHARE'], good: false };
+  if (e.won) return { title: `${name} IS LOST`, lines: [`YOU LOST ${e.lostDefenders}, THEY LOST ${e.lostAttackers} OF ${e.men}`], good: false };
+  return { title: `${name} HOLDS!`, lines: [`THEY LOST ${e.lostAttackers} OF ${e.men}, YOU LOST ${e.lostDefenders}`], good: true };
+}

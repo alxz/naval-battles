@@ -2,7 +2,7 @@ import { callForHelp } from './friends';
 import { callBoats } from './towFree';
 import { giveMap, startDig } from './treasure';
 import { landAt, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
-import { answerTerms, attackVillage, doDeed, fightRound, giveArms, postWatch } from './villageAssault';
+import { answerTerms, attackVillage, defendRound, doDeed, fightRound, giveArms, postMen, postWatch, takeCommand } from './villageAssault';
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
 import { boardingOf, canPayRansom, counterOffer, leaveBoarding, payRansom, startBoarding, yieldBoarding } from './boarding';
@@ -251,6 +251,15 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageArms':
       giveArms(world, ship, command.villageId, command.arms);
+      break;
+    case 'villageCommand':
+      takeCommand(world, ship, command.villageId, command.on);
+      break;
+    case 'villagePosts':
+      postMen(world, ship, command.villageId, command.men);
+      break;
+    case 'villageDefend':
+      defendRound(world, ship, command.villageId, command.style);
       break;
     case 'villageAnswer':
       answerTerms(world, ship, command.villageId, command.accept);

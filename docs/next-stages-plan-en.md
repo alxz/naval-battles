@@ -1,6 +1,6 @@
 # What comes next: sea fights, career, village strategy (approved 24 Dec 2026)
 
-Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), ST-2 is done (`dev-log-st-2.md`), LAN-3 was put in before the career and is done (`dev-log-lan-3.md`), next CR-0. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
+Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), ST-2 is done (`dev-log-st-2.md`), LAN-3 was put in before the career and is done (`dev-log-lan-3.md`), so is LAN-4 (`dev-log-lan-4.md`), next CR-0. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
 
 | No | Step | What the player gets |
 |---|---|---|

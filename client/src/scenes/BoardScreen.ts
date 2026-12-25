@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import tune from '../data/boardScreen.json';
+import type { PostingSettings } from '../view/settings';
 import { nestPlaces, officersLeft } from '../sim/boarding2';
 import { BOARD_CRIES, NET, WAVE } from '../sim/data';
 import type { AttackAim, AttackPlan, AttackPost, Boarding, DefenceAim, DefencePlan, DefencePost, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
@@ -51,6 +52,7 @@ export interface BoardScreenHost extends StageSounds {
   onClosed(): void;
   onSound(): void; // sound on / off (the whole game)
   soundOn(): boolean;
+  posting: PostingSettings; // SET-1: AUTO and the posts as the captain left them
 }
 
 /** The keys of the screen: READY, AUTO, a style (0-2) or a post of the men. */
@@ -188,6 +190,19 @@ export class BoardScreen {
     return this.open_;
   }
 
+  /** SET-1: the post you chose the last time on this side of a boarding (null: the bosun decides). */
+  private rememberedPost(): BoardPost | null {
+    const p = this.host.posting;
+    const post = this.mode === 'attack' ? p.attackPost : p.defencePost;
+    return postsOf(this.mode).find((x) => x === post) ?? null;
+  }
+
+  private rememberPost(): void {
+    const p = this.host.posting;
+    if (this.mode === 'attack') p.attackPost = this.post;
+    else p.defencePost = this.post;
+  }
+
   /** Open when your grapple holds ('attack') or when they grapple you ('defence'). */
   open(world: World, me: ShipState, foe: ShipState, nations: { a: string; d: string }, mode: BoardMode): void {
     this.mode = mode;
@@ -197,9 +212,10 @@ export class BoardScreen {
     this.edge = 'none';
     this.logOpen = false;
     this.count = NOT_READY;
-    this.post = null;
+    this.post = this.rememberedPost();
     this.aim = 0;
     this.custom = false;
+    this.auto = this.host.posting.boardAuto; // SET-1: AUTO stays as you left it
     this.autoClock = 0;
     this.share = 0;
     this.dragging = -1;
@@ -435,6 +451,7 @@ export class BoardScreen {
   private pick(style: WaveStyle): void {
     if (this.phase !== 'plan' || this.waitingStep || this.demand) return;
     this.auto = false;
+    this.host.posting.boardAuto = false;
     this.page = 'styles';
     this.words = null;
     this.count = pickCount(style);
@@ -462,8 +479,10 @@ export class BoardScreen {
     if (!p) return;
     if (p === 'masts' && this.post === 'masts' && !this.custom) this.aim = 1 - this.aim;
     this.post = p;
+    this.rememberPost();
     this.custom = false;
     this.auto = false;
+    this.host.posting.boardAuto = false;
     this.count = restartCount(this.count);
     this.freshPlan();
     this.dirty = true;
@@ -471,11 +490,13 @@ export class BoardScreen {
 
   private toggleAuto(): void {
     this.auto = !this.auto;
+    this.host.posting.boardAuto = this.auto;
     this.autoClock = 0;
     this.edge = 'none';
     this.page = 'styles';
     if (this.auto) {
       this.post = null;
+      this.rememberPost();
       this.custom = false;
       this.count = NOT_READY;
       this.freshPlan();

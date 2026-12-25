@@ -116,6 +116,9 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   mendFirst: all(word('wound', ['auto', 'fire', 'leak', 'rudder', 'mast'])),
   villageArms: all(whole('villageId'), word('arms', ['auto', 'pikes', 'muskets', 'water'])),
   villageAnswer: all(whole('villageId'), flag('accept')),
+  villageCommand: all(whole('villageId'), flag('on')),
+  villagePosts: all(whole('villageId'), three('men', isCount)),
+  villageDefend: all(whole('villageId'), word('style', STYLES)),
   villageCrew: whole('ashore'),
   villageLeave: nothing,
 };

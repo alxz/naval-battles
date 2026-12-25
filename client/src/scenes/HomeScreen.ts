@@ -198,10 +198,10 @@ export class HomeScreen {
     u.plate(l.panel, INK.panel, INK.panel);
     const hy = Math.round(l.header.h / 2) - 4;
     const name = u.text('main', v.name, 6, hy, '#ffe066', 0);
-    u.text('main', 'YOUR VILLAGE', 6 + name.width + 12, hy, '#9be89a', 0);
+    u.text('main', v.captain ? `VILLAGE OF ${v.captain}` : 'YOUR VILLAGE', 6 + name.width + 12, hy, '#9be89a', 0);
     u.text('main', `${lan ? `${v.secondsLeft} S   ` : ''}SHIP ${v.aboard + v.garrison - this.want} MEN`, l.header.w - 6, hy, '#ffffff', 1);
     // What the village gives, in the corner of the picture.
-    const facts = homeFacts(v, this.gold);
+    const facts = v.captain ? [`CAPTAIN ${v.captain} COMMANDS HERE`, 'YOU MAY ADD MEN TO HIS GUARD', 'THE CHEST IS HIS'] : homeFacts(v, this.gold);
     const fw = 156;
     u.plate({ x: 5, y: l.field.y + 4, w: fw, h: facts.length * 12 + 6 }, INK.panel, INK.edge, 0.82);
     facts.forEach((t, i) => u.text('small', t, 11, l.field.y + 9 + i * 12, i === 0 && this.gold > 0 ? '#ffe066' : '#ffffff', 0, fw - 10));

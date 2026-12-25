@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'LAN: every captain chooses his own flag in the lobby (Spain, France, England, Jolly Roger, or the red Bloody Flag of a renegade), also when he enters a running game; the same flag = allies, different flags = enemies; captains never start at one point; the renegade flag is red now';
+export const BUILD_NOTE = 'your settings are kept for the next session (sound, volume, auto zoom, Christmas look, how you post your men in a storm, a guard and a boarding); LAN: a village belongs to the captain who took it, he alone gets the alarm and answers the terms, and when he is at his village he commands the defence from the walls himself';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

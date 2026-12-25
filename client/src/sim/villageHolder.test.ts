@@ -30,6 +30,7 @@ function siege(): World {
   Object.assign(a, { x: v.pierX + 30, y: v.pierY, speed: 0 });
   Object.assign(b, { x: v.pierX + 3000, y: v.pierY, speed: 0 });
   applyCommand(w, { type: 'villageLand', shipId: 1, villageId: v.id });
+  landingOf(w, 1)!.since = -9999; // LAN-4: the men have had time to stand to arms
   return w;
 }
 

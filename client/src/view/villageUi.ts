@@ -1,6 +1,7 @@
 // VIL-2: what the screen says about the villages: the LAND hint near a pier, the village screen's numbers, the chart marks,
 // the messages. Pure: no Phaser (scenes/VillageScreen.ts, scenes/VillageMarks.ts and scenes/Chart.ts draw them). Reads the world only.
 
+import { captainOf } from '../sim/captains';
 import { seawardRad, villageGunCount, villageGunSpots, villageHostile } from '../sim/villageGuns';
 import { boardStock } from '../sim/boarding';
 import { wholeCrew } from '../sim/condition';
@@ -142,6 +143,7 @@ export interface ChartVillage {
   shown: string | null; // a flag name, 'none' (seen, no flag) or null (never seen)
   own: boolean;
   men?: number;
+  captain?: string; // LAN-4: whose it is, when several captains sail
   guns?: readonly { x: number; y: number; down: boolean }[]; // VIL-6: the guns you can see (a flag flies, enough men); VIL-7: wrecked or not
   seawardRad?: number; // VIL-6: the middle of their arc
   danger?: boolean; // VIL-6: they fire at your ship
@@ -164,7 +166,8 @@ export function chartVillages(world: World, me: ShipState | undefined): ChartVil
     const count = shown !== 'none' ? villageGunCount(v) : 0;
     const spots = villageGunSpots(v).slice(0, count).map((g, i) => ({ ...g, down: (v.gunDownUntil?.[i] ?? 0) > world.tick }));
     const guns = count > 0 ? { guns: spots, seawardRad: seawardRad(v), danger: !!me && spots.some((g) => !g.down) && villageHostile(world, v, me) } : {};
-    out.push({ id: v.id, name: v.name, x: v.x, y: v.y, shown, own, ...(men !== undefined ? { men } : {}), ...guns });
+    const boss = (world.captains?.length ?? 0) > 1 && v.captain !== undefined && v.captain !== me?.id && (own || v.flagUp) ? captainOf(world, v.captain)?.name : undefined;
+    out.push({ id: v.id, name: v.name, x: v.x, y: v.y, shown, own, ...(boss ? { captain: boss.toUpperCase() } : {}), ...(men !== undefined ? { men } : {}), ...guns });
   }
   return out;
 }

@@ -8,7 +8,7 @@ import { crewOf } from './condition';
 import { nightStormFactor, DAYLIGHT } from './daylight';
 import { nextRandom } from './random';
 import { counterOf, defenderStyle } from './villageWaves';
-import { VILLAGES, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
+import { VILLAGES, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
 import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -57,6 +57,9 @@ function takeVillage(world: World, ship: ShipState, l: Landing, v: Village, men:
   v.held = true;
   delete v.watch;
   delete v.arms;
+  setCaptain(world, v, ship);
+  delete l.defender;
+  delete l.posts;
   v.men = Math.min(v.room, men);
   ship.crew = crewOf(ship) + (men - v.men);
   v.growSeconds = 0;
@@ -83,6 +86,7 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
   let chance: number;
   const men = menToLand(ship, vp);
   if (deed === 'buy') {
+    if (holderOf(world, v, ship.id)) return false; // LAN-4: a living captain answers for his village himself (the terms), gold does not go round him
     price = p.deeds.buy.goldPerMan * v.men;
     chance = kind.buy * Math.max(0, Math.min(1, p.deeds.buy.slope * (men / Math.max(1, v.men) - 0.5)));
   } else {
@@ -146,6 +150,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   const open = openLanding(world, ship);
   if (!open) return false;
   const { l, v } = open;
+  if (toArmsLeft(world, l, v, p) > 0) return false;
   let room = menToLand(ship, vp);
   const men = [0, 1, 2].map((i) => {
     const n = Math.max(0, Math.min(Math.floor(menAsked[i] ?? 0), room));
@@ -174,7 +179,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     return true;
   }
   const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p) : null;
-  const watch = splitMen(v.men, elder ? elder.shares : watchOf(v, p));
+  const watch = splitMen(v.men, l.posts ?? (elder ? elder.shares : watchOf(v, p)));
   let away = 0;
   const bribed = l.deeds?.bribedRoad;
   if (bribed !== undefined) {
@@ -217,13 +222,29 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   return true;
 }
 
-/** The command `villageRound`: one round of the battle. */
+/** LAN-4: seconds till the men of a living captain stand to arms: no storm before that (0: go). */
+export function toArmsLeft(world: World, l: Landing, v: Village, p: AssaultParams = ASSAULT): number {
+  if (l.since === undefined || !holderOf(world, v, l.shipId)) return 0;
+  return Math.max(0, Math.ceil(p.toArmsSeconds - (world.tick - l.since) / 30));
+}
+
+/** The command `villageRound`: one round of the battle. A captain on the walls gives his order first (LAN-4). */
 export function fightRound(world: World, ship: ShipState, orders: AssaultOrders, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES): boolean {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   const s = l?.assault;
   if (!l || !v || !s) return false;
   if (s.asked && orders.answer === undefined) return false; // the holder is still thinking
+  if (defenderNow(world, l, v) && s.dOrder === undefined && orders.answer === undefined && !(s.phase === 'citadel' && orders.citadel === 'terms' && !s.offered)) {
+    if (!s.waiting) {
+      s.waiting = { untilTick: world.tick + Math.round(p.orderSeconds * 30), style: orders.style, ...(orders.help ? { help: orders.help } : {}), ...(orders.citadel ? { citadel: orders.citadel } : {}) };
+      l.untilTick = Math.max(l.untilTick, s.waiting.untilTick + 150);
+    }
+    return true;
+  }
+  delete s.waiting;
+  if (s.dOrder) s.nextD = s.dOrder;
+  delete s.dOrder;
   if (s.phase === 'citadel' && orders.citadel === 'terms' && !s.offered && orders.answer === undefined) {
     const holder = holderOf(world, v, ship.id);
     if (holder) {
@@ -290,20 +311,9 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
 
 // --- VB-1d: a living captain holds the village ---
 
-/** The living captain of the side that holds this village (the nearest one afloat), if there is one. */
+/** The living captain who commands this village, if there is one (LAN-4: the one who took it; see commanderOf). */
 export function holderOf(world: World, v: Village, attackerId: number): ShipState | undefined {
-  let best: ShipState | undefined;
-  let bestD = Infinity;
-  for (const id of humanIds(world)) {
-    const s = world.ships.find((x) => x.id === id);
-    if (!s || s.sunk || s.id === attackerId || sideKey(world, s) !== v.owner) continue;
-    const d = Math.hypot(s.x - v.x, s.y - v.y);
-    if (d < bestD) {
-      best = s;
-      bestD = d;
-    }
-  }
-  return best;
+  return commanderOf(world, v, attackerId);
 }
 
 /** The command `villageWatch`: the guard of your village, while your boats lie there or the alarm is up and no fight has begun. */
@@ -327,7 +337,7 @@ export function giveArms(world: World, ship: ShipState, villageId: number, arms:
 /** The village this captain may give orders to now. */
 function commanded(world: World, ship: ShipState, villageId: number): Village | undefined {
   const v = world.villages?.find((x) => x.id === villageId);
-  if (!v || ship.sunk || v.owner !== sideKey(world, ship)) return undefined;
+  if (!v || ship.sunk || commanderOf(world, v)?.id !== ship.id) return undefined;
   const here = (world.landings ?? []).filter((l) => l.villageId === v.id);
   return here.length === 0 || here.some((l) => l.assault || l.storm) ? undefined : v;
 }
@@ -380,9 +390,79 @@ export function answerTerms(world: World, holder: ShipState, villageId: number, 
   return fightRound(world, attacker, { style: s.asked.style, citadel: 'terms', answer: accept }, p, vp);
 }
 
+// --- LAN-4: the captain on the walls: he is at his village when they come, and commands the defence himself ---
+
+/** Is this ship close enough to her village's pier for her captain to stand on the walls? */
+export function atTheWalls(ship: ShipState, v: Village, vp: VillageParams = VILLAGES): boolean {
+  return !ship.sunk && Math.hypot(v.pierX - ship.x, v.pierY - ship.y) <= vp.landRadiusM + 30;
+}
+
+/** The captain who commands this defence now, or undefined (he left, or never came: the elder does it). */
+export function defenderNow(world: World, l: Landing, v: Village): ShipState | undefined {
+  const s = l.defender !== undefined ? holderOf(world, v, l.shipId) : undefined;
+  return s && s.id === l.defender && atTheWalls(s, v) ? s : undefined;
+}
+
+/** The attack that a captain on the walls of this village answers: the battle, else the first boats of an enemy. */
+export function attackAt(world: World, v: Village): Landing | undefined {
+  const all = (world.landings ?? []).filter((l) => l.villageId === v.id && world.ships.some((s) => s.id === l.shipId && sideKey(world, s) !== v.owner));
+  return all.find((l) => l.assault) ?? all[0];
+}
+
+/** The command `villageCommand`: take (or give back) the command of the defence. */
+export function takeCommand(world: World, ship: ShipState, villageId: number, on: boolean): boolean {
+  const v = world.villages?.find((x) => x.id === villageId);
+  const l = v && attackAt(world, v);
+  if (!v || !l || l.storm || holderOf(world, v, l.shipId)?.id !== ship.id) return false;
+  if (!on) {
+    delete l.defender;
+    return true;
+  }
+  if (!atTheWalls(ship, v)) return false;
+  l.defender = ship.id;
+  return true;
+}
+
+/** The command `villagePosts`: so many men to each road (only before the fight; the numbers are taken as shares of the garrison). */
+export function postMen(world: World, ship: ShipState, villageId: number, men: readonly number[]): boolean {
+  const v = world.villages?.find((x) => x.id === villageId);
+  const l = v && attackAt(world, v);
+  if (!v || !l || l.assault || defenderNow(world, l, v)?.id !== ship.id || men.length !== 3) return false;
+  const posts = men.map((n) => Math.max(0, Math.floor(n)));
+  if (posts.every((n) => n === 0)) return false;
+  l.posts = posts;
+  return true;
+}
+
+/** The command `villageDefend`: the style of the coming round. When the attacker waits for it, the round is fought at once. */
+export function defendRound(world: World, ship: ShipState, villageId: number, style: WaveStyle, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES): boolean {
+  const v = world.villages?.find((x) => x.id === villageId);
+  const l = v && attackAt(world, v);
+  const s = l?.assault;
+  if (!v || !l || !s || defenderNow(world, l, v)?.id !== ship.id) return false;
+  s.dOrder = style;
+  if (s.waiting) resume(world, l, s, p, vp);
+  return true;
+}
+
+/** The waiting round goes on: with the captain's order, or (he was silent or left) with the elder's choice. */
+function resume(world: World, l: Landing, s: Assault, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES): void {
+  const attacker = world.ships.find((x) => x.id === l.shipId);
+  const w = s.waiting;
+  if (!attacker || !w) return;
+  delete s.waiting;
+  s.dOrder ??= s.nextD ?? 'hold';
+  fightRound(world, attacker, { style: w.style, ...(w.help ? { help: w.help } : {}), ...(w.citadel ? { citadel: w.citadel } : {}) }, p, vp);
+}
+
 /** One step: no answer in time means the storm. Who has to wait for another's battle keeps his time. */
 export function stepTerms(world: World): void {
   for (const l of world.landings ?? []) if (!l.assault && !l.storm && isHuman(world, l.shipId) && battleAt(world, l.villageId, l.shipId) !== undefined) l.untilTick = Math.max(l.untilTick, world.tick + 30 * 20);
+  for (const l of [...(world.landings ?? [])]) {
+    const s = l.assault;
+    const at = s?.waiting && world.villages?.find((x) => x.id === l.villageId);
+    if (s?.waiting && at && (world.tick >= s.waiting.untilTick || !defenderNow(world, l, at))) resume(world, l, s);
+  }
   for (const l of [...(world.landings ?? [])]) {
     const asked = l.assault?.asked;
     const v = asked && world.villages?.find((x) => x.id === l.villageId);

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import howto from '../data/howto.json';
+import { loadSettings, USUAL_VOLUME } from '../view/settings';
 import { assetUrl } from '../assets';
 import { codeMatches, dayKey } from '../view/arenaCode';
 import { devUnlocked, takeHandOff, unlockDev } from '../view/devUnlock';
@@ -329,7 +330,9 @@ export class TitleScene extends Phaser.Scene {
   /** JOB-1 (your wish 22 Dec): a wave at every choice (each button its own), the ship's bell at the last one. Before the first tap the browser keeps sound off: nothing is played then. */
   private sfx(name: TitleSound): void {
     if (this.lanBackdrop || this.sound.locked || !this.cache.audio.exists(name)) return;
-    this.sound.play(name, { volume: name === 'ship-bell' ? BELL_VOLUME : WAVE_VOLUME });
+    const kept = loadSettings().panel; // SET-1: silence stays silence, and your volume counts here too
+    if (kept.sound === false) return;
+    this.sound.play(name, { volume: Math.min(1, ((name === 'ship-bell' ? BELL_VOLUME : WAVE_VOLUME) * (kept.volume ?? USUAL_VOLUME)) / USUAL_VOLUME) });
   }
 
   private tap(x: number, y: number): void {
