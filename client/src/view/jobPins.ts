@@ -62,8 +62,8 @@ function jobPin(no: number, i: PinInput): TaskPin | null {
   const village = i.world.villages?.find((v) => v.id === c.toVillage);
   const pier: TaskPin | null = village ? { no, x: village.pierX, y: village.pierY, radiusM: VILLAGES.landRadiusM } : null;
   if (c.stage === 'deliver') return portPin(no, i.ports[c.fromPort]);
-  if (c.kind === 'scout' || c.kind === 'epicMap') return pier;
-  if (c.kind === 'hunt') return shipPin(no, c.targetId, i.sightings, c.tipX !== undefined && c.tipY !== undefined ? { x: c.tipX, y: c.tipY } : undefined);
+  if (c.kind === 'scout' || c.kind === 'epicMap' || c.kind === 'relief') return pier;
+  if (c.kind === 'hunt' || c.kind === 'alive') return shipPin(no, c.targetId, i.sightings, c.tipX !== undefined && c.tipY !== undefined ? { x: c.tipX, y: c.tipY } : undefined);
   if (c.kind === 'epicBeak') {
     const k = i.world.legends?.kraken;
     if (c.summoned && k) return { no, x: k.x, y: k.y };

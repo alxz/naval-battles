@@ -21,6 +21,7 @@ import type { SoundKey } from './Sounds';
 export interface WallsScreenHost {
   onCommand(villageId: number, on: boolean): void;
   onPosts(villageId: number, men: number[]): void;
+  onHelp(villageId: number, men: number): void;
   onDefend(villageId: number, style: WaveStyle): void;
   onArms(villageId: number, arms: ArmsChoice): void;
   onAnswer(villageId: number, accept: boolean): void;
@@ -30,6 +31,7 @@ export interface WallsScreenHost {
 const DEPTH = 206;
 const HOLD_DELAY = 0.4;
 const HOLD_EVERY = 0.1;
+const HELP_STEP = 5; // men a press brings from the ship
 const SEND_AFTER = 0.25; // the posts go out when the finger rests
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 const STYLE_ICONS: Record<WaveStyle, IconKey> = { rush: 'swords', volley: 'volley', hold: 'shield' };
@@ -279,6 +281,7 @@ export class WallsScreen {
       u.text('small', `MEN ${ROADS[i]}`, r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
       u.text('big', String(this.split[i]), r.count.x + r.count.w / 2, r.count.y + r.count.h / 2 - 4, '#ffffff', 0.5, r.count.w - 4);
     });
+    if (v.canHelp > 0) this.button(l.help, `+${Math.min(HELP_STEP, v.canHelp)} MEN FROM SHIP (${v.canHelp})`, '', INK.green, () => this.host.onHelp(v.villageId, HELP_STEP));
     u.plate(l.state, INK.plate, INK.gold);
     const cx = l.state.x + l.state.w / 2;
     const cy = l.state.y + l.state.h / 2;

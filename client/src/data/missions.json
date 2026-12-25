@@ -1,0 +1,8 @@
+{
+  "offerShare": 0.6,
+  "clearOfCaptainM": 1500,
+  "minHullShare": 0.6,
+  "blockade": { "ships": 2, "minWayM": 1800, "ringMinM": 480, "ringMaxM": 720, "minutesFactor": 1.4, "base": 260, "per100M": 12 },
+  "alive": { "valueShare": 0.22, "base": 150 },
+  "relief": { "minWayM": 1800, "maxWayM": 5000, "ringMinM": 380, "ringMaxM": 620, "prepareMinutes": 2, "stormWithinMinutes": 8, "thereM": 700, "minMen": 5, "menFactor": 1.6, "stormFactor": 1.8, "base": 300, "per100M": 9 }
+}

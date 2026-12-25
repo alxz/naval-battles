@@ -130,7 +130,7 @@ export function financeShown(world: World, allowed: boolean): boolean {
   return allowed && !!e && e.hidden !== true;
 }
 
-const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP', agent: 'An agent abroad', scout: 'A scout', hunt: 'Hunt the outlaw', epicMap: 'EPIC: the pirates map', epicBeak: 'EPIC: the kraken beak' };
+const KIND: Record<string, string> = { valuables: 'Valuables', spy: 'A spy', vip: 'A VIP', agent: 'An agent abroad', scout: 'A scout', hunt: 'Hunt the outlaw', blockade: 'RUN THE BLOCKADE', alive: 'TAKE HIM ALIVE', relief: 'RELIEVE A VILLAGE', epicMap: 'EPIC: the pirates map', epicBeak: 'EPIC: the kraken beak' };
 
 /** LAN-1: the captains who are after the same job, by name ("" = nobody). */
 function rivalNames(world: World, port: number, job: Parameters<typeof rivalsFor>[2], me: number, before = '', after = ''): string {
@@ -138,11 +138,14 @@ function rivalNames(world: World, port: number, job: Parameters<typeof rivalsFor
   return names.length > 0 ? `${before}${names.join(', ')}${after}` : '';
 }
 
+/** MIS-1: what makes the special jobs special. */
+const MISSION_TERMS: Record<string, string> = { blockade: 'two warships watch the port', alive: 'board her, do not sink her', relief: 'be there before the raider storms' };
+
 /** LIFE-1: a job of the board in words: what, where, and its conditions. */
 export function jobWords(kind: string, to: string, nightOnly = false, stage?: string): string {
   const what = KIND[kind] ?? kind;
-  const where = kind === 'hunt' ? `: ${to}` : kind === 'epicBeak' && !stage ? '' : ` to ${to}`;
-  const terms = [...(stage ? [stage] : []), ...(kind === 'agent' ? ['at the port centre'] : []), ...(nightOnly ? ['night only'] : [])];
+  const where = kind === 'hunt' || kind === 'alive' || kind === 'relief' ? `: ${to}` : kind === 'epicBeak' && !stage ? '' : ` to ${to}`;
+  const terms = [...(stage ? [stage] : []), ...(kind === 'agent' ? ['at the port centre'] : []), ...(nightOnly ? ['night only'] : []), ...(MISSION_TERMS[kind] ? [MISSION_TERMS[kind]] : [])];
   return `${what}${where}${terms.length > 0 ? ` (${terms.join(', ')})` : ''}`;
 }
 
@@ -217,9 +220,10 @@ export function portCardView(input: CardInput): CardView {
       const race = rivalNames(world, mine.fromPort, mine, viewer.id);
       if (race) board.push({ label: 'In the race', value: `${race}: the first one is paid`, tone: 'warn' }); // LAN-1
       board.push({ label: 'Pay', value: `${mine.pay} gold` });
-      if (mine.deadlineTick !== undefined) {
-        const left = Math.max(0, Math.ceil((mine.deadlineTick - world.tick) / 30));
-        board.push({ label: 'Time left', value: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tone: left < 120 ? 'bad' : undefined });
+      const until = mine.deadlineTick ?? mine.raidTick;
+      if (until !== undefined) {
+        const left = Math.max(0, Math.ceil((until - world.tick) / 30));
+        board.push({ label: mine.raidTick !== undefined ? 'They storm in' : 'Time left', value: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tone: left < 120 ? 'bad' : undefined });
       }
       boardActions = [{ id: 'abandon', label: 'ABANDON', enabled: true }];
     } else {
@@ -230,7 +234,7 @@ export function portCardView(input: CardInput): CardView {
       for (const o of offers) {
         // GN-2d (your test 20 Dec): a tap on the job itself takes it (the card asks YES / NO); no more TAKE buttons under the list
         // LIFE-1 (your note 22 Dec): the job in the wide column, the pay (and the time) in the narrow one
-        board.push({ label: `${o.index + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}${rivalNames(world, index, o, viewer.id, ' (RACE: ', ')')}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
+        board.push({ label: `${board.filter((r) => r.pay !== undefined).length + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}${rivalNames(world, index, o, viewer.id, ' (RACE: ', ')')}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
       }
     }
     tabs.push({ id: 'board', label: 'Board', rows: board });

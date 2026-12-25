@@ -14,6 +14,7 @@ import { sideOfCaptain, humanIds, isHuman } from './captains';
 import { crewOf, wholeCrew } from './condition';
 import { nightStormFactor } from './daylight';
 import { SHIP_CLASSES, WAVE, crewCap } from './data';
+import { relieverOf } from './missions';
 import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';
@@ -171,6 +172,8 @@ export function commanderOf(world: World, v: Village, except = -1): ShipState | 
   };
   const own = v.captain !== undefined ? fit(v.captain) : undefined;
   if (own) return own;
+  const helper = relieverOf(world, v);
+  if (helper !== undefined && helper !== except && isHuman(world, helper)) return world.ships.find((s) => s.id === helper); // MIS-1
   let best: ShipState | undefined;
   let bestD = Infinity;
   for (const id of humanIds(world)) {
@@ -207,6 +210,17 @@ export function learn(world: World, key: string, v: Village, men?: number): void
   intel[v.id] = { shown: shownOwner(v, key), ...(men !== undefined ? { men } : {}), tick: world.tick };
 }
 
+/** MIS-1: the men whom the captain took to the walls go back to his ship: of `left` defenders their share. Returns how many. */
+export function helpersBack(world: World, l: Landing, v: Village, left: number, atFirst: number): number {
+  const ship = l.helpers && l.defender !== undefined ? world.ships.find((s) => s.id === l.defender) : undefined;
+  const n = ship && !ship.sunk ? Math.min(left, Math.round(((l.helpers ?? 0) * left) / Math.max(1, atFirst)), Math.max(0, crewCap(ship.shipClass) - wholeCrew(ship))) : 0;
+  delete l.helpers;
+  if (!ship || n <= 0) return 0;
+  ship.crew = crewOf(ship) + n;
+  v.men = Math.max(0, v.men - n);
+  return n;
+}
+
 export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' | 'moved' | 'lost'): void {
   if (l.storm && l.storm.men > 0 && reason !== 'lost') {
     // A storm cut short (withdraw, time up, the ship moved off): the men ashore row back.
@@ -220,6 +234,8 @@ export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' 
     const v = world.villages?.find((x) => x.id === l.villageId);
     if (v) v.men = Math.min(v.room, defendersLeft(l.assault) + l.assault.away);
   }
+  const at = l.helpers ? world.villages?.find((x) => x.id === l.villageId) : undefined;
+  if (at) helpersBack(world, l, at, at.men, l.assault ? l.assault.defStart + l.assault.away : at.men);
   world.landings = (world.landings ?? []).filter((x) => x !== l);
   world.events.push({ type: 'villageLeft', shipId: l.shipId, villageId: l.villageId, reason });
 }
@@ -228,6 +244,7 @@ export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' 
 export function landProblem(world: World, ship: ShipState, v: Village | undefined, p: VillageParams = VILLAGES): string | null {
   if (!v) return 'no village pier near';
   if (ship.sunk || ship.struck || ship.prizeOf) return 'the ship cannot';
+  if (relieverOf(world, v) === ship.id && v.owner !== sideKey(world, ship)) return 'wait for the raider here'; // MIS-1
   if (boardingOf(world, ship.id)) return 'in a boarding';
   if (landingOf(world, ship.id)) return 'the boats are already ashore';
   if (Math.hypot(v.pierX - ship.x, v.pierY - ship.y) > p.landRadiusM) return 'too far from the pier';

@@ -59,6 +59,7 @@ export type Command =
   | { type: 'newLife'; shipId: number; headingRad: number } // CR-0: the career goes on after a lost ship
   | { type: 'villageCommand'; shipId: number; villageId: number; on: boolean } // LAN-4: you are at your village when they come: command the defence yourself
   | { type: 'villagePosts'; shipId: number; villageId: number; men: number[] } // LAN-4: ... your men on the three roads
+  | { type: 'villageHelp'; shipId: number; villageId: number; men: number } // MIS-1: ... and men of your ship to the walls (before the fight)
   | { type: 'villageDefend'; shipId: number; villageId: number; style: WaveStyle } // LAN-4: ... the style of the coming round
   | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
   | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)

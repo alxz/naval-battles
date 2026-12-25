@@ -8,7 +8,7 @@ import { crewOf } from './condition';
 import { nightStormFactor, DAYLIGHT } from './daylight';
 import { nextRandom } from './random';
 import { counterOf, defenderStyle } from './villageWaves';
-import { VILLAGES, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
+import { VILLAGES, helpersBack, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
 import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -301,6 +301,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   } else {
     delete l.assault;
     v.men = Math.min(v.room, v.men + s.away);
+    helpersBack(world, l, v, v.men, s.defStart + s.away);
     ship.crew = crewOf(ship) + back;
     learn(world, key, v, v.men);
   }
@@ -374,10 +375,11 @@ export function answerTerms(world: World, holder: ShipState, villageId: number, 
   const l = world.landings?.find((x) => x.villageId === villageId && x.assault?.asked);
   const s = l?.assault;
   const attacker = l && world.ships.find((x) => x.id === l.shipId);
-  if (!v || !l || !s?.asked || !attacker || v.owner !== sideKey(world, holder)) return false;
+  if (!v || !l || !s?.asked || !attacker || commanderOf(world, v, attacker.id)?.id !== holder.id) return false;
   let men = 0;
   let gold = 0;
   if (accept) {
+    s.square.d -= helpersBack(world, l, v, s.square.d, s.defStart);
     gold = Math.floor(v.treasury * p.termsShare);
     holder.gold = goldOf(world, holder) + gold;
     const home = (world.villages ?? []).filter((x) => x !== v && x.owner === v.owner && x.men < x.room).sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0];
@@ -431,6 +433,20 @@ export function postMen(world: World, ship: ShipState, villageId: number, men: r
   const posts = men.map((n) => Math.max(0, Math.floor(n)));
   if (posts.every((n) => n === 0)) return false;
   l.posts = posts;
+  return true;
+}
+
+/** MIS-1, the command `villageHelp`: men of his ship join the guard, as many as the ship can spare and the village holds. */
+export function bringMen(world: World, ship: ShipState, villageId: number, men: number, vp: VillageParams = VILLAGES): boolean {
+  const v = world.villages?.find((x) => x.id === villageId);
+  const l = v && attackAt(world, v);
+  if (!v || !l || l.assault || defenderNow(world, l, v)?.id !== ship.id) return false;
+  const n = Math.min(Math.floor(men), menToLand(ship, vp), v.room - v.men);
+  if (n <= 0) return false;
+  ship.crew = crewOf(ship) - n;
+  v.men += n;
+  l.helpers = (l.helpers ?? 0) + n;
+  delete l.posts; // the guard is posted anew
   return true;
 }
 

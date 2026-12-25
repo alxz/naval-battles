@@ -123,6 +123,7 @@ export interface Landing {
   assault?: Assault; // VB-1a: the battle for three roads (sim/assault.ts)
   since?: number; // LAN-4: the tick the boats came in (a captain's village has time to stand to arms)
   defender?: number; // LAN-4: the ship of the captain who commands the defence himself, on the spot
+  helpers?: number; // MIS-1: men of his ship whom he took to the walls: the survivors go back aboard
   posts?: number[]; // LAN-4: ... and how he posted his men on the three roads (shares)
   deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
 }

@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'a new mode CAREER: a free captain with a small sloop, every port is open, nobody hunts you until you attack; your enemies stand on the ship card, another ship clears your name; a lost ship costs half the gold and the career goes on; it is saved by itself and can be written to a file';
+export const BUILD_NOTE = 'three special jobs on the port boards: run a blockade past two warships, take a captain alive, save a village from a raider (at sea or from the walls, with men of your ship); also in Solo and LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

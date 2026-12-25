@@ -1,5 +1,9 @@
 // CR-0: the free captain: at peace with all, until he makes enemies himself.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  import.meta.env.VITE_SEA = 'caribbean'; // the real map: its ports have owners
+});
 import { newBot } from './bot';
 import { atPeace, CAREER, neutralTo, startCareer, stepCareer } from './career';
 import { addCaptain } from './captains';

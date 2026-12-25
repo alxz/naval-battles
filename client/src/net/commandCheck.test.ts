@@ -47,6 +47,7 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   villageAnswer: { type: 'villageAnswer', shipId: 1, villageId: 3, accept: true },
   villageCommand: { type: 'villageCommand', shipId: 1, villageId: 2, on: true },
   villagePosts: { type: 'villagePosts', shipId: 1, villageId: 2, men: [5, 0, 9] },
+  villageHelp: { type: 'villageHelp', shipId: 1, villageId: 2, men: 5 },
   villageDefend: { type: 'villageDefend', shipId: 1, villageId: 2, style: 'hold' },
   villageWithdraw: { type: 'villageWithdraw', shipId: 1 },
   villageCrew: { type: 'villageCrew', shipId: 1, ashore: -5 },

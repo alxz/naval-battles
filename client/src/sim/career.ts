@@ -10,6 +10,7 @@ import careerJson from '../data/career.json';
 import { applyCommand } from './commands';
 import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
+import { setAgainst } from './missions';
 import { PORTS } from './port';
 import type { Port } from './port';
 import type { CareerState, ShipState, World } from './types';
@@ -45,7 +46,7 @@ export function atPeace(ship: Pick<ShipState, 'foes'>, faction: string | undefin
 export function neutralTo(world: World, me: ShipState, other: ShipState): boolean {
   if (!isFree(world, me.id) || other.id === me.id) return false;
   const bot = world.bots.find((b) => b.shipId === other.id);
-  if (!bot || bot.renegade || bot.enemyId === me.id) return false;
+  if (!bot || bot.renegade || bot.enemyId === me.id || setAgainst(world, other.id, me.id)) return false;
   return atPeace(me, factionOf(world, other));
 }
 

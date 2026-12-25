@@ -313,3 +313,7 @@ D156. **Settings:** `view/settings.ts` (`SettingsKeeper`, key `naval.settings`):
 ## CR-0 (25 Dec 2026)
 
 D157. `sim/career.ts` (`startCareer`, `stepCareer`, `neutralTo`, `atPeace`, `factionOf`, `newLife`), `data/career.json`; `World.career`, side `free` (`captainSide`), `ShipState.foes` (on the ship: ports, guns, lookouts judge the ship), event `standing`, command `newLife` (not for LAN clients). The flag is `netherlands`: old rules leave it in peace; `isFoe`, `relationOf`, `villageHostile`, the haven law and the orders ask about `foes` first. The save: `view/careerView.ts` (`naval.career`, file export and import), panel in `TitleScene`, `scenes/FilePick.ts`. No goal of the battle in a career. `dev-log-cr-0.md`. Next: MIS-1, then CR-1 witnesses.
+
+## MIS-1 (25 Dec 2026)
+
+D158. `sim/missions.ts`, `data/missions.json`; contract kinds `blockade`, `alive`, `relief` (offer number `MISSION_SLOT` 4, after the epic); `Contract.guards / raidTick / there`; `BotState.beat` (a round she sails on watch) and `sworn` (goes for the pier whatever happens, fights only who fires on him). `setAgainst(world, ship, captain)`: a ship of a job is his enemy whatever the flags say. `relieverOf`: the captain of a relief job commands the village (`commanderOf`), its guns spare him. Command `villageHelp`: men of the ship to the walls (`Landing.helpers`, `helpersBack`). Words: `view/missionWords.ts`. Tests of ports with owners must set `VITE_SEA = 'caribbean'` in `vi.hoisted`. `dev-log-mis-1.md`. Next: CR-1 witnesses.

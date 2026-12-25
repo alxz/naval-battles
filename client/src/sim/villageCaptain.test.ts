@@ -165,4 +165,28 @@ describe('LAN-4: the captain on the walls', () => {
       expect(s.waiting).toBeUndefined();
     }
   });
+
+  it('MIS-1: he brings men of his ship; the survivors go back aboard, whatever the end', () => {
+    const { w, v, l, ship } = walls();
+    const crew = ship(2).crew!;
+    applyCommand(w, { type: 'villageHelp', shipId: 3, villageId: v.id, men: 5 });
+    applyCommand(w, { type: 'villageHelp', shipId: 2, villageId: v.id, men: 10 });
+    expect(v.men).toBe(30);
+    expect(ship(2).crew).toBe(crew - 10);
+    applyCommand(w, { type: 'villageWithdraw', shipId: 1 });
+    expect(v.men).toBe(20);
+    expect(ship(2).crew).toBe(crew);
+    expect(l.helpers).toBeUndefined();
+    const m = land(w, ship(1), v);
+    applyCommand(w, { type: 'villageCommand', shipId: 2, villageId: v.id, on: true });
+    applyCommand(w, { type: 'villageHelp', shipId: 2, villageId: v.id, men: 10 });
+    applyCommand(w, { type: 'villageAttack', shipId: 1, men: [0, 12, 0], means: [...AXES] });
+    for (let i = 0; i < 9 && m.assault; i++) {
+      applyCommand(w, { type: 'villageDefend', shipId: 2, villageId: v.id, style: 'hold' });
+      applyCommand(w, { type: 'villageRound', shipId: 1, style: 'rush' });
+    }
+    expect(v.owner).toBe('spain');
+    expect(ship(2).crew!).toBeGreaterThan(crew - 10);
+    expect(ship(2).crew!).toBeLessThanOrEqual(crew);
+  });
 });

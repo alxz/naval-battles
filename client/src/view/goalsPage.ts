@@ -84,6 +84,15 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
   if (c.kind === 'hunt') {
     text = `HUNT THE ${to}`;
     rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU OR A FRIEND']);
+  } else if (c.kind === 'blockade') {
+    text = `RUN THE BLOCKADE OF ${to}`;
+    rows.push(['WATCHED BY', `${c.guards?.length ?? 0} WARSHIPS OFF THE PORT`], ['HOW', 'INTO THE SAFE WATER; DARK LANTERNS AT NIGHT, FOG, A FAST COURSE']);
+  } else if (c.kind === 'alive') {
+    text = `TAKE THE CAPTAIN OF THE ${to} ALIVE`;
+    rows.push(['COUNTS', 'BOARD AND TAKE HER YOURSELF'], ['BEWARE', 'IF SHE SINKS, THE JOB IS LOST: CHAIN AND GRAPE']);
+  } else if (c.kind === 'relief') {
+    text = `RELIEVE ${to}`;
+    rows.push(c.raidTick !== undefined && i.tick < c.raidTick ? ['THEY STORM IN', mmss((c.raidTick - i.tick) / 30)] : ['NOW', 'THE RAIDER GOES FOR THE PIER'], ['HOW', 'SINK HIM, TAKE HIM, OR LIE AT THE PIER AND COMMAND THE WALLS']);
   } else if (c.kind === 'epicMap') {
     text = c.stage === 'deliver' ? `BRING THE PIRATES MAP TO ${from}` : `FETCH THE PIRATES MAP AT ${to}`;
     rows.push(c.stage === 'deliver' ? ['BEWARE', 'EVERY PIRATE HUNTS YOU'] : ['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
@@ -97,7 +106,7 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
     text = `LAND THE SCOUT AT ${to}`;
     rows.push(['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
   } else {
-    text = `BRING ${WHAT[c.kind]} TO ${to}`;
+    text = `BRING ${WHAT[c.kind as keyof typeof WHAT]} TO ${to}`;
     rows.push(['HOW', 'INTO THE SAFE WATER OF THE PORT']);
   }
   rows.push(['PAY', `${c.pay} GOLD FROM ${from}`]);

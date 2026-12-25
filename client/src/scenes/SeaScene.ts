@@ -58,6 +58,8 @@ import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
+import { isMission } from '../sim/missions';
+import { missionDone, missionTaken } from '../view/missionWords';
 import { neutralTo, newLifePort, startCareer } from '../sim/career';
 import { careerStore, loadCareer, standingMessage } from '../view/careerView';
 import type { Nation as SimNation } from '../sim/nation';
@@ -938,6 +940,7 @@ export class SeaScene extends Phaser.Scene {
       // LAN-4: the captain on the walls
       onCommand: (villageId, on) => this.sim.queueCommand({ type: 'villageCommand', shipId: this.myId, villageId, on }),
       onPosts: (villageId, men) => this.sim.queueCommand({ type: 'villagePosts', shipId: this.myId, villageId, men }),
+      onHelp: (villageId, men) => this.sim.queueCommand({ type: 'villageHelp', shipId: this.myId, villageId, men }),
       onDefend: (villageId, style) => this.sim.queueCommand({ type: 'villageDefend', shipId: this.myId, villageId, style }),
       onAnswer: (villageId, accept) => this.sim.queueCommand({ type: 'villageAnswer', shipId: this.myId, villageId, accept }),
     });
@@ -1434,23 +1437,23 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'contractWait' && e.shipId === this.myId) this.say('THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE', true, 5000);
       if ((e.type === 'contractAccepted' || e.type === 'contractDone' || e.type === 'contractFailed') && e.shipId === this.myId) {
         // LS-6: the quest board's jobs
-        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
+        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', blockade: 'THE CARGO', alive: 'THE CAPTAIN', relief: 'THE VILLAGE', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
         const goalName = (e.type === 'contractAccepted' || e.type === 'contractDone' ? e.toName ?? PORTS[e.toPort]?.name ?? '?' : '?').toUpperCase();
         const t = this.sim.world.tick / 30;
         let title = 'JOB';
         let line = '';
         let good = true;
-        if (e.type === 'contractAccepted' && (e.kind === 'hunt' || e.kind === 'epicMap' || e.kind === 'epicBeak')) {
-          title = e.kind === 'hunt' ? 'HUNT' : 'EPIC JOB';
-          line = e.kind === 'hunt' ? `HUNT THE ${goalName} (SINK OR TAKE HER) FOR ${e.pay} GOLD. SHE IS ${this.huntWhere()}` : e.kind === 'epicMap' ? `FETCH THE PIRATES MAP AT ${goalName}, THEN HOME FOR ${e.pay} GOLD. THE PIRATES WILL HUNT YOU` : `SLAY THE KRAKEN IN THE FAR NORTH AND BRING THE BEAK HOME FOR ${e.pay} GOLD`;
+        if (e.type === 'contractAccepted' && (isMission(e.kind) || e.kind === 'hunt' || e.kind === 'epicMap' || e.kind === 'epicBeak')) {
+          title = isMission(e.kind) ? 'SPECIAL JOB' : e.kind === 'hunt' ? 'HUNT' : 'EPIC JOB';
+          line = isMission(e.kind) ? missionTaken(e.kind, goalName, e.pay) : e.kind === 'hunt' ? `HUNT THE ${goalName} (SINK OR TAKE HER) FOR ${e.pay} GOLD. SHE IS ${this.huntWhere()}` : e.kind === 'epicMap' ? `FETCH THE PIRATES MAP AT ${goalName}, THEN HOME FOR ${e.pay} GOLD. THE PIRATES WILL HUNT YOU` : `SLAY THE KRAKEN IN THE FAR NORTH AND BRING THE BEAK HOME FOR ${e.pay} GOLD`;
         } else if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${goalName}${e.kind === 'agent' ? ' (THE CENTRE CIRCLE)' : ''}${e.nightOnly ? ', AFTER DARK' : ''} FOR ${e.pay} GOLD`;
         else if (e.type === 'contractDone') {
           title = 'JOB DONE';
-          line = e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
+          line = isMission(e.kind) ? `${missionDone(e.kind, goalName)}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
         } else {
           title = e.reason === 'abandoned' ? 'JOB GIVEN UP' : 'JOB LOST';
           good = false;
-          line = e.reason === 'taken' ? `${this.captainName(e.byShipId)} DID THE JOB FIRST: NO PAY FOR YOU` : e.reason === 'gone' ? 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER' : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
+          line = e.reason === 'taken' ? `${this.captainName(e.byShipId)} DID THE JOB FIRST: NO PAY FOR YOU` : e.reason === 'fallen' ? 'THE VILLAGE HAS FALLEN' : e.reason === 'held' ? 'THE VILLAGE HELD OUT WITHOUT YOU: NO PAY' : e.reason === 'gone' ? (e.kind === 'alive' ? 'NOBODY CAN TAKE HIM ALIVE NOW' : e.kind === 'relief' ? 'THERE IS NOTHING TO RELIEVE ANY MORE' : 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER') : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
         }
         this.messageLog.add({ atSeconds: t, title, line, good });
         this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
@@ -1459,7 +1462,7 @@ export class SeaScene extends Phaser.Scene {
           const pay = e.type === 'contractAccepted' ? e.pay : e.type === 'contractDone' ? e.gold : 0;
           const card =
             e.type === 'contractAccepted'
-              ? { title: 'JOB TAKEN', body: `${line}. DELIVER IT SAFE: IF YOUR SHIP SINKS OR THE TIME RUNS OUT, THE JOB IS LOST.`, seconds: 7 }
+              ? { title: isMission(e.kind) ? 'SPECIAL JOB' : 'JOB TAKEN', body: isMission(e.kind) ? line : `${line}. DELIVER IT SAFE: IF YOUR SHIP SINKS OR THE TIME RUNS OUT, THE JOB IS LOST.`, seconds: isMission(e.kind) ? 11 : 7 }
               : e.type === 'contractDone'
                 ? { title: 'JOB DONE! WELL SAILED, CAPTAIN!', body: `${line}. ${pay} GOLD IS IN YOUR CHEST. THE PORT REMEMBERS A CAPTAIN WHO KEEPS HIS WORD.`, seconds: 9 }
                 : { title: title, body: line, seconds: 7 };
@@ -1467,6 +1470,13 @@ export class SeaScene extends Phaser.Scene {
           const mine = this.ship(this.myId);
           if (mine && e.type === 'contractDone') this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 300);
         }
+      }
+      if (e.type === 'reliefHour' && contractOf(this.sim.world, this.myId)?.toVillage === e.villageId) {
+        const at = this.sim.world.villages?.find((q) => q.id === e.villageId)?.name.toUpperCase() ?? 'THE VILLAGE';
+        const m = { title: `THEY GO FOR ${at}!`, line: 'THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS', good: false };
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `MISSION: ${m.title}`);
+        this.boardToast = { toast: m, until: this.time.now + toastMs(10000) };
       }
       if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
       if (e.type === 'villageStormed' && e.won && e.shipId === this.myId) this.postAsUsual(e.villageId);

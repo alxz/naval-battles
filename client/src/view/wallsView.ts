@@ -4,7 +4,7 @@ import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assaul
 import { captainOf } from '../sim/captains';
 import type { AssaultKind, World } from '../sim/types';
 import { defenderNow, isNight, kindOf, toArmsLeft, watchOf } from '../sim/villageAssault';
-import { sideKey } from '../sim/villages';
+import { menToLand, sideKey } from '../sim/villages';
 import type { AssaultResult } from './assaultView';
 import { assaultLayout, coatOf } from './assaultView';
 import type { Rect } from './boardingLayout';
@@ -24,6 +24,7 @@ export interface WallsView {
   phase: 'roads' | 'square' | 'citadel';
   round: number; // the round to come
   men: number; // your garrison
+  canHelp: number; // men your ship can spare for the walls (before the fight)
   usual: number[]; // the guard as the village posts it itself: your start
   yours: number[]; // left, centre, right, square
   theirs: number[];
@@ -43,7 +44,8 @@ export function wallsView(world: World, myId: number): WallsView | null {
   const l = world.landings?.find((x) => x.defender === myId);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   const foe = l && world.ships.find((s) => s.id === l.shipId);
-  if (!l || !v || !foe || defenderNow(world, l, v)?.id !== myId) return null;
+  const me = world.ships.find((s) => s.id === myId);
+  if (!l || !v || !foe || !me || defenderNow(world, l, v)?.id !== myId) return null;
   const s = l.assault;
   const kind = s?.kind ?? kindOf(v, new Set([v.owner]));
   const left = (tick: number): number => Math.max(1, Math.ceil((tick - world.tick) / 30));
@@ -60,6 +62,7 @@ export function wallsView(world: World, myId: number): WallsView | null {
     phase: s?.phase ?? 'roads',
     round: (s?.round ?? 0) + 1,
     men: s ? defendersLeft(s) : v.men,
+    canHelp: s ? 0 : Math.max(0, Math.min(menToLand(me), v.room - v.men)),
     usual: splitMen(v.men, watchOf(v)),
     yours: s ? [...s.roads.map((r) => r.d), s.square.d] : [0, 0, 0, 0],
     theirs: s ? [...s.roads.map((r) => r.a), s.square.a] : [0, 0, 0, 0],
@@ -99,6 +102,7 @@ export interface WallsLayout {
   armsPlate: Rect;
   arms: Rect[];
   leave: Rect;
+  help: Rect; // men of your ship to the walls
   note: Rect;
 }
 
@@ -117,6 +121,7 @@ export function wallsLayout(width: number, height: number): WallsLayout {
     armsPlate,
     arms: boxes(4, armsPlate.x + 4, armsPlate.y + 14, armsPlate.w - 8, 24, 2),
     leave: { ...a.leave, w: a.leave.w + 20 },
+    help: { ...a.leave, x: a.header.w - 5 - 176, w: 176 },
     note: a.line,
   };
 }

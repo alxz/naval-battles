@@ -43,7 +43,7 @@ export function defenceView(world: World, myId: number): DefenceView | null {
   for (const l of world.landings ?? []) {
     const v = world.villages?.find((x) => x.id === l.villageId);
     const foe = world.ships.find((s) => s.id === l.shipId);
-    if (!v || !foe || v.owner !== key || foe.id === myId || sideKey(world, foe) === key || holderOf(world, v, foe.id)?.id !== myId) continue; // LAN-4: only its captain is asked
+    if (!v || !foe || foe.id === myId || sideKey(world, foe) === v.owner || holderOf(world, v, foe.id)?.id !== myId) continue; // LAN-4: only its captain is asked
     const s = l.assault;
     const stage = s?.asked ? 'terms' : s ? 'fight' : 'alarm';
     if (best && rank[best.stage] >= rank[stage]) continue;

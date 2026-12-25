@@ -53,12 +53,13 @@ export type SimEvent =
   | { type: 'spoutGone'; spoutId: number } // LS-3
   | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
   | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' | 'taken'; byShipId?: number } // LAN-1: taken = another captain (byShipId) was faster
+  | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier
   | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' } // CR-0: how a side thinks of the free captain now
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
   | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string } // LS-6; QB-1: `jobs` = the jobs this ship has done now
   | { type: 'contractStage'; shipId: number; kind: ContractKind; toName: string } // QB-4: the epic's first half is done: now bring it to the port
   | { type: 'contractWait'; shipId: number } // QB-2: at the centre of the port, but the contact meets you only in the dark
-  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' | 'gone' | 'taken'; byShipId?: number } // LS-6; LAN-1: taken = another captain did the same job first
+  | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' | 'gone' | 'taken' | 'fallen' | 'held'; byShipId?: number } // LS-6; LAN-1: taken = another captain did the same job first
   | { type: 'whirlpoolBorn'; id: number; x: number; y: number; activeInSeconds: number } // LS-5: the sea turns (a warning first)
   | { type: 'whirlpoolHit'; shipId: number; id: number; hull: number; men: number } // LS-5: a ship in the core
   | { type: 'whirlpoolGone'; id: number } // LS-5

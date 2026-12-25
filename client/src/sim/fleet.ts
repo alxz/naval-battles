@@ -13,6 +13,7 @@ import { chooseTargets, noteHits, portSpot } from './arena';
 import { newBot, portsFor } from './bot';
 import { captainOf, sideOfCaptain, humanIds, isHuman } from './captains';
 import { atPeace, factionOf, isFree } from './career';
+import { setAgainst } from './missions';
 import { applyCommand } from './commands';
 import { forgetCaptain } from './condition';
 import { releaseEscortsOf } from './convoy';
@@ -208,6 +209,9 @@ export function teamOf(world: World, ship: ShipState): number {
  */
 export function isFoe(world: World, ship: ShipState, bot: BotState, known: ShipState, real: ShipState): boolean {
   if (bot.hitBy?.id === real.id || bot.foes?.some((f) => f.id === real.id && f.untilTick > world.tick)) return true;
+  if (bot.sworn) return false; // MIS-1: he goes for the pier and looks at nobody, until somebody fires on him (above)
+  if (bot.beat) return setAgainst(world, ship.id, real.id); // ... on his beat he fights the captain of the job only
+  if (setAgainst(world, ship.id, real.id)) return true; // MIS-1: the watch he must run, the raider he must stop
   const flag = known.nation;
   if (flag === undefined) return true;
   if (isFree(world, real.id)) return !!bot.renegade || !atPeace(real, factionOf(world, ship)); // CR-0: a free captain has only the enemies he made

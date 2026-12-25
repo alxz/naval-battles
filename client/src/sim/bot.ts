@@ -48,6 +48,7 @@ import { nextGaussian } from './random';
 import { STEP_SECONDS, targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
+import { nextOnBeat } from './missions';
 import { chestTarget, onPostOrder, raidStep, raidTarget } from './villageBots';
 import { VILLAGES, landingOf } from './villages';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from './path';
@@ -1633,6 +1634,11 @@ export function arriveRadius(stop: Point, islands: readonly Island[], p: BotPara
 
 /** M4b step 5b-1: the next stop of the bot's default route becomes its goal (`tradeTo`); a new route is logged by an event. */
 function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): void {
+  if (bot.beat) {
+    // MIS-1: on watch: round and round
+    bot.tradeTo = { ...nextOnBeat(bot.beat) };
+    return;
+  }
   // E1-2: a merchant with a load sails where it goes (sim/trade.ts).
   const bound = ship.consign && !bot.renegade ? PORTS[ship.consign.to] : undefined;
   if (bound) {

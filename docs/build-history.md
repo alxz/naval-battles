@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- MIS-1: three special jobs on the port boards: run a blockade past two warships, take a captain alive, save a village from a raider (at sea or from the walls, with men of your ship); also in Solo and LAN
 - CR-0: a new mode CAREER: a free captain with a small sloop, every port is open, nobody hunts you until you attack; your enemies stand on the ship card, another ship clears your name; a lost ship costs half the gold and the career goes on; it is saved by itself and can be written to a file
 - LAN-4: your settings are kept for the next session (sound, volume, auto zoom, Christmas look, how you post your men in a storm, a guard and a boarding); LAN: a village belongs to the captain who took it, he alone gets the alarm and answers the terms, and when he is at his village he commands the defence from the walls himself
 - LAN-3: LAN: every captain chooses his own flag in the lobby (Spain, France, England, Jolly Roger, or the red Bloody Flag of a renegade), also when he enters a running game; the same flag = allies, different flags = enemies; captains never start at one point; the renegade flag is red now

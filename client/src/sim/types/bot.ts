@@ -98,6 +98,8 @@ export interface BotState {
   villageId?: number; // VIL-3: the village it sails to raid (its stop is the pier)
   postId?: number; // VIL-8: ordered to take this passage village for its side (the order stands while villageId is the same)
   stormed?: boolean; // VIL-4: its storm has begun (the raid ends when the landing does)
+  beat?: { points: { x: number; y: number }[]; i: number }; // MIS-1: she sails this round while a job needs her watch
+  sworn?: boolean; // MIS-1: this raid goes through, whatever the odds
   raidTick?: number; // VIL-3: the tick the raid was chosen (a raid that takes 10 minutes is given up)
 }
 

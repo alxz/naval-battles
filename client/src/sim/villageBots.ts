@@ -5,6 +5,7 @@
 //   - the ALARM: while boats lie ashore at a village that has an owner, the owner's warships near enough turn on the ship at the
 //     pier (the village's smoke and drums, as a friend is called to your fight, sim/friends.ts). Humans' villages are guarded too.
 // Pure and deterministic (the world's seeded random numbers only).
+import { MISSIONS } from './missions';
 import { ASSAULT, attackersAshore, splitMen } from './assault';
 import { boardingOf, boardStock, goldOf } from './boarding';
 import { holderOf, isNight, kindOf } from './villageAssault';
@@ -157,6 +158,10 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     const items = Math.min(boardStock(ship).items, p.maxItems);
     const worth = (landing.shown === 'none' ? p.strength.locals : landing.shown === 'pirates' ? p.strength.pirates : p.strength.navy) * gunDefence(gunsWorking(v, world.tick, p), p); // VIL-7: live guns help them
     if (landing.assault) return nextRound(world, bot, ship, landing.assault, landing.estimate, p);
+    if (most > 0 && bot.sworn) {
+      bot.stormed = true; // MIS-1: he came for this village
+      return [attackOrder(world, ship, v, Math.min(most, Math.max(8, Math.ceil(landing.estimate * MISSIONS.relief.stormFactor))), Math.min(items, 1))];
+    }
     if (most > 0 && stormChance(most, items, landing.estimate, worth, p) >= p.botStormMin) {
       // A dark night and gold to spare: a peasant may open the gate (VB-1a). No draw, no second try.
       if (!landing.deeds && isNight(world) && goldOf(world, ship) >= ASSAULT.deeds.gate.gold * 2 && ASSAULT.kinds[kindOf(v, captainKeys(world))].gate)

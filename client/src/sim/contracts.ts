@@ -5,6 +5,7 @@
 import { lightNow } from './daylight';
 import { SHIP_CLASSES } from './data';
 import { inKrakenWater, startCurse, summonKraken } from './legends';
+import { MISSIONS, isMission, missionOffer, missionProgress, startMission, stepMissions } from './missions';
 import { isOutlaw } from './payouts';
 import { giveMap } from './treasure';
 import { isOffenderOf, safePortIndex } from './law';
@@ -26,7 +27,7 @@ export function vipMinutes(from: Port, to: Port): number {
   return Math.max(10, Math.ceil((Math.hypot(from.x - to.x, from.y - to.y) / VIP_MEAN_MPS) * 1.25 / 60));
 }
 /** Gold a hundred metres of the way is worth, by kind. */
-export const RATE_PER_100M: Record<ContractKind, number> = { valuables: 9, spy: 11, vip: 14, agent: 16, scout: 13, hunt: 0, epicMap: 0, epicBeak: 0 };
+export const RATE_PER_100M: Record<ContractKind, number> = { valuables: 9, spy: 11, vip: 14, agent: 16, scout: 13, hunt: 0, epicMap: 0, epicBeak: 0, blockade: 0, alive: 0, relief: 0 };
 /** QB-3: a hunt pays this share of the hunted ship's value. QB-4: epics need this many jobs done; pay range; time to do them (minutes). */
 export const HUNT_VALUE_SHARE = 0.15;
 export const EPIC_AFTER_JOBS = 3; // JOB-1 (your answer 22 Dec): it was 5
@@ -40,6 +41,8 @@ export const NIGHT_PAY_FACTOR = 1.25;
 /** QB-2: a scout meets the pirates at a village pier, slower than this (m/s). */
 export const SCOUT_MAX_SPEED_MPS = 3;
 export const MIN_PAY = 80;
+/** MIS-1: the number of the special job on the board (after the three common ones and the great one). */
+export const MISSION_SLOT = OFFERS_PER_PORT + 1;
 /** A port offers a job only if its treasury covers this many times the pay. */
 export const TREASURY_COVER = 1.2;
 
@@ -167,6 +170,16 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
       out.push({ index: OFFERS_PER_PORT, kind, toPort: -1, toName: village ? village.name : 'THE KRAKEN', pay, limitMin: EPIC_MINUTES[kind], ...(village ? { toVillage: village.id } : {}) });
     }
   }
+  // MIS-1: in some of the slots a port has a special job
+  if (hash(index * 553 + 3, slot) % 100 < MISSIONS.offerShare * 100) {
+    const o = missionOffer(world, index, ports, hash(index * 71 + 13, slot) % 100003, huntName);
+    if (o) {
+      const pay = Math.round(o.pay / 10) * 10;
+      const key = jobKey(index, o.kind, goalKeyOf(o));
+      const taken = world.jobBook?.taken[key];
+      if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !poorFor(MISSION_SLOT, key, pay)) out.push({ index: MISSION_SLOT, ...o, pay });
+    }
+  }
   return out;
 }
 
@@ -191,9 +204,10 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   const purse = purseAt(world, at);
   const more = Math.max(0, offer.pay - potOf(world, jobKey(at, offer.kind, goalKeyOf(offer)))); // LAN-1: what is held back for a rival serves for both
   if (purse && purse.treasury < more) return 'poor'; // QB-1: the pay is held back, the port must have it
-  if (purse) purse.treasury -= more; // ... (escrow)
   const prey = offer.targetId !== undefined ? world.ships.find((s) => s.id === offer.targetId) : undefined;
   const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, toName: offer.toName, ...(offer.toVillage !== undefined ? { toVillage: offer.toVillage } : {}), ...(offer.targetId !== undefined ? { targetId: offer.targetId } : {}), ...(prey ? { tipX: Math.round(prey.x), tipY: Math.round(prey.y) } : {}), ...(offer.kind === 'epicMap' || offer.kind === 'epicBeak' ? { stage: 'fetch' as const } : {}), ...(offer.nightOnly ? { nightOnly: true } : {}), ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
+  if (isMission(c.kind) && !startMission(world, c, ports)) return 'gone'; // MIS-1: its ships put to sea
+  if (purse) purse.treasury -= more; // ... (escrow)
   (world.contracts ??= []).push(c);
   world.events.push({ type: 'contractAccepted', shipId: ship.id, kind: c.kind, fromPort: c.fromPort, toPort: c.toPort, pay: c.pay, toName: c.toName, ...(c.nightOnly ? { nightOnly: true } : {}) });
   return null;
@@ -228,8 +242,9 @@ function beatenBy(world: World, target: ShipState): number | undefined {
 /** Every step: land the load (pay), lose it with the ship, lose a VIP who waited too long; QB-3 / QB-4: hunts and epics. */
 export function stepContracts(world: World, ports: readonly Port[] = PORTS): void {
   const list = world.contracts;
+  stepMissions(world);
   if (!list || list.length === 0) return;
-  const fail = (c: Contract, reason: 'lost' | 'late' | 'gone' | 'taken', byShipId?: number): void => {
+  const fail = (c: Contract, reason: 'lost' | 'late' | 'gone' | 'taken' | 'fallen' | 'held', byShipId?: number): void => {
     drop(world, c);
     world.events.push({ type: 'contractFailed', shipId: c.shipId, kind: c.kind, reason, ...(byShipId !== undefined ? { byShipId } : {}) });
   };
@@ -240,7 +255,7 @@ export function stepContracts(world: World, ports: readonly Port[] = PORTS): voi
     else if (c.deadlineTick !== undefined && world.tick > c.deadlineTick) fail(c, 'late');
     else {
       const state = progress(world, c, ship, ports);
-      if (state === 'gone') fail(c, 'gone');
+      if (state === 'gone' || state === 'fallen' || state === 'held') fail(c, state);
       else if (state === 'done') done.push(c);
     }
   }
@@ -281,7 +296,7 @@ function goalKeyOf(c: Pick<Contract, 'targetId' | 'toVillage' | 'toPort'>): numb
   return c.toPort;
 }
 
-type Progress = 'going' | 'done' | 'gone';
+type Progress = 'going' | 'done' | 'gone' | 'fallen' | 'held';
 
 /**
  * Where a job stands. A carry job (valuables, spy, VIP): in the safe water of the goal port, not as its offender. QB-2: an agent: only inside
@@ -291,6 +306,7 @@ type Progress = 'going' | 'done' | 'gone';
  * the kraken, called when you are far enough north, slain) and then deliver to the port that gave the job.
  */
 function progress(world: World, c: Contract, ship: ShipState, ports: readonly Port[]): Progress {
+  if (c.kind === 'alive' || c.kind === 'relief') return missionProgress(world, c, ship);
   if (c.kind === 'hunt') {
     const target = world.ships.find((s) => s.id === c.targetId);
     if (!target) return 'gone';

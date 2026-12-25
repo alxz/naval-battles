@@ -5,6 +5,7 @@
 // VIL-7: round shot wrecks a gun (a few balls close to it); it is back after some minutes; live guns help in a storm.
 // Pure rules: numbers in data/villages.json `guns`; random draws only from the world's seeded RNG.
 
+import { relieverOf } from './missions';
 import { atPeace, isFree } from './career';
 import { gunSigmaDeg } from './accuracy';
 import { boardingOf } from './boarding';
@@ -39,6 +40,7 @@ export function villageHostile(world: World, v: Village, ship: ShipState): boole
   const key = sideKey(world, ship);
   if (key === v.owner) return false;
   if (key.startsWith('renegade:') || v.owner.startsWith('renegade:')) return true;
+  if (relieverOf(world, v) === ship.id) return false; // MIS-1: he came to help
   if (isFree(world, ship.id)) return !atPeace(ship, v.owner); // CR-0
   if (v.owner === 'pirates') return ship.nation !== 'pirates';
   if (ship.nation === 'pirates') return true; // a garrison and the black flag

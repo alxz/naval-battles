@@ -118,6 +118,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   villageAnswer: all(whole('villageId'), flag('accept')),
   villageCommand: all(whole('villageId'), flag('on')),
   villagePosts: all(whole('villageId'), three('men', isCount)),
+  villageHelp: all(whole('villageId'), count('men')),
   villageDefend: all(whole('villageId'), word('style', STYLES)),
   villageCrew: whole('ashore'),
   villageLeave: nothing,
