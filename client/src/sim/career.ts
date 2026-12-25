@@ -8,6 +8,7 @@
 //   - a lost ship costs half the gold; the career goes on in a new sloop from the nearest port.
 // The enemies are written on the ship (`ShipState.foes`), because ports, guns and lookouts judge the ship. Pure: no Phaser, no Math.random.
 import careerJson from '../data/career.json';
+import { applySkills, stepCaptain } from './captain';
 import { applyCommand } from './commands';
 import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
@@ -57,12 +58,13 @@ export function neutralTo(world: World, me: ShipState, other: ShipState): boolea
 /** Begin a career on this ship: the flag, the purse, half a crew. */
 export function startCareer(world: World, ship: ShipState, p: CareerParams = CAREER): void {
   world.captainSide = 'free';
-  world.career = { shipId: ship.id, strikes: {}, struckBy: [], sunk: 0, taken: 0, villages: 0, lost: 0, bestGold: p.startGold };
+  world.career = { shipId: ship.id, strikes: {}, struckBy: [], sunk: 0, taken: 0, villages: 0, lost: 0, bestGold: p.startGold, xp: 0 };
   ship.nation = FREE_FLAG;
   ship.team = 0;
   ship.gold = p.startGold;
   ship.crew = Math.max(SHIP_CLASSES[ship.shipClass]?.sailCrew ?? 1, Math.round((SHIP_CLASSES[ship.shipClass]?.crew ?? 10) * p.startCrewShare));
   delete ship.foes;
+  applySkills(world.career, ship);
 }
 
 function makeEnemy(world: World, me: ShipState, c: CareerState, faction: Faction): void {
@@ -131,12 +133,16 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
     } else if (e.type === 'respawn') c.struckBy = c.struckBy.filter((id) => id !== e.shipId); // a new ship under an old number
   }
   for (const f of stepWitnesses(world, c, me, p.witness)) if (isFaction(f)) makeEnemy(world, me, c, f);
+  stepCaptain(world, c, me);
 }
 
 /** He moved to a prize: the old hull took the bad name with it, but for the sides that had a ship near enough to see him change. */
 function changeShip(world: World, me: ShipState, old: ShipState | undefined, p: CareerParams): void {
   const before = old?.foes ?? [];
-  if (old) delete old.foes;
+  if (old) {
+    delete old.foes;
+    delete old.haggle;
+  }
   const near = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
   const still = before.filter(near);
   if (still.length > 0) me.foes = still;
@@ -170,6 +176,7 @@ export function newLife(world: World, ship: ShipState, headingRad = 0, p: Career
   delete ship.offender;
   delete ship.cargo;
   delete c.purse;
+  delete c.hurt;
   c.strikes = {};
   c.struckBy = [];
   forgetWitnesses(world, c, () => true);

@@ -201,7 +201,12 @@ import { PortCard } from './PortCard';
 import { portCardView, portInView, portNear, portPoor, shipsAt } from '../view/portCard';
 import { ShipyardWindow } from './ShipyardWindow';
 import { refitMessage, shipyardView } from '../view/shipyard';
-import type { ShipyardView } from '../view/shipyard';
+import type { LevelsView } from '../view/levels';
+import { captainMessage, captainView } from '../view/captain';
+import { CAPTAIN_SKILLS, freePoints } from '../sim/captain';
+import { REFIT_PLACES } from '../sim/refit';
+import { LevelsWindow } from './LevelsWindow';
+import { CaptainStar } from './CaptainStar';
 import { TavernWindow } from './TavernWindow';
 import { rumourText, tavernView } from '../view/tavern';
 import type { TavernView } from '../view/tavern';
@@ -231,7 +236,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'CTRL' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'K' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'CTRL' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'J' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'K' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -351,6 +356,8 @@ export class SeaScene extends Phaser.Scene {
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
   private tavern!: TavernWindow; // TAV-1: the room over the whole screen
+  private captainWindow!: LevelsWindow; // CR-2: the free captain's skills
+  private captainStar!: CaptainStar;
   private shipyard!: ShipyardWindow; // SH-1: the shipyard of the port, a window like the tavern
   private tavernStep = false; // ... Solo stands still under it: one step for what you paid for
   private portCard!: PortCard; // UI-6: the port card (a tap on a name or a ring, the (i) button, U)
@@ -608,13 +615,28 @@ export class SeaScene extends Phaser.Scene {
     });
     this.shipyard = new ShipyardWindow({
       view: (i) => this.shipyardFor(i),
-      buy: (place) => {
-        this.sim.queueCommand({ type: 'buyRefit', shipId: this.myId, place });
+      buy: (row) => {
+        const place = REFIT_PLACES.find((p) => p === row);
+        if (place) this.sim.queueCommand({ type: 'buyRefit', shipId: this.myId, place });
         this.tavernStep = true; // (Solo stands still under the window: one step carries it out)
       },
       left: (port) => this.backToPort(port),
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shipyard.destroy());
+    this.captainWindow = new LevelsWindow({
+      view: () => {
+        const me = this.ship(this.myId);
+        return me ? captainView(this.sim.world, me) : null;
+      },
+      buy: (row) => {
+        const skill = CAPTAIN_SKILLS.find((s) => s === row);
+        if (skill) this.sim.queueCommand({ type: 'learnSkill', shipId: this.myId, skill });
+        this.tavernStep = true;
+      },
+      left: () => undefined,
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.captainWindow.destroy());
+    this.captainStar = new CaptainStar(this, () => this.openCaptain());
     this.tavern = new TavernWindow({
       view: (i, sitting) => this.tavernFor(i, sitting),
       night: () => tavernNight(this.sim.world),
@@ -664,7 +686,7 @@ export class SeaScene extends Phaser.Scene {
       window.removeEventListener('keydown', modSync);
       window.removeEventListener('keyup', modSync);
     });
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,CTRL,Q,E,R,F,G,H,I,M,O,Y,V,T,L,B,C,U,P,K,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,CTRL,Q,E,R,F,G,H,I,J,M,O,Y,V,T,L,B,C,U,P,K,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -991,6 +1013,7 @@ export class SeaScene extends Phaser.Scene {
         this.pendingCourse = null;
         if (this.paused) this.showPauseMenu();
       },
+      () => this.openCaptain(), // CR-2
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -1426,6 +1449,13 @@ export class SeaScene extends Phaser.Scene {
         if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
       }
       if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
+      const cm = captainMessage(e, this.myId); // CR-2
+      if (cm) {
+        const { toast, ...m } = cm;
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAPTAIN: ${m.title} ${m.line}`);
+        if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
+      }
       const rm = refitMessage(e, this.myId, (i) => PORTS[i]?.name ?? '?'); // SH-1
       if (rm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...rm });
@@ -1857,6 +1887,8 @@ export class SeaScene extends Phaser.Scene {
     );
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
+    const goalsAt = this.touch !== null ? goalsButton(this.scale.width, this.scale.height) : goalsIconPc();
+    this.captainStar.update(this.started && !this.ended && this.sim.world.career !== undefined && freePoints(this.sim.world.career) > 0 && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown(), goalsAt); // CR-2
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded, this.touch === null ? this.roster.bottom() + 4 : undefined);
     // M4d-3: the sail and gun strips and the shot menu (a phone).
     const shipParams = SHIP_CLASSES[myShip.shipClass];
@@ -2094,6 +2126,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.H)) this.panel.toggleDebugText();
     if (Phaser.Input.Keyboard.JustDown(this.keys.B)) this.toggleFireMode(); // your wish 22 Dec: B (TAB is for GOALS and MESSAGES)
     if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.toggleConsole();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.J)) this.openCaptain(); // CR-2
     // L saves the battle log (M3 step 7d), as in the arena.
     if (Phaser.Input.Keyboard.JustDown(this.keys.L)) this.downloadLog();
 
@@ -3765,6 +3798,7 @@ export class SeaScene extends Phaser.Scene {
   private onPauseKey(): void {
     if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
     else if (this.boardToast && this.boardToast.until > this.time.now) this.closeToast(); // HC-5: ... and a game message
+    else if (this.captainWindow.isOpen()) this.captainWindow.back(); // CR-2
     else if (this.shipyard.isOpen()) this.shipyard.back(); // SH-1
     else if (this.tavern.isOpen()) this.tavern.back(); // TAV-1
     else if (this.portCard.isOpen()) this.portCard.close();
@@ -3893,9 +3927,17 @@ export class SeaScene extends Phaser.Scene {
     return { ...card, tavern: !this.arena, shipyard: !this.arena };
   }
 
-  /** A house of the port covers the screen: the tavern or the shipyard. */
+  /** A window covers the screen and Solo stands still: the tavern, the shipyard, the captain's skills. */
   private houseOpen(): boolean {
-    return this.tavern.isOpen() || this.shipyard.isOpen();
+    return this.tavern.isOpen() || this.shipyard.isOpen() || this.captainWindow.isOpen();
+  }
+
+  /** CR-2: the window of the captain's skills (a career only): the star, the key J, the pause window. */
+  private openCaptain(): void {
+    if (!this.sim.world.career || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.ship(this.myId)?.sunk) return;
+    this.setPaused(false);
+    this.portCard.close();
+    this.captainWindow.open(0);
   }
 
   /** You came out of a house: the card of the port again, while you still lie there. */
@@ -3913,7 +3955,7 @@ export class SeaScene extends Phaser.Scene {
     this.shipyard.open(index);
   }
 
-  private shipyardFor(index: number): ShipyardView | null {
+  private shipyardFor(index: number): LevelsView | null {
     const me = this.ship(this.myId);
     const port = PORTS[index];
     if (!port || !me || me.sunk || safePortIndex(me.x, me.y) !== index) return null;
@@ -3963,7 +4005,9 @@ export class SeaScene extends Phaser.Scene {
     if (this.paused || this.ended) {
       this.tavern.close();
       this.shipyard.close();
+      this.captainWindow.close();
     }
+    this.captainWindow.update(this.game.loop.delta / 1000, false);
     this.shipyard.update(this.game.loop.delta / 1000, this.lanOn());
     this.tavern.update(this.game.loop.delta / 1000, this.lanOn());
     const me = this.arena ? undefined : this.ship(this.myId);
@@ -4016,7 +4060,7 @@ export class SeaScene extends Phaser.Scene {
   private showPauseMenu(): void {
     this.pauseMenu.show({
       ...this.pauseLines(),
-      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT' } : {}),
+      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT', captainLabel: 'CAPTAIN' } : {}),
       touch: this.touch !== null,
       textLabel: this.screenFit.isPhone ? this.textSizeLabel() : '',
       fireLabel: this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',

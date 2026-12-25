@@ -12,5 +12,31 @@
     "maxSeconds": 420,
     "homeM": 350,
     "boatShoreM": 1800
+  },
+  "captain": {
+    "levels": [0, 50, 120, 210, 320, 450, 600, 780, 990, 1250],
+    "xp": {
+      "job": 30,
+      "sunk": 20,
+      "prize": 30,
+      "village": 40,
+      "treasure": 20
+    },
+    "maxPerSkill": 5,
+    "combat": {
+      "base": 4,
+      "perPoint": 0.8
+    },
+    "navigation": {
+      "perPoint": 0.03
+    },
+    "trade": {
+      "pricePerPoint": 0.05,
+      "bonusPerPoint": 0.05
+    },
+    "surgeon": {
+      "sharePerPoint": 0.1,
+      "calmSeconds": 45
+    }
   }
 }

@@ -60,11 +60,17 @@ export interface Witness {
   home?: { x: number; y: number }; // where she runs with it
 }
 
+/** CR-2: what a captain learns. */
+export type CaptainSkill = 'combat' | 'navigation' | 'trade' | 'surgeon';
+
 /** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
 export interface CareerState {
   shipId: number;
   strikes: Record<string, number>; // stray balls that hit a side that is not his enemy yet
   struckBy: number[]; // ships that fired on him first: he may answer
+  xp?: number; // CR-2: his fame, from deeds; the level follows from it (absent: a career older than CR-2)
+  skills?: Partial<Record<CaptainSkill, number>>; // CR-2: points spent
+  hurt?: { men: number; tick: number }; // CR-2: men lost in the fights since the surgeon last worked, and when the last one fell
   witnesses?: Witness[]; // CR-1: who saw him and has not told yet
   purse?: number; // the gold saved from a lost ship, for the new life
   sunk: number;

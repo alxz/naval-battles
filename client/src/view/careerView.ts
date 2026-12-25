@@ -1,5 +1,6 @@
 // CR-0: the career on the screen: its own save, the words about how each side stands to you, the panel of the title screen. Pure: no Phaser.
 import { CAREER, reputation, standings } from '../sim/career';
+import { levelOf } from '../sim/captain';
 import { secondsLeft } from '../sim/witnesses';
 import type { TaskPin } from './jobPins';
 import type { ShipState, SimEvent, World } from '../sim/types';
@@ -59,7 +60,7 @@ export function careerWords(s: SessionSnapshot): string[] {
   const me = s.world.ships.find((x) => x.id === c.shipId);
   const foes = standings(me ?? {}).filter((x) => x.enemy).map((x) => factionName(x.faction));
   const cls = me && !me.sunk ? (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toString().toUpperCase() : 'NO SHIP';
-  return [`${reputation(me ?? {})}, DAY ${careerDay(s.world)}: ${cls}, ${Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0))} GOLD`, `${s.world.jobBook?.done[c.shipId] ?? 0} JOBS, ${c.sunk} SUNK, ${c.taken} TAKEN`, foes.length > 0 ? `ENEMIES: ${foes.join(', ')}` : 'AT PEACE WITH ALL'];
+  return [`${reputation(me ?? {})}, LEVEL ${levelOf(c.xp ?? 0)}, DAY ${careerDay(s.world)}: ${cls}, ${Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0))} GOLD`, `${s.world.jobBook?.done[c.shipId] ?? 0} JOBS, ${c.sunk} SUNK, ${c.taken} TAKEN`, foes.length > 0 ? `ENEMIES: ${foes.join(', ')}` : 'AT PEACE WITH ALL'];
 }
 
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -105,7 +106,7 @@ export function careerSection(world: World, me: ShipState): CardSection | null {
   const c = world.career;
   if (!c || c.shipId !== me.id) return null;
   return {
-    title: `${reputation(me)}, DAY ${careerDay(world)}`,
+    title: `${reputation(me)}, LEVEL ${levelOf(c.xp ?? 0)}, DAY ${careerDay(world)}`,
     cells: standings(me).map((s) => ({ icon: s.enemy ? 'swords' : 'flag', label: s.faction === 'pirates' ? 'PIRATES' : s.faction === 'netherlands' ? 'DUTCH' : factionName(s.faction), value: s.enemy ? 'ENEMY' : c.witnesses?.some((w) => w.faction === s.faction) ? 'WITNESS' : 'PEACE', dim: false })),
     note: newsLine(world) || `${world.jobBook?.done[me.id] ?? 0} JOBS   ${c.sunk} SUNK   ${c.taken} TAKEN   ${c.lost} SHIPS LOST   MOST GOLD ${c.bestGold}`,
   };

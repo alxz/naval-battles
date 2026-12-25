@@ -286,7 +286,7 @@ function pay(world: World, c: Contract): void {
   book.done[c.shipId] = (book.done[c.shipId] ?? 0) + 1;
   book.taken[keyOf(c)] = slotOf(world);
   if (c.kind === 'epicMap') giveMap(world, c.shipId, 'village'); // QB-4: the pirates' own map is worth a treasure
-  world.events.push({ type: 'contractDone', shipId: c.shipId, kind: c.kind, toPort: c.toPort, gold: paid, jobs: book.done[c.shipId], toName: c.toName });
+  world.events.push({ type: 'contractDone', shipId: c.shipId, kind: c.kind, toPort: c.toPort, gold: paid, jobs: book.done[c.shipId], toName: c.toName, payPort: c.fromPort });
 }
 
 /** The goal of a job in the number space of the job key (a port, a village, a hunted ship, or -1 for the kraken). */

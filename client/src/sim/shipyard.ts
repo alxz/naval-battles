@@ -15,7 +15,7 @@ export type RefitRefusal = 'sunk' | 'port' | 'offender' | 'closed' | 'done' | 'g
 export function refitPrice(me: ShipState, place: RefitPlace, port: Pick<Port, 'owner'>): number {
   const next = refitLevel(me, place) + 1;
   if (next > maxLevel(place)) return 0;
-  return Math.round(refitBase(SHIP_CLASSES[me.shipClass]?.valueGold ?? 0, place, next) * (RELATIONS.dues[relationOf(me, port)] ?? 1));
+  return Math.round(refitBase(SHIP_CLASSES[me.shipClass]?.valueGold ?? 0, place, next) * (RELATIONS.dues[relationOf(me, port)] ?? 1) * (me.haggle ?? 1)); // CR-2: he haggles
 }
 
 /** May she have the next level here and now? Null: yes. `gold`: what is aboard (goldOf). */

@@ -325,3 +325,7 @@ D159. `sim/witnesses.ts` (`saw`, `stepWitnesses`, `carriesNews`, `forgetWitnesse
 ## SH-1 (25 Dec 2026)
 
 D160. `sim/refit.ts` (factors by level: `planking`, `gunPower`, `refitReload`, `moreMenPerGun`, `refitSpeed`, `refitTurn`, `sailsHurt`, `refitWorth`), `sim/shipyard.ts` (`refitPrice`, `refitProblem`, `buyRefit`), `data/shipyard.json`; `ShipState.refit` (hull / guns / sails, 1..2; in `LOST_WITH_THE_SHIP`), command `buyRefit` (LAN clients too), event `refitted`. `menPerGun(ship)` replaces `GUNS.crewPerGun` wherever a ship is asked. View: `view/shipyard.ts`, `view/shipyardPicture.ts`, `scenes/ShipyardWindow.ts` (a page window like the tavern; `SeaScene.houseOpen()` = either is open). With it a fix of CR-1: `factionOf` = the flag she sails under now (a prize is her captor's), `hired` counts the prizes of the job's target. `dev-log-sh-1.md`. Next: CR-2 skills.
+
+## CR-2 (25 Dec 2026)
+
+D161. `sim/captain.ts` (`levelOf`, `freePoints`, `applySkills`, `learnSkill`, `stepCaptain` at the end of `stepCareer`), numbers `captain` in `data/career.json`; `CareerState.xp / skills / hurt`, `ShipState.haggle`; command `learnSkill` (host only: a career is Solo), events `captainLevel`, `learned`, `surgeon`, `bargain`; `contractDone.payPort`. Combat = `battleSkill` 4..8, navigation = `seamanship` 1..1.15, written on the ship every step. View: `view/captain.ts`, `view/captainPicture.ts`, `view/levels.ts` (the shape `LevelsView`), `scenes/LevelsWindow.ts` (shipyard and captain), `scenes/CaptainStar.ts`; key J. `dev-log-cr-2.md`. Next: VB-2 village strategy.

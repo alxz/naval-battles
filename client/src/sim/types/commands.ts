@@ -1,5 +1,6 @@
 // AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
 import type { RefitPlace, WoundKind } from './ship';
+import type { CaptainSkill } from './world';
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
 import type { AssaultMeans, CitadelChoice, ArmsKind, VillageDeed, WatchKind } from './village';
 import type { AmmoType, Side } from './guns';
@@ -57,6 +58,7 @@ export type Command =
   | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first
   | { type: 'villageArms'; shipId: number; villageId: number; arms: ArmsKind | 'auto' } // VB-1f
   | { type: 'villageAnswer'; shipId: number; villageId: number; accept: boolean } // VB-1d: your village: the answer to the terms
+  | { type: 'learnSkill'; shipId: number; skill: CaptainSkill } // CR-2: the free captain spends a point
   | { type: 'newLife'; shipId: number; headingRad: number } // CR-0: the career goes on after a lost ship
   | { type: 'villageCommand'; shipId: number; villageId: number; on: boolean } // LAN-4: you are at your village when they come: command the defence yourself
   | { type: 'villagePosts'; shipId: number; villageId: number; men: number[] } // LAN-4: ... your men on the three roads

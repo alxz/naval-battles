@@ -7,43 +7,16 @@ import { REFIT_PLACES, SHIPYARD, maxLevel, refitLevel } from '../sim/refit';
 import { refitPrice, refitProblem } from '../sim/shipyard';
 import type { RefitRefusal } from '../sim/shipyard';
 import type { RefitPlace, ShipState, SimEvent, World } from '../sim/types';
+import type { LevelEffect, LevelsView } from './levels';
+import { yardPicture } from './shipyardPicture';
 
 export const PLACE_NAMES: Record<RefitPlace, string> = { hull: 'PLANKING', guns: 'HEAVY GUNS', sails: 'MORE SAIL' };
 export const roman = (n: number): string => ['-', 'I', 'II', 'III'][n] ?? String(n);
 
-/** One effect in words, and whether the captain likes it. */
-export interface RefitEffect {
-  text: string;
-  good: boolean;
-}
-
-export interface ShipyardRow {
-  place: RefitPlace;
-  name: string;
-  level: number;
-  max: number;
-  /** What the place does now (nothing at level 0). */
-  now: RefitEffect[];
-  /** What it does with the next level (empty: there is none). */
-  next: RefitEffect[];
-  price: number;
-  canBuy: boolean;
-  /** Why not. */
-  note: string;
-}
-
-export interface ShipyardView {
-  port: string;
-  ship: string;
-  gold: number;
-  levels: Record<RefitPlace, number>;
-  rows: ShipyardRow[];
-}
-
 /** A factor as a change in percent: 0.88 -> -12%. */
 export const percent = (factor: number): string => `${factor >= 1 ? '+' : '-'}${Math.round(Math.abs(factor - 1) * 100)}%`;
 
-export function refitEffects(place: RefitPlace, level: number): RefitEffect[] {
+export function refitEffects(place: RefitPlace, level: number): LevelEffect[] {
   if (level <= 0) return [];
   const i = level - 1;
   const p = SHIPYARD.places;
@@ -74,19 +47,26 @@ const REFUSED: Record<RefitRefusal, string> = {
   gold: 'NOT ENOUGH GOLD',
 };
 
-export function shipyardView(world: World, me: ShipState, index: number, ports: readonly Port[] = PORTS): ShipyardView {
+export function shipyardView(world: World, me: ShipState, index: number, ports: readonly Port[] = PORTS): LevelsView {
   const port = ports[index]!;
   const gold = Math.floor(goldOf(world, me));
+  const ship = (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toUpperCase();
+  const levels = { hull: refitLevel(me, 'hull'), guns: refitLevel(me, 'guns'), sails: refitLevel(me, 'sails') };
   return {
-    port: port.name.toUpperCase(),
-    ship: (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toUpperCase(),
-    gold,
-    levels: { hull: refitLevel(me, 'hull'), guns: refitLevel(me, 'guns'), sails: refitLevel(me, 'sails') },
+    title: `SHIPYARD, ${port.name.toUpperCase()}`,
+    line: `YOUR ${ship}   PURSE: ${gold} GOLD`,
+    pictureKey: JSON.stringify(levels),
+    picture: () => yardPicture(levels),
     rows: REFIT_PLACES.map((place) => {
       const level = refitLevel(me, place);
       const max = maxLevel(place);
       const problem = refitProblem(me, place, index, gold, ports);
-      return { place, name: PLACE_NAMES[place], level, max, now: refitEffects(place, level), next: level < max ? refitEffects(place, level + 1) : [], price: refitPrice(me, place, port), canBuy: problem === null, note: problem ? REFUSED[problem] : '' };
+      const price = refitPrice(me, place, port);
+      return {
+        key: place, name: PLACE_NAMES[place], level, max, now: refitEffects(place, level), next: level < max ? refitEffects(place, level + 1) : [], nextName: `LEVEL ${roman(level + 1)}`,
+        button: `${price} GOLD`, canBuy: problem === null, note: problem ? REFUSED[problem] : '', question: `${PLACE_NAMES[place]} ${roman(level + 1)} FOR ${price} GOLD?`,
+        warning: `THE WORK STAYS WITH THIS ${ship}: IF YOU LOSE HER OR TAKE ANOTHER SHIP, IT IS GONE.`,
+      };
     }),
   };
 }

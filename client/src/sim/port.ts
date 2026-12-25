@@ -283,7 +283,7 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
         mend = spendTreasury(crown!, hullAdd * (ECONOMY.repairGoldPerHull ?? 0) + sailAdd * (ECONOMY.repairGoldPerSail ?? 0), 'warrants');
       } else if (money) {
         // E2-3: everybody else pays the price list, times how the port sees her flag (own x0.5 ... enemy x3)
-        const factor = RELATIONS.dues[relationOf(ship, port)] ?? 1;
+        const factor = (RELATIONS.dues[relationOf(ship, port)] ?? 1) * (ship.haggle ?? 1); // CR-2
         const owed = (ship.repairOwed ?? 0) + (hullAdd * (ECONOMY.repairPricePerHull ?? 0) + sailAdd * (ECONOMY.repairPricePerSail ?? 0)) * factor;
         const whole = Math.floor(owed);
         const value = params.valueGold ?? 0;

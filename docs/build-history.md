@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- CR-2: the free captain learns: fame from deeds, ten levels, a point for each, four skills (combat, navigation, trade, surgeon); a gold star when there is a point to spend, key J
 - SH-1: the shipyard: a gold button in the port card; planking, heavy guns, more sail, two levels each, every one with a drawback; the work stays with the ship; also in LAN
 - CR-1: a side learns of your attack only from a witness who comes home: ships that saw you, survivors in a boat, a port near, an auction; pins on the witnesses
 - MIS-1: three special jobs on the port boards: run a blockade past two warships, take a captain alive, save a village from a raider (at sea or from the walls, with men of your ship); also in Solo and LAN

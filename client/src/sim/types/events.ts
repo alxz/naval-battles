@@ -1,5 +1,6 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
 import type { RefitPlace, WoundKind } from './ship';
+import type { CaptainSkill } from './world';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
 import type { VillageDeed } from './village';
 import type { AmmoType, Side } from './guns';
@@ -51,13 +52,17 @@ export type SimEvent =
   | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
+  | { type: 'captainLevel'; shipId: number; level: number } // CR-2: his fame grew: a point to spend
+  | { type: 'learned'; shipId: number; skill: CaptainSkill; points: number } // CR-2
+  | { type: 'surgeon'; shipId: number; men: number } // CR-2: after a fight: so many of the lost are on their feet again
+  | { type: 'bargain'; shipId: number; gold: number; port: number; of: 'job' | 'prize' } // CR-2: he talked the port into paying more
   | { type: 'refitted'; shipId: number; place: RefitPlace; level: number; gold: number; port: number } // SH-1
   | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
   | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' | 'taken'; byShipId?: number } // LAN-1: taken = another captain (byShipId) was faster
   | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier
   | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' | 'seen' | 'unseen'; ships?: number; boat?: boolean; seconds?: number } // CR-0: how a side thinks of the free captain now
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
-  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string } // LS-6; QB-1: `jobs` = the jobs this ship has done now
+  | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string; payPort?: number } // LS-6; QB-1: `jobs` = the jobs this ship has done now
   | { type: 'contractStage'; shipId: number; kind: ContractKind; toName: string } // QB-4: the epic's first half is done: now bring it to the port
   | { type: 'contractWait'; shipId: number } // QB-2: at the centre of the port, but the contact meets you only in the dark
   | { type: 'contractFailed'; shipId: number; kind: ContractKind; reason: 'lost' | 'late' | 'abandoned' | 'gone' | 'taken' | 'fallen' | 'held'; byShipId?: number } // LS-6; LAN-1: taken = another captain did the same job first

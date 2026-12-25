@@ -1,3 +1,4 @@
+import { learnSkill } from './captain';
 import { newLife } from './career';
 import { callForHelp } from './friends';
 import { callBoats } from './towFree';
@@ -253,6 +254,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageArms':
       giveArms(world, ship, command.villageId, command.arms);
+      break;
+    case 'learnSkill':
+      learnSkill(world, ship, command.skill);
       break;
     case 'newLife':
       newLife(world, ship, command.headingRad);

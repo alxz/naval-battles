@@ -1,6 +1,7 @@
 // SH-1: the picture of the shipyard, painted by code: your ship on the slip, seen from the side. What the yard did to her can be seen:
 // thicker planking (a wale, then copper and iron), longer and heavier guns, more and taller canvas. Pure: no Phaser, no page.
 import type { RefitPlace } from '../sim/types';
+import type { LevelsPicture } from './levels';
 
 export const YARD_W = 128;
 export const YARD_H = 112;
@@ -13,17 +14,11 @@ const C = {
   sail: [238, 228, 200], sailShade: [206, 192, 158], rope: [70, 50, 34], flag: [196, 62, 44], man: [60, 44, 60], skin: [214, 160, 116],
 } as const satisfies Record<string, Rgb>;
 
-export interface YardPicture {
-  width: number;
-  height: number;
-  rgba: Uint8ClampedArray;
-}
-
 /** The deck line and the keel of the hull at column x (28..104). */
 const deckY = (x: number): number => Math.round(66 + 5 * (1 - ((x - 66) / 40) ** 2) - (x > 92 ? (x - 92) * 0.35 : 0) - (x < 40 ? (40 - x) * 0.5 : 0));
 const keelY = (x: number): number => Math.round(92 - Math.max(0, x - 86) ** 1.45 * 0.28 - Math.max(0, 36 - x) ** 1.4 * 0.5);
 
-export function yardPicture(levels: Record<RefitPlace, number>): YardPicture {
+export function yardPicture(levels: Record<RefitPlace, number>): LevelsPicture {
   const rgba = new Uint8ClampedArray(YARD_W * YARD_H * 4);
   const dot = (x: number, y: number, c: Rgb): void => {
     if (x < 0 || y < 0 || x >= YARD_W || y >= YARD_H) return;
@@ -118,5 +113,5 @@ export function yardPicture(levels: Record<RefitPlace, number>): YardPicture {
     box(x, y - 3, 3, 3, C.skin);
     line(x + 3, y + 1, x + 6, y - 2, C.beamDark);
   }
-  return { width: YARD_W, height: YARD_H, rgba };
+  return { width: YARD_W, height: YARD_H, rgba, above: '#8ebed6', below: '#ceb27a' };
 }

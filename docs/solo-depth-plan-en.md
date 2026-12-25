@@ -66,6 +66,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **MIS-1** (done 25 Dec, D158, `dev-log-mis-1.md`) | Three special jobs | |
 | **CR-1** (done 25 Dec, D159, `dev-log-cr-1.md`) | Reputation with witnesses | |
 | **SH-1** (done 25 Dec, D160, `dev-log-sh-1.md`) | The shipyard | |
+| **CR-2** (done 25 Dec, D161, `dev-log-cr-2.md`) | Captain skills | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

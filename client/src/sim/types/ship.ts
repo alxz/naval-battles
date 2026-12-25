@@ -77,6 +77,7 @@ export interface ShipState {
   nation?: string; // M3 step 7b: the flag it sails under (view/flags.ts nations); 'pirates' frightens traders more
   hull: number; // hull points left
   sunk: boolean; // a sunk ship stays in the list (for the picture) but takes no part any more
+  haggle?: number; // CR-2: the free captain's skill in trade: what yards and repair cost him, a factor (absent = 1)
   battleSkill: number; // the captain's Battle skill 0..10 (plan 4.4 and 4.7); 4 for everyone until captains come (M6)
   team: number; // ships of different teams are enemies (0 = you, 1 = the bots, for now)
   refit?: Partial<Record<RefitPlace, number>>; // SH-1: what a shipyard did to her, by place: level 1 or 2 (absent = as built)

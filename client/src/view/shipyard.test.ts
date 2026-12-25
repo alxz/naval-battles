@@ -24,13 +24,13 @@ describe('SH-1: the shipyard window', () => {
     const me = w.ships[0]!;
     Object.assign(me, { x: PORTS[0]!.x, y: PORTS[0]!.y, gold: 0, refit: { sails: 2, guns: 1 } });
     const poor = shipyardView(w, me, 0);
-    expect(poor.rows.map((r) => [r.place, r.level, r.canBuy, r.note])).toEqual([['hull', 0, false, 'NOT ENOUGH GOLD'], ['guns', 1, false, 'NOT ENOUGH GOLD'], ['sails', 2, false, 'THE BEST THERE IS']]);
+    expect(poor.rows.map((r) => [r.key, r.level, r.canBuy, r.note])).toEqual([['hull', 0, false, 'NOT ENOUGH GOLD'], ['guns', 1, false, 'NOT ENOUGH GOLD'], ['sails', 2, false, 'THE BEST THERE IS']]);
     me.gold = 100000;
     const rich = shipyardView(w, me, 0);
     expect(rich.rows.map((r) => r.canBuy)).toEqual([true, true, false]);
     expect(rich.rows[0]!.now).toEqual([]);
     expect(rich.rows[2]!.next).toEqual([]);
-    expect(rich.rows[1]!.price).toBeGreaterThan(0);
+    expect(rich.rows[1]!.button).toMatch(/^[1-9][0-9]* GOLD$/);
   });
 
   it('the ship card shows the work, only when there is some', () => {
