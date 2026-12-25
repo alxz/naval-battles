@@ -74,7 +74,31 @@ export interface AutoRoute {
   ignore?: { id: number; untilTick: number }; // a ship he could not shake off: let her be for a while
   calledTick?: number; // the helmsman called the friends then (kept until the sea round you is clear)
   circles?: string; // the circles the plan goes round (a key: a change means a new plan)
+  dodge?: Dodge; // NAV-1: the side he took to keep clear of a ship
   course?: number; // HC-1: a course by a click (radians): no points, no plan round the land, the sails stay yours
+}
+
+/** NAV-1: the side taken to keep clear of a ship (1: to starboard), and until when it is kept. */
+export interface Dodge {
+  side: 1 | -1;
+  untilTick: number;
+}
+
+/** NAV-1: how a helmsman keeps clear of other ships (data/autopilot.json "clear", sim/clearance.ts). */
+export interface ClearParams {
+  roomM: number; // he wants this much water between the hulls
+  openMps: number; // hulls closer than that already: the gap must open at least this fast
+  lookSeconds: number; // he thinks both ships this far on ...
+  stepSeconds: number; // ... in steps of this
+  stepDeg: number; // he tries headings this far apart ...
+  maxOffDeg: number; // ... up to this far off his course
+  ironsCostDeg: number; // a heading into the wind counts as this many degrees worse
+  otherSideCostDeg: number; // so does changing the side he has just taken
+  holdSeconds: number; // he remembers that side this long
+  landLookM: number; // no land within this on the new heading ...
+  landLookSeconds: number; // ... or within this many seconds of sailing
+  landRoomM: number; // ... and this much water to a shore through the whole turn
+  corneredSails: number; // no clear heading: he takes sail in to this
 }
 
 /** M4g (D106): the helmsman's numbers (data/autopilot.json "helm"). */
@@ -102,5 +126,6 @@ export interface AutopilotParams {
   arriveM: number; // a point is reached this close
   sails: number; // the sail level the helmsman sets when the route starts (until you touch the sails)
   thinkEveryTicks: number; // the helmsman decides every this many steps
+  clear: ClearParams; // NAV-1
   helm: HelmParams; // M4g (D106)
 }

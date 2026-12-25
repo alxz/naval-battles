@@ -63,11 +63,14 @@ export class TargetWindow {
     this.noZone = zone(129, () => this.onAnswer(false));
     this.crossZone = zone(129, () => this.onAnswer(false));
     this.size = text('small', '#fff4d0').setOrigin(0.5);
-    this.sizeZone = zone(129, () => {
-      this.large = !this.large;
-      saveTextSize(FONT_KEY, this.large ? 1 : 0);
-      this.key = ''; // drawn again in the next frame
-    });
+    this.sizeZone = zone(129, () => this.setLarge(!this.large));
+  }
+
+  /** UI-10: the button, the wheel, two fingers. */
+  setLarge(large: boolean): void {
+    this.large = large;
+    saveTextSize(FONT_KEY, large ? 1 : 0);
+    this.key = ''; // drawn again in the next frame
   }
 
   isOpen(): boolean {

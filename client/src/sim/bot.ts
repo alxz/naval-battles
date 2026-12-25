@@ -10,6 +10,7 @@
 // only through commands, like the player. Its shots get the same random errors as the player's.
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
+import { clearHeading } from './clearance';
 import { canPayPort, ECONOMY } from './economy';
 import { feeFor } from './relations';
 import { inPlunderWindow, isHuman } from './captains';
@@ -616,6 +617,13 @@ export function avoidShips(ship: ShipState, params: ShipParams, ships: readonly 
     return normalizeAngle(headingRad + (off >= 0 ? -1 : 1) * degToRad(p.abeamTurnDeg));
   }
   return null;
+}
+
+/** NAV-1: a bot looks where both ships WILL be, like your helmsman (sim/clearance.ts). Not where the harbour boats tow: there is no room to turn. */
+function clearOfShips(world: World, bot: BotState, ship: ShipState, params: ShipParams, steer: number, islands: readonly Island[], ignoreId?: number): number {
+  if (inHarbour(ship.x, ship.y, portsCached(islands))) return steer;
+  const clear = clearHeading(world, ship, params, steer, islands, bot, ignoreId);
+  return clear && !clear.cornered ? clear.headingRad : steer; // no way out: it keeps its course (its own look at land and ships goes on)
 }
 
 /**
@@ -1314,6 +1322,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   }
   const clear = avoidShips(ship, params, world.ships, steer, p, ramming ? enemy.id : -1);
   if (clear !== null) steer = clear;
+  steer = clearOfShips(world, bot, ship, params, steer, islands, ramming || finishing || bot.mode === 'chase' ? enemy.id : undefined); // NAV-1: whom it hunts it wants to come close to
   // Just collided (D45): turn away from that ship and ease sail for a few seconds (avoidSeconds),
   // unless it was the ship we meant to ram.
   const touched = contactWith(world, id);
@@ -1537,6 +1546,7 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
+  steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
   const touched = contactWith(world, ship.id);
   if (touched !== null) {
     const other = world.ships.find((s) => s.id === touched);
@@ -1764,6 +1774,7 @@ function leavePort(world: World, bot: BotState, ship: ShipState, params: ShipPar
   let steer = inHarbour(ship.x, ship.y, [port]) ? outGoal : steerWithTacks(outGoal, params, world.wind, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
+  steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
   const away = avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
   const commands: Command[] = [];
@@ -1875,6 +1886,7 @@ function sailToPort(
   if (towed) bot.tack = 0;
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
+  steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
   const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p), world.wind);
   if (away !== null) steer = away;
   // M3b 3l (log 1 Dec: a fluyt ran aground 40 times at the same bend on its way to Leogane, 31 m off a 32.5 m reach, on its route): the shore guard on the way into a port too.

@@ -1,3 +1,4 @@
+import { hintPlace } from './boardingUi';
 import { describe, expect, it } from 'vitest';
 import { newBot } from '../sim/bot';
 import { SHIP_CLASSES } from '../sim/data';
@@ -135,5 +136,19 @@ describe('rescue and prize sold toasts (M4-10)', () => {
     expect(boardingToast({ type: 'rescued', shipId: 5, byShipId: 1, men: 3 }, 1)?.title).toBe('MEN RESCUED!');
     expect(boardingToast({ type: 'rescued', shipId: 5, byShipId: 2, men: 3 }, 1)).toBeNull();
     expect(boardingToast({ type: 'prizeSold', shipId: 5, byShipId: 1, gold: 600, port: 0 }, 1)?.line).toContain('+600 GOLD');
+  });
+});
+
+describe('UI-10: the hint of the key G beside a parchment', () => {
+  const place = (r: { x: number; y: number; w: number; h: number }[]): number | null => hintPlace(200, 240, 18, 224, r, 22, 296);
+  it('stays where it was when nothing lies there', () => {
+    expect(place([])).toBe(224);
+    expect(place([{ x: 0, y: 200, w: 100, h: 100 }])).toBe(224); // beside it
+    expect(place([{ x: 150, y: 57, w: 340, h: 100 }])).toBe(224); // well above it
+  });
+  it('goes over the parchment, else under it, else away', () => {
+    expect(place([{ x: 150, y: 57, w: 340, h: 200 }])).toBe(33);
+    expect(place([{ x: 150, y: 30, w: 340, h: 210 }])).toBe(246);
+    expect(place([{ x: 150, y: 30, w: 340, h: 260 }])).toBeNull();
   });
 });

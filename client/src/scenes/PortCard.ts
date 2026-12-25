@@ -12,7 +12,8 @@ import { nightPicture } from '../view/night';
 import type { CardRow, CardTab, CardView } from '../view/portCard';
 import { rewardPicture } from '../view/rewardPicture';
 import type { Gazette } from '../view/gazette';
-import { loadTextSize, saveTextSize, type TextSize } from '../view/textSize';
+import { loadTextSize, saveTextSize, stepTextSize, type TextSize } from '../view/textSize';
+import { onLetterGesture } from './letterGestures';
 
 // GN-2d (your test 20 Dec): three text sizes for the card, kept in the browser. TAV-2 (your test 22 Dec): all three much bigger.
 const FONT_STEPS = [1, 1.3, 1.65] as const;
@@ -33,6 +34,8 @@ export interface PortCardHooks {
   tavern?: (index: number) => void;
   /** SH-1: the SHIPYARD button was pressed. */
   shipyard?: (index: number) => void;
+  /** UI-10: the CAPTAIN button was pressed. */
+  captain?: (index: number) => void;
 }
 
 /** A phone's screen: the card has smaller letters and a narrower picture. */
@@ -120,6 +123,12 @@ export class PortCard {
     this.fontButton.addEventListener('click', (e) => {
       e.stopPropagation();
       this.fontStep = (this.fontStep + 1) % FONT_STEPS.length;
+      saveTextSize(FONT_KEY, this.fontStep as TextSize);
+      this.applyFont();
+      this.touch();
+    });
+    onLetterGesture(this.wrap, this.body, (by) => {
+      this.fontStep = stepTextSize(this.fontStep as TextSize, by);
       saveTextSize(FONT_KEY, this.fontStep as TextSize);
       this.applyFont();
       this.touch();
@@ -246,7 +255,7 @@ export class PortCard {
     }
     this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.tab, view.tavern, view.shipyard, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
+    const key = JSON.stringify([this.tab, view.tavern, view.shipyard, view.captain, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     const tabScroll = this.tabs.scrollLeft;
@@ -268,6 +277,7 @@ export class PortCard {
     const doors: HTMLButtonElement[] = [];
     if (view.tavern) doors.push(this.doorEl('Tavern', this.hooks.tavern));
     if (view.shipyard) doors.push(this.doorEl('Shipyard', this.hooks.shipyard));
+    if (view.captain) doors.push(this.doorEl(view.captain.star ? 'Captain *' : 'Captain', this.hooks.captain));
     this.tabs.children[0]?.after(...doors);
     this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => { this.hooks.act?.(a.id, this.index); this.lastKey = ''; this.lastMade = -1e9; this.touch(); } })) : []);
     this.tabs.scrollLeft = tabScroll;

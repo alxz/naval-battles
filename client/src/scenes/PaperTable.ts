@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { charWidth, messageSize, setMessageSize } from '../view/messageSize';
+import { charWidth, messageSize, setMessageSize, stepMessageSize } from '../view/messageSize';
 import { CANCEL_SURE, CANCEL_SURE_MS, type Ink, type PaperLine } from '../view/paperTable';
 import { INK, drawScroll } from './scrollPaper';
 import { FONT_SMALL, paint, textStyle } from './text';
@@ -123,7 +123,9 @@ export class PaperTable {
     });
     scene.input.on('pointerup', () => void (this.dragY = null));
     scene.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-      if (this.shown) this.scroll(Math.sign(dy) * 3);
+      if (!this.shown) return;
+      if (this.total > this.fit) this.scroll(Math.sign(dy) * 3);
+      else stepMessageSize(-dy); // UI-10: nothing to roll: the letters
     });
   }
 

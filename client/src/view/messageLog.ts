@@ -109,12 +109,18 @@ export function paperButton(width: number, height: number): Rect {
   const b = touchButtonRects(width, height);
   const h = hudLayout(width, height, true);
   const topFree = Math.max(b.gear.y + b.gear.h + 2, h.ship.y + h.ship.h + 2); // under my ship panel and the top buttons (the target card stands right of the column: M4g-5)
-  // M4g-5: two icons stand in the column (GOALS above MESSAGES): each takes half of the room at most.
-  const size = Math.max(16, Math.min(b.zoom.w, Math.floor((b.move.y - 3 - topFree - 3) / 2))); // as big as the binoculars where there is room
+  // M4g-5: two icons stand in the column (GOALS above MESSAGES); UI-10: the captain's star is the third: each takes a third of the room at most.
+  const size = Math.max(16, Math.min(b.zoom.w, Math.floor((b.move.y - 3 - topFree - 6) / 3))); // as big as the binoculars where there is room
   return { x: b.move.x, y: topFree + size + 3, w: size, h: size }; // HC-8: right under my ship panel, away from the thumb on the movement pad
 }
 
 /** Where the MESSAGES icon stands: a computer: under the GOALS icon (`pcTop`); a phone: `paperButton`. */
 export function messagesIcon(width: number, height: number, touch: boolean, pcTop = PC_TOP): Rect {
   return touch ? paperButton(width, height) : { x: HUD_MARGIN, y: pcTop, w: PAPER_W_PC, h: ICON_H_PC };
+}
+
+/** UI-10 (your wish 25 Dec): the captain's star stands in the same column, under MESSAGES. */
+export function starIcon(width: number, height: number, touch: boolean, pcTop = PC_TOP): Rect {
+  const m = messagesIcon(width, height, touch, pcTop);
+  return { x: m.x, y: m.y + m.h + (touch ? 3 : 4), w: touch ? m.w : ICON_H_PC, h: m.h };
 }

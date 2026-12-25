@@ -33,6 +33,7 @@ import { GunArcs } from './GunArcs';
 import { rangeMarkShown } from '../view/gunArcs';
 import { agroundHint, boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { BoardHint } from '../view/boardingUi';
+import { stepMessageSize } from '../view/messageSize';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
 import { isHuman, sideOfCaptain, captainOf } from '../sim/captains';
@@ -70,7 +71,7 @@ import { TopPanel } from './TopPanel';
 import { AmmoMenu } from './AmmoMenu';
 import { Strips } from './Strips';
 import { gunNotches } from '../view/strips';
-import { MessageLog, goalsButton, goalsIconPc, messagesIcon, PAPER_W_PC } from '../view/messageLog';
+import { MessageLog, goalsButton, goalsIconPc, messagesIcon, PAPER_W_PC, starIcon } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from '../view/soloSpeed';
@@ -203,7 +204,7 @@ import { ShipyardWindow } from './ShipyardWindow';
 import { refitMessage, shipyardView } from '../view/shipyard';
 import type { LevelsView } from '../view/levels';
 import { captainMessage, captainView } from '../view/captain';
-import { CAPTAIN_SKILLS, freePoints } from '../sim/captain';
+import { CAPTAIN_SKILLS, freePoints, learningPlace } from '../sim/captain';
 import { REFIT_PLACES } from '../sim/refit';
 import { LevelsWindow } from './LevelsWindow';
 import { CaptainStar } from './CaptainStar';
@@ -357,6 +358,7 @@ export class SeaScene extends Phaser.Scene {
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
   private tavern!: TavernWindow; // TAV-1: the room over the whole screen
   private captainWindow!: LevelsWindow; // CR-2: the free captain's skills
+  private captainFrom = -1; // UI-10: the port card he came from
   private captainStar!: CaptainStar;
   private shipyard!: ShipyardWindow; // SH-1: the shipyard of the port, a window like the tavern
   private tavernStep = false; // ... Solo stands still under it: one step for what you paid for
@@ -612,6 +614,10 @@ export class SeaScene extends Phaser.Scene {
       act: (id) => this.boardAct(id), // LS-6: the quest board's buttons
       tavern: (index) => this.openTavern(index), // TAV-1
       shipyard: (index) => this.openShipyard(index), // SH-1
+      captain: (index) => { // UI-10
+        this.openCaptain();
+        this.captainFrom = this.captainWindow.isOpen() ? index : -1;
+      },
     });
     this.shipyard = new ShipyardWindow({
       view: (i) => this.shipyardFor(i),
@@ -633,7 +639,10 @@ export class SeaScene extends Phaser.Scene {
         if (skill) this.sim.queueCommand({ type: 'learnSkill', shipId: this.myId, skill });
         this.tavernStep = true;
       },
-      left: () => undefined,
+      left: () => {
+        if (this.captainFrom >= 0) this.backToPort(this.captainFrom);
+        this.captainFrom = -1;
+      },
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.captainWindow.destroy());
     this.captainStar = new CaptainStar(this, () => this.openCaptain());
@@ -747,6 +756,10 @@ export class SeaScene extends Phaser.Scene {
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
       if (this.boardScreen.isOpen()) return; // BS-1b: there the wheel looks closer at the two ships
       if (this.paused) return; // LIFE-1: the wheel scrolls the statistics of the pause window
+      const over = (r: { x: number; y: number; w: number; h: number } | null): boolean => r !== null && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+      if (this.ordersWindow.isOpen() && over(this.ordersWindow.bounds())) return stepMessageSize(-dy); // UI-10: the wheel over the orders: the letters
+      if (over(this.targetWindow.bounds())) return this.targetWindow.setLarge(dy < 0);
+      if (over(this.boardingUi.toastBounds())) return; // (the message itself listens to the wheel)
       if (this.messages.windowOpen() || this.roster.isExpanded()) return; // TAV-4 (your test 23 Dec): under MESSAGES or GOALS the wheel scrolls their list, never the sea
       if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
       if (this.windowRects().some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) && !this.chart.isOpen()) return; // HC-4: the wheel over a card or a window never zooms the sea
@@ -773,6 +786,16 @@ export class SeaScene extends Phaser.Scene {
       const b = this.input.pointer2;
       const w = this.scale.width;
       const h = this.scale.height;
+      // UI-10: two fingers over a parchment change its letters, not the sea
+      if (a.isDown && b.isDown && !this.chart.isOpen()) {
+        const r = this.readingAt((a.downX + b.downX) / 2, (a.downY + b.downY) / 2);
+        if (r) {
+          const by = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
+          if (by !== 0 && r === 'target') this.targetWindow.setLarge(by > 0);
+          else stepMessageSize(by);
+          return;
+        }
+      }
       if (this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
       if (step === 0) return;
@@ -1887,8 +1910,10 @@ export class SeaScene extends Phaser.Scene {
     );
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
-    const goalsAt = this.touch !== null ? goalsButton(this.scale.width, this.scale.height) : goalsIconPc();
-    this.captainStar.update(this.started && !this.ended && this.sim.world.career !== undefined && freePoints(this.sim.world.career) > 0 && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown(), goalsAt); // CR-2
+    const career = this.sim.world.career;
+    const starShown = this.started && !this.ended && career !== undefined && !crowded && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown();
+    const look = !starShown ? null : freePoints(career) <= 0 ? 'grey' : learningPlace(this.sim.world, myShip) !== null ? 'blink' : 'gold';
+    this.captainStar.update(look, starIcon(this.scale.width, this.scale.height, this.touch !== null, this.roster.bottom() + 4)); // CR-2, UI-10: the third of the column
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded, this.touch === null ? this.roster.bottom() + 4 : undefined);
     // M4d-3: the sail and gun strips and the shot menu (a phone).
     const shipParams = SHIP_CLASSES[myShip.shipClass];
@@ -1919,7 +1944,7 @@ export class SeaScene extends Phaser.Scene {
     if (waiting && this.boardToast) this.boardToast.until += seconds * 1000;
     if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    this.boardingUi.update(this.chart.isOpen() || this.targetWindow.isOpen() ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null); // LS-8: a card on the screen hides the little message under it
+    this.boardingUi.update(this.chart.isOpen() || this.targetWindow.isOpen() ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null, this.windowRects()); // LS-8: a card on the screen hides the little message under it
     this.chart.locked = this.ordersWindow.isOpen() || this.messages.windowOpen() || this.roster.isExpanded();
     this.stepDim();
     this.boardingUi.ropes(
@@ -2715,6 +2740,14 @@ export class SeaScene extends Phaser.Scene {
       this.chart.bounds(),
     ];
     return list.filter((r): r is { x: number; y: number; w: number; h: number } => r !== null);
+  }
+
+  /** UI-10: the parchment to read at this place of the screen, if any. */
+  private readingAt(x: number, y: number): 'paper' | 'target' | null {
+    const over = (r: { x: number; y: number; w: number; h: number } | null): boolean => r !== null && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    if (this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen()) return 'paper';
+    if (over(this.targetWindow.bounds())) return 'target';
+    return [this.boardingUi.toastBounds(), this.legendCard.bounds(), this.legendStory.bounds(), this.jobCard.bounds(), this.mysticCard.bounds()].some(over) ? 'paper' : null;
   }
 
   /** HC-4: did this press begin on the interface? `over` = what Phaser found under the pointer BEFORE any handler ran (a window that closes on this very press still counts). */
@@ -3925,7 +3958,8 @@ export class SeaScene extends Phaser.Scene {
     const me = this.arena ? undefined : this.ship(this.myId);
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
     const card = portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
-    return { ...card, tavern: !this.arena, shipyard: !this.arena };
+    const career = this.arena ? undefined : this.sim.world.career;
+    return { ...card, tavern: !this.arena, shipyard: !this.arena, ...(career ? { captain: { star: freePoints(career) > 0 } } : {}) };
   }
 
   /** A window covers the screen and Solo stands still: the tavern, the shipyard, the captain's skills. */
@@ -3938,6 +3972,7 @@ export class SeaScene extends Phaser.Scene {
     if (!this.sim.world.career || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.ship(this.myId)?.sunk) return;
     this.setPaused(false);
     this.portCard.close();
+    this.captainFrom = -1;
     this.captainWindow.open(0);
   }
 

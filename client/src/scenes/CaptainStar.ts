@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import type { Rect } from '../view/hudLayout';
 import { CornerIcon } from './CornerIcon';
 
-/** CR-2: the gold star beside the GOALS flag: on the screen only while the captain has a point to spend; a tap opens his window. */
+/** CR-2, UI-10: the captain's star in the column of GOALS and MESSAGES, all through a career. Grey: no point to spend; gold: one waits; it blinks where it can be spent. A tap opens his window. */
+export type StarLook = 'grey' | 'gold' | 'blink';
 export class CaptainStar {
   private readonly icon: CornerIcon;
   private readonly zone: Phaser.GameObjects.Zone;
@@ -16,15 +17,13 @@ export class CaptainStar {
     });
   }
 
-  /** `beside`: the place of the GOALS icon. */
-  update(shown: boolean, beside: Rect): void {
-    if (!shown) {
+  update(look: StarLook | null, r: Rect): void {
+    if (look === null) {
       this.icon.hide();
       this.zone.disableInteractive();
       return;
     }
-    const r = { x: beside.x + beside.w + 6, y: beside.y, w: Math.max(beside.w, 26), h: beside.h };
-    this.icon.place(r, 'centre', 0xffe066);
+    this.icon.place(r, 'centre', look === 'grey' ? 0x8a8f98 : look === 'blink' && Math.floor(performance.now() / 450) % 2 === 0 ? 0xffffff : 0xffc83c);
     this.zone.setPosition(r.x, r.y).setSize(r.w, r.h);
     if (!this.zone.input?.enabled) this.zone.setInteractive({ useHandCursor: true });
   }

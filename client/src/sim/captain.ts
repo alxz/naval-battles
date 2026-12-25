@@ -9,6 +9,10 @@
 import careerJson from '../data/career.json';
 import { crewOf } from './condition';
 import { SHIP_CLASSES } from './data';
+import { isOffenderOf, safePortIndex } from './law';
+import { PORTS } from './port';
+import { serves } from './relations';
+import { sideKey, villageNear } from './villages';
 import type { CaptainSkill, CareerState, ShipState, World } from './types';
 
 export type CaptainParams = (typeof careerJson)['captain'];
@@ -45,10 +49,18 @@ export function applySkills(c: Pick<CareerState, 'skills'>, me: ShipState, p: Ca
   me.haggle = haggleFor(skillPoints(c, 'trade'), p);
 }
 
+/** UI-10 (your wish 25 Dec): he thinks over what he has learned ashore: in a port that deals with him, or in a village of his own side. */
+export function learningPlace(world: World, me: ShipState): 'port' | 'village' | null {
+  const port = safePortIndex(me.x, me.y);
+  if (port >= 0 && !isOffenderOf(me, port) && serves(me, PORTS[port]!, 'ammo')) return 'port';
+  const v = villageNear(world, me);
+  return v && v.owner === sideKey(world, me) ? 'village' : null;
+}
+
 /** The command `learnSkill`. */
 export function learnSkill(world: World, me: ShipState, skill: CaptainSkill, p: CaptainParams = CAPTAIN): boolean {
   const c = world.career;
-  if (!c || c.shipId !== me.id || freePoints(c, p) <= 0 || skillPoints(c, skill) >= p.maxPerSkill) return false;
+  if (!c || c.shipId !== me.id || freePoints(c, p) <= 0 || skillPoints(c, skill) >= p.maxPerSkill || learningPlace(world, me) === null) return false;
   c.skills = { ...c.skills, [skill]: skillPoints(c, skill) + 1 };
   applySkills(c, me, p);
   world.events.push({ type: 'learned', shipId: me.id, skill, points: skillPoints(c, skill) });

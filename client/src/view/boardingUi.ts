@@ -322,3 +322,24 @@ export function wrapWords(line: string, max: number): string[] {
   if (cur !== '') out.push(cur);
   return out;
 }
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * UI-10: where the hint of the key G stands (its top edge). `want`: its usual place. When a window or a message lies there: over the topmost of
+ * them, else under the lowest, else null (no room: the message is read first).
+ */
+export function hintPlace(x: number, w: number, h: number, want: number, windows: readonly Box[], top: number, bottom: number, gap = 6): number | null {
+  const inWay = windows.filter((r) => r.w > 0 && r.h > 0 && r.x < x + w && r.x + r.w > x);
+  const free = (y: number): boolean => y >= top && y + h <= bottom && inWay.every((r) => y + h + gap <= r.y || y >= r.y + r.h + gap);
+  if (inWay.every((r) => want + h + gap <= r.y || want >= r.y + r.h + gap)) return want;
+  const over = inWay.map((r) => r.y - gap - h).filter(free);
+  if (over.length > 0) return Math.max(...over);
+  const under = inWay.map((r) => r.y + r.h + gap).filter(free);
+  return under.length > 0 ? Math.min(...under) : null;
+}

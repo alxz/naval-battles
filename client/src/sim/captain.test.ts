@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   import.meta.env.VITE_SEA = 'caribbean';
 });
-import { CAPTAIN, CAPTAIN_SKILLS, combatSkill, freePoints, haggleFor, learnSkill, levelOf, nextLevelAt, seamanshipFor, stepCaptain } from './captain';
+import { CAPTAIN, CAPTAIN_SKILLS, combatSkill, freePoints, haggleFor, learningPlace, learnSkill, levelOf, nextLevelAt, seamanshipFor, stepCaptain } from './captain';
 import { addCaptain } from './captains';
+import { sideKey } from './villages';
 import { startCareer } from './career';
 import { applyCommand } from './commands';
 import { SHIP_CLASSES } from './data';
@@ -64,9 +65,36 @@ describe('CR-2: fame and levels', () => {
   });
 });
 
+describe('UI-10: where he spends a point', () => {
+  it('in a port that deals with him or a village of his side; not at sea', () => {
+    const { w, me } = sea();
+    w.career!.xp = L[3]!;
+    Object.assign(me, { x: 9e4, y: 9e4 });
+    expect(learningPlace(w, me)).toBeNull();
+    expect(learnSkill(w, me, 'combat')).toBe(false);
+    expect(freePoints(w.career!)).toBe(3); // nothing is lost: the point waits
+    const v = w.villages![0]!;
+    Object.assign(me, { x: v.pierX, y: v.pierY });
+    v.owner = 'pirates';
+    expect(learningPlace(w, me)).toBeNull();
+    v.owner = sideKey(w, me);
+    expect(learningPlace(w, me)).toBe('village');
+    expect(learnSkill(w, me, 'combat')).toBe(true);
+    const i = PORTS.findIndex((p) => p.owner);
+    me.nation = PORTS[i]!.owner!;
+    Object.assign(me, { x: PORTS[i]!.x, y: PORTS[i]!.y });
+    expect(learningPlace(w, me)).toBe('port');
+    me.offender = { port: i, forgiveLeft: 100 };
+    expect(learnSkill(w, me, 'combat')).toBe(false); // the port he fired on does not let him in
+  });
+});
+
 describe('CR-2: skills', () => {
   it('a point is spent once, never more than five in one skill, never without a point', () => {
     const { w, me } = sea();
+    const home = PORTS.find((p) => p.owner)!;
+    me.nation = home.owner!;
+    Object.assign(me, { x: home.x, y: home.y });
     expect(learnSkill(w, me, 'combat')).toBe(false);
     w.career!.xp = L[9]!;
     for (let i = 0; i < 5; i++) expect(learnSkill(w, me, 'combat')).toBe(true);

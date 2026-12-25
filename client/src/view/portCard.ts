@@ -71,6 +71,8 @@ export interface CardView {
   tavern?: boolean;
   /** SH-1: ... and a SHIPYARD button. */
   shipyard?: boolean;
+  /** UI-10: ... and a CAPTAIN button (a career); `star`: he has a point to spend. */
+  captain?: { star: boolean };
   title: string;
   nation: string; // the flag picture's key
   ownerName: string;

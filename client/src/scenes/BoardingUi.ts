@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { drawScroll, INK } from './scrollPaper';
-import { MAX_H_SHARE, messageSize, setMessageSize, toastBox } from '../view/messageSize';
+import { MAX_H_SHARE, messageSize, setMessageSize, stepMessageSize, toastBox } from '../view/messageSize';
 import { scrolled } from '../view/infoCardLayout';
 import { FONT_MAIN, FONT_SMALL } from './text';
-import { flagWave } from '../view/boardingUi';
-import type { BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
+import { flagWave, hintPlace } from '../view/boardingUi';
+import type { Box, BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
 import { paint, textStyle } from './text';
 import type { TextKind } from './text';
@@ -16,6 +16,7 @@ import type { TextKind } from './text';
  *   - the plunder window: TAKE THE SHIP / SEND AS PRIZE / SINK IT / LET IT GO (keys 1..4, or tap).
  * The scene decides what to show (view/boardingUi.ts) and what the buttons do. Plates are drawn only when something changes.
  */
+const HINT_TOP = 22; // UI-10: the hint of the key G stands under the row of icons
 const FLAG_W = 14; // the flag pictures are 14 x 10
 const FLAG_H = 10;
 
@@ -109,7 +110,9 @@ export class BoardingUi {
     });
     scene.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       const r = this.toastRect;
-      if (this.toastLines > this.toastFit && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) this.scrollToast(Math.sign(dy) * 2);
+      if (this.toastLines === 0 || p.x < r.x || p.x > r.x + r.w || p.y < r.y || p.y > r.y + r.h) return;
+      if (this.toastLines > this.toastFit) this.scrollToast(Math.sign(dy) * 2);
+      else stepMessageSize(-dy); // UI-10: nothing to roll: the letters
     });
     this.okText = text('main', '#1b1b1b');
     this.okHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(127);
@@ -257,36 +260,18 @@ export class BoardingUi {
   }
 
   /** Every frame: what to show now (any of them may be null). */
-  update(hint: BoardHint | null, bar: BoardingBar | null, win: PlunderWindow | null, touch: boolean, note: ChoiceNote | null = null, toast: ShipToast | null = null): void {
+  update(hint: BoardHint | null, bar: BoardingBar | null, win: PlunderWindow | null, touch: boolean, note: ChoiceNote | null = null, toast: ShipToast | null = null, avoid: readonly Box[] = []): void {
     this.hint = win || note ? null : hint;
     this.noteShown = note !== null;
     this.windowShown = win !== null;
     this.waveFlags();
-    const key = JSON.stringify([this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line, messageSize(), this.toastOffset]);
+    const key = JSON.stringify([avoid, messageSize(), this.width, this.height, touch, this.hint?.label, this.hint?.reason, bar?.text, bar ? Math.round((bar.mine / Math.max(1, bar.mine + bar.theirs)) * 40) : 0, win?.title, win?.info, win?.choices.map((c) => `${c.label}${c.ok}${c.note}`), win?.winner, win?.loser, note?.title, note?.lines, toast?.title, toast?.line, messageSize(), this.toastOffset]);
     if (key === this.drawn) return;
     this.drawn = key;
     this.hide();
     this.drawn = key;
     const g = this.g;
     const cx = Math.round(this.width / 2);
-    if (this.hint && this.hint.label !== '') {
-      const ok = this.hint.reason === 'ok';
-      const w = Math.min(this.width - 16, this.hint.label.length * 8 + (touch ? 28 : 16));
-      const h = touch ? 28 : 18;
-      const x = cx - Math.round(w / 2);
-      const y = Math.round(this.height / 2) + 44;
-      g.fillStyle(ok ? 0xffe066 : 0x000000, ok ? 1 : 0.55);
-      g.fillRoundedRect(x, y, w, h, 6);
-      if (!ok) {
-        g.lineStyle(1, 0xffffff, 0.4);
-        g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
-      }
-      paint(this.hintText, this.hint.label, ok ? '#1b1b1b' : '#ffffff').setPosition(cx, y + Math.round((h - 8) / 2)).setVisible(true);
-      if (ok) {
-        this.hintHit.setPosition(cx, y + h / 2).setSize(w, h).setInteractive();
-        this.hintHit.input?.hitArea.setTo(0, 0, w, h);
-      }
-    }
     if (bar) {
       const w = Math.min(this.width - 16, 232);
       const x = cx - Math.round(w / 2);
@@ -461,6 +446,27 @@ export class BoardingUi {
       paint(this.okText, 'OK', '#1b1b1b').setPosition(cx, by + 7).setVisible(true);
       this.okHit.setPosition(cx, by + 11).setSize(bw, 22).setInteractive();
       this.okHit.input?.hitArea.setTo(0, 0, bw, 22);
+    }
+    if (this.hint && this.hint.label !== '') {
+      const ok = this.hint.reason === 'ok';
+      const w = Math.min(this.width - 16, this.hint.label.length * 8 + (touch ? 28 : 16));
+      const h = touch ? 28 : 18;
+      const x = cx - Math.round(w / 2);
+      // UI-10 (your test 25 Dec: the hint lay on a parchment): over the message, else under it, else not at all (G still works).
+      const windows = [...avoid, ...(bar ? [{ x: cx - 116, y: 30, w: 232, h: 30 }] : []), ...(this.toastLines > 0 ? [this.toastRect] : [])];
+      const y = hintPlace(x, w, h, Math.round(this.height / 2) + 44, windows, HINT_TOP, this.height - (touch ? 8 : 64));
+      if (y === null) return;
+      g.fillStyle(ok ? 0xffe066 : 0x000000, ok ? 1 : 0.55);
+      g.fillRoundedRect(x, y, w, h, 6);
+      if (!ok) {
+        g.lineStyle(1, 0xffffff, 0.4);
+        g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
+      }
+      paint(this.hintText, this.hint.label, ok ? '#1b1b1b' : '#ffffff').setPosition(cx, y + Math.round((h - 8) / 2)).setVisible(true);
+      if (ok) {
+        this.hintHit.setPosition(cx, y + h / 2).setSize(w, h).setInteractive();
+        this.hintHit.input?.hitArea.setTo(0, 0, w, h);
+      }
     }
   }
 }

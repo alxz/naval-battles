@@ -1,5 +1,6 @@
 // AUD-3: the bots and their numbers. Plain data types (see ../types.ts).
 import type { Side } from './guns';
+import type { Dodge } from './orders';
 
 /** What a bot is doing now (plan 4.9: a state machine). */
 export type BotMode = 'chase' | 'engage' | 'breakOff' | 'flee' | 'repair' | 'port' | 'outlaw' | 'idle' | 'finish' | 'ram' | 'trade' | 'board';
@@ -33,6 +34,7 @@ export interface BotPersonality {
  * repeat exactly. The bot changes its ship only through commands, like the player.
  */
 export interface BotState {
+  dodge?: Dodge; // NAV-1: the side it took to keep clear of a ship
   shipId: number;
   aimSettle?: number; // GN-3: how far (0..1) its guns have settled on the enemy (settleStep)
   aimRelRad?: number; // GN-3: the bearing of its aim point from the bow when it last thought

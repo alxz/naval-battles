@@ -28,6 +28,11 @@ export function setMessageSize(size: MessageSize): void {
   }
 }
 
+/** UI-10: the wheel or two fingers over a parchment: 1 bigger, -1 smaller. */
+export function stepMessageSize(by: number): void {
+  if (by !== 0) setMessageSize(by > 0 ? 'large' : 'normal');
+}
+
 export function forgetMessageSize(): void {
   current = null;
 }

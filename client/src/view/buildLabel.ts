@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'a report of every fight at the end of the log: what each side knew and what was true, who chose what and why, the dice, the end, in words and as JSON (tools/fights.py counts them); three new villages on the north coast of Hispaniola: Monte Cristi, Puerto Plata, Samana';
+export const BUILD_NOTE = 'the helmsman and the bots look where both ships WILL be and keep clear of each other (NAV-1); a new portrait of the captain and a new shipyard, painted by code; points are spent in a port or a village of yours, the star stands in the column; the hint of the key G goes over a message; letters of three sizes, the wheel and two fingers in the windows';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

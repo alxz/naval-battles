@@ -337,3 +337,9 @@ D162. `view/bosun.ts` (`bosunPlan`, `bosunOrder`, `bosunOdds`, `bosunParty`: pur
 ## LOG-1 (25 Dec 2026)
 
 D163. `sim/types/report.ts` (`BattleReport`, `Mind`, `MIND_WHYS`), `sim/battleRecord.ts` (`noteMind`, `addRound`, `closeReport`: only watches, no random draw), `Assault.rec` / `Boarding.rec` (stay on a LAN host), event `battleReport`; optional `mind` on `villageAttack` / `villageRound` / `villageWithdraw` (a browser: only `by: bosun`). `view/battleReport.ts` (words, `FIGHT-JSON` line), `ArenaLog.exportFights`, the reports stand at the end of every log; `tools/fights.py` counts them. Villages 25-27 on the north coast of Hispaniola (`tools/maps/caribbean.json`, `tools/build_map.py`; append new ones at the end: the id is the place in the list; `addNewVillages` puts them into old saves); Puerto Plata and Samana are toll posts. `dev-log-log-1.md`. Next: VB-2b relief and the forest path (`vb-2-plan-ru.md`, 11 sections).
+
+## NAV-1 and UI-10 (25 Dec 2026)
+
+D164. `sim/clearance.ts` (`roomOn`: both hulls moved on for `clear.lookSeconds`; `clearHeading`: the nearest clear heading, `Dodge` keeps the side), numbers `clear` in `data/autopilot.json`; used by `thinkAutopilot` (route, course, evade, attack) and by the bots (`clearOfShips` in `sim/bot.ts`; not in tow, not against the ship they hunt). `dev-log-nav-1.md`.
+
+D165. `learningPlace` (`sim/captain.ts`): points are spent in a port that deals with you or a village of your side; port card button CAPTAIN; `CaptainStar` in the column (`starIcon`). `view/pixelPaint.ts` (brush), `captainPicture`, `yardPicture(levels, shipClass, h)`, `LevelsPicture.keep`, `pictureHeight`. `hintPlace` (`view/boardingUi.ts`). `scenes/letterGestures.ts` (button, wheel, pinch), `stepMessageSize`. Not yet: letters in the fight screens. `dev-log-ui-10.md`. Next: VB-2b relief and the forest path.

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { infoCardBox, scrolled } from '../view/infoCardLayout';
 import type { InfoCardBox } from '../view/infoCardLayout';
-import { messageSize, setMessageSize } from '../view/messageSize';
+import { messageSize, setMessageSize, stepMessageSize, type MessageSize } from '../view/messageSize';
 import { drawScroll } from './scrollPaper';
 import { FONT_MAIN, FONT_SMALL, paint, textStyle } from './text';
 
@@ -134,7 +134,9 @@ export class InfoCard {
       this.dragY = null;
     });
     scene.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      if (this.left > 0 && this.over(p.x, p.y)) this.scrollBy(Math.sign(dy) * 2);
+      if (this.left <= 0 || !this.over(p.x, p.y)) return;
+      if (this.box && this.box.lines.length > this.box.fit) this.scrollBy(Math.sign(dy) * 2);
+      else stepMessageSize(-dy); // UI-10: nothing to roll: the letters
     });
   }
 
@@ -151,6 +153,8 @@ export class InfoCard {
     const r = this.rect;
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
+
+  private letters: MessageSize = 'large'; // the size it was drawn with
 
   private scrollBy(steps: number): void {
     if (!this.box) return;
@@ -198,6 +202,7 @@ export class InfoCard {
     const hasPic = o.frame !== undefined || o.art !== undefined;
     const pic = hasPic ? Math.round((o.art ? 176 : 136) * k) : 0;
     const footer = o.onTitle ? (o.footer ?? '[ TAP HERE: READ THE LEGEND ]') : (o.footer ?? '');
+    this.letters = messageSize();
     const box = infoCardBox(messageSize(), this.screen.w, this.screen.h, o.title, o.body, pic, footer !== '', o.tall ? 0.85 : 0.6);
     this.box = box;
     this.offset = scrolled(this.offset, 0, box.lines.length, box.fit);
@@ -269,6 +274,7 @@ export class InfoCard {
   /** Count down; call once a frame with the seconds passed. A mouse resting on the card keeps it open. */
   update(dt: number): void {
     if (this.left <= 0) return;
+    if (this.letters !== messageSize()) this.render(); // UI-10: the wheel or two fingers changed the letters
     if (this.melt > 0) this.left = Math.max(this.left, 1); // the card stays while it melts
     const p = this.scene.input.activePointer;
     if (!p.wasTouch && this.over(p.x, p.y)) this.left = this.seconds;

@@ -24,13 +24,12 @@ export interface LevelRow {
   warning: string;
 }
 
-/** A painted picture; `above` and `below`: the colours that go on over and under it (CSS). */
+/** A painted picture. When its frame has another shape, the side `keep` is never cut off. */
 export interface LevelsPicture {
   width: number;
   height: number;
   rgba: Uint8ClampedArray;
-  above: string;
-  below: string;
+  keep: 'top' | 'bottom';
 }
 
 export interface LevelsView {
@@ -38,6 +37,15 @@ export interface LevelsView {
   line: string;
   /** Another key: paint the picture again. */
   pictureKey: string;
-  picture: () => LevelsPicture;
+  /** UI-10: how high it is painted for a frame of this shape; the width is always `pictureW`. */
+  pictureW: number;
+  pictureH: number; // the least height
+  picture: (h: number) => LevelsPicture;
   rows: LevelRow[];
+}
+
+/** UI-10: how high to paint a picture `w` wide so that it fills a frame: never lower than `least`, never higher than 1.6 of it. */
+export function pictureHeight(w: number, least: number, frameW: number, frameH: number): number {
+  if (frameW <= 0 || frameH <= 0) return least;
+  return Math.round(Math.max(least, Math.min(least * 1.6, (w * frameH) / frameW)));
 }

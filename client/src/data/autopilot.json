@@ -3,6 +3,21 @@
   "arriveM": 50,
   "thinkEveryTicks": 3,
   "sails": 1,
+  "clear": {
+    "roomM": 16,
+    "openMps": 1,
+    "lookSeconds": 14,
+    "stepSeconds": 1,
+    "stepDeg": 10,
+    "maxOffDeg": 130,
+    "ironsCostDeg": 60,
+    "otherSideCostDeg": 40,
+    "holdSeconds": 4,
+    "landLookM": 120,
+    "landLookSeconds": 10,
+    "landRoomM": 10,
+    "corneredSails": 0.3
+  },
   "helm": {
     "lookoutM": 900,
     "lookEverySeconds": 1,

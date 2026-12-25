@@ -8,7 +8,7 @@ import { refitPrice, refitProblem } from '../sim/shipyard';
 import type { RefitRefusal } from '../sim/shipyard';
 import type { RefitPlace, ShipState, SimEvent, World } from '../sim/types';
 import type { LevelEffect, LevelsView } from './levels';
-import { yardPicture } from './shipyardPicture';
+import { YARD_H, YARD_W, yardPicture } from './shipyardPicture';
 
 export const PLACE_NAMES: Record<RefitPlace, string> = { hull: 'PLANKING', guns: 'HEAVY GUNS', sails: 'MORE SAIL' };
 export const roman = (n: number): string => ['-', 'I', 'II', 'III'][n] ?? String(n);
@@ -55,8 +55,10 @@ export function shipyardView(world: World, me: ShipState, index: number, ports: 
   return {
     title: `SHIPYARD, ${port.name.toUpperCase()}`,
     line: `YOUR ${ship}   PURSE: ${gold} GOLD`,
-    pictureKey: JSON.stringify(levels),
-    picture: () => yardPicture(levels),
+    pictureKey: JSON.stringify([levels, me.shipClass]),
+    pictureW: YARD_W,
+    pictureH: YARD_H,
+    picture: (h) => yardPicture(levels, me.shipClass, h),
     rows: REFIT_PLACES.map((place) => {
       const level = refitLevel(me, place);
       const max = maxLevel(place);

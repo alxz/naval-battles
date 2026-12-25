@@ -5,6 +5,7 @@
 // back when he finds no way or runs aground (F13: an enemy warship in sight only slows him).
 import { BOTS, AUTOPILOT, ISLANDS, SHIP_CLASSES } from './data';
 import { helmStep } from './helm';
+import { clearHeading } from './clearance';
 import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
 import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
@@ -52,7 +53,8 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
         continue;
       }
       route.tackSeconds += thinkSeconds;
-      const heading = steerWithTacks(route.course, params, world.wind, route, bp);
+      const course = steerWithTacks(route.course, params, world.wind, route, bp);
+      const heading = clearHeading(world, ship, params, course, islands, route, undefined, p.clear)?.headingRad ?? course; // NAV-1: not into a ship
       commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
       keep.push(route);
       continue;
@@ -69,8 +71,7 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     const order = orderStep(world, route, ship, islands, thinkSeconds);
     if (order.callFriends) commands.push({ type: 'callHelp', shipId: ship.id });
     if (order.act !== 'route') {
-      const level = order.act === 'stop' ? 0 : order.act === 'attack' ? order.sails : p.sails;
-      if (!route.handSails && Math.abs(ship.sailLevel - level) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: level, auto: true });
+      let level = order.act === 'stop' ? 0 : order.act === 'attack' ? order.sails : p.sails;
       let rudder = 0;
       if (order.act === 'attack' && order.fire) commands.push(order.fire);
       if (order.act === 'evade' || order.act === 'attack') {
@@ -79,8 +80,12 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
         let away = steerWithTacks(order.headingRad, params, world.wind, beat, bp);
         away = avoidLand(ship, params, islands, away, bp, world.wind) ?? away;
         away = shoreGuard(ship, params, islands, away, bp, world.wind) ?? away;
+        const clear = clearHeading(world, ship, params, away, islands, route, order.act === 'attack' ? route.meet?.id : undefined, p.clear); // NAV-1
+        if (clear) away = clear.headingRad;
+        if (clear?.cornered) level = Math.min(level, p.clear.corneredSails);
         rudder = rudderFor(ship, params, away, world.wind, bp);
       }
+      if (!route.handSails && Math.abs(ship.sailLevel - level) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: level, auto: true });
       commands.push({ type: 'setRudder', shipId: ship.id, value: rudder, auto: true });
       keep.push(route);
       continue;
@@ -97,9 +102,12 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       continue; // the route is dropped
     }
     // M4b 5b-2: the helmsman sets sail too, until you do. F13: with an enemy warship in sight he keeps the route but sails slower.
-    const wantSails = route.nearEnemy && !order.fullSails ? p.sails * p.helm.enemySailsFactor : p.sails;
-    if (!route.handSails && Math.abs(ship.sailLevel - wantSails) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: wantSails, auto: true });
+    let wantSails = route.nearEnemy && !order.fullSails ? p.sails * p.helm.enemySailsFactor : p.sails;
+    const setSails = (): void => {
+      if (!route.handSails && Math.abs(ship.sailLevel - wantSails) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: wantSails, auto: true });
+    };
     if ('arrived' in h) {
+      setSails();
       route.points.shift(); // as close to your point as the water goes
       delete route.legs;
       world.events.push({ type: 'routePoint', shipId: ship.id, left: route.points.length });
@@ -123,6 +131,10 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
         else Object.assign(route, was); // both tacks run onto land: keep this one (the plan's legs bring it clear)
       }
     }
+    const clear = clearHeading(world, ship, params, heading, islands, route, undefined, p.clear); // NAV-1: round the ships, too
+    if (clear) heading = clear.headingRad;
+    if (clear?.cornered) wantSails = Math.min(wantSails, p.clear.corneredSails);
+    setSails();
     commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
     keep.push(route);
   }

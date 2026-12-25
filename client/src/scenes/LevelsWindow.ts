@@ -1,7 +1,11 @@
 // SH-1, CR-2: a window over the whole screen like the tavern, for things that have levels: the shipyard, the captain's skills. Left: a picture
 // that changes with every level. Right: the rows, what the next level gives (green) and takes (red), a button. YES / NO before it is done.
 // What is in it: view/levels.ts (the shape), view/shipyard.ts and view/captain.ts (the words).
+import { pictureHeight } from '../view/levels';
+import { LetterSize } from './letterGestures';
 import type { LevelEffect, LevelRow, LevelsView } from '../view/levels';
+
+const LETTERS_KEY = 'csg.levelsFont';
 
 /** In a LAN battle the window closes by itself after this long without a touch. */
 const LAN_SECONDS = 30;
@@ -42,6 +46,7 @@ export class LevelsWindow {
       <div class="sy-left"><canvas class="sy-pic" role="img"></canvas></div>
       <div class="sy-right"><div class="sy-head"></div><div class="sy-rows"></div></div>
       <div class="sy-clock"></div>
+      <button class="sy-fs" aria-label="text size"></button>
       <button class="sy-x" aria-label="close">X</button>
       <div class="sy-ask"></div>`;
     this.root = root;
@@ -58,6 +63,10 @@ export class LevelsWindow {
         this.left = LAN_SECONDS;
       }, { passive: true });
     }
+    new LetterSize(LETTERS_KEY, root.querySelector('.sy-fs') as HTMLButtonElement, root.querySelector('.sy-right') as HTMLDivElement, this.rows, (size) => {
+      root.classList.toggle('sy-s0', size === 0);
+      root.classList.toggle('sy-s2', size === 2);
+    });
     document.body.appendChild(root);
   }
 
@@ -116,10 +125,10 @@ export class LevelsWindow {
   }
 
   private paint(view: LevelsView): void {
+    this.showPicture(view); // (the frame may have another shape now)
     const key = JSON.stringify(view);
     if (key === this.key) return;
     this.key = key;
-    this.showPicture(view);
     this.head.replaceChildren(el('h1', 'sy-name', view.title), el('div', 'sy-purse', view.line));
     const at = this.rows.scrollTop;
     this.rows.replaceChildren(...view.rows.map((r) => this.rowEl(r)));
@@ -127,12 +136,14 @@ export class LevelsWindow {
   }
 
   private showPicture(view: LevelsView): void {
-    if (view.pictureKey === this.pictureKey) return;
-    this.pictureKey = view.pictureKey;
-    const pic = view.picture();
+    const h = pictureHeight(view.pictureW, view.pictureH, this.frame.clientWidth, this.frame.clientHeight);
+    const key = `${view.pictureKey}|${h}`;
+    if (key === this.pictureKey) return;
+    this.pictureKey = key;
+    const pic = view.picture(h);
     this.picture.width = pic.width;
     this.picture.height = pic.height;
-    this.frame.style.background = `linear-gradient(${pic.above} 50%,${pic.below} 50%)`; // the picture is whole; its sky and its ground go on over the frame
+    this.picture.style.objectPosition = `center ${pic.keep}`; // UI-10: it fills the frame; the other side may be cut a little
     this.picture.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(pic.rgba), pic.width, pic.height), 0, 0);
   }
 
@@ -198,10 +209,10 @@ const CSS = `
   padding:calc(var(--fr) + env(safe-area-inset-top,0px)) calc(var(--fr) + env(safe-area-inset-right,0px)) calc(var(--fr) + env(safe-area-inset-bottom,0px)) calc(var(--fr) + env(safe-area-inset-left,0px));
   background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0 9px,rgba(30,14,4,.35) 9px 11px,rgba(0,0,0,0) 11px 24px),linear-gradient(135deg,#8a5a2e,#6b4222 45%,#7d5029 70%,#55331a);box-shadow:inset 0 0 0 3px #160b04,inset 0 0 0 6px #a9743f,inset 0 0 0 8px #160b04;}
 .sy-left{flex:0 0 34%;min-width:0;display:flex;align-items:center;justify-content:center;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;overflow:hidden;}
-.sy-pic{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block;}
+.sy-pic{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;display:block;}
 .sy-right{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:12px 16px;background:linear-gradient(#f0e2b6,#e2cd92);border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;}
-.sy-name{margin:0 60px 4px 0;font:bold 1.05em/1.35 "Press Start 2P",monospace;color:#8a2a1a;}
-.sy-purse{white-space:pre-wrap;margin:0 60px 8px 0;color:#5a3a10;}
+.sy-name{margin:0 130px 4px 0;font:bold 1.05em/1.35 "Press Start 2P",monospace;color:#8a2a1a;}
+.sy-purse{white-space:pre-wrap;margin:0 130px 8px 0;color:#5a3a10;}
 .sy-rows{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;-webkit-overflow-scrolling:touch;}
 .sy-row{flex:1 0 auto;display:flex;align-items:center;gap:12px;padding:8px 12px;border:2px solid #8a6a34;background:#f8ecc8;}
 .sy-text{flex:1 1 auto;min-width:0;}
@@ -214,10 +225,12 @@ const CSS = `
 .sy-act{font:bold 1em Silkscreen,monospace;min-height:44px;min-width:104px;padding:6px 12px;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);border:2px solid #160b04;border-radius:3px;cursor:pointer;}
 .sy-act:disabled{background:#b8a884;color:#6a5a40;cursor:default;}
 .sy-x{position:absolute;top:calc(var(--fr) + 10px);right:calc(var(--fr) + env(safe-area-inset-right,0px) + 10px);width:44px;height:44px;border:2px solid #160b04;border-radius:50%;font:bold 14px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);cursor:pointer;padding:0;}
+.sy-fs{position:absolute;top:calc(var(--fr) + 12px);right:calc(var(--fr) + env(safe-area-inset-right,0px) + 62px);width:70px;height:40px;border:2px solid #160b04;border-radius:3px;font:bold 11px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);cursor:pointer;padding:0;}
+.sy-root.sy-s0{--fs:16px;}.sy-root.sy-s2{--fs:28px;}
 .sy-clock{position:absolute;left:calc(var(--fr) + env(safe-area-inset-left,0px) + 10px);top:calc(var(--fr) + 8px);padding:2px 6px;font-size:12px;color:#ffe9b0;background:rgba(22,11,4,.6);}
 .sy-ask{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,5,2,.65);}
 .sy-box{max-width:min(27em,92vw);box-sizing:border-box;padding:16px;background:#f0e2b6;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;text-align:center;}
 .sy-q{color:#8a2a1a;font-weight:bold;margin-bottom:6px;}.sy-box p{margin:10px 0;font-size:.8em;color:#5a3a10;}
 .sy-buttons{display:flex;gap:16px;justify-content:center;}
-@media (max-height:520px){.sy-root{--fr:12px;--fs:14px;gap:10px;}.sy-left{flex-basis:30%;}.sy-right{padding:6px 10px;}.sy-rows{gap:4px;}.sy-row{padding:2px 10px;}.sy-purse{margin-bottom:4px;}.sy-title{font-size:1em;line-height:1.15;}.sy-fx{margin-top:0;line-height:1.12;}.sy-pips i{width:11px;height:11px;}}
+@media (max-height:520px){.sy-root{--fr:12px;--fs:14px;gap:10px;}.sy-root.sy-s0{--fs:12px;}.sy-root.sy-s2{--fs:18px;}.sy-left{flex-basis:30%;}.sy-right{padding:6px 10px;}.sy-rows{gap:4px;}.sy-row{padding:2px 10px;}.sy-purse{margin-bottom:4px;}.sy-title{font-size:1em;line-height:1.15;}.sy-fx{margin-top:0;line-height:1.12;}.sy-pips i{width:11px;height:11px;}}
 `;
