@@ -232,6 +232,8 @@ export interface AssaultLayout {
   roads: { minus: Rect; count: Rect; plus: Rect; means: Rect }[];
   helps: Rect[]; // over the field, for the thrown back groups
   leave: Rect;
+  quick: Rect; // VB-2a: QUICK STORM, over the field before the battle
+  bosun: Rect; // VB-2a: the bosun leads / the captain takes the command back
   cry: Rect;
   line: Rect; // the last round in words
 }
@@ -269,10 +271,14 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const leave = { x: gap, y: field.y + field.h - (big ? 24 : 20) - gap, w: big ? 92 : 74, h: big ? 24 : 20 };
   const helpW = big ? 104 : 86;
   const helps = [0.2, 0.5, 0.8].map((k) => ({ x: Math.round(w * k - helpW / 2), y: field.y + field.h - (big ? 24 : 20) - gap, w: helpW, h: big ? 24 : 20 }));
+  const quickW = big ? 210 : 176;
+  const quick = { x: Math.round((w - quickW) / 2), y: field.y + field.h - (big ? 40 : 32) - gap, w: quickW, h: big ? 40 : 32 };
+  const bx = Math.round(w * 0.8 + helpW / 2) + gap; // right of the third group's button
+  const bosun = { x: bx, y: leave.y, w: w - gap - bx, h: leave.h };
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
   const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
-  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, cry, line };
+  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, quick, bosun, cry, line };
 }
 
 /** In the strong house the three styles make room for OFFER TERMS. */

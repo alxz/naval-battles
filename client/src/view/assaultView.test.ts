@@ -85,7 +85,7 @@ describe('VB-1b: the numbers of the battle screen', () => {
     for (const [w, h] of [[640, 360], [563, 260]] as const) {
       const l = assaultLayout(w, h);
       const inside = (r: Rect): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
-      const all = [l.field, l.panel, l.ready, l.onward, ...l.cards, ...l.styles, ...stylesWithTerms(l), l.terms, ...l.helps, l.leave, l.cry, l.line, ...l.roads.flatMap((r) => [r.minus, r.count, r.plus, r.means])];
+      const all = [l.field, l.panel, l.ready, l.onward, ...l.cards, ...l.styles, ...stylesWithTerms(l), l.terms, ...l.helps, l.leave, l.quick, l.bosun, l.cry, l.line, ...l.roads.flatMap((r) => [r.minus, r.count, r.plus, r.means])];
       expect(all.every(inside)).toBe(true);
       // The camera shows the fighting: the barricades (y 160-240) on the roads, the square (y 90-160) later.
       const roads = fieldCamera(l.field, 'roads');

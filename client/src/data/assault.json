@@ -42,5 +42,6 @@
     "gate": { "gold": 150, "night": 0.5, "day": 0 },
     "buy": { "goldPerMan": 20, "slope": 0.8 }
   },
+  "bosun": { "party": 1.6, "trustCry": 0.75, "keepOn": 0.5, "citadelRatio": 0.9, "odds": { "hamlet": [1.1, 0.8], "stockade": [1.2, 0.95], "garrison": [1.45, 1.2] }, "readySeconds": 2.5, "speed": 1.5 },
   "bot": { "ratio": 1.0, "wishRatio": 1.6, "trustCry": 0.75, "stormCitadelRatio": 1.0, "feintMen": 3, "splits": [[35, 30, 35], [50, 0, 50], [20, 60, 20]] }
 }

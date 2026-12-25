@@ -17,6 +17,8 @@ import { inside } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
 import boardingData from '../data/boarding.json';
 import { styleVerdict } from '../view/villageUi';
+import { ASSAULT } from '../sim/assault';
+import { bosunOdds, bosunOrder, bosunParty, bosunPlan } from '../view/bosun';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
 import type { SoundKey } from './Sounds';
@@ -83,6 +85,7 @@ export class AssaultScreen {
   private round = 0;
   private tried = 0; // seconds since an order that nothing has answered yet: then the screen says so
   private held: { b: Button; wait: number } | null = null;
+  private bosun = false; // VB-2a: the bosun leads: he plans, answers the shouts and gives the orders
   private readonly host: AssaultScreenHost;
 
   constructor(scene: Phaser.Scene, field: AssaultField, host: AssaultScreenHost) {
@@ -143,6 +146,7 @@ export class AssaultScreen {
     this.round = view.round;
     this.tried = 0;
     this.held = null;
+    this.bosun = false;
   }
 
   private close(): void {
@@ -161,7 +165,7 @@ export class AssaultScreen {
     if (!this.shown || !('shipId' in e) || e.shipId !== myId) return;
     if (e.type === 'villageRound') {
       this.waiting = 0;
-      this.count = READY_SECONDS;
+      this.count = this.ready;
       this.help = [true, true, true];
       this.terms = e.end === 'terms';
       this.fought = e;
@@ -181,6 +185,11 @@ export class AssaultScreen {
   /** The end card (the last round and the end arrive in either order). */
   private showEnd(): void {
     if (this.ending) this.result = assaultResult(this.view?.name ?? 'THE VILLAGE', this.ending, this.terms);
+  }
+
+  /** Seconds before the next round goes by itself. */
+  private get ready(): number {
+    return this.bosun ? ASSAULT.bosun.readySeconds : READY_SECONDS;
   }
 
   /** A round is being acted out: nothing to press, the old numbers stay till the men have fallen. */
@@ -219,11 +228,12 @@ export class AssaultScreen {
       this.held.b.act();
     }
     // READY? counts down in a fight (not in the strong house: there you choose in your own time).
-    if (!this.result && this.view.stage === 'fight' && this.view.phase !== 'citadel' && this.waiting <= 0 && this.think <= 0 && !this.acting) {
+    if (this.bosun && !this.result) this.bosunActs(this.view, seconds);
+    else if (!this.result && this.view.stage === 'fight' && this.view.phase !== 'citadel' && this.waiting <= 0 && this.think <= 0 && !this.acting) {
       this.count -= seconds;
       if (this.count <= 0) this.go();
     }
-    this.draw(seconds, lan);
+    this.draw(this.bosun && this.acting ? seconds * ASSAULT.bosun.speed : seconds, lan); // (he does not dally)
     for (const x of this.field.takeSounds()) this.sound(x.key, x.loud, x.pan);
   }
 
@@ -290,15 +300,16 @@ export class AssaultScreen {
     });
   }
 
-  key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold'): void {
+  key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold' | 'quick'): void {
     const v = this.view;
     if (!this.shown || !v) return;
+    if (k === 'quick' && !this.result) return this.pressBosun(v);
     if (this.think > 0 || this.acting) return;
     if (this.result) {
       if (k === 'enter' || k === 'esc') this.close();
       return;
     }
-    if (k === 'rush' || k === 'volley' || k === 'hold') this.style = k;
+    if (k === 'rush' || k === 'volley' || k === 'hold') this.pickStyle(k);
     else if (k === 'enter' && v.blockedBy !== '') return;
     else if (k === 'enter') {
       if (v.stage === 'fight') this.go(v.phase === 'citadel' ? 'storm' : undefined);
@@ -311,12 +322,56 @@ export class AssaultScreen {
     }
   }
 
-  private attack(): void {
+  /** VB-2a: QUICK STORM, or in a battle: the bosun takes over, or you take the command back. At any moment. */
+  private pressBosun(v: AssaultView): void {
+    if (v.blockedBy !== '') return;
+    this.lead(!this.bosun, v);
+  }
+
+  private lead(on: boolean, v: AssaultView): void {
+    this.bosun = on;
+    this.bribing = false;
+    this.count = on ? ASSAULT.bosun.readySeconds : READY_SECONDS;
+    if (on && v.stage === 'landed') {
+      const plan = bosunPlan(v);
+      this.split = plan.men;
+      this.means = plan.means;
+      this.tab = 'plan'; // you see his plan on the beach
+    }
+    if (!on) this.note = { text: 'YOU COMMAND AGAIN', colour: '#ffe066', left: NOTE_SECONDS };
+  }
+
+  /** The captain chooses a style himself: then he leads. */
+  private pickStyle(s: WaveStyle): void {
+    if (this.bosun && this.view) this.lead(false, this.view);
+    this.style = s;
+  }
+
+  /** The bosun at work: a moment for you to look, then his order. */
+  private bosunActs(v: AssaultView, seconds: number): void {
+    if (this.waiting > 0 || this.think > 0 || this.acting || v.blockedBy !== '' || v.asked > 0) return;
+    if (v.stage === 'landed') {
+      if (v.toArms > 0) return; // (LAN: their men still run to arms)
+      this.count -= seconds;
+      if (this.count <= 0) this.attack(false);
+      return;
+    }
+    const order = bosunOrder(v);
+    if (order.do === 'round') this.style = order.style;
+    this.help = [true, true, true];
+    this.count -= seconds;
+    if (this.count > 0) return;
+    if (order.do === 'back') this.host.onWithdraw();
+    else this.go(order.citadel);
+    this.count = ASSAULT.bosun.readySeconds;
+  }
+
+  private attack(remember = true): void {
     if (this.waiting > 0 || this.split.every((n) => n <= 0) || (this.view?.toArms ?? 0) > 0) return;
     this.waiting = 1;
     this.tried = 1.5;
-    this.count = READY_SECONDS;
-    this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
+    this.count = this.ready;
+    if (remember) this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
     this.host.onAttack([...this.split], [...this.means]);
   }
 
@@ -365,6 +420,7 @@ export class AssaultScreen {
   }
 
   private title(v: AssaultView): string {
+    if (this.bosun && v.stage === 'landed') return 'QUICK STORM';
     if (v.stage === 'landed') return this.tab === 'deeds' ? (v.night ? 'THE NIGHT BEFORE' : 'BEFORE THE STORM') : 'PLAN THE STORM';
     return v.phase === 'citadel' ? 'LAST STAND' : v.phase === 'square' ? `THE SQUARE, ROUND ${v.round}` : `ROUND ${v.round}`;
   }
@@ -388,7 +444,10 @@ export class AssaultScreen {
     const theirs = u.text('main', `${v.enemy} ${v.exact ? '' : '~'}${v.them}`, l.header.w - 6, hy, '#a9c0ff', 1);
     this.bar(l.header.w - 6 - theirs.width - 6 - barW, hy, barW, v.themSpirit, INK.theirs, true);
     u.text('main', `${this.title(v)}${lan ? `  ${v.secondsLeft} S` : ''}`, l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 110));
-    if (this.acting && this.think <= 0) return this.drawVerdict();
+    if (this.acting && this.think <= 0) {
+      if (!this.ending && v.stage === 'fight') this.bosunButton(v);
+      return this.drawVerdict();
+    }
     if (this.result && this.think <= 0) return this.drawResult();
     // Numbers on the field.
     const at = tagPlaces(shot, v.kind, v.phase === 'citadel');
@@ -502,7 +561,7 @@ export class AssaultScreen {
     const w = r.x + r.w - x - 5;
     u.text('big', s.toUpperCase(), x, r.y + r.h / 2 - 17, INK.dark, 0, w);
     u.text('main', [BEATS[s], BEATS[s].replace('BEATS ', '> ')], x, r.y + r.h / 2 + 6, INK.dark, 0, w);
-    this.buttons.push({ r, act: () => (this.style = s) });
+    this.buttons.push({ r, act: () => this.pickStyle(s) });
   }
 
   /** A secret deed: its name, the price, the chance. */
@@ -541,7 +600,10 @@ export class AssaultScreen {
         this.deedCard(l.cards[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed]], d.open ? d.price : d.why, d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
       );
     }
-    this.button(l.onward, 'PLAN >', 'THE STORM', INK.green, () => (this.tab = 'plan'));
+    this.button(l.onward, 'PLAN >', 'YOU LEAD', INK.green, () => (this.tab = 'plan'));
+    if (this.bribing) return;
+    const odds = bosunOdds(v);
+    this.button(l.quick, 'QUICK STORM', `BOSUN, ${bosunParty(v)} MEN. ODDS: ${odds}`, odds === 'BAD' ? INK.post : INK.red, () => this.lead(true, v));
   }
 
   private send(deed: VillageDeed, road?: number): void {
@@ -551,9 +613,21 @@ export class AssaultScreen {
     this.host.onDeed(deed, road);
   }
 
+  /** VB-2a: before the battle the bosun shows whom he takes and where; one press stops him. */
+  private drawBosunPlan(v: AssaultView): void {
+    const l = this.lay;
+    const men = this.split.reduce((n, m) => n + m, 0);
+    const keg = this.means.includes('powder') ? ', A POWDER KEG FOR THE GATE' : '';
+    const wide = l.ready.x - l.panel.x - 12;
+    this.ui.text('big', v.toArms > 0 ? [`THEY RUN TO ARMS: ${v.toArms} S`, `TO ARMS: ${v.toArms} S`] : [`THE BOSUN LEADS ${men} MEN`, `BOSUN: ${men} MEN`], l.panel.x + 8, l.panel.y + l.panel.h / 2 - 18, '#ffe066', 0, wide);
+    this.ui.text('main', [`${ROAD_WORDS.map((w, i) => `${w} ${this.split[i]}`).join(', ')}${keg}`, ROAD_WORDS.map((w, i) => `${w} ${this.split[i]}`).join(', ')], l.panel.x + 8, l.panel.y + l.panel.h / 2 + 5, '#ffffff', 0, wide);
+    this.button(l.ready, 'STOP', 'I COMMAND', INK.red, () => this.lead(false, v));
+  }
+
   private drawPlan(v: AssaultView): void {
     const l = this.lay;
     const u = this.ui;
+    if (this.bosun) return this.drawBosunPlan(v);
     l.roads.forEach((r, i) => {
       const move = (sign: 1 | -1) => () => (this.split = movedMen(this.split, i, sign, v.canLand));
       this.button(r.minus, '-', '', INK.gold, move(-1), '#14202e');
@@ -578,10 +652,12 @@ export class AssaultScreen {
     const citadel = v.phase === 'citadel';
     const rects = citadel ? stylesWithTerms(l) : l.styles;
     STYLES.forEach((s, i) => this.styleButton(rects[i]!, s));
-    if (citadel) {
+    if (citadel && this.bosun) {
+      this.button(l.terms, v.offered ? 'THEY REFUSED' : 'HE OFFERS TERMS', '', INK.post, null);
+    } else if (citadel) {
       this.button(l.terms, 'OFFER TERMS', v.offered ? 'REFUSED' : 'IF NOT, WE STORM', INK.post, v.offered ? null : () => this.go('terms'));
       this.button(l.ready, 'STORM', 'ONE LAST ROUND', INK.green, () => this.go('storm'));
-    } else {
+    } else if (!this.bosun) {
       u.plate(l.ready, INK.green, INK.light);
       const cx = l.ready.x + l.ready.w / 2;
       const cy = l.ready.y + l.ready.h / 2;
@@ -596,11 +672,18 @@ export class AssaultScreen {
     }
     if (v.phase === 'roads') {
       v.repelled.forEach((r, i) => {
-        if (!r) return;
+        if (!r || this.bosun) return; // (he sends them to help himself)
         this.button(l.helps[i]!, this.help[i] ? 'GO HELP' : 'TO THE BOATS', `${ROAD_WORDS[i]} IS THROWN BACK`, this.help[i] ? INK.deep : INK.post, () => (this.help[i] = !this.help[i]));
       });
     }
+    if (this.bosun) this.button(l.ready, 'STOP', 'I COMMAND', INK.red, () => this.pressBosun(v)); // the same place as on the beach
+    else this.bosunButton(v);
     if (!v.repelled[0]) this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
+  }
+
+  /** VB-2a: in a battle: the bosun takes over, or STOP: you command again. */
+  private bosunButton(v: AssaultView): void {
+    this.button(this.lay.bosun, this.bosun ? 'STOP' : 'BOSUN', '', this.bosun ? INK.red : INK.post, () => this.pressBosun(v));
   }
 
   private drawResult(): void {

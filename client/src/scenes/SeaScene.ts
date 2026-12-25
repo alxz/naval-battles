@@ -2070,7 +2070,8 @@ export class SeaScene extends Phaser.Scene {
       if (KD.JustDown(this.keys.R)) this.villageScreen.key('rush'); // VIL-4: the style of the next wave
       if (KD.JustDown(this.keys.V)) this.villageScreen.key('volley');
       if (KD.JustDown(this.keys.H)) this.villageScreen.key('hold');
-      [...this.ammoKeys, this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.keys.SPACE, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
+      if (KD.JustDown(this.keys.Q)) this.villageScreen.key('quick'); // VB-2a: the bosun leads, or you again
+      [...this.ammoKeys, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.keys.SPACE, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
       return;
     }
     if (this.boardScreen.isOpen()) {

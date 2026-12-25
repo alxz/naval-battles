@@ -211,5 +211,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | CR-1 | Reputation with witnesses | Done 25 Dec, `dev-log-cr-1.md` |
 | SH-1 | The shipyard | Done 25 Dec, `dev-log-sh-1.md` |
 | CR-2 | Captain skills | Done 25 Dec, `dev-log-cr-2.md` |
+| VB-2a | Two tempos of a storm | Done 25 Dec, `dev-log-vb-2a.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

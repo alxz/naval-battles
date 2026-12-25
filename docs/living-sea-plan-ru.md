@@ -211,5 +211,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | CR-1 | Репутация со свидетелями | Сделано 25 дек, `dev-log-cr-1-ru.md` |
 | SH-1 | Верфь | Сделано 25 дек, `dev-log-sh-1-ru.md` |
 | CR-2 | Навыки капитана | Сделано 25 дек, `dev-log-cr-2-ru.md` |
+| VB-2a | Два темпа штурма | Сделано 25 дек, `dev-log-vb-2a-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

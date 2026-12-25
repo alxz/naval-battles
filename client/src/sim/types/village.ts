@@ -246,6 +246,7 @@ export interface AssaultParams {
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
   deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };
+  bosun: { party: number; trustCry: number; keepOn: number; citadelRatio: number; odds: Record<AssaultKind, number[]>; readySeconds: number; speed: number }; // VB-2a: the quick storm
   bot: { ratio: number; wishRatio: number; trustCry: number; stormCitadelRatio: number; feintMen: number; splits: number[][] };
 }
 

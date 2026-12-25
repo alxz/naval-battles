@@ -1,0 +1,62 @@
+// VB-2a: the quick storm. The bosun leads it for a captain who does not want to plan: he splits the men, gives them what is in the store,
+// answers the shouts and calls the boats back when it goes badly. He knows no more than the captain's screen shows (AssaultView) and his
+// orders are the captain's own commands, so a LAN game sees no difference. Pure: no Phaser.
+import { ASSAULT, splitMen } from '../sim/assault';
+import { counterStyle } from '../sim/boarding2';
+import { hashUnit } from '../sim/renegade';
+import type { AssaultMeans, CitadelChoice, WaveStyle } from '../sim/types';
+import type { AssaultView } from './assaultView';
+
+const B = ASSAULT.bosun;
+const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
+
+export interface BosunPlan {
+  men: number[];
+  means: AssaultMeans[];
+}
+
+/** How many he takes: well more than the garrison looks, never more than may land. */
+export function bosunParty(v: Pick<AssaultView, 'them' | 'canLand'>): number {
+  return Math.min(v.canLand, Math.max(1, Math.ceil(v.them * B.party)));
+}
+
+/** His plan: by the gate the most; where a spy has seen the watch, most go where it is thinnest. Powder for a gate, axes for the rest. */
+export function bosunPlan(v: Pick<AssaultView, 'them' | 'canLand' | 'items' | 'kind' | 'theirs' | 'exact' | 'gateOpen'>): BosunPlan {
+  const party = bosunParty(v);
+  let shares = [30, 40, 30];
+  if (v.exact) {
+    const watch = [0, 1, 2].map((i) => v.theirs[i] ?? 0);
+    const weak = watch.indexOf(Math.min(...watch));
+    shares = [0, 1, 2].map((i) => (i === weak ? 50 : 25));
+  }
+  const men = party < ASSAULT.bot.feintMen * 3 ? [0, party, 0] : splitMen(party, shares);
+  const powder = ASSAULT.kinds[v.kind].gate && !v.gateOpen && men[1]! > 0 && v.items > 0;
+  const means: AssaultMeans[] = ['axes', powder ? 'powder' : 'axes', 'axes'];
+  return { men, means };
+}
+
+/** The odds in one word, before it begins: men against the guess of the garrison, measured on hundreds of storms (GOOD: nine of ten and better). */
+export function bosunOdds(v: Pick<AssaultView, 'them' | 'canLand' | 'kind'>): 'GOOD' | 'EVEN' | 'BAD' {
+  const ratio = bosunParty(v) / Math.max(1, v.them);
+  const [good, even] = B.odds[v.kind] as [number, number];
+  return ratio >= good ? 'GOOD' : ratio >= even ? 'EVEN' : 'BAD';
+}
+
+export type BosunOrder = { do: 'round'; style: WaveStyle; citadel?: CitadelChoice } | { do: 'back' };
+
+/** The style for the coming round: mostly he believes their shout, sometimes he knows better (or there is none: a captain on the walls). */
+function styleFor(v: Pick<AssaultView, 'cryStyle' | 'you' | 'round' | 'villageId' | 'canLand'>): WaveStyle {
+  const seed = v.you + v.canLand * 64;
+  if (v.cryStyle && hashUnit(seed, v.villageId, v.round) < B.trustCry) return counterStyle(v.cryStyle);
+  return STYLES[Math.min(2, Math.floor(hashUnit(seed, v.villageId, v.round + 50) * 3))]!;
+}
+
+/** The coming round: a style, or back to the boats when too few are left. */
+export function bosunOrder(v: Pick<AssaultView, 'cryStyle' | 'phase' | 'you' | 'them' | 'offered' | 'round' | 'villageId' | 'canLand'>): BosunOrder {
+  const style = styleFor(v);
+  if (v.phase === 'citadel') {
+    if (!v.offered) return { do: 'round', style, citadel: 'terms' };
+    return v.you >= v.them * B.citadelRatio ? { do: 'round', style, citadel: 'storm' } : { do: 'back' };
+  }
+  return v.you < v.them * B.keepOn ? { do: 'back' } : { do: 'round', style };
+}

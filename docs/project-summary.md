@@ -329,3 +329,7 @@ D160. `sim/refit.ts` (factors by level: `planking`, `gunPower`, `refitReload`, `
 ## CR-2 (25 Dec 2026)
 
 D161. `sim/captain.ts` (`levelOf`, `freePoints`, `applySkills`, `learnSkill`, `stepCaptain` at the end of `stepCareer`), numbers `captain` in `data/career.json`; `CareerState.xp / skills / hurt`, `ShipState.haggle`; command `learnSkill` (host only: a career is Solo), events `captainLevel`, `learned`, `surgeon`, `bargain`; `contractDone.payPort`. Combat = `battleSkill` 4..8, navigation = `seamanship` 1..1.15, written on the ship every step. View: `view/captain.ts`, `view/captainPicture.ts`, `view/levels.ts` (the shape `LevelsView`), `scenes/LevelsWindow.ts` (shipyard and captain), `scenes/CaptainStar.ts`; key J. `dev-log-cr-2.md`. Next: VB-2 village strategy.
+
+## VB-2a (25 Dec 2026)
+
+D162. `view/bosun.ts` (`bosunPlan`, `bosunOrder`, `bosunOdds`, `bosunParty`: pure, reads `AssaultView`, no new command), numbers `bosun` in `data/assault.json`; `scenes/AssaultScreen.ts` (`bosun`, `lead`, `bosunActs`), layout `quick` and `bosun` in `assaultLayout`; key Q in the village. No change in `sim/` rules or the net. `dev-log-vb-2a.md`. Next: VB-2b the hidden way.

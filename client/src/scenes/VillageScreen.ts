@@ -12,7 +12,7 @@ import { WallsScreen } from './WallsScreen';
 import type { WallsScreenHost } from './WallsScreen';
 
 export type VillageScreenHost = AssaultScreenHost & HomeScreenHost & WallsScreenHost;
-export type VillageKey = 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold';
+export type VillageKey = 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold' | 'quick';
 
 /**
  * The village screens, after your boats reach a village. Solo stands still while they are open; in a LAN game the sea goes on.
