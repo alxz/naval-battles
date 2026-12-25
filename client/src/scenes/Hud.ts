@@ -77,6 +77,8 @@ export interface HudData {
   debugMarks?: { fromEnd: number; colour: number }[]; // Squadrons 3: a coloured stripe beside a line (counted from the last line), the bots of one caravan share a colour
   soundOn: boolean;
   autoZoomOn: boolean; // the automatic combat zoom (its button shows on / off)
+  /** LAN-3: the flag by my compass when it is not the plain flag of my nation (a renegade's). */
+  myFlag?: FlagKey;
   spyglassOn: boolean; // looking through the spyglass (its icon is lit)
   minimapOn: boolean; // on touch screens the minimap sits where the chart button is
   covered: boolean; // a window or the chart lies over the panels: no hint under the mouse
@@ -419,7 +421,7 @@ export class Hud {
       twaDeg: sailing.twaDeg,
       turnRad: d.turnRad,
     });
-    this.compass.setFlag(ship.nation ? (ship.nation as FlagKey) : null); // M4c-2: my own flag by the compass
+    this.compass.setFlag(d.myFlag ?? (ship.nation ? (ship.nation as FlagKey) : null)); // M4c-2: my own flag by the compass
     this.speed.setText(ship.speed.toFixed(1));
     const c = l.shipSmall;
     const mini = this.touch && c && !this.shipOpen;

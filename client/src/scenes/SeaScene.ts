@@ -35,7 +35,7 @@ import { agroundHint, boardHint, boatHint, boardingBar, boardingToast, choiceFor
 import type { BoardHint } from '../view/boardingUi';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
-import { isHuman, captainOf } from '../sim/captains';
+import { isHuman, sideOfCaptain, captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
 import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
 import { contractOf, huntName } from '../sim/contracts';
@@ -102,7 +102,7 @@ const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX:
 import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
 import { LanTools } from './LanTools';
-import { isSideChoice, nextChoice, SIDE_CHOICES } from '../net/sideChoice';
+import { isSideChoice } from '../net/sideChoice';
 import { LobbyPanel } from './LobbyPanel';
 import { lobbyView } from '../view/lobbyView';
 import type { RemoteSimulation } from '../net/remoteSimulation';
@@ -522,10 +522,14 @@ export class SeaScene extends Phaser.Scene {
       const asked = query.get('name') ?? remembered;
       this.lanPanel = new LobbyPanel(
         {
-          onAction: (action, name) => (action === 'start' ? this.lanClient?.start() : this.lanConnect(name)),
-          onSide: () => {
-            const now = this.lanClient?.lobby?.choice;
-            this.lanClient?.chooseSide(nextChoice(isSideChoice(now) ? now : SIDE_CHOICES[0]!));
+          onAction: (action, name) => (action === 'start' ? this.lanClient?.start() : this.lanConnect(name, true)),
+          onSide: (choice) => {
+            this.lanClient?.chooseSide(choice); // LAN-3: my own side; the page remembers it for the next time
+            try {
+              window.localStorage.setItem('naval.lanSide', choice);
+            } catch {
+              // storage may be refused: it is chosen again next time
+            }
           },
           onNewSea: () => void fetch(`${window.location.protocol}//${this.lanHost}/new`, { method: 'POST' }).catch(() => undefined),
         },
@@ -1175,7 +1179,8 @@ export class SeaScene extends Phaser.Scene {
     // (step 4, B / EYES) only what the watched bot sees, with the same rules as a battle.
     const seeAll = observerSeesAll(this.arena, v.botEyes);
     const known = knownShips(this.sim.world, this.sim.world.ships[this.focusIndex]?.id ?? this.myId, seeAll);
-    const renegades = new Set(this.sim.world.bots.filter((b) => b.renegade).map((b) => b.shipId));
+    const blackSails = new Set(this.sim.world.bots.filter((b) => b.renegade).map((b) => b.shipId));
+    const renegades = new Set([...blackSails, ...(this.sim.world.captains ?? []).filter((c) => sideOfCaptain(this.sim.world, c.shipId) === 'renegade').map((c) => c.shipId)]); // LAN-3: a captain who sails alone too
     this.sim.world.ships.forEach((ship, i) => {
       const pose = poses[i];
       const image = this.shipImages[i];
@@ -1200,7 +1205,7 @@ export class SeaScene extends Phaser.Scene {
       const sails = this.sailImages[i];
       if (sails) {
         const trader = SHIP_CLASSES[ship.shipClass]?.trader === true;
-        showSails(sails, image, ship.shipClass, v.shipArt, v.detailAtZoom, s, sailTint(this.arenaSeed, ship.id, trader, renegades.has(ship.id)), flash > 0);
+        showSails(sails, image, ship.shipClass, v.shipArt, v.detailAtZoom, s, sailTint(this.arenaSeed, ship.id, trader, blackSails.has(ship.id)), flash > 0);
         sails.setAlpha(saleK);
       }
     });
@@ -1223,7 +1228,7 @@ export class SeaScene extends Phaser.Scene {
       const person = sh && this.lanClient ? this.captainNames().get(sh.id) : undefined; // MP 3b: the name of a human captain
       const name = !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, person ?? battleName(sh, this.myId), '#ffffff') : null;
       // MP 3b: a person's name in yellow over his ship (from the silhouette level on, for as long as the ship is drawn); not over your own ship.
-      if (!name && person && sh && !sh.sunk && i !== this.focusIndex && known[i]?.shown) return { text: person, colour: '#ffd24a' };
+      if (!name && person && sh && !sh.sunk && i !== this.focusIndex && known[i]?.shown) return { text: person, colour: sh.team === this.ship(this.myId)?.team ? '#ffd24a' : '#ff8a7a' }; // LAN-3: an enemy captain in red
       // M4-6 (your note 3 Dec): the speed of every ship in view beside its name; off by default (Y).
       if (!v.shipSpeeds || this.arena || !sh || sh.sunk || i === this.focusIndex || !known[i]?.shown || (known[i]?.detail ?? 0) === 0) return name;
       const speed = `${sh.speed.toFixed(1)} m/s`;
@@ -1237,7 +1242,7 @@ export class SeaScene extends Phaser.Scene {
     const nationOf = (i: number): Nation => (flagSeen(this.sim.world, watcherId, ships[i]!, seeAll) as Nation | undefined) ?? nationFor(this.arenaSeed, ships[i]!.id);
     // M4b step 5a: the flag from the flag level, the bars by the same rule as the bots' lists (knownShips: rough hull
     // at 200-450 m, everything at the deck level), all of it shrunk by fog.
-    const renegadeFlag = (nation: Nation, id: number): FlagKey => (nation === 'pirates' && renegades.has(id) && !this.sim.world.ships.find((sh) => sh.id === id)?.prizeOf ? 'renegade' : nation); // UI 4: a true renegade carries the inverted black flag
+    const renegadeFlag = (nation: Nation, id: number): FlagKey => (nation === 'pirates' && renegades.has(id) && !this.sim.world.ships.find((sh) => sh.id === id)?.prizeOf ? 'renegade' : nation); // UI 4: a true renegade carries his own flag (LAN-3: the red one)
     const flag = (i: number): FlagKey | null => (!ships[i] || !known[i]?.shown || this.saleHidden[i] ? null : seeAll || (known[i]?.level ?? 0) >= 3 ? (ships[i]!.struck ? 'struck' : renegadeFlag(nationOf(i), ships[i]!.id)) : null); // M4-1: a struck ship shows the white flag
     const detail = (i: number): 0 | 1 | 2 => (known[i]?.shown ? known[i]!.detail : 0);
     // 3l: the Christmas skin; 10% of the ships (at least one) carry snow and a wreath beside the flag.
@@ -1657,6 +1662,7 @@ export class SeaScene extends Phaser.Scene {
       autoElevation: this.fireMode === 'aimed',
       autoZoomOn: v.autoZoom,
       spyglassOn: this.spyglassLeft > 0,
+      ...(!this.arena && sideOfCaptain(this.sim.world, myShip.id) === 'renegade' ? { myFlag: 'renegade' as const } : {}),
       minimapOn: v.minimap,
       covered: this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.paused || this.shipConsole.isShown() || this.banner.isShown(),
       ordersOpen: this.ordersWindow.isOpen(),
@@ -2182,7 +2188,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** MP-4: the name is chosen: connect to the host (it answers with the lobby, or with the world of a game already running). */
-  private lanConnect(name: string): void {
+  private lanConnect(name: string, pick = false): void {
     const c = this.lanClient;
     if (!c || c.status === 'connecting' || c.status === 'lobby' || c.status === 'joined') return;
     const clean = name.trim().toUpperCase();
@@ -2192,7 +2198,13 @@ export class SeaScene extends Phaser.Scene {
     } catch {
       // storage may be refused: nothing is lost but the memory of the name
     }
-    c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, clean);
+    let side: string | null = null;
+    try {
+      side = window.localStorage.getItem('naval.lanSide');
+    } catch {
+      // no memory: the host proposes a side
+    }
+    c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, clean, pick, isSideChoice(side) ? side : undefined);
   }
 
   /** MP-3 / MP-4: before the host's world has arrived: the lobby panel (name, players, START) and, when the world comes, the battle. */
@@ -2206,7 +2218,7 @@ export class SeaScene extends Phaser.Scene {
       this.joinLan(c);
       return;
     }
-    this.lanPanel?.render(lobbyView({ status: c.status, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost, choice: c.lobby?.choice ?? '' }));
+    this.lanPanel?.render(lobbyView({ status: c.status, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost, choice: c.lobby?.choice ?? '', people: c.lobby?.people ?? [], running: c.lobby?.running ?? false }));
     void seconds;
   }
 
@@ -2322,7 +2334,7 @@ export class SeaScene extends Phaser.Scene {
     this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
     this.setPaused(false);
     this.startBattleLog(c.seed);
-    this.battleLog.add(0, `LAN: joined the host as ${c.name} on ship ${c.shipId}; the host plays seed ${c.seed}, side ${c.side}; captains: ${(this.sim.world.captains ?? []).map((k) => k.name).join(', ')}`);
+    this.battleLog.add(0, `LAN: joined the host as ${c.name} on ship ${c.shipId}; the host plays seed ${c.seed}, side ${c.side}; captains: ${(this.sim.world.captains ?? []).map((k) => `${k.name} (${k.side === 'navy' ? k.navy : k.side})`).join(', ')}`);
     const sl = sideLine(this.side, this.navyNation);
     this.messageLog.add({ atSeconds: 0, title: sl.title, line: sl.line, good: true });
     this.battleLog.add(0, `${sl.title}. ${sl.line}`);

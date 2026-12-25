@@ -328,8 +328,8 @@ function sendTo(ws: WebSocket, message: HostMessage): void {
 const waiting = new Map<number, WebSocket>(); // connections in the lobby (not yet on a ship)
 
 /** A person goes aboard: his ship, the welcome and the whole world at once. */
-function joinGame(id: number, ws: WebSocket, name: string): void {
-  const r = core.join(id, name);
+function joinGame(id: number, ws: WebSocket, name: string, wanted?: SideChoice): void {
+  const r = core.join(id, name, wanted);
   if (!r.ok) {
     sendTo(ws, { t: 'reject', reason: r.reason });
     log(`JOIN REFUSED: #${id} ${name}: ${r.reason}`);
@@ -351,16 +351,20 @@ function dropConnection(id: number, why: string): void {
   old?.close();
 }
 
-/** Tell everybody in the lobby who is there. */
+/** Tell everybody in the lobby who is there and who sails for whom (LAN-3). */
 function tellLobby(): void {
   const leader = lobby.leader()?.name ?? '';
-  for (const [id, ws] of waiting) sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: sideOfChoice(choice).side, choice });
+  const people = [...(begun ? core.peopleAboard().map((p) => ({ ...p, aboard: true as const })) : []), ...lobby.people()];
+  for (const [id, ws] of waiting) {
+    const mine = lobby.choiceOf(id) ?? choice;
+    sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: sideOfChoice(mine).side, choice: mine, people, ...(begun ? { running: true as const } : {}) });
+  }
 }
 
 /** A new sea: a new seed and world, everybody goes back to the lobby (the browsers load the page again). */
 function newSea(): void {
-  const people: { id: number; ws: WebSocket; name: string }[] = [];
-  for (const [id, ws] of sockets) people.push({ id, ws, name: core.connectionName(id) ?? `CAPTAIN${id}` });
+  const people: { id: number; ws: WebSocket; name: string; wanted: SideChoice }[] = [];
+  for (const [id, ws] of sockets) people.push({ id, ws, name: core.connectionName(id) ?? `CAPTAIN${id}`, wanted: core.choiceByName(core.connectionName(id) ?? '') ?? settings.choice });
   for (const p of people) core.leave(p.id);
   sockets.clear();
   seed = settings.seed ?? (Date.now() % 1000000) + 1;
@@ -378,7 +382,7 @@ function newSea(): void {
   }
   log(`NEW SEA: seed ${seed}; back to the lobby: ${people.map((p) => p.name).join(', ') || 'nobody'}`);
   for (const p of people) {
-    if (lobby.add(p.id, p.name).ok) waiting.set(p.id, p.ws);
+    if (lobby.add(p.id, p.name, p.wanted).ok) waiting.set(p.id, p.ws); // LAN-3: everybody keeps his side
   }
   tellLobby();
 }
@@ -416,7 +420,7 @@ wss.on('connection', (ws, req) => {
       const oldBoard = core.idByName(m.name);
       if (oldBoard !== undefined) dropConnection(oldBoard, `${m.name} came again`);
       const oldLobby = lobby.idOf(m.name);
-      if (oldLobby !== undefined && !begun) {
+      if (oldLobby !== undefined) {
         lobby.takeOver(m.name, id);
         const oldSocket = waiting.get(oldLobby);
         waiting.delete(oldLobby);
@@ -426,9 +430,10 @@ wss.on('connection', (ws, req) => {
         tellLobby();
         return;
       }
-      if (begun) joinGame(id, ws, m.name);
+      // LAN-3: into a running game: who comes by hand sees the sides first; a page that came back by itself goes straight to its ship
+      if (begun && (core.arenaMode || !m.pick)) joinGame(id, ws, m.name, core.choiceByName(m.name) ?? m.choice);
       else {
-        const r = lobby.add(id, m.name);
+        const r = begun && core.people + lobby.size >= NET.maxHumans ? { ok: false as const, reason: `the host is full (${NET.maxHumans} captains)` } : lobby.add(id, m.name, core.choiceByName(m.name) ?? m.choice ?? lobby.choiceOf(lobby.leader()?.id ?? -1) ?? choice);
         if (!r.ok) {
           sendTo(ws, { t: 'reject', reason: r.reason });
           log(`LOBBY REFUSED: #${id} ${m.name}: ${r.reason}`);
@@ -440,27 +445,31 @@ wss.on('connection', (ws, req) => {
         tellLobby();
       }
     } else if (m.t === 'start') {
-      if (begun || !lobby.has(id)) return;
+      if (!lobby.has(id)) return;
+      if (begun) {
+        const one = lobby.take(id)!;
+        waiting.delete(id);
+        joinGame(id, ws, one.name, one.choice);
+        tellLobby();
+        return;
+      }
       if (!lobby.canStart(id)) {
         sendTo(ws, { t: 'reject', reason: `only ${lobby.leader()?.name ?? 'the leader'} may start` });
         return;
       }
+      choice = lobby.choiceOf(id) ?? choice; // LAN-3: the sea is made for the leader's side; the others bring their own
       if (builtChoice !== choice) core = makeCore(); // the leader changed the side after the world was made: make it again (nobody is on board yet)
       begun = true;
       const people = lobby.takeAll();
-      log(`START: ${people.map((p) => p.name).join(', ')}; side ${choice}, seed ${seed}`);
+      log(`START: ${people.map((p) => `${p.name} (${p.choice})`).join(', ')}; seed ${seed}`);
       for (const p of people) {
         const w = waiting.get(p.id);
         waiting.delete(p.id);
-        if (w) joinGame(p.id, w, p.name);
+        if (w) joinGame(p.id, w, p.name, p.choice);
       }
     } else if (m.t === 'side') {
-      if (begun || !lobby.canStart(id)) {
-        sendTo(ws, { t: 'reject', reason: begun ? 'the game has begun' : `only ${lobby.leader()?.name ?? 'the leader'} may choose the side` });
-        return;
-      }
-      choice = m.choice;
-      log(`SIDE: ${choice} (chosen by ${lobby.nameOf(id)})`);
+      if (!lobby.choose(id, m.choice)) return; // (he sails already)
+      log(`SIDE: ${lobby.nameOf(id)} takes ${m.choice}`);
       tellLobby();
     } else if (m.t === 'resync') {
       if (core.hasConnection(id)) {

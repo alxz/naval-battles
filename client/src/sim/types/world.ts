@@ -20,6 +20,9 @@ export interface Captain {
   name: string;
   /** His side of a boarding (attack or defence) waits for his own plan (the boarding screen); false = AUTO. */
   manualBoarding: boolean;
+  /** LAN-3: whom he sails for (absent: the side of the world, `World.captainSide`, as in Solo). `navy`: the nation of a navy captain. */
+  side?: 'pirate' | 'navy' | 'renegade';
+  navy?: string;
   /** M4-4: he took a ship and has not decided yet: the prize waits struck (take / prize / sink / release). MP-2: `openedTick` for the LAN timer. */
   prizeWindow?: { prizeId: number; openedTick?: number };
 }

@@ -4,6 +4,7 @@
  */
 import { createWorld } from '../sim/world';
 import { parseHostMessage } from './protocol';
+import type { SideChoice } from './sideChoice';
 import { RemoteSimulation } from './remoteSimulation';
 
 export type LanStatus = 'idle' | 'connecting' | 'lobby' | 'joined' | 'rejected' | 'closed';
@@ -13,8 +14,11 @@ export interface LobbyInfo {
   players: string[];
   leader: string;
   max: number;
-  /** MP-6: the side the leader has chosen (a SideChoice word). */
+  /** LAN-3: my own side (a SideChoice word). */
   choice: string;
+  /** LAN-3: everybody here and aboard, with his side; and whether the game has begun. */
+  people: { name: string; choice: SideChoice; aboard?: true }[];
+  running: boolean;
 }
 
 export class LanClient {
@@ -65,13 +69,13 @@ export class LanClient {
     this.sendText(JSON.stringify({ t: 'start' }));
   }
 
-  /** MP-6: the leader asks for another side (the host refuses it from anybody else). */
-  chooseSide(choice: string): void {
+  /** LAN-3: my own side. */
+  chooseSide(choice: SideChoice): void {
     this.sendText(JSON.stringify({ t: 'side', choice }));
   }
 
   /** Connect to the host and say who I am. The host answers with the lobby (a game not begun) or the welcome (a game running). */
-  connect(url: string, wantedName: string): void {
+  connect(url: string, wantedName: string, pick = false, choice?: SideChoice): void {
     // A second connect (TRY AGAIN): drop the old socket for good (its late events must not touch the new state) and the old snapshots.
     if (this.pingTimer) clearInterval(this.pingTimer);
     const oldSocket = this.socket;
@@ -87,7 +91,7 @@ export class LanClient {
     const socket = new WebSocket(url);
     this.socket = socket;
     socket.onopen = (): void => {
-      socket.send(JSON.stringify({ t: 'hello', name: wantedName }));
+      socket.send(JSON.stringify({ t: 'hello', name: wantedName, ...(pick ? { pick } : {}), ...(choice ? { choice } : {}) }));
       this.pingTimer = setInterval(() => this.ping(), 2000);
     };
     socket.onmessage = (e: MessageEvent): void => {
@@ -101,7 +105,7 @@ export class LanClient {
         this.name = m.you;
         this.side = m.side;
         this.seed = m.seed;
-        this.lobby = { players: m.players, leader: m.leader, max: m.max, choice: m.choice };
+        this.lobby = { players: m.players, leader: m.leader, max: m.max, choice: m.choice, people: m.people ?? [], running: m.running === true };
         this.reason = '';
         this.status = 'lobby'; // also after a joined game: a NEW SEA sent everybody back (the screen reloads)
         this.onChange();

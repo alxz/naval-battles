@@ -11,7 +11,7 @@ import fleetJson from '../data/fleet.json';
 import namesJson from '../data/shipNames.json';
 import { chooseTargets, noteHits, portSpot } from './arena';
 import { newBot, portsFor } from './bot';
-import { humanIds, isHuman } from './captains';
+import { captainOf, sideOfCaptain, humanIds, isHuman } from './captains';
 import { applyCommand } from './commands';
 import { forgetCaptain } from './condition';
 import { releaseEscortsOf } from './convoy';
@@ -177,9 +177,24 @@ function startSpot(world: World, plan: FleetPlace, shipClass: string, at: { x: n
 
 // --- sides --------------------------------------------------------------------------------------------------------------
 
+/**
+ * LAN-3: the team of a living captain. Who sails for the side of the world (Solo: always; LAN: the leader's choice) is team 0, with the bots
+ * of that side. A captain of another nation gets the number of that nation, so its bots are his friends and every other captain an enemy.
+ * Every captain for himself (`renegade`) has a number of his own; only the renegade the world was made for is 0.
+ */
+export function captainTeam(world: World, shipId: number, side: PlayerSide | undefined, navy: string | undefined): number {
+  const main = world.captainSide ?? 'renegade';
+  if (side === undefined) return 0;
+  if (side === 'renegade') return main === 'renegade' && shipId === 1 ? 0 : RENEGADE_TEAM + shipId;
+  const nation = side === 'navy' ? (navy ?? world.fleet?.navy ?? 'spain') : 'pirates';
+  if (isFriendOf(main, (world.fleet?.navy ?? 'spain') as Nation, { nation })) return 0;
+  return TEAM_OF[nation] ?? RENEGADE_TEAM + shipId;
+}
+
 /** The side a ship is on now: 0 with the captains, else a number of her nation; a renegade is alone. */
 export function teamOf(world: World, ship: ShipState): number {
-  if (isHuman(world, ship.id)) return 0;
+  const captain = captainOf(world, ship.id);
+  if (captain) return captainTeam(world, ship.id, captain.side, captain.navy);
   if (world.bots.some((b) => b.shipId === ship.id && b.renegade)) return RENEGADE_TEAM + ship.id;
   const nation = ship.nation ?? 'pirates';
   if (isFriendOf(world.captainSide ?? 'renegade', (world.fleet?.navy ?? 'spain') as Nation, ship)) return 0;
@@ -194,7 +209,7 @@ export function isFoe(world: World, ship: ShipState, bot: BotState, known: ShipS
   if (bot.hitBy?.id === real.id || bot.foes?.some((f) => f.id === real.id && f.untilTick > world.tick)) return true;
   const flag = known.nation;
   if (flag === undefined) return true;
-  const outcast = world.bots.some((b) => b.shipId === real.id && b.renegade) || (isHuman(world, real.id) && world.captainSide === 'renegade');
+  const outcast = world.bots.some((b) => b.shipId === real.id && b.renegade) || sideOfCaptain(world, real.id) === 'renegade';
   if (bot.renegade) return true;
   if (isPirate(ship)) return flag !== 'pirates' || outcast;
   if (flag === 'pirates') return true;

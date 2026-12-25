@@ -301,3 +301,7 @@ D153. `net/sideChoice.ts` choice `renegade` (label RIVALS); `HostCore.addShip` g
 ## ST-2 (25 Dec 2026)
 
 D154. `sim/wounds.ts` (`rollWound`, `stepWounds`, `mendOrder`, `rudderFactor`, `mastFactor`), `data/wounds.json`; `ShipState.wounds`, `mendFirst`, `woundedBy`; command `mendFirst`, event `wound`. Screen: `view/woundView.ts`, `scenes/WoundBar.ts` (key J), `Cannonballs.burn`, row DAMAGE in `targetInfo`. Follow-up: more collisions in the arena (pairs rubbing), look in ST-3. `dev-log-st-2.md`. Next: CR-0 free captain (own mode CAREER, neutral to the nations, saving).
+
+## LAN-3 (25 Dec 2026)
+
+D155, replaces the RIVALS side of D153. `Captain.side` / `Captain.navy` in the world; `sideOfCaptain(world, id)`, `navyNations`, `captainTeam`; never read `world.captainSide` for a person in LAN (it is only the fallback of Solo). Network: `hello {pick?, choice?}`, lobby `people[]`, `running`; `HostCore.join(conn, name, choice)`, `portSpot` (no two captains at one point). Screen: `view/bigFlags.ts` (36x24 flags), `scenes/LobbyPanel.ts`; the small `renegade` flag is red. `dev-log-lan-3.md`. Next: CR-0.

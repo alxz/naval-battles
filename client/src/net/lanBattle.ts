@@ -7,7 +7,7 @@
  * not changed in MP-3; sharing one function between both is a later tidy-up.
  */
 import { applyCommand } from '../sim/commands';
-import { ARENA, createArenaWorld } from '../sim/arena';
+import { ARENA, createArenaWorld, portSpot } from '../sim/arena';
 import { ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
 import { ECONOMY } from '../sim/economy';
 import { EPIC_AFTER_JOBS, offersAt } from '../sim/contracts';
@@ -27,9 +27,11 @@ import type { Nation } from '../sim/nation';
 import { STEP_SECONDS } from '../sim/step';
 import type { Command, ShipState, SimEvent, World } from '../sim/types';
 import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';
-import { launchFleet } from '../sim/fleet';
+import { captainTeam, launchFleet } from '../sim/fleet';
 import { easternmostPort, respawnSpot, rivalSpot, seaHeading } from '../view/respawn';
 import { commandProblem } from './protocol';
+import { sideOfChoice } from './sideChoice';
+import type { SideChoice } from './sideChoice';
 import type { HostMessage } from './protocol';
 
 export interface LanOptions {
@@ -43,8 +45,20 @@ export interface LanOptions {
 }
 
 
-/** LAN-2: teams of captains who sail for themselves start here: far above the numbers of the nations and of single ships. */
-const OWN_TEAM_FROM = 1000;
+/** LAN-3: whom a captain sails for. */
+interface Serves {
+  side: PlayerSide;
+  nation: Nation | undefined;
+}
+
+function choiceOf(s: Serves | undefined): SideChoice {
+  if (!s || s.side === 'navy') return (s?.nation ?? 'spain') as SideChoice;
+  return s.side;
+}
+
+function choicesDiffer(s: Serves, side: PlayerSide, nation: Nation): boolean {
+  return s.side !== side || (s.side === 'navy' && s.nation !== nation);
+}
 
 /** The world of a LAN battle, ready for the first captain: Solo's world with flags by side, bots in place, the LAN rules on. */
 export function createLanWorld(opts: LanOptions): { world: World; navyNation: Nation } {
@@ -216,7 +230,7 @@ export class HostCore {
   }
 
   /** A person comes: his ship (the first one gets ship 1, then new sloops in a port of the side), his captain entry. */
-  join(connId: number, rawName: string): JoinResult {
+  join(connId: number, rawName: string, choice?: SideChoice): JoinResult {
     if (this.connections.has(connId)) return { ok: false, reason: 'already joined' };
     const world = this.world;
     const name = rawName;
@@ -237,16 +251,30 @@ export class HostCore {
     if (shipId !== undefined) {
       applyCommand(world, { type: 'setBot', shipId, enemyId: null }); // the ship was a friendly bot while he was away
       applyCommand(world, { type: 'setRudder', shipId, value: 0, auto: true }); // AUD-1a: ... and the bot's last rudder kept her turning until he touched the helm
+      const before = this.serving.get(shipId);
+      const wanted = choice ? sideOfChoice(choice) : before;
+      if (wanted && before && (wanted.side !== before.side || wanted.nation !== before.nation)) {
+        // LAN-3: he comes back under another flag: a new life in a new sloop, from a port of the new side
+        this.serving.set(shipId, wanted);
+        const ship = world.ships.find((s) => s.id === shipId)!;
+        this.enlist(ship);
+        this.place(ship, ship);
+        this.log(`SIDE: ${name} changes sides (${before.nation ?? before.side} -> ${wanted.nation ?? wanted.side}): a new sloop`);
+      }
     } else if (![...this.claimed.values()].includes(1)) {
       shipId = 1;
+      this.serving.set(1, choice ? sideOfChoice(choice) : { side: this.side, nation: this.navyNation });
+      if (choice && choicesDiffer(this.serving.get(1)!, this.side, this.navyNation)) this.place(world.ships.find((s) => s.id === 1)!, world.ships[0]!);
     } else {
-      shipId = this.addShip();
+      shipId = this.addShip(choice ? sideOfChoice(choice) : { side: this.side, nation: this.navyNation });
     }
     this.claimed.set(name, shipId);
     this.connections.set(connId, { shipId, name });
-    addCaptain(world, shipId, name, true);
+    const serves = this.serving.get(shipId)!;
+    addCaptain(world, shipId, name, true, { side: serves.side, ...(serves.side === 'navy' && serves.nation ? { navy: serves.nation } : {}) }); // LAN-3: each captain has his own side
+    this.enlist(world.ships.find((s) => s.id === shipId)!);
     this.keyNext = true; // the next snapshot is a whole world: the newcomer starts a chain of patches with everybody else
-    this.log(`JOIN: ${name} on ship ${shipId}${reclaimed ? ' (back on his own ship)' : ''}; ${this.connections.size} on board`);
+    this.log(`JOIN: ${name} on ship ${shipId}${reclaimed ? ' (back on his own ship)' : ''}, for ${serves.side === 'navy' ? serves.nation : serves.side}; ${this.connections.size} on board`);
     return { ok: true, shipId, name, reclaimed };
   }
 
@@ -382,25 +410,53 @@ export class HostCore {
   }
 
   welcome(shipId: number, name: string): HostMessage {
-    return { t: 'welcome', shipId, name, snapEverySteps: this.snapEvery, seed: this.seed, side: this.side, navyNation: this.navyNation, players: this.players(), ...(this.arenaMode ? { arena: true } : {}) };
+    return { t: 'welcome', shipId, name, snapEverySteps: this.snapEvery, seed: this.seed, side: this.serving.get(shipId)?.side ?? this.side, navyNation: this.serving.get(shipId)?.nation ?? this.navyNation, players: this.players(), ...(this.arenaMode ? { arena: true } : {}) };
   }
 
-  /** A new sloop of the side for a person who is not on ship 1: in a port of his side, in open water. */
-  private addShip(): number {
+  /** LAN-3: whom the captain of each ship sails for (kept while he is away). */
+  private readonly serving = new Map<number, Serves>();
+
+  /** LAN-3: the choices of the people aboard, for the lobby. */
+  peopleAboard(): { name: string; choice: SideChoice }[] {
+    return [...this.connections.values()].filter((c) => c.shipId >= 0).map((c) => ({ name: c.name, choice: choiceOf(this.serving.get(c.shipId)) }));
+  }
+
+  /** LAN-3: the side a person of this name sailed for before, if he has a ship here. */
+  choiceByName(name: string): SideChoice | undefined {
+    const id = this.claimed.get(name);
+    return id === undefined ? undefined : choiceOf(this.serving.get(id));
+  }
+
+  /** LAN-3: the flag and the team of the side this captain has chosen. */
+  private enlist(ship: ShipState): void {
+    const s = this.serving.get(ship.id);
+    if (!s) return;
+    ship.nation = playerNationFor(s.side, s.nation ?? this.navyNation);
+    ship.team = captainTeam(this.world, ship.id, s.side, s.nation);
+    delete ship.falseFlag;
+  }
+
+  /** A new sloop for a person who is not on ship 1: in a port of his side, in open water. */
+  private addShip(serves: Serves): number {
     const world = this.world;
     const id = world.ships.reduce((m, s) => Math.max(m, s.id), 0) + 1;
     const fresh = createWorld(this.seed, 1).ships[0]!;
-    const ship: ShipState = { ...fresh, id, nation: playerNationFor(this.side, this.navyNation), team: this.side === 'renegade' ? OWN_TEAM_FROM + id : 0 }; // LAN-2: each for himself: a team of his own (the first captain is 0)
+    const ship: ShipState = { ...fresh, id };
     world.ships.push(ship);
-    this.place(ship, easternmostPort(this.side, this.navyNation, PORTS) ?? fresh); // LS-5c: a new captain starts in the easternmost port of his side (the trade wind makes the way west easy)
+    this.serving.set(id, serves);
+    this.enlist(ship);
+    this.place(ship, easternmostPort(serves.side, serves.nation ?? this.navyNation, PORTS) ?? fresh); // LS-5c: a new captain starts in the easternmost port of his side (the trade wind makes the way west easy)
     return id;
   }
 
-  /** Put a sloop of this ship into a port of the side (what Solo does after a loss). */
+  /** Put a sloop of this ship into a port of her captain's side (what Solo does after a loss), clear of every other ship there. */
   private place(ship: ShipState, from: { x: number; y: number }): void {
     const sloop = SHIP_CLASSES['sloop'];
-    const rivals = humanIds(this.world).filter((id) => id !== ship.id).flatMap((id) => this.world.ships.filter((s) => s.id === id && !s.sunk));
-    const spot = this.side === 'renegade' && rivals.length > 0 ? rivalSpot(from, rivals, PORTS) : respawnSpot(this.side, this.navyNation, from, PORTS);
+    const serves = this.serving.get(ship.id) ?? { side: this.side, nation: this.navyNation };
+    const others = humanIds(this.world).filter((id) => id !== ship.id).flatMap((id) => this.world.ships.filter((s) => s.id === id && !s.sunk));
+    const home = serves.side === 'renegade' && others.length > 0 ? rivalSpot(from, others, PORTS) : respawnSpot(serves.side, serves.nation ?? this.navyNation, from, PORTS);
+    // LAN-3 (your log 25 Dec: two captains came back at the same point and bumped): a free place at that port
+    const spot = portSpot(home, ISLANDS, 'sloop', this.world.ships.filter((s) => s.id !== ship.id)) ?? home;
     const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...ship, x, y, headingRad: 0 }, sloop, ISLANDS);
     applyCommand(this.world, { type: 'placeShip', shipId: ship.id, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
   }

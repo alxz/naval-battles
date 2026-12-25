@@ -9,6 +9,7 @@
 //   attack SO-2: he lies broadside on and the bosun fires (sim/attack.ts); below attackHullShare of your hull he breaks off and
 //          evades; a struck or beaten ship he brings alongside, the boarding is yours. A village: he silences its guns.
 // Pure rules: no Phaser, no randomness.
+import { sideOfCaptain } from './captains';
 import { attackPlace, attackShip, isBeaten } from './attack';
 import type { AttackMove } from './attack';
 import { fleeHeading, landAhead, landBetween } from './bot';
@@ -92,7 +93,7 @@ export function kindOfShip(world: World, me: ShipState, o: ShipState, distance: 
   if (SHIP_CLASSES[shipClass]?.trader) return 'merchant';
   if (flag !== undefined && world.bots.some((b) => b.shipId === o.id && b.renegade)) return 'pirate';
   if (flag === 'pirates') return 'pirate';
-  if (flag !== undefined && world.captainSide === 'navy' && me.nation && me.nation !== 'pirates' && !atWar(me.nation, flag)) return null;
+  if (flag !== undefined && (sideOfCaptain(world, me.id) ?? world.captainSide) === 'navy' && me.nation && me.nation !== 'pirates' && !atWar(me.nation, flag)) return null;
   return 'warship';
 }
 
@@ -189,7 +190,7 @@ export function berthHeading(wantRad: number, bearingRad: number, distance: numb
 
 /** May the bosun fire on her at all? A navy captain leaves the traders of nations at peace alone. */
 function lawfulPrey(world: World, me: ShipState, foe: ShipState): boolean {
-  if (world.captainSide !== 'navy' || !me.nation || me.nation === 'pirates') return true;
+  if ((sideOfCaptain(world, me.id) ?? world.captainSide) !== 'navy' || !me.nation || me.nation === 'pirates') return true;
   const flag = world.sight ? contactOf(world, me.id, foe.id)?.nation : foe.nation;
   return flag !== undefined && (flag === 'pirates' || atWar(me.nation, flag));
 }

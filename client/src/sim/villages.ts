@@ -10,7 +10,7 @@ import mapPicture from '../data/mapPicture.json';
 import villagesJson from '../data/villages.json';
 import { refillAmmo } from './ammo';
 import { boardingOf, boardStock, goldOf } from './boarding';
-import { humanIds, isHuman } from './captains';
+import { sideOfCaptain, humanIds, isHuman } from './captains';
 import { crewOf, wholeCrew } from './condition';
 import { nightStormFactor } from './daylight';
 import { SHIP_CLASSES, WAVE, crewCap } from './data';
@@ -98,7 +98,7 @@ function nearestNation(x: number, y: number, ports: readonly Port[]): string {
 /** Whose side a ship holds villages for: one renegade for himself alone, everybody else his flag ('pirates' or a nation). */
 export function sideKey(world: World, ship: ShipState): string {
   const human = humanIds(world).includes(ship.id);
-  const renegade = human ? world.captainSide === 'renegade' : !!world.bots.find((b) => b.shipId === ship.id)?.renegade;
+  const renegade = human ? sideOfCaptain(world, ship.id) === 'renegade' : !!world.bots.find((b) => b.shipId === ship.id)?.renegade;
   return renegade ? `renegade:${ship.id}` : ship.nation ?? `ship:${ship.id}`;
 }
 

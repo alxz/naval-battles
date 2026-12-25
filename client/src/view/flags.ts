@@ -18,6 +18,7 @@ export const FLAG_COLOURS: Readonly<Record<string, number>> = {
   O: 0xe07a1c, // the orange of the Dutch "Prince's flag"
   K: 0x141414, // black
   G: 0xe9c46a, // gold
+  L: 0xb0161e, // the blood red of the renegade's flag
   S: 0x8a8070, // the edge
 };
 
@@ -41,8 +42,8 @@ export const FLAGS: Readonly<Record<FlagKey, readonly string[]>> = {
   // The Netherlands: the Prince's flag, orange, white and blue.
   netherlands: ['OOOOOOOOOOOO', 'OOOOOOOOOOOO', 'OOOOOOOOOOOO', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW', 'BBBBBBBBBBBB', 'BBBBBBBBBBBB', 'BBBBBBBBBBBB'],
   // Pirates: black, a white skull over crossed bones.
-  // UI 4 (your test 10 Dec): the renegade's flag, a pirate flag turned inside out: black frame, white field, a black skull over crossed bones. A pirate under the ordinary black flag is no renegade.
-  renegade: ['KKKKKKKKKKKK', 'KWWWKKKKWWWK', 'KWWKWKKWKWWK', 'KWWKKKKKKWWK', 'KWWWKWWKWWWK', 'KWKKWWWWKKWK', 'KWWWKKKKWWWK', 'KKKKKKKKKKKK'],
+  // LAN-3 (your wish 25 Dec): the renegade's bloody flag: red, no quarter for anybody; a white skull over crossed bones. (UI 4 had a black flag turned inside out: hard to tell from the black one.)
+  renegade: ['LLLLLLLLLLLL', 'LLLLWWWWLLLL', 'LLLWKWWKWLLL', 'LLLWWWWWWLLL', 'LLLLWKKWLLLL', 'LLWWLLLLWWLL', 'LLLLWWWWLLLL', 'LLWWLLLLWWLL'],
   pirates: ['KKKKKKKKKKKK', 'KKKKWWWWKKKK', 'KKKWKWWKWKKK', 'KKKWWWWWWKKK', 'KKKKWKKWKKKK', 'KKWWKKKKWWKK', 'KKKKWWWWKKKK', 'KKWWKKKKWWKK'],
 };
 

@@ -1,6 +1,6 @@
 # What comes next: sea fights, career, village strategy (approved 24 Dec 2026)
 
-Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), ST-2 is done (`dev-log-st-2.md`), next CR-0. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
+Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.md`), ST-2 is done (`dev-log-st-2.md`), LAN-3 was put in before the career and is done (`dev-log-lan-3.md`), next CR-0. Russian original: `next-stages-plan-ru.md`. Builds on `battle-brief-en.md`, `solo-career-plan-en.md`, `vb-1-plan-en.md`.
 
 | No | Step | What the player gets |
 |---|---|---|
@@ -40,5 +40,5 @@ Solo: one evening each. Career: the same missions, but the nations remember the 
 1. The order: yes.
 2. Career, five proposals: yes (own mode; a nation learns only from witnesses; a new ship clears the name if nobody saw; the Combat skill stays; no wages for now).
 3. Wounds: the crew repairs by itself, the player picks what first.
-4. LAN: every new step of a fight works and is checked over the network (the side RIVALS, LAN-2). Career stays Solo only.
+4. LAN: every new step of a fight works and is checked over the network (captains under different flags, LAN-3). Career stays Solo only.
 5. MIS-1: the first three missions, after CR-1: yes (25 Dec).

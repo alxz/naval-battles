@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { choiceLabel, isSideChoice, nextChoice, SIDE_CHOICES, sideOfChoice } from './sideChoice';
+import { CHOICE_WORDS, choiceLabel, choicesFight, isSideChoice, SIDE_CHOICES, sideOfChoice } from './sideChoice';
 import { HostCore } from './lanBattle';
 
 describe('side choice (MP-6)', () => {
-  it('cycles through every choice and back', () => {
-    let c = SIDE_CHOICES[0]!;
-    const seen = new Set<string>();
-    for (let i = 0; i < SIDE_CHOICES.length; i++) {
-      seen.add(c);
-      c = nextChoice(c);
-    }
-    expect(seen.size).toBe(SIDE_CHOICES.length);
-    expect(c).toBe(SIDE_CHOICES[0]);
+  it('LAN-3: one side = allies, different sides = enemies, a renegade is alone', () => {
+    for (const a of SIDE_CHOICES) for (const b of SIDE_CHOICES) expect(choicesFight(a, b)).toBe(a !== b || a === 'renegade');
+    expect(Object.keys(CHOICE_WORDS).sort()).toEqual([...SIDE_CHOICES].sort());
   });
 
   it('knows its words', () => {
@@ -39,7 +33,7 @@ describe('side choice (MP-6)', () => {
 
   it('LAN-2: each for himself: every captain has a team of his own; in a navy all share one', () => {
     expect(isSideChoice('renegade')).toBe(true);
-    expect(choiceLabel('renegade')).toBe('RIVALS');
+    expect(choiceLabel('renegade')).toBe('RENEGADE');
     const teams = (choice: 'renegade' | 'spain'): number[] => {
       const { side, nation } = sideOfChoice(choice);
       const core = new HostCore({ seed: 5150, side, bots: 6, nation });

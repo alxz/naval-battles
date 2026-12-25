@@ -25,6 +25,7 @@ export interface TitleLayout {
 
 /** Break text into lines of at most `maxChars` letters, at spaces. A word longer than a line is cut. */
 export function wrapText(text: string, maxChars: number): string[] {
+  maxChars = Math.max(1, maxChars); // LAN-3: a phone held upright has no room beside the buttons: with 0 letters a line this ran for ever and the page died
   const lines: string[] = [];
   let line = '';
   for (let word of text.split(/\s+/).filter((w) => w.length > 0)) {

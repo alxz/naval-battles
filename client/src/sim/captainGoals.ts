@@ -56,7 +56,7 @@ function hashName(name: string): number {
 /** The goal for this captain's number-th goal; null when the world has no enemy at all (asked again later). */
 function newGoal(world: World, c: Captain, number: number, tick: number, previous?: CaptainGoal): CaptainGoal | null {
   const seed = (hashName(c.name) + number * 7919 + (world.goalSeed ?? 0)) >>> 0;
-  const goal = chooseGoal(seed, world.ships, c.shipId, world.captainSide ?? 'renegade', PORTS, world.villages?.length ?? 0);
+  const goal = chooseGoal(seed, world.ships, c.shipId, c.side ?? world.captainSide ?? 'renegade', PORTS, world.villages?.length ?? 0);
   if (!goal) return null;
   if (goal.goal.kind === 'findTreasure') giveMap(world, c.shipId, 'goal'); // LS-4: the goal comes with a map
   return { goal, number, startTick: tick, done: previous?.done ?? 0, failed: previous?.failed ?? 0, shipIds: previous?.shipIds ?? [c.shipId] };
@@ -90,7 +90,7 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
     }
     const me = world.ships.find((s) => s.id === c.shipId);
     const myTeam = me?.team ?? 0;
-    const side = world.captainSide ?? 'renegade';
+    const side = c.side ?? world.captainSide ?? 'renegade';
     const before = st.status;
     let changed = false;
     for (const e of events) {

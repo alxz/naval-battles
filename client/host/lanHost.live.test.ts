@@ -105,6 +105,38 @@ describe('AUD-1a: the running host', () => {
     const { tick } = await status();
     await wait(700);
     expect((await status()).tick).toBeGreaterThan(tick);
+    // LAN-3: Bob comes into the running game by hand: he sees the sides, takes France and sets sail by himself
+    const bobs: string[] = [];
+    const bob = new WebSocket(`ws://127.0.0.1:${port}`);
+    bob.on('message', (d) => bobs.push(String(d)));
+    await new Promise((done) => bob.once('open', done));
+    const seen = async (part: string): Promise<string> => {
+      for (let i = 0; i < 100; i++) {
+        const hit = bobs.find((t) => t.includes(part));
+        if (hit) return hit;
+        await wait(50);
+      }
+      throw new Error(`Bob got no ${part}`);
+    };
+    bob.send('{"t":"hello","name":"BOB","pick":true}');
+    const first = JSON.parse(await seen('"t":"lobby"')) as { running?: boolean; people: { name: string; aboard?: boolean }[] };
+    expect(first.running).toBe(true);
+    expect(first.people[0]).toMatchObject({ name: 'ANNA', aboard: true });
+    bob.send('{"t":"side","choice":"france"}');
+    await seen('"choice":"france"');
+    bob.send('{"t":"start"}');
+    expect(JSON.parse(await seen('"t":"welcome"'))).toMatchObject({ side: 'navy', navyNation: 'france' });
+    bob.close();
+    await wait(200);
+    // a page that comes back by itself goes straight to its ship, under the same flag
+    bobs.length = 0;
+    const again = new WebSocket(`ws://127.0.0.1:${port}`);
+    again.on('message', (d) => bobs.push(String(d)));
+    await new Promise((done) => again.once('open', done));
+    again.send('{"t":"hello","name":"BOB"}');
+    expect(JSON.parse(await seen('"t":"welcome"'))).toMatchObject({ navyNation: 'france' });
+    expect(bobs.some((t) => t.includes('"t":"lobby"'))).toBe(false);
+    again.close();
     ws.close();
   });
 });

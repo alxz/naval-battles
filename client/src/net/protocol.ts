@@ -12,9 +12,9 @@ import type { SideChoice } from './sideChoice';
 export const ARENA_RATES: readonly number[] = [1, 2, 4, 8];
 
 export type ClientMessage =
-  | { t: 'hello'; name: string } // first message: who I am
-  | { t: 'start' } // MP-4: the leader of the lobby starts the game
-  | { t: 'side'; choice: SideChoice } // MP-6: the leader chooses the side of all humans (pirates or a navy)
+  | { t: 'hello'; name: string; pick?: true; choice?: SideChoice } // first message: who I am. LAN-3: `pick`: show me the sides first, also in a running game; `choice`: what I chose last time
+  | { t: 'start' } // MP-4: the leader of the lobby starts the game; LAN-3: in a running game: I am ready, take me aboard
+  | { t: 'side'; choice: SideChoice } // LAN-3: everybody chooses his own side in the lobby
   | { t: 'cmd'; c: Command } // an order for my own ship
   | { t: 'resync' } // MP-8: a patch did not fit the world I have: send a whole world again
   | { t: 'clock'; rate: number } // E2-1b: a watcher alone in the host's arena asks for a time speed (1, 2, 4, 8)
@@ -22,7 +22,7 @@ export type ClientMessage =
 
 /** Host -> client. */
 export type HostMessage =
-  | { t: 'lobby'; players: string[]; leader: string; you: string; max: number; seed: number; side: string; choice: string } // MP-4: who waits in the lobby (the first one leads)
+  | { t: 'lobby'; players: string[]; leader: string; you: string; max: number; seed: number; side: string; choice: string; people: { name: string; choice: SideChoice; aboard?: true }[]; running?: true } // MP-4: who waits in the lobby (the first one leads); LAN-3: `choice` is yours, `people` everybody with his side (`aboard`: he sails already), `running`: the game has begun
   | { t: 'welcome'; shipId: number; name: string; snapEverySteps: number; seed: number; side: string; navyNation: string; players: string[]; arena?: boolean } // E1-5b: `arena` = a bots-only arena, you only watch (shipId -1)
   | { t: 'snap'; tick: number; from?: number; world?: World; delta?: unknown; events: SimEvent[] } // MP-8: the whole world (a key snapshot) OR a patch on the world of snapshot `from`; and the events since the last snapshot
   | { t: 'pong'; n: number }
@@ -64,7 +64,7 @@ export function parseClientMessage(text: string): { ok: true; message: ClientMes
   }
   if (typeof raw !== 'object' || raw === null) return { ok: false, reason: 'not an object' };
   const m = raw as { t?: unknown; name?: unknown; c?: unknown; n?: unknown; choice?: unknown };
-  if (m.t === 'hello') return { ok: true, message: { t: 'hello', name: cleanName(m.name) } };
+  if (m.t === 'hello') return { ok: true, message: { t: 'hello', name: cleanName(m.name), ...((m as { pick?: unknown }).pick === true ? { pick: true as const } : {}), ...(isSideChoice(m.choice) ? { choice: m.choice } : {}) } };
   if (m.t === 'start') return { ok: true, message: { t: 'start' } };
   if (m.t === 'resync') return { ok: true, message: { t: 'resync' } };
   if (m.t === 'side') return isSideChoice(m.choice) ? { ok: true, message: { t: 'side', choice: m.choice } } : { ok: false, reason: 'unknown side' };

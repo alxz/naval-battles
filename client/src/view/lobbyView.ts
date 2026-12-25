@@ -1,6 +1,8 @@
 // MP-4 (D107): what the lobby panel says, from the state of the connection. Pure: no DOM, no Phaser (scenes/LobbyPanel.ts draws it).
 
-import { choiceLabel } from '../net/sideChoice';
+import { CHOICE_WORDS, choicesFight, isSideChoice, SIDE_CHOICES } from '../net/sideChoice';
+import type { SideChoice } from '../net/sideChoice';
+import { FLAG_WORDS } from './bigFlags';
 
 export type LobbyStatus = 'idle' | 'connecting' | 'lobby' | 'joined' | 'rejected' | 'closed';
 
@@ -15,8 +17,12 @@ export interface LobbyViewInput {
   reason: string;
   /** "192.168.0.208:4200" */
   host: string;
-  /** MP-6: the side the leader has chosen (spain, france, england, pirate), or '' before the host has said. */
+  /** LAN-3: my own side, or '' before the host has said. */
   choice?: string;
+  /** LAN-3: everybody with his side (`aboard`: he sails already). */
+  people?: readonly { name: string; choice: SideChoice; aboard?: true }[];
+  /** LAN-3: the game has begun: I choose a side and go aboard by myself. */
+  running?: boolean;
 }
 
 export type LobbyAction = 'join' | 'start' | 'retry' | null;
@@ -31,26 +37,43 @@ export interface LobbyView {
   askName: boolean;
   action: LobbyAction;
   actionLabel: string;
-  /** MP-6: the side button: its text, and whether the leader may press it (null: no button). */
-  sideButton: { label: string; canChange: boolean } | null;
+  /** LAN-3: the buttons of the sides (empty: none), mine is `on`; and who is with me and who against me. */
+  sides: { choice: SideChoice; label: string; on: boolean }[];
+  /** The name of the side I have chosen, over the flags ('' : none yet). */
+  chosen: string;
+  relation: { friends: string; foes: string } | null;
 }
 
 export function lobbyView(i: LobbyViewInput): LobbyView {
-  const none: LobbyView = { heading: 'LAN GAME', lines: [], roster: [], askName: false, action: null, actionLabel: '', sideButton: null };
+  const none: LobbyView = { heading: 'LAN GAME', lines: [], roster: [], askName: false, action: null, actionLabel: '', sides: [], chosen: '', relation: null };
   if (i.status === 'idle') return { ...none, lines: [`HOST ${i.host}`, 'YOUR CAPTAIN NAME:'], askName: true, action: 'join', actionLabel: 'JOIN' };
   if (i.status === 'connecting') return { ...none, lines: [`CONNECTING TO ${i.host}...`] };
   if (i.status === 'rejected') return { ...none, heading: 'THE HOST SAYS NO', lines: [i.reason.toUpperCase(), 'TRY ANOTHER NAME:'], askName: true, action: 'retry', actionLabel: 'TRY AGAIN' };
   if (i.status === 'closed') return { ...none, heading: 'NO CONNECTION', lines: [`THE HOST ${i.host} DOES NOT ANSWER`], askName: true, action: 'retry', actionLabel: 'TRY AGAIN' };
   if (i.status === 'joined') return { ...none, lines: ['SAILING...'] };
   // The lobby itself.
-  const roster = i.players.map((p) => `${p === i.leader ? '* ' : '  '}${p}${p === i.name ? '  (YOU)' : ''}`);
+  const mine = isSideChoice(i.choice) ? i.choice : null;
+  const people = i.people && i.people.length > 0 ? i.people : i.players.map((name) => ({ name, choice: null }));
+  const roster = people.map((p) => `${!i.running && p.name === i.leader ? '* ' : '  '}${p.name}${p.name === i.name ? ' (YOU)' : ''}${p.choice ? `: ${CHOICE_WORDS[p.choice]}` : ''}`);
   const iLead = i.name !== '' && i.name === i.leader;
-  const lines = [`CAPTAINS ${i.players.length} OF ${i.max}`];
-  if (!iLead) lines.push(`WAITING FOR ${i.leader} TO START`);
-  else if (i.players.length < 2) lines.push('YOU CAN START NOW, OR WAIT FOR MORE');
-  else lines.push('PRESS START WHEN ALL ARE HERE');
-  if (i.choice === 'renegade') lines.push('RIVALS: EACH CAPTAIN FOR HIMSELF'); // LAN-2
+  const lines = [i.running ? 'THE GAME IS ON: CHOOSE YOUR FLAG' : `CAPTAINS ${i.players.length} OF ${i.max}`];
+  if (!i.running) {
+    if (!iLead) lines.push(`WAITING FOR ${i.leader} TO START`);
+    else if (i.players.length < 2) lines.push('YOU CAN START NOW, OR WAIT FOR MORE');
+    else lines.push('PRESS START WHEN ALL ARE HERE');
+  }
   if (i.reason !== '') lines.push(i.reason.toUpperCase());
-  const sideButton = i.choice ? { label: `SIDE: ${choiceLabel(i.choice)}${iLead ? ' (TAP TO CHANGE)' : ''}`, canChange: iLead } : null;
-  return { heading: 'LAN LOBBY', lines, roster, askName: false, action: iLead ? 'start' : null, actionLabel: 'START', sideButton };
+  const others = people.filter((p) => p.name !== i.name);
+  const names = (foe: boolean): string => others.filter((p) => mine && p.choice && choicesFight(mine, p.choice) === foe).map((p) => p.name).join(', ');
+  return {
+    heading: 'LAN LOBBY',
+    lines,
+    roster,
+    askName: false,
+    action: i.running || iLead ? 'start' : null,
+    actionLabel: i.running ? 'SET SAIL' : 'START',
+    sides: mine ? SIDE_CHOICES.map((choice) => ({ choice, label: FLAG_WORDS[choice].under, on: choice === mine })) : [],
+    chosen: mine ? FLAG_WORDS[mine].chosen : '',
+    relation: mine ? { friends: names(false), foes: names(true) } : null,
+  };
 }

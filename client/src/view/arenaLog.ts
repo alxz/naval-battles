@@ -1139,9 +1139,7 @@ export class ArenaLog {
       const pct = (n: number): number => (lost > 0 ? Math.round((100 * n) / lost) : 0);
       out.push(`   lost fights ${kind.padEnd(12)} ${String(lost).padStart(3)} (sunk ${t.losses}, taken ${t.captured}); struck at sea ${String(atSea).padStart(3)} = ${pct(atSea)}%, in a boarding ${t.strikesInBoarding} = ${pct(t.strikesInBoarding)}%`);
     }
-    out.push(`   hits by ammunition: round ${this.ammoHits.round}, chain ${this.ammoHits.chain}, grape ${this.ammoHits.grape}; men lost ${Math.round(this.menLost)}, sail points torn ${Math.round(this.sailsTorn)}`);
-    out.push(`   wounds: ${(['fire', 'leak', 'rudder', 'mast'] as const).map((k) => `${k} ${this.wounds[`${k} hit`] ?? 0} (mended ${this.wounds[`${k} mended`] ?? 0}${this.wounds[`${k} sank`] ? `, sank ${this.wounds[`${k} sank`]}` : ''})`).join(', ')}`);
-    out.push(`   raking fire: hull hits into the stern ${this.raked.stern}, into the bow ${this.raked.bow}, into a side ${this.raked.side}; men lost to raking ${this.raked.men}, guns thrown over ${this.raked.guns}`);
+    out.push(...this.fightSummary());
     out.push(...this.villageSummary(), ...this.tollSummary(world), ...this.moneySummary(world));
     out.push(`   credit by contribution: ${this.creditLines} sinkings shared; the biggest share went to someone other than the last ball's shooter in ${this.creditNotLast}`);
     out.push(`   friendly fire: ${this.friendlyHits} hits on a friend (${Math.round(this.friendlyHull)} hull points); shots held back ${this.holdsFire}, fired through a friend ${this.throughShots}`);
@@ -1230,6 +1228,15 @@ export class ArenaLog {
   }
 
   /** VIL: the villages' lines of a summary (arena results and a battle log). */
+  /** What the shots did (LAN-3: a captain's log has it too, not only the arena's). */
+  private fightSummary(): string[] {
+    const out: string[] = [];
+    out.push(`   hits by ammunition: round ${this.ammoHits.round}, chain ${this.ammoHits.chain}, grape ${this.ammoHits.grape}; men lost ${Math.round(this.menLost)}, sail points torn ${Math.round(this.sailsTorn)}`);
+    out.push(`   wounds: ${(['fire', 'leak', 'rudder', 'mast'] as const).map((k) => `${k} ${this.wounds[`${k} hit`] ?? 0} (mended ${this.wounds[`${k} mended`] ?? 0}${this.wounds[`${k} sank`] ? `, sank ${this.wounds[`${k} sank`]}` : ''})`).join(', ')}`);
+    out.push(`   raking fire: hull hits into the stern ${this.raked.stern}, into the bow ${this.raked.bow}, into a side ${this.raked.side}; men lost to raking ${this.raked.men}, guns thrown over ${this.raked.guns}`);
+    return out;
+  }
+
   private villageSummary(): string[] {
     const out: string[] = [];
     if (this.villageStorms > 0) out.push(`   villages: ${this.villageTaken} taken in ${this.villageStorms} storms in ${this.villageWaves} waves, ${this.villageAlarms} alarms`);
@@ -1278,6 +1285,7 @@ export class ArenaLog {
     }
     out.push(`   sunk: ${this.sunkShips.length > 0 ? this.sunkShips.join('; ') : 'none'}`);
     out.push(...this.classSummary(world).slice(-3));
+    out.push(...this.fightSummary());
     out.push(...this.villageSummary(), ...this.tollSummary(world), ...this.moneySummary(world));
     return out;
   }

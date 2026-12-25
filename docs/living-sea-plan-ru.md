@@ -204,5 +204,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | VB-1f, ST-1 | Штурм без тупика, CONTINUE, староста; позиция в морском бою | Сделано 24 дек, `dev-log-vb-1f-ru.md`, `dev-log-st-1-ru.md` |
 | LAN-2 | Соперники по сети: деревня, абордаж, море | Сделано 24 дек, `dev-log-lan-2-ru.md` |
 | ST-2 | Раны корабля | Сделано 25 дек, `dev-log-st-2-ru.md` |
+| LAN-3 | Свой флаг у каждого капитана в LAN | Сделано 25 дек, `dev-log-lan-3-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

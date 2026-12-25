@@ -19,19 +19,32 @@ describe('lobbyView (MP-4)', () => {
   it('gives START only to the leader and marks the leader and you', () => {
     const lead = lobbyView(base);
     expect(lead.action).toBe('start');
-    expect(lead.roster).toEqual(['* ANNA  (YOU)', '  BOB']);
+    expect(lead.roster).toEqual(['* ANNA (YOU)', '  BOB']);
     const other = lobbyView({ ...base, name: 'BOB' });
     expect(other.action).toBeNull();
     expect(other.lines.join(' ')).toContain('WAITING FOR ANNA');
-    expect(other.roster[1]).toBe('  BOB  (YOU)');
+    expect(other.roster[1]).toBe('  BOB (YOU)');
   });
 
-  it('shows the side: the leader may change it, the others only see it', () => {
-    const lead = lobbyView({ ...base, choice: 'spain' });
-    expect(lead.sideButton).toEqual({ label: 'SIDE: SPANISH NAVY (TAP TO CHANGE)', canChange: true });
-    const other = lobbyView({ ...base, name: 'BOB', choice: 'pirate' });
-    expect(other.sideButton).toEqual({ label: 'SIDE: PIRATES', canChange: false });
-    expect(lobbyView({ ...base }).sideButton).toBeNull();
+  it('LAN-3: everybody has the five sides, his own is lit; the roster and two lines tell who is with him and who against him', () => {
+    const people = [{ name: 'ANNA', choice: 'spain' }, { name: 'BOB', choice: 'france' }, { name: 'CLEO', choice: 'spain' }] as const;
+    const v = lobbyView({ ...base, players: ['ANNA', 'BOB', 'CLEO'], choice: 'spain', people });
+    expect(v.sides.map((s) => s.label)).toEqual(['SPAIN', 'FRANCE', 'ENGLAND', 'JOLLY ROGER', 'BLOODY FLAG']);
+    expect(v.chosen).toBe('SPAIN');
+    expect(lobbyView({ ...base, choice: 'pirate', people }).chosen).toBe('PIRATES');
+    expect(v.sides.filter((s) => s.on).map((s) => s.choice)).toEqual(['spain']);
+    expect(v.roster).toEqual(['* ANNA (YOU): SPAIN', '  BOB: FRANCE', '  CLEO: SPAIN']);
+    expect(v.relation).toEqual({ friends: 'CLEO', foes: 'BOB' });
+    expect(lobbyView({ ...base, name: 'BOB', choice: 'france', people }).sides.length).toBe(5);
+    expect(lobbyView({ ...base }).sides).toEqual([]);
+  });
+
+  it('LAN-3: into a running game: choose a side, then SET SAIL, without the leader', () => {
+    const v = lobbyView({ ...base, name: 'BOB', players: ['BOB'], leader: 'BOB', choice: 'england', running: true, people: [{ name: 'ANNA', choice: 'england', aboard: true }, { name: 'BOB', choice: 'england' }] });
+    expect(v.lines[0]).toBe('THE GAME IS ON: CHOOSE YOUR FLAG');
+    expect([v.action, v.actionLabel]).toEqual(['start', 'SET SAIL']);
+    expect(v.roster[0]).toBe('  ANNA: ENGLAND');
+    expect(v.relation!.friends).toBe('ANNA');
   });
 
   it('shows a refusal of the start in the lobby', () => {

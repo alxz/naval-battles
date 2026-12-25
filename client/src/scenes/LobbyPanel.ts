@@ -3,13 +3,15 @@
  * and only a real input box brings up the keyboard on an iPhone or an iPad. What it says comes from the pure `view/lobbyView.ts`.
  * No game rules and no Phaser in here: only the page.
  */
+import type { SideChoice } from '../net/sideChoice';
+import { bigFlag, BIG_FLAG_H, BIG_FLAG_W } from '../view/bigFlags';
 import type { LobbyView } from '../view/lobbyView';
 
 export interface LobbyHandlers {
   /** The action button: `name` is what is in the name box. */
   onAction: (action: 'join' | 'start' | 'retry', name: string) => void;
-  /** MP-6: the leader pressed the side button (the host decides which side comes next). */
-  onSide: () => void;
+  /** LAN-3: I press one of the sides. */
+  onSide: (choice: SideChoice) => void;
   /** NEW SEA (asked twice by the panel). */
   onNewSea: () => void;
 }
@@ -24,7 +26,10 @@ export class LobbyPanel {
   private readonly input: HTMLInputElement;
   private readonly action: HTMLButtonElement;
   private readonly newSea: HTMLButtonElement;
-  private readonly side: HTMLButtonElement;
+  private readonly side: HTMLDivElement; // LAN-3: a button for every side, and who is with me or against me
+  private readonly chosen: HTMLDivElement; // the name of the chosen side over the flags
+  private readonly relation: HTMLDivElement;
+  private low = false;
   private shown: LobbyView | null = null;
   private signature = '';
   private newSeaTimer: ReturnType<typeof setTimeout> | undefined;
@@ -57,16 +62,17 @@ export class LobbyPanel {
     this.action = document.createElement('button');
     this.action.style.cssText = `display:block;box-sizing:border-box;width:100%;min-height:52px;margin:8px 0;font:14px ${FONT};background:#ffd24a;color:#10161c;border:0;border-radius:0;cursor:pointer`;
     this.action.addEventListener('click', () => this.press());
-    this.side = document.createElement('button');
-    this.side.style.cssText = `display:block;box-sizing:border-box;width:100%;min-height:40px;margin:8px 0;font:10px ${FONT};background:#1d5b8f;color:#fff;border:2px solid #ffffff;border-radius:0;cursor:pointer`;
-    this.side.addEventListener('click', () => {
-      if (this.shown?.sideButton?.canChange) this.handlers.onSide();
-    });
+    this.side = document.createElement('div');
+    this.side.style.cssText = 'display:none;gap:4px;justify-content:center;margin:8px 0';
+    this.chosen = document.createElement('div');
+    this.chosen.style.cssText = `display:none;margin:6px 0 0;font:14px/1.4 ${FONT};color:#ffd24a`;
+    this.relation = document.createElement('div');
+    this.relation.style.cssText = `font:10px/1.7 ${FONT}`;
     this.newSea = document.createElement('button');
     this.newSea.style.cssText = `display:block;margin:14px auto 0;padding:8px 10px;font:8px ${FONT};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer`;
     this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
     this.newSea.addEventListener('click', () => this.askNewSea());
-    root.append(this.heading, this.lines, this.roster, this.side, this.input, this.action, this.newSea);
+    root.append(this.heading, this.lines, this.roster, this.chosen, this.side, this.relation, this.input, this.action, this.newSea);
     document.body.appendChild(root);
     this.root = root;
   }
@@ -82,16 +88,38 @@ export class LobbyPanel {
     s.top = `${top + 4}px`;
     s.transform = 'translateX(-50%)';
     s.maxHeight = `${Math.max(120, window.innerHeight - top - 12)}px`;
-    s.padding = low ? '8px' : '16px';
-    this.heading.style.marginBottom = low ? '4px' : '10px';
+    s.padding = low ? '6px 8px' : '16px';
+    s.width = low ? 'min(92vw,440px)' : 'min(92vw,580px)';
+    this.heading.style.marginBottom = low ? '0' : '10px';
     this.roster.style.margin = low ? '4px 0' : '10px 0';
+    // LAN-3: four captains on a low screen stand in two columns, so that the big button is never cut off
+    this.roster.style.columnCount = low ? '2' : 'auto';
+    this.roster.style.fontSize = low ? '8px' : '12px';
+    this.heading.style.fontSize = low ? '12px' : '14px';
+    this.lines.style.lineHeight = low ? '1.5' : '1.8';
     this.input.style.margin = low ? '4px 0' : '8px 0';
     this.input.style.padding = low ? '6px' : '10px';
     this.action.style.margin = low ? '4px 0' : '8px 0';
-    this.action.style.minHeight = low ? '40px' : '52px';
+    this.action.style.minHeight = low ? '36px' : '52px';
     this.side.style.margin = low ? '4px 0' : '8px 0';
-    this.side.style.minHeight = low ? '32px' : '40px';
+    this.low = low;
+    this.chosen.style.fontSize = low ? '11px' : '14px';
+    this.chosen.style.marginTop = low ? '2px' : '6px';
+    this.signature = ''; // (the buttons are made again in the right height)
     this.newSea.style.margin = low ? '6px auto 0' : '14px auto 0';
+  }
+
+  /** A flag of view/bigFlags.ts on a small canvas (the page makes it big with hard pixels). */
+  private flagCanvas(choice: SideChoice): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = BIG_FLAG_W;
+    canvas.height = BIG_FLAG_H;
+    const g = canvas.getContext('2d');
+    if (!g) return canvas;
+    const image = g.createImageData(BIG_FLAG_W, BIG_FLAG_H);
+    bigFlag(choice).forEach((c, i) => image.data.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], i * 4));
+    g.putImageData(image, 0, 0);
+    return canvas;
   }
 
   private press(): void {
@@ -131,12 +159,32 @@ export class LobbyPanel {
     this.roster.style.display = view.roster.length > 0 ? 'block' : 'none';
     this.input.style.display = view.askName ? 'block' : 'none';
     this.action.style.display = view.action ? 'block' : 'none';
-    this.side.style.display = view.sideButton ? 'block' : 'none';
-    if (view.sideButton) {
-      this.side.textContent = view.sideButton.label;
-      this.side.style.opacity = view.sideButton.canChange ? '1' : '0.7';
-      this.side.style.cursor = view.sideButton.canChange ? 'pointer' : 'default';
-    }
+    this.side.style.display = view.sides.length > 0 ? 'flex' : 'none';
+    this.chosen.textContent = view.chosen;
+    this.chosen.style.display = view.chosen ? 'block' : 'none';
+    this.side.replaceChildren(...view.sides.map((o) => {
+      // the flag itself is the button: a finger wide, its name under it, the chosen one in gold and bright
+      const button = document.createElement('button');
+      button.title = o.label;
+      button.dataset['side'] = o.choice;
+      button.style.cssText = `flex:1 1 0;min-width:0;padding:3px 0 2px;background:${o.on ? '#4a3c12' : 'transparent'};border:3px solid ${o.on ? '#ffd24a' : 'transparent'};border-radius:0;cursor:pointer;opacity:${o.on ? 1 : 0.82}`;
+      const flag = this.flagCanvas(o.choice);
+      flag.style.cssText = `display:block;margin:0 auto;width:94%;max-height:${this.low ? 36 : 76}px;object-fit:contain;image-rendering:pixelated`;
+      const name = document.createElement('div');
+      name.textContent = o.label;
+      name.style.cssText = `margin-top:${this.low ? 2 : 6}px;font:${this.low ? 6 : 8}px/1.2 ${FONT};color:${o.on ? '#ffd24a' : '#cfe6f7'}`;
+      button.append(flag, name);
+      button.addEventListener('click', () => this.handlers.onSide(o.choice));
+      return button;
+    }));
+    const line = (text: string, colour: string): HTMLDivElement => {
+      const d = document.createElement('div');
+      d.textContent = text;
+      d.style.color = colour;
+      return d;
+    };
+    const rel = view.relation;
+    this.relation.replaceChildren(...(rel ? [...(rel.friends ? [line(`WITH YOU: ${rel.friends}`, '#9fe870')] : []), ...(rel.foes ? [line(`AGAINST YOU: ${rel.foes}`, '#ff8a7a')] : [])] : []));
     this.action.textContent = view.actionLabel;
     if (view.askName && document.activeElement !== this.input && this.input.value === '') this.input.focus();
   }

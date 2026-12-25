@@ -74,5 +74,6 @@ export function firesThrough(world: World, bot: BotState, ship: ShipState, frien
 export function allied(world: World, a: { id: number; team: number; nation?: string }, b: { id: number; team: number; nation?: string }): boolean {
   if (a.id === b.id) return true;
   if (a.team === b.team && (a.team === 0 || !!world.arena)) return true;
+  if (a.team === b.team && (isHuman(world, a.id) || isHuman(world, b.id))) return true; // LAN-3: a captain of another side and his bots (two pirates have no common flag)
   return sameFlag(a, b);
 }

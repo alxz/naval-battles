@@ -7,7 +7,7 @@
 
 import { gunSigmaDeg } from './accuracy';
 import { boardingOf } from './boarding';
-import { humanIds } from './captains';
+import { navyNations, humanIds } from './captains';
 import { degToRad, normalizeAngle } from './angles';
 import { GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { sameFlag } from './nation';
@@ -43,9 +43,9 @@ export function villageHostile(world: World, v: Village, ship: ShipState): boole
   if (sameFlag(ship, { nation: v.owner })) return false;
   if (world.arena) return true; // VIL-8: in the arena everybody else is an enemy, as at sea
   // Two nations: at war only where you serve one of them (the Navy side).
-  if (world.captainSide !== 'navy') return false;
-  const captain = world.ships.find((s) => s.id === humanIds(world)[0]);
-  return ship.team === 0 || v.owner === captain?.nation;
+  // LAN-3: ... or where any living captain serves one of them.
+  const served = navyNations(world);
+  return served.has(v.owner) || (!!ship.nation && served.has(ship.nation));
 }
 
 /** Ships the gunners bother with: afloat and able to do harm. */

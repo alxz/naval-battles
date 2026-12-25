@@ -22,15 +22,33 @@ export function humanIds(world: World): number[] {
   return (world.captains ?? []).map((c) => c.shipId);
 }
 
+/** LAN-3: whom this ship's captain sails for: his own choice, else the side of the world (Solo). Undefined for a bot or an old world. */
+export function sideOfCaptain(world: World, shipId: number): World['captainSide'] {
+  const c = captainOf(world, shipId);
+  return c ? (c.side ?? world.captainSide) : undefined;
+}
+
+/** LAN-3: the nations that living navy captains serve now. */
+export function navyNations(world: World): Set<string> {
+  const out = new Set<string>();
+  for (const c of world.captains ?? []) {
+    if ((c.side ?? world.captainSide) !== 'navy') continue;
+    const nation = c.navy ?? world.ships.find((s) => s.id === c.shipId)?.nation;
+    if (nation) out.add(nation);
+  }
+  return out;
+}
+
 /** Add a captain (or update the one of this ship). */
-export function addCaptain(world: World, shipId: number, name: string, manualBoarding: boolean): Captain {
+export function addCaptain(world: World, shipId: number, name: string, manualBoarding: boolean, serves?: { side: NonNullable<Captain['side']>; navy?: string }): Captain {
   const old = captainOf(world, shipId);
   if (old) {
     old.name = name;
     old.manualBoarding = manualBoarding;
+    if (serves) Object.assign(old, serves);
     return old;
   }
-  const c: Captain = { shipId, name, manualBoarding };
+  const c: Captain = { shipId, name, manualBoarding, ...serves };
   world.captains = [...(world.captains ?? []), c];
   return c;
 }
