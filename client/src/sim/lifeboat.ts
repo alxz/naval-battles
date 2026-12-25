@@ -60,7 +60,7 @@ export function stepLifeboats(world: World, dt: number, p: LifeboatParams = LIFE
     boat.x += Math.cos(away) * p.driftMs * dt;
     boat.y += Math.sin(away) * p.driftMs * dt;
     if (boat.seconds > p.seconds) {
-      world.events.push({ type: 'lifeboatLost', shipId: boat.fromId, men: boat.men });
+      world.events.push({ type: 'lifeboatLost', shipId: boat.fromId, men: boat.men, x: boat.x, y: boat.y });
       continue;
     }
     const rescuer = world.ships.find((s) => canPickUp(s, boat, p));

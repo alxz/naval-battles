@@ -35,6 +35,11 @@ const step = (w: World, ...events: World['events']): void => {
   w.events = events;
   stepCareer(w);
 };
+/** CR-1: time enough for every witness to come home. */
+const tell = (w: World): void => {
+  w.tick += CAREER.witness.maxSeconds * 30;
+  step(w);
+};
 
 describe('CR-0: a free captain', () => {
   it('starts with a purse and half a crew, under the neutral flag, and nobody hunts him but the renegades', () => {
@@ -66,6 +71,8 @@ describe('CR-0: a free captain', () => {
     step(w, hit(1, 2));
     expect(atPeace(me, 'spain')).toBe(true);
     step(w, hit(1, 2));
+    expect(atPeace(me, 'spain')).toBe(true); // CR-1: they do not know it yet
+    tell(w);
     expect(me.foes).toEqual(['spain']);
     expect(isFoe(w, ship(2), bot(2), { ...me }, me)).toBe(true);
     expect(isFoe(w, ship(3), bot(3), { ...me }, me)).toBe(false);
@@ -90,6 +97,7 @@ describe('CR-0: a free captain', () => {
   it('a boarding and a storm need no third warning', () => {
     const { w, me } = sea();
     step(w, { type: 'boarding', shipId: 1, targetId: 3, attackers: 20, defenders: 10, struck: false });
+    tell(w);
     expect(me.foes).toEqual(['england']);
     step(w, { type: 'villageStormed', shipId: 1, villageId: 1, men: 20, items: 0, chance: 1, won: true, lostAttackers: 0, lostDefenders: 0, ownerBefore: 'france', gold: 0 });
     expect(me.foes).toEqual(['england', 'france']);

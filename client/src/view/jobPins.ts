@@ -10,6 +10,8 @@ import type { Contract, Rumour, World } from '../sim/types';
 export interface TaskPin {
   /** The number of the task in the GOALS scroll. */
   no: number;
+  /** CR-1: written on the pin in place of the number (a witness: !). */
+  mark?: string;
   x: number;
   y: number;
   /** The circle you must be in (metres), when the place asks for one. */

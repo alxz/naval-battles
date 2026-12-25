@@ -317,3 +317,7 @@ D157. `sim/career.ts` (`startCareer`, `stepCareer`, `neutralTo`, `atPeace`, `fac
 ## MIS-1 (25 Dec 2026)
 
 D158. `sim/missions.ts`, `data/missions.json`; contract kinds `blockade`, `alive`, `relief` (offer number `MISSION_SLOT` 4, after the epic); `Contract.guards / raidTick / there`; `BotState.beat` (a round she sails on watch) and `sworn` (goes for the pier whatever happens, fights only who fires on him). `setAgainst(world, ship, captain)`: a ship of a job is his enemy whatever the flags say. `relieverOf`: the captain of a relief job commands the village (`commanderOf`), its guns spare him. Command `villageHelp`: men of the ship to the walls (`Landing.helpers`, `helpersBack`). Words: `view/missionWords.ts`. Tests of ports with owners must set `VITE_SEA = 'caribbean'` in `vi.hoisted`. `dev-log-mis-1.md`. Next: CR-1 witnesses.
+
+## CR-1 (25 Dec 2026)
+
+D159. `sim/witnesses.ts` (`saw`, `stepWitnesses`, `carriesNews`, `forgetWitnesses`, `seenFromShore`), numbers `witness` in `data/career.json`; `CareerState.witnesses` (shipId or a boat, faction, tellTick, home), `BotState.tells` (she runs home with the news); event `standing` has the states `seen` and `unseen`; `lifeboatLost` has a place. `stepCareer`: the third hit or a boarding calls `saw`; the side is an enemy when a witness is home, at once by a port or village near, a storm or an `auction`. `reputation(me)` gives the name. Pins: `witnessPins` in `view/careerView.ts` (`TaskPin.mark`). `dev-log-cr-1.md`. Next: SH-1 shipyard.

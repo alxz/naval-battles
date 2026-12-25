@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addCaptain } from '../sim/captains';
 import { startCareer } from '../sim/career';
 import { createWorld } from '../sim/world';
-import { CAREER_INTRO, careerPanel, careerSection, careerStore, careerWords, forgetCareer, loadCareer, readCareerFile, standingMessage } from './careerView';
+import { CAREER_INTRO, careerPanel, careerSection, careerStore, careerWords, forgetCareer, loadCareer, readCareerFile, standingMessage, witnessPins } from './careerView';
 import { loadLast, saveSession, type StorageLike } from './sessionSave';
 
 function memory(): StorageLike {
@@ -46,6 +46,27 @@ describe('CR-0: the career in the browser', () => {
     expect(careerSection(b.world, b.world.ships[1]!)).toBeNull();
     expect(standingMessage({ type: 'standing', shipId: 1, faction: 'spain', state: 'enemy' }, 1)!.title).toBe('SPAIN IS YOUR ENEMY');
     expect(standingMessage({ type: 'standing', shipId: 2, faction: 'spain', state: 'enemy' }, 1)).toBeNull();
+  });
+
+  it('no line of the introduction is wider than its plate', () => {
+    for (const line of CAREER_INTRO) expect(line.length).toBeLessThanOrEqual(60);
+  });
+
+  it('CR-1: names the witnesses, their time and their pins', () => {
+    const b = battle(true);
+    const me = b.world.ships[0]!;
+    const at = (s: number): number => b.world.tick + s * 30;
+    b.world.lifeboats = [{ fromId: 9, x: 50, y: 60, men: 5, seconds: 0 }];
+    b.world.career!.witnesses = [{ shipId: 2, faction: 'spain', tellTick: at(125) }, { shipId: 3, faction: 'spain', tellTick: at(300) }, { shipId: 9, boat: true, faction: 'spain', tellTick: at(90) }];
+    expect(witnessPins(b.world, [{ shipId: 2, x: 1, y: 2 }])).toEqual([
+      { no: 0, mark: '!', x: 50, y: 60, note: 'SURVIVORS' },
+      { no: 0, mark: '!', x: 1, y: 2, note: 'WITNESS 2:05' }, // (ship 3 was never seen: no pin)
+    ]);
+    expect(careerSection(b.world, me)!.cells[1]!.value).toBe('WITNESS');
+    expect(careerSection(b.world, me)!.note).toBe('SPAIN MAY HEAR IN 1:30');
+    expect(standingMessage({ type: 'standing', shipId: 1, faction: 'spain', state: 'seen', ships: 2, seconds: 125 }, 1)!.line).toBe('2 SHIPS CAN TELL SPAIN IN 2:05. STOP THEM: PIN !');
+    expect(standingMessage({ type: 'standing', shipId: 1, faction: 'spain', state: 'seen', ships: 0, boat: true, seconds: 90 }, 1)!.line).toContain('A BOAT WITH SURVIVORS CAN TELL SPAIN');
+    expect(standingMessage({ type: 'standing', shipId: 1, faction: 'spain', state: 'unseen' }, 1)!.good).toBe(true);
   });
 
   it('the panel fits every screen and its buttons do not touch', () => {

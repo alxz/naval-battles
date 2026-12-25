@@ -3,5 +3,14 @@
   "startCrewShare": 0.5,
   "strikes": 3,
   "lossGoldShare": 0.5,
-  "cleanSlateM": 1500
+  "cleanSlateM": 1500,
+  "witness": {
+    "seeLevel": 3,
+    "placeM": 900,
+    "tellMps": 5,
+    "minSeconds": 120,
+    "maxSeconds": 420,
+    "homeM": 350,
+    "boatShoreM": 1800
+  }
 }

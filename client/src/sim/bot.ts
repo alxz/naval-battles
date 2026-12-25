@@ -967,6 +967,11 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     const fightBack = !!enemy && !enemy.sunk && bot.hitBy?.id === enemy.id && Math.hypot(enemy.x - ship.x, enemy.y - ship.y) <= VILLAGES.toll.busyEnemyM;
     if (!fightBack || landingOf(world, id)) return cruise(world, bot, ship, params, islands, p);
   }
+  // CR-1: a witness carries her news home: she looks for no fight; only an enemy close by turns her aside.
+  if (bot.tells && !ship.offender && !finishing && !ship.prizeOf && ship.hull >= params.hullPoints * 0.3) {
+    const close = !!enemy && !enemy.sunk && Math.hypot(enemy.x - ship.x, enemy.y - ship.y) <= VILLAGES.toll.busyEnemyM;
+    if (!close) return cruise(world, bot, ship, params, islands, p);
+  }
   // VIL-9: an escort too far from its caravan breaks off and sails back.
   if (!ship.offender && !finishing && !ship.prizeOf && recallEscort(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
@@ -1464,7 +1469,11 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   if (raidCommands) return raidCommands;
   // Squadrons: an escort keeps its station beside the caravan it guards, a follower beside her leader (while in reach); a far escort
   // sails to its leader (she may lie in a port, waiting for it) instead of a route of its own.
-  const guide = guideOf(world, bot);
+  const guide = bot.tells ? undefined : guideOf(world, bot); // CR-1: with news she leaves her company
+  if (bot.tells && bot.tradeTo?.x !== bot.tells.x) {
+    bot.tradeTo = { ...bot.tells };
+    delete bot.route;
+  }
   const guideDistance = guide ? Math.hypot(guide.leader.x - ship.x, guide.leader.y - ship.y) : Infinity;
   const guideNear = guide && guideDistance <= CONVOY.seekM ? guide : undefined;
   const seeking = guide && !guideNear && (!guide.follower || guideDistance <= CONVOY.awaitM) ? guide.leader : undefined; // an escort (or a follower of the caravan) far from the leader sails to her
@@ -1637,6 +1646,10 @@ function pickRouteStop(world: World, bot: BotState, ship: ShipState, params: Shi
   if (bot.beat) {
     // MIS-1: on watch: round and round
     bot.tradeTo = { ...nextOnBeat(bot.beat) };
+    return;
+  }
+  if (bot.tells) {
+    bot.tradeTo = { ...bot.tells }; // CR-1: home with the news first
     return;
   }
   // E1-2: a merchant with a load sails where it goes (sim/trade.ts).

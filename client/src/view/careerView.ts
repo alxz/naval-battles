@@ -1,5 +1,7 @@
 // CR-0: the career on the screen: its own save, the words about how each side stands to you, the panel of the title screen. Pure: no Phaser.
-import { CAREER, standings } from '../sim/career';
+import { CAREER, reputation, standings } from '../sim/career';
+import { secondsLeft } from '../sim/witnesses';
+import type { TaskPin } from './jobPins';
 import type { ShipState, SimEvent, World } from '../sim/types';
 import { SHIP_CLASSES } from '../sim/data';
 import { MAX_SAVE_CHARS, clearSession, lastingStorage, loadSession, validSnapshot } from './sessionSave';
@@ -57,7 +59,29 @@ export function careerWords(s: SessionSnapshot): string[] {
   const me = s.world.ships.find((x) => x.id === c.shipId);
   const foes = standings(me ?? {}).filter((x) => x.enemy).map((x) => factionName(x.faction));
   const cls = me && !me.sunk ? (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toString().toUpperCase() : 'NO SHIP';
-  return [`DAY ${careerDay(s.world)}: ${cls}, ${Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0))} GOLD`, `${s.world.jobBook?.done[c.shipId] ?? 0} JOBS, ${c.sunk} SUNK, ${c.taken} TAKEN`, foes.length > 0 ? `ENEMIES: ${foes.join(', ')}` : 'AT PEACE WITH ALL'];
+  return [`${reputation(me ?? {})}, DAY ${careerDay(s.world)}: ${cls}, ${Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0))} GOLD`, `${s.world.jobBook?.done[c.shipId] ?? 0} JOBS, ${c.sunk} SUNK, ${c.taken} TAKEN`, foes.length > 0 ? `ENEMIES: ${foes.join(', ')}` : 'AT PEACE WITH ALL'];
+}
+
+const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** CR-1: at most this many witnesses wear a pin (the first to tell come first). */
+const PINS_MAX = 3;
+
+/** CR-1: pins with ! on the witnesses: a boat where it floats, a ship only where you saw her last. */
+export function witnessPins(world: Pick<World, 'career' | 'lifeboats' | 'tick'>, sightings: readonly { shipId: number; x: number; y: number }[]): TaskPin[] {
+  const pins: TaskPin[] = [];
+  for (const w of [...(world.career?.witnesses ?? [])].sort((a, b) => a.tellTick - b.tellTick)) {
+    const at = w.boat ? world.lifeboats?.find((b) => b.fromId === w.shipId) : sightings.find((s) => s.shipId === w.shipId);
+    if (at && pins.length < PINS_MAX) pins.push({ no: 0, mark: '!', x: at.x, y: at.y, note: w.boat ? 'SURVIVORS' : `WITNESS ${clock(secondsLeft(world, [w]))}` });
+  }
+  return pins;
+}
+
+/** CR-1: who may still tell, for the ship card. */
+function newsLine(world: World): string {
+  const list = world.career?.witnesses ?? [];
+  const sides = [...new Set(list.map((w) => w.faction))];
+  return sides.map((f) => `${factionName(f)} MAY HEAR IN ${clock(secondsLeft(world, list.filter((w) => w.faction === f)))}`).join('   ');
 }
 
 /** What the captain hears when a side changes its mind about him. */
@@ -67,6 +91,12 @@ export function standingMessage(e: SimEvent, myId: number): { title: string; lin
   const plural = e.faction === 'netherlands';
   if (e.state === 'warned') return { title: 'CAREFUL, CAPTAIN!', line: `YOU HIT A SHIP OF ${n}. ${CAREER.strikes - 1} MORE HITS AND ${n} WILL HUNT YOU`, good: false };
   if (e.state === 'enemy') return { title: `${n} ${plural ? 'ARE' : 'IS'} YOUR ENEMY`, line: 'THEIR SHIPS, PORTS AND VILLAGES FIGHT YOU NOW. ANOTHER SHIP CLEARS YOUR NAME, IF THEY DO NOT SEE YOU CHANGE', good: false };
+  if (e.state === 'seen') {
+    const ships = e.ships ?? 0;
+    const who = [ships > 0 ? `${ships} ${ships === 1 ? 'SHIP' : 'SHIPS'}` : '', e.boat ? 'A BOAT WITH SURVIVORS' : ''].filter((x) => x !== '').join(' AND ');
+    return { title: ships === 0 ? 'THE MEN IN THE BOAT KNOW YOU' : 'YOU WERE SEEN', line: `${who} CAN TELL ${n}${ships > 0 ? ` IN ${clock(e.seconds ?? 0)}` : ''}. ${ships === 0 ? 'TAKE THEM UP' : 'STOP THEM'}: PIN !`, good: false };
+  }
+  if (e.state === 'unseen') return { title: 'NOBODY WILL TELL', line: `${n} WILL NEVER KNOW`, good: true };
   return { title: `${n} ${plural ? 'HAVE' : 'HAS'} LOST YOU`, line: 'NOBODY OF THEIRS KNOWS YOUR NEW SHIP', good: true };
 }
 
@@ -75,14 +105,14 @@ export function careerSection(world: World, me: ShipState): CardSection | null {
   const c = world.career;
   if (!c || c.shipId !== me.id) return null;
   return {
-    title: `CAREER, DAY ${careerDay(world)}`,
-    cells: standings(me).map((s) => ({ icon: s.enemy ? 'swords' : 'flag', label: s.faction === 'pirates' ? 'PIRATES' : s.faction === 'netherlands' ? 'DUTCH' : factionName(s.faction), value: s.enemy ? 'ENEMY' : 'PEACE', dim: false })),
-    note: `${world.jobBook?.done[me.id] ?? 0} JOBS   ${c.sunk} SUNK   ${c.taken} TAKEN   ${c.lost} SHIPS LOST   MOST GOLD ${c.bestGold}`,
+    title: `${reputation(me)}, DAY ${careerDay(world)}`,
+    cells: standings(me).map((s) => ({ icon: s.enemy ? 'swords' : 'flag', label: s.faction === 'pirates' ? 'PIRATES' : s.faction === 'netherlands' ? 'DUTCH' : factionName(s.faction), value: s.enemy ? 'ENEMY' : c.witnesses?.some((w) => w.faction === s.faction) ? 'WITNESS' : 'PEACE', dim: false })),
+    note: newsLine(world) || `${world.jobBook?.done[me.id] ?? 0} JOBS   ${c.sunk} SUNK   ${c.taken} TAKEN   ${c.lost} SHIPS LOST   MOST GOLD ${c.bestGold}`,
   };
 }
 
 export const CAREER_LABELS = { go: 'CONTINUE', fresh: 'NEW CAREER', sure: 'SURE? THE OLD ONE IS LOST', save: 'SAVE TO FILE', load: 'LOAD FILE', back: 'BACK ' } as const;
-export const CAREER_INTRO = ['A FREE CAPTAIN: A SLOOP, HALF A CREW, A LITTLE GOLD.', 'YOU SERVE NOBODY AND EVERY PORT IS OPEN TO YOU.', 'TAKE JOBS ON THE PORT BOARDS. WHOM YOU ATTACK, HUNTS YOU.', 'A LOST SHIP COSTS HALF THE GOLD; THE CAREER GOES ON.', 'IT IS SAVED BY ITSELF IN THIS BROWSER.'] as const;
+export const CAREER_INTRO = ['A FREE CAPTAIN: A SLOOP, HALF A CREW, A LITTLE GOLD.', 'YOU SERVE NOBODY AND EVERY PORT IS OPEN TO YOU.', 'TAKE JOBS IN THE PORTS. AN UNSEEN ATTACK IS NO CRIME.', 'A LOST SHIP COSTS HALF THE GOLD; THE CAREER GOES ON.', 'IT IS SAVED BY ITSELF IN THIS BROWSER.'] as const;
 
 export interface CareerPanel {
   plate: Rect;

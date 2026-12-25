@@ -54,7 +54,7 @@ export type SimEvent =
   | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
   | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' | 'taken'; byShipId?: number } // LAN-1: taken = another captain (byShipId) was faster
   | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier
-  | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' } // CR-0: how a side thinks of the free captain now
+  | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' | 'seen' | 'unseen'; ships?: number; boat?: boolean; seconds?: number } // CR-0: how a side thinks of the free captain now
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
   | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string } // LS-6; QB-1: `jobs` = the jobs this ship has done now
   | { type: 'contractStage'; shipId: number; kind: ContractKind; toName: string } // QB-4: the epic's first half is done: now bring it to the port
@@ -89,7 +89,7 @@ export type SimEvent =
   | { type: 'happeningTaken'; id: number; kind: HappeningKind; shipId: number; gold: number; men: number; item?: string; vets?: number } // LS-1: a ship took it
   | { type: 'happeningLost'; id: number; kind: HappeningKind } // LS-1: nobody came in time
   | { type: 'rumour'; shipId: number; fromId: number; targetId: number; kind: HappeningKind; x: number; y: number } // LS-1: a letter in a bottle told of another find
-  | { type: 'lifeboatLost'; shipId: number; men: number } // M4e-3: nobody took the boat in time
+  | { type: 'lifeboatLost'; shipId: number; men: number; x: number; y: number } // M4e-3: nobody took the boat in time
   | { type: 'treasureMap'; shipId: number; spot: number; cx: number; cy: number; source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' | 'tavern' } // LS-4: a ship got a treasure map (the X lies within `fuzzM` of the centre)
   | { type: 'treasureX'; shipId: number; spot: number; x: number; y: number } // LS-4: the lookout sees the mark of the map
   | { type: 'digStart'; shipId: number; what: 'dig' | 'salvage'; target: number; seconds: number } // LS-4: a landing party goes ashore to dig (or divers to the wreck)

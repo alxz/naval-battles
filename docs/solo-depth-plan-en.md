@@ -64,6 +64,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **LAN-4** (done 25 Dec, D156, `dev-log-lan-4.md`) | Kept settings, one captain for a village, the defence from the walls | |
 | **CR-0** (done 25 Dec, D157, `dev-log-cr-0.md`) | The free captain and his save | |
 | **MIS-1** (done 25 Dec, D158, `dev-log-mis-1.md`) | Three special jobs | |
+| **CR-1** (done 25 Dec, D159, `dev-log-cr-1.md`) | Reputation with witnesses | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

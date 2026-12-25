@@ -31,7 +31,8 @@ describe('M4e-3 lifeboats', () => {
     const w = worldOf([]);
     w.lifeboats = [{ fromId: 9, x: 0, y: 0, men: 5, seconds: LIFEBOAT.seconds }];
     stepLifeboats(w, 1);
-    expect(w.events).toContainEqual({ type: 'lifeboatLost', shipId: 9, men: 5 });
+    expect(w.events).toContainEqual(expect.objectContaining({ type: 'lifeboatLost', shipId: 9, men: 5 }));
+    expect(w.events.some((e) => e.type === 'lifeboatLost' && Math.hypot(e.x, e.y) < 1)).toBe(true); // CR-1: where it came ashore
   });
   it('the hint says what to do near a boat: slow down, come alongside, no room', () => {
     const me = shipOf(1, 'sloop', 0, 0, { crew: 20, speed: 10 });

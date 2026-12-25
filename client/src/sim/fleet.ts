@@ -13,6 +13,7 @@ import { chooseTargets, noteHits, portSpot } from './arena';
 import { newBot, portsFor } from './bot';
 import { captainOf, sideOfCaptain, humanIds, isHuman } from './captains';
 import { atPeace, factionOf, isFree } from './career';
+import { carriesNews } from './witnesses';
 import { setAgainst } from './missions';
 import { applyCommand } from './commands';
 import { forgetCaptain } from './condition';
@@ -214,7 +215,7 @@ export function isFoe(world: World, ship: ShipState, bot: BotState, known: ShipS
   if (setAgainst(world, ship.id, real.id)) return true; // MIS-1: the watch he must run, the raider he must stop
   const flag = known.nation;
   if (flag === undefined) return true;
-  if (isFree(world, real.id)) return !!bot.renegade || !atPeace(real, factionOf(world, ship)); // CR-0: a free captain has only the enemies he made
+  if (isFree(world, real.id)) return !!bot.renegade || !atPeace(real, factionOf(world, ship)) || carriesNews(world, ship.id); // CR-0: a free captain has only the enemies he made
   const outcast = world.bots.some((b) => b.shipId === real.id && b.renegade) || sideOfCaptain(world, real.id) === 'renegade';
   if (bot.renegade) return true;
   if (isPirate(ship)) return flag !== 'pirates' || outcast;

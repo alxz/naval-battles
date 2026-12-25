@@ -61,7 +61,7 @@ import type { PlayerSide } from '../sim/sides';
 import { isMission } from '../sim/missions';
 import { missionDone, missionTaken } from '../view/missionWords';
 import { neutralTo, newLifePort, startCareer } from '../sim/career';
-import { careerStore, loadCareer, standingMessage } from '../view/careerView';
+import { careerStore, loadCareer, standingMessage, witnessPins } from '../view/careerView';
 import type { Nation as SimNation } from '../sim/nation';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -1659,7 +1659,7 @@ export class SeaScene extends Phaser.Scene {
     this.chart.setTreasure(treasureMarks(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-4
     this.chart.setLegends(legendMarks(this.sim.world, this.ship(this.myId), this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-5b
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
-    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip }); // JOB-1
+    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip }).concat(witnessPins(this.sim.world, this.chartState.sightings)); // JOB-1; CR-1: the witnesses
     this.chart.setPins(this.pinsNow);
     this.minimap.setPins(this.pinsNow);
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2

@@ -691,7 +691,7 @@ export class Chart {
       });
       if (p.radiusM !== undefined && p.radiusM * fit.scale > 4) this.pinG.lineStyle(1, 0xa8321f, 0.9).strokeCircle(c.x, c.y, p.radiusM * fit.scale);
       drawPin(this.pinG, c.x, c.y);
-      paint(t.no.setVisible(true), String(p.no)).setPosition(Math.round(c.x) + 1, Math.round(c.y) - 10);
+      paint(t.no.setVisible(true), p.mark ?? String(p.no)).setPosition(Math.round(c.x) + 1, Math.round(c.y) - 10);
       paint(t.note.setVisible(p.note !== undefined), p.note ?? '');
       const left = c.x + 12 + t.note.width > clip.x + clip.w; // no room at the right edge of the paper
       t.note.setPosition(Math.round(left ? c.x - 12 - t.note.width : c.x + 11), Math.round(c.y) - 11);

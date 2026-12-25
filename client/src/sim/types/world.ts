@@ -50,11 +50,22 @@ export interface FleetState {
   lives: number; // new ships so far (for the names)
 }
 
+/** CR-1: somebody who saw what the free captain did and carries the news home. */
+export interface Witness {
+  shipId: number; // the ship that carries the news; of a boat: the sunk ship her men come from
+  boat?: boolean; // survivors in a lifeboat
+  guest?: boolean; // a ship of another side with those survivors aboard: she has no quarrel with him
+  faction: string; // who will hear of it
+  tellTick: number; // at the latest by then they know
+  home?: { x: number; y: number }; // where she runs with it
+}
+
 /** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
 export interface CareerState {
   shipId: number;
   strikes: Record<string, number>; // stray balls that hit a side that is not his enemy yet
   struckBy: number[]; // ships that fired on him first: he may answer
+  witnesses?: Witness[]; // CR-1: who saw him and has not told yet
   purse?: number; // the gold saved from a lost ship, for the new life
   sunk: number;
   taken: number;

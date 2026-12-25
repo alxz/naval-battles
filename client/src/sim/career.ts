@@ -1,7 +1,8 @@
 // CR-0: the free captain (docs/solo-career-plan). He serves nobody: his flag is the neutral Dutch one, every port is open to him and nobody
-// hunts him, until he makes enemies himself. In this first step a side (a nation, the Dutch, the Brotherhood of pirates) learns of an attack at
-// once; witnesses come with CR-1.
-//   - a side becomes his enemy when he boards one of its ships, storms its village, or hits it `strikes` times (a stray ball is forgiven);
+// hunts him, until he makes enemies himself.
+//   - an offence: he boards a ship of a side (a nation, the Dutch, the Brotherhood of pirates), or hits its ships `strikes` times (a stray ball
+//     is forgiven). The side becomes his enemy only when it HEARS of it: from a witness who came home (CR-1, sim/witnesses.ts), from a port or a
+//     village that saw it, or when he brings the prize to an auction. A village he storms knows him at once;
 //   - who fires on him first may be answered: self-defence costs nothing, nor does the ship his job names;
 //   - another ship clears his name with every side that has nobody near enough to see the change; a lost ship clears it with all;
 //   - a lost ship costs half the gold; the career goes on in a new sloop from the nearest port.
@@ -12,6 +13,7 @@ import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
 import { setAgainst } from './missions';
 import { PORTS } from './port';
+import { carriesNews, forgetWitnesses, saw, stepWitnesses } from './witnesses';
 import type { Port } from './port';
 import type { CareerState, ShipState, World } from './types';
 
@@ -46,7 +48,7 @@ export function atPeace(ship: Pick<ShipState, 'foes'>, faction: string | undefin
 export function neutralTo(world: World, me: ShipState, other: ShipState): boolean {
   if (!isFree(world, me.id) || other.id === me.id) return false;
   const bot = world.bots.find((b) => b.shipId === other.id);
-  if (!bot || bot.renegade || bot.enemyId === me.id || setAgainst(world, other.id, me.id)) return false;
+  if (!bot || bot.renegade || bot.enemyId === me.id || setAgainst(world, other.id, me.id) || carriesNews(world, other.id)) return false;
   return atPeace(me, factionOf(world, other));
 }
 
@@ -65,6 +67,7 @@ function makeEnemy(world: World, me: ShipState, c: CareerState, faction: Faction
   if (me.foes?.includes(faction)) return;
   me.foes = [...(me.foes ?? []), faction];
   delete c.strikes[faction];
+  forgetWitnesses(world, c, (w) => w.faction === faction); // the news is out
   world.events.push({ type: 'standing', shipId: me.id, faction, state: 'enemy' });
 }
 
@@ -80,13 +83,17 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   if (!c || !me) return;
   if (!me.sunk) c.bestGold = Math.max(c.bestGold, Math.floor(me.gold ?? 0));
   const offend = (target: ShipState | undefined, how: 'hit' | 'boarding'): void => {
-    if (!target || target.id === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id) || hired(world, me, target.id)) return;
+    if (!target || target.id === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id)) return;
     const faction = factionOf(world, target);
-    if (!faction || me.foes?.includes(faction)) return;
-    if (how === 'boarding') return makeEnemy(world, me, c, faction);
-    const n = (c.strikes[faction] = (c.strikes[faction] ?? 0) + 1);
-    if (n >= p.strikes) makeEnemy(world, me, c, faction);
-    else if (n === 1) world.events.push({ type: 'standing', shipId: me.id, faction, state: 'warned' });
+    if (!faction || hired(world, me, target.id)) {
+      c.struckBy.push(target.id); // fair game, at the auction too
+      return;
+    }
+    if (me.foes?.includes(faction)) return;
+    const n = (c.strikes[faction] = how === 'boarding' ? p.strikes : (c.strikes[faction] ?? 0) + 1);
+    if (n >= p.strikes) {
+      if (saw(world, c, me, target, faction, p.witness)) makeEnemy(world, me, c, faction); // under the eyes of a port or a village
+    } else if (n === 1) world.events.push({ type: 'standing', shipId: me.id, faction, state: 'warned' });
   };
   const ship = (id: number): ShipState | undefined => world.ships.find((s) => s.id === id);
   for (const e of [...world.events]) {
@@ -111,18 +118,28 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
     } else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice !== 'release') {
       c.taken += 1;
       if (e.choice === 'take') changeShip(world, me, ship(e.shipId), p);
+    } else if (e.type === 'auction' && e.byShipId === me.id) {
+      const nation = ship(e.shipId)?.prizeOf?.nation; // CR-1: all the harbour sees whose ship is sold
+      if (isFaction(nation) && !c.struckBy.includes(e.shipId)) makeEnemy(world, me, c, nation);
     } else if (e.type === 'respawn') c.struckBy = c.struckBy.filter((id) => id !== e.shipId); // a new ship under an old number
   }
+  for (const f of stepWitnesses(world, c, me, p.witness)) if (isFaction(f)) makeEnemy(world, me, c, f);
 }
 
 /** He moved to a prize: the old hull took the bad name with it, but for the sides that had a ship near enough to see him change. */
 function changeShip(world: World, me: ShipState, old: ShipState | undefined, p: CareerParams): void {
   const before = old?.foes ?? [];
   if (old) delete old.foes;
-  const saw = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
-  const still = before.filter(saw);
+  const near = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
+  const still = before.filter(near);
   if (still.length > 0) me.foes = still;
   else delete me.foes;
+  // CR-1: whoever carries news of the old ship and did not see him change, looks for the wrong ship now
+  const c = world.career!;
+  const lost = new Set((c.witnesses ?? []).map((w) => w.faction).filter((f) => !near(f)));
+  forgetWitnesses(world, c, (w) => lost.has(w.faction));
+  for (const f of Object.keys(c.strikes)) if (!near(f)) delete c.strikes[f];
+  for (const faction of lost) world.events.push({ type: 'standing', shipId: me.id, faction, state: 'unseen' });
   for (const f of before) if (!still.includes(f) && isFaction(f)) world.events.push({ type: 'standing', shipId: me.id, faction: f, state: 'peace' });
 }
 
@@ -148,8 +165,17 @@ export function newLife(world: World, ship: ShipState, headingRad = 0, p: Career
   delete c.purse;
   c.strikes = {};
   c.struckBy = [];
+  forgetWitnesses(world, c, () => true);
   for (const b of world.bots) if (b.enemyId === ship.id) b.enemyId = -1;
   return true;
+}
+
+/** CR-1: what the ports call him: it follows from who is his enemy. */
+export function reputation(me: Pick<ShipState, 'foes'>): string {
+  const pirates = !!me.foes?.includes('pirates');
+  const nations = (me.foes ?? []).filter((f) => f !== 'pirates').length;
+  if (pirates) return nations > 0 ? 'OUTCAST' : 'PIRATE HUNTER';
+  return nations === 0 ? 'FREE CAPTAIN' : nations === 1 ? 'RAIDER' : 'PIRATE';
 }
 
 /** How each side stands to him, in order. */

@@ -57,7 +57,7 @@ export class TaskPins {
       const m = edgeMarker(c.x, c.y, width, height, EDGE_MARGIN);
       if (!m) {
         drawPin(this.g, c.x, c.y);
-        paint(t.no.setVisible(true), String(p.no)).setPosition(Math.round(c.x) + 1, Math.round(c.y) - 10);
+        paint(t.no.setVisible(true), p.mark ?? String(p.no)).setPosition(Math.round(c.x) + 1, Math.round(c.y) - 10);
         paint(t.words.setVisible(p.note !== undefined), p.note ?? '');
         snap(t.words, c.x, c.y + 8);
         return;
@@ -72,7 +72,7 @@ export class TaskPins {
       const sin = Math.sin(m.angle);
       this.g.fillStyle(DARK, 0.95).fillCircle(x, y, 8).fillTriangle(x + cos * 15, y + sin * 15, x - sin * 7, y + cos * 7, x + sin * 7, y - cos * 7);
       this.g.fillStyle(GOLD, 1).fillCircle(x, y, 7).fillTriangle(x + cos * 13, y + sin * 13, x - sin * 5, y + cos * 5, x + sin * 5, y - cos * 5);
-      paint(t.no.setVisible(true), String(p.no)).setPosition(Math.round(x) + 1, Math.round(y) + 1);
+      paint(t.no.setVisible(true), p.mark ?? String(p.no)).setPosition(Math.round(x) + 1, Math.round(y) + 1);
       paint(t.words.setVisible(p.note !== 'IN SIGHT'), far); // (a ship in sight has her red arrow with the distance)
       snap(t.words, x, y + (sin > 0.5 ? -15 : 15));
     });
