@@ -81,18 +81,23 @@ export class GunArcs {
       const cy = y + (cos * side) * rangeM;
       const dx = -sin * side; // unit along the line of fire
       const dy = cos * side;
-      g.lineStyle(1.5 * px, READY, 0.7);
-      let prev: { x: number; y: number } | null = null;
+      // GH-1: a thin line from the ship to the middle of the oval and a faint fill, so it reads as "the guns land THERE": the oval moves
+      // out and in with the elevation slider and grows with the range (the scatter really is wider far away).
+      const halfB = 0;
+      g.lineStyle(1 * px, READY, 0.35);
+      g.lineBetween(x + dx * (halfB + 6 * px), y + dy * (halfB + 6 * px), cx - dx * a, cy - dy * a);
+      const pts: Phaser.Math.Vector2[] = [];
       const steps = 28;
-      for (let i = 0; i <= steps; i++) {
+      for (let i = 0; i < steps; i++) {
         const t = (i / steps) * Math.PI * 2;
         const u = Math.cos(t) * a;
         const v = Math.sin(t) * b;
-        const qx = cx + dx * u - dy * v;
-        const qy = cy + dy * u + dx * v;
-        if (prev) g.lineBetween(prev.x, prev.y, qx, qy);
-        prev = { x: qx, y: qy };
+        pts.push(new Phaser.Math.Vector2(cx + dx * u - dy * v, cy + dy * u + dx * v));
       }
+      g.fillStyle(READY, 0.12);
+      g.fillPoints(pts, true);
+      g.lineStyle(1.5 * px, READY, 0.7);
+      g.strokePoints(pts, true);
     }
   }
 }

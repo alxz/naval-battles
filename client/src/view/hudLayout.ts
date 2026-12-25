@@ -89,7 +89,7 @@ export const TARGET_CARD_RANGE_TOUCH = 800; // JOB-1: it was 400; the card is ou
 const GUNS_W_COMPUTER = 210; // two batteries and the angle and range between them
 export const GEAR_CSS_H = 32; // touch: the tuning gear in the top right corner is about this high
 /** Computer: the row of ammunition icons with their counts above the guns panel (M3 step 4c). */
-export const AMMO_ROW_H = 24;
+export const AMMO_ROW_H = 44; // GH-1: the key plate (12) + the 28 frame + gaps
 /** Computer: a window narrower than this (a tall browser window) stacks the guns panel above my ship. */
 export const NARROW_WIDTH = 520;
 /** Computer: the target card sits at the top right, under the tuning panel's title bar. */

@@ -1,3 +1,4 @@
+import { INFINITY_SIZE, ammoBadge, infinityPixels } from '../view/ammoBadge';
 import Phaser from 'phaser';
 import type { AmmoType } from '../sim/types';
 import { ammoIconPixels, ammoIconSize } from '../view/ammoIcons';
@@ -80,7 +81,7 @@ export class TouchControls {
     // HC-8: the middle: a tap loads the next kind of shot, a long press opens the menu with all three.
     this.addHold(scene, 'ammo', '', onNextShot, onShotMenu);
     this.shot = scene.add.graphics().setScrollFactor(0).setDepth(111);
-    this.shotCount = scene.add.text(0, 0, '', textStyle('small', '#ffe066')).setOrigin(0.5, 0).setScrollFactor(0).setDepth(111);
+    this.shotCount = scene.add.text(0, 0, '', textStyle('small', '#ffffff')).setOrigin(0.5, 1).setStroke('#000000', 3).setScrollFactor(0).setDepth(111);
     // M4e-5c (your wish 6 Dec): the spyglass ("zoom" in the layout) is binoculars at the right edge above the gun strip,
     // always on the screen, with no frame (a tap: look far for a while).
     this.spyglass = this.add(scene, 'zoom', 'icon-spyglass', onZoom, true);
@@ -212,11 +213,26 @@ export class TouchControls {
     const size = ammoIconSize(type);
     const k = r.w >= 40 ? 3 : 2;
     const x0 = Math.round(r.x + r.w / 2 - (size.w * k) / 2);
-    const y0 = Math.round(r.y + r.h / 2 - (size.h * k) / 2 - (count === '' ? 0 : 5));
+    // GH-1: the same badge as the computer: the icon above, the number (or the infinity sign) inside the button at the bottom.
+    const badge = ammoBadge({ count, empty: count === '0' });
+    const y0 = Math.round(r.y + r.h / 2 - (size.h * k) / 2 - 4);
     const g = this.shot.clear().setVisible(this.shipButtonsOn);
     g.fillStyle(0xf2e8c9, 0.55).fillCircle(r.x + r.w / 2, r.y + r.h / 2, r.w / 2 - 2);
-    for (const p of ammoIconPixels(type)) g.fillStyle(p.colour, 1).fillRect(x0 + p.x * k, y0 + p.y * k, k, k);
-    paint(this.shotCount, count, '#3a2208').setPosition(Math.round(r.x + r.w / 2), Math.round(r.y + r.h / 2 + 4)).setVisible(this.shipButtonsOn && count !== '');
+    for (const p of ammoIconPixels(type)) g.fillStyle(p.colour, badge.empty ? 0.4 : 1).fillRect(x0 + p.x * k, y0 + p.y * k, k, k);
+    const cx = Math.round(r.x + r.w / 2);
+    const bottom = Math.round(r.y + r.h / 2 + 12);
+    if (badge.infinite) {
+      const px = Math.round(cx - INFINITY_SIZE.w / 2);
+      const py = bottom - INFINITY_SIZE.h;
+      const pixels = infinityPixels();
+      g.fillStyle(0x000000, 1);
+      for (const p of pixels) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) g.fillRect(px + p.x + dx, py + p.y + dy, 1, 1);
+      g.fillStyle(0xffffff, 1);
+      for (const p of pixels) g.fillRect(px + p.x, py + p.y, 1, 1);
+      this.shotCount.setVisible(false);
+    } else {
+      paint(this.shotCount, badge.text, badge.empty ? '#ff8070' : '#ffffff').setPosition(cx, bottom).setVisible(this.shipButtonsOn);
+    }
   }
 
   /** HC-8: the cross is always there; it is bright while an enemy is near and faint on a quiet sea. */

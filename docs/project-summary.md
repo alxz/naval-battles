@@ -343,3 +343,7 @@ D163. `sim/types/report.ts` (`BattleReport`, `Mind`, `MIND_WHYS`), `sim/battleRe
 D164. `sim/clearance.ts` (`roomOn`: both hulls moved on for `clear.lookSeconds`; `clearHeading`: the nearest clear heading, `Dodge` keeps the side), numbers `clear` in `data/autopilot.json`; used by `thinkAutopilot` (route, course, evade, attack) and by the bots (`clearOfShips` in `sim/bot.ts`; not in tow, not against the ship they hunt). `dev-log-nav-1.md`.
 
 D165. `learningPlace` (`sim/captain.ts`): points are spent in a port that deals with you or a village of your side; port card button CAPTAIN; `CaptainStar` in the column (`starIcon`). `view/pixelPaint.ts` (brush), `captainPicture`, `yardPicture(levels, shipClass, h)`, `LevelsPicture.keep`, `pictureHeight`. `hintPlace` (`view/boardingUi.ts`). `scenes/letterGestures.ts` (button, wheel, pinch), `stepMessageSize`. Not yet: letters in the fight screens. `dev-log-ui-10.md`. Next: VB-2b relief and the forest path.
+
+## GH-1 (25 Dec 2026)
+
+Gun rings, strip dots and shot frames show only while guns load, you aim or a foe is near (4 s hold, 0.4 s fade); rings also on the computer; shot frame 28 x 28 with the key above and the number or infinity inside (D134). See `docs/dev-log-gh-1.md`.

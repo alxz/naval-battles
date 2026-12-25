@@ -31,6 +31,7 @@ import { COURSE_PRESS_SECONDS, COURSE_PRESS_SLOP_PX, DOUBLE_TAP_SECONDS, DoubleT
 import { elevationForRange } from '../view/strips';
 import { GunArcs } from './GunArcs';
 import { rangeMarkShown } from '../view/gunArcs';
+import { gunsLoading, newGunHud, stepGunHud } from '../view/gunHud';
 import { agroundHint, boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { BoardHint } from '../view/boardingUi';
 import { stepMessageSize } from '../view/messageSize';
@@ -474,6 +475,9 @@ export class SeaScene extends Phaser.Scene {
   private taskPins!: TaskPins; // JOB-1: the pins of your goal and job in the game window
   private pinsNow: readonly TaskPin[] = [];
   private ammoMenu: AmmoMenu | null = null; // M4d-3: the shot menu (long press on a fire button)
+  private readonly gunHud = newGunHud(); // GH-1: when the readiness arcs, the strip dots and the shot frames show
+  private gunHudAlpha = 0;
+  private gunPokeUntil = 0; // GH-1: the elevation keys were used (scene clock, ms)
   private gunArcs: GunArcs | null = null; // HC-6: the readiness arcs round your ship (phone)
   private elevMovedAt: number | null = null; // HC-6: when the elevation slider last moved (seconds)
   private strips: Strips | null = null; // M4d-3: the sail and gun strips
@@ -871,8 +875,8 @@ export class SeaScene extends Phaser.Scene {
           this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: this.elevationDeg });
         },
       );
-      this.gunArcs = new GunArcs(this);
     }
+    this.gunArcs = new GunArcs(this); // GH-1: the arcs are on the computer too
     if (isTouch) this.topPanel = new TopPanel(this, (dy, visible) => {
       this.touch?.slideTop(dy, visible);
       this.hud.slideTop(dy, visible);
@@ -1658,10 +1662,13 @@ export class SeaScene extends Phaser.Scene {
       this.stepToastFade();
       if (this.gunArcs) {
         const arcsOn = this.started && !this.arena && !myShip.sunk && !this.chart.isOpen() && !this.boardScreen.isOpen() && !this.villageScreen.isOpen();
-        if (arcsOn) {
-          const marked = rangeMarkShown(this.time.now / 1000, this.elevMovedAt);
-          this.gunArcs.update(myShip, myParams, myShip.x, myShip.y, s, this.sim.world.wind.strength, marked ? gunRange(myShip, myParams) : 0);
-        } else this.gunArcs.clear();
+        // GH-1: shown while a manned gun loads, you aim, the slider or keys move the guns, a gun note shows, or a foe is near; 4 s after.
+        const now = this.time.now;
+        const marked = this.touch !== null && rangeMarkShown(now / 1000, this.elevMovedAt);
+        const busy = gunsLoading(myShip, myParams) || marked || now < this.aimNoteUntil || now < this.aimShowUntil || now < this.contactUntil || now < this.gunPokeUntil;
+        this.gunHudAlpha = stepGunHud(this.gunHud, { nowS: now / 1000, seconds, busy, blocked: !arcsOn || inSafeWater(myShip.x, myShip.y) }, viewJson.gunHud);
+        if (this.gunHudAlpha > 0.01) this.gunArcs.update(myShip, myParams, myShip.x, myShip.y, s, this.sim.world.wind.strength, marked ? gunRange(myShip, myParams) : 0, 0.8 * this.gunHudAlpha);
+        else this.gunArcs.clear();
       }
       this.neon.update(seconds, s);
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
@@ -1798,6 +1805,7 @@ export class SeaScene extends Phaser.Scene {
       sailShare: sailShare(myShip),
       crewShare: crewShare(myShip),
       ammoSlots: ammoSlots(myShip),
+      gunHudAlpha: this.gunHudAlpha,
       coveredRightPx: this.panel.openWidthCss() / layout.cssZoom,
       sailing,
       wind,
@@ -2210,6 +2218,7 @@ export class SeaScene extends Phaser.Scene {
       const next = Math.max(0, Math.min(GUNS.maxElevationDeg, this.elevationDeg + raise * ELEVATION_DEG_PER_SECOND * seconds));
       if (next !== this.elevationDeg) {
         this.elevationDeg = next;
+        this.gunPokeUntil = this.time.now + 1000; // GH-1: the arcs show while the guns move
         this.sim.queueCommand({ type: 'setElevation', shipId: this.myId, valueDeg: next });
       }
     }

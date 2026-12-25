@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- GH-1: the gun rings and the shot frames show only while guns load, you aim or a foe is near, and fade 4 s later; the computer has the rings too, the key stands above each shot frame, the number is inside it, round shot shows the infinity sign (GH-1)
 - UI-10: the helmsman and the bots look where both ships WILL be and keep clear of each other (NAV-1); a new portrait of the captain and a new shipyard, painted by code; points are spent in a port or a village of yours, the star stands in the column; the hint of the key G goes over a message; letters of three sizes, the wheel and two fingers in the windows
 - LOG-1: a report of every fight at the end of the log: what each side knew and what was true, who chose what and why, the dice, the end, in words and as JSON (tools/fights.py counts them); three new villages on the north coast of Hispaniola: Monte Cristi, Puerto Plata, Samana
 - VB-2a: a quick storm for a village: the bosun splits the men, answers the shouts and gives the orders; stop him or call him at any moment; the plan is still there for those who like to think

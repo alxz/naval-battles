@@ -17,6 +17,9 @@ import { clockKey, clockWidth, ICON_SIZE } from './icons';
 import { BAR_ICONS, barIconHeight, barIconPixels, barIconWidth } from '../view/barIcons';
 import type { BarIconName } from '../view/barIcons';
 import { ammoIconPixels, ammoIconSize } from '../view/ammoIcons';
+import { INFINITY_SIZE, ammoBadge, infinityPixels } from '../view/ammoBadge';
+import { restMix } from '../view/gunHud';
+import viewJson from '../data/view.json';
 import type { AmmoSlot } from '../view/ammoIcons';
 import { VERSION } from '../view/version';
 import { paint, textStyle } from './text';
@@ -66,6 +69,7 @@ export interface HudData {
   hullMax: number;
   sailShare: number; // my sails 0..1 (M3 step 4)
   crewShare: number; // my crew 0..1
+  gunHudAlpha: number; // GH-1: 0..1, how much the gun readiness shows now (arcs, strip dots, shot frames)
   ammoSlots: AmmoSlot[]; // computer: the three kinds of shot as icons with counts above the guns panel (M3 step 4c)
   coveredRightPx: number; // computer: the open tuning panel covers this much of the right edge (the target card moves left)
   sailing: SailingInfo;
@@ -211,8 +215,8 @@ export class Hud {
     this.debugText = text('small');
     if (!touch) {
       for (let i = 0; i < 3; i++) {
-        this.ammoCounts.push(text('small', '#ffe9a8').setOrigin(0.5, 0));
-        this.ammoKeys.push(text('small', '#cfe6f7').setOrigin(1, 0).setAlpha(0.8));
+        this.ammoCounts.push(text('small', '#ffffff').setOrigin(0.5, 1).setStroke('#000000', 3).setDepth(106));
+        this.ammoKeys.push(text('small', '#cfe6f7').setOrigin(0.5, 1).setAlpha(0.8));
       }
     }
     this.hint = text('small', '#cfe6f7').setAlpha(0.75);
@@ -395,7 +399,10 @@ export class Hud {
     for (const t of [this.speed, this.unit]) t.setAlpha(this.fade.ship);
     this.targetText.setAlpha(this.fade.target);
     if (!this.touch) this.versionText.setAlpha(0.5 * this.fade.guns);
-    for (const t of [this.elevation, this.range, ...this.gunKeys.map((k) => k.text), ...Object.values(this.cannons)]) t.setAlpha(this.fade.guns);
+    for (const t of [this.elevation, this.range, ...this.gunKeys.map((k) => k.text)]) t.setAlpha(this.fade.guns);
+    // GH-1: the cannons over the strip dots dim with the dots
+    const stripK = restMix(viewJson.gunHud.restStripAlpha, d.gunHudAlpha);
+    for (const c of Object.values(this.cannons)) c.setAlpha(this.fade.guns * stripK);
 
     // --- Plates ---
     const panels: PanelName[] = (target ? ['ship', 'guns', 'target'] : ['ship', 'guns']).filter((n) => !(this.touch && n === 'guns')) as PanelName[];
@@ -508,7 +515,7 @@ export class Hud {
     const gn = l.guns;
     const gg = this.gfx.guns;
     if (!this.touch) {
-      this.gunDots(gg, ship, gn);
+      this.gunDots(gg, ship, gn, restMix(viewJson.gunHud.restStripAlpha, d.gunHudAlpha));
       // The chasers' reload bars at the top of the panel (no gun, no bar).
       const cls = SHIP_CLASSES[ship.shipClass];
       const total = reloadSecondsOf(ship);
@@ -522,7 +529,7 @@ export class Hud {
     }
     if (!this.touch) this.gunPanelKeys(d, gn);
     this.elevation.setText(d.autoElevation ? 'AUTO' : `${ship.elevationDeg.toFixed(1)}°`);
-    if (!this.touch) this.ammoRow(gg, gn, d.ammoSlots);
+    if (!this.touch) this.ammoRow(gg, gn, d.ammoSlots, restMix(viewJson.gunHud.restAmmoAlpha, d.gunHudAlpha));
     this.range.setText(`${Math.round(d.rangeM)} m`);
 
     // --- Sound button: a plate on touch screens (like the other buttons), the icon shows on / off. ---
@@ -673,29 +680,47 @@ export class Hud {
    * how many broadsides are left above each (round shot is not counted yet), the key in front,
    * a yellow frame round the kind the guns load now; a kind that ran out is dimmed.
    */
-  private ammoRow(g: Phaser.GameObjects.Graphics, gn: Rect, slots: readonly AmmoSlot[]): void {
-    const SCALE = 2;
-    const SLOT_W = 30;
+  private ammoRow(g: Phaser.GameObjects.Graphics, gn: Rect, slots: readonly AmmoSlot[], k: number): void {
+    // GH-1 (your design 25 Dec): a 28 x 28 frame per kind of shot: the key on a small plate above it, the icon in the frame, the number
+    // inside at the bottom (white, black outline; 0 when none are left; the infinity sign for round shot). Quiet at rest, brighter while the guns work.
+    const SCALE = 3;
+    const FRAME = 28;
+    const SLOT_W = 34;
     const x0 = Math.round(gn.x + gn.w / 2 - (slots.length * SLOT_W) / 2);
-    const iconBottom = gn.y - 4;
+    const frameTop = gn.y - 4 - FRAME;
     slots.forEach((slot, i) => {
-      const cx = x0 + i * SLOT_W + SLOT_W / 2 + 4;
+      const cx = x0 + i * SLOT_W + SLOT_W / 2;
+      const fx = Math.round(cx - FRAME / 2);
+      const badge = ammoBadge(slot);
       const size = ammoIconSize(slot.type);
-      const left = Math.round(cx - (size.w * SCALE) / 2);
-      const top = iconBottom - size.h * SCALE;
-      g.fillStyle(0x000000, 0.35);
-      g.fillRect(left - 3, iconBottom - 13, size.w * SCALE + 6, 12);
+      const ix = Math.round(cx - (size.w * SCALE) / 2);
+      const iy = frameTop + 2 + Math.round((17 - size.h * SCALE) / 2);
+      g.fillStyle(0x000000, 0.35 * k);
+      g.fillRect(fx, frameTop, FRAME, FRAME);
       for (const p of ammoIconPixels(slot.type)) {
-        g.fillStyle(p.colour, slot.empty ? 0.35 : 1);
-        g.fillRect(left + p.x * SCALE, top + p.y * SCALE, SCALE, SCALE);
+        g.fillStyle(p.colour, (badge.empty ? 0.35 : 1) * k);
+        g.fillRect(ix + p.x * SCALE, iy + p.y * SCALE, SCALE, SCALE);
       }
-      if (slot.loaded) {
-        g.lineStyle(1, READY, 1);
-        g.strokeRect(left - 3 + 0.5, iconBottom - 13 + 0.5, size.w * SCALE + 5, 11);
-      }
+      if (slot.loaded) g.lineStyle(2, READY, k);
+      else g.lineStyle(1, 0x9aa5ad, 0.6 * k);
+      g.strokeRect(fx + 0.5, frameTop + 0.5, FRAME - 1, FRAME - 1);
+      // the key on a small plate above the frame
+      g.fillStyle(0x000000, 0.35 * k);
+      g.fillRect(Math.round(cx) - 6, frameTop - 12, 12, 11);
+      this.ammoKeys[i]?.setText(slot.key).setPosition(Math.round(cx) + 1, frameTop - 2).setAlpha(this.fade.guns * k);
       const count = this.ammoCounts[i];
-      if (count) paint(count, slot.count, slot.empty ? '#ff8070' : '#ffe9a8').setPosition(cx, iconBottom - 23).setAlpha(this.fade.guns);
-      this.ammoKeys[i]?.setText(slot.key).setPosition(left - 5, iconBottom - 11).setAlpha(this.fade.guns * 0.8);
+      if (badge.infinite) {
+        if (count) paint(count, '').setAlpha(0);
+        const px = Math.round(cx - INFINITY_SIZE.w / 2);
+        const py = frameTop + FRAME - 3 - INFINITY_SIZE.h;
+        const pixels = infinityPixels();
+        g.fillStyle(0x000000, k);
+        for (const p of pixels) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) g.fillRect(px + p.x + dx, py + p.y + dy, 1, 1);
+        g.fillStyle(0xffffff, k);
+        for (const p of pixels) g.fillRect(px + p.x, py + p.y, 1, 1);
+      } else if (count) {
+        paint(count, badge.text, badge.empty ? '#ff8070' : '#ffffff').setPosition(Math.round(cx) + 1, frameTop + FRAME - 1).setAlpha(this.fade.guns * k);
+      }
     });
   }
 
@@ -725,7 +750,7 @@ export class Hud {
    * gun reloads: yellow = loaded, white = reloading (it grows), dark grey = no gunner for that gun. The cannon turns yellow when the whole
    * side is loaded.
    */
-  private gunDots(g: Phaser.GameObjects.Graphics, ship: ShipState, gn: Rect): void {
+  private gunDots(g: Phaser.GameObjects.Graphics, ship: ShipState, gn: Rect, k: number): void {
     const cls = SHIP_CLASSES[ship.shipClass];
     if (!cls) return;
     const manned = Math.floor(crewOf(ship) / menPerGun(ship));
@@ -738,9 +763,9 @@ export class Hud {
         const left = gunReloadLeft(ship, side, i);
         const crewless = i >= manned;
         if (left <= 0 && !crewless) loaded++;
-        g.fillStyle(0x000000, 0.7);
+        g.fillStyle(0x000000, 0.7 * k);
         g.fillCircle(d.x, d.y, GUN_DOT_R + 0.5);
-        g.fillStyle(crewless ? 0x4a5258 : left <= 0 ? READY : 0xcfd8dc, 1);
+        g.fillStyle(crewless ? 0x4a5258 : left <= 0 ? READY : 0xcfd8dc, k);
         const f = crewless || left <= 0 ? 1 : Math.max(0.2, 1 - left / Math.max(total, left));
         g.fillCircle(d.x, d.y, GUN_DOT_R * Math.sqrt(f));
       });
@@ -770,7 +795,7 @@ export class Hud {
     const lines = gunPanelHint(part, this.loaded[side], gunsOn(cls, side), d.autoElevation === true, gunsOn(cls, 'bow'), gunsOn(cls, 'stern'));
     paint(this.gunHint, lines.join('\n'));
     const x = Math.round(Math.max(4, Math.min(this.lastSize.w - this.gunHint.width - 4, gn.x + gn.w / 2 - this.gunHint.width / 2)));
-    const y = Math.round(gn.y - 32 - this.gunHint.height); // above the row of shot
+    const y = Math.round(gn.y - 52 - this.gunHint.height); // above the row of shot
     this.gunHint.setPosition(x, y);
     this.gfx.debug.fillStyle(0x000000, 0.7).fillRoundedRect(x - 5, y - 3, this.gunHint.width + 10, this.gunHint.height + 6, 4);
   }
