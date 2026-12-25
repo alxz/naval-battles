@@ -7,7 +7,7 @@ import { VILLAGES, landingOf } from '../sim/villages';
 import { createWorld } from '../sim/world';
 import type { World } from '../sim/types';
 import {
-  MEANS_ORDER, assaultLayout, assaultResult, assaultView, cryLine, defaultParty, defaultSplit, fieldPoints, figures, movedMen, nextMeans, stylesWithTerms,
+  MEANS_ORDER, assaultLayout, assaultResult, assaultView, cryLine, defaultParty, defaultSplit, fieldCamera, figures, movedMen, nextMeans, stylesWithTerms, tagPlaces,
 } from './assaultView';
 import type { Rect } from './boardingLayout';
 
@@ -87,9 +87,14 @@ describe('VB-1b: the numbers of the battle screen', () => {
       const inside = (r: Rect): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
       const all = [l.field, l.panel, l.ready, l.onward, ...l.cards, ...l.styles, ...stylesWithTerms(l), l.terms, ...l.helps, l.leave, l.cry, l.line, ...l.roads.flatMap((r) => [r.minus, r.count, r.plus, r.means])];
       expect(all.every(inside)).toBe(true);
-      const at = fieldPoints(l.field);
-      expect(at.yours).toHaveLength(4);
-      expect(at.shoreY).toBeGreaterThan(at.fenceY);
+      // The camera shows the fighting: the barricades (y 160-240) on the roads, the square (y 90-160) later.
+      const roads = fieldCamera(l.field, 'roads');
+      expect(roads.y).toBeLessThan(140);
+      expect(roads.y + l.field.h).toBeGreaterThan(260);
+      const square = fieldCamera(l.field, 'square');
+      expect(square.y).toBeLessThan(40);
+      expect(square.y + l.field.h).toBeGreaterThan(165);
+      expect(tagPlaces('roads', 'garrison', false).yours).toHaveLength(4);
     }
   });
 

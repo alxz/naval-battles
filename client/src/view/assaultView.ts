@@ -52,6 +52,7 @@ export interface AssaultView {
   means: AssaultMeans[];
   repelled: boolean[];
   cry: string | null;
+  cryStyle: WaveStyle | null; // the style they shout (it may be a lie)
   offered: boolean;
   alarmed: boolean;
   deeds: DeedCard[];
@@ -181,6 +182,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     means: s ? s.roads.map((r) => r.means) : ['axes', 'axes', 'axes'],
     repelled: s ? s.roads.map((r) => r.repelled) : [false, false, false],
     cry: s ? cryLine(s.cry, s.defStart, v.id, s.round) : null,
+    cryStyle: s ? s.cry : null,
     offered: !!s?.offered,
     alarmed: !!l.deeds?.alarmed,
     deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand),
@@ -249,7 +251,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const helps = [0.2, 0.5, 0.8].map((k) => ({ x: Math.round(w * k - helpW / 2), y: field.y + field.h - (big ? 24 : 20) - gap, w: helpW, h: big ? 24 : 20 }));
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
-  const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 16 : 14 };
+  const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
   return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, cry, line };
 }
 
@@ -260,27 +262,22 @@ export function stylesWithTerms(l: AssaultLayout): Rect[] {
 
 // --- the field ---
 
-export interface FieldPoints {
-  yours: { x: number; y: number }[]; // [left, centre, right, square]
-  theirs: { x: number; y: number }[];
-  barricade: { x: number; y: number }[];
-  flag: { x: number; y: number };
-  house: { x: number; y: number };
-  fenceY: number;
-  shoreY: number;
+export type FieldShot = 'all' | 'beach' | 'roads' | 'square';
+
+/** Which part of the 640 x 330 field is seen: the camera goes to where things happen. `y` = the field's top line on the screen. */
+export function fieldCamera(f: Rect, shot: FieldShot): { y: number; scale: number } {
+  // The lowest line that must be seen. A low screen shows the village itself first, and goes closer to the barricades.
+  const low = { all: f.h < 230 ? f.h + 20 : 306, beach: 326, roads: f.h < 170 ? 256 : 280, square: 196 }[shot];
+  const y = low - f.h;
+  return { scale: 1, y: Math.round(shot === 'square' ? Math.max(y, -8) : y) };
 }
 
-/** Where things stand on the field (screen px). The roads climb from the boats at the bottom to the square. */
-export function fieldPoints(f: Rect): FieldPoints {
-  const at = (x: number, y: number): { x: number; y: number } => ({ x: Math.round(f.x + f.w * x), y: Math.round(f.y + f.h * y) });
+/** Where the numbers stand: [left, centre, right, square]. */
+export function tagPlaces(shot: FieldShot, kind: AssaultKind, citadel: boolean): { yours: { x: number; y: number }[]; theirs: { x: number; y: number }[] } {
+  const y = 262; // over the men on the beach
   return {
-    barricade: [at(0.2, 0.5), at(0.5, 0.55), at(0.8, 0.5)],
-    yours: [at(0.2, 0.7), at(0.5, 0.74), at(0.8, 0.7), at(0.5, 0.42)],
-    theirs: [at(0.2, 0.38), at(0.5, 0.42), at(0.8, 0.38), at(0.5, 0.27)],
-    flag: at(0.6, 0.25),
-    house: at(0.5, 0.13),
-    fenceY: at(0, 0.55).y,
-    shoreY: at(0, 0.9).y,
+    yours: [{ x: shot === 'roads' ? 74 : 178, y: shot === 'roads' ? 224 : y }, { x: shot === 'roads' ? 374 : 320, y: shot === 'roads' ? 224 : y }, { x: shot === 'roads' ? 566 : 462, y: shot === 'roads' ? 224 : y }, { x: 462, y: 130 }],
+    theirs: [{ x: 121, y: 122 }, { x: 320, y: kind === 'hamlet' ? 128 : 116 }, { x: 517, y: 122 }, { x: 320, y: citadel ? (kind === 'garrison' ? 58 : 48) : 80 }],
   };
 }
 

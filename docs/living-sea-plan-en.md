@@ -198,5 +198,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | AG-1 | A captain aground calls his boats | Done 24 Dec, `dev-log-ag-1.md` |
 | VB-1a | The village battle: rules and bots | Done 24 Dec, `dev-log-vb-1a.md` |
 | VB-1b | The village battle: the screen | Done 24 Dec, `dev-log-vb-1b.md` |
+| VB-1c | The village battle: look, animation, sounds | Done 24 Dec, `dev-log-vb-1c.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

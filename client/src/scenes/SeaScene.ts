@@ -169,6 +169,7 @@ import { findMessage, knownFinds, relativeWords } from '../view/finds';
 import { digBoardHint, treasureMarks, treasureMessage } from '../view/treasureUi';
 import { BoardScreen } from './BoardScreen';
 import { loadBoardArt } from './BoardStage';
+import { loadVillageField } from './AssaultField';
 import { shownNation } from '../sim/nation';
 import { boardingOf } from '../sim/boarding';
 import { RangeRings } from './RangeRings';
@@ -480,6 +481,7 @@ export class SeaScene extends Phaser.Scene {
   preload(): void {
     loadShipSheets(this);
     loadBoardArt(this);
+    loadVillageField(this); // VB-1c
     loadDutchmanSheets(this); // LS-7
     loadCannonSheets(this); // MP 18
     loadSounds(this);
@@ -857,6 +859,7 @@ export class SeaScene extends Phaser.Scene {
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
     this.announce = new Announce(this);
     this.villageScreen = new VillageScreen(this, {
+      sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan, key.startsWith('bs-cry') ? 0 : 120),
       onAttack: (men, means) => {
         this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means });
         this.decisionPending = true;

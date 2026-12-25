@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- VB-1c: the village battle looks as in the accepted sketch (houses, church, palisade, gate, carts, mill, woods) and is acted out: men run up, fire, throw grenades, smoke and fire pots, fall, break through to the square; styles have signs and big letters
 - VB-1b: the village battle now has its own screen: secret deeds before it, your plan for three roads, rounds with their shout and READY, the strong house with terms, and an end card, on PC and phone
 - VB-1a: bots now storm villages over three roads at once, with a square and a strong house; your village screen stays the old one until VB-1b
 - AG-1: a captain aground can have his boats pull her off (key G or the button), after 15 seconds on the sand, and it takes 10

@@ -273,3 +273,7 @@ D146. The village battle, rules only. `sim/assault.ts` (pure: `fight`, `assaultR
 ## VB-1b (24 Dec 2026)
 
 D147. The battle screen: `scenes/AssaultScreen.ts` (deeds, plan, rounds, terms, end card), `scenes/AssaultField.ts` (the field drawn by code), `view/assaultView.ts` (pure numbers and places, tests). `VillageScreen` dispatches: own village = garrison window, foreign = assault. `villageAttack.style` optional (no style = land and hear the shout); human captains get `ownWindowSeconds`; `nextD` stripped in `slimWorld`. The old `villageAssault` one-crowd storm stays in `sim/`, unused. `dev-log-vb-1b.md`. Next: VB-1c.
+
+## VB-1c (24 Dec 2026)
+
+D148. The look of the accepted sketch and the acted-out round. `tools/make_village_field.py` -> `public/assets/village/*.png` + `data/villageField.json`; `scenes/AssaultField.ts` (one container, things and men sorted by their base line, camera pans), `view/assaultFight.ts` (pure: `place`, `play`, cues, men, fx, sounds; `FIGHT_T`), `fieldCamera` / `tagPlaces` in `view/assaultView.ts`. The screen keeps the old numbers while `acting`. `dev-log-vb-1c.md`. Next: VB-1d (LAN).

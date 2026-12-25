@@ -3,6 +3,7 @@ import type { AssaultMeans, CitadelChoice, SimEvent, VillageDeed, WaveStyle } fr
 import { VILLAGES } from '../sim/villages';
 import type { AssaultView } from '../view/assaultView';
 import { AssaultScreen } from './AssaultScreen';
+import type { SoundKey } from './Sounds';
 import { inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
 import { ownerWords } from '../view/villageUi';
@@ -24,6 +25,7 @@ export interface VillageScreenHost {
   onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice): void;
   onDeed(deed: VillageDeed, road?: number): void;
   onWithdraw(): void;
+  sfx(key: SoundKey, loudness: number, pan: number): void;
   onCrew(ashore: number): void; // + men ashore, - men aboard
   onDone(): void;
 }

@@ -1,29 +1,41 @@
-// VB-1b: the battle for a village on the screen. Four moments: the secret deeds, the plan (men and means for three roads), the
+// VB-1b, VB-1c: the battle for a village on the screen. Four moments: the secret deeds, the plan (men and means for three roads), the
 // rounds (hear their shout, choose RUSH / VOLLEY / HOLD, READY) with the square and the strong house, and the end.
 // The pure part (numbers, places) is view/assaultView.ts; the field is scenes/AssaultField.ts. It only sends commands.
 // Keys: Enter = the big button, Esc = back / leave, R V H = the style.
 import Phaser from 'phaser';
 import type { AssaultMeans, CitadelChoice, SimEvent, VillageDeed, WaveStyle } from '../sim/types';
 import {
-  MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, fieldPoints, movedMen, nextMeans, stylesWithTerms,
+  MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces,
 } from '../view/assaultView';
-import type { AssaultLayout, AssaultResult, AssaultView } from '../view/assaultView';
+import type { AssaultLayout, AssaultResult, AssaultView, FieldShot } from '../view/assaultView';
+import { FIGHT_T } from '../view/assaultFight';
+import { crySound, soundFirst, soundSeconds, soundSlot } from '../view/boardFx';
+import type { IconKey } from '../view/boardingIcons';
 import { inside } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
-import { waveLine } from '../view/villageUi';
+import boardingData from '../data/boarding.json';
+import { styleVerdict } from '../view/villageUi';
 import { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
+import type { SoundKey } from './Sounds';
 
 export interface AssaultScreenHost {
   onAttack(men: number[], means: AssaultMeans[]): void;
   onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice): void;
   onDeed(deed: VillageDeed, road?: number): void;
   onWithdraw(): void;
+  sfx(key: SoundKey, loudness: number, pan: number): void;
 }
 
 const DEPTH = 206;
 const THINK_SECONDS = 2.5; // the defenders consider your terms
 const NOTE_SECONDS = 6;
+const MAX_SOUNDS = 5;
+const CRIES = boardingData.cries as Record<WaveStyle, string[]>;
+const STYLE_ICONS: Record<WaveStyle, IconKey> = { rush: 'swords', volley: 'volley', hold: 'shield' }; // the same signs as in a boarding
+const DEED_SHORT: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE GUARD', gate: 'PAY PEASANT', buy: 'BUY THEM' };
+const DEED_ICONS: Record<VillageDeed, IconKey> = { spy: 'eye', bribe: 'coin', gate: 'man', buy: 'flag' };
+type RoundEvent = Extract<SimEvent, { type: 'villageRound' }>;
 const HOLD_DELAY = 0.4;
 const HOLD_EVERY = 0.1;
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -54,11 +66,16 @@ export class AssaultScreen {
   private count = READY_SECONDS;
   private waiting = 0; // seconds: a command is on its way, no second press
   private note: { text: string; colour: string; left: number } | null = null;
-  private losses: { x: number; y: number; text: string; colour: string; left: number }[] = [];
+  private fought: RoundEvent | null = null; // a round to be acted out, then the one being shown
+  private showing: RoundEvent | null = null;
+  private placed = ''; // the numbers the little men stand for
+  private heardCry = '';
+  private soundEnds: number[] = [];
   private think = 0;
   private result: AssaultResult | null = null;
   private ending: Extract<SimEvent, { type: 'villageStormed' }> | null = null;
   private terms = false;
+  private asked = false; // terms were offered with this round
   private round = 0;
   private held: { b: Button; wait: number } | null = null;
   private readonly host: AssaultScreenHost;
@@ -102,7 +119,11 @@ export class AssaultScreen {
     this.count = READY_SECONDS;
     this.waiting = 0;
     this.note = null;
-    this.losses = [];
+    this.fought = null;
+    this.showing = null;
+    this.placed = '';
+    this.heardCry = '';
+    this.field.fight.reset(view.kind);
     this.think = 0;
     this.result = null;
     this.ending = null;
@@ -130,15 +151,8 @@ export class AssaultScreen {
       this.count = READY_SECONDS;
       this.help = [true, true, true];
       this.terms = e.end === 'terms';
+      this.fought = e;
       this.showEnd();
-      this.field.volley();
-      const good = e.lostD >= e.lostA;
-      this.note = { text: e.end === 'terms' ? 'THE DOOR OPENS: THEY LAY DOWN THE FLAG' : `${this.think > 0 ? 'THEY REFUSE!' : `ROUND ${e.round}:`} ${waveLine(e)}`, colour: good ? '#9be89a' : '#ff8a7a', left: NOTE_SECONDS };
-      const f = this.lay.field;
-      const y = Math.round(f.y + f.h * 0.5);
-      this.losses = [];
-      if (e.lostA > 0) this.losses.push({ x: Math.round(f.x + f.w * 0.35), y, text: `YOU -${e.lostA}`, colour: '#ff8a7a', left: 2.5 });
-      if (e.lostD > 0) this.losses.push({ x: Math.round(f.x + f.w * 0.65), y, text: `THEY -${e.lostD}`, colour: '#9be89a', left: 2.5 });
     } else if (e.type === 'villageDeed') {
       this.waiting = 0;
       this.bribing = false;
@@ -155,6 +169,11 @@ export class AssaultScreen {
     if (this.ending) this.result = assaultResult(this.view?.name ?? 'THE VILLAGE', this.ending, this.terms);
   }
 
+  /** A round is being acted out: nothing to press, the old numbers stay till the men have fallen. */
+  private get acting(): boolean {
+    return this.fought !== null || this.field.fight.playing;
+  }
+
   /** Every frame. `view` null: the landing is over, or the village is yours now (the end card stays until CONTINUE). */
   update(view: AssaultView | null, seconds: number, lan: boolean): void {
     if (!view && !this.result) {
@@ -162,30 +181,85 @@ export class AssaultScreen {
       return;
     }
     if (view && !this.shown) this.open(view);
-    if (view && !this.result) {
+    this.think = Math.max(0, this.think - seconds);
+    if (this.fought && this.think <= 0 && this.view) this.act(this.fought, this.view, view);
+    if (view && !this.result && !this.acting) {
       if (view.round !== this.round || view.stage !== this.view?.stage) {
         this.round = view.round;
         this.waiting = 0;
       }
       this.view = view;
       this.fitPlan(view);
+      this.stand(view);
+      this.hearCry(view);
     }
     if (!this.shown || !this.view) return;
     this.waiting = Math.max(0, this.waiting - seconds);
     if (this.note && (this.note.left -= seconds) <= 0) this.note = null;
-    for (const l of this.losses) l.left -= seconds;
-    this.losses = this.losses.filter((l) => l.left > 0);
-    this.think = Math.max(0, this.think - seconds);
     if (this.held && (this.held.wait -= seconds) <= 0) {
       this.held.wait = HOLD_EVERY;
       this.held.b.act();
     }
     // READY? counts down in a fight (not in the strong house: there you choose in your own time).
-    if (!this.result && this.view.stage === 'fight' && this.view.phase !== 'citadel' && this.waiting <= 0 && this.think <= 0) {
+    if (!this.result && this.view.stage === 'fight' && this.view.phase !== 'citadel' && this.waiting <= 0 && this.think <= 0 && !this.acting) {
       this.count -= seconds;
       if (this.count <= 0) this.go();
     }
     this.draw(seconds, lan);
+    for (const x of this.field.takeSounds()) this.sound(x.key, x.loud, x.pan);
+  }
+
+  /** The little men take their places when the numbers change. Not known watches show two lookouts on a road. */
+  private stand(v: AssaultView): void {
+    const landed = v.stage === 'landed';
+    const mine = landed ? [...this.split, 0] : v.yours;
+    const theirs = v.theirs.map((n, i) => n ?? (i < 3 ? 2 : 0));
+    const key = [landed, v.phase, mine, theirs, v.repelled, v.gateOpen].join('|');
+    if (key === this.placed) return;
+    this.placed = key;
+    this.field.fight.place(mine, theirs, landed ? 'beach' : v.phase, v.gateOpen, v.repelled);
+  }
+
+  /** Acts the round out: `before` as shown till now, `after` as the world is (null: the battle is over). */
+  private act(e: RoundEvent, before: AssaultView, after: AssaultView | null): void {
+    this.fought = null;
+    this.showing = e;
+    this.note = null;
+    const next = after && after.stage === 'fight' ? after : null;
+    this.field.fight.play({
+      round: e.round,
+      phase: e.phase,
+      next: next?.phase ?? e.phase,
+      aStyle: e.aStyle,
+      dStyle: e.dStyle,
+      beforeA: before.stage === 'fight' ? before.yours : [...this.split, 0],
+      beforeD: before.theirs.map((n) => n ?? 0),
+      afterA: next?.yours ?? e.a,
+      afterD: next ? next.theirs.map((n) => n ?? 0) : e.d,
+      lostA: e.lostA,
+      lostD: e.lostD,
+      means: before.stage === 'fight' ? before.means : this.means,
+      repelled: next?.repelled ?? [false, false, false],
+      end: e.end,
+    });
+  }
+
+  /** The horn and the words of their captain (as in a boarding). */
+  private hearCry(v: AssaultView): void {
+    const key = `${v.round}|${v.cry ?? ''}`;
+    if (!v.cry || !v.cryStyle || v.phase === 'citadel' || key === this.heardCry) return;
+    this.heardCry = key;
+    const sound = crySound(v.cryStyle, CRIES[v.cryStyle].indexOf(v.cry));
+    if (sound) this.sound(sound, 0.9, 0.2);
+  }
+
+  /** No more than a few sounds at once, or a volley becomes mere noise. */
+  private sound(key: SoundKey, loudness: number, pan: number): void {
+    const now = performance.now() / 1000;
+    const ends = soundSlot(this.soundEnds, now, soundSeconds(key), MAX_SOUNDS, soundFirst(key));
+    if (!ends) return;
+    this.soundEnds = ends;
+    this.host.sfx(key, loudness, pan);
   }
 
   /** The plan must fit the men and items there are. */
@@ -201,11 +275,11 @@ export class AssaultScreen {
   key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold'): void {
     const v = this.view;
     if (!this.shown || !v) return;
+    if (this.think > 0 || this.acting) return;
     if (this.result) {
       if (k === 'enter' || k === 'esc') this.close();
       return;
     }
-    if (this.think > 0) return;
     if (k === 'rush' || k === 'volley' || k === 'hold') this.style = k;
     else if (k === 'enter') {
       if (v.stage === 'fight') this.go(v.phase === 'citadel' ? 'storm' : undefined);
@@ -228,7 +302,8 @@ export class AssaultScreen {
   private go(citadel?: CitadelChoice): void {
     if (this.waiting > 0) return;
     this.waiting = 1;
-    if (citadel === 'terms') this.think = THINK_SECONDS;
+    this.asked = citadel === 'terms';
+    if (this.asked) this.think = THINK_SECONDS;
     this.host.onRound(this.style, [...this.help], citadel);
   }
 
@@ -277,7 +352,8 @@ export class AssaultScreen {
     const v = this.view!;
     const l = this.lay;
     const u = this.ui;
-    this.field.draw(l.field, v, this.split, seconds);
+    const shot = this.shot(v);
+    this.field.draw(l.field, v, shot, this.flagNow(v), seconds);
     this.buttons = [];
     u.begin();
     u.plate(l.header, INK.panel, INK.panel);
@@ -291,32 +367,38 @@ export class AssaultScreen {
     const theirs = u.text('main', `${v.enemy} ${v.exact ? '' : '~'}${v.them}`, l.header.w - 6, hy, '#a9c0ff', 1);
     this.bar(l.header.w - 6 - theirs.width - 6 - barW, hy, barW, v.themSpirit, INK.theirs, true);
     u.text('main', `${this.title(v)}${lan ? `  ${v.secondsLeft} S` : ''}`, l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 110));
+    if (this.acting && this.think <= 0) return this.drawVerdict();
     if (this.result && this.think <= 0) return this.drawResult();
     // Numbers on the field.
-    const at = fieldPoints(l.field);
+    const at = tagPlaces(shot, v.kind, v.phase === 'citadel');
     const fighting = v.stage === 'fight';
-    const yours = fighting ? v.yours : [...this.split, 0];
-    yours.forEach((n, i) => {
-      if (n > 0) this.tag({ x: at.yours[i]!.x, y: at.yours[i]!.y + (l.big ? 14 : 10) }, String(n), INK.red, l.big);
+    const tag = (p: { x: number; y: number }, words: string, fill: number): void => {
+      const c = this.field.toScreen(p);
+      this.tag({ x: Math.max(16, Math.min(l.field.w - 16, c.x)), y: Math.max(l.field.y + 3, Math.min(l.field.y + l.field.h - 20, c.y)) }, words, fill, l.big);
+    };
+    (fighting ? v.yours : [...this.split, 0]).forEach((n, i) => {
+      if (n > 0 && (fighting || this.tab === 'plan')) tag(at.yours[i]!, String(n), INK.red);
     });
     v.theirs.forEach((n, i) => {
-      if (i === 3 && !(n && n > 0)) return;
-      if (n === 0) return;
-      this.tag({ x: at.theirs[i]!.x, y: at.theirs[i]!.y - (l.big ? 38 : 30) }, n === null ? '?' : `${v.exact ? '' : '~'}${n}`, INK.blue, l.big);
+      if (n === 0 || (i === 3 && n === null)) return;
+      tag(at.theirs[i]!, n === null ? '?' : `${v.exact ? '' : '~'}${n}`, INK.blue);
     });
-    for (const k of this.losses) u.text('main', k.text, k.x, k.y - Math.round((2.5 - k.left) * 8), k.colour);
-    // Their captain's shout; the last round in words.
+    // Their captain's shout with the sign of the style he shouts of.
     if (fighting && v.cry && v.phase !== 'citadel') {
       u.plate(l.cry, 0xffffff, 0x16202e, 1, 2);
-      u.text('main', v.cry, l.cry.x + l.cry.w / 2, l.cry.y + l.cry.h / 2 - 4, '#16202e', 0.5, l.cry.w - 8);
+      if (v.cryStyle) {
+        u.plate({ x: l.cry.x + 4, y: l.cry.y + l.cry.h / 2 - 8, w: 17, h: 16 }, INK.post, INK.post);
+        u.icon(STYLE_ICONS[v.cryStyle], l.cry.x + 12, l.cry.y + l.cry.h / 2, 1);
+      }
+      u.text('main', v.cry, l.cry.x + 24 + (l.cry.w - 28) / 2, l.cry.y + l.cry.h / 2 - 4, '#16202e', 0.5, l.cry.w - 32);
     }
     if (this.note) {
-      u.plate(l.line, INK.panel, INK.edge, 0.85);
+      u.plate(l.line, INK.panel, INK.edge, 0.9);
       u.text('main', this.note.text, l.line.x + 6, l.line.y + l.line.h / 2 - 4, this.note.colour, 0, l.line.w - 10);
     }
     if (this.think > 0) {
       u.plate(l.panel, INK.panel, INK.gold);
-      u.text('main', 'THEY CONSIDER YOUR TERMS...', l.panel.w / 2, l.panel.y + l.panel.h / 2 - 4, '#ffe066');
+      u.text('big', 'THEY CONSIDER YOUR TERMS...', l.panel.w / 2, l.panel.y + l.panel.h / 2 - 8, '#ffe066', 0.5, l.panel.w - 20);
       u.end();
       return;
     }
@@ -328,6 +410,89 @@ export class AssaultScreen {
     u.end();
   }
 
+  /** What the camera looks at. */
+  private shot(v: AssaultView): FieldShot {
+    if (v.stage === 'landed') return this.tab === 'plan' ? 'beach' : 'all';
+    return this.field.fight.phase === 'square' || this.field.fight.phase === 'citadel' ? 'square' : 'roads';
+  }
+
+  /** The flag on the square: theirs till the village is taken. */
+  private flagNow(v: AssaultView): string {
+    if (this.result?.good && !this.acting && this.think <= 0) return v.mine;
+    return v.enemy === 'LOCALS?' ? 'locals' : v.nation;
+  }
+
+  /** While the men fight: both styles side by side, then who had the better one and what it cost. */
+  private drawVerdict(): void {
+    const l = this.lay;
+    const u = this.ui;
+    const e = this.showing;
+    if (!e) return u.end();
+    if (e.end === 'terms') {
+      u.text('big', 'THE DOOR OPENS: THEY LAY DOWN THE FLAG', l.panel.w / 2, l.panel.y + l.panel.h / 2 - 8, '#ffe066', 0.5, l.panel.w - 20);
+      return u.end();
+    }
+    const t = this.field.fight.at;
+    const gap = 4;
+    const mid = Math.floor(l.panel.w * 0.3);
+    const w = Math.floor((l.panel.w - mid - 4 * gap) / 2);
+    const refused = this.asked && t < FIGHT_T.clash;
+    const words = refused ? 'THEY REFUSE! STORM!' : styleVerdict(e.aStyle, e.dStyle);
+    const yoursWon = words.startsWith('YOUR');
+    const theirsWon = words.startsWith('THEIR');
+    const side = (x: number, who: string, style: WaveStyle, fill: number, won: boolean): void => {
+      const r = { x, y: l.panel.y + gap, w, h: l.panel.h - 2 * gap };
+      u.plate(r, fill, won ? INK.gold : INK.light, 1, won ? 3 : 1);
+      u.icon(STYLE_ICONS[style], r.x + 24, r.y + r.h / 2, 2);
+      u.text('main', who, r.x + 44, r.y + 7, '#ffffff', 0, r.w - 48);
+      u.text('big', style.toUpperCase(), r.x + 44, r.y + r.h - 24, '#ffffff', 0, r.w - 48);
+    };
+    side(gap, 'YOU', e.aStyle, INK.red, yoursWon);
+    side(l.panel.w - gap - w, 'THEY', e.dStyle, INK.blue, theirsWon);
+    const c = l.panel.w / 2;
+    const y = l.panel.y + l.panel.h / 2;
+    u.text('main', words, c, y - (t > FIGHT_T.over ? 18 : 4), yoursWon ? '#9be89a' : theirsWon ? '#ff8a7a' : '#ffe066', 0.5, mid - 4);
+    if (t > FIGHT_T.over) {
+      u.text('main', `YOU LOST ${e.lostA}`, c, y - 3, '#ff9a8a', 0.5, mid - 4);
+      u.text('main', `THEY LOST ${e.lostD}`, c, y + 10, '#a9c0ff', 0.5, mid - 4);
+    }
+    u.end();
+  }
+
+  /** A style button: its sign, its name in big letters, and what it beats. */
+  private styleButton(r: Rect, s: WaveStyle): void {
+    const u = this.ui;
+    const on = this.style === s;
+    u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 4 : 1);
+    const tight = r.w < 120;
+    const ix = r.x + (tight ? 16 : 24);
+    u.plate({ x: ix - 15, y: r.y + r.h / 2 - 15, w: 30, h: 30 }, INK.post, INK.post);
+    u.icon(STYLE_ICONS[s], ix, r.y + r.h / 2, 2);
+    const x = ix + 19;
+    const w = r.x + r.w - x - 5;
+    u.text('big', s.toUpperCase(), x, r.y + r.h / 2 - 17, INK.dark, 0, w);
+    u.text('main', [BEATS[s], BEATS[s].replace('BEATS ', '> ')], x, r.y + r.h / 2 + 6, INK.dark, 0, w);
+    this.buttons.push({ r, act: () => (this.style = s) });
+  }
+
+  /** A secret deed: its name, the price, the chance. */
+  private deedCard(r: Rect, icon: IconKey, title: readonly string[], left: string, right: string, act: (() => void) | null): void {
+    const u = this.ui;
+    u.plate(r, act ? INK.plate : INK.dim, act ? INK.light : INK.edge);
+    const strip = { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: Math.floor(r.h * 0.5) };
+    u.plate(strip, act ? INK.gold : INK.dim, act ? INK.gold : INK.dim);
+    u.plate({ x: strip.x + 2, y: strip.y + strip.h / 2 - 8, w: 16, h: 16 }, INK.post, INK.post);
+    u.icon(icon, strip.x + 10, strip.y + strip.h / 2, 1, act ? 0xffffff : 0x9fb0c0);
+    u.text('main', title, strip.x + 20 + (strip.w - 22) / 2, strip.y + strip.h / 2 - 4, act ? INK.dark : '#c5d2de', 0.5, strip.w - 24);
+    const y = strip.y + strip.h + Math.floor((r.y + r.h - strip.y - strip.h) / 2) - 4;
+    if (right === '') u.text('main', left, r.x + r.w / 2, y, '#c5d2de', 0.5, r.w - 8);
+    else {
+      const pct = u.text('main', right, r.x + r.w - 5, y, '#ffffff', 1);
+      u.text('main', left, r.x + 5, y, '#ffe066', 0, r.w - 14 - pct.width);
+    }
+    if (act) this.buttons.push({ r, act });
+  }
+
   private drawDeeds(v: AssaultView): void {
     const l = this.lay;
     if (this.bribing) {
@@ -335,7 +500,7 @@ export class AssaultScreen {
       this.button(l.cards[3]!, 'BACK', '', INK.plate, () => (this.bribing = false));
     } else {
       v.deeds.forEach((d, i) =>
-        this.button(l.cards[i]!, d.title, d.open ? `${d.price}  ${d.chance}` : d.why, INK.post, d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
+        this.deedCard(l.cards[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed]], d.open ? d.price : d.why, d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
       );
     }
     this.button(l.onward, 'PLAN >', 'THE STORM', INK.green, () => (this.tab = 'plan'));
@@ -369,13 +534,21 @@ export class AssaultScreen {
 
   private drawRound(v: AssaultView): void {
     const l = this.lay;
+    const u = this.ui;
     const citadel = v.phase === 'citadel';
     const rects = citadel ? stylesWithTerms(l) : l.styles;
-    STYLES.forEach((s, i) => this.button(rects[i]!, s.toUpperCase(), BEATS[s], this.style === s ? 0xffffff : INK.gold, () => (this.style = s), '#14202e', this.style === s));
+    STYLES.forEach((s, i) => this.styleButton(rects[i]!, s));
     if (citadel) {
       this.button(l.terms, 'OFFER TERMS', v.offered ? 'REFUSED' : 'IF NOT, WE STORM', INK.post, v.offered ? null : () => this.go('terms'));
       this.button(l.ready, 'STORM', 'ONE LAST ROUND', INK.green, () => this.go('storm'));
-    } else this.button(l.ready, 'READY?', `${Math.max(0, Math.ceil(this.count))} S`, INK.green, this.waiting > 0 ? null : () => this.go());
+    } else {
+      u.plate(l.ready, INK.green, INK.light);
+      const cx = l.ready.x + l.ready.w / 2;
+      const cy = l.ready.y + l.ready.h / 2;
+      u.text('big', 'READY?', cx, cy - 17, '#ffffff', 0.5, l.ready.w - 6);
+      u.text('main', `${Math.max(0, Math.ceil(this.count))} S`, cx, cy + 6, '#ffffff');
+      if (this.waiting <= 0) this.buttons.push({ r: l.ready, act: () => this.go() });
+    }
     if (v.phase === 'roads') {
       v.repelled.forEach((r, i) => {
         if (!r) return;
