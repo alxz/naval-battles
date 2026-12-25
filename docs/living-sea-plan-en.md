@@ -206,5 +206,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | ST-2 | Wounds of a ship | Done 25 Dec, `dev-log-st-2.md` |
 | LAN-3 | Own flag for every captain in LAN | Done 25 Dec, `dev-log-lan-3.md` |
 | LAN-4 | Kept settings, one captain for a village, the defence from the walls | Done 25 Dec, `dev-log-lan-4.md` |
+| CR-0 | The free captain and his save | Done 25 Dec, `dev-log-cr-0.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

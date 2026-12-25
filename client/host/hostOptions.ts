@@ -9,7 +9,7 @@ import type { PlayerSide } from '../src/sim/sides';
 export interface HostOptions {
   port: number;
   seed: number | null;
-  side: PlayerSide | null;
+  side: Exclude<PlayerSide, 'free'> | null; // a career is Solo only
   nation: SideChoice | null;
   speed: number | null;
   snap: number | null; // MP-8: steps between two snapshots (1 = 30 a second, 2 = 15)

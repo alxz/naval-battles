@@ -10,6 +10,7 @@ export interface PauseContent {
   textLabel?: string; // the text size (a phone)
   fireLabel?: string; // FIRE: AIMED / SIDE
   clickLabel?: string; // CLICK: CTRL / FIRE
+  endLabel?: string; // CR-0: END GAME, or SAVE + QUIT in a career
 }
 
 const COLOURS = [0xffe066, 0xcfe6f7, 0xff9d8a, 0xb8e0b0, 0xe8d5a8, 0xbfe8ff] as const;
@@ -121,7 +122,7 @@ export class PauseMenu {
 
   private draw(): void {
     const c = this.content;
-    const labels = [undefined, undefined, undefined, c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? ''];
+    const labels = [undefined, undefined, c.endLabel ?? 'END GAME', c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? ''];
     const active = this.buttons.filter((b, i) => {
       const label = labels[i];
       if (label) b.text.setText(label);

@@ -6,8 +6,8 @@ import art from '../data/titleArt.json';
 import { buttonWidth } from './titleLayout';
 import type { Rect } from './titleLayout';
 
-export type SplashButton = 'solo' | 'lan' | 'arena' | 'how';
-export const SPLASH_LABELS: Record<SplashButton, string> = { solo: 'SOLO', lan: 'LAN', arena: 'ARENA', how: 'HOW' };
+export type SplashButton = 'career' | 'solo' | 'lan' | 'arena' | 'how';
+export const SPLASH_LABELS: Record<SplashButton, string> = { career: 'CAREER', solo: 'SOLO', lan: 'LAN', arena: 'ARENA', how: 'HOW' };
 export const TITLE_LINES = ['CANE, SALT', '& GUNPOWDER'] as const;
 
 export const MOTION: { fps: number; ghostSpeed: number; ghostTurnS: number } = art.motion;

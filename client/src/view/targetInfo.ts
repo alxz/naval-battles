@@ -29,6 +29,8 @@ export interface TargetFacts {
   sunk: boolean;
   repairing: boolean;
   friend: boolean;
+  /** CR-0: how she stands to a free captain. */
+  stance?: 'peace' | 'enemy';
 }
 
 /** A hull at least this long is a "large ship" from afar (metres). */
@@ -70,6 +72,7 @@ export function targetRows(f: TargetFacts): [label: string, value: string][] {
   rows.push(['CLASS', k === 'sure' ? classWords(f) : k === 'presumed' ? `${classWords(f)} (BY HER SHAPE)` : `NOT KNOWN, A ${classWords(f).replace('?', '')}`]);
   rows.push(['NAME', f.name ? f.name.toUpperCase() : 'NOT READ YET']);
   rows.push(['FLAG', f.flag ? `${f.flag.toUpperCase()}${f.flagSure ? '' : ' (MAY BE FALSE)'}` : 'NOT SEEN YET']);
+  if (f.stance && !f.sunk) rows.push(['TO YOU', f.stance === 'peace' ? 'AT PEACE' : 'YOUR ENEMY']);
   if (f.character !== undefined && !f.sunk) rows.push(['CAPTAIN', f.character ? CHARACTER_WORDS[f.character] : 'LOOK AT HER: SPYGLASS']);
   if (k === 'size' || !cls) rows.push(['GUNS', 'NOT KNOWN']);
   else {

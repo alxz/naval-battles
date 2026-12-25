@@ -58,6 +58,8 @@ import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
+import { neutralTo, newLifePort, startCareer } from '../sim/career';
+import { careerStore, loadCareer, standingMessage } from '../view/careerView';
 import type { Nation as SimNation } from '../sim/nation';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -493,7 +495,12 @@ export class SeaScene extends Phaser.Scene {
   private side: PlayerSide = 'renegade'; // M4c-1 (D97): the side you sail for in Solo, chosen on the title screen
   private navyNation: SimNation = 'england';
 
-  init(data?: { arena?: boolean; side?: PlayerSide; resume?: boolean }): void {
+  private startCareerNow = false; // CR-0: NEW CAREER on the title screen
+  private resumeCareer = false; // CR-0: CONTINUE of a career
+
+  init(data?: { arena?: boolean; side?: PlayerSide; resume?: boolean; career?: 'new' | 'go' }): void {
+    this.startCareerNow = data?.career === 'new';
+    this.resumeCareer = data?.career === 'go';
     this.startInArena = !!data?.arena;
     this.resumeLast = !!data?.resume;
     if (data?.side) this.side = data.side;
@@ -1054,7 +1061,7 @@ export class SeaScene extends Phaser.Scene {
     this.screenFit.apply();
     // M4f-2: a battle kept in the browser's session (the page was thrown out of memory while the phone was locked) goes on;
     // else the first duel: bots at random places.
-    const kept = this.startInArena || this.lanClient ? null : (loadSession() ?? (this.resumeLast ? loadLast() : null));
+    const kept = this.startInArena || this.lanClient ? null : (this.resumeCareer ? loadCareer() : this.startCareerNow ? null : (loadSession() ?? (this.resumeLast ? loadLast() : null)));
     if (kept) this.restoreSession(kept);
     else if (!this.lanClient) this.restart(); // a LAN client starts when the host has sent the world (see joinLan)
     const hide = (): void => {
@@ -1338,6 +1345,12 @@ export class SeaScene extends Phaser.Scene {
           this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...nm });
           this.boardToast = { toast: nm, until: this.time.now + toastMs(6000) };
         }
+      }
+      const sm = standingMessage(e, this.myId); // CR-0: a side thinks otherwise of the free captain
+      if (sm) {
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...sm });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAREER: ${sm.title}. ${sm.line}`);
+        this.boardToast = { toast: sm, until: this.time.now + toastMs(9000) };
       }
       const wm = weatherMessage(e, this.myId); // LS-3: a split sail, a waterspout
       if (wm) {
@@ -1650,7 +1663,8 @@ export class SeaScene extends Phaser.Scene {
       const distance = Math.hypot(p.x - me.x, p.y - me.y);
       if (seeAll && distance > viewJson.sightingRange) continue;
       const at = this.toScreen(p.x, p.y, s);
-      contacts.push({ screenX: at.x, screenY: at.y, distance });
+      const sh = this.sim.world.ships[poses.indexOf(p)];
+      contacts.push({ screenX: at.x, screenY: at.y, distance, ...(this.sim.world.career && sh && neutralTo(this.sim.world, myShip, sh) ? { calm: true } : {}) });
     }
     const hudRects = hudLayout(cam.width, cam.height, this.touch !== null);
     const buttonRects = this.touch ? Object.values(touchButtonRects(cam.width, cam.height)) : [];
@@ -1869,6 +1883,9 @@ export class SeaScene extends Phaser.Scene {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
     } else if (this.lanOn()) {
       this.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
+    } else if (myShip.sunk && this.sim.world.career) {
+      this.banner.setButton('A NEW SHIP');
+      this.banner.request('lose', takenLine !== '' ? takenLine : `HALF THE GOLD IS SAVED: ${this.sim.world.career.purse ?? 0}`, this.duelStats());
     } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? (seaCause(this.sunkBy) ? `Sunk by ${seaCause(this.sunkBy)}` : villageOfOwner(this.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sim.world, this.sunkBy)}`, this.duelStats());
     else if (!this.sim.world.fleet && v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.
@@ -1921,7 +1938,7 @@ export class SeaScene extends Phaser.Scene {
     const me = this.sim.world.ships[this.focusIndex];
     if (!v.autoZoom || !me || this.freeView) return v.zoom;
     const seen = knownShips(this.sim.world, me.id, observerSeesAll(this.arena, v.botEyes));
-    const others = this.sim.world.ships.filter((sh, i) => sh.id !== me.id && !sh.sunk && (seen[i]?.shown ?? true)); // (M4b step 3: the camera does not frame a ship you cannot see)
+    const others = this.sim.world.ships.filter((sh, i) => sh.id !== me.id && !sh.sunk && (seen[i]?.shown ?? true) && !neutralTo(this.sim.world, me, sh)); // (M4b step 3: the camera does not frame a ship you cannot see)
     const enemy = nearest(me, others);
     if (!enemy || Math.hypot(enemy.x - me.x, enemy.y - me.y) > viewJson.combatCameraRange) return v.zoom;
     const cam = this.cameras.main;
@@ -3369,6 +3386,7 @@ export class SeaScene extends Phaser.Scene {
       sunk: t.sunk,
       repairing: t.repairing,
       friend,
+      ...(this.sim.world.career && !friend && seen ? { stance: neutralTo(this.sim.world, me, t) ? ('peace' as const) : ('enemy' as const) } : {}),
     };
   }
 
@@ -3438,11 +3456,36 @@ export class SeaScene extends Phaser.Scene {
    */
   private sailAgain(): void {
     if (this.arena) return this.restart();
+    if (this.sim.world.career && !this.ended) return this.newShip();
     clearSession();
     this.storeBattleLog();
     const url = new URL(window.location.href);
     url.searchParams.delete('nosplash');
     window.location.replace(url.toString());
+  }
+
+  /** CR-0: the career goes on after a lost ship: a new sloop in the nearest port, half the gold, nobody knows her. */
+  private newShip(): void {
+    const me = this.ship(this.myId);
+    if (!me?.sunk) return;
+    const port = newLifePort(me) ?? me;
+    const sloop = SHIP_CLASSES['sloop'];
+    const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
+    this.sim.queueCommand({ type: 'newLife', shipId: this.myId, headingRad: seaHeading(port.x, port.y, blocked) });
+    this.banner.hide();
+    this.sim.update(STEP_SECONDS);
+    this.sunkBy = 0;
+    this.capturedBy = 0;
+    this.cameraCentre = null;
+    this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
+    this.wake.clear();
+    this.rebuildShipImages();
+    const at = PORTS.find((p) => Math.hypot(p.x - port.x, p.y - port.y) < 5)?.name ?? 'PORT';
+    const m = { title: 'A NEW SHIP', line: `A SLOOP AT ${at.toUpperCase()}, ${Math.floor(this.ship(this.myId)?.gold ?? 0)} GOLD LEFT. NOBODY KNOWS HER`, good: true };
+    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+    this.boardToast = { toast: m, until: this.time.now + toastMs(9000) };
+    this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAREER: ${m.line}`);
+    this.saveNow();
   }
 
   /** LIFE-1: the goal number `n` of this battle (another kind than the one before), for a captain at this place. */
@@ -3507,6 +3550,9 @@ export class SeaScene extends Phaser.Scene {
     if (v.daylight) startDaylight(this.sim.world, seed); // LS-2: night and day
     if (v.weather) startWeather(this.sim.world, seed, v.christmas && isChristmasNow()); // LS-3: rain, squalls, snow in season
     this.navyNation = navyNationFor(seed);
+    const career = this.startCareerNow; // CR-0
+    this.startCareerNow = false;
+    if (career) this.side = 'free';
     if (botMode) applySide(this.sim.world.ships, [this.myId], this.side, this.navyNation, seed); // M4c-1 (D97): your flag by side (LIFE-1: the bots' flags and sides come with launchFleet below)
     this.sim.world.captainSide = this.side; // VIL-1: who holds villages for whom
     this.goal = null; // LIFE-1: drawn below, when the fleet is at sea
@@ -3531,7 +3577,9 @@ export class SeaScene extends Phaser.Scene {
       let here: { x: number; y: number } = last ?? me;
       if (!last && botMode) {
         // LS-5c: a new Solo game starts in the south-east (the friendly port nearest to the corner), a run before the trade wind.
-        const spot = soloStartSpot(this.side, this.navyNation, viewJson.soloStartM, PORTS);
+        // CR-0: a career begins off one of the three ports nearest to the middle of the map
+        const middle = [...PORTS].filter((p) => !p.haven).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)).slice(0, 3);
+        const spot = career ? middle[seed % Math.max(1, middle.length)]! : soloStartSpot(this.side, this.navyNation, viewJson.soloStartM, PORTS);
         const blocked = (x: number, y: number): boolean => touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
         const free = blocked(spot.x, spot.y) ? openWaterSpot(world, ISLANDS, spot, 0, 400, sloop, []) : spot;
         const at = free ?? spot;
@@ -3553,13 +3601,14 @@ export class SeaScene extends Phaser.Scene {
       if (botMode) {
         // LIFE-1: the bots: classes, flags, names, places over the whole map, every nation a side of its own
         launchFleet(world, { seed, side: this.side, navy: this.navyNation, at: here, weights: ENEMY_CLASS_WEIGHTS, ...(v.botClasses !== 'mix' ? { oneClass: v.botClasses } : {}) });
-        this.goal = this.drawGoal(0, here);
+        this.goal = career ? null : this.drawGoal(0, here); // CR-0: a career has jobs, not a goal of the battle
       } else {
         const target = world.ships[1];
         if (target) target.shipClass = SHIP_CLASSES[v.targetClass] ? v.targetClass : target.shipClass;
       }
     }
     this.sim.update(0.05); // one step: the wind and the places take effect
+    if (career && me) startCareer(this.sim.world, me);
     this.started = true;
     this.rebuildShipImages();
     this.wake.clear();
@@ -3585,6 +3634,7 @@ export class SeaScene extends Phaser.Scene {
       const sl = sideLine(this.side, this.navyNation); // M4c-1: the first message says which side you sail for
       this.messageLog.add({ atSeconds: 0, title: sl.title, line: sl.line, good: true });
       this.battleLog.add(0, `${sl.title}. ${sl.line}`);
+      if (career) this.boardToast = { toast: { title: 'YOUR CAREER BEGINS', line: 'OPEN THE PORT (THE ROUND i) AND TAKE A JOB FROM ITS BOARD. NOBODY IS YOUR ENEMY YET', good: true }, until: this.time.now + toastMs(12000) };
     }
   }
 
@@ -3612,7 +3662,8 @@ export class SeaScene extends Phaser.Scene {
   private saveNow(): void {
     this.saveClock = 0;
     if (!this.started || this.arena || this.lanClient) return;
-    if (this.ended || this.banner.isShown()) {
+    const career = this.sim.world.career !== undefined;
+    if (!career && (this.ended || this.banner.isShown())) {
       clearSession();
       clearSession(lastBattleStore());
       return;
@@ -3624,7 +3675,7 @@ export class SeaScene extends Phaser.Scene {
       scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, charted: [...this.chartState.known], log: this.battleLog.exportLines(), counts: c },
     };
     saveSession(battle);
-    saveSession(battle, lastBattleStore()); // VB-1f: this one outlives the browser (iPad asleep)
+    saveSession(battle, career ? careerStore() : lastBattleStore()); // CR-0: a career has a place of its own; VB-1f: this one outlives the browser (iPad asleep)
   }
 
   /** Go on with a kept battle: the same world, paused, so you can look round before the sea moves again. */
@@ -3907,6 +3958,7 @@ export class SeaScene extends Phaser.Scene {
   private showPauseMenu(): void {
     this.pauseMenu.show({
       ...this.pauseLines(),
+      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT' } : {}),
       touch: this.touch !== null,
       textLabel: this.screenFit.isPhone ? this.textSizeLabel() : '',
       fireLabel: this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
@@ -3966,6 +4018,17 @@ export class SeaScene extends Phaser.Scene {
     const { me, foes } = this.battleRows();
     if (!me) return;
     const world = this.sim.world;
+    if (world.career) {
+      // CR-0: a career does not end: it is saved, and the title screen comes
+      this.saveNow();
+      clearSession();
+      this.storeBattleLog();
+      this.started = false; // (the page goes: nothing more is written)
+      const url = new URL(window.location.href);
+      url.searchParams.delete('nosplash');
+      window.location.replace(url.toString());
+      return;
+    }
     // LIFE-1: the nations fight each other now: only what YOU did counts for the verdict (the credit ledger, MP-12)
     const mine = world.fleet ? (world.credit?.points[this.myId] ?? 0) + Object.values(world.credit?.damage ?? {}).reduce((sum, l) => sum + (l[this.myId] ?? 0), 0) : undefined;
     const verdict = battleVerdict(me, foes, mine);

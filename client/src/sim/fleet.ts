@@ -12,6 +12,7 @@ import namesJson from '../data/shipNames.json';
 import { chooseTargets, noteHits, portSpot } from './arena';
 import { newBot, portsFor } from './bot';
 import { captainOf, sideOfCaptain, humanIds, isHuman } from './captains';
+import { atPeace, factionOf, isFree } from './career';
 import { applyCommand } from './commands';
 import { forgetCaptain } from './condition';
 import { releaseEscortsOf } from './convoy';
@@ -209,6 +210,7 @@ export function isFoe(world: World, ship: ShipState, bot: BotState, known: ShipS
   if (bot.hitBy?.id === real.id || bot.foes?.some((f) => f.id === real.id && f.untilTick > world.tick)) return true;
   const flag = known.nation;
   if (flag === undefined) return true;
+  if (isFree(world, real.id)) return !!bot.renegade || !atPeace(real, factionOf(world, ship)); // CR-0: a free captain has only the enemies he made
   const outcast = world.bots.some((b) => b.shipId === real.id && b.renegade) || sideOfCaptain(world, real.id) === 'renegade';
   if (bot.renegade) return true;
   if (isPirate(ship)) return flag !== 'pirates' || outcast;

@@ -1,0 +1,122 @@
+// CR-0: the career on the screen: its own save, the words about how each side stands to you, the panel of the title screen. Pure: no Phaser.
+import { CAREER, standings } from '../sim/career';
+import type { ShipState, SimEvent, World } from '../sim/types';
+import { SHIP_CLASSES } from '../sim/data';
+import { MAX_SAVE_CHARS, clearSession, lastingStorage, loadSession, validSnapshot } from './sessionSave';
+import type { SessionSnapshot, StorageLike } from './sessionSave';
+import { buttonWidth } from './titleLayout';
+import type { Rect } from './titleLayout';
+import type { CardSection } from './shipConsole';
+
+export const CAREER_KEY = 'naval.career';
+/** A career is kept as long as the browser keeps it. */
+export const CAREER_MAX_AGE_MS = 10 * 365 * 24 * 3600 * 1000;
+
+/** The browser's lasting storage, with the career under its own key (the helpers of the session save read and write it). */
+export function careerStore(store: StorageLike | null = lastingStorage()): StorageLike | null {
+  return store && { getItem: () => store.getItem(CAREER_KEY), setItem: (_k, v) => store.setItem(CAREER_KEY, v), removeItem: () => store.removeItem(CAREER_KEY) };
+}
+
+const isCareer = (s: SessionSnapshot | null): s is SessionSnapshot => !!s?.world.career;
+
+export function loadCareer(store: StorageLike | null = lastingStorage(), now: number = Date.now()): SessionSnapshot | null {
+  const s = loadSession(careerStore(store), now, CAREER_MAX_AGE_MS);
+  return isCareer(s) ? s : null;
+}
+
+export function forgetCareer(store: StorageLike | null = lastingStorage()): void {
+  clearSession(careerStore(store));
+}
+
+/** The text of a career file (LOAD FILE), checked like a kept one; null: it is no career of this game. */
+export function readCareerFile(text: string, now: number = Date.now()): SessionSnapshot | null {
+  if (text.length > MAX_SAVE_CHARS) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return validSnapshot(parsed, now, CAREER_MAX_AGE_MS) && isCareer(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function careerFileName(now: Date = new Date()): string {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `csgp-career-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
+}
+
+const NAMES: Record<string, string> = { england: 'ENGLAND', spain: 'SPAIN', france: 'FRANCE', netherlands: 'THE DUTCH', pirates: 'THE BROTHERHOOD' };
+export const factionName = (f: string): string => NAMES[f] ?? f.toUpperCase();
+
+/** A game day has 24 hours of 30 seconds. */
+const DAY_TICKS = 12 * 60 * 30;
+export const careerDay = (world: Pick<World, 'tick'>): number => 1 + Math.floor(world.tick / DAY_TICKS);
+
+/** The two lines about a kept career on the title screen. */
+export function careerWords(s: SessionSnapshot): string[] {
+  const c = s.world.career!;
+  const me = s.world.ships.find((x) => x.id === c.shipId);
+  const foes = standings(me ?? {}).filter((x) => x.enemy).map((x) => factionName(x.faction));
+  const cls = me && !me.sunk ? (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toString().toUpperCase() : 'NO SHIP';
+  return [`DAY ${careerDay(s.world)}: ${cls}, ${Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0))} GOLD`, `${s.world.jobBook?.done[c.shipId] ?? 0} JOBS, ${c.sunk} SUNK, ${c.taken} TAKEN`, foes.length > 0 ? `ENEMIES: ${foes.join(', ')}` : 'AT PEACE WITH ALL'];
+}
+
+/** What the captain hears when a side changes its mind about him. */
+export function standingMessage(e: SimEvent, myId: number): { title: string; line: string; good: boolean } | null {
+  if (e.type !== 'standing' || e.shipId !== myId) return null;
+  const n = factionName(e.faction);
+  const plural = e.faction === 'netherlands';
+  if (e.state === 'warned') return { title: 'CAREFUL, CAPTAIN!', line: `YOU HIT A SHIP OF ${n}. ${CAREER.strikes - 1} MORE HITS AND ${n} WILL HUNT YOU`, good: false };
+  if (e.state === 'enemy') return { title: `${n} ${plural ? 'ARE' : 'IS'} YOUR ENEMY`, line: 'THEIR SHIPS, PORTS AND VILLAGES FIGHT YOU NOW. ANOTHER SHIP CLEARS YOUR NAME, IF THEY DO NOT SEE YOU CHANGE', good: false };
+  return { title: `${n} ${plural ? 'HAVE' : 'HAS'} LOST YOU`, line: 'NOBODY OF THEIRS KNOWS YOUR NEW SHIP', good: true };
+}
+
+/** The section of the ship card: how each side stands to you, and what you have done. */
+export function careerSection(world: World, me: ShipState): CardSection | null {
+  const c = world.career;
+  if (!c || c.shipId !== me.id) return null;
+  return {
+    title: `CAREER, DAY ${careerDay(world)}`,
+    cells: standings(me).map((s) => ({ icon: s.enemy ? 'swords' : 'flag', label: s.faction === 'pirates' ? 'PIRATES' : s.faction === 'netherlands' ? 'DUTCH' : factionName(s.faction), value: s.enemy ? 'ENEMY' : 'PEACE', dim: false })),
+    note: `${world.jobBook?.done[me.id] ?? 0} JOBS   ${c.sunk} SUNK   ${c.taken} TAKEN   ${c.lost} SHIPS LOST   MOST GOLD ${c.bestGold}`,
+  };
+}
+
+export const CAREER_LABELS = { go: 'CONTINUE', fresh: 'NEW CAREER', sure: 'SURE? THE OLD ONE IS LOST', save: 'SAVE TO FILE', load: 'LOAD FILE', back: 'BACK ' } as const;
+export const CAREER_INTRO = ['A FREE CAPTAIN: A SLOOP, HALF A CREW, A LITTLE GOLD.', 'YOU SERVE NOBODY AND EVERY PORT IS OPEN TO YOU.', 'TAKE JOBS ON THE PORT BOARDS. WHOM YOU ATTACK, HUNTS YOU.', 'A LOST SHIP COSTS HALF THE GOLD; THE CAREER GOES ON.', 'IT IS SAVED BY ITSELF IN THIS BROWSER.'] as const;
+
+export interface CareerPanel {
+  plate: Rect;
+  headY: number;
+  textY: number;
+  /** go and fresh side by side (no save: fresh alone), the files under them, BACK. */
+  go: Rect;
+  fresh: Rect;
+  save: Rect;
+  load: Rect;
+  back: Rect;
+}
+
+/** The career panel in the middle of the title screen. `lines`: rows of text (12 px each). */
+export function careerPanel(width: number, height: number, lines: number, kept: boolean, sure = false): CareerPanel {
+  const h = 24;
+  const gap = 8;
+  const bw = (s: string): number => buttonWidth(s);
+  const freshW = bw(sure ? CAREER_LABELS.sure : CAREER_LABELS.fresh);
+  const goW = kept ? bw(CAREER_LABELS.go) : 0;
+  const w = Math.min(width - 12, 500);
+  const plateH = 12 + 20 + lines * 12 + 10 + h + gap + h + 10;
+  const plate = { x: Math.round((width - w) / 2), y: Math.max(4, Math.round((height - plateH) / 2)), w, h: plateH };
+  const row = (widths: number[], y: number): Rect[] => {
+    let x = Math.round(width / 2 - (widths.reduce((s, v) => s + v, 0) + gap * (widths.length - 1)) / 2);
+    return widths.map((v) => {
+      const r = { x, y, w: v, h };
+      x += v + gap;
+      return r;
+    });
+  };
+  const y1 = plate.y + 12 + 20 + lines * 12 + 10;
+  const none: Rect = { x: -500, y: -500, w: 0, h: 0 };
+  const top = kept ? row([goW, freshW], y1) : row([freshW], y1);
+  const files = kept ? row([bw(CAREER_LABELS.save), bw(CAREER_LABELS.load), bw(CAREER_LABELS.back)], y1 + h + gap) : row([bw(CAREER_LABELS.load), bw(CAREER_LABELS.back)], y1 + h + gap);
+  return { plate, headY: plate.y + 10, textY: plate.y + 32, go: kept ? top[0]! : none, fresh: kept ? top[1]! : top[0]!, save: kept ? files[0]! : none, load: kept ? files[1]! : files[0]!, back: files[files.length - 1]! };
+}

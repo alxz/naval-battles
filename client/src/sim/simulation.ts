@@ -1,6 +1,7 @@
 import { stepArena } from './arena';
 import { stepCredit } from './credit';
 import { stepVillageAlarm, stepPostOrders } from './villageBots';
+import { stepCareer } from './career';
 import { stepTerms } from './villageAssault';
 import { stepVillages } from './villages';
 import { stepConvoys } from './convoy';
@@ -92,6 +93,7 @@ export class Simulation implements SimulationLike {
       stepVillageAlarm(this.world); // VIL-3: the owner's ships answer a landing
       stepPostOrders(this.world); // VIL-8: a side sends a warship to take a passage village
       stepFleet(this.world, STEP_SECONDS); // LIFE-1: Solo and LAN: nations at war, lost ships replaced
+      stepCareer(this.world); // CR-0: who holds it against the free captain
       stepArena(this.world, STEP_SECONDS); // the auto-bot arena only (it reads this step's events)
       if (!this.world.arena && this.world.tick % 30 === 0) stepConvoys(this.world, ISLANDS); // Squadrons 3: caravans in Solo (the arena does it in stepArena)
       this.events.push(...this.world.events);

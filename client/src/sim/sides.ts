@@ -10,9 +10,9 @@ import { falseFlagFor, WAR_NATIONS } from './nation';
 import type { Nation } from './nation';
 import type { ShipState } from './types';
 
-export type PlayerSide = 'pirate' | 'navy' | 'renegade';
+export type PlayerSide = 'pirate' | 'navy' | 'renegade' | 'free'; // CR-0: 'free' = the free captain of a career
 
-export const SIDES: readonly PlayerSide[] = ['pirate', 'navy', 'renegade'];
+export const SIDES: readonly Exclude<PlayerSide, 'free'>[] = ['pirate', 'navy', 'renegade'];
 
 /** The nation a Navy captain serves in this battle: from the seed, never the pirates. */
 export function navyNationFor(seed: number): Nation {
@@ -26,12 +26,12 @@ export function navyNationFor(seed: number): Nation {
 
 /** Your flag for a side (`navyNation` only matters for 'navy'). */
 export function playerNationFor(side: PlayerSide, navyNation: Nation): Nation {
-  return side === 'navy' ? navyNation : 'pirates';
+  return side === 'navy' ? navyNation : side === 'free' ? 'netherlands' : 'pirates';
 }
 
 /** True when `ship` sails with you under this side (a friend: same team, no boarding, no goal). */
 export function isFriendOf(side: PlayerSide, navyNation: Nation, ship: { nation?: string }): boolean {
-  if (side === 'renegade') return false;
+  if (side === 'renegade' || side === 'free') return false;
   if (side === 'pirate') return ship.nation === 'pirates';
   return ship.nation === navyNation;
 }
@@ -78,5 +78,6 @@ export function friendEnemyFor(ships: readonly ShipState[], friend: ShipState): 
 export function sideLine(side: PlayerSide, navyNation: Nation): { title: string; line: string } {
   if (side === 'pirate') return { title: 'YOU SAIL AS A PIRATE', line: 'Your flag is the black one (by the compass). Pirates are your brothers; every other ship is a prize.' };
   if (side === 'navy') return { title: `YOU SERVE ${navyNation.toUpperCase()}`, line: `Your flag is ${navyNation} (by the compass). Ships of ${navyNation} are friends; pirates and other nations are enemies.` };
+  if (side === 'free') return { title: 'A FREE CAPTAIN', line: 'You serve nobody: a neutral flag, every port is open. Attack a side and it becomes your enemy.' };
   return { title: 'YOU ARE A RENEGADE', line: 'Your flag is the red one (by the compass): no quarter, against everybody. Nobody is your friend.' };
 }

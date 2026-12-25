@@ -11,6 +11,11 @@ import { MOTION, SPLASH_LABELS, TITLE_LINES, artSize, patrol, randomSide, scroll
 import type { SplashLayout } from '../view/splash';
 import { howLayout, inside, sideLayout, wrapText } from '../view/titleLayout';
 import type { PlayerSide } from '../sim/sides';
+import { CAREER_INTRO, CAREER_LABELS, careerFileName, careerPanel, careerStore, careerWords, loadCareer, readCareerFile } from '../view/careerView';
+import type { CareerPanel } from '../view/careerView';
+import { saveSession } from '../view/sessionSave';
+import type { SessionSnapshot } from '../view/sessionSave';
+import { FilePick } from './FilePick';
 import type { Rect } from '../view/titleLayout';
 import { VERSION } from '../view/version';
 import { CodeBox } from './CodeBox';
@@ -28,7 +33,7 @@ import { paint, snap, textStyle } from './text';
  * ARENA asks for the code of the day (view/arenaCode.ts) in every build; the right code also opens the gear until the page is reloaded.
  * The pictures are made by tools/make_title.py (public/assets/title/); the words are live pixel-font text; the layout is view/splash.ts.
  */
-type State = 'tap' | 'menu' | 'how' | 'code' | 'side' | 'lan';
+type State = 'career' | 'tap' | 'menu' | 'how' | 'code' | 'side' | 'lan';
 
 const BTN_FILL = 0x10243c;
 const BTN_EDGE = 0xcfe6f7;
@@ -76,6 +81,12 @@ export class TitleScene extends Phaser.Scene {
   private lastWords = ''; // VB-1f: what CONTINUE goes on with ('' = nothing kept)
   private contTitle!: Phaser.GameObjects.Text;
   private contLine!: Phaser.GameObjects.Text;
+  private careerHead!: Phaser.GameObjects.Text; // CR-0: the panel of the career
+  private careerText!: Phaser.GameObjects.Text;
+  private careerSure = false; // NEW CAREER pressed once while an old one is kept
+  private careerNote = '';
+  private kept: SessionSnapshot | null = null; // the career in this browser
+  private filePick!: FilePick;
   private wrong = 0; // seconds a WRONG CODE note stays
   private width = 640;
   private height = 400;
@@ -151,7 +162,7 @@ export class TitleScene extends Phaser.Scene {
     const text = (kind: 'main' | 'big' | 'huge', colour: string, depth = 12): Phaser.GameObjects.Text => this.add.text(0, 0, '', textStyle(kind, colour)).setDepth(depth);
     // Two title lines, each with a dark copy below it (the shadow).
     for (let i = 0; i < 4; i++) this.titleTexts.push(text('huge', i < 2 ? '#2a1008' : GOLD, i < 2 ? 11 : 12).setOrigin(0.5, 0));
-    for (const k of [...Object.values(SPLASH_LABELS), 'BACK', 'NEXT', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k).setVisible(false));
+    for (const k of [...Object.values(SPLASH_LABELS), 'BACK', 'NEXT', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...Object.values(CAREER_LABELS), ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k.trim()).setVisible(false));
     this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText('TAP TO SET SAIL');
     this.footer = text('main', GOLD).setOrigin(0.5, 0);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
@@ -162,6 +173,11 @@ export class TitleScene extends Phaser.Scene {
     this.contLine = this.add.text(0, 0, this.lastWords, textStyle('small', '#d8ffd8')).setDepth(12).setOrigin(0.5, 0).setVisible(false);
     this.sideHead = text('big', GOLD).setOrigin(0.5, 0).setText(sidesJson.header).setVisible(false);
     for (let i = 0; i < sidesJson.sides.length; i++) this.sideTexts.push(text('main', '#cfe6f7').setVisible(false));
+    this.careerHead = text('big', GOLD).setOrigin(0.5, 0).setText('CAREER').setVisible(false);
+    this.careerText = text('main', '#cfe6f7').setOrigin(0.5, 0).setAlign('center').setLineSpacing(3).setVisible(false);
+    this.careerSure = false;
+    this.careerNote = '';
+    this.filePick = new FilePick((t) => this.careerFile(t));
     this.codeHead = text('big', GOLD).setOrigin(0.5, 0).setText('ARENA CODE');
     this.codeNote = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.codeBox = new CodeBox();
@@ -173,6 +189,7 @@ export class TitleScene extends Phaser.Scene {
     kb?.on('keydown', (e: KeyboardEvent) => this.key(e));
     this.events.once('shutdown', () => {
       this.codeBox.destroy();
+      this.filePick.destroy();
       this.fit.dispose();
     });
     this.fit = new ScreenFit(this, (l) => this.layoutAll(l.width, l.height));
@@ -284,6 +301,7 @@ export class TitleScene extends Phaser.Scene {
       this.contTitle.setPosition(Math.round(r.x + r.w / 2), r.y + 6);
       this.contLine.setPosition(Math.round(r.x + r.w / 2), r.y + 20);
     }
+    show('CAREER', l.buttons.career, this.state === 'menu', true);
     show('HOW', l.buttons.how, this.state === 'menu');
     show('ARENA', l.buttons.arena, this.state === 'menu');
     show('LAN', l.buttons.lan, this.state === 'menu');
@@ -292,6 +310,7 @@ export class TitleScene extends Phaser.Scene {
       g.fillStyle(0x08162a, 0.85).fillRect(how.panel.x, how.panel.y, how.panel.w, how.panel.h);
       g.lineStyle(1, BTN_EDGE, 0.8).strokeRect(how.panel.x + 0.5, how.panel.y + 0.5, how.panel.w - 1, how.panel.h - 1);
     }
+    this.drawCareer(g, show);
     const sideOn = this.state === 'side';
     const sl = sideLayout(this.width, this.height, sidesJson.sides);
     if (sideOn) {
@@ -325,6 +344,96 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
+  // ---------------------------------------------------------------- the career (CR-0)
+
+  private careerLines(): string[] {
+    const kept = this.kept;
+    return [...(kept ? careerWords(kept) : CAREER_INTRO), ...(this.careerNote ? [this.careerNote] : [])];
+  }
+
+  private careerRects(): CareerPanel {
+    return careerPanel(this.width, this.height, this.careerLines().length, this.kept !== null, this.careerSure);
+  }
+
+  private drawCareer(g: Phaser.GameObjects.Graphics, show: (k: string, rect: Rect, on: boolean, gold?: boolean) => void): void {
+    const on = this.state === 'career';
+    this.careerHead.setVisible(on);
+    this.careerText.setVisible(on);
+    if (!on) {
+      for (const k of Object.values(CAREER_LABELS)) this.labels.get(k)!.setVisible(false);
+      this.filePick.hide();
+      return;
+    }
+    const p = this.careerRects();
+    const kept = this.kept !== null;
+    g.fillStyle(0x000000, 0.45).fillRect(0, 0, this.width, this.height);
+    g.fillStyle(0x08162a, 0.94).fillRect(p.plate.x, p.plate.y, p.plate.w, p.plate.h);
+    g.lineStyle(1, 0xffe066, 0.9).strokeRect(p.plate.x + 0.5, p.plate.y + 0.5, p.plate.w - 1, p.plate.h - 1);
+    const c = Math.round(this.width / 2);
+    this.careerHead.setPosition(c, p.headY);
+    this.careerText.setText(this.careerLines().join('\n')).setPosition(c, p.textY);
+    show(CAREER_LABELS.go, p.go, kept, true);
+    show(CAREER_LABELS.fresh, p.fresh, !this.careerSure, !kept);
+    show(CAREER_LABELS.sure, p.fresh, this.careerSure, true);
+    show(CAREER_LABELS.save, p.save, kept);
+    show(CAREER_LABELS.load, p.load, true);
+    show(CAREER_LABELS.back, p.back, true);
+    const z = this.fit.layout.cssZoom;
+    const r = this.game.canvas.getBoundingClientRect();
+    this.filePick.show(r.left + p.load.x * z, r.top + p.load.y * z, p.load.w * z, p.load.h * z);
+  }
+
+  private tapCareer(x: number, y: number): void {
+    const p = this.careerRects();
+    if (inside(p.go, x, y)) this.sailCareer('go');
+    else if (inside(p.fresh, x, y)) this.newCareer();
+    else if (inside(p.save, x, y)) this.saveCareerFile();
+    else if (inside(p.back, x, y)) this.closeCareer();
+  }
+
+  private closeCareer(): void {
+    this.careerSure = false;
+    this.careerNote = '';
+    this.setState('menu');
+  }
+
+  /** NEW CAREER; an old one is lost only after a second press. */
+  private newCareer(): void {
+    if (this.kept && !this.careerSure) {
+      this.careerSure = true;
+      this.redraw();
+      return;
+    }
+    this.sailCareer('new');
+  }
+
+  private sailCareer(career: 'new' | 'go'): void {
+    this.sfx('ship-bell');
+    this.scene.start('Sea', { career });
+  }
+
+  private saveCareerFile(): void {
+    const text = careerStore()?.getItem('');
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = careerFileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    this.careerNote = `SAVED: ${careerFileName()}`.toUpperCase();
+    this.redraw();
+  }
+
+  private careerFile(text: string): void {
+    const s = readCareerFile(text);
+    const ok = s !== null && saveSession(s, careerStore());
+    if (ok) this.kept = s;
+    this.careerNote = ok ? 'THE CAREER IS LOADED: CONTINUE' : 'THIS FILE IS NO CAREER OF THIS GAME';
+    this.careerSure = false;
+    this.redraw();
+  }
+
   // ---------------------------------------------------------------- input
 
   /** JOB-1 (your wish 22 Dec): a wave at every choice (each button its own), the ship's bell at the last one. Before the first tap the browser keeps sound off: nothing is played then. */
@@ -345,11 +454,13 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.state === 'menu') {
       if (this.lastWords !== '' && inside(this.continueRect(), x, y)) this.startGame(false, undefined, true);
+      else if (inside(l.buttons.career, x, y)) this.setState('career');
       else if (inside(l.buttons.solo, x, y)) this.setState('side');
       else if (inside(l.buttons.how, x, y)) this.setState('how');
       else if (inside(l.buttons.arena, x, y)) this.openArena();
       else if (inside(l.buttons.lan, x, y)) this.openLan();
-    } else if (this.state === 'side') {
+    } else if (this.state === 'career') this.tapCareer(x, y);
+    else if (this.state === 'side') {
       const sl = sideLayout(this.width, this.height, sidesJson.sides);
       const row = sl.rows.find((r) => inside(r.button, x, y));
       if (row) this.startGame(false, row.side === 'random' ? randomSide(SIDE_KEYS, Math.random()) : (row.side as PlayerSide));
@@ -380,11 +491,16 @@ export class TitleScene extends Phaser.Scene {
     } else if (this.state === 'menu') {
       if (this.lastWords !== '' && (k === 'enter' || k === 'c')) this.startGame(false, undefined, true);
       else if (k === 'enter' || k === 'b' || k === 's') this.setState('side');
+      else if (k === 'r') this.setState('career');
       else if (k === 'h') this.setState('how');
       else if (k === 'a') {
         e.preventDefault(); // the letter must not land in the code field that opens
         this.openArena();
       } else if (k === 'l') this.openLan();
+    } else if (this.state === 'career') {
+      if (k === 'escape' || k === 'backspace') this.closeCareer();
+      else if (k === 'enter' && this.kept) this.sailCareer('go');
+      else if (k === 'enter' || k === 'n') this.newCareer();
     } else if (this.state === 'side') {
       // RANDOM is the 4th row: key 4 or X (R stays RENEGADE).
       const hit = sidesJson.sides.find((x, i) => k === String(i + 1) || (x.side === 'random' ? k === 'x' : k === x.label[0]!.toLowerCase()));
@@ -407,6 +523,7 @@ export class TitleScene extends Phaser.Scene {
     // the way back draws the water back; HOW TO PLAY splashes; the arena's code rolls in like surf
     this.sfx(s === 'how' ? 'wave-splash' : s === 'code' ? 'wave-surf' : s === 'menu' && this.state !== 'tap' ? 'wave-back' : 'title-wave');
     this.state = s;
+    if (s === 'career') this.kept = loadCareer();
     this.layoutTexts();
     this.redraw();
   }

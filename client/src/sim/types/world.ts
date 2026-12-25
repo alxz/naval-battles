@@ -21,7 +21,7 @@ export interface Captain {
   /** His side of a boarding (attack or defence) waits for his own plan (the boarding screen); false = AUTO. */
   manualBoarding: boolean;
   /** LAN-3: whom he sails for (absent: the side of the world, `World.captainSide`, as in Solo). `navy`: the nation of a navy captain. */
-  side?: 'pirate' | 'navy' | 'renegade';
+  side?: 'pirate' | 'navy' | 'renegade' | 'free';
   navy?: string;
   /** M4-4: he took a ship and has not decided yet: the prize waits struck (take / prize / sink / release). MP-2: `openedTick` for the LAN timer. */
   prizeWindow?: { prizeId: number; openedTick?: number };
@@ -48,6 +48,19 @@ export interface FleetState {
   navy: string; // the nation of a Navy captain
   due: { shipId: number; tick: number; x: number; y: number }[]; // lost ships: when the new one sails, and where the old one was lost
   lives: number; // new ships so far (for the names)
+}
+
+/** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
+export interface CareerState {
+  shipId: number;
+  strikes: Record<string, number>; // stray balls that hit a side that is not his enemy yet
+  struckBy: number[]; // ships that fired on him first: he may answer
+  purse?: number; // the gold saved from a lost ship, for the new life
+  sunk: number;
+  taken: number;
+  villages: number;
+  lost: number; // ships he lost
+  bestGold: number;
 }
 
 export interface World {
@@ -118,7 +131,8 @@ export interface World {
   landings?: Landing[];
   villageIntel?: Record<string, Record<number, VillageIntel>>;
   /** VIL-1: the side the captains sail for (Solo and LAN; absent in the arena): a renegade captain holds villages for himself alone. */
-  captainSide?: 'pirate' | 'navy' | 'renegade';
+  captainSide?: 'pirate' | 'navy' | 'renegade' | 'free';
+  career?: CareerState; // CR-0: the free captain of a career (sim/career.ts)
   /** MP-13: the goals of the captains of a LAN game, by name (sim/captainGoals.ts); absent in Solo and the arena. */
   goals?: Record<string, CaptainGoal>;
   /** LS-6: the carry contracts taken from a port's board (one a ship). */

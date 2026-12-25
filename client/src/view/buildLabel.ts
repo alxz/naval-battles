@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'your settings are kept for the next session (sound, volume, auto zoom, Christmas look, how you post your men in a storm, a guard and a boarding); LAN: a village belongs to the captain who took it, he alone gets the alarm and answers the terms, and when he is at his village he commands the defence from the walls himself';
+export const BUILD_NOTE = 'a new mode CAREER: a free captain with a small sloop, every port is open, nobody hunts you until you attack; your enemies stand on the ship card, another ship clears your name; a lost ship costs half the gold and the career goes on; it is saved by itself and can be written to a file';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

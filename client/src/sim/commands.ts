@@ -1,3 +1,4 @@
+import { newLife } from './career';
 import { callForHelp } from './friends';
 import { callBoats } from './towFree';
 import { giveMap, startDig } from './treasure';
@@ -68,7 +69,7 @@ export function applyCommand(world: World, command: Command): void {
   const ship = world.ships.find((s) => s.id === command.shipId);
   if (!ship) return;
   // A sunk ship takes no orders (M3 step 4b): no rudder, sails, guns or ammunition until it is placed again.
-  if (ship.sunk && command.type !== 'placeShip') return;
+  if (ship.sunk && command.type !== 'placeShip' && command.type !== 'newLife') return;
 
   switch (command.type) {
     case 'setRudder':
@@ -251,6 +252,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageArms':
       giveArms(world, ship, command.villageId, command.arms);
+      break;
+    case 'newLife':
+      newLife(world, ship, command.headingRad);
       break;
     case 'villageCommand':
       takeCommand(world, ship, command.villageId, command.on);

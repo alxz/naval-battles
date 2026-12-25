@@ -76,6 +76,8 @@ export interface Contract {
   tipX?: number;
   tipY?: number;
   stage?: 'fetch' | 'deliver';
+  /** MIS-1: the ships this job has put to sea: the watch before a port, the raider at a village. */
+  guards?: number[];
   /** QB-4: the kraken was called for this job (once it dives away it may be called again). */
   summoned?: boolean;
 }

@@ -53,7 +53,7 @@ interface Serves {
 
 function choiceOf(s: Serves | undefined): SideChoice {
   if (!s || s.side === 'navy') return (s?.nation ?? 'spain') as SideChoice;
-  return s.side;
+  return s.side === 'free' ? 'renegade' : s.side; // CR-0: a career is Solo only
 }
 
 function choicesDiffer(s: Serves, side: PlayerSide, nation: Nation): boolean {

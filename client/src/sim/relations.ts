@@ -30,10 +30,11 @@ export function atWar(a: string, b: string, p: RelationParams = RELATIONS): bool
 }
 
 /** The port's view of this ship (by her own flag: inside the safe water nobody hides it). */
-export function relationOf(ship: Pick<ShipState, 'nation'>, port: Pick<Port, 'owner'>, p: RelationParams = RELATIONS): Relation {
+export function relationOf(ship: Pick<ShipState, 'nation' | 'foes'>, port: Pick<Port, 'owner'>, p: RelationParams = RELATIONS): Relation {
   const owner = port.owner;
   const flag = ship.nation;
   if (!owner || !flag) return 'friend';
+  if (ship.foes?.includes(owner)) return 'enemy'; // CR-0: a free captain who attacked this side
   if (owner === flag) return 'own';
   if (owner === 'pirates') return 'neutral';
   if (flag === 'netherlands') return 'friend';
@@ -42,11 +43,11 @@ export function relationOf(ship: Pick<ShipState, 'nation'>, port: Pick<Port, 'ow
 }
 
 /** The port's dues for this ship: the base fee, by her class, times the relation's factor (rounded to whole gold). */
-export function feeFor(ship: Pick<ShipState, 'nation' | 'shipClass'>, port: Pick<Port, 'owner'>, baseFee: number, p: RelationParams = RELATIONS): number {
+export function feeFor(ship: Pick<ShipState, 'nation' | 'shipClass' | 'foes'>, port: Pick<Port, 'owner'>, baseFee: number, p: RelationParams = RELATIONS): number {
   return Math.round(baseFee * (p.classFee[ship.shipClass] ?? 1) * p.dues[relationOf(ship, port, p)]);
 }
 
 /** Does the port sell her this (powder and ball, new hands)? */
-export function serves(ship: Pick<ShipState, 'nation'>, port: Pick<Port, 'owner'>, service: Service, p: RelationParams = RELATIONS): boolean {
+export function serves(ship: Pick<ShipState, 'nation' | 'foes'>, port: Pick<Port, 'owner'>, service: Service, p: RelationParams = RELATIONS): boolean {
   return !(p.refuse[relationOf(ship, port, p)] ?? []).includes(service);
 }

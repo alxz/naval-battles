@@ -1,0 +1,7 @@
+{
+  "startGold": 150,
+  "startCrewShare": 0.5,
+  "strikes": 3,
+  "lossGoldShare": 0.5,
+  "cleanSlateM": 1500
+}

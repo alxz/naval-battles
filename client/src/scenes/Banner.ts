@@ -53,6 +53,13 @@ export class Banner {
     this.height = height;
   }
 
+  /** CR-0: the words of the button (SAIL AGAIN, or A NEW SHIP in a career). */
+  setButton(words: string): void {
+    this.words = words;
+  }
+
+  private words = 'SAIL AGAIN';
+
   /** Ask for the banner; it appears after a short pause. Asking again changes nothing. */
   request(kind: BannerKind, line: string, stats: string, title?: string, now = false): void {
     if (this.kind !== null) return;
@@ -121,7 +128,7 @@ export class Banner {
     this.title.setPosition(cx, y + 14).setVisible(true);
     this.line.setPosition(cx, y + 42).setVisible(true);
     this.stats.setPosition(cx, y + (touch ? 58 : 62) + lineExtra).setVisible(true);
-    this.button.setText(touch ? 'SAIL AGAIN' : 'SAIL AGAIN (Enter)').setPosition(bx + bw / 2, by + 6).setVisible(true);
+    this.button.setText(touch ? this.words : `${this.words} (Enter)`).setPosition(bx + bw / 2, by + 6).setVisible(true);
     this.hit.setPosition(bx + bw / 2, by + bh / 2).setSize(bw, bh);
     if (!this.hit.input?.enabled) this.hit.setInteractive();
     this.hit.input?.hitArea.setTo(0, 0, bw, bh);

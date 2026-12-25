@@ -11,6 +11,7 @@ export interface Contact {
   screenX: number;
   screenY: number;
   distance: number;
+  calm?: boolean; // CR-0: at peace with you: a pale triangle
 }
 
 /**
@@ -51,7 +52,7 @@ export class EdgeMarkers {
       const tip = { x: m.x + cos * 8, y: m.y + sin * 8 };
       const left = { x: m.x - sin * 6, y: m.y + cos * 6 };
       const right = { x: m.x + sin * 6, y: m.y - cos * 6 };
-      g.fillStyle(0xe04a3a, 0.9);
+      g.fillStyle(c.calm ? 0xa9bccb : 0xe04a3a, 0.9);
       g.fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
 
       // The distance, a little inside the screen from the triangle.

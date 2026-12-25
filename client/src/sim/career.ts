@@ -1,0 +1,157 @@
+// CR-0: the free captain (docs/solo-career-plan). He serves nobody: his flag is the neutral Dutch one, every port is open to him and nobody
+// hunts him, until he makes enemies himself. In this first step a side (a nation, the Dutch, the Brotherhood of pirates) learns of an attack at
+// once; witnesses come with CR-1.
+//   - a side becomes his enemy when he boards one of its ships, storms its village, or hits it `strikes` times (a stray ball is forgiven);
+//   - who fires on him first may be answered: self-defence costs nothing, nor does the ship his job names;
+//   - another ship clears his name with every side that has nobody near enough to see the change; a lost ship clears it with all;
+//   - a lost ship costs half the gold; the career goes on in a new sloop from the nearest port.
+// The enemies are written on the ship (`ShipState.foes`), because ports, guns and lookouts judge the ship. Pure: no Phaser, no Math.random.
+import careerJson from '../data/career.json';
+import { applyCommand } from './commands';
+import { SHIP_CLASSES } from './data';
+import { refillAmmo } from './ammo';
+import { PORTS } from './port';
+import type { Port } from './port';
+import type { CareerState, ShipState, World } from './types';
+
+export type CareerParams = typeof careerJson;
+export const CAREER: CareerParams = careerJson;
+
+/** The sides that can think well or ill of a free captain. */
+export const FACTIONS = ['england', 'spain', 'france', 'netherlands', 'pirates'] as const;
+export type Faction = (typeof FACTIONS)[number];
+/** The flag of a free captain: the one that every nation leaves in peace. */
+export const FREE_FLAG = 'netherlands';
+
+const isFaction = (x: string | undefined): x is Faction => (FACTIONS as readonly string[]).includes(x ?? '');
+
+/** Is this the ship of a free captain? */
+export function isFree(world: World, shipId: number): boolean {
+  return world.career?.shipId === shipId;
+}
+
+/** Whose ship this is for the free captain: her true flag. A renegade belongs to nobody: hit him as you like. */
+export function factionOf(world: World, ship: ShipState): Faction | undefined {
+  if (world.bots.some((b) => b.shipId === ship.id && b.renegade)) return undefined;
+  const flag = ship.prizeOf?.nation ?? ship.nation;
+  return isFaction(flag) ? flag : undefined;
+}
+
+export function atPeace(ship: Pick<ShipState, 'foes'>, faction: string | undefined): boolean {
+  return faction === undefined || !ship.foes?.includes(faction);
+}
+
+/** Does this ship mean the free captain no harm now? (False for an enemy side, a renegade, and any ship that goes for him.) */
+export function neutralTo(world: World, me: ShipState, other: ShipState): boolean {
+  if (!isFree(world, me.id) || other.id === me.id) return false;
+  const bot = world.bots.find((b) => b.shipId === other.id);
+  if (!bot || bot.renegade || bot.enemyId === me.id) return false;
+  return atPeace(me, factionOf(world, other));
+}
+
+/** Begin a career on this ship: the flag, the purse, half a crew. */
+export function startCareer(world: World, ship: ShipState, p: CareerParams = CAREER): void {
+  world.captainSide = 'free';
+  world.career = { shipId: ship.id, strikes: {}, struckBy: [], sunk: 0, taken: 0, villages: 0, lost: 0, bestGold: p.startGold };
+  ship.nation = FREE_FLAG;
+  ship.team = 0;
+  ship.gold = p.startGold;
+  ship.crew = Math.max(SHIP_CLASSES[ship.shipClass]?.sailCrew ?? 1, Math.round((SHIP_CLASSES[ship.shipClass]?.crew ?? 10) * p.startCrewShare));
+  delete ship.foes;
+}
+
+function makeEnemy(world: World, me: ShipState, c: CareerState, faction: Faction): void {
+  if (me.foes?.includes(faction)) return;
+  me.foes = [...(me.foes ?? []), faction];
+  delete c.strikes[faction];
+  world.events.push({ type: 'standing', shipId: me.id, faction, state: 'enemy' });
+}
+
+/** His job names this ship: what he does to her is the business of the port that hired him. */
+function hired(world: World, me: ShipState, targetId: number): boolean {
+  return (world.contracts ?? []).some((c) => c.shipId === me.id && (c.targetId === targetId || !!c.guards?.includes(targetId)));
+}
+
+/** After the world's step: what the free captain did, and who holds it against him. */
+export function stepCareer(world: World, p: CareerParams = CAREER): void {
+  const c = world.career;
+  const me = c && world.ships.find((s) => s.id === c.shipId);
+  if (!c || !me) return;
+  if (!me.sunk) c.bestGold = Math.max(c.bestGold, Math.floor(me.gold ?? 0));
+  const offend = (target: ShipState | undefined, how: 'hit' | 'boarding'): void => {
+    if (!target || target.id === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id) || hired(world, me, target.id)) return;
+    const faction = factionOf(world, target);
+    if (!faction || me.foes?.includes(faction)) return;
+    if (how === 'boarding') return makeEnemy(world, me, c, faction);
+    const n = (c.strikes[faction] = (c.strikes[faction] ?? 0) + 1);
+    if (n >= p.strikes) makeEnemy(world, me, c, faction);
+    else if (n === 1) world.events.push({ type: 'standing', shipId: me.id, faction, state: 'warned' });
+  };
+  const ship = (id: number): ShipState | undefined => world.ships.find((s) => s.id === id);
+  for (const e of [...world.events]) {
+    if (e.type === 'hit') {
+      if (e.byShipId === me.id) offend(ship(e.shipId), 'hit');
+      else if (e.shipId === me.id && !c.struckBy.includes(e.byShipId)) c.struckBy.push(e.byShipId);
+    } else if (e.type === 'boarding') {
+      if (e.shipId === me.id) offend(ship(e.targetId), 'boarding');
+      else if (e.targetId === me.id && !c.struckBy.includes(e.shipId)) c.struckBy.push(e.shipId);
+    } else if (e.type === 'villageRound' && e.shipId === me.id) {
+      const owner = world.villages?.find((v) => v.id === e.villageId)?.owner;
+      if (e.end !== 'won' && e.end !== 'terms' && isFaction(owner)) makeEnemy(world, me, c, owner);
+    } else if (e.type === 'villageStormed' && e.shipId === me.id) {
+      if (isFaction(e.ownerBefore) && e.men > 0) makeEnemy(world, me, c, e.ownerBefore);
+      if (e.won) c.villages += 1;
+    } else if (e.type === 'sunk') {
+      if (e.byShipId === me.id && e.shipId !== me.id) c.sunk += 1;
+      if (e.shipId === me.id) {
+        c.lost += 1;
+        c.purse = Math.floor((me.gold ?? 0) * p.lossGoldShare);
+      }
+    } else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice !== 'release') {
+      c.taken += 1;
+      if (e.choice === 'take') changeShip(world, me, ship(e.shipId), p);
+    } else if (e.type === 'respawn') c.struckBy = c.struckBy.filter((id) => id !== e.shipId); // a new ship under an old number
+  }
+}
+
+/** He moved to a prize: the old hull took the bad name with it, but for the sides that had a ship near enough to see him change. */
+function changeShip(world: World, me: ShipState, old: ShipState | undefined, p: CareerParams): void {
+  const before = old?.foes ?? [];
+  if (old) delete old.foes;
+  const saw = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
+  const still = before.filter(saw);
+  if (still.length > 0) me.foes = still;
+  else delete me.foes;
+  for (const f of before) if (!still.includes(f) && isFaction(f)) world.events.push({ type: 'standing', shipId: me.id, faction: f, state: 'peace' });
+}
+
+/** The port where a new life begins: the nearest to the loss that is no pirate haven. */
+export function newLifePort(at: { x: number; y: number }, ports: readonly Port[] = PORTS): Port | undefined {
+  return [...ports].filter((q) => !q.haven).sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+}
+
+/** The command `newLife`: the lost captain is back in a new sloop with half his gold; nobody knows the ship. */
+export function newLife(world: World, ship: ShipState, headingRad = 0, p: CareerParams = CAREER): boolean {
+  const c = world.career;
+  if (!c || c.shipId !== ship.id || !ship.sunk) return false;
+  const port = newLifePort(ship);
+  const spot = port ?? ship;
+  applyCommand(world, { type: 'placeShip', shipId: ship.id, x: spot.x, y: spot.y, headingRad, shipClass: 'sloop' });
+  ship.sailLevel = 0;
+  ship.gold = c.purse ?? 0;
+  ship.crew = Math.max(SHIP_CLASSES['sloop']?.sailCrew ?? 1, Math.round((SHIP_CLASSES['sloop']?.crew ?? 10) * p.startCrewShare));
+  refillAmmo(ship);
+  delete ship.foes;
+  delete ship.offender;
+  delete ship.cargo;
+  delete c.purse;
+  c.strikes = {};
+  c.struckBy = [];
+  for (const b of world.bots) if (b.enemyId === ship.id) b.enemyId = -1;
+  return true;
+}
+
+/** How each side stands to him, in order. */
+export function standings(me: Pick<ShipState, 'foes'>): { faction: Faction; enemy: boolean }[] {
+  return FACTIONS.map((faction) => ({ faction, enemy: !!me.foes?.includes(faction) }));
+}

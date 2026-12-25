@@ -10,6 +10,7 @@
 //          evades; a struck or beaten ship he brings alongside, the boarding is yours. A village: he silences its guns.
 // Pure rules: no Phaser, no randomness.
 import { sideOfCaptain } from './captains';
+import { isFree, neutralTo } from './career';
 import { attackPlace, attackShip, isBeaten } from './attack';
 import type { AttackMove } from './attack';
 import { fleeHeading, landAhead, landBetween } from './bot';
@@ -92,6 +93,7 @@ export function kindOfShip(world: World, me: ShipState, o: ShipState, distance: 
   if (shipClass === undefined) return distance <= p.unknownM ? 'warship' : null; // a shape in the dark, close: better not to find out
   if (SHIP_CLASSES[shipClass]?.trader) return 'merchant';
   if (flag !== undefined && world.bots.some((b) => b.shipId === o.id && b.renegade)) return 'pirate';
+  if (neutralTo(world, me, o)) return null; // CR-0: at peace with the free captain
   if (flag === 'pirates') return 'pirate';
   if (flag !== undefined && (sideOfCaptain(world, me.id) ?? world.captainSide) === 'navy' && me.nation && me.nation !== 'pirates' && !atWar(me.nation, flag)) return null;
   return 'warship';
@@ -190,6 +192,7 @@ export function berthHeading(wantRad: number, bearingRad: number, distance: numb
 
 /** May the bosun fire on her at all? A navy captain leaves the traders of nations at peace alone. */
 function lawfulPrey(world: World, me: ShipState, foe: ShipState): boolean {
+  if (isFree(world, me.id)) return !neutralTo(world, me, foe); // CR-0: the bosun makes no new enemies for you
   if ((sideOfCaptain(world, me.id) ?? world.captainSide) !== 'navy' || !me.nation || me.nation === 'pirates') return true;
   const flag = world.sight ? contactOf(world, me.id, foe.id)?.nation : foe.nation;
   return flag !== undefined && (flag === 'pirates' || atWar(me.nation, flag));

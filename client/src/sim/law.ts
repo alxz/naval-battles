@@ -12,6 +12,7 @@
 // (you are helping the port).
 
 import { BOTS, DAMAGE, SHIP_CLASSES } from './data';
+import { atPeace, isFree } from './career';
 import { havenAccess } from './nation';
 import { inTruce } from './truce';
 import { PORTS } from './port';
@@ -140,6 +141,7 @@ export function outlawRenegades(world: World, ports: readonly Port[] = PORTS, d:
     if (ports[port]?.haven) {
       // 3w / 3y (D86): in the pirate haven nobody of its own is outlawed; whoever has no right to lie there is an intruder (an offender at once: the guns fire)
       const trader = !!SHIP_CLASSES[ship.shipClass]?.trader;
+      if (isFree(world, ship.id) && atPeace(ship, 'pirates')) continue; // CR-0: every port is open to a free captain
       if (!havenAccess(ship, trader, BOTS.havenSmugglerShare)) makeOffender(world, ship, port, 'outlaw', d);
       continue;
     }
