@@ -24,6 +24,9 @@
   "termsShare": 0.25,
   "maxDeeds": 2,
   "splits": [[30, 40, 30], [20, 60, 20], [40, 20, 40]],
+  "watches": { "even": [30, 40, 30], "gate": [20, 60, 20], "sides": [40, 20, 40], "left": [60, 20, 20], "right": [20, 20, 60] },
+  "termsSeconds": 20,
+  "alarmSeconds": 20,
   "kinds": {
     "hamlet": { "spirit": 60, "cryTruth": 0.8, "gate": false, "citadel": "none", "pikes": false, "cannon": false, "bell": [3, 6], "maxRounds": 4, "terms": 0.9, "buy": 1.0 },
     "stockade": { "spirit": 80, "cryTruth": 0.65, "gate": true, "citadel": "house", "pikes": true, "cannon": false, "bell": [0, 0], "maxRounds": 6, "terms": 0.6, "buy": 0.6 },

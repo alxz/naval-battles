@@ -28,6 +28,7 @@ export interface AssaultOrders {
   style: WaveStyle;
   help?: boolean[]; // by road: a thrown back group goes to help its neighbours (else to the boats)
   citadel?: CitadelChoice;
+  answer?: boolean; // VB-1d: a living holder answered the terms himself (else the dice)
 }
 
 export type AssaultEnd = 'next' | 'won' | 'terms' | 'lost';
@@ -177,7 +178,7 @@ function citadel(s: Assault, set: AssaultSetting, orders: AssaultOrders, roll: (
   const kind = p.kinds[s.kind];
   if ((orders.citadel ?? 'storm') === 'terms' && !s.offered) {
     s.offered = true;
-    if (roll() < kind.terms) return 'terms';
+    if (orders.answer ?? roll() < kind.terms) return 'terms';
   }
   const means = s.roads.map((r) => r.means);
   const open = means.includes('powder') || (kind.citadel === 'house' && means.includes('fire'));

@@ -54,6 +54,7 @@ export interface AssaultView {
   cry: string | null;
   cryStyle: WaveStyle | null; // the style they shout (it may be a lie)
   offered: boolean;
+  asked: number; // VB-1d: seconds left for a living holder to answer your terms (0: nobody is thinking)
   alarmed: boolean;
   deeds: DeedCard[];
   gateOpen: boolean;
@@ -129,6 +130,9 @@ function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: nu
   ];
 }
 
+/** Whose coats the men of a side wear (no flag: brown hats). */
+export const coatOf = (side: string): string => (side === 'none' || side === 'locals' ? 'netherlands' : side.startsWith('renegade:') || side === 'pirates' ? 'pirates' : side);
+
 /** The screen's numbers while your boats lie at a village that is not yours, else null. */
 export function assaultView(world: World, myId: number): AssaultView | null {
   const me = world.ships.find((s) => s.id === myId);
@@ -140,7 +144,6 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   const s = l.assault;
   const kind = s?.kind ?? kindOf(v, new Set([key]));
   const shown = l.shown;
-  const nationOf = (x: string): string => (x === 'none' || x === 'locals' ? 'netherlands' : x.startsWith('renegade:') || x === 'pirates' ? 'pirates' : x);
   const canLand = menToLand(me);
   const spied = !!l.deeds?.spied;
   const guess = (n: number, i: number): number => (n <= 0 ? 0 : Math.max(1, Math.round(n * (0.85 + 0.3 * hashUnit(s?.defStart ?? 0, v.id * 8 + i, s?.round ?? 0)))));
@@ -162,8 +165,8 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     name: v.name.toUpperCase(),
     kind,
     enemy: shown === 'none' ? 'LOCALS?' : shown.startsWith('renegade:') ? 'RENEGADE' : shown.toUpperCase(),
-    nation: nationOf(shown),
-    mine: nationOf(key),
+    nation: coatOf(shown),
+    mine: coatOf(key),
     night: isNight(world),
     stage: s ? 'fight' : 'landed',
     phase: s?.phase ?? 'roads',
@@ -184,6 +187,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     cry: s ? cryLine(s.cry, s.defStart, v.id, s.round) : null,
     cryStyle: s ? s.cry : null,
     offered: !!s?.offered,
+    asked: s?.asked ? Math.max(1, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
     alarmed: !!l.deeds?.alarmed,
     deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand),
     gateOpen: !!l.deeds?.gateOpen,
@@ -267,7 +271,7 @@ export type FieldShot = 'all' | 'beach' | 'roads' | 'square';
 /** Which part of the 640 x 330 field is seen: the camera goes to where things happen. `y` = the field's top line on the screen. */
 export function fieldCamera(f: Rect, shot: FieldShot): { y: number; scale: number } {
   // The lowest line that must be seen. A low screen shows the village itself first, and goes closer to the barricades.
-  const low = { all: f.h < 230 ? f.h + 20 : 306, beach: 326, roads: f.h < 170 ? 256 : 280, square: 196 }[shot];
+  const low = { all: f.h < 170 ? 190 : f.h < 230 ? f.h + 20 : 306, beach: 326, roads: f.h < 170 ? 256 : 280, square: 196 }[shot];
   const y = low - f.h;
   return { scale: 1, y: Math.round(shot === 'square' ? Math.max(y, -8) : y) };
 }

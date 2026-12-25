@@ -105,6 +105,8 @@ export interface Village {
   gunHits?: number[]; // VIL-7: round balls that struck each gun since it was last whole
   gunDownUntil?: number[]; // VIL-7: the tick each wrecked gun is back (0 = working)
   held?: boolean; // VIL-8: taken in a storm: its garrison grows, a bot's too
+  look?: AssaultKind; // VB-1e: how it looked when it was taken (for the picture only)
+  watch?: WatchKind; // VB-1d: how its holder posted the guard (none: the village's own habit)
 }
 
 /** VIL-1: a ship's men in the boats at a village, waiting for the captain's choice. */
@@ -146,6 +148,9 @@ export interface VillageIntel {
 }
 
 // --- VB-1a: the battle for the village: three roads at once, a square, a strong house (sim/assault.ts) ---
+
+/** VB-1d: how a guard is posted on the three roads (shares in data/assault.json `watches`). */
+export type WatchKind = 'even' | 'gate' | 'sides' | 'left' | 'right';
 
 export type AssaultKind = 'hamlet' | 'stockade' | 'garrison';
 export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder';
@@ -189,6 +194,7 @@ export interface Assault {
   inBoats: number; // attackers who went back to the boats
   fires: number; // houses set alight: each takes a share of the loot
   offered: boolean; // terms were offered once
+  asked?: { untilTick: number; style: WaveStyle }; // VB-1d: a living holder thinks about the terms; no answer = the storm, in this style
   lostA: number;
   lostD: number;
 }
@@ -219,6 +225,9 @@ export interface AssaultParams {
   termsShare: number; // defenders who leave on terms take this share of the chest
   maxDeeds: number;
   splits: number[][];
+  watches: Record<WatchKind, number[]>;
+  termsSeconds: number; // a living holder answers the terms within this time
+  alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
   deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };
   bot: { ratio: number; wishRatio: number; trustCry: number; stormCitadelRatio: number; feintMen: number; splits: number[][] };

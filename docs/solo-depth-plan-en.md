@@ -54,6 +54,8 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **VB-1a** (done 24 Dec, D146, `dev-log-vb-1a.md`) | the rules of the village battle, bots and tests | VB-1b: the screen |
 | **VB-1b** (done 24 Dec, D147, `dev-log-vb-1b.md`) | the battle screen, PC and phone | VB-1c: animation, smoke, fire, night, sounds |
 | **VB-1c** (done 24 Dec, D148, `dev-log-vb-1c.md`) | the look of the sketch, the round acted out, sounds | VB-1d: LAN |
+| **VB-1d** (done 24 Dec, D149, `dev-log-vb-1d.md`) | the guard, the alarm, the living answer to the terms | what comes next: `next-stages-plan-en.md` |
+| **VB-1e** (done 24 Dec, D150, `dev-log-vb-1e.md`) | your own village on the field of the battle | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

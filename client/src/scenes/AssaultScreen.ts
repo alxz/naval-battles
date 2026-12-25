@@ -15,7 +15,7 @@ import { inside } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
 import boardingData from '../data/boarding.json';
 import { styleVerdict } from '../view/villageUi';
-import { AssaultField } from './AssaultField';
+import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
 import type { SoundKey } from './Sounds';
 
@@ -80,13 +80,13 @@ export class AssaultScreen {
   private held: { b: Button; wait: number } | null = null;
   private readonly host: AssaultScreenHost;
 
-  constructor(scene: Phaser.Scene, host: AssaultScreenHost) {
+  constructor(scene: Phaser.Scene, field: AssaultField, host: AssaultScreenHost) {
     this.host = host;
-    this.field = new AssaultField(scene, DEPTH);
+    this.field = field;
     this.ui = new BoardPainter(scene, DEPTH + 1);
     // The whole screen takes the presses, so nothing under it (buttons of the sea) hears them.
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 6);
-    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.press(p.x, p.y));
+    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.press(p.x, p.y, p.button === 2));
     scene.input.on('pointerup', () => (this.held = null));
   }
 
@@ -123,7 +123,7 @@ export class AssaultScreen {
     this.showing = null;
     this.placed = '';
     this.heardCry = '';
-    this.field.fight.reset(view.kind);
+    this.field.fight.reset(view.kind, view.villageId);
     this.think = 0;
     this.result = null;
     this.ending = null;
@@ -182,6 +182,7 @@ export class AssaultScreen {
     }
     if (view && !this.shown) this.open(view);
     this.think = Math.max(0, this.think - seconds);
+    if (view?.asked) this.think = Math.max(this.think, 0.2); // VB-1d: a living holder thinks as long as he has time
     if (this.fought && this.think <= 0 && this.view) this.act(this.fought, this.view, view);
     if (view && !this.result && !this.acting) {
       if (view.round !== this.round || view.stage !== this.view?.stage) {
@@ -307,12 +308,12 @@ export class AssaultScreen {
     this.host.onRound(this.style, [...this.help], citadel);
   }
 
-  private press(x: number, y: number): void {
+  private press(x: number, y: number, right = false): void {
     if (!this.shown) return;
     for (const b of this.buttons) {
       if (!inside(b.r, x, y)) continue;
-      b.act();
-      if (b.repeat) this.held = { b, wait: HOLD_DELAY };
+      for (let i = 0; i < (right && b.repeat ? 5 : 1); i++) b.act(); // VB-1e: the right button: five steps at once
+      if (b.repeat && !right) this.held = { b, wait: HOLD_DELAY };
       return;
     }
   }
@@ -398,7 +399,7 @@ export class AssaultScreen {
     }
     if (this.think > 0) {
       u.plate(l.panel, INK.panel, INK.gold);
-      u.text('big', 'THEY CONSIDER YOUR TERMS...', l.panel.w / 2, l.panel.y + l.panel.h / 2 - 8, '#ffe066', 0.5, l.panel.w - 20);
+      u.text('big', `THEY CONSIDER YOUR TERMS...${v.asked > 0 ? ` ${v.asked} S` : ''}`, l.panel.w / 2, l.panel.y + l.panel.h / 2 - 8, '#ffe066', 0.5, l.panel.w - 20);
       u.end();
       return;
     }

@@ -277,3 +277,11 @@ D147. The battle screen: `scenes/AssaultScreen.ts` (deeds, plan, rounds, terms, 
 ## VB-1c (24 Dec 2026)
 
 D148. The look of the accepted sketch and the acted-out round. `tools/make_village_field.py` -> `public/assets/village/*.png` + `data/villageField.json`; `scenes/AssaultField.ts` (one container, things and men sorted by their base line, camera pans), `view/assaultFight.ts` (pure: `place`, `play`, cues, men, fx, sounds; `FIGHT_T`), `fieldCamera` / `tagPlaces` in `view/assaultView.ts`. The screen keeps the old numbers while `acting`. `dev-log-vb-1c.md`. Next: VB-1d (LAN).
+
+## VB-1d (24 Dec 2026)
+
+D149. `Village.watch` (five kinds, `assault.json` `watches`), commands `villageWatch`, `villageAnswer`, event `villageTerms`, `Assault.asked`; `sim/villageAssault.ts` `holderOf`, `postWatch`, `answerTerms`, `stepTerms`; `termsSeconds` 20, `alarmSeconds` 20. Screen: `scenes/DefenceCard.ts`, `view/defenceView.ts`; guard buttons in `VillageScreen`. `dev-log-vb-1d.md`. VB-1 is complete. Next: `next-stages-plan-en.md` (proposal, waits for decisions).
+
+## VB-1e (24 Dec 2026)
+
+D150. `scenes/HomeScreen.ts` + `view/homeView.ts`: your own village on the shared `AssaultField` (owned by `VillageScreen`, lent to `AssaultScreen` and `HomeScreen`); `AssaultFight.settle` turns the winners into the garrison; `Village.look` (picture only). `VillageBattle.ts`, `battlePicture.ts` removed. `villageView` in `view/villageUi.ts` is used by tests only now: to be removed with the old `villageAssault` storm. `dev-log-vb-1e.md`.

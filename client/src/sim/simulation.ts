@@ -1,6 +1,7 @@
 import { stepArena } from './arena';
 import { stepCredit } from './credit';
 import { stepVillageAlarm, stepPostOrders } from './villageBots';
+import { stepTerms } from './villageAssault';
 import { stepVillages } from './villages';
 import { stepConvoys } from './convoy';
 import { stepFleet } from './fleet';
@@ -86,6 +87,7 @@ export class Simulation implements SimulationLike {
       for (const command of thinkAutopilot(this.world)) applyCommand(this.world, command); // D73: your route's helmsman
       stepWorld(this.world, STEP_SECONDS, this.tuning, ISLANDS, this.world.events); // AUD-1b: the step hears what the commands did, and keeps it at the head of its list
       stepCredit(this.world); // MP-12: the damage ledger and the shares of a sinking
+      stepTerms(this.world); // VB-1d: a holder who does not answer the terms is stormed
       stepVillages(this.world); // VIL-1: landings, treasuries, garrisons, flags seen
       stepVillageAlarm(this.world); // VIL-3: the owner's ships answer a landing
       stepPostOrders(this.world); // VIL-8: a side sends a warship to take a passage village

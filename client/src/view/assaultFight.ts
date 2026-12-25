@@ -160,6 +160,8 @@ export class AssaultFight {
   broken = [false, false, false];
   time = 0;
   private kind: AssaultKind = 'hamlet';
+  private village = -1;
+  private peace = false; // the battle is won: your men walk by the broken road, not through the gate
   private cues: { at: number; act: () => void }[] = [];
   private playTime = -1;
   private playEnd = 0;
@@ -167,7 +169,9 @@ export class AssaultFight {
   private way = -1; // the road all take to the square
   phase: FightPhase = 'beach'; // where the men stand now: the camera follows
 
-  reset(kind: AssaultKind): void {
+  reset(kind: AssaultKind, villageId = -1): void {
+    this.village = villageId;
+    this.peace = false;
     this.men = [];
     this.fx = [];
     this.sounds = [];
@@ -178,6 +182,23 @@ export class AssaultFight {
     this.playTime = -1;
     this.way = -1;
     this.phase = 'beach';
+  }
+
+  /** The battle at this village has just been won here: the men of the storm become its garrison. Else a village at peace. */
+  settle(villageId: number, kind: AssaultKind): void {
+    const winners = this.men.filter((m) => m.pose !== 'lie' && m.side === 'a' && !m.leaves);
+    if (this.village !== villageId || winners.length === 0) {
+      this.reset(kind, villageId);
+      return;
+    }
+    this.men = winners;
+    this.peace = true;
+    for (const m of this.men) Object.assign(m, { side: 'd', group: 3, path: [], fights: false });
+    this.burning = [null, null, null];
+    this.playTime = -1;
+    this.cues = [];
+    this.kind = kind;
+    this.phase = 'roads';
   }
 
   get playing(): boolean {
@@ -223,7 +244,7 @@ export class AssaultFight {
           m.group = g;
           m.fights = false;
           m.pose = this.idle(m, i);
-          if (Math.hypot(m.x - to.x, m.y - to.y) > 1) m.path = route(m, to, side === 'a' ? this.way : -1);
+          if (Math.hypot(m.x - to.x, m.y - to.y) > 1) m.path = route(m, to, side === 'a' || this.peace ? this.way : -1);
         }
       });
       // Those left over: yours are on their way to the others; theirs run into the strong house or the woods.

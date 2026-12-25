@@ -84,7 +84,10 @@ import { LanClient } from '../net/lanClient';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
 import { assaultView } from '../view/assaultView';
-import { chartVillages, hintVillageId, villageHint, villageToast, villageView, spectatorVillages } from '../view/villageUi';
+import { defenceView } from '../view/defenceView';
+import { homeView } from '../view/homeView';
+import { DefenceCard } from './DefenceCard';
+import { chartVillages, hintVillageId, villageHint, villageToast, spectatorVillages } from '../view/villageUi';
 import { VILLAGE_SITES, villageGunCount } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
@@ -384,6 +387,7 @@ export class SeaScene extends Phaser.Scene {
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
   private boardScreen!: BoardScreen; // M4e-3: the full boarding screen when you grapple (Solo)
   private villageScreen!: VillageScreen; // VIL-2: your boats at a village: storm, withdraw, garrison
+  private defenceCard!: DefenceCard; // VB-1d
   private villageMarks!: VillageMarks; // VIL-2: the landing rings, piers and seen flags of the villages
   private pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
   private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
@@ -858,7 +862,7 @@ export class SeaScene extends Phaser.Scene {
     });
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
     this.announce = new Announce(this);
-    this.villageScreen = new VillageScreen(this, {
+    this.villageScreen = new VillageScreen(this, isTouch, {
       sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan, key.startsWith('bs-cry') ? 0 : 120),
       onAttack: (men, means) => {
         this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means });
@@ -884,6 +888,15 @@ export class SeaScene extends Phaser.Scene {
         this.sim.queueCommand({ type: 'villageLeave', shipId: this.myId });
         this.decisionPending = true;
       },
+      onWatch: (villageId, watch) => {
+        this.sim.queueCommand({ type: 'villageWatch', shipId: this.myId, villageId, watch });
+        this.decisionPending = true;
+      },
+    });
+    // VB-1d: somebody attacks your village while you sail.
+    this.defenceCard = new DefenceCard(this, {
+      onWatch: (villageId, watch) => this.sim.queueCommand({ type: 'villageWatch', shipId: this.myId, villageId, watch }),
+      onAnswer: (villageId, accept) => this.sim.queueCommand({ type: 'villageAnswer', shipId: this.myId, villageId, accept }),
     });
     this.banner = new Banner(this, () => this.sailAgain(), () => this.downloadLog()); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
@@ -1300,7 +1313,7 @@ export class SeaScene extends Phaser.Scene {
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageAlarm' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
+      if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
       if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) {
         // SO-1: the ship's bell: three strokes for the alarm, one for bearing away
         const mine = this.ship(this.myId);
@@ -1470,7 +1483,9 @@ export class SeaScene extends Phaser.Scene {
     this.announce.update(seconds);
     if (!this.arena) {
       const away = this.boardScreen.isOpen();
-      this.villageScreen.update(away ? null : villageView(this.sim.world, this.myId), away ? null : assaultView(this.sim.world, this.myId), seconds, this.lanOn());
+      this.villageScreen.update(away ? null : homeView(this.sim.world, this.myId), away ? null : assaultView(this.sim.world, this.myId), seconds, this.lanOn());
+      const covered = away || this.arena || !this.started || this.paused || this.ended || this.villageScreen.isOpen() || this.chart.isOpen() || this.portCard.isOpen() || this.tavern.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.shipConsole.isShown() || this.banner.isShown();
+      this.defenceCard.update(covered ? null : defenceView(this.sim.world, this.myId), this.scale.width, this.scale.height);
     }
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
@@ -1911,7 +1926,7 @@ export class SeaScene extends Phaser.Scene {
       if (KD.JustDown(this.keys.R)) this.villageScreen.key('rush'); // VIL-4: the style of the next wave
       if (KD.JustDown(this.keys.V)) this.villageScreen.key('volley');
       if (KD.JustDown(this.keys.H)) this.villageScreen.key('hold');
-      [this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.keys.SPACE, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
+      [...this.ammoKeys, this.keys.Q, this.keys.E, this.keys.Z, this.keys.W, this.keys.S, this.keys.G, this.keys.SPACE, this.cursors.up, this.cursors.down].forEach((k) => k && KD.JustDown(k));
       return;
     }
     if (this.boardScreen.isOpen()) {

@@ -7,7 +7,7 @@ import { wholeCrew } from '../sim/condition';
 import { nightStormFactor } from '../sim/daylight';
 import { styleBeats } from '../sim/boarding2';
 import { WAVE, crewCap } from '../sim/data';
-import type { ShipState, SimEvent, WaveStyle, World } from '../sim/types';
+import type { ShipState, SimEvent, WatchKind, WaveStyle, World } from '../sim/types';
 import { VILLAGES, defenderWorth, gunDefence, gunsWorking, landProblem, landingOf, menToLand, sideKey, stormChance, villageNear } from '../sim/villages';
 import type { BoardHint } from './boardingUi';
 
@@ -69,6 +69,7 @@ export interface VillageView {
   vets: number; // veterans aboard (the crew's veterancy share of the men)
   storm: { wave: number; men: number; sent: number; vets: number; vetsLost: number; items: number; lostA: number; lostD: number; lastA?: WaveStyle; lastD?: WaveStyle } | null; // VIL-4: the storm so far (null: not begun)
   maxWaves: number;
+  watch: WatchKind | null; // VB-1d: your village: how you posted the guard (null: its habit)
   gunsUp: number; // VIL-7: working village guns (they help the garrison)
 }
 
@@ -104,6 +105,7 @@ export function villageView(world: World, myId: number): VillageView | null {
     vets: Math.round(wholeCrew(me) * Math.max(0, Math.min(1, me.veterancy ?? 0))),
     storm: l.storm ? { wave: l.storm.wave, men: l.storm.men, sent: l.storm.sent, vets: l.storm.vets, vetsLost: l.storm.vetsLost, items: l.storm.items, lostA: l.storm.lostA, lostD: l.storm.lostD, lastA: l.storm.lastA, lastD: l.storm.lastD } : null,
     maxWaves: WAVE.maxWaves,
+    watch: v.watch ?? null,
     gunsUp: own || flagName !== null ? gunsWorking(v, world.tick) : 0,
   };
 }
@@ -206,6 +208,12 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
     return { title: `${name(e.villageId).toUpperCase()}: YOUR VILLAGE`, line: [e.gold > 0 ? `treasury ${e.gold} gold aboard` : '', e.ammo ? 'chain and grape refilled' : ''].filter((x) => x).join(', '), good: true };
   }
   if (e.type === 'villageWithdraw' && e.shipId === myId && e.fee > 0) return { title: 'BOATS BACK', line: `Paid ${e.fee} gold for the landing and provisions at ${name(e.villageId)}`, good: true };
+  if (e.type === 'villageTerms' && e.ownerId === myId && e.state !== 'asked') {
+    // VB-1d: what your answer (or your silence) did
+    const at = name(e.villageId).toUpperCase();
+    if (e.state === 'accepted') return { title: `${at}: TERMS ACCEPTED`, line: `${e.men > 0 ? `${e.men} men walk to your next village` : 'Your men walk free'}, ${e.gold} gold kept`, good: true };
+    return { title: `${at}: ${e.state === 'silent' ? 'NO ANSWER' : 'NO TERMS'}`, line: 'They storm the strong house', good: false };
+  }
   if (e.type === 'villageAlarm') {
     // VIL-3: boats ashore at a village of your side
     const me = world.ships.find((s) => s.id === myId);
@@ -214,7 +222,7 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
     if (me && v && lander && lander.id !== myId && v.owner === sideKey(world, me) && sideKey(world, lander) !== v.owner)
       return { title: `${v.name.toUpperCase()} UNDER ATTACK`, line: 'Boats of a raider are ashore at your village', good: false };
   }
-  if (e.type === 'villageStormed' && e.shipId !== myId && world.villages && e.won) {
+  if (e.type === 'villageStormed' && e.shipId !== myId && world.villages && e.won && !e.terms) {
     const me = world.ships.find((s) => s.id === myId);
     if (me && e.ownerBefore === sideKey(world, me)) return { title: `${name(e.villageId).toUpperCase()} LOST`, line: 'Your village was stormed', good: false };
   }

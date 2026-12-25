@@ -31,10 +31,11 @@ export type SimEvent =
   | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; vetsLost: number; vetsLeft: number; end: 'next' | 'won' | 'lost' }
   | { type: 'goalDone'; shipId: number; name: string; text: string; done: number } // MP-13: a captain reached his goal (told to everybody)
   | { type: 'goalFailed'; shipId: number; name: string; text: string } // MP-13: a captain's goal is lost
-  | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number }
+  | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number; terms?: boolean }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
   | { type: 'villageRound'; shipId: number; villageId: number; round: number; phase: 'roads' | 'square' | 'citadel'; aStyle: WaveStyle; dStyle: WaveStyle; cry: WaveStyle; a: number[]; d: number[]; lostA: number; lostD: number; end: 'next' | 'won' | 'terms' | 'lost' } // VB-1a: a, d = [left, centre, right, square]
   | { type: 'villageDeed'; shipId: number; villageId: number; deed: VillageDeed; ok: boolean; gold: number } // VB-1a
+  | { type: 'villageTerms'; shipId: number; villageId: number; state: 'asked' | 'accepted' | 'refused' | 'silent'; ownerId: number; men: number; gold: number } // VB-1d: shipId attacks; what the holder kept
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
   | { type: 'villageLeft'; shipId: number; villageId: number; reason: 'done' | 'timeout' | 'moved' | 'lost' }
   | { type: 'credit'; shipId: number; topId: number; shares: { id: number; share: number }[] } // MP-12: who gets the winning points of this sinking (the biggest share first)

@@ -6,6 +6,8 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- VB-1e: your own village has a new window on the same field as the battle: the men stand on their posts, a slider with - and + for the garrison, five guard buttons, and a card with buttons when your village is attacked
+- VB-1d: a captain defends his village: he posts the guard on the three roads, a card over the sea tells of an attack, and he answers the terms himself in 20 seconds
 - VB-1c: the village battle looks as in the accepted sketch (houses, church, palisade, gate, carts, mill, woods) and is acted out: men run up, fire, throw grenades, smoke and fire pots, fall, break through to the square; styles have signs and big letters
 - VB-1b: the village battle now has its own screen: secret deeds before it, your plan for three roads, rounds with their shout and READY, the strong house with terms, and an end card, on PC and phone
 - VB-1a: bots now storm villages over three roads at once, with a square and a strong house; your village screen stays the old one until VB-1b

@@ -11,6 +11,9 @@ import { fieldCamera } from '../view/assaultView';
 import type { FieldShot } from '../view/assaultView';
 import type { Rect } from '../view/boardingLayout';
 
+/** What the field must know of the village. */
+export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation'>;
+
 const PEOPLE = artJson.people;
 const FRAMES = fieldJson.frames as unknown as Record<string, [number, number, number, number]>;
 const KINDS = fieldJson.kinds as unknown as Record<AssaultView['kind'], [string, number, number, number][]>;
@@ -65,7 +68,7 @@ export class AssaultField {
     return im;
   }
 
-  private build(view: AssaultView): void {
+  private build(view: FieldScene): void {
     const sheet = this.scene.textures.get('vf-things');
     if (!sheet.has('gate')) for (const [n, [x, y, w, h]] of Object.entries(FRAMES)) sheet.add(n, 0, x, y, w, h);
     for (const im of [...this.things, ...this.bars, this.flag, this.mill, this.ground]) im?.destroy();
@@ -86,7 +89,7 @@ export class AssaultField {
     this.flag = this.image('flag-locals', 316, 72, 124, tint);
   }
 
-  draw(rect: Rect, view: AssaultView, shot: FieldShot, flag: string, seconds: number): void {
+  draw(rect: Rect, view: FieldScene, shot: FieldShot, flag: string, seconds: number): void {
     const key = `${view.villageId}|${view.kind}|${view.night}`;
     if (key !== this.built) {
       this.built = key;
@@ -127,7 +130,7 @@ export class AssaultField {
     return out;
   }
 
-  private drawMen(view: AssaultView): void {
+  private drawMen(view: FieldScene): void {
     const f = this.fight;
     const size = PEOPLE.sizes.small;
     f.men.forEach((m, i) => {
@@ -147,7 +150,7 @@ export class AssaultField {
     for (let i = f.men.length; i < this.men.length; i++) this.men[i]!.setVisible(false);
   }
 
-  private drawLight(view: AssaultView): void {
+  private drawLight(view: FieldScene): void {
     const g = this.low.clear();
     if (!view.night) return;
     const flicker = 1 + 0.06 * Math.sin(this.fight.time * 9);

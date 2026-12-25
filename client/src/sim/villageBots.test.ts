@@ -5,6 +5,7 @@ import { newBot } from './bot';
 import { stepPerception } from './perception';
 import { SHIP_CLASSES } from './data';
 import { stepVillageAlarm, raidStep, raidTarget, raidable } from './villageBots';
+import { ASSAULT } from './assault';
 import { VILLAGES, landingOf, menToLand, minAboard } from './villages';
 import { createWorld } from './world';
 import type { World } from './types';
@@ -90,7 +91,7 @@ describe('VIL-3: bots raid villages', () => {
     bot.crew = SHIP_CLASSES['brigantine']!.crew;
     const b = w.bots[0]!;
     for (const c of raidStep(w, b, bot)!) applyCommand(w, c);
-    w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
+    w.tick += Math.round(ASSAULT.alarmSeconds * 30) + 1; // VB-1d: your village: it gives you time to post the guard
     const l = landingOf(w, 2)!;
     l.estimate = 20;
     const first = raidStep(w, b, bot)!;
@@ -114,7 +115,7 @@ describe('VIL-3: bots raid villages', () => {
     bot.crew = minAboard(bot) + 4; // only 4 men to land
     const b = w.bots[0]!;
     for (const c of raidStep(w, b, bot)!) applyCommand(w, c);
-    w.tick += Math.round(VILLAGES.botDecideSeconds * 30) + 1;
+    w.tick += Math.round(ASSAULT.alarmSeconds * 30) + 1;
     expect(raidStep(w, b, bot)![0]!.type).toBe('villageWithdraw');
   });
 
