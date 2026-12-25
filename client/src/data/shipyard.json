@@ -1,0 +1,8 @@
+{
+  "resaleShare": 0.5,
+  "places": {
+    "hull": { "priceShare": [0.15, 0.3], "ballHull": [0.88, 0.76], "speed": [0.97, 0.94], "turn": [0.95, 0.9] },
+    "guns": { "priceShare": [0.2, 0.35], "damage": [1.12, 1.25], "reload": [1.04, 1.08], "moreMenPerGun": [1, 2] },
+    "sails": { "priceShare": [0.15, 0.3], "speed": [1.05, 1.1], "sailsHurt": [1.2, 1.4] }
+  }
+}

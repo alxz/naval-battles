@@ -35,14 +35,14 @@ export function seenFromShore(world: World, me: Place, faction: string, p: Witne
   return homesOf(world, faction).some((q) => dist(q, me) <= reach);
 }
 
-/** Would she tell? Not a prize, not a beaten or an empty ship. */
-const free = (s: ShipState | undefined): s is ShipState => !!s && !s.sunk && !s.abandoned && !s.prizeOf;
+/** Would she tell? Not his own prize, not a ship that is gone, and only while her own people sail her. */
+const free = (s: ShipState | undefined, myId: number): s is ShipState => !!s && !s.sunk && !s.abandoned && s.prizeOf?.captorId !== myId;
 
 /** This ship has the news now: when she will tell it, and she turns for home (unless she sails under orders: a raid, a watch, a caravan). */
 function giveNews(world: World, s: ShipState, faction: string, p: WitnessParams, guest: boolean): Witness {
   const home = nearest(s, homesOf(world, faction)) ?? nearest(s, PORTS.filter((q) => !q.haven));
   const bot = world.bots.find((b) => b.shipId === s.id);
-  if (home && bot && !guest && bot.villageId === undefined && !bot.beat && bot.escortOf === undefined) {
+  if (home && bot && !guest && !s.prizeOf && bot.villageId === undefined && !bot.beat && bot.escortOf === undefined) {
     bot.tells = { x: home.x, y: home.y };
     bot.tradeTo = { ...bot.tells };
   }
@@ -58,7 +58,7 @@ export function saw(world: World, c: CareerState, me: ShipState, target: ShipSta
   const list = (c.witnesses ??= []);
   const before = list.length;
   for (const s of world.ships) {
-    if (s.id === me.id || !free(s) || s.nation !== faction || list.some((w) => !w.boat && w.shipId === s.id)) continue;
+    if (s.id === me.id || !free(s, me.id) || s.nation !== faction || list.some((w) => !w.boat && w.shipId === s.id)) continue;
     const bot = world.bots.find((b) => b.shipId === s.id);
     if (!bot || bot.renegade) continue;
     const seen = contactOf(world, s.id, me.id);
@@ -129,7 +129,11 @@ export function stepWitnesses(world: World, c: CareerState, me: ShipState, p: Wi
       if (w) w.tellTick = Math.max(w.tellTick, world.tick + p.minSeconds * 30);
     }
   }
-  forgetWitnesses(world, c, (w) => (w.boat ? w.shipId < 0 : !free(world.ships.find((s) => s.id === w.shipId))));
+  forgetWitnesses(world, c, (w) => {
+    if (w.boat) return w.shipId < 0;
+    const s = world.ships.find((q) => q.id === w.shipId);
+    return !free(s, me.id) || (!w.guest && s.nation !== w.faction); // (taken by others: her men are prisoners)
+  });
   c.witnesses = [...(c.witnesses ?? []), ...add.filter((w) => w.shipId >= 0)];
   for (const w of c.witnesses) {
     const s = w.boat ? undefined : world.ships.find((q) => q.id === w.shipId);

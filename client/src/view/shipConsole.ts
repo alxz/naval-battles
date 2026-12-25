@@ -1,6 +1,8 @@
 // M4f-2 (your note 6 Dec) / M4c-3 (your note 7 Dec): the ship card (key I, a click or a long press on your ship panel).
 // In Solo it shows what is aboard as a compact table: a picture, a name and a number for every kind of thing. Pure: it makes the
 // cells; scenes/ShipConsole.ts draws them in as many columns as the screen holds.
+import { REFIT_PLACES, refitLevel } from '../sim/refit';
+import { PLACE_NAMES, roman } from './shipyard';
 import { careerSection } from './careerView';
 import { SHIP_CLASSES } from '../sim/data';
 import { ammoLeftOf } from '../sim/ammo';
@@ -31,6 +33,12 @@ export interface ShipCard {
 
 function cell(icon: IconKey, label: string, value: string | number, dim = false): CardCell {
   return { icon, label, value: String(value), dim: dim || value === 0 || value === '0' };
+}
+
+/** SH-1: what a shipyard did to her: the places above level 0. */
+function refitCells(ship: ShipState): CardCell[] {
+  const icon = { hull: 'hull', guns: 'ball', sails: 'sail' } as const;
+  return REFIT_PLACES.filter((p) => refitLevel(ship, p) > 0).map((p) => cell(icon[p], PLACE_NAMES[p], `LEVEL ${roman(refitLevel(ship, p))}`));
 }
 
 /** The ship card for one ship. Every number of men is whole (wholeCrew), as in the plunder window. */
@@ -97,6 +105,8 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
       cells: [cell('ball', 'ROUND', 'FREE'), cell('chain', 'CHAIN', ammoLeftOf(ship, 'chain')), cell('grape', 'GRAPESHOT', ammoLeftOf(ship, 'grape'))],
     },
   ];
+  const refit = refitCells(ship); // SH-1
+  if (refit.length > 0) sections.splice(1, 0, { title: 'FROM THE SHIPYARD', cells: refit });
   const career = careerSection(world, ship); // CR-0
   if (career) sections.unshift(career);
   return { title: (p?.name ?? ship.shipClass).toUpperCase(), sections };

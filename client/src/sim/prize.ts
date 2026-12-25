@@ -24,6 +24,7 @@ import type { Captain } from './types';
  */
 import { crewCap, NET, PRIZE, SHIP_CLASSES } from './data';
 import { wholeCrew } from './condition';
+import { refitWorth } from './refit';
 import { startReborn } from './truce';
 import { ABANDONED } from './causes';
 import { damageHull } from './damage';
@@ -150,16 +151,17 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   retellFlag(world, prize); // MP 19: your old ship now flies your flag, for all who watch it
   const bot = world.bots.find((b) => b.shipId === prizeId);
   if (plan.send && bot) {
+    const worth = prizeValue(oldBody.shipClass, p) + refitWorth(oldBody, SHIP_CLASSES[oldBody.shipClass]?.valueGold ?? 0); // SH-1: the work of the shipyard is sold with her
     // Your old ship, under your flag, sails to the nearest port with its prize crew and is sold there (stepPrizes).
     prize.crew = Math.max(plan.prizeCrew, left);
-    prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: prizeValue(oldBody.shipClass, p), team: mine.team, nation: mine.nation };
+    prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: worth, team: mine.team, nation: mine.nation };
     delete prize.offender;
     bot.enemyId = -1;
     bot.mode = 'port';
     delete bot.ignore;
     delete bot.fear;
     delete bot.renegade;
-    world.events.push({ type: 'oldShipSent', shipId: prizeId, byShipId: captor.id, shipClass: oldBody.shipClass, men: prize.crew, gold: prizeValue(oldBody.shipClass, p) });
+    world.events.push({ type: 'oldShipSent', shipId: prizeId, byShipId: captor.id, shipClass: oldBody.shipClass, men: prize.crew, gold: worth });
     return true;
   }
   // Too few men to sail her: no men, no captain, she goes down at the prize's old id.
@@ -255,7 +257,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
   const owner = PORTS[port]?.owner;
   ship.team = 1;
   ship.nation = soldFlag(world, owner, !!params?.trader);
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences'] as const) delete ship[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences', 'refit'] as const) delete ship[key];
   if (world.fleet) christen(world, ship); // LIFE-1: a new owner, a new name
   if (params) {
     ship.hull = params.hullPoints;

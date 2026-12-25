@@ -19,6 +19,7 @@ import { woundSize } from './wounds';
 import { orderBroadside } from './guns';
 import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
+import { buyRefit } from './shipyard';
 import { buyRumour, dropRumour } from './tavern';
 import { clamp } from './math';
 import { cleanOrders } from './orders';
@@ -291,6 +292,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'dropRumour':
       dropRumour(world, ship.id, command.rumourId);
+      break;
+    case 'buyRefit':
+      buyRefit(world, ship, command.place);
       break;
     case 'buyRumour':
       buyRumour(world, ship, command.seller, undefined, command.turn);

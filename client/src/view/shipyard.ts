@@ -1,0 +1,97 @@
+// SH-1: the words and the numbers of the shipyard window. Pure: no Phaser, no page (scenes/ShipyardWindow.ts shows it).
+import { goldOf } from '../sim/boarding';
+import { GUNS, SHIP_CLASSES } from '../sim/data';
+import { PORTS } from '../sim/port';
+import type { Port } from '../sim/port';
+import { REFIT_PLACES, SHIPYARD, maxLevel, refitLevel } from '../sim/refit';
+import { refitPrice, refitProblem } from '../sim/shipyard';
+import type { RefitRefusal } from '../sim/shipyard';
+import type { RefitPlace, ShipState, SimEvent, World } from '../sim/types';
+
+export const PLACE_NAMES: Record<RefitPlace, string> = { hull: 'PLANKING', guns: 'HEAVY GUNS', sails: 'MORE SAIL' };
+export const roman = (n: number): string => ['-', 'I', 'II', 'III'][n] ?? String(n);
+
+/** One effect in words, and whether the captain likes it. */
+export interface RefitEffect {
+  text: string;
+  good: boolean;
+}
+
+export interface ShipyardRow {
+  place: RefitPlace;
+  name: string;
+  level: number;
+  max: number;
+  /** What the place does now (nothing at level 0). */
+  now: RefitEffect[];
+  /** What it does with the next level (empty: there is none). */
+  next: RefitEffect[];
+  price: number;
+  canBuy: boolean;
+  /** Why not. */
+  note: string;
+}
+
+export interface ShipyardView {
+  port: string;
+  ship: string;
+  gold: number;
+  levels: Record<RefitPlace, number>;
+  rows: ShipyardRow[];
+}
+
+/** A factor as a change in percent: 0.88 -> -12%. */
+export const percent = (factor: number): string => `${factor >= 1 ? '+' : '-'}${Math.round(Math.abs(factor - 1) * 100)}%`;
+
+export function refitEffects(place: RefitPlace, level: number): RefitEffect[] {
+  if (level <= 0) return [];
+  const i = level - 1;
+  const p = SHIPYARD.places;
+  if (place === 'hull') {
+    return [
+      { text: `${percent(p.hull.ballHull[i]!)} HARM FROM BALLS`, good: true },
+      { text: `${percent(p.hull.speed[i]!)} SPEED, ${percent(p.hull.turn[i]!)} TURN`, good: false },
+    ];
+  }
+  if (place === 'guns') {
+    return [
+      { text: `${percent(p.guns.damage[i]!)} HARM TO HULLS`, good: true },
+      { text: `${percent(p.guns.reload[i]!)} LOADING, ${GUNS.crewPerGun + p.guns.moreMenPerGun[i]!} MEN A GUN`, good: false },
+    ];
+  }
+  return [
+    { text: `${percent(p.sails.speed[i]!)} SPEED`, good: true },
+    { text: `${percent(p.sails.sailsHurt[i]!)} HARM TO SAILS`, good: false },
+  ];
+}
+
+const REFUSED: Record<RefitRefusal, string> = {
+  sunk: 'YOU HAVE NO SHIP',
+  port: 'COME INTO THE PORT',
+  offender: 'THE PORT DOES NOT FORGIVE YOU YET',
+  closed: 'THEY DO NOT WORK FOR AN ENEMY',
+  done: 'THE BEST THERE IS',
+  gold: 'NOT ENOUGH GOLD',
+};
+
+export function shipyardView(world: World, me: ShipState, index: number, ports: readonly Port[] = PORTS): ShipyardView {
+  const port = ports[index]!;
+  const gold = Math.floor(goldOf(world, me));
+  return {
+    port: port.name.toUpperCase(),
+    ship: (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toUpperCase(),
+    gold,
+    levels: { hull: refitLevel(me, 'hull'), guns: refitLevel(me, 'guns'), sails: refitLevel(me, 'sails') },
+    rows: REFIT_PLACES.map((place) => {
+      const level = refitLevel(me, place);
+      const max = maxLevel(place);
+      const problem = refitProblem(me, place, index, gold, ports);
+      return { place, name: PLACE_NAMES[place], level, max, now: refitEffects(place, level), next: level < max ? refitEffects(place, level + 1) : [], price: refitPrice(me, place, port), canBuy: problem === null, note: problem ? REFUSED[problem] : '' };
+    }),
+  };
+}
+
+export function refitMessage(e: SimEvent, myId: number, portName: (i: number) => string): { title: string; line: string; good: boolean } | null {
+  if (e.type !== 'refitted' || e.shipId !== myId) return null;
+  return { title: 'SHIPYARD', line: `${PLACE_NAMES[e.place]} ${roman(e.level)} AT ${portName(e.port).toUpperCase()}: ${e.gold} GOLD`, good: true };
+}

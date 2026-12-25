@@ -7,6 +7,7 @@
  * The good messages are the same as before; only broken ones are refused. Pure TypeScript.
  */
 import { AMMO } from '../sim/data';
+import { REFIT_PLACES } from '../sim/refit';
 import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
 
 /** The host's own commands: a client may never send them. */
@@ -104,6 +105,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   callBoats: nothing,
   acceptContract: whole('offer'),
   abandonContract: nothing,
+  buyRefit: word('place', REFIT_PLACES),
   buyRumour: all(whole('seller'), maybe('turn', number('turn'))),
   dropRumour: whole('rumourId'),
   villageLand: whole('villageId'),

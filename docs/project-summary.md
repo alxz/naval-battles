@@ -321,3 +321,7 @@ D158. `sim/missions.ts`, `data/missions.json`; contract kinds `blockade`, `alive
 ## CR-1 (25 Dec 2026)
 
 D159. `sim/witnesses.ts` (`saw`, `stepWitnesses`, `carriesNews`, `forgetWitnesses`, `seenFromShore`), numbers `witness` in `data/career.json`; `CareerState.witnesses` (shipId or a boat, faction, tellTick, home), `BotState.tells` (she runs home with the news); event `standing` has the states `seen` and `unseen`; `lifeboatLost` has a place. `stepCareer`: the third hit or a boarding calls `saw`; the side is an enemy when a witness is home, at once by a port or village near, a storm or an `auction`. `reputation(me)` gives the name. Pins: `witnessPins` in `view/careerView.ts` (`TaskPin.mark`). `dev-log-cr-1.md`. Next: SH-1 shipyard.
+
+## SH-1 (25 Dec 2026)
+
+D160. `sim/refit.ts` (factors by level: `planking`, `gunPower`, `refitReload`, `moreMenPerGun`, `refitSpeed`, `refitTurn`, `sailsHurt`, `refitWorth`), `sim/shipyard.ts` (`refitPrice`, `refitProblem`, `buyRefit`), `data/shipyard.json`; `ShipState.refit` (hull / guns / sails, 1..2; in `LOST_WITH_THE_SHIP`), command `buyRefit` (LAN clients too), event `refitted`. `menPerGun(ship)` replaces `GUNS.crewPerGun` wherever a ship is asked. View: `view/shipyard.ts`, `view/shipyardPicture.ts`, `scenes/ShipyardWindow.ts` (a page window like the tavern; `SeaScene.houseOpen()` = either is open). With it a fix of CR-1: `factionOf` = the flag she sails under now (a prize is her captor's), `hired` counts the prizes of the job's target. `dev-log-sh-1.md`. Next: CR-2 skills.

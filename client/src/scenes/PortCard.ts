@@ -31,6 +31,8 @@ export interface PortCardHooks {
   act?: (id: string, index: number) => void;
   /** TAV-1: the TAVERN button was pressed. */
   tavern?: (index: number) => void;
+  /** SH-1: the SHIPYARD button was pressed. */
+  shipyard?: (index: number) => void;
 }
 
 /** A phone's screen: the card has smaller letters and a narrower picture. */
@@ -244,7 +246,7 @@ export class PortCard {
     }
     this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.tab, view.tavern, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
+    const key = JSON.stringify([this.tab, view.tavern, view.shipyard, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     const tabScroll = this.tabs.scrollLeft;
@@ -263,17 +265,10 @@ export class PortCard {
         return b;
       }),
     );
-    if (view.tavern) {
-      const door = document.createElement('button');
-      door.textContent = 'Tavern';
-      door.className = 'pc-tab pc-door';
-      door.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.touch();
-        this.hooks.tavern?.(this.index);
-      });
-      this.tabs.children[0]?.after(door);
-    }
+    const doors: HTMLButtonElement[] = [];
+    if (view.tavern) doors.push(this.doorEl('Tavern', this.hooks.tavern));
+    if (view.shipyard) doors.push(this.doorEl('Shipyard', this.hooks.shipyard));
+    this.tabs.children[0]?.after(...doors);
     this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => { this.hooks.act?.(a.id, this.index); this.lastKey = ''; this.lastMade = -1e9; this.touch(); } })) : []);
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -305,6 +300,19 @@ export class PortCard {
     this.body.classList.toggle('pc-board', this.tab === 'board'); // LIFE-1: the jobs take the width, the pay only what it needs
     this.body.scrollTop = scroll;
     this.markMore();
+  }
+
+  /** A gold button among the tabs: the way into a house of the port. */
+  private doorEl(label: string, go?: (index: number) => void): HTMLButtonElement {
+    const door = document.createElement('button');
+    door.textContent = label;
+    door.className = 'pc-tab pc-door';
+    door.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.touch();
+      go?.(this.index);
+    });
+    return door;
   }
 
   /** GN-2d: the text size of the card (S / M / L): the button shows which is on. */

@@ -3,6 +3,7 @@
 // Every rule reads them through these functions, so the default lives in one place.
 
 import { DAMAGE, GUNS, SHIP_CLASSES } from './data';
+import { moreMenPerGun } from './refit';
 import type { DamageParams, GunParams, ShipParams, ShipState } from './types';
 
 function paramsOf(ship: ShipState): ShipParams | undefined {
@@ -120,9 +121,14 @@ export function reloadFactor(ship: ShipState, g: GunParams = GUNS): number {
   return share > 0 ? Math.min(g.maxReloadFactor, 1 / share) : g.maxReloadFactor;
 }
 
+/** The men one gun of this ship needs (SH-1: heavier guns want more). */
+export function menPerGun(ship: ShipState, g: GunParams = GUNS): number {
+  return g.crewPerGun + moreMenPerGun(ship);
+}
+
 /** Plan 4.4: every gun needs crewPerGun sailors; with fewer, fewer guns of a battery fire. */
 export function gunsManned(ship: ShipState, params: ShipParams, g: GunParams = GUNS): number {
-  return Math.min(params.gunsPerSide, Math.floor(crewOf(ship) / g.crewPerGun));
+  return Math.min(params.gunsPerSide, Math.floor(crewOf(ship) / menPerGun(ship, g)));
 }
 
 /** Take sail points off (a ball in the rigging). Never below 0. */
@@ -150,6 +156,7 @@ const LOST_WITH_THE_SHIP = [
   'cargo', 'consign', 'home', 'gold', 'debtSeen', 'repairOwed', // no old voyage, no old purse (a new one is rolled); no gain to pay a debt from
   'offender', 'offences', 'tollPaid', 'tollOwed', 'falseFlag', // a new ship has broken no law
   'wounds', 'mendFirst', 'woundedBy',
+  'refit', // SH-1: the work of the shipyard goes down with her
   'struck', 'prizeOf', 'boardCooldown', 'boardRopes', 'boardItems', 'boardPikes', 'abandoned',
   'lanterns', 'groundedSteps',
 ] as const satisfies readonly (keyof ShipState)[];

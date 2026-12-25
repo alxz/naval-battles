@@ -1,5 +1,5 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
-import type { WoundKind } from './ship';
+import type { RefitPlace, WoundKind } from './ship';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
 import type { VillageDeed } from './village';
 import type { AmmoType, Side } from './guns';
@@ -51,6 +51,7 @@ export type SimEvent =
   | { type: 'spoutBorn'; spoutId: number; x: number; y: number } // LS-3: a waterspout rose from a squall
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
+  | { type: 'refitted'; shipId: number; place: RefitPlace; level: number; gold: number; port: number } // SH-1
   | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
   | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' | 'taken'; byShipId?: number } // LAN-1: taken = another captain (byShipId) was faster
   | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier

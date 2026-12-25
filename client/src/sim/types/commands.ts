@@ -1,5 +1,5 @@
 // AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
-import type { WoundKind } from './ship';
+import type { RefitPlace, WoundKind } from './ship';
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
 import type { AssaultMeans, CitadelChoice, ArmsKind, VillageDeed, WatchKind } from './village';
 import type { AmmoType, Side } from './guns';
@@ -33,6 +33,7 @@ export type Command =
   | { type: 'acceptContract'; shipId: number; offer: number } // LS-6: take an offer of the port you lie in
   | { type: 'abandonContract'; shipId: number } // LS-6
   | { type: 'dropRumour'; shipId: number; rumourId: number } // TAV-4: give a rumour up
+  | { type: 'buyRefit'; shipId: number; place: RefitPlace } // SH-1: the shipyard of the port she lies in: the next level of one place
   | { type: 'buyRumour'; shipId: number; seller: number; turn?: number } // TAV-1: pay a man of the tavern (TAV-3: 2 is the passing guest, turn which of his stories)
   // Load the next broadsides with this kind of ammunition (keys 1 / 2 / 3).
   | { type: 'setAmmo'; shipId: number; ammo: AmmoType }

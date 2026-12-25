@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'a side learns of your attack only from a witness who comes home: ships that saw you, survivors in a boat, a port near, an auction; pins on the witnesses';
+export const BUILD_NOTE = 'the shipyard: a gold button in the port card; planking, heavy guns, more sail, two levels each, every one with a drawback; the work stays with the ship; also in LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

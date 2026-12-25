@@ -33,11 +33,13 @@ export function isFree(world: World, shipId: number): boolean {
   return world.career?.shipId === shipId;
 }
 
-/** Whose ship this is for the free captain: her true flag. A renegade belongs to nobody: hit him as you like. */
+/**
+ * Whose ship this is for the free captain: her true flag. A prize belongs to those who sail her now (your log 25 Dec: a Spanish fluyt taken by
+ * a pirate still counted as Spanish). A renegade belongs to nobody: hit him as you like.
+ */
 export function factionOf(world: World, ship: ShipState): Faction | undefined {
   if (world.bots.some((b) => b.shipId === ship.id && b.renegade)) return undefined;
-  const flag = ship.prizeOf?.nation ?? ship.nation;
-  return isFaction(flag) ? flag : undefined;
+  return isFaction(ship.nation) ? ship.nation : undefined;
 }
 
 export function atPeace(ship: Pick<ShipState, 'foes'>, faction: string | undefined): boolean {
@@ -71,9 +73,10 @@ function makeEnemy(world: World, me: ShipState, c: CareerState, faction: Faction
   world.events.push({ type: 'standing', shipId: me.id, faction, state: 'enemy' });
 }
 
-/** His job names this ship: what he does to her is the business of the port that hired him. */
-function hired(world: World, me: ShipState, targetId: number): boolean {
-  return (world.contracts ?? []).some((c) => c.shipId === me.id && (c.targetId === targetId || !!c.guards?.includes(targetId)));
+/** His job names this ship, or her captor: what he does to her is the business of the port that hired him. */
+function hired(world: World, me: ShipState, target: ShipState): boolean {
+  const ids = [target.id, ...(target.prizeOf ? [target.prizeOf.captorId] : [])];
+  return (world.contracts ?? []).some((c) => c.shipId === me.id && ids.some((id) => c.targetId === id || !!c.guards?.includes(id)));
 }
 
 /** After the world's step: what the free captain did, and who holds it against him. */
@@ -85,7 +88,7 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   const offend = (target: ShipState | undefined, how: 'hit' | 'boarding'): void => {
     if (!target || target.id === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id)) return;
     const faction = factionOf(world, target);
-    if (!faction || hired(world, me, target.id)) {
+    if (!faction || hired(world, me, target)) {
       c.struckBy.push(target.id); // fair game, at the auction too
       return;
     }
@@ -101,7 +104,11 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
       if (e.byShipId === me.id) offend(ship(e.shipId), 'hit');
       else if (e.shipId === me.id && !c.struckBy.includes(e.byShipId)) c.struckBy.push(e.byShipId);
     } else if (e.type === 'boarding') {
-      if (e.shipId === me.id) offend(ship(e.targetId), 'boarding');
+      if (e.shipId === me.id) {
+        const target = ship(e.targetId);
+        offend(target, 'boarding');
+        if (target?.prizeOf && target.prizeOf.captorId !== me.id && !c.struckBy.includes(target.id)) c.struckBy.push(target.id); // retaken from her captor: her first owner does not mind who sells her
+      }
       else if (e.targetId === me.id && !c.struckBy.includes(e.shipId)) c.struckBy.push(e.shipId);
     } else if (e.type === 'villageRound' && e.shipId === me.id) {
       const owner = world.villages?.find((v) => v.id === e.villageId)?.owner;

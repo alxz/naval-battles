@@ -1,7 +1,7 @@
 import type { FlagKey } from '../view/flags';
 import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
-import { crewOf } from '../sim/condition';
+import { crewOf, menPerGun } from '../sim/condition';
 import { gunReloadLeft } from '../sim/aim';
 import { GUN_DOT_R, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts } from '../view/gunDots';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
@@ -728,7 +728,7 @@ export class Hud {
   private gunDots(g: Phaser.GameObjects.Graphics, ship: ShipState, gn: Rect): void {
     const cls = SHIP_CLASSES[ship.shipClass];
     if (!cls) return;
-    const manned = Math.floor(crewOf(ship) / GUNS.crewPerGun);
+    const manned = Math.floor(crewOf(ship) / menPerGun(ship));
     const total = reloadSecondsOf(ship);
     const parts = gunPanelParts(gn);
     for (const side of ['port', 'starboard'] as const) {

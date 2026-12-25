@@ -178,6 +178,43 @@ describe('CR-1: witnesses', () => {
     expect(me.foes).toEqual(['spain']);
   });
 
+  it('a prize under a prize crew belongs to her captor, not to her first owner (your log 25 Dec)', () => {
+    const { w, me, ship } = sea();
+    // ship 4 (here a pirate) has taken the Spanish ship 2
+    ship(4).nation = 'pirates';
+    Object.assign(ship(2), { nation: 'pirates', prizeOf: { captorId: 4, seconds: 0, valueGold: 100, team: 2, nation: 'spain' } });
+    attack(w, 2);
+    expect(w.events.flatMap((e) => (e.type === 'standing' ? [`${e.faction} ${e.state}`] : []))).toEqual(['pirates warned', 'pirates seen']);
+    expect(w.career!.witnesses).toMatchObject([{ shipId: 2, faction: 'pirates' }]);
+    // he takes her back and sells her: Spain does not mind
+    step(w, { type: 'boarding', shipId: 1, targetId: 2, attackers: 20, defenders: 10, struck: false });
+    Object.assign(ship(2), { nation: 'netherlands', prizeOf: { captorId: 1, seconds: 0, valueGold: 100, team: 2, nation: 'spain' } });
+    step(w, { type: 'auction', shipId: 2, byShipId: 1, x: 0, y: 0, port: 0 });
+    expect(me.foes).toBeUndefined();
+  });
+
+  it('the prize of the captain his job names is fair game: no word about it', () => {
+    const { w, me, ship } = sea();
+    ship(4).nation = 'pirates';
+    Object.assign(ship(2), { nation: 'pirates', prizeOf: { captorId: 4, seconds: 0, valueGold: 100, team: 2, nation: 'spain' } });
+    w.contracts = [{ shipId: 1, kind: 'hunt', fromPort: 0, toPort: -1, pay: 100, acceptedTick: 0, targetId: 4 }];
+    attack(w, 2);
+    attack(w, 2);
+    expect(states(w)).toEqual([]);
+    expect(me.foes).toBeUndefined();
+  });
+
+  it('a witness taken by others tells nothing: her men are prisoners', () => {
+    const { w, me, ship } = sea();
+    attack(w, 2);
+    Object.assign(ship(2), { nation: 'pirates', prizeOf: { captorId: 4, seconds: 0, valueGold: 100, team: 2, nation: 'spain' } });
+    step(w);
+    expect(states(w)).toEqual(['unseen']);
+    w.tick += W.maxSeconds * 30;
+    step(w);
+    expect(me.foes).toBeUndefined();
+  });
+
   it('a renegade sold at an auction offends nobody', () => {
     const { w, me, ship, bot } = sea();
     bot(2).renegade = true;

@@ -8,7 +8,7 @@ import { ammoGuns, loadableAmmo, spendAmmo } from './ammo';
 import { nextGaussian, nextRandom } from './random';
 import { degToRad } from './angles';
 import { normalizeAngle } from './angles';
-import { crewOf } from './condition';
+import { crewOf, menPerGun } from './condition';
 import { GUNS, SHIP_CLASSES } from './data';
 import { batteryAmmo, batteryReloadSeconds, gunPosition, gunsOn, isChaser, sideAngleRad, stepBall } from './guns';
 import type { GunParams, PendingShot, ShipParams, ShipState, Side, World } from './types';
@@ -200,7 +200,7 @@ export function planAimedFire(
   const svy = Math.sin(ship.headingRad) * ship.speed;
   const tvx = target ? Math.cos(target.headingRad) * target.speed * lead : 0;
   const tvy = target ? Math.sin(target.headingRad) * target.speed * lead : 0;
-  const manned = Math.floor(crewOf(ship) / g.crewPerGun);
+  const manned = Math.floor(crewOf(ship) / menPerGun(ship, g));
 
   let best: { side: Side; off: number; arc: number; origin: { x: number; y: number } } | null = null;
   for (const side of SIDES) {

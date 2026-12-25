@@ -24,7 +24,7 @@ import { botLanternCommand } from './lanterns';
 import { legendNear } from './legends';
 import { WEATHER, inSquall, spoutNear } from './weather';
 import { boatToRescue } from './lifeboat';
-import { crewOf, crewShare, gunsManned, sailShare } from './condition';
+import { crewOf, crewShare, gunsManned, menPerGun, sailShare } from './condition';
 import { havenAccess, isPirate } from './nation';
 import { courageOf, odds, tradeStopSets } from './morale';
 import { nextRouteStop } from './routes';
@@ -1398,7 +1398,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   const settled = (bot.aimSettle ?? 0) >= 1;
   // A salvo, not a dribble: wait until most of the guns that bear are loaded (the manned ones, at least one).
   const bearingGuns = plan.side ? gunsOn(params, plan.side) : 0;
-  const wantReady = Math.max(1, Math.ceil(Math.min(bearingGuns, Math.floor(crewOf(ship) / GUNS.crewPerGun)) * BOT_READY_SHARE));
+  const wantReady = Math.max(1, Math.ceil(Math.min(bearingGuns, Math.floor(crewOf(ship) / menPerGun(ship))) * BOT_READY_SHARE));
   const ready = plan.reason === 'ok' && settled && plan.guns.length >= wantReady;
   // M3 step 7b: no shot into a hill or a cliff (the balls would stick in the land).
   const first = plan.guns[0];

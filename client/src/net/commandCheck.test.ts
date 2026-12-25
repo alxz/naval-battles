@@ -34,6 +34,7 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   callBoats: { type: 'callBoats', shipId: 1 },
   acceptContract: { type: 'acceptContract', shipId: 1, offer: 0 },
   abandonContract: { type: 'abandonContract', shipId: 1 },
+  buyRefit: { type: 'buyRefit', shipId: 1, place: 'guns' },
   buyRumour: { type: 'buyRumour', shipId: 1, seller: 2, turn: 1 },
   dropRumour: { type: 'dropRumour', shipId: 1, rumourId: 3 },
   villageLand: { type: 'villageLand', shipId: 1, villageId: 0 },

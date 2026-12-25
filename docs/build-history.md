@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- SH-1: the shipyard: a gold button in the port card; planking, heavy guns, more sail, two levels each, every one with a drawback; the work stays with the ship; also in LAN
 - CR-1: a side learns of your attack only from a witness who comes home: ships that saw you, survivors in a boat, a port near, an auction; pins on the witnesses
 - MIS-1: three special jobs on the port boards: run a blockade past two warships, take a captain alive, save a village from a raider (at sea or from the walls, with men of your ship); also in Solo and LAN
 - CR-0: a new mode CAREER: a free captain with a small sloop, every port is open, nobody hunts you until you attack; your enemies stand on the ship card, another ship clears your name; a lost ship costs half the gold and the career goes on; it is saved by itself and can be written to a file

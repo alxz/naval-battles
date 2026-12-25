@@ -2,7 +2,7 @@ import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
 import { ammoGuns, ammoParams, loadableAmmo, spendAmmo } from './ammo';
 import { checkSurrender } from './surrender';
 import { reloadWeatherFactor } from './weather';
-import { crewExposure, crewOf, damageSails, gunsManned, killCrew, reloadFactor } from './condition';
+import { crewExposure, crewOf, damageSails, gunsManned, killCrew, menPerGun, reloadFactor } from './condition';
 import { degToRad } from './angles';
 import { DAMAGE, GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { ballBlocked, terrainFor } from './terrain';
@@ -15,6 +15,7 @@ import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
 import { rakeEnd, upsetGun } from './rake';
 import { rollWound } from './wounds';
+import { gunPower, planking, refitReload, sailsHurt } from './refit';
 import { gunneryReload } from './skills';
 import { inTruce } from './truce';
 import type { HitZone } from './hits';
@@ -143,7 +144,7 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
   if (!params || ship.sunk || reloadLeft(ship, side) > 0) return false;
   // Plan 4.4: every gun needs its gun crew; with a short crew fewer guns fire (spread along the side).
   const n = gunsOn(params, side);
-  const manned = isChaser(side) ? Math.min(n, Math.floor(crewOf(ship) / g.crewPerGun)) : gunsManned(ship, params, g);
+  const manned = isChaser(side) ? Math.min(n, Math.floor(crewOf(ship) / menPerGun(ship, g))) : gunsManned(ship, params, g);
   if (manned <= 0) return false;
   const ammo = batteryAmmo(ship, side); // the chosen kind, or round shot when none of it is left; the bow: round shot
   spendAmmo(ship, ammo);
@@ -171,12 +172,12 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
 
 /** Seconds one gun takes to load again: a short crew loads slower, skilled gunners faster, damp powder (LS-3) and the ghost (LS-5) slower. */
 export function batteryReloadSeconds(world: World, ship: ShipState, params: ShipParams, g: GunParams = GUNS): number {
-  return params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
+  return params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * refitReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
 }
 
 /** The reload time this ship would get now (the HUD draws the pie against it). */
 export function reloadSecondsOf(ship: ShipState, g: GunParams = GUNS): number {
-  return (SHIP_CLASSES[ship.shipClass]?.reloadSeconds ?? 0) * reloadFactor(ship, g) * gunneryReload(ship);
+  return (SHIP_CLASSES[ship.shipClass]?.reloadSeconds ?? 0) * reloadFactor(ship, g) * gunneryReload(ship) * refitReload(ship);
 }
 
 /** Fire the guns whose time has come, move every ball, and make splashes. */
@@ -323,7 +324,7 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
   const more = rake ? DAMAGE.rake[rake] : null;
   let gunLost = false;
   if (zone === 'hull') {
-    const amount = (ball.damage ?? g.damage) * kind.hull * factor * (more?.hull ?? 1);
+    const amount = (ball.damage ?? g.damage) * kind.hull * factor * (more?.hull ?? 1) * planking(ship) * (shooter ? gunPower(shooter) : 1); // SH-1
     hullLost = Math.min(ship.hull, amount);
     // M3 step 7a: fewer men fall on an emptier deck and behind high sides (grape). A share of a man
     // is a chance: 0.3 of a man kills one in three hits (seeded, like every random thing in the world).
@@ -333,7 +334,7 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
     crewLost = killCrew(ship, whole + (nextRandom(world) < men - whole ? 1 : 0));
     if (rake && ammo === 'round') gunLost = upsetGun(world, ship, rake);
   } else {
-    sailsLost = damageSails(ship, g.sailDamage * kind.sails * factor);
+    sailsLost = damageSails(ship, g.sailDamage * kind.sails * factor * sailsHurt(ship));
   }
   world.events.push({ type: 'hit', shipId: ship.id, byShipId: ball.shipId, zone, ...point, ammo, hullLost, sailsLost, crewLost, ...(rake ? { rake } : {}), ...(gunLost ? { gunLost: true as const } : {}) });
   // M3 step 7b: every hit frightens the crew a little (the share of hull and men it cost).

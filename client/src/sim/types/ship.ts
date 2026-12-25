@@ -46,6 +46,9 @@ export interface Polar {
   points: PolarPoint[]; // sorted by twaDeg
 }
 
+/** SH-1: the places of a ship that a shipyard makes better. */
+export type RefitPlace = 'hull' | 'guns' | 'sails';
+
 /** The changing state of one ship. */
 export interface ShipState {
   name?: string; // LIFE-1: the ship's own name (data/shipNames.json); a new life gets a new one
@@ -76,6 +79,7 @@ export interface ShipState {
   sunk: boolean; // a sunk ship stays in the list (for the picture) but takes no part any more
   battleSkill: number; // the captain's Battle skill 0..10 (plan 4.4 and 4.7); 4 for everyone until captains come (M6)
   team: number; // ships of different teams are enemies (0 = you, 1 = the bots, for now)
+  refit?: Partial<Record<RefitPlace, number>>; // SH-1: what a shipyard did to her, by place: level 1 or 2 (absent = as built)
   wounds?: Partial<Record<WoundKind, number>>; // ST-2: open wounds and their size 0..1 (absent = none)
   mendFirst?: WoundKind; // ST-2: what the captain wants mended first (absent = the usual order)
   woundedBy?: number; // ST-2: who made the last wound (she sinks by it: his win)

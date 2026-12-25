@@ -40,6 +40,7 @@ import type { DamageParams, Island, ShipParams, ShipState, SimEvent, Tuning, Win
 import { DEFAULT_TUNING } from './types';
 import { inHarbour, portsCached, stepPortRepair, PORTS } from './port';
 import { driftWind } from './wind';
+import { refitSpeed, refitTurn } from './refit';
 import { seamanshipSpeed, seamanshipTurn } from './skills';
 import { upwindMps } from './upwind';
 
@@ -74,11 +75,12 @@ export function windFactor(strength: number): number {
  *   x crew factor                     (M3 step 4b, 7a: only below the sailing crew it falls much)
  *   x (1 - ladenSlowdown x cargo)     (M3 step 7a: a full hold)
  *   x mast factor                     (ST-2: a hurt mast)
+ *   x refit                           (SH-1: bigger sails, thicker sides)
  *   x seamanship                      (M3 step 7c: bot skills, 0.85..1.2; the Navigation skill joins in M6)
  */
 export function targetSpeed(ship: ShipState, params: ShipParams, wind: WindNow, tuning: Tuning = DEFAULT_TUNING): number {
   const { share, twaDeg: twa, noGoDeg } = sailingInfo(ship, params, wind);
-  const polarMps = params.maxSpeed * tuning.speedScale * share * seamanshipSpeed(ship);
+  const polarMps = params.maxSpeed * tuning.speedScale * share * seamanshipSpeed(ship) * refitSpeed(ship);
   // M4c-2: close to the wind the sails still give a crawl (sim/upwind.ts): a floor under the polar speed, never above it
   // where the polar is higher. Only the near-wind part (up to the no-go angle plus a little) is lifted.
   // it fades out over UPWIND_BLEND_DEG beyond the no-go angle, so the speed does not jump where the polar takes over
@@ -134,7 +136,7 @@ export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt:
 
   // Aground, the crew warps the ship round with boats and anchors: it turns at the full rate.
   // A short-handed ship turns slower (M3 step 4b), aground or not.
-  const steer = (ship.aground ? 1 : steerShare(ship, params, tuning)) * crewTurnFactor(ship) * seamanshipTurn(ship) * rudderFactor(ship);
+  const steer = (ship.aground ? 1 : steerShare(ship, params, tuning)) * crewTurnFactor(ship) * seamanshipTurn(ship) * rudderFactor(ship) * refitTurn(ship);
   ship.headingRad = normalizeAngle(ship.headingRad + params.turnRate * ship.rudder * steer * dt);
 
   ship.x += Math.cos(ship.headingRad) * ship.speed * dt;

@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import type { ShipParams, ShipState } from '../sim/types';
-import { crewOf } from '../sim/condition';
+import { crewOf, menPerGun } from '../sim/condition';
 import { aimSpread, gunReloadLeft } from '../sim/aim';
-import { GUNS } from '../sim/data';
 import { gunsOn, reloadSecondsOf } from '../sim/guns';
 import type { ArcSide } from '../view/gunArcs';
 import { ARC_GAP_PX, arcPieces, arcPoint, filledSpan } from '../view/gunArcs';
@@ -35,7 +34,7 @@ export class GunArcs {
     const halfL = params.length / 2 + 2;
     const halfB = Math.max(params.beam / 2, params.length * 0.3); // the sails reach beyond the beam
     const gapPx = ARC_GAP_PX * px;
-    const manned = Math.floor(crewOf(ship) / GUNS.crewPerGun);
+    const manned = Math.floor(crewOf(ship) / menPerGun(ship));
     const total = reloadSecondsOf(ship);
     const rot = ship.headingRad;
     const cos = Math.cos(rot);
