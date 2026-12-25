@@ -4,7 +4,7 @@
 import { ASSAULT, splitMen } from '../sim/assault';
 import { counterStyle } from '../sim/boarding2';
 import { hashUnit } from '../sim/renegade';
-import type { AssaultMeans, CitadelChoice, WaveStyle } from '../sim/types';
+import type { AssaultMeans, CitadelChoice, MindWhy, WaveStyle } from '../sim/types';
 import type { AssaultView } from './assaultView';
 
 const B = ASSAULT.bosun;
@@ -13,6 +13,7 @@ const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 export interface BosunPlan {
   men: number[];
   means: AssaultMeans[];
+  why: MindWhy; // LOG-1: for the report
 }
 
 /** How many he takes: well more than the garrison looks, never more than may land. */
@@ -32,7 +33,7 @@ export function bosunPlan(v: Pick<AssaultView, 'them' | 'canLand' | 'items' | 'k
   const men = party < ASSAULT.bot.feintMen * 3 ? [0, party, 0] : splitMen(party, shares);
   const powder = ASSAULT.kinds[v.kind].gate && !v.gateOpen && men[1]! > 0 && v.items > 0;
   const means: AssaultMeans[] = ['axes', powder ? 'powder' : 'axes', 'axes'];
-  return { men, means };
+  return { men, means, why: party < ASSAULT.bot.feintMen * 3 ? 'small' : v.exact ? 'weak' : 'plain' };
 }
 
 /** The odds in one word, before it begins: men against the guess of the garrison, measured on hundreds of storms (GOOD: nine of ten and better). */
@@ -42,21 +43,21 @@ export function bosunOdds(v: Pick<AssaultView, 'them' | 'canLand' | 'kind'>): 'G
   return ratio >= good ? 'GOOD' : ratio >= even ? 'EVEN' : 'BAD';
 }
 
-export type BosunOrder = { do: 'round'; style: WaveStyle; citadel?: CitadelChoice } | { do: 'back' };
+export type BosunOrder = { do: 'round'; style: WaveStyle; why: MindWhy; citadel?: CitadelChoice } | { do: 'back' };
 
 /** The style for the coming round: mostly he believes their shout, sometimes he knows better (or there is none: a captain on the walls). */
-function styleFor(v: Pick<AssaultView, 'cryStyle' | 'you' | 'round' | 'villageId' | 'canLand'>): WaveStyle {
+function styleFor(v: Pick<AssaultView, 'cryStyle' | 'you' | 'round' | 'villageId' | 'canLand'>): { style: WaveStyle; why: MindWhy } {
   const seed = v.you + v.canLand * 64;
-  if (v.cryStyle && hashUnit(seed, v.villageId, v.round) < B.trustCry) return counterStyle(v.cryStyle);
-  return STYLES[Math.min(2, Math.floor(hashUnit(seed, v.villageId, v.round + 50) * 3))]!;
+  if (v.cryStyle && hashUnit(seed, v.villageId, v.round) < B.trustCry) return { style: counterStyle(v.cryStyle), why: 'cry' };
+  return { style: STYLES[Math.min(2, Math.floor(hashUnit(seed, v.villageId, v.round + 50) * 3))]!, why: 'guess' };
 }
 
 /** The coming round: a style, or back to the boats when too few are left. */
 export function bosunOrder(v: Pick<AssaultView, 'cryStyle' | 'phase' | 'you' | 'them' | 'offered' | 'round' | 'villageId' | 'canLand'>): BosunOrder {
-  const style = styleFor(v);
+  const { style, why } = styleFor(v);
   if (v.phase === 'citadel') {
-    if (!v.offered) return { do: 'round', style, citadel: 'terms' };
-    return v.you >= v.them * B.citadelRatio ? { do: 'round', style, citadel: 'storm' } : { do: 'back' };
+    if (!v.offered) return { do: 'round', style, why, citadel: 'terms' };
+    return v.you >= v.them * B.citadelRatio ? { do: 'round', style, why, citadel: 'storm' } : { do: 'back' };
   }
-  return v.you < v.them * B.keepOn ? { do: 'back' } : { do: 'round', style };
+  return v.you < v.them * B.keepOn ? { do: 'back' } : { do: 'round', style, why };
 }

@@ -22,7 +22,9 @@ import { nearestPort, PORTS } from '../sim/port';
 import { PortStats } from './portStats';
 import { relationOf } from '../sim/relations';
 import { BUILD_LABEL } from './buildLabel';
-import type { ArenaState, ShipState, SimEvent, World } from '../sim/types';
+import { VERSION } from './version';
+import { fightJson, fightText } from './battleReport';
+import type { ArenaState, BattleReport, ShipState, SimEvent, World } from '../sim/types';
 
 /** 3r: the ring round a port in which ships are counted as crowding it (the safe water and the approach). */
 const CROWD_M = 700;
@@ -56,6 +58,7 @@ export const SPAWN_LAND_WARN_M = 60;
 
 /** Keep at most this many lines (about 1 MB; M4b step 4: the sight lines add about 1,000 an hour); the oldest go first. */
 export const LOG_MAX_LINES = 12000;
+export const LOG_MAX_FIGHTS = 150; // the last so many reports
 /** A table of the scores every this many game seconds. */
 export const STANDINGS_EVERY_SECONDS = 120;
 
@@ -195,6 +198,9 @@ export class ArenaLog {
   private nextStandings = STANDINGS_EVERY_SECONDS;
   private dropped = 0;
   private readonly max: number;
+  private fights: string[] = []; // LOG-1: a report for every storm and boarding, in words and as JSON
+  private fightNo = 0;
+  private readonly maxFights: number;
 
   // What the log keeps count of, for the summary at the end (not stored between visits).
   private classes = new Map<string, ClassTally>();
@@ -323,8 +329,9 @@ export class ArenaLog {
   private sunkShips: string[] = [];
 
 
-  constructor(max = LOG_MAX_LINES) {
+  constructor(max = LOG_MAX_LINES, maxFights = LOG_MAX_FIGHTS) {
     this.max = max;
+    this.maxFights = maxFights;
   }
 
   private tally(shipClass: string): ClassTally {
@@ -368,8 +375,23 @@ export class ArenaLog {
     return [...this.lines];
   }
 
-  importLines(lines: readonly string[]): void {
+  importLines(lines: readonly string[], fights: readonly string[] = []): void {
     this.lines = [...lines];
+    this.fights = [...fights];
+    this.fightNo = Math.max(0, ...this.fights.map((f) => Number(/^FIGHT (\d+)/.exec(f)?.[1] ?? 0)));
+  }
+
+  exportFights(): string[] {
+    return [...this.fights];
+  }
+
+  /** LOG-1: a fight is over: its report is kept apart from the lines and stands at the end of the file. */
+  private addFight(world: World, now: number, r: BattleReport): void {
+    const no = ++this.fightNo;
+    const names = { att: who(world, r.attId), def: r.defId !== undefined ? who(world, r.defId) : (r.village?.name ?? '') };
+    this.fights.push(`${fightText(r, no, names)}\n${fightJson(r, no, names, VERSION)}`);
+    if (this.fights.length > this.maxFights) this.fights.splice(0, this.fights.length - this.maxFights);
+    this.add(now, `FIGHT ${no}: ${r.village?.name ?? names.def} by ${names.att}: ${r.end} (the report is at the end of this file)`);
   }
 
   /** Squadrons 3c: once a second, how far the members of the caravans are from their leaders, and how long an escort needs to reach its caravan. */
@@ -656,6 +678,8 @@ export class ArenaLog {
         const v = world.villages?.find((x) => x.id === e.villageId);
         this.villageWaves++;
         this.add(now, `VILLAGE: round ${e.round} at ${v?.name ?? 'village ' + e.villageId} by ${who(world, e.shipId)} (${e.phase}): ${e.aStyle} v ${e.dStyle} (cry ${e.cry}), left/centre/right/square ${e.a.join('/')} v ${e.d.join('/')}, lost ${e.lostA} v ${e.lostD} -> ${e.end}`);
+      } else if (e.type === 'battleReport') {
+        this.addFight(world, now, e.report);
       } else if (e.type === 'villageDeed') {
         const v = world.villages?.find((x) => x.id === e.villageId);
         this.add(now, `VILLAGE: ${who(world, e.shipId)} tries ${e.deed} at ${v?.name ?? 'village ' + e.villageId} for ${e.gold} gold: ${e.ok ? 'done' : 'failed, the village is up'}`);
@@ -1215,7 +1239,8 @@ export class ArenaLog {
       '',
     ].filter((l, i) => l !== '' || i === 4);
     const tail = arena ? ['', `standings now (wins so far: ${arena.totalWins}${arena.peace ? ', PEACE' : ''}):`, ...standings(arena, world), '', ...this.classSummary(world)] : ['', ...this.battleSummary(world)];
-    return [...head, ...this.lines, ...tail].join('\n') + '\n';
+    const fights = this.fights.length > 0 ? ['', `REPORTS OF THE FIGHTS (${this.fightNo}${this.fightNo > this.fights.length ? `, the last ${this.fights.length} are kept` : ''}); roads: left/centre/right/square; dice: attack:defence, 1 is the middle`, '', this.fights.join('\n\n')] : [];
+    return [...head, ...this.lines, ...tail, ...fights].join('\n') + '\n';
   }
 
   private shotsOf(shipId: number): { balls: number; hits: number; hullLost: number } {

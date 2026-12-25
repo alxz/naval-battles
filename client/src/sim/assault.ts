@@ -22,6 +22,7 @@ export interface AssaultSetting {
   skillD: number;
   surprise: boolean; // night and nobody gave the alarm
   gateOpen: boolean;
+  dice?: number[][]; // LOG-1: when given, the rolls of every fight of the round are noted here [attacker, defender]
 }
 
 export interface AssaultOrders {
@@ -85,6 +86,7 @@ export interface FightInput {
   skillA: number;
   skillD: number;
   defence: number; // worth x cover x the round's factors
+  dice?: number[][];
 }
 
 /** One round at one place: the men lost by each side (fractions). Only `width` men of a side strike and can fall in an exchange. */
@@ -92,6 +94,7 @@ export function fight(f: FightInput, roll: () => number, p: AssaultParams = ASSA
   const jitter = (): number => WAVE.rollMin + (WAVE.rollMax - WAVE.rollMin) * roll();
   const rollA = jitter();
   const rollD = jitter();
+  f.dice?.push([Math.round(rollA * 100) / 100, Math.round(rollD * 100) / 100]);
   const sA = styleFactor(f.styleA, f.styleD, WAVE);
   const sD = styleFactor(f.styleD, f.styleA, WAVE);
   let a = f.a;
@@ -193,7 +196,7 @@ function citadel(s: Assault, set: AssaultSetting, orders: AssaultOrders, roll: (
   if (!means.includes('powder') && kind.citadel === 'house' && means.includes('fire')) s.fires++;
   const menA = s.square.a;
   const menD = s.square.d;
-  const lost = fight({ a: menA, d: menD, width: p.widthSquare, styleA: orders.style, styleD: s.nextD ?? 'hold', spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: set.worth * armsFactor(s.arms, orders.style, s.nextD ?? 'hold', p) * (open ? 1 : p.citadelBonus) }, roll, p);
+  const lost = fight({ a: menA, d: menD, width: p.widthSquare, styleA: orders.style, styleD: s.nextD ?? 'hold', spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: set.worth * armsFactor(s.arms, orders.style, s.nextD ?? 'hold', p) * (open ? 1 : p.citadelBonus), dice: set.dice }, roll, p);
   const lostA = Math.round(lost.lostA);
   const lostD = Math.round(lost.lostD);
   s.square.a -= lostA;
@@ -224,7 +227,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
   const menA = attackersAshore(s);
   const menD = defendersLeft(s);
   const clash = (a: number, d: number, width: number, defence: number): { a: number; d: number } => {
-    const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes * armed }, roll, p);
+    const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes * armed, dice: set.dice }, roll, p);
     const la = Math.min(a, Math.round(lost.lostA));
     const ld = Math.min(d, Math.round(lost.lostD));
     lostA += la;

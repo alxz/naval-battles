@@ -3,6 +3,7 @@
 // browser's session storage (it lives as long as the tab; it is gone when the tab is closed) every few seconds and when the
 // page is hidden, and the page picks it up again at its start. Pure helpers: the storage is passed in, so the tests need no browser.
 import { migrateLegacyPlayer } from '../sim/captains';
+import { addNewVillages } from '../sim/villages';
 import type { World } from '../sim/types';
 
 export const SESSION_KEY = 'naval.session';
@@ -26,6 +27,7 @@ export interface SessionScene {
   battleStartedAt: string;
   charted?: string[]; // AUD-1a: the islands you found (older saves have none: only the big ones are on the chart then)
   log: string[]; // the battle log's lines (its summary counters start again)
+  fights?: string[]; // LOG-1: the reports of the fights
   counts: { ballsFired: number; hullHits: number; enemyBalls: number; enemyHullHits: number; myDuelHullHits: number; sunkBy: number; capturedBy: number };
 }
 
@@ -113,6 +115,7 @@ export function loadSession(store: StorageLike | null = browserStorage(), now: n
     const parsed: unknown = JSON.parse(text);
     if (validSnapshot(parsed, now, maxAge)) {
       migrateLegacyPlayer(parsed.world); // MP-1: a battle saved before MP-1 has one player; now it is a list of one captain
+      addNewVillages(parsed.world, parsed.scene.seed); // LOG-1
       return parsed;
     }
     store.removeItem(SESSION_KEY);

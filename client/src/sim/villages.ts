@@ -20,6 +20,7 @@ import { nextRandom } from './random';
 import { hashUnit } from './renegade';
 import { gainVeterancy } from './boarding2';
 import { attackersAshore, defendersLeft } from './assault';
+import { closeReport, noteMind } from './battleRecord';
 import { counterOf, defenderStyle, resolveStormWave, stormEnd } from './villageWaves';
 import type { Landing, ShipState, Storm, Village, VillageParams, WaveStyle, World } from './types';
 
@@ -66,6 +67,12 @@ export function makeVillages(seed: number, sites: readonly Site[] = VILLAGE_SITE
     const nation = nearestNation(s.x, s.y, ports);
     return { ...base, owner: nation, flagUp: true, men: between(men, p.navy) };
   });
+}
+
+/** LOG-1: a battle or a career kept from before the map got more villages: the new ones join it (the old ones stay as they are). */
+export function addNewVillages(world: World, seed: number, all: readonly Village[] = makeVillages(seed)): void {
+  const had = world.villages;
+  if (had) had.push(...all.filter((v) => had.every((o) => o.id !== v.id)));
 }
 
 /** 13c (your test 12 Dec): the village by the pirate haven is the pirates' own, flag up, whatever the seed says. */
@@ -233,6 +240,8 @@ export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' 
     if (ship && reason !== 'lost') ship.crew = crewOf(ship) + attackersAshore(l.assault) + l.assault.inBoats;
     const v = world.villages?.find((x) => x.id === l.villageId);
     if (v) v.men = Math.min(v.room, defendersLeft(l.assault) + l.assault.away);
+    if (reason !== 'done') noteMind(l.assault.rec, undefined); // LOG-1: not called back: cut short
+    closeReport(world, l.assault.rec, reason === 'done' ? 'withdrew' : 'cut');
   }
   const at = l.helpers ? world.villages?.find((x) => x.id === l.villageId) : undefined;
   if (at) helpersBack(world, l, at, at.men, l.assault ? l.assault.defStart + l.assault.away : at.men);

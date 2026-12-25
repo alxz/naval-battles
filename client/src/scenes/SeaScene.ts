@@ -936,20 +936,20 @@ export class SeaScene extends Phaser.Scene {
     this.villageScreen = new VillageScreen(this, isTouch, {
       posting: this.settings.posting,
       sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan, key.startsWith('bs-cry') ? 0 : 120),
-      onAttack: (men, means) => {
-        this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means });
+      onAttack: (men, means, mind) => {
+        this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means, mind });
         this.decisionPending = true;
       },
-      onRound: (style, help, citadel) => {
-        this.sim.queueCommand({ type: 'villageRound', shipId: this.myId, style, help, citadel });
+      onRound: (style, help, citadel, mind) => {
+        this.sim.queueCommand({ type: 'villageRound', shipId: this.myId, style, help, citadel, mind });
         this.decisionPending = true;
       },
       onDeed: (deed, road) => {
         this.sim.queueCommand({ type: 'villageDeed', shipId: this.myId, deed, road });
         this.decisionPending = true;
       },
-      onWithdraw: () => {
-        this.sim.queueCommand({ type: 'villageWithdraw', shipId: this.myId });
+      onWithdraw: (mind) => {
+        this.sim.queueCommand({ type: 'villageWithdraw', shipId: this.myId, mind });
         this.decisionPending = true;
       },
       onCrew: (ashore) => {
@@ -3732,7 +3732,7 @@ export class SeaScene extends Phaser.Scene {
     const battle = {
       savedAt: Date.now(),
       world: this.sim.world,
-      scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, charted: [...this.chartState.known], log: this.battleLog.exportLines(), counts: c },
+      scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, charted: [...this.chartState.known], log: this.battleLog.exportLines(), fights: this.battleLog.exportFights(), counts: c },
     };
     saveSession(battle);
     saveSession(battle, career ? careerStore() : lastBattleStore()); // CR-0: a career has a place of its own; VB-1f: this one outlives the browser (iPad asleep)
@@ -3754,7 +3754,7 @@ export class SeaScene extends Phaser.Scene {
     this.battleSeed = snap.scene.seed;
     this.battleStartedAt = snap.scene.battleStartedAt;
     this.battleLog = new ArenaLog();
-    this.battleLog.importLines(snap.scene.log);
+    this.battleLog.importLines(snap.scene.log, snap.scene.fights);
     const gone = Math.max(0, Math.round((Date.now() - snap.savedAt) / 1000));
     this.battleLog.add(snap.world.tick * STEP_SECONDS, `SESSION RESTORED: the page was loaded again after ${gone} s away; the battle goes on from here (the summary counts start again)`);
     const c = snap.scene.counts;

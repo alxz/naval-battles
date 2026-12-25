@@ -63,7 +63,7 @@ function run(seed: number, index: number): Promise<string> {
     sim.world.fog = makeFog(seed); // M4b step 5a: fog banks for the rules, as in the game
     startDaylight(sim.world, seed); // LS-2: night and day
     startWeather(sim.world, seed, true); // LS-3 (snow on, so the log shows it in every run)
-    const log = new ArenaLog(200000);
+    const log = new ArenaLog(200000, 5000);
     for (const line of headerLines(sim.world, seed)) log.add(0, line);
     log.add(0, `headless arena: run ${index + 1}${opt.runs > 0 ? ` of ${opt.runs}` : ''}, ${opt.minutes} game minutes, seed ${seed}`);
     const modes = new Map<number, string>();

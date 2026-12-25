@@ -7,7 +7,7 @@ import { clamp } from './math';
 import { nextRandom } from './random';
 import { committedMax, counterStyle, fitAttack, fitDefence, ropeRange } from './boarding2';
 import type { Preset } from './boarding2';
-import type { AttackAim, AttackPlan, AttackPost, BoardCry, CrewKind, DefenceAim, DefencePlan, DefencePost, WaveParams, WaveStyle, World } from './types';
+import type { AttackAim, AttackPlan, AttackPost, BoardCry, CrewKind, DefenceAim, DefencePlan, DefencePost, MindWhy, WaveParams, WaveStyle, World } from './types';
 
 const STYLES: WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -19,13 +19,15 @@ export function presetFor(ratio: number, morale: number): Preset {
 }
 
 /** The style to play: the counter of the enemy's last style most of the time, else a random one (so it is not a fixed rule). */
-export function pickStyle(world: World, lastEnemy: WaveStyle | undefined, preset: Preset): WaveStyle {
+export function pickChoice(world: World, lastEnemy: WaveStyle | undefined, preset: Preset): { style: WaveStyle; why: MindWhy } {
   const r = nextRandom(world);
-  if (lastEnemy && r < 0.55) return counterStyle(lastEnemy);
+  if (lastEnemy && r < 0.55) return { style: counterStyle(lastEnemy), why: 'counter' };
   // BS-1a: at the first wave the strong like RUSH and the weak HOLD, but not always: else nobody would need to hear the cry.
-  if (!lastEnemy && preset !== 'balanced' && r < 0.4) return preset === 'rush' ? 'rush' : 'hold';
-  return STYLES[Math.floor(nextRandom(world) * 3)]!;
+  if (!lastEnemy && preset !== 'balanced' && r < 0.4) return { style: preset === 'rush' ? 'rush' : 'hold', why: 'strength' };
+  return { style: STYLES[Math.floor(nextRandom(world) * 3)]!, why: 'guess' };
 }
+
+export const pickStyle = (world: World, lastEnemy: WaveStyle | undefined, preset: Preset): WaveStyle => pickChoice(world, lastEnemy, preset).style;
 
 /** The preset's attack plan (before fitting): shares of the committed men. */
 export function presetAttack(preset: Preset, crew: number, ropeStock: number, items: number, ropesNow: number, thrown: boolean, style: WaveStyle, p: WaveParams = WAVE, nests = Infinity): AttackPlan {

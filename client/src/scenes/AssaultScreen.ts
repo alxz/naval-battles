@@ -3,7 +3,7 @@
 // The pure part (numbers, places) is view/assaultView.ts; the field is scenes/AssaultField.ts. It only sends commands.
 // Keys: Enter = the big button, Esc = back / leave, R V H = the style.
 import Phaser from 'phaser';
-import type { AssaultMeans, CitadelChoice, SimEvent, VillageDeed, WaveStyle } from '../sim/types';
+import type { AssaultMeans, CitadelChoice, Mind, SimEvent, VillageDeed, WaveStyle } from '../sim/types';
 import {
   MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces,
 } from '../view/assaultView';
@@ -24,10 +24,10 @@ import { BoardPainter, INK } from './BoardPainter';
 import type { SoundKey } from './Sounds';
 
 export interface AssaultScreenHost {
-  onAttack(men: number[], means: AssaultMeans[]): void;
-  onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice): void;
+  onAttack(men: number[], means: AssaultMeans[], mind?: Mind): void;
+  onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice, mind?: Mind): void;
   onDeed(deed: VillageDeed, road?: number): void;
-  onWithdraw(): void;
+  onWithdraw(mind?: Mind): void;
   /** SET-1: how the captain liked his men split the last time (the screen reads and writes it). */
   posting: PostingSettings;
   sfx(key: SoundKey, loudness: number, pan: number): void;
@@ -361,8 +361,8 @@ export class AssaultScreen {
     this.help = [true, true, true];
     this.count -= seconds;
     if (this.count > 0) return;
-    if (order.do === 'back') this.host.onWithdraw();
-    else this.go(order.citadel);
+    if (order.do === 'back') this.host.onWithdraw({ by: 'bosun', why: 'few', score: Math.round((v.you / Math.max(1, v.them)) * 100) / 100 });
+    else this.go(order.citadel, { by: 'bosun', why: order.why });
     this.count = ASSAULT.bosun.readySeconds;
   }
 
@@ -372,15 +372,15 @@ export class AssaultScreen {
     this.tried = 1.5;
     this.count = this.ready;
     if (remember) this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
-    this.host.onAttack([...this.split], [...this.means]);
+    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? { by: 'bosun', why: bosunPlan(this.view).why } : undefined);
   }
 
-  private go(citadel?: CitadelChoice): void {
+  private go(citadel?: CitadelChoice, mind?: Mind): void {
     if (this.waiting > 0) return;
     this.waiting = 1;
     this.asked = citadel === 'terms';
     if (this.asked) this.think = THINK_SECONDS;
-    this.host.onRound(this.style, [...this.help], citadel);
+    this.host.onRound(this.style, [...this.help], citadel, mind);
   }
 
   private press(x: number, y: number, right = false): void {

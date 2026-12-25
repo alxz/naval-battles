@@ -2,6 +2,7 @@
 import type { RefitPlace, WoundKind } from './ship';
 import type { CaptainSkill } from './world';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
+import type { BattleReport } from './report';
 import type { VillageDeed } from './village';
 import type { AmmoType, Side } from './guns';
 import type { MeetKind } from './orders';
@@ -37,6 +38,7 @@ export type SimEvent =
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number; terms?: boolean }
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
   | { type: 'villageRound'; shipId: number; villageId: number; round: number; phase: 'roads' | 'square' | 'citadel'; aStyle: WaveStyle; dStyle: WaveStyle; cry: WaveStyle; a: number[]; d: number[]; lostA: number; lostD: number; end: 'next' | 'won' | 'terms' | 'lost' } // VB-1a: a, d = [left, centre, right, square]
+  | { type: 'battleReport'; shipId: number; report: BattleReport } // LOG-1: a fight for a village or a deck is over: all about it, for the log
   | { type: 'villageDeed'; shipId: number; villageId: number; deed: VillageDeed; ok: boolean; gold: number } // VB-1a
   | { type: 'villageTerms'; shipId: number; villageId: number; state: 'asked' | 'accepted' | 'refused' | 'silent'; ownerId: number; men: number; gold: number } // VB-1d: shipId attacks; what the holder kept
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }

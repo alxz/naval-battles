@@ -1,5 +1,6 @@
 // AUD-3: villages: their guns, tolls, landings and storms. Plain data types (see ../types.ts).
 import type { WaveStyle } from './boarding';
+import type { OpenReport } from './report';
 import type { ShoreParams } from './guns';
 
 /** VIL-1: the villages of the map (data/villages.json, sim/villages.ts). */
@@ -209,6 +210,7 @@ export interface Assault {
   asked?: { untilTick: number; style: WaveStyle }; // VB-1d: a living holder thinks about the terms; no answer = the storm, in this style
   lostA: number;
   lostD: number;
+  rec?: OpenReport; // LOG-1: the report as it grows (stays on a LAN host)
 }
 
 export interface AssaultParams {

@@ -52,6 +52,18 @@ describe('session save (M4f-2)', () => {
     expect(loadSession(store, now + 1000)?.scene.charted).toEqual(['Isla Verde']);
   });
 
+  it('LOG-1: a kept career gets the villages the map has got since then, and keeps what happened to the old ones', () => {
+    const store = memory();
+    const snap = snapshot(now);
+    const count = snap.world.villages!.length;
+    snap.world.villages!.pop();
+    snap.world.villages![0]!.treasury = 777;
+    saveSession(snap, store);
+    const back = loadSession(store, now + 1000)!.world.villages!;
+    expect(back.map((v) => v.id)).toEqual(Array.from({ length: count }, (_, i) => i + 1));
+    expect(back[0]!.treasury).toBe(777);
+  });
+
   it('the size stays far below the browser limit', () => {
     const text = JSON.stringify(snapshot(now));
     expect(text.length).toBeLessThan(1_500_000);

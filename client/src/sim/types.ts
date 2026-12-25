@@ -15,6 +15,7 @@ export * from './types/economy'; // the money of the ports, caravans' pay
 export * from './types/town'; // the town: jobs of the board and rumours of the tavern
 export * from './types/village'; // villages: their guns, tolls, landings and storms
 export * from './types/boarding'; // boarding, surrender, prizes and lifeboats
+export * from './types/report'; // LOG-1: the report of one fight for people
 export * from './types/bot'; // the bots and their numbers
 export * from './types/orders'; // standing orders, routes and the helmsman
 export * from './types/events'; // what happened during one step

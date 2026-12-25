@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- LOG-1: a report of every fight at the end of the log: what each side knew and what was true, who chose what and why, the dice, the end, in words and as JSON (tools/fights.py counts them); three new villages on the north coast of Hispaniola: Monte Cristi, Puerto Plata, Samana
 - VB-2a: a quick storm for a village: the bosun splits the men, answers the shouts and gives the orders; stop him or call him at any moment; the plan is still there for those who like to think
 - CR-2: the free captain learns: fame from deeds, ten levels, a point for each, four skills (combat, navigation, trade, surgeon); a gold star when there is a point to spend, key J
 - SH-1: the shipyard: a gold button in the port card; planking, heavy guns, more sail, two levels each, every one with a drawback; the work stays with the ship; also in LAN

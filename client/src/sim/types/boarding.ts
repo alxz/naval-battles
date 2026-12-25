@@ -1,4 +1,5 @@
 // AUD-3: boarding, surrender, prizes and lifeboats. Plain data types (see ../types.ts).
+import type { OpenReport } from './report';
 
 /** M4-1 (D92): when a ship strikes its colours (data/boarding.json "surrender"). */
 export interface SurrenderParams {
@@ -57,6 +58,7 @@ export interface Boarding {
   cryD?: BoardCry;
   downA?: number; // officers shot in this boarding (each weakens his crew until its end)
   downD?: number;
+  rec?: OpenReport; // LOG-1: the report as it grows (stays on a LAN host)
   woundedA?: number; // of the men lost: wounded, not killed (for the surgeon of a later step; today both are out)
   woundedD?: number;
 }

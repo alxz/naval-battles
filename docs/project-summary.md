@@ -333,3 +333,7 @@ D161. `sim/captain.ts` (`levelOf`, `freePoints`, `applySkills`, `learnSkill`, `s
 ## VB-2a (25 Dec 2026)
 
 D162. `view/bosun.ts` (`bosunPlan`, `bosunOrder`, `bosunOdds`, `bosunParty`: pure, reads `AssaultView`, no new command), numbers `bosun` in `data/assault.json`; `scenes/AssaultScreen.ts` (`bosun`, `lead`, `bosunActs`), layout `quick` and `bosun` in `assaultLayout`; key Q in the village. No change in `sim/` rules or the net. `dev-log-vb-2a.md`. Next: VB-2b the hidden way.
+
+## LOG-1 (25 Dec 2026)
+
+D163. `sim/types/report.ts` (`BattleReport`, `Mind`, `MIND_WHYS`), `sim/battleRecord.ts` (`noteMind`, `addRound`, `closeReport`: only watches, no random draw), `Assault.rec` / `Boarding.rec` (stay on a LAN host), event `battleReport`; optional `mind` on `villageAttack` / `villageRound` / `villageWithdraw` (a browser: only `by: bosun`). `view/battleReport.ts` (words, `FIGHT-JSON` line), `ArenaLog.exportFights`, the reports stand at the end of every log; `tools/fights.py` counts them. Villages 25-27 on the north coast of Hispaniola (`tools/maps/caribbean.json`, `tools/build_map.py`; append new ones at the end: the id is the place in the list; `addNewVillages` puts them into old saves); Puerto Plata and Samana are toll posts. `dev-log-log-1.md`. Next: VB-2b relief and the forest path (`vb-2-plan-ru.md`, 11 sections).

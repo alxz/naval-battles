@@ -1,0 +1,104 @@
+// LOG-1: one fight for people (a storm of a village, a boarding) in words, and once more as one line of JSON for tools/fights.py.
+// What each side KNEW stands next to what was TRUE; every choice of a computer has its reason. Pure: no Phaser.
+import { styleBeats } from '../sim/boarding2';
+import type { AttackPlan, BattleReport, Commander, DefencePlan, MindWhy, ReportOrder, ReportRound, WaveStyle } from '../sim/types';
+
+/** The first word of the JSON line: the Python tool looks for it. */
+export const FIGHT_JSON = 'FIGHT-JSON ';
+
+const WHY: Record<MindWhy, string> = {
+  cry: 'believed their shout',
+  counter: 'answers the last style',
+  strength: 'by the strength of the crew',
+  habit: 'its habit',
+  guess: 'a guess',
+  small: 'too few men to split: all by the gate',
+  split: 'one of its splits',
+  weak: 'most men where the watch is thin',
+  plain: 'most men by the gate',
+  sworn: 'it came for this village',
+  few: 'too few men left',
+  odds: 'the odds are poor',
+};
+
+const BY: Record<Commander, string> = { human: 'a person', bosun: 'the bosun', bot: 'a bot', elder: 'the elder', village: 'the village' };
+
+const WATCH = { human: 'posted by the captain on the walls', order: 'as the captain ordered', 'elder saw': 'the elder saw where they go', habit: 'its habit' } as const;
+
+const clock = (tick: number): string => {
+  const s = Math.floor(tick / 30);
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${two(Math.floor(s / 60))}:${two(s % 60)}`;
+};
+
+const scored = (n: number | undefined): string => (n === undefined ? '' : `, score ${n}`);
+
+function boardMen(p: AttackPlan | DefencePlan): string {
+  const things = Object.entries(p).filter(([, v]) => v === true).map(([k]) => k);
+  const men = 'boarders' in p ? `${p.boarders} over the side, ${p.snipers} in the tops, ${p.holders} at the ropes` : `${p.line1}+${p.line2} in line, ${p.snipers} in the tops, ${p.cutters} with axes`;
+  return ` [${men}${things.length > 0 ? `; ${things.join(', ')}` : ''}]`;
+}
+
+function orderText(o: ReportOrder): string {
+  const why = o.why ? `: ${WHY[o.why]}${scored(o.score)}` : '';
+  const cry = o.cry === undefined ? '' : o.cry === o.style ? '; shouted the truth' : `; shouted ${o.cry.toUpperCase()}, a lie`;
+  return `${o.style.toUpperCase()} (${BY[o.by]}${why}${cry})${o.board ? boardMen(o.board) : ''}`;
+}
+
+const edge = (a: WaveStyle, d: WaveStyle): string => (styleBeats(a, d) ? 'the attackers have the better style' : styleBeats(d, a) ? 'the defenders have the better style' : 'the same style');
+
+function roundLines(r: ReportRound): string[] {
+  const place = r.phase === 'wave' ? 'wave' : r.phase === 'citadel' ? 'the strong house' : `the ${r.phase}`;
+  const dice = r.dice && r.dice.length > 0 ? `; dice ${r.dice.map(([a, d]) => `${a}:${d}`).join(' ')}` : '';
+  return [
+    `  ${r.n}. ${place}: ${r.menA.join('/')} men v ${r.menD.join('/')}, spirit ${r.spiritA} v ${r.spiritD}`,
+    `     attack  ${orderText(r.a)}`,
+    `     defence ${orderText(r.d)}`,
+    `     ${edge(r.a.style, r.d.style)}${dice}; lost ${r.lostA} v ${r.lostD}${r.ropes !== undefined ? `, ${r.ropes} ropes hold` : ''}`,
+  ];
+}
+
+function endText(r: BattleReport): string {
+  const n = `${r.rounds.length} ${r.kind === 'village' ? 'round' : 'wave'}${r.rounds.length === 1 ? '' : 's'}`;
+  const why = r.endWhy ? ` (${WHY[r.endWhy]}${scored(r.endScore)})` : '';
+  const taken = r.kind === 'village' ? 'the village is TAKEN' : 'the ship is TAKEN';
+  const words: Record<BattleReport['end'], string> = {
+    won: taken,
+    terms: 'they GIVE UP on terms',
+    yielded: 'the defender STRIKES',
+    lost: 'the attack is BEATEN OFF',
+    withdrew: 'the attacker GOES BACK',
+    declined: 'NO ATTACK: the attacker goes away',
+    ransom: 'a RANSOM is paid',
+    parted: 'all ropes are cut, the ships PART',
+    cut: 'the fight was CUT SHORT',
+  };
+  return `  end: ${words[r.end]}${why} after ${n}; lost ${r.lostA} v ${r.lostD}${r.gold > 0 ? `; ${r.gold} gold` : ''}`;
+}
+
+export interface FightNames {
+  att: string;
+  def: string;
+}
+
+/** The report in words. */
+export function fightText(r: BattleReport, no: number, names: FightNames): string {
+  const v = r.village;
+  const out = [`FIGHT ${no}  ${clock(r.from)}-${clock(r.to)}  ${v ? `VILLAGE ${v.name} (${v.kind}, held by ${v.owner})` : `BOARDING of ${names.def}`}${r.night ? ', night' : ''}`];
+  out.push(`  attacker: ${names.att}, ${r.attMen} men, led by ${BY[r.attBy]}`);
+  if (v) {
+    if (r.defId !== undefined) out.push(`  its captain: ${names.def}`);
+    out.push(`  knew: flag ${v.shown}, about ${v.guess} men${v.spied ? ', a spy saw the watch' : ''}`);
+    out.push(`  true: held by ${v.owner}, ${r.defMen} men, ${v.guns} guns${v.watch.length > 0 ? `, watch ${v.watch.join('/')} (${WATCH[v.watchBy]})` : ''}${v.arms ? `, arms: ${v.arms}` : ''}`);
+    if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);
+    if (v.men.length > 0) out.push(`  plan: ${v.men.join('/')} men with ${v.means.join('/')}${v.why ? `: ${WHY[v.why]}${scored(v.score)}` : ''}`);
+  } else out.push(`  defender: ${r.defMen} men`);
+  for (const round of r.rounds) out.push(...roundLines(round));
+  out.push(endText(r));
+  return out.join('\n');
+}
+
+/** The same as one line for a program. */
+export function fightJson(r: BattleReport, no: number, names: FightNames, build: string): string {
+  return FIGHT_JSON + JSON.stringify({ no, build, att: names.att, def: names.def, ...r });
+}

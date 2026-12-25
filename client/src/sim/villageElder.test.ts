@@ -87,7 +87,7 @@ describe('VB-1f: the elder and the arms', () => {
     expect(elderPlan(v, [10, 10, 10], ['fire', 'axes', 'axes'], () => 0).arms).toBe('water');
     expect(elderPlan(v, [10, 10, 10], axes, () => 0.99).arms).toBe('pikes');
     expect(elderPlan(v, [4, 4, 4], axes, () => 0.99).arms).toBe('muskets');
-    expect(elderPlan({ ...v, watch: 'gate', arms: 'muskets' }, [14, 3, 3], ['fire', 'axes', 'axes'], () => 0)).toEqual({ shares: ASSAULT.watches.gate, arms: 'muskets' });
+    expect(elderPlan({ ...v, watch: 'gate', arms: 'muskets' }, [14, 3, 3], ['fire', 'axes', 'axes'], () => 0)).toMatchObject({ shares: ASSAULT.watches.gate, arms: 'muskets' });
   });
   it('pikes tell against a rush, muskets in a volley, water puts out fire and grenades', () => {
     expect(armsFactor('pikes', 'rush', 'hold')).toBe(ASSAULT.armsBonus);

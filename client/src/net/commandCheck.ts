@@ -8,6 +8,7 @@
  */
 import { AMMO } from '../sim/data';
 import { REFIT_PLACES } from '../sim/refit';
+import { MIND_WHYS } from '../sim/types';
 import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
 
 /** The host's own commands: a client may never send them. */
@@ -43,6 +44,11 @@ const all = (...checks: readonly Check[]): Check => (f) => {
   return null;
 };
 const nothing: Check = () => null;
+/** LOG-1: a reason from a browser: only its bosun gives one, and only a word of the list (it goes into the logs of all). */
+const mind: Check = (f) => {
+  const m = f['mind'];
+  return isObject(m) && m['by'] === 'bosun' && MIND_WHYS.some((w) => w === m['why']) && (m['score'] === undefined || isNumber(m['score'])) ? null : 'mind is not a reason';
+};
 /** One entry for each of the three roads of a village. */
 const three = (key: string, ok: (v: unknown) => boolean): Check => (f) => {
   const list = f[key];
@@ -109,10 +115,10 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   buyRumour: all(whole('seller'), maybe('turn', number('turn'))),
   dropRumour: whole('rumourId'),
   villageLand: whole('villageId'),
-  villageAssault: all(count('men'), count('items'), maybe('style', word('style', STYLES))),
-  villageWithdraw: nothing,
-  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), maybe('style', word('style', STYLES))),
-  villageRound: all(word('style', STYLES), maybe('help', three('help', (v) => typeof v === 'boolean')), maybe('citadel', word('citadel', ['terms', 'storm']))),
+  villageAssault: all(count('men'), count('items'), maybe('style', word('style', STYLES)), maybe('mind', mind)),
+  villageWithdraw: maybe('mind', mind),
+  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), maybe('style', word('style', STYLES)), maybe('mind', mind)),
+  villageRound: all(word('style', STYLES), maybe('help', three('help', (v) => typeof v === 'boolean')), maybe('citadel', word('citadel', ['terms', 'storm'])), maybe('mind', mind)),
   villageDeed: all(word('deed', ['spy', 'bribe', 'gate', 'buy']), maybe('road', count('road'))),
   villageWatch: all(whole('villageId'), word('watch', ['auto', 'even', 'gate', 'sides', 'left', 'right'])),
   mendFirst: all(word('wound', ['auto', 'fire', 'leak', 'rudder', 'mast'])),

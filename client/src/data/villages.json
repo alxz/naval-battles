@@ -84,7 +84,7 @@
   },
   "toll": {
     "gold": 80,
-    "posts": ["Ile-a-Vache north", "Beata north", "Hispaniola south", "Juventud north", "Cuba north east", "Caicos south", "Cuba north centre", "Cuba west"],
+    "posts": ["Ile-a-Vache north", "Beata north", "Hispaniola south", "Juventud north", "Cuba north east", "Caicos south", "Cuba north centre", "Cuba west", "Puerto Plata", "Samana"],
     "orderEverySeconds": 240,
     "orderRangeM": 5000,
     "minLandMen": 20,

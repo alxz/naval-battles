@@ -1231,6 +1231,30 @@
    "name": "Antigua north",
    "island": "Antigua",
    "side": "n"
+  },
+  {
+   "name": "Monte Cristi",
+   "island": "Hispaniola",
+   "atPx": [
+    1185,
+    492.5
+   ]
+  },
+  {
+   "name": "Puerto Plata",
+   "island": "Hispaniola",
+   "atPx": [
+    1234.5,
+    504.8
+   ]
+  },
+  {
+   "name": "Samana",
+   "island": "Hispaniola",
+   "atPx": [
+    1316.5,
+    522.5
+   ]
   }
  ],
  "compress": [

@@ -7,9 +7,10 @@ import { humanIds, isHuman } from './captains';
 import { crewOf } from './condition';
 import { nightStormFactor, DAYLIGHT } from './daylight';
 import { nextRandom } from './random';
-import { counterOf, defenderStyle } from './villageWaves';
+import { counterOf, defenderChoice } from './villageWaves';
+import { addRound, closeReport, noteMind } from './battleRecord';
 import { VILLAGES, helpersBack, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
-import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
+import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, Mind, OpenReport, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -123,7 +124,9 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
 /** The defenders pick their style for the coming round; their captain shouts it, or a lie. */
 function shout(world: World, v: Village, s: Assault, p: AssaultParams, vp: VillageParams): void {
   const roll = (): number => nextRandom(world);
-  s.nextD = defenderStyle(v, s.lastA, counterOf(v, keysOf(world), vp), roll, vp);
+  const choice = defenderChoice(v, s.lastA, counterOf(v, keysOf(world), vp), roll, vp);
+  s.nextD = choice.style;
+  if (s.rec) s.rec.whyD = choice.why;
   if (roll() < p.kinds[s.kind].cryTruth) s.cry = s.nextD;
   else {
     const others = STYLES.filter((x) => x !== s.nextD);
@@ -146,7 +149,7 @@ function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: Vi
  * without one the party waits for the defenders' shout and the first `villageRound` (the captain's screen).
  * Fire, smoke, grenades and powder cost one boarding item each (when there is none left, the group takes axes).
  */
-export function attackVillage(world: World, ship: ShipState, menAsked: readonly number[], meansAsked: readonly AssaultMeans[], style: WaveStyle | undefined, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES): boolean {
+export function attackVillage(world: World, ship: ShipState, menAsked: readonly number[], meansAsked: readonly AssaultMeans[], style: WaveStyle | undefined, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES, mind?: Mind): boolean {
   const open = openLanding(world, ship);
   if (!open) return false;
   const { l, v } = open;
@@ -215,6 +218,8 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     lostD: 0,
   };
   if (elder) s.arms = elder.arms;
+  s.rec = openReport(world, ship, l, v, s, sent, watch, means, elder, mind, vp);
+  if (mind && style) noteMind(s.rec, { by: mind.by, why: 'guess' }); // its first style is a throw of the dice
   l.assault = s;
   shout(world, v, s, p, vp);
   if (style) return fightRound(world, ship, { style }, p, vp);
@@ -243,6 +248,8 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     return true;
   }
   delete s.waiting;
+  const quiet = s.dOrder !== undefined; // LOG-1: a captain stands on the walls: nobody shouts
+  const walls = quiet && !s.rec?.late; // his own word, not the elder's in his place
   if (s.dOrder) s.nextD = s.dOrder;
   delete s.dOrder;
   if (s.phase === 'citadel' && orders.citadel === 'terms' && !s.offered && orders.answer === undefined) {
@@ -257,8 +264,9 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   }
   delete s.asked;
   const phase = s.phase;
-  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry };
-  const end: AssaultEnd = assaultRound(s, settingOf(world, ship, v, l, vp), orders, () => nextRandom(world), p);
+  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry, a: [...s.roads.map((r) => r.a), s.square.a], d: [...s.roads.map((r) => r.d), s.square.d], spiritA: s.aSpirit, spiritD: s.dSpirit };
+  const dice: number[][] = [];
+  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice }, orders, () => nextRandom(world), p);
   v.men = defendersLeft(s);
   world.events.push({
     type: 'villageRound',
@@ -274,6 +282,21 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     lostA: s.lostA - before.lostA,
     lostD: s.lostD - before.lostD,
     end,
+  });
+  const mind = s.rec?.mind;
+  // (Terms that are taken end it without a blow: no round to report.)
+  if (end !== 'terms') addRound(s.rec, {
+    n: s.round,
+    phase,
+    a: { by: mind?.by ?? (isHuman(world, ship.id) ? 'human' : 'bot'), style: orders.style, ...(mind ? { why: mind.why } : {}), ...(mind?.score !== undefined ? { score: mind.score } : {}) },
+    d: { by: walls ? 'human' : s.rec?.defId !== undefined ? 'elder' : 'village', style: before.nextD, ...(quiet ? {} : { cry: before.cry }), ...(!walls && s.rec?.whyD ? { why: s.rec.whyD } : {}) },
+    menA: before.a,
+    menD: before.d,
+    lostA: s.lostA - before.lostA,
+    lostD: s.lostD - before.lostD,
+    spiritA: before.spiritA,
+    spiritD: before.spiritD,
+    dice,
   });
   const key = sideKey(world, ship);
   if (end === 'next') {
@@ -306,8 +329,84 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     learn(world, key, v, v.men);
   }
   world.events.push({ type: 'villageStormed', shipId: ship.id, villageId: v.id, men: s.sent, items, chance, won, lostAttackers: s.lostA, lostDefenders: s.lostD, ownerBefore, gold, ...(end === 'terms' ? { terms: true } : {}) });
+  closeReport(world, s.rec, end, gold);
   if (!won) endLanding(world, l, 'done');
   return true;
+}
+
+/** LOG-1: the report of this battle begins: what the attacker guessed and what was true. */
+function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: Assault, sent: number, watch: readonly number[], means: AssaultMeans[], elder: ElderPlan | null, mind: Mind | undefined, vp: VillageParams): OpenReport {
+  const holder = holderOf(world, v, ship.id);
+  const done = l.deeds?.done ?? [];
+  return {
+    kind: 'village',
+    from: world.tick,
+    to: world.tick,
+    night: isNight(world),
+    attId: ship.id,
+    attBy: mind?.by ?? (isHuman(world, ship.id) ? 'human' : 'bot'),
+    attMen: sent,
+    ...(holder ? { defId: holder.id } : {}),
+    defMen: v.men,
+    rounds: [],
+    end: 'cut',
+    lostA: s.lostA,
+    lostD: 0,
+    gold: 0,
+    village: {
+      id: v.id,
+      name: v.name,
+      kind: s.kind,
+      owner: v.owner,
+      shown: l.shown,
+      guess: l.estimate,
+      guns: gunsWorking(v, world.tick, vp),
+      deeds: done.map((deed, i) => ({ deed, ok: !(l.deeds?.alarmed && i === done.length - 1) })), // a failure is always the last one
+      spied: !!l.deeds?.spied,
+      watch: [...watch],
+      watchBy: l.posts ? 'human' : v.watch ? 'order' : elder?.saw ? 'elder saw' : 'habit',
+      ...(s.arms ? { arms: s.arms } : {}),
+      men: s.roads.map((r) => r.a),
+      means: [...means],
+      ...(mind ? { why: mind.why } : {}),
+      ...(mind?.score !== undefined ? { score: mind.score } : {}),
+    },
+  };
+}
+
+/** LOG-1: a computer calls the boats back: why. Before the fight this is a report of its own (it looked and did not dare). */
+export function noteWithdraw(world: World, ship: ShipState, mind: Mind | undefined, vp: VillageParams = VILLAGES): void {
+  const l = landingOf(world, ship.id);
+  const v = l && world.villages?.find((x) => x.id === l.villageId);
+  if (!l || !v || l.storm) return;
+  if (l.assault) {
+    noteMind(l.assault.rec, mind);
+    return;
+  }
+  if (!mind || v.owner === sideKey(world, ship)) return;
+  const holder = holderOf(world, v, ship.id);
+  closeReport(
+    world,
+    {
+      kind: 'village',
+      from: world.tick,
+      to: world.tick,
+      night: isNight(world),
+      attId: ship.id,
+      attBy: mind.by,
+      attMen: menToLand(ship, vp),
+      ...(holder ? { defId: holder.id } : {}),
+      defMen: v.men,
+      rounds: [],
+      end: 'declined',
+      lostA: 0,
+      lostD: 0,
+      gold: 0,
+      mind,
+      village: { id: v.id, name: v.name, kind: kindOf(v, keysOf(world)), owner: v.owner, shown: l.shown, guess: l.estimate, guns: gunsWorking(v, world.tick, vp), deeds: [], spied: false, watch: [], watchBy: 'habit', men: [], means: [] },
+    },
+    'declined',
+  );
 }
 
 // --- VB-1d: a living captain holds the village ---
@@ -343,11 +442,17 @@ function commanded(world: World, ship: ShipState, villageId: number): Village | 
   return here.length === 0 || here.some((l) => l.assault || l.storm) ? undefined : v;
 }
 
+export interface ElderPlan {
+  shares: number[];
+  arms: ArmsKind;
+  saw: boolean; // LOG-1: he saw where they go
+}
+
 /**
  * VB-1f: the elder of a captain's village decides what the captain left to him (AUTO). He stands on the wall: often he sees which
  * road most of them take and what they carry, and answers it; else he does as the village always does.
  */
-export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'>, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT): { shares: number[]; arms: ArmsKind } {
+export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'>, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT): ElderPlan {
   const sees = roll() < p.elder.sees;
   const total = Math.max(1, men.reduce((s, n) => s + n, 0));
   const share = men.map((n) => n / total);
@@ -358,7 +463,7 @@ export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'>, men
   }
   let arms: ArmsKind = v.arms ?? (total > v.men ? 'pikes' : 'muskets');
   if (!v.arms && sees && means.some((m) => m === 'fire' || m === 'grenades')) arms = 'water';
-  return { shares, arms };
+  return { shares, arms, saw: sees };
 }
 
 /** The ship that fights for this village now (not `except`), if there is one. */
@@ -467,6 +572,7 @@ function resume(world: World, l: Landing, s: Assault, p: AssaultParams = ASSAULT
   const w = s.waiting;
   if (!attacker || !w) return;
   delete s.waiting;
+  if (s.dOrder === undefined && s.rec) s.rec.late = true;
   s.dOrder ??= s.nextD ?? 'hold';
   fightRound(world, attacker, { style: w.style, ...(w.help ? { help: w.help } : {}), ...(w.citadel ? { citadel: w.citadel } : {}) }, p, vp);
 }

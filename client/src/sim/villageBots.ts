@@ -13,7 +13,7 @@ import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
-import type { Assault, AssaultMeans, BotState, Command, ShipState, Village, VillageParams, WaveStyle, World } from './types';
+import type { Assault, AssaultMeans, BotState, Command, Mind, ShipState, Village, VillageParams, WaveStyle, World } from './types';
 import { isHuman } from './captains';
 import { normalizeAngle } from './angles';
 import { counterStyle } from './boarding2';
@@ -86,14 +86,18 @@ function firstStyle(world: World, v: Village): WaveStyle {
   return FIRST_STYLES[(world.tick + v.id * 7 + 0) % 3] ?? 'rush';
 }
 
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
 const captainKeys = (world: World): Set<string> => new Set(world.ships.filter((s) => isHuman(world, s.id)).map((s) => sideKey(world, s)));
 
 /** VB-1a: the bot's plan of attack: how it splits the party and what each road gets. */
-function attackOrder(world: World, ship: ShipState, v: Village, men: number, items: number): Command {
+function attackOrder(world: World, ship: ShipState, v: Village, men: number, items: number, score?: number): Command {
   const splits = ASSAULT.bot.splits;
   const gate = ASSAULT.kinds[kindOf(v, captainKeys(world))].gate;
   // A small party does not split: under three times the feint it goes by the gate.
-  const shares = men < ASSAULT.bot.feintMen * 3 ? [0, 1, 0] : (splits[(world.tick + v.id * 3) % splits.length] ?? [1, 1, 1]);
+  const small = men < ASSAULT.bot.feintMen * 3;
+  const mind: Mind = { by: 'bot', why: small ? 'small' : score === undefined ? 'sworn' : 'split', ...(score !== undefined ? { score: round2(score) } : {}) }; // LOG-1
+  const shares = small ? [0, 1, 0] : (splits[(world.tick + v.id * 3) % splits.length] ?? [1, 1, 1]);
   const parts = splitMen(men, shares);
   let left = items;
   const means: AssaultMeans[] = ['axes', 'axes', 'axes'];
@@ -102,7 +106,7 @@ function attackOrder(world: World, ship: ShipState, v: Village, men: number, ite
     means[i] = i === 1 && gate ? 'powder' : 'fire';
     left--;
   }
-  return { type: 'villageAttack', shipId: ship.id, men: parts, means, style: firstStyle(world, v) };
+  return { type: 'villageAttack', shipId: ship.id, men: parts, means, style: firstStyle(world, v), mind };
 }
 
 /**
@@ -116,11 +120,13 @@ function nextRound(world: World, bot: BotState, ship: ShipState, s: Assault, est
     delete bot.villageId;
     delete bot.raidTick;
     delete bot.stormed;
-    return [{ type: 'villageWithdraw', shipId: ship.id }];
+    return [{ type: 'villageWithdraw', shipId: ship.id, mind: { by: 'bot', why: 'few', score: round2((s.phase === 'citadel' ? s.square.a : ashore) / Math.max(1, estimate)) } }];
   }
-  const style = nextRandom(world) < ASSAULT.bot.trustCry ? counterStyle(s.cry) : (FIRST_STYLES[Math.min(2, Math.floor(nextRandom(world) * 3))] ?? 'rush');
-  if (s.phase === 'citadel') return [{ type: 'villageRound', shipId: ship.id, style, citadel: s.offered ? 'storm' : 'terms' }];
-  return [{ type: 'villageRound', shipId: ship.id, style, help: s.roads.map((r) => r.repelled) }];
+  const trust = nextRandom(world) < ASSAULT.bot.trustCry;
+  const mind: Mind = { by: 'bot', why: trust ? 'cry' : 'guess', score: round2(ashore / Math.max(1, estimate)) };
+  const style = trust ? counterStyle(s.cry) : (FIRST_STYLES[Math.min(2, Math.floor(nextRandom(world) * 3))] ?? 'rush');
+  if (s.phase === 'citadel') return [{ type: 'villageRound', shipId: ship.id, style, citadel: s.offered ? 'storm' : 'terms', mind }];
+  return [{ type: 'villageRound', shipId: ship.id, style, help: s.roads.map((r) => r.repelled), mind }];
 }
 
 export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLAGES): Command[] | null {
@@ -174,11 +180,11 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
           break;
         }
       bot.stormed = true;
-      return [attackOrder(world, ship, v, men, items)];
+      return [attackOrder(world, ship, v, men, items, stormChance(men, items, landing.estimate, worth, p))];
     }
     delete bot.villageId; // whatever it decides, this raid ends
     delete bot.raidTick;
-    return [{ type: 'villageWithdraw', shipId: ship.id }];
+    return [{ type: 'villageWithdraw', shipId: ship.id, mind: { by: 'bot', why: 'odds', score: round2(most > 0 ? stormChance(most, items, landing.estimate, worth, p) : 0) } }];
   }
   if (d > SLOW_M) return null;
   // Close: lie still inside the ring, then land.

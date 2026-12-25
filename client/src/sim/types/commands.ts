@@ -4,6 +4,7 @@ import type { CaptainSkill } from './world';
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
 import type { AssaultMeans, CitadelChoice, ArmsKind, VillageDeed, WatchKind } from './village';
 import type { AmmoType, Side } from './guns';
+import type { Mind } from './report';
 import type { StandingOrders } from './orders';
 
 /** Everything the player or a bot may do goes through a command. */
@@ -51,8 +52,8 @@ export type Command =
   | { type: 'grantMap'; shipId: number } // LS-4: Solo / goal: the captain is handed a treasure map (the goal "find the treasure")
   | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
   // VB-1a: the battle for three roads (sim/villageAssault.ts). `men` and `means` are [left, centre, right].
-  | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style?: WaveStyle }
-  | { type: 'villageRound'; shipId: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice } // the next round
+  | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style?: WaveStyle; mind?: Mind } // LOG-1: mind: why a bot or the bosun chose it (only for the report)
+  | { type: 'villageRound'; shipId: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice; mind?: Mind } // the next round
   | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy
   | { type: 'villageWatch'; shipId: number; villageId: number; watch: WatchKind | 'auto' } // VB-1d: your village: how the guard is posted (auto: the elder decides)
   | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first
@@ -64,6 +65,6 @@ export type Command =
   | { type: 'villagePosts'; shipId: number; villageId: number; men: number[] } // LAN-4: ... your men on the three roads
   | { type: 'villageHelp'; shipId: number; villageId: number; men: number } // MIS-1: ... and men of your ship to the walls (before the fight)
   | { type: 'villageDefend'; shipId: number; villageId: number; style: WaveStyle } // LAN-4: ... the style of the coming round
-  | { type: 'villageWithdraw'; shipId: number } // call the men back (a village not yours: pay the fee, provisions aboard)
+  | { type: 'villageWithdraw'; shipId: number; mind?: Mind } // call the men back (a village not yours: pay the fee, provisions aboard)
   | { type: 'villageCrew'; shipId: number; ashore: number } // your village: put men ashore (+) or take men aboard (-)
   | { type: 'villageLeave'; shipId: number } // your village: done, the boats come back

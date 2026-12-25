@@ -10,7 +10,7 @@
 import { BOARDING, WAVE } from './data';
 import { clamp } from './math';
 import { linePower, styleBeats, styleFactor, counterStyle } from './boarding2';
-import type { BoardingParams, Village, VillageParams, WaveParams, WaveStyle } from './types';
+import type { BoardingParams, MindWhy, Village, VillageParams, WaveParams, WaveStyle } from './types';
 
 export interface StormWaveInput {
   men: number; // attackers ashore at the start of the wave
@@ -95,13 +95,15 @@ export function habitStyle(v: Pick<Village, 'id'>): WaveStyle {
  * The garrison's style for this wave (draws two or three random numbers): its habit `habitShare` of the time; else it answers your last
  * style with the style that beats it (`counterShare` by who holds the village; not in the first wave); else a style at random.
  */
-export function defenderStyle(v: Village, last: WaveStyle | undefined, counter: number, roll: () => number, p: VillageParams): WaveStyle {
+export function defenderChoice(v: Village, last: WaveStyle | undefined, counter: number, roll: () => number, p: VillageParams): { style: WaveStyle; why: MindWhy } {
   const a = roll();
   const b = roll();
-  if (a < p.habitShare) return habitStyle(v);
-  if (last && b < counter) return counterStyle(last);
-  return STYLES[Math.min(2, Math.floor(roll() * 3))] ?? 'hold';
+  if (a < p.habitShare) return { style: habitStyle(v), why: 'habit' };
+  if (last && b < counter) return { style: counterStyle(last), why: 'counter' };
+  return { style: STYLES[Math.min(2, Math.floor(roll() * 3))] ?? 'hold', why: 'guess' };
 }
+
+export const defenderStyle = (...args: Parameters<typeof defenderChoice>): WaveStyle => defenderChoice(...args).style;
 
 /** The share of the defenders' counter chance by who holds the village. */
 export function counterOf(v: Village, captainKeys: ReadonlySet<string>, p: VillageParams): number {

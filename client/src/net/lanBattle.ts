@@ -130,14 +130,14 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
   if (world.sight && !arena) slim.sight = world.sight.filter((s) => humans.has(s.shipId));
   if (!withFog) delete slim.fog;
   // BS-1d: the style a bot has already chosen for the coming wave stays on the host; a browser gets only what its captain cries.
-  if (world.boardings) slim.boardings = world.boardings.map(({ nextA: _a, nextD: _d, attPlan, defPlan, ...seen }) => ({
+  if (world.boardings) slim.boardings = world.boardings.map(({ nextA: _a, nextD: _d, rec: _r, attPlan, defPlan, ...seen }) => ({
     ...seen,
     // LAN-2: two people fight: that a plan has been given is known, what is in it is not.
     ...(attPlan ? { attPlan: {} as typeof attPlan } : {}),
     ...(defPlan ? { defPlan: {} as typeof defPlan } : {}),
   }));
   // VB-1b: the same for the defenders of a village.
-  if (world.landings) slim.landings = world.landings.map((l) => (l.assault ? { ...l, assault: { ...l.assault, nextD: undefined, ...(l.assault.dOrder ? { dOrder: 'hold' as const } : {}), ...(l.assault.waiting ? { waiting: { untilTick: l.assault.waiting.untilTick, style: 'hold' as const } } : {}) } } : l.posts && !l.deeds?.spied ? { ...l, posts: undefined } : l)); // LAN-4: that an order was given is known, which one is not
+  if (world.landings) slim.landings = world.landings.map((l) => (l.assault ? { ...l, assault: { ...l.assault, nextD: undefined, rec: undefined, ...(l.assault.dOrder ? { dOrder: 'hold' as const } : {}), ...(l.assault.waiting ? { waiting: { untilTick: l.assault.waiting.untilTick, style: 'hold' as const } } : {}) } } : l.posts && !l.deeds?.spied ? { ...l, posts: undefined } : l)); // LAN-4: that an order was given is known, which one is not
   if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
   if (world.treasure && !arena) slim.treasure = { ...world.treasure, maps: world.treasure.maps.filter((m) => humans.has(m.shipId)), known: world.treasure.known.filter(([id]) => humans.has(id)), salvaged: world.treasure.salvaged.filter(([id]) => humans.has(id)), coveReady: {}, diggers: [] }; // LS-4: what the bots hold stays on the host
   if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy, unpaidOffers(world)); // UI-6: the money is the host's to show
