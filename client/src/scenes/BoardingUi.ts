@@ -363,7 +363,7 @@ export class BoardingUi {
         g.fillRoundedRect(x + 8, ry, w - 16, rowH - 3, 5);
         const colour = c.ok ? '#1b1b1b' : '#9aa4ac';
         paint(this.labels[i]!, `${touch ? '' : c.key + ' '}${c.label}`, colour).setPosition(x + 14, ry + 5).setVisible(true);
-        paint(this.notes[i]!, c.note, c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + 19).setVisible(true);
+        paint(this.notes[i]!, c.note, c.bad ? '#b01818' : c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + 19).setVisible(true);
         const zone = this.hits[i]!;
         zone.setPosition(x + w / 2, ry + (rowH - 3) / 2).setSize(w - 16, rowH - 3).setInteractive();
         zone.input?.hitArea.setTo(0, 0, w - 16, rowH - 3);

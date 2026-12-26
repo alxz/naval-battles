@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'VB-2c: night, ambush and fire at a village. Lights or none, a bonfire on one road, half a post in the bushes (HOLD is the answer), a burning cane field and its smoke by the wind. Works in LAN; bots, bosun and elder use it';
+export const BUILD_NOTE = 'FIX-1: a captain in a taken caravel or fluyt no longer breaks the step once a second (jerks, lost sounds and messages); the prize window says in red when the ship you took will sink by her leak or fire';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

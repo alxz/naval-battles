@@ -10,6 +10,7 @@ import { crewOf, wholeCrew } from '../sim/condition';
 import { PORTS } from '../sim/port';
 import { oldShipPlan, prizeCrewFor, prizeOptions, prizeSecondsLeft, prizeValue } from '../sim/prize';
 import { captainOf, isHuman, prizeWindowOf } from '../sim/captains';
+import { sinksIn } from '../sim/wounds';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
 
 /** M4e-3: BOARD warns "FEW MEN!" below this x the repel line (boarding.repelShare of the full crew). */
@@ -120,6 +121,7 @@ export interface PlunderChoice {
   ok: boolean;
   label: string;
   note: string;
+  bad?: boolean; // FIX-1: a warning, in red
 }
 
 export interface PlunderWindow {
@@ -151,12 +153,24 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
   };
   const choices = options.map((o, i) => {
     const [label, note] = labels[o.choice];
+    // FIX-1: a leak or a fire goes on under your flag: say so before he moves over (log 26 Dec: he went down with her after 21 s).
+    const doomed = o.ok ? doomOf(me, prize, o.choice, o.crewAfter) : null;
+    if (doomed) return { key: String(i + 1), choice: o.choice, ok: true, label, note: doomed, bad: true };
     return { key: String(i + 1), choice: o.choice, ok: o.ok, label, note: o.ok ? note(o.crewAfter) : person && o.choice === 'prize' ? 'NOT THE SHIP OF A REAL PLAYER' : o.choice === 'prize' ? 'TOO FEW MEN FOR A PRIZE CREW' : 'NOT POSSIBLE' };
   });
   const bits = plunder ? [`+${plunder.gold} GOLD`, plunder.cargoT > 0 ? `${plunder.cargoT} T CARGO` : '', plunder.joined > 0 ? `${plunder.joined} MEN JOIN` : ''].filter((x) => x !== '') : [];
   const loser = prize.prizeOf?.nation ?? prize.nation ?? 'pirates';
   const left = prizeSecondsLeft(world, captainOf(world, captainId)); // MP-2: LAN rules: the window closes by itself
   return { winner: me.nation ?? 'pirates', loser, title: left === undefined ? `${name} TAKEN!` : `${name} TAKEN! AUTO IN ${left} S`, info: `${bits.join(', ')}${bits.length ? '  ' : ''}GOLD ABOARD ${me.gold ?? 0}`, choices };
+}
+
+/** FIX-1: the prize goes down before her new crew can close the hole: the words for the window (null: she stays afloat, or nobody of yours goes aboard). */
+export function doomOf(me: ShipState, prize: ShipState, choice: PrizeChoice, crewAfter: number): string | null {
+  if (choice !== 'take' && choice !== 'prize') return null;
+  const s = sinksIn(prize, choice === 'take' ? crewAfter : prizeCrewFor(prize.shipClass));
+  if (s === null) return null;
+  const hull = (x: ShipState): number => Math.max(1, Math.round((100 * x.hull) / Math.max(1, SHIP_CLASSES[x.shipClass]?.hullPoints ?? 1)));
+  return `SHE SINKS IN ~${Math.max(5, Math.round(s / 5) * 5)} S! HULL ${hull(prize)}%, YOURS ${hull(me)}%`;
 }
 
 /** A key '1'..'4' pressed in the window: the choice it stands for (null when that one is not possible). */

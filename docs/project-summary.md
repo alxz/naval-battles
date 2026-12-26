@@ -359,3 +359,7 @@ D167. `sim/assaultBrain.ts` (`planStorm`, `orderRound`, `forecast`, `pickStyle`,
 ## VB-2c (25 Dec 2026)
 
 D168. `setStage` in `sim/assault.ts` sets the night, lights, bonfire, burning field and ambush of a storm, the same in the world and in the head of the brain; `Assault.torches / fireAt / burn / ambush`, `Landing.trick`, `Village.burntUntil`; commands `villageAttack.torches / burn`, `villageTrick`. `hasField`, `richesNow`, `incomeFactor(v, tick)` in `sim/villageLand.ts`; `smokeNow`, `bonfireAt`, `tricksOpen`, `prepareTrick` in `sim/villageAssault.ts`. Secrets: `ambush` is dropped in `publicFight` and `slimWorld`, `Landing.trick` shows only 'fire'. Views: `tricks` in `assaultLayout`, `trickBoxes` in `view/wallsView.ts`; `scenes/AssaultField.ts` draws fire, smoke, torches, bonfire. Numbers `night`, `ambush`, `burn` in `data/assault.json`. See `docs/dev-log-vb-2c.md`.
+
+## FIX-1 (26 Dec 2026)
+
+D169. `stepConvoys` lists only traders with a bot: a captain (no bot) in a taken caravel or fluyt made it throw once a second in Solo. In `sim/` never write `botOf(...)!` for a ship that may be a captain's. `sinksIn(ship, men)` in `sim/wounds.ts`, `doomOf` in `view/boardingUi.ts` (red note, `PlunderChoice.bad`), cause `BY_OWN_WOUNDS`. See `docs/dev-log-fix-1.md`.

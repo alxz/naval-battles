@@ -7,6 +7,7 @@
 // first, else in the order above. A short crew works slower. A ship can sink by fire or leak; the ship that made the wound has sunk her.
 // The numbers live in data/wounds.json. While a boarding goes on everybody fights: nothing burns and nothing is mended.
 import { boardingOf } from './boarding';
+import { BY_OWN_WOUNDS } from './causes';
 import { crewShare, sailsOf } from './condition';
 import { damageHull } from './damage';
 import { SHIP_CLASSES, WOUNDS } from './data';
@@ -80,7 +81,7 @@ export function stepWounds(world: World, dt: number, w: WoundParams = WOUNDS): v
     if (fire > 0) ship.sails = Math.max(0, sailsOf(ship) - params.sailPoints * w.fireSailsPerSecond * fire * dt);
     for (const [kind, share] of [['fire', w.fireHullPerSecond * fire], ['leak', w.leakHullPerSecond * leak]] as const) {
       if (share <= 0) continue;
-      damageHull(world, ship, params.hullPoints * share * dt, by);
+      damageHull(world, ship, params.hullPoints * share * dt, by === ship.id ? BY_OWN_WOUNDS : by);
       if (ship.sunk) {
         world.events.push({ type: 'wound', shipId: ship.id, byShipId: by, kind, stage: 'sank' });
         break;
@@ -106,6 +107,35 @@ export function stepWounds(world: World, dt: number, w: WoundParams = WOUNDS): v
       delete ship.mendFirst;
     }
   }
+}
+
+/**
+ * FIX-1: will this ship go down by her leak or fire with `men` aboard, and in how many seconds? null: the crew gets it closed in time.
+ * The same sums as `stepWounds`, half a second at a time.
+ */
+export function sinksIn(ship: ShipState, men: number, w: WoundParams = WOUNDS): number | null {
+  const params = SHIP_CLASSES[ship.shipClass];
+  if (!params || !ship.wounds || ship.sunk) return null;
+  const s: ShipState = { ...ship, crew: men, wounds: { ...ship.wounds } };
+  const work = workShare(s, w);
+  const dt = 0.5;
+  for (let t = 0; t < 600; t += dt) {
+    const fire = woundSize(s, 'fire');
+    const leak = woundSize(s, 'leak');
+    if (fire <= 0 && leak <= 0) return null;
+    s.hull -= params.hullPoints * (w.fireHullPerSecond * fire + w.leakHullPerSecond * leak) * dt;
+    if (s.hull <= 0) return t + dt;
+    const now = mendOrder(s)[0];
+    const left = { ...s.wounds };
+    if (fire > 0) left.fire = Math.min(1, fire + w.fireGrowsPerSecond * dt);
+    if (now) {
+      const size = (left[now] ?? 0) - (work / w.mendSeconds[now]) * dt;
+      if (size > 0) left[now] = size;
+      else delete left[now];
+    }
+    s.wounds = left;
+  }
+  return null;
 }
 
 /** Seconds until the wound the crew works on is closed, with the crew aboard now (Infinity: they do not win against the fire). */

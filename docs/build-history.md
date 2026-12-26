@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- FIX-1: FIX-1: a captain in a taken caravel or fluyt no longer breaks the step once a second (jerks, lost sounds and messages); the prize window says in red when the ship you took will sink by her leak or fire
 - VB-2c: VB-2c: night, ambush and fire at a village. Lights or none, a bonfire on one road, half a post in the bushes (HOLD is the answer), a burning cane field and its smoke by the wind. Works in LAN; bots, bosun and elder use it
 - AI-1: AI-1: one brain for the bots, the bosun and the elder: it fights every plan in its head with what a captain can see, has a nature (brave, cunning, careful) and tells in the report what it weighed; a believed shout is less often true next time
 - VB-2b: VB-2b: the land round the 27 villages: open roads, bushes that hide men, a forest path for a small party that strikes in the back, cliffs, a lake; riches and more gold
