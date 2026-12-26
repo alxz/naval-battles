@@ -37,6 +37,20 @@ export class TopPanel {
     });
   }
 
+  /** MOB-1: no panel at sea (the menu button took its place). */
+  hide(): void {
+    if (this.key === 'hidden') return;
+    this.key = 'hidden';
+    this.state.open = false;
+    this.state.f = 0;
+    this.lastDy = -999;
+    this.lastVisible = false;
+    this.onSlide(-999, false);
+    this.g.clear();
+    this.label.setVisible(false);
+    this.zone.disableInteractive();
+  }
+
   /** Is the panel open (or sliding out)? */
   isOpen(): boolean {
     return this.state.open;
@@ -46,6 +60,7 @@ export class TopPanel {
   update(seconds: number, width: number, height: number, speed: string, held: boolean): void {
     this.width = width;
     this.height = height;
+    if (!this.zone.input?.enabled) this.zone.setInteractive();
     stepTopPanel(this.state, seconds);
     const dy = slideOffset(this.state, height, width);
     const visible = panelVisible(this.state);

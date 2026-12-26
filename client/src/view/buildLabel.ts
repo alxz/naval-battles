@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'VB-2d: guns at a village. The ship may fire first (the gate breaks, but all wake), one field gun goes with a group (a round to set up, then the gate, then grape; a RUSH keeps it silent), a gun of the village may aim at the gate. Boarders with 1.6 times the men are never thrown back';
+export const BUILD_NOTE = 'MOB-1: the touch screen. Two modes: quiet sailing (few things on the screen, a tap on the sea sets the course) and a fight (guns, target). One menu button with eight big squares, one round button for PORT / LAND / BOARD, messages as an icon and two words, a big log. The digits of the speed no longer run into the sails';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -200,6 +200,7 @@ export class Hud {
     this.speed = text('big');
     this.unit = text('small', '#cfe6f7').setText('m/s');
     this.status = text('main', '#ff8070');
+    this.status.setShadow(1, 1, '#000000', 0, false, true); // MOB-1: read on snow and sand too
     this.targetText = text('small');
     this.targetZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(105);
     this.targetZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
@@ -290,9 +291,17 @@ export class Hud {
     this.placeTop();
   }
 
+  private menuMode = false; // MOB-1: a touch screen at sea: the version is in the menu
+
+  setMenuMode(on: boolean): void {
+    if (on === this.menuMode) return;
+    this.menuMode = on;
+    this.placeTop();
+  }
+
   private placeTop(): void {
     if (!this.touch) return;
-    this.versionText.setVisible(!this.topVisible); // M4d-8 (B5): under the chevron; the open panel covers that place
+    this.versionText.setVisible(!this.topVisible && !this.menuMode); // M4d-8 (B5): under the chevron; the open panel covers that place
     const l = this.base;
     const dy = this.topDy;
     for (const [icon, r] of [[this.soundIcon, l.sound], [this.autoZoomIcon, l.autoZoom]] as const) {
@@ -475,7 +484,7 @@ export class Hud {
     }
     const inIrons = sailing.twaDeg < sailing.noGoDeg;
     const law = d.offender === 'inside' ? 'OFFENDER!' : d.offender === 'outside' ? `PARDON ${Math.ceil(d.pardonSeconds)}s` : '';
-    const status = ship.sunk ? 'SUNK!' : ship.aground ? 'AGROUND!' : law !== '' ? law : ship.repairing ? 'REPAIRING' : d.safeWater ? 'SAFE WATER' : inIrons ? 'HEADWIND - SLOW' : '';
+    const status = ship.sunk ? 'SUNK!' : ship.aground ? 'AGROUND!' : law !== '' ? law : ship.repairing ? 'REPAIRING' : d.safeWater ? 'SAFE WATER' : inIrons ? (this.touch ? 'HEADWIND' : 'HEADWIND - SLOW') : '';
     const colour = status === 'REPAIRING' || status === 'SAFE WATER' ? '#7be07a' : d.offender === 'outside' && status === law ? '#ffd24a' : '#ff8070';
     paint(this.status, status, colour);
 

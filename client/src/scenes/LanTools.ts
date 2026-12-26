@@ -59,11 +59,18 @@ export class LanTools {
   }
 
   /** BS-1d: put away while a full screen is open (a boarding, a village), the button would lie on its controls. */
-  setShown(shown: boolean): void {
+  setShown(shown: boolean, button = true): void {
     const display = shown ? 'flex' : 'none';
+    const toggle = button ? '' : 'none'; // MOB-1: a touch screen has no LAN button on the sea
+    if (this.toggle.style.display !== toggle) this.toggle.style.display = toggle;
     if (this.root.style.display === display) return;
     if (!shown) this.close();
     this.root.style.display = display;
+  }
+
+  /** MOB-1: LAN in the menu of a touch screen opens it. */
+  show(): void {
+    this.open();
   }
 
   /** A short word under the buttons (LOG SENT ...), gone after 4 s. */

@@ -18,6 +18,7 @@ export class MovePad {
   private pointerId: number | null = null;
   private rect: Rect = { x: 0, y: 0, w: 10, h: 10 };
   private visible = true;
+  private rest = 1; // MOB-1: how strong the pad is while no thumb lies on it (pale on a quiet sea)
 
   constructor(scene: Phaser.Scene, onSailStep: (direction: 1 | -1) => void) {
     this.onSailStep = onSailStep;
@@ -51,6 +52,7 @@ export class MovePad {
 
   private release(): void {
     this.pointerId = null;
+    this.g.setAlpha(this.rest);
     if (this.held === null) return;
     this.held = null;
     this.draw();
@@ -60,6 +62,13 @@ export class MovePad {
     this.rect = rect;
     this.zone.setPosition(rect.x, rect.y).setSize(rect.w, rect.h);
     this.zone.input?.hitArea.setTo(0, 0, rect.w, rect.h);
+    this.draw();
+  }
+
+  /** MOB-1: pale on a quiet sea, full in a fight; under the thumb always full. */
+  setRest(alpha: number): void {
+    if (alpha === this.rest) return;
+    this.rest = alpha;
     this.draw();
   }
 
@@ -74,11 +83,12 @@ export class MovePad {
   }
 
   private draw(): void {
-    const g = this.g.clear();
+    const g = this.g.clear().setAlpha(this.pointerId !== null ? 1 : this.rest);
     if (!this.visible) return;
     const r = this.rect.w / 2;
     const cx = this.rect.x + r;
     const cy = this.rect.y + r;
+    g.fillStyle(0x0c243e, 0.28).fillCircle(cx, cy, r); // MOB-1: a dark ground, so the pad is seen on snow and sand
     g.fillStyle(0xffffff, 0.12).fillCircle(cx, cy, r).lineStyle(1, 0xffffff, 0.45).strokeCircle(cx, cy, r - 0.5);
     const arm = Math.round(r * 0.6); // the width of an arm of the cross
     const len = Math.round(r * 0.9);

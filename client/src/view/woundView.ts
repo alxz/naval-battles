@@ -40,7 +40,7 @@ export function woundRow(ship: ShipState, l: Pick<HudLayout, 'ship' | 'status' |
   if (order.length === 0) return null;
   const c = touch ? 30 : 22;
   const x = touch ? l.status.x : l.ship.x;
-  const y = touch ? l.status.y + 14 : l.status.y - c - 6;
+  const y = touch ? l.status.y + 24 : l.status.y - c - 6;
   const cells = order.map((kind, i) => ({ kind, r: { x: x + i * (c + 3), y, w: c, h: c }, left: Math.min(1, woundSize(ship, kind)), now: i === 0 }));
   const s = mendSecondsLeft(ship, order[0]!);
   return {

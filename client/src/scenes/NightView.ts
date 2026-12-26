@@ -69,7 +69,7 @@ export class NightView {
    * `ships` with `seen(i)`: the ships the watcher may see (any level); `me`: your ship (its lanterns on the icon);
    * `view`: the centre of the view (metres) and half its size (metres), to draw only the lights on the screen.
    */
-  update(world: World, ships: readonly ShipState[], seen: (i: number) => boolean, me: ShipState | undefined, s: number, dt: number, screen: { w: number; h: number }, view: { x: number; y: number; half: number }, iconAt: { x: number; y: number }): void {
+  update(world: World, ships: readonly ShipState[], seen: (i: number) => boolean, me: ShipState | undefined, s: number, dt: number, screen: { w: number; h: number }, view: { x: number; y: number; half: number }, iconAt: { x: number; y: number } | null): void {
     this.clock += dt;
     const light = lightNow(world);
     const shade = nightShade(light);
@@ -159,7 +159,11 @@ export class NightView {
         g.fillCircle(x, y, 2.2 * k);
       }
     }
-    this.drawIcon(world, iconAt);
+    if (iconAt) this.drawIcon(world, iconAt);
+    else {
+      this.icon.clear(); // MOB-1: a touch screen has no sky dial: the night itself shows the hour
+      this.hit.setVisible(false);
+    }
   }
 
   /**

@@ -2,7 +2,7 @@ import { INFINITY_SIZE, ammoBadge, infinityPixels } from '../view/ammoBadge';
 import Phaser from 'phaser';
 import type { AmmoType } from '../sim/types';
 import { ammoIconPixels, ammoIconSize } from '../view/ammoIcons';
-import { crossRects, touchButtonRects } from '../view/hudLayout';
+import { cornerTools, crossRects, touchButtonRects } from '../view/hudLayout';
 import type { ButtonName, Rect } from '../view/hudLayout';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
 import type { PadDirection } from '../view/movePad';
@@ -36,6 +36,14 @@ const SPYGLASS_ALPHA = 0.9; // UI-7 (your wish 17 Dec): the binoculars are easie
 /** The small buttons in the top panel. */
 const TOP_BUTTONS: readonly ButtonName[] = ['gear', 'pause', 'ship', 'call'];
 
+/** MOB-1: which buttons stand on the screen now (view/screenMode.ts decides). `corner`: your own ship at sea: the clock and the binoculars are round buttons in the corner, the lantern is in the menu. */
+export interface TouchLook {
+  guns: boolean;
+  tools: boolean;
+  corner: boolean;
+  padAlpha: number;
+}
+
 export class TouchControls {
   private readonly buttons: Button[] = [];
   private spyglass: Button | null = null;
@@ -53,6 +61,8 @@ export class TouchControls {
   private hasStern = false;
   private fireKey = '';
   private lastSize = { w: 520, h: 240 };
+  private look: TouchLook = { guns: true, tools: true, corner: false, padAlpha: 1 }; // MOB-1
+  private readonly speedText: Phaser.GameObjects.Text; // MOB-1: x2 beside the round clock
 
   constructor(
     scene: Phaser.Scene,
@@ -71,6 +81,7 @@ export class TouchControls {
     scene.input.addPointer(2); // allow up to 3 fingers at once (rudder + sails + guns)
 
     this.pad = new MovePad(scene, onSailStep);
+    this.speedText = scene.add.text(0, 0, '', textStyle('main', '#ffe066')).setOrigin(1, 0.5).setStroke('#000000', 3).setScrollFactor(0).setDepth(111).setVisible(false);
     this.backing = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(109).setInteractive();
     // M4d-3: a short press fires (when the finger lifts); a long press opens the shot menu beside the cross.
     const fire = (name: ButtonName, letter: string, side: 'port' | 'starboard' | 'bow' | 'stern'): void => this.addHold(scene, name, letter, () => onFire(side), onShotMenu);
@@ -123,8 +134,45 @@ export class TouchControls {
     this.applyFire();
     this.slideTop(this.topDy, this.topVisible);
     this.pad.setVisible(on);
-    if (on) this.backing.setInteractive();
+    if (on && this.look.guns) this.backing.setInteractive();
     else this.backing.disableInteractive();
+  }
+
+  /** MOB-1: a new look of the screen: the guns come and go, the tools stand where the thumb is. */
+  setLook(look: TouchLook): void {
+    const o = this.look;
+    if (o.guns === look.guns && o.tools === look.tools && o.corner === look.corner && o.padAlpha === look.padAlpha) return;
+    this.look = look;
+    this.pad.setRest(look.padAlpha);
+    if (look.guns && this.shipButtonsOn) this.backing.setInteractive();
+    else this.backing.disableInteractive();
+    this.fireKey = '';
+    this.applyFire();
+    this.layout(this.lastSize.w, this.lastSize.h);
+    for (const name of ['zoom', 'speed'] as const) {
+      const b = this.buttons.find((x) => x.name === name);
+      if (!b) continue;
+      const on = look.tools || !look.corner;
+      b.box.setVisible(on);
+      b.label.setVisible(on);
+      if (on) b.box.setInteractive();
+      else b.box.disableInteractive();
+      this.rest(b);
+    }
+    this.placeSpeedText();
+  }
+
+  /** How a button looks when no finger is on it. */
+  private rest(b: Button): void {
+    const round = this.look.corner && (b.name === 'zoom' || b.name === 'speed');
+    if (round) b.box.setFillStyle(0x0c243e, 0.6).setStrokeStyle(1, 0xc8d7e6, 0.7);
+    else if (b.noFrame) b.box.setStrokeStyle().setFillStyle(0xffffff, 0);
+    else if (b.box.fillColor !== 0x000000) b.box.setFillStyle(0xffffff, 0.22);
+  }
+
+  private placeSpeedText(): void {
+    const r = cornerTools(this.lastSize.w, this.lastSize.h).clock;
+    paint(this.speedText, `x${this.clockSpeed}`, this.clockHeld ? '#ff9a3c' : '#ffe066').setPosition(r.x - 5, Math.round(r.y + r.h / 2)).setVisible(this.look.corner && this.look.tools && this.clockSpeed > 1);
   }
 
   /** HC-8: what the thumb holds on the movement pad. */
@@ -141,8 +189,9 @@ export class TouchControls {
     this.backing.setPosition(fire.x, fire.y).setSize(fire.w, fire.h);
     this.backing.input?.hitArea.setTo(0, 0, fire.w, fire.h);
     this.shotKey = '';
+    const corner = this.look.corner ? cornerTools(width, height) : null;
     for (const b of this.buttons) {
-      const r = rects[b.name];
+      const r = corner && b.name === 'zoom' ? corner.spyglass : rects[b.name];
       const x = r.x + r.w / 2;
       const y = r.y + r.h / 2 + (TOP_BUTTONS.includes(b.name) ? this.topDy : 0);
       if (b.name === 'speed') {
@@ -151,11 +200,11 @@ export class TouchControls {
       }
       b.box.setPosition(x, y).setSize(r.w, r.h);
       b.box.input?.hitArea.setTo(0, 0, r.w, r.h);
-      if (FIRE_BUTTONS.includes(b.name)) b.box.setRounded(Math.floor(Math.min(r.w, r.h) / 2)); // HC-2: round fire buttons
+      if (FIRE_BUTTONS.includes(b.name) || (corner && b.name === 'zoom')) b.box.setRounded(Math.floor(Math.min(r.w, r.h) / 2)); // HC-2: round fire buttons
       b.label.setPosition(x, y);
       if (FIRE_BUTTONS.includes(b.name) && b.label instanceof Phaser.GameObjects.Text) b.label.setStyle({ ...textStyle(r.w < 40 ? 'big' : 'huge'), color: b.label.style.color as string }).setOrigin(0.5); // the seconds fit the circle
       // Icons: as big as fits in whole steps (pixel art stays sharp), at least x1.
-      if (b.label instanceof Phaser.GameObjects.Image) b.label.setScale(Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE)));
+      if (b.label instanceof Phaser.GameObjects.Image) b.label.setScale(Math.max(1, Math.floor((r.w * (corner && b.name === 'zoom' ? 0.95 : 0.8)) / ICON_SIZE)));
       if (b.icon) b.icon.setPosition(x, y).setScale(Math.max(1, Math.floor((r.w * 0.95) / b.icon.width)));
     }
   }
@@ -206,7 +255,8 @@ export class TouchControls {
 
   /** HC-8: the kind of shot loaded now and how many broadsides are left ('' = not counted), on the middle button. */
   setShot(type: AmmoType, count: string): void {
-    const key = `${type}|${count}|${this.shipButtonsOn}`;
+    const shown = this.shipButtonsOn && this.look.guns;
+    const key = `${type}|${count}|${shown}`;
     if (key === this.shotKey) return;
     this.shotKey = key;
     const r = touchButtonRects(this.lastSize.w, this.lastSize.h).ammo;
@@ -216,7 +266,7 @@ export class TouchControls {
     // GH-1: the same badge as the computer: the icon above, the number (or the infinity sign) inside the button at the bottom.
     const badge = ammoBadge({ count, empty: count === '0' });
     const y0 = Math.round(r.y + r.h / 2 - (size.h * k) / 2 - 4);
-    const g = this.shot.clear().setVisible(this.shipButtonsOn);
+    const g = this.shot.clear().setVisible(shown);
     g.fillStyle(0xf2e8c9, 0.55).fillCircle(r.x + r.w / 2, r.y + r.h / 2, r.w / 2 - 2);
     for (const p of ammoIconPixels(type)) g.fillStyle(p.colour, badge.empty ? 0.4 : 1).fillRect(x0 + p.x * k, y0 + p.y * k, k, k);
     const cx = Math.round(r.x + r.w / 2);
@@ -231,7 +281,7 @@ export class TouchControls {
       for (const p of pixels) g.fillRect(px + p.x, py + p.y, 1, 1);
       this.shotCount.setVisible(false);
     } else {
-      paint(this.shotCount, badge.text, badge.empty ? '#ff8070' : '#ffffff').setPosition(cx, bottom).setVisible(this.shipButtonsOn);
+      paint(this.shotCount, badge.text, badge.empty ? '#ff8070' : '#ffffff').setPosition(cx, bottom).setVisible(shown);
     }
   }
 
@@ -242,7 +292,8 @@ export class TouchControls {
   }
 
   private applyFire(): void {
-    const key = `${this.shipButtonsOn}|${this.fight}|${this.hasStern}|${this.hasBow}`;
+    const shown = this.shipButtonsOn && this.look.guns; // MOB-1: no guns on a quiet sea
+    const key = `${shown}|${this.fight}|${this.hasStern}|${this.hasBow}`;
     if (key === this.fireKey) return;
     this.fireKey = key;
     this.shotKey = '';
@@ -251,10 +302,10 @@ export class TouchControls {
     for (const b of this.buttons) {
       if (!FIRE_BUTTONS.includes(b.name)) continue;
       const gun = b.name === 'fireStern' ? this.hasStern : b.name === 'fireBow' ? this.hasBow : true; // a side with no guns: an empty faint ring, the cross keeps its shape
-      b.box.setVisible(this.shipButtonsOn).setAlpha(gun ? alpha * 0.8 : 0.25);
-      b.label.setVisible(this.shipButtonsOn && gun);
-      b.icon?.setVisible(this.shipButtonsOn && gun);
-      if (this.shipButtonsOn && gun) b.box.setInteractive();
+      b.box.setVisible(shown).setAlpha(gun ? alpha * 0.8 : 0.25);
+      b.label.setVisible(shown && gun);
+      b.icon?.setVisible(shown && gun);
+      if (shown && gun) b.box.setInteractive();
       else b.box.disableInteractive();
     }
   }
@@ -265,14 +316,27 @@ export class TouchControls {
     if (!b || !(b.label instanceof Phaser.GameObjects.Image)) return;
     b.label.setTexture(clockKey(x, x > 1 ? (held ? 'h' : 'r') : '')).setAlpha(x > 1 ? 0.95 : LABEL_ALPHA);
     this.clockSpeed = x;
+    this.clockHeld = held;
     this.fitClock(b);
+    this.placeSpeedText();
   }
 
   private clockSpeed = 1;
+  private clockHeld = false;
 
   /** UI 2: the clock is a row of watches (one per x1, two at x2, four at x4) that grows to the left from the right edge. */
   private fitClock(b: Button): void {
     if (!(b.label instanceof Phaser.GameObjects.Image)) return;
+    if (this.look.corner) {
+      // MOB-1: one watch in a round button; the number stands beside it
+      const c = cornerTools(this.lastSize.w, this.lastSize.h).clock;
+      const key = clockKey(1, this.clockSpeed > 1 ? (this.clockHeld ? 'h' : 'r') : '');
+      b.label.setTexture(key).setAlpha(0.95).setOrigin(0.5).setScale(Math.max(1, Math.floor((c.w * 0.95) / ICON_SIZE))).setPosition(c.x + c.w / 2, c.y + c.h / 2);
+      b.box.setPosition(c.x + c.w / 2, c.y + c.h / 2).setSize(c.w, c.h).setRounded(Math.floor(c.w / 2));
+      b.box.input?.hitArea.setTo(0, 0, c.w, c.h);
+      return;
+    }
+    b.box.setRounded(0);
     const r = touchButtonRects(this.lastSize.w, this.lastSize.h).speed;
     const k = Math.max(1, Math.floor((r.w * 0.8) / ICON_SIZE));
     const pad = Math.max(0, Math.round((r.w - ICON_SIZE * k) / 2));
@@ -287,7 +351,7 @@ export class TouchControls {
   setLantern(show: boolean, lit: boolean): void {
     const b = this.lantern;
     if (!b || !(b.label instanceof Phaser.GameObjects.Image)) return;
-    const on = show && this.shipButtonsOn;
+    const on = show && this.shipButtonsOn && !this.look.corner; // MOB-1: at sea the lamps are in the menu
     b.label.setVisible(on).setTexture(lit ? 'icon-lantern-on' : 'icon-lantern-off').setAlpha(lit ? 0.98 : SPYGLASS_ALPHA);
     b.box.setVisible(on);
     if (on) b.box.setInteractive();
@@ -356,7 +420,7 @@ export class TouchControls {
       onTap?.();
     });
     const release = (): void => {
-      if (box.fillColor !== 0x000000) box.setFillStyle(0xffffff, button.noFrame ? 0 : 0.22);
+      this.rest(button);
     };
     box.on('pointerup', release);
     box.on('pointerout', release);

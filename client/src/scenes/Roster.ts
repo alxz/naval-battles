@@ -33,13 +33,18 @@ export class Roster {
     this.zone.disableInteractive();
   }
 
-  /** `at`: the icon's place; `flash`: the goal has just ended (the flag turns gold for a while). `page` is asked for only while the page is open. */
-  update(shown: boolean, at: { x: number; y: number; w: number; h: number }, flash: boolean, page: () => GoalsPage): void {
+  /** `icon` false (MOB-1, a touch screen): no icon on the sea, the menu opens the page. `at`: the icon's place; `flash`: the goal has just ended (the flag turns gold for a while). `page` is asked for only while the page is open. */
+  update(shown: boolean, at: { x: number; y: number; w: number; h: number }, flash: boolean, page: () => GoalsPage, icon = true): void {
     if (!shown) return this.hide();
     this.box = { ...at };
-    this.icon.place(at, at.w > at.h ? 'left' : 'centre', flash || this.expanded ? 0xffe066 : 0xffffff);
-    this.zone.setPosition(at.x, at.y).setSize(at.w, at.h);
-    if (!this.zone.input?.enabled) this.zone.setInteractive({ useHandCursor: true });
+    if (icon) {
+      this.icon.place(at, at.w > at.h ? 'left' : 'centre', flash || this.expanded ? 0xffe066 : 0xffffff);
+      this.zone.setPosition(at.x, at.y).setSize(at.w, at.h);
+      if (!this.zone.input?.enabled) this.zone.setInteractive({ useHandCursor: true });
+    } else {
+      this.icon.hide();
+      this.zone.disableInteractive();
+    }
     if (this.expanded) this.scroll.show(this.scene.scale.width, this.scene.scale.height, page());
     else this.scroll.hide();
   }

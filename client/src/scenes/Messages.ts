@@ -5,6 +5,7 @@ import { MESSAGE_COLUMNS, columnStarts, messageTable } from '../view/paperTable'
 import type { PaperLine } from '../view/paperTable';
 import { CornerIcon } from './CornerIcon';
 import { PaperTable } from './PaperTable';
+import { PhoneLog } from './PhoneLog';
 import { paint, textStyle } from './text';
 
 /**
@@ -17,6 +18,7 @@ export class Messages {
   private readonly unread: Phaser.GameObjects.Text;
   private readonly zone: Phaser.GameObjects.Zone;
   private readonly table: PaperTable;
+  private readonly phoneLog: PhoneLog; // MOB-1: a touch screen has its own page: pictures and few big words
   private open = false;
   private page = 0; // 0 = the newest
   private shown = false;
@@ -30,6 +32,10 @@ export class Messages {
   constructor(scene: Phaser.Scene, onWindow: (open: boolean) => void) {
     this.onWindow = onWindow;
     this.table = new PaperTable(scene, 150, () => {
+      this.open = false;
+      onWindow(false);
+    });
+    this.phoneLog = new PhoneLog(scene, () => {
       this.open = false;
       onWindow(false);
     });
@@ -57,6 +63,7 @@ export class Messages {
 
   closeWindow(): void {
     this.table.close();
+    this.phoneLog.hide();
     this.open = false;
   }
 
@@ -64,6 +71,11 @@ export class Messages {
   over(x: number, y: number): boolean {
     const p = this.plate;
     return this.table.over(x, y) || (this.shown && x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+  }
+
+  /** MOB-1: messages not read yet (the number on the menu button of a touch screen). */
+  unreadCount(log: MessageLog): number {
+    return Math.max(0, log.total - Math.min(this.readTotal, log.total));
   }
 
   /** The icon's rectangle; null while hidden. */
@@ -105,17 +117,16 @@ export class Messages {
 
   private showPage(log: MessageLog, width: number, height: number, touch: boolean): void {
     this.readTotal = log.total;
-    const size = touch ? PAGE_SIZE.phone : PAGE_SIZE.computer;
+    if (touch) return this.phoneLog.show(log.items, log.version, width, height);
+    const size = PAGE_SIZE.computer;
     const pages = pageCount(log.items.length, size);
     this.page = Math.min(this.page, pages - 1);
     const shown = pageOf(log.items, log.total, this.page, size);
-    const phone = touch && height < 320;
     this.table.show(width, height, {
       title: 'MESSAGES',
       maxW: width < 600 ? 0.94 : 0.76,
       maxH: 0.92,
       minH: 1,
-      full: phone,
       pager: { page: this.page, pages, go: (step) => void (this.page = Math.max(0, Math.min(pages - 1, this.page + step))) },
       heads: { words: ['NO.', 'TIME', 'WHAT HAPPENED'], at: columnStarts(MESSAGE_COLUMNS) },
       lines: (chars) => {

@@ -64,7 +64,7 @@ const SHIP_H_PC = 48;
 const SHIP_W_COMPACT = 112; // phone: a small compass and the speed in the 8 px font
 const SHIP_H_COMPACT = 44;
 /** Phone, ship panel closed (M3 step 7e): a small compass, the speed and the hull bar; a tap on it opens the full panel. */
-const SHIP_W_MINI = 84;
+const SHIP_W_MINI = 104; // MOB-1: it was 84: a speed of 10 and more lay on the sail pips
 const SHIP_H_MINI = 28;
 /** Touch: the margin of the minimap from the right and top edges (it sits close to the corner). */
 const MAP_EDGE = 4;
@@ -76,7 +76,7 @@ export function mapFrame(height: number): { x: number; y: number } {
 const TARGET_W = 124; // JOB-1 (your wish 22 Dec): the target card is small and light: a class, a flag, a name, thin bars
 const TARGET_H = 29;
 /** JOB-1: a phone's target card stands above the LAN button in the middle of the bottom edge (the button is about this high, with its gap). */
-const LAN_BUTTON_H = 22;
+const LAN_BUTTON_H = 6; // MOB-1: the LAN button went into the menu: the card stands on the bottom edge (it was 22)
 const GUNS_H = 30; // HC-6b: a thin strip (it was 46)
 const MINIMAP_W = 108; // computer: 6 x 4 km at 18 px per km
 /** The sea's width : height, so the map box has no empty bands and its frame stands where the layout puts it. */
@@ -137,9 +137,6 @@ export function smallButtonSize(height: number): number {
 /** Computer: the sound icon (16 px) in the top left corner. */
 const SOUND_ICON = 16;
 
-/** M4g-5: a phone's status words stand this far right of the left edge: the GOALS / MESSAGES icons are in a column there. */
-export const TARGET_SHIFT_TOUCH = 32;
-
 export function hudLayout(width: number, height: number, touch: boolean, shipOpen = false): HudLayout {
   const m = HUD_MARGIN;
   const buttonSize = touch ? touchButtonSize(height) : 0;
@@ -183,7 +180,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     : narrow
       ? { x: m, y: ship.y - 6 - AMMO_ROW_H - GUNS_H, w: gunsW, h: GUNS_H }
       : { x: Math.round(width / 2 - gunsW / 2), y: height - m - GUNS_H, w: gunsW, h: GUNS_H };
-  const status = touch ? { x: m + TARGET_SHIFT_TOUCH, y: ship.y + ship.h + 5 } : narrow ? { x: m + 2, y: guns.y - AMMO_ROW_H - 14 } : { x: ship.x + 2, y: Math.min(ship.y, guns.y - AMMO_ROW_H) - 14 };
+  const status = touch ? { x: m + 2, y: ship.y + ship.h + 5 } : narrow ? { x: m + 2, y: guns.y - AMMO_ROW_H - 14 } : { x: ship.x + 2, y: Math.min(ship.y, guns.y - AMMO_ROW_H) - 14 };
   return {
     ship,
     target,
@@ -220,6 +217,37 @@ export const SHIP_CLEARANCE_PX = 22; // ships are 1.2x bigger since M3 step 1 (D
  */
 export function panelCovers(r: Rect, points: readonly { x: number; y: number }[], clearance = SHIP_CLEARANCE_PX): boolean {
   return points.some((p) => p.x > r.x - clearance && p.x < r.x + r.w + clearance && p.y > r.y - clearance && p.y < r.y + r.h + clearance);
+}
+
+/** MOB-1: the menu button of a touch screen: left of the minimap, always in the same place (also when a fight hides the map). At least 44 CSS px on a phone. */
+export function menuButton(width: number, height: number): Rect {
+  const map = hudLayout(width, height, true).minimap;
+  const w = isCompact(height) ? 30 : 36;
+  return { x: map.x - mapFrame(height).x - 6 - w, y: HUD_MARGIN, w, h: w - 3 };
+}
+
+/** MOB-1: the clock and the binoculars of a quiet sea stand in the right bottom corner, where the fire cross comes up in a fight. */
+export function cornerTools(width: number, height: number): { clock: Rect; spyglass: Rect } {
+  const d = Math.round(crossButtonSize(height) * 1.25);
+  const x = width - HUD_MARGIN - d;
+  const y = height - HUD_MARGIN - d;
+  return { clock: { x, y, w: d, h: d }, spyglass: { x, y: y - d - 6, w: d, h: d } };
+}
+
+/** MOB-1: the big round button for the one thing to do here (PORT, LAND, BOARD): in the corner on a quiet sea, left of the fire cross in a fight. */
+export function actionButton(width: number, height: number, fight: boolean): Rect {
+  const want = Math.round(Math.min(84, height * 0.31));
+  if (!fight) return { x: width - 6 - want, y: height - 6 - want, w: want, h: want };
+  const l = hudLayout(width, height, true);
+  const right = crossRects(width, height).fire.x - 6;
+  const d = Math.min(want, right - (l.target.x + l.target.w + 6)); // never on the target card
+  return { x: right - d, y: height - 6 - d, w: d, h: d };
+}
+
+/** MOB-1: the short message stands at the top between my ship panel (its right edge) and the menu button. */
+export function messageStrip(width: number, height: number, shipRight: number): Rect {
+  const x = shipRight + 6;
+  return { x, y: HUD_MARGIN, w: Math.max(60, menuButton(width, height).x - 6 - x), h: 24 };
 }
 
 /** Colour of a hull bar: green above half, yellow above a quarter, red below. */

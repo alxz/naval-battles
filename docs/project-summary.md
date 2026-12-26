@@ -367,3 +367,7 @@ D169. `stepConvoys` lists only traders with a bot: a captain (no bot) in a taken
 ## VB-2d (26 Dec 2026)
 
 D170. `AssaultMeans` 'gun', `VillageTrick` 'grape', `villageAttack.salvo`; `Assault.salvo / gun / breach / grape` set in `setStage`, `coverNow` and `fireGun` in `sim/assault.ts`, `GunNews` in the event, the report and `gunNews` of `view/assaultView.ts`. `broadsideAt`, `gateGun` in `sim/villageAssault.ts`; `Belief.broadside / gateGun / canGrape`. Layout `salvo`, `trickRow` (five buttons by word length), `drawGateGun` in `scenes/landSigns.ts`, `gunPlace` in `view/assaultFight.ts`. Numbers `guns` in `data/assault.json`. Boarding: `thrownBack` in `sim/boarding.ts`. See `docs/dev-log-vb-2d.md`.
+
+## MOB-1 (26 Dec 2026)
+
+D171, touch screens only. `view/screenMode.ts` (`stepScreenMode`, `screenLook`), `view/actionWord.ts`, `view/shortMessage.ts`, `view/touchMenu.ts` (pure, tested); `scenes/ActionButton.ts`, `ShortLine.ts`, `TouchMenu.ts`, `PhoneLog.ts`. `SeaScene.stepScreen` picks the mode, `stepShortLine` turns toasts into a line, `pickMenu` runs a square. Numbers in `data/view.json` (`screenMode`, `shortMessage`). The top panel with its chevron is for the arena only on a touch screen. Next: MOB-2 (fight camera 0.667), MOB-3 (fire joystick, plan in `mobile-ui-plan-ru.md`).

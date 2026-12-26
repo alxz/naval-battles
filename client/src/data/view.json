@@ -57,5 +57,7 @@
   "chaserMarkerRangeM": 650,
   "sideMarkerRangeM": 800,
   "soloStartM": { "x": 6500, "y": 1800 },
-  "gunHud": { "hideAfterSeconds": 4, "fadeSeconds": 0.4, "restAmmoAlpha": 0.55, "restStripAlpha": 0.35 }
+  "gunHud": { "hideAfterSeconds": 4, "fadeSeconds": 0.4, "restAmmoAlpha": 0.55, "restStripAlpha": 0.35 },
+  "screenMode": { "enterM": 450, "leaveM": 600, "quietSeconds": 8 },
+  "shortMessage": { "seconds": 4, "badSeconds": 7 }
 }

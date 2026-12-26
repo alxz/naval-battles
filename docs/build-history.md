@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- MOB-1: MOB-1: the touch screen. Two modes: quiet sailing (few things on the screen, a tap on the sea sets the course) and a fight (guns, target). One menu button with eight big squares, one round button for PORT / LAND / BOARD, messages as an icon and two words, a big log. The digits of the speed no longer run into the sails
 - VB-2d: VB-2d: guns at a village. The ship may fire first (the gate breaks, but all wake), one field gun goes with a group (a round to set up, then the gate, then grape; a RUSH keeps it silent), a gun of the village may aim at the gate. Boarders with 1.6 times the men are never thrown back
 - FIX-1: FIX-1: a captain in a taken caravel or fluyt no longer breaks the step once a second (jerks, lost sounds and messages); the prize window says in red when the ship you took will sink by her leak or fire
 - VB-2c: VB-2c: night, ambush and fire at a village. Lights or none, a bonfire on one road, half a post in the bushes (HOLD is the answer), a burning cane field and its smoke by the wind. Works in LAN; bots, bosun and elder use it

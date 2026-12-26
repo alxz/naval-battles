@@ -72,7 +72,7 @@ import { TopPanel } from './TopPanel';
 import { AmmoMenu } from './AmmoMenu';
 import { Strips } from './Strips';
 import { gunNotches } from '../view/strips';
-import { MessageLog, goalsButton, goalsIconPc, messagesIcon, PAPER_W_PC, starIcon } from '../view/messageLog';
+import { MessageLog, goalsButton, goalsIconPc, PAPER_W_PC, starIcon } from '../view/messageLog';
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from '../view/soloSpeed';
@@ -109,6 +109,15 @@ const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX:
 import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
 import { LanTools } from './LanTools';
+import { ActionButton } from './ActionButton';
+import { ShortLine } from './ShortLine';
+import { TouchMenu } from './TouchMenu';
+import { PORT_ACTION, actionWord } from '../view/actionWord';
+import type { ActionWord } from '../view/actionWord';
+import { newScreenMode, screenLook, stepScreenMode } from '../view/screenMode';
+import type { ScreenLook } from '../view/screenMode';
+import { shownInFight, shownWhole } from '../view/shortMessage';
+import type { MenuId } from '../view/touchMenu';
 import { isSideChoice } from '../net/sideChoice';
 import { LobbyPanel } from './LobbyPanel';
 import { lobbyView } from '../view/lobbyView';
@@ -139,7 +148,7 @@ import { falseFlagFor } from '../sim/nation';
 import { flagSeen, knownShips, observerSeesAll, shotSeen } from '../view/knownShips';
 import { makeFog } from '../sim/fog';
 import { speedScaleFor, wreckAlpha, wreckGone } from '../view/wreck';
-import { GEAR_CSS_H, HUD_MARGIN, hudLayout, smallButtonSize, touchButtonRects, zoomButtonX } from '../view/hudLayout';
+import { GEAR_CSS_H, actionButton, cornerTools, crossRects, hudLayout, isCompact, menuButton, messageStrip, touchButtonRects } from '../view/hudLayout';
 import type { Rect } from '../view/hudLayout';
 import type { ChartState } from '../view/chart';
 import { leadOffset, nearest, smoothToward } from '../view/combatCamera';
@@ -482,7 +491,15 @@ export class SeaScene extends Phaser.Scene {
   private elevMovedAt: number | null = null; // HC-6: when the elevation slider last moved (seconds)
   private strips: Strips | null = null; // M4d-3: the sail and gun strips
   private notchCache = { key: '', notches: [] as { range: number; value: number }[] };
-  private topPanel: TopPanel | null = null; // M4d-2: a phone's top buttons in a sliding panel
+  private topPanel: TopPanel | null = null; // M4d-2: a phone's top buttons in a sliding panel (MOB-1: only in the arena)
+  // MOB-1: a touch screen at sea: the menu button, the short message, the round button; what stands on the screen now
+  private touchMenu: TouchMenu | null = null;
+  private shortLine: ShortLine | null = null;
+  private actionBtn: ActionButton | null = null;
+  private readonly screenMode = newScreenMode();
+  private look: ScreenLook = screenLook('sail', true, false);
+  private actionNow: ActionWord | null = null;
+  private dangerUntil = -1; // seconds: somebody shoots at you
   private messages!: Messages; // M4d-1: the MESSAGES strip and its list
   private readonly messageLog = new MessageLog();
   private helmNotes!: HelmNotes; // D73 AUTO, and the bosun (24 Nov)
@@ -800,7 +817,7 @@ export class SeaScene extends Phaser.Scene {
           return;
         }
       }
-      if (this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
+      if (this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.touchMenu?.isOpen() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
       if (step === 0) return;
       this.doubleTap.reset();
@@ -841,6 +858,8 @@ export class SeaScene extends Phaser.Scene {
           if (second) return void this.courseClick(p.x, p.y, true);
           const at = this.toWorld(p.x, p.y, this.panel.values.pixelsPerMetre * this.shownZoom);
           if (this.portAt(at.x, at.y, this.panel.values.pixelsPerMetre * this.shownZoom) >= 0) return;
+          // MOB-1 (your wish 26 Dec): on a quiet sea a tap sets the course (nothing to aim at); in a fight it aims and a long press steers, as before
+          if (this.screenMode.mode === 'sail') return void this.courseClick(p.x, p.y, false);
           this.seaPress = { x: p.x, y: p.y, at: this.time.now };
           this.touchAimTap(p.x, p.y, false);
           return;
@@ -914,6 +933,11 @@ export class SeaScene extends Phaser.Scene {
       saveOrders(o);
     });
     this.helmNotes = new HelmNotes(this);
+    if (isTouch) {
+      this.touchMenu = new TouchMenu(this, (id) => this.pickMenu(id));
+      this.shortLine = new ShortLine(this);
+      this.actionBtn = new ActionButton(this, () => this.pressAction());
+    }
     this.dim = this.add.graphics().setScrollFactor(0).setDepth(124.6);
     this.aimNote = this.add.text(0, 0, '', textStyle('main', '#ffd27a')).setScrollFactor(0).setDepth(104).setOrigin(0.5, 0).setAlign('center').setVisible(false); // GN-1
     this.aimNote.setShadow(1, 1, '#000000', 0, false, true);
@@ -1042,6 +1066,10 @@ export class SeaScene extends Phaser.Scene {
         if (this.paused) this.showPauseMenu();
       },
       () => this.openCaptain(), // CR-2
+      () => {
+        this.setPaused(false); // MOB-1: the settings panel, from MORE in the menu of a touch screen
+        this.panel.openFromButton();
+      },
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -1229,7 +1257,7 @@ export class SeaScene extends Phaser.Scene {
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
     const paidStep = this.tavernStep;
     this.tavernStep = false;
-    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.houseOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.touchMenu?.isOpen() || this.houseOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
     this.perf.note(delta, performance.now() - simStart);
     this.consoleClock += seconds;
     if (this.shipConsole.isShown() && this.consoleClock >= 0.4) {
@@ -1399,6 +1427,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'gunFired' && e.shipId !== this.myId) this.enemyBalls++;
       if (e.type === 'hit' && e.byShipId !== this.myId && e.shipId === this.myId && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === this.myId) this.sunkBy = e.byShipId;
+      if ((e.type === 'hit' && e.shipId === this.myId && e.byShipId !== this.myId) || (e.type === 'villageFired' && e.targetId === this.myId)) this.dangerUntil = this.sim.world.tick / 30 + viewJson.screenMode.quietSeconds; // MOB-1: the guns come up
       this.boardScreen.onEvent(e, this.myId);
       this.villageScreen.onEvent(e, this.myId);
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
@@ -1608,6 +1637,7 @@ export class SeaScene extends Phaser.Scene {
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.contactUntil = Math.max(this.contactUntil, this.time.now + 4000);
     if (this.touch) {
+      this.stepScreen(myShip);
       const slot = ammoSlots(myShip).find((x) => x.loaded);
       this.touch.setFight(this.time.now < this.contactUntil);
       this.touch.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0, (SHIP_CLASSES[myShip.shipClass]?.bowGuns ?? 0) > 0);
@@ -1634,7 +1664,7 @@ export class SeaScene extends Phaser.Scene {
       this.jobCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
       this.mysticCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
       this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
-      this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
+      this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.touch !== null && !this.arena ? null : mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
     this.boardScreen.update(this.sim.world, seconds);
     this.announce.update(seconds);
@@ -1652,7 +1682,7 @@ export class SeaScene extends Phaser.Scene {
       this.defenceCard.update(covered ? null : defenceView(this.sim.world, this.myId), this.scale.width, this.scale.height);
     }
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
-    this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
+    this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen(), this.touch === null || !!this.arena);
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -1754,8 +1784,8 @@ export class SeaScene extends Phaser.Scene {
       contacts.push({ screenX: at.x, screenY: at.y, distance, ...(this.sim.world.career && sh && neutralTo(this.sim.world, myShip, sh) ? { calm: true } : {}) });
     }
     const hudRects = hudLayout(cam.width, cam.height, this.touch !== null);
-    const buttonRects = this.touch ? Object.values(touchButtonRects(cam.width, cam.height)) : [];
-    this.markers.update(contacts, cam.width, cam.height, [hudRects.ship, hudRects.target, hudRects.guns, { ...hudRects.minimap, x: hudRects.minimap.x - 40, w: hudRects.minimap.w + 40 }, hudRects.sound, ...(this.touch ? [goalsButton(cam.width, cam.height), messagesIcon(cam.width, cam.height, true)] : [{ ...goalsIconPc(), w: PAPER_W_PC, h: 42 }]), ...buttonRects]);
+    const buttonRects = this.touch ? this.touchRects(cam.width, cam.height) : [];
+    this.markers.update(contacts, cam.width, cam.height, [hudRects.ship, hudRects.target, hudRects.guns, { ...hudRects.minimap, x: hudRects.minimap.x - 40, w: hudRects.minimap.w + 40 }, hudRects.sound, ...(this.touch ? [] : [{ ...goalsIconPc(), w: PAPER_W_PC, h: 42 }]), ...buttonRects]);
 
     if (this.chart.isOpen() || myShip.sunk || this.endCardsShown()) this.taskPins.hide();
     else this.taskPins.update(this.pinsNow, myShip, (x, y) => this.toScreen(x, y, s), s, cam.width, cam.height, [hudRects.ship, hudRects.target, hudRects.guns, { ...hudRects.minimap, x: hudRects.minimap.x - 40, w: hudRects.minimap.w + 40 }, hudRects.sound, ...buttonRects]);
@@ -1783,7 +1813,7 @@ export class SeaScene extends Phaser.Scene {
     const cosT = Math.abs(Math.cos(this.turn));
     const sinT = Math.abs(Math.sin(this.turn));
     const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW: halfW * cosT + halfH * sinT, halfH: halfW * sinT + halfH * cosT };
-    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
+    this.minimap.update(v.minimap && (this.arena || this.touch === null || this.look.map) && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,
@@ -1861,6 +1891,7 @@ export class SeaScene extends Phaser.Scene {
             .concat(['', this.perf.line(this.game.loop.actualFps)])
         : [],
     });
+    this.hud.setMenuMode(this.touch !== null && !this.arena);
     this.stepTargetWindow(facts && target ? { id: target.id, facts } : null);
     this.drawRakeSign(myShip, facts && target && !facts.friend && !this.arena ? target : null);
     // 3l: snow and baubles on the plates, the minimap frame and the open chart; a garland on PAUSED / ARENA RESULTS.
@@ -1871,7 +1902,8 @@ export class SeaScene extends Phaser.Scene {
       this.xmas.frame(this.time.now / 1000, frames, this.chart.bounds(), this.pauseMenu.bounds() ?? this.arenaResults.bounds());
     }
 
-    this.topPanel?.update(seconds, this.scale.width, this.scale.height, '', false); // (no speed on the chevron: your note 4 Dec)
+    if (this.arena) this.topPanel?.update(seconds, this.scale.width, this.scale.height, '', false); // (no speed on the chevron: your note 4 Dec)
+    else this.topPanel?.hide(); // MOB-1: at sea the menu button took its place
     // 7. The end of the duel: a banner, then "sail again" (button or Enter).
     if (this.arena) {
       this.boardingUi.update(null, null, null, false);
@@ -1899,9 +1931,6 @@ export class SeaScene extends Phaser.Scene {
     const goalFull = this.started ? goalLine(this.shownGoal(), nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
-    const sideX = shipBox.x + shipBox.w + 6; // the helm notes (below) stand beside my ship panel
-    const smallZ = smallButtonSize(this.scale.height);
-    const sideY = sideX + 150 > zoomButtonX(this.scale.width, this.scale.height) ? Math.max(shipBox.y + 4, HUD_MARGIN + smallZ + 3) : shipBox.y + 4;
     // M4g-5 (your note 9 Dec): GOALS and MESSAGES are two icons in a column, GOALS on top. JOB-1: each opens one parchment page.
     this.roster.update(this.started, this.touch !== null ? goalsButton(this.scale.width, this.scale.height) : goalsIconPc(), this.sim.world.tick / 30 < this.goalFlashUntil, () =>
       goalsPage({
@@ -1916,14 +1945,15 @@ export class SeaScene extends Phaser.Scene {
           return pin ? `${pin.note !== undefined ? `${pin.note}: ` : ''}${whereWords(myShip, pin)}` : '';
         },
       }),
+      this.touch === null,
     );
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     const career = this.sim.world.career;
     const starShown = this.started && !this.ended && career !== undefined && !crowded && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown();
-    const look = !starShown ? null : freePoints(career) <= 0 ? 'grey' : learningPlace(this.sim.world, myShip) !== null ? 'blink' : 'gold';
+    const look = !starShown || this.touch !== null ? null : freePoints(career) <= 0 ? 'grey' : learningPlace(this.sim.world, myShip) !== null ? 'blink' : 'gold';
     this.captainStar.update(look, starIcon(this.scale.width, this.scale.height, this.touch !== null, this.roster.bottom() + 4)); // CR-2, UI-10: the third of the column
-    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded, this.touch === null ? this.roster.bottom() + 4 : undefined);
+    this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded || this.touch !== null, this.touch === null ? this.roster.bottom() + 4 : undefined); // (MOB-1: a touch screen opens them from the menu)
     // M4d-3: the sail and gun strips and the shot menu (a phone).
     const shipParams = SHIP_CLASSES[myShip.shipClass];
     if (this.strips && shipParams) {
@@ -1943,7 +1973,7 @@ export class SeaScene extends Phaser.Scene {
     this.helmNotes.update(
       autoNote(!!route && !myShip.sunk, routeTacking(route), route?.course),
       this.sim.world.tick / 30 < this.goalFlashUntil ? goalText : this.touch !== null ? bosun.replace(', OR ', '\nOR ') : bosun, // the goal's result for 8 s, else the bosun; a phone: two short lines between the buttons
-      this.touch !== null ? { x: sideX, y: sideY + 12 } : { x: shipBox.x, y: shipBox.y - 12 },
+      this.touch !== null ? { x: shipBox.x + 2, y: shipBox.y + shipBox.h + 17 } : { x: shipBox.x, y: shipBox.y - 12 }, // MOB-1: under the status word (the short message stands beside the panel)
       this.touch !== null ? { x: this.scale.width / 2, y: this.scale.height - 40 } : undefined, // a phone: bottom middle, clear of the buttons
       '', // Squadrons 3: no words for the time speed any more: the clock icon shows it (gold: running, orange: held at x1)
     );
@@ -1953,7 +1983,10 @@ export class SeaScene extends Phaser.Scene {
     if (waiting && this.boardToast) this.boardToast.until += seconds * 1000;
     if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    this.boardingUi.update(this.chart.isOpen() || this.targetWindow.isOpen() ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip)), this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null, this.windowRects()); // LS-8: a card on the screen hides the little message under it
+    const hint = this.chart.isOpen() || this.targetWindow.isOpen() ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip));
+    const toastNow = waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null;
+    const whole = this.stepShortLine(toastNow, hint);
+    this.boardingUi.update(this.touch !== null && hint?.reason === 'ok' ? null : hint, this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, whole ? toastNow : null, this.windowRects()); // LS-8: a card on the screen hides the little message under it
     this.chart.locked = this.ordersWindow.isOpen() || this.messages.windowOpen() || this.roster.isExpanded();
     this.stepDim();
     this.boardingUi.ropes(
@@ -2870,7 +2903,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** HC-4: every frame: when the last open window closes, the sea ignores clicks for a moment (a tap that closes a card must not steer). */
   private stepUiLock(): void {
-    const open = this.chart.isOpen() || this.anyCardOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.pauseMenu.isShown();
+    const open = !!this.touchMenu?.isOpen() || this.chart.isOpen() || this.anyCardOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.pauseMenu.isShown();
     if (this.uiWasOpen && !open) this.uiLockUntil = this.time.now + 300;
     this.uiWasOpen = open;
   }
@@ -3840,7 +3873,8 @@ export class SeaScene extends Phaser.Scene {
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
   private onPauseKey(): void {
-    if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
+    if (this.touchMenu?.isOpen()) this.touchMenu.close(); // MOB-1
+    else if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
     else if (this.boardToast && this.boardToast.until > this.time.now) this.closeToast(); // HC-5: ... and a game message
     else if (this.captainWindow.isOpen()) this.captainWindow.back(); // CR-2
     else if (this.shipyard.isOpen()) this.shipyard.back(); // SH-1
@@ -3855,6 +3889,100 @@ export class SeaScene extends Phaser.Scene {
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
     else if (this.paused) this.setPaused(false);
     else if (!this.banner.isShown() && !this.ended) this.setPaused(true);
+  }
+
+  /** MOB-1: every frame on a touch screen: a fight or a quiet sea, and what stands on the screen for it. */
+  private stepScreen(me: ShipState): void {
+    if (!this.touch) return;
+    const world = this.sim.world;
+    if (this.arena) return this.touch.setLook({ guns: true, tools: true, corner: false, padAlpha: 1 });
+    const nowS = world.tick / 30;
+    let foeM = Infinity;
+    for (const sh of world.ships) {
+      if (sh.id === me.id || sh.sunk || sh.abandoned || sh.team === me.team || !(this.knownIds.get(sh.id) ?? false) || neutralTo(world, me, sh)) continue;
+      if (sh.nation === 'netherlands' && world.bots.find((x) => x.shipId === sh.id)?.enemyId !== me.id) continue; // the Dutch are at war with nobody
+      foeM = Math.min(foeM, Math.hypot(sh.x - me.x, sh.y - me.y));
+    }
+    const params = SHIP_CLASSES[me.shipClass];
+    const lg = world.legends;
+    const beasts = [lg?.dutchman, lg?.ghost, ...(lg?.kraken?.tentacles.filter((t) => !t.cut) ?? [])];
+    for (const b of beasts) if (b) foeM = Math.min(foeM, Math.hypot(b.x - me.x, b.y - me.y));
+    if (inSafeWater(me.x, me.y)) foeM = Infinity; // nobody fights in the safe water of a port
+    const danger = nowS < this.dangerUntil || me.offender !== undefined || (this.aimTouch !== null && this.time.now < this.aimTouch.until) || (!!params && !me.sunk && gunsLoading(me, params));
+    const mode = stepScreenMode(this.screenMode, { foeM, danger }, nowS, viewJson.screenMode);
+    this.look = screenLook(mode, isCompact(this.scale.height), this.actionNow !== null);
+    this.touch.setLook({ guns: this.look.guns, tools: this.look.tools, corner: true, padAlpha: this.look.padAlpha });
+    this.strips?.setVisible(this.look.guns);
+    const career = world.career;
+    this.touchMenu?.update(this.started && !this.ended && !this.paused && !this.screenTaken(), {
+      career: career !== undefined,
+      lan: this.lanOn(),
+      unread: this.messages.unreadCount(this.messageLog),
+      goalNews: nowS < this.goalFlashUntil,
+      points: career ? freePoints(career) : 0,
+      lamps: !!world.daylight,
+      lampsLit: lanternsLit(me),
+      soundOn: this.panel.values.sound,
+    });
+  }
+
+  /** MOB-1: a window or a full screen has the place: no menu button, no round button, no short message. */
+  private screenTaken(): boolean {
+    return this.chart.isOpen() || this.ordersWindow.isOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.shipConsole.isShown() || this.endCardsShown();
+  }
+
+  /** MOB-1: the round button and the short message of a touch screen. Returns true when the message shows whole (a computer: always). */
+  private stepShortLine(toast: ShipToast | null, hint: BoardHint | null): boolean {
+    if (!this.touch || !this.shortLine || !this.actionBtn) return true;
+    const me = this.ship(this.myId);
+    const taken = !this.started || this.paused || this.ended || this.screenTaken() || !!this.touchMenu?.isOpen() || !me || me.sunk;
+    const fight = this.look.guns;
+    this.actionNow = taken ? null : (actionWord(hint) ?? (!fight && hint === null && safePortIndex(me.x, me.y) >= 0 ? PORT_ACTION : null));
+    const { width, height } = this.scale;
+    this.actionBtn.update(this.actionNow, actionButton(width, height, fight));
+    if (toast !== null && toast === this.toastFading?.toast) return this.shortLine.isOpened(toast) || shownWhole(toast);
+    const wasOpen = toast !== null && this.shortLine.isOpened(toast);
+    const ship = this.hud.shipRect();
+    this.shortLine.update(toast, messageStrip(width, height, ship.x + ship.w), this.time.now / 1000, taken || (toast !== null && (shownWhole(toast) || (fight && !shownInFight(toast)))));
+    if (toast === null) return false;
+    if (wasOpen && this.boardToast && !this.toastRead) this.boardToast.until = this.time.now + toastMs(6000); // time to read the whole message
+    this.toastRead = wasOpen;
+    return wasOpen || shownWhole(toast);
+  }
+
+  private toastRead = false;
+
+  /** MOB-1: what the edge arrows and pins keep clear of on a touch screen now. */
+  private touchRects(w: number, h: number): Rect[] {
+    if (this.arena) return Object.values(touchButtonRects(w, h));
+    const b = touchButtonRects(w, h);
+    const { move, fire } = crossRects(w, h);
+    const tools = cornerTools(w, h);
+    return [move, menuButton(w, h), ...(this.look.guns ? [fire, b.gunsUp, b.gunsDown] : []), ...(this.look.tools ? [tools.clock, tools.spyglass] : []), ...(this.actionNow ? [actionButton(w, h, this.look.guns)] : [])];
+  }
+
+  /** MOB-1: a press on the round button. */
+  private pressAction(): void {
+    if (this.actionNow !== PORT_ACTION) return this.boardPlayer();
+    const me = this.ship(this.myId);
+    if (me) this.openPortCard(safePortIndex(me.x, me.y));
+  }
+
+  /** MOB-1: a press in the menu of a touch screen. */
+  private pickMenu(id: MenuId): void {
+    if (id === 'goals') this.toggleGoals();
+    else if (id === 'log') this.toggleMessages();
+    else if (id === 'captain') this.openCaptain();
+    else if (id === 'ship') this.toggleConsole();
+    else if (id === 'orders') {
+      this.chart.setOpen(true);
+      this.ordersWindow.show(this.scale.width, this.scale.height, true, this.orders);
+    } else if (id === 'friends') this.callHelp();
+    else if (id === 'lamp') this.toggleLanterns();
+    else if (id === 'sound') this.panel.toggleSound();
+    else if (id === 'lan') this.lanTools?.show();
+    else if (id === 'setup') this.setPaused(true);
+    else if (id === 'end') this.endGame();
   }
 
   /** 13c (your wish 12 Dec): C or the CALL button: the friends you see within 1000 m come to your fight. */
@@ -4106,11 +4234,12 @@ export class SeaScene extends Phaser.Scene {
   private showPauseMenu(): void {
     this.pauseMenu.show({
       ...this.pauseLines(),
-      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT', captainLabel: 'CAPTAIN' } : {}),
+      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT', captainLabel: this.touch !== null ? '' : 'CAPTAIN' } : {}), // (MOB-1: a touch screen has him in the menu)
+      settingsLabel: this.touch !== null && !this.arena ? 'SETTINGS' : '',
       touch: this.touch !== null,
       textLabel: this.screenFit.isPhone ? this.textSizeLabel() : '',
       fireLabel: this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
-      clickLabel: this.arena || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
+      clickLabel: this.arena || this.touch !== null || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
     });
   }
 
