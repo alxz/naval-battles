@@ -4,6 +4,7 @@
  */
 import { createWorld } from '../sim/world';
 import { parseHostMessage } from './protocol';
+import { LINE } from './lineWatch';
 import type { SideChoice } from './sideChoice';
 import { RemoteSimulation } from './remoteSimulation';
 
@@ -43,6 +44,11 @@ export class LanClient {
   /** MP-9: when the log was last sent (ms, performance.now) and how the last send ended. */
   lastLogSentAt = -1e9;
   logSendNote = '';
+  /** MOB-4: when the host last said anything, and when the last try to connect began (ms, performance.now). */
+  private heardAt = 0;
+  private triedAt = 0;
+  /** MOB-4: tries since the host was last on the line. */
+  tries = 0;
   private socket: WebSocket | null = null;
   private pings = new Map<number, number>();
   private pingN = 0;
@@ -74,6 +80,28 @@ export class LanClient {
     this.sendText(JSON.stringify({ t: 'side', choice }));
   }
 
+  /** MOB-4: seconds since the host was heard, and since the last try. */
+  get silentSeconds(): number {
+    return (performance.now() - this.heardAt) / 1000;
+  }
+
+  get sinceTrySeconds(): number {
+    return (performance.now() - this.triedAt) / 1000;
+  }
+
+  /** MOB-4: the phone goes to sleep: the host lets the crew sail in a few seconds, not in the 20 it needs to notice a dead line. */
+  sleep(): void {
+    this.sendText(JSON.stringify({ t: 'away', on: true }));
+  }
+
+  /** MOB-4: awake: tell the host and ask for a sign of life. The line may be dead without a word, so it gets only a moment to answer. */
+  wake(): void {
+    this.sendText(JSON.stringify({ t: 'away', on: false }));
+    this.ping();
+    this.heardAt = performance.now() - (LINE.silentSeconds - LINE.wakeSeconds) * 1000;
+    if (this.status === 'closed' || this.status === 'rejected') this.tries = 0; // no long wait after a sleep
+  }
+
   /** Connect to the host and say who I am. The host answers with the lobby (a game not begun) or the welcome (a game running). */
   connect(url: string, wantedName: string, pick = false, choice?: SideChoice): void {
     // A second connect (TRY AGAIN): drop the old socket for good (its late events must not touch the new state) and the old snapshots.
@@ -86,6 +114,8 @@ export class LanClient {
     this.pings.clear();
     this.lobby = null;
     this.status = 'connecting';
+    this.triedAt = performance.now();
+    this.tries += 1;
     this.reason = '';
     this.httpBase = url.replace(/^ws/, 'http');
     const socket = new WebSocket(url);
@@ -98,6 +128,7 @@ export class LanClient {
       if (this.socket !== socket) return;
       if (typeof e.data !== 'string') return;
       this.bytesIn += e.data.length;
+      this.heardAt = performance.now();
       const m = parseHostMessage(e.data);
       if (!m) return;
       if (m.t === 'snap') this.sim.receive(m);
@@ -107,6 +138,7 @@ export class LanClient {
         this.seed = m.seed;
         this.lobby = { players: m.players, leader: m.leader, max: m.max, choice: m.choice, people: m.people ?? [], running: m.running === true };
         this.reason = '';
+        this.tries = 0;
         this.status = 'lobby'; // also after a joined game: a NEW SEA sent everybody back (the screen reloads)
         this.onChange();
       } else if (m.t === 'welcome') {
@@ -117,6 +149,7 @@ export class LanClient {
         this.navyNation = m.navyNation;
         this.arena = m.arena === true;
         this.seed = m.seed;
+        this.tries = 0;
         this.status = 'joined';
         this.onChange();
       } else if (m.t === 'clock') {

@@ -89,7 +89,8 @@ export class FireStick {
     });
   }
 
-  private release(): void {
+  /** The finger is gone (lifted, or the phone went to sleep). */
+  release(): void {
     this.pointerId = null;
     this.held = false;
   }

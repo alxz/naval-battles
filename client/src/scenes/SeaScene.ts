@@ -102,6 +102,8 @@ import { respawnSpot, soloStartSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
+import { backWords, clearAway, lineStep, markAway, sameBerth, takeAway } from '../net/lineWatch';
+import type { Berth } from '../net/lineWatch';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
 import { assaultView } from '../view/assaultView';
@@ -128,6 +130,7 @@ import type { ScreenLook } from '../view/screenMode';
 import { shownInFight, shownWhole } from '../view/shortMessage';
 import type { MenuId } from '../view/touchMenu';
 import { isSideChoice } from '../net/sideChoice';
+import type { SideChoice } from '../net/sideChoice';
 import { LobbyPanel } from './LobbyPanel';
 import { lobbyView } from '../view/lobbyView';
 import type { RemoteSimulation } from '../net/remoteSimulation';
@@ -141,7 +144,7 @@ import type { ShipParams, ShipState, Side, SimEvent, World } from '../sim/types'
 import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../sim/world';
 import { FLEET, launchFleet } from '../sim/fleet';
 import { shipCard } from '../view/shipConsole';
-import { SAVE_EVERY_SECONDS, clearSession, lastBattleStore, loadLast, loadSession, saveSession } from '../view/sessionSave';
+import { SAVE_EVERY_SECONDS, clearSession, lastBattleStore, lastingStorage, loadLast, loadSession, saveSession } from '../view/sessionSave';
 import type { SessionSnapshot } from '../view/sessionSave';
 import { ShipConsole } from './ShipConsole';
 
@@ -607,6 +610,7 @@ export class SeaScene extends Phaser.Scene {
       } catch {
         // as above
       }
+      if (takeAway(lastingStorage(), this.lanHost, Date.now())) again = true; // MOB-4: the phone threw the sleeping page away
       if ((query.has('name') || again) && asked !== '') this.lanConnect(asked); // a link with ?name=, or the page came back after a NEW SEA
     } else this.sim = new Simulation(createWorld());
     const isTouch = this.sys.game.device.input.touch;
@@ -1200,14 +1204,12 @@ export class SeaScene extends Phaser.Scene {
     const kept = this.startInArena || this.lanClient ? null : (this.resumeCareer ? loadCareer() : this.startCareerNow ? null : (loadSession() ?? (this.resumeLast ? loadLast() : null)));
     if (kept) this.restoreSession(kept);
     else if (!this.lanClient) this.restart(); // a LAN client starts when the host has sent the world (see joinLan)
-    const hide = (): void => {
-      if (document.visibilityState === 'hidden') this.onHidden();
-    };
+    const hide = (): void => (document.visibilityState === 'hidden' ? this.onHidden() : this.onShown());
     document.addEventListener('visibilitychange', hide);
-    window.addEventListener('pagehide', this.onHidden);
+    window.addEventListener('pagehide', this.onLeaving);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       document.removeEventListener('visibilitychange', hide);
-      window.removeEventListener('pagehide', this.onHidden);
+      window.removeEventListener('pagehide', this.onLeaving);
     });
     if (this.startInArena) this.enterArena(); // M4e-1: from the title screen's ARENA (after its code)
 
@@ -1245,6 +1247,7 @@ export class SeaScene extends Phaser.Scene {
       this.settingsClock = 0;
       this.settings.keep(v); // SET-1: only a change is written
     }
+    this.keepLine(); // MOB-4 (also while the phone is held upright)
     // A touch screen held upright (M3 step 4c): ask to turn it, and hold the game until then.
     const upright = isPortraitTouch(window.innerWidth, window.innerHeight, this.touch !== null);
     this.turnDevice.update(upright, this.cameras.main.width, this.cameras.main.height);
@@ -2419,13 +2422,7 @@ export class SeaScene extends Phaser.Scene {
     } catch {
       // storage may be refused: nothing is lost but the memory of the name
     }
-    let side: string | null = null;
-    try {
-      side = window.localStorage.getItem('naval.lanSide');
-    } catch {
-      // no memory: the host proposes a side
-    }
-    c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, clean, pick, isSideChoice(side) ? side : undefined);
+    c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, clean, pick, this.lanSide());
   }
 
   /** MP-3 / MP-4: before the host's world has arrived: the lobby panel (name, players, START) and, when the world comes, the battle. */
@@ -2445,32 +2442,70 @@ export class SeaScene extends Phaser.Scene {
 
   private showLanNote(text: string): void {
     const cam = this.cameras.main;
-    if (!this.lanNote) this.lanNote = this.add.text(0, 0, '', textStyle('main', '#ffffff')).setOrigin(0.5).setScrollFactor(0).setDepth(300).setAlign('center');
-    this.lanNote.setText(text).setPosition(Math.round(cam.width / 2), Math.round(cam.height / 2));
+    if (!this.lanNote) this.lanNote = this.add.text(0, 0, '', textStyle('main', '#ffffff')).setOrigin(0.5).setScrollFactor(0).setDepth(300).setAlign('center').setBackgroundColor('#10161c').setPadding(10, 8, 10, 6);
+    this.lanNote.setText(text).setPosition(Math.round(cam.width / 2), Math.round(cam.height * 0.27)); // above the ship
   }
 
-  /** MP-5: the line to the host dropped in a running game: every 3 s ask the host's /status; when it answers, load the page again (it connects by itself with the same name and gets its ship back). */
-  private lanReconnectClock = 0;
-  private lanReconnectBusy = false;
-  private lanReconnect(seconds: number): void {
-    this.lanReconnectClock += seconds;
-    if (this.lanReconnectClock < 3 || this.lanReconnectBusy) return;
-    this.lanReconnectClock = 0;
-    this.lanReconnectBusy = true;
-    fetch(`${window.location.protocol}//${this.lanHost}/status`, { cache: 'no-store' })
-      .then((r) => {
-        if (!r.ok) return;
-        try {
-          window.sessionStorage.setItem('naval.lanAuto', '1');
-        } catch {
-          // without it the name box is shown again
-        }
-        window.location.reload();
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        this.lanReconnectBusy = false;
-      });
+  /**
+   * MOB-4: the line to the host, every frame. A phone that slept, a lost Wi-Fi, a host that starts again: the page connects anew by itself
+   * under the same name and goes on where it was (before MOB-4 it loaded again, and the log of the battle was lost). The rules: net/lineWatch.ts.
+   */
+  private lanLost: { atMs: number; berth: Berth; hull: number } | null = null; // atMs: Date.now (the other clock may stand still in a sleep)
+
+  private keepLine(): void {
+    const c = this.lanClient;
+    if (!c || c.name === '' || document.visibilityState === 'hidden') return; // (asleep: nobody is here to take the ship back; never answered yet: the lobby panel asks for the name and has its own button)
+    const step = lineStep({ status: c.status, silent: c.silentSeconds, sinceTry: c.sinceTrySeconds, tries: c.tries });
+    if (step === 'fine') {
+      if (this.lanLost && this.lanReady && c.status === 'joined' && c.sim.hasWorld) this.lanBack(c);
+      return;
+    }
+    if (this.lanReady && !this.lanLost) {
+      const world = this.sim.world;
+      this.lanLost = { atMs: Date.now() - this.shownAtMs < 10000 ? this.hiddenAtMs : Date.now(), berth: { seed: this.battleSeed, shipId: this.myId, tick: world.tick }, hull: this.hullPercent() };
+      this.battleLog.add(world.tick * STEP_SECONDS, `LINE: the host is not heard for ${c.silentSeconds.toFixed(1)} s (${c.status}); connecting again`);
+    }
+    if (step === 'connect') c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, c.name, !this.lanReady, this.lanSide());
+  }
+
+  /** MOB-4: aboard again. The same sea and ship: the screen goes on; another sea: the page loads again and goes straight aboard. */
+  private lanBack(c: LanClient): void {
+    const lost = this.lanLost!;
+    this.lanLost = null;
+    if (!sameBerth(lost.berth, { seed: c.seed, shipId: c.shipId, tick: this.sim.world.tick })) return this.lanReload();
+    this.rebuildShipImages();
+    this.wake.clear();
+    const away = (Date.now() - lost.atMs) / 1000;
+    this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `LINE: back aboard after ${away.toFixed(1)} s; hull ${lost.hull}% -> ${this.hullPercent()}%`);
+    if (this.arena) return;
+    const { short, ...m } = backWords(away, lost.hull, this.hullPercent(), !!routeOf(this.sim.world, this.myId));
+    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+    this.say(short, m.good, 5000);
+  }
+
+  private hullPercent(): number {
+    const me = this.ship(this.myId);
+    return me && !me.sunk ? Math.round((100 * me.hull) / (SHIP_CLASSES[me.shipClass]?.hullPoints ?? me.hull)) : 0;
+  }
+
+  /** The side this browser chose last (the host proposes one when there is none). */
+  private lanSide(): SideChoice | undefined {
+    try {
+      const side = window.localStorage.getItem('naval.lanSide');
+      return isSideChoice(side) ? side : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Load the page again; it connects by itself with the same name. */
+  private lanReload(): void {
+    try {
+      window.sessionStorage.setItem('naval.lanAuto', '1');
+    } catch {
+      // without it the name box is shown again
+    }
+    window.location.reload();
   }
 
   /** E1-5b: the host runs a bots-only arena: this page is a watcher (the arena screen on the host's world; no orders, the host's clock). */
@@ -2595,18 +2630,11 @@ export class SeaScene extends Phaser.Scene {
     if (this.lanReady) {
       if (c.status === 'lobby') {
         // MP-4: the host began a new sea: everybody goes back to the lobby (the page loads again and connects by itself).
-        try {
-          window.sessionStorage.setItem('naval.lanAuto', '1');
-        } catch {
-          // without it the name box is shown again
-        }
-        window.location.reload();
+        this.lanReload();
         return;
       }
-      if (c.status === 'closed') {
-        this.showLanNote('CONNECTION TO THE HOST LOST\nTRYING AGAIN...');
-        this.lanReconnect(seconds);
-      } else if (this.lanNote) {
+      if (this.lanLost) this.showLanNote(c.status === 'rejected' ? `THE HOST SAYS NO\n${c.reason.toUpperCase()}` : 'LINE LOST\nCONNECTING...');
+      else if (this.lanNote) {
         this.lanNote.destroy();
         this.lanNote = null;
       }
@@ -3871,8 +3899,46 @@ export class SeaScene extends Phaser.Scene {
   private saveClock = 0; // real seconds since the last save
 
   /** The page goes to the background (lock screen, another app, a turned phone, a closed tab): keep the battle, and stop it. */
+  private hiddenAtMs = 0; // MOB-4: when the page was hidden the last time, and when it came back (Date.now)
+  private shownAtMs = 0; // (a line that died in the sleep is noticed a moment after it: the absence is counted from the sleep)
+  private leaving = false;
+
+  /** The page is left by hand (another address, a reload): that is no sleep, so no mark to come straight back. */
+  private readonly onLeaving = (): void => {
+    this.leaving = true;
+    this.onHidden();
+    clearAway(lastingStorage());
+  };
+
+  /** MOB-4: the page is on the screen again. Solo stands in the pause; a LAN page asks the host for a sign of life. */
+  private readonly onShown = (): void => {
+    this.leaving = false;
+    clearAway(lastingStorage());
+    this.shownAtMs = Date.now();
+    this.liftFingers();
+    this.lanClient?.wake();
+    if (this.started && this.hiddenAtMs > 0) this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `SLEEP: the page was hidden for ${((Date.now() - this.hiddenAtMs) / 1000).toFixed(1)} s`);
+  };
+
+  /** MOB-4: a phone that locks may swallow the lifting of a finger: no button may stay pressed. */
+  private liftFingers(): void {
+    this.stick?.release();
+    for (const p of this.input.manager.pointers) {
+      if (!p.wasTouch) continue;
+      p.buttons = 0;
+      p.isDown = false;
+      p.active = false;
+    }
+  }
+
   private readonly onHidden = (): void => {
     this.settings.keep(this.panel.values); // SET-1: a phone may never wake this page again
+    this.hiddenAtMs = Date.now();
+    this.liftFingers();
+    if (this.touch && this.lanClient?.status === 'joined' && this.lanReady) {
+      this.lanClient.sleep(); // MOB-4 (not on a computer: there another tab is often opened during the game)
+      if (!this.leaving) markAway(lastingStorage(), this.lanHost, Date.now());
+    }
     if (!this.started || this.arena || this.lanClient) return; // a LAN game cannot be kept or stopped: the sea goes on
     if (!this.paused && !this.ended && !this.banner.isShown() && !this.boardScreen.isOpen()) this.setPaused(true);
     this.saveNow();

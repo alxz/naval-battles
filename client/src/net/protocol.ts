@@ -18,6 +18,7 @@ export type ClientMessage =
   | { t: 'cmd'; c: Command } // an order for my own ship
   | { t: 'resync' } // MP-8: a patch did not fit the world I have: send a whole world again
   | { t: 'clock'; rate: number } // E2-1b: a watcher alone in the host's arena asks for a time speed (1, 2, 4, 8)
+  | { t: 'away'; on: boolean } // MOB-4: my phone goes to sleep (true) or is awake again (false)
   | { t: 'ping'; n: number }; // the client measures the round trip; the answer is a pong with the same n
 
 /** Host -> client. */
@@ -66,6 +67,7 @@ export function parseClientMessage(text: string): { ok: true; message: ClientMes
   const m = raw as { t?: unknown; name?: unknown; c?: unknown; n?: unknown; choice?: unknown };
   if (m.t === 'hello') return { ok: true, message: { t: 'hello', name: cleanName(m.name), ...((m as { pick?: unknown }).pick === true ? { pick: true as const } : {}), ...(isSideChoice(m.choice) ? { choice: m.choice } : {}) } };
   if (m.t === 'start') return { ok: true, message: { t: 'start' } };
+  if (m.t === 'away') return { ok: true, message: { t: 'away', on: (raw as { on?: unknown }).on === true } };
   if (m.t === 'resync') return { ok: true, message: { t: 'resync' } };
   if (m.t === 'side') return isSideChoice(m.choice) ? { ok: true, message: { t: 'side', choice: m.choice } } : { ok: false, reason: 'unknown side' };
   if (m.t === 'cmd') return { ok: true, message: { t: 'cmd', c: m.c as Command } }; // the command itself is checked by commandProblem

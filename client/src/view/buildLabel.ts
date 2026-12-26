@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'MOB-3b: ports and battles on a touch screen. A port begins with eight big squares in place of the tabs. A storm has four buttons: QUICK, PLAN, TRICKS and back to the ship; the roads show a sign and a number, a tap tells more. An order shows the sign of the order it beats. Two fingers look closer at the field of a village and at the painting of a port';
+export const BUILD_NOTE = 'MOB-4: a phone may sleep. In a LAN game the crew takes the helm 5 s after the screen goes dark, and the phone comes back to its own ship by itself, without loading the page again; a dead line is noticed after 4 s. Solo waits in the pause. The game starts from the Home Screen with an icon of its own';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -36,6 +36,7 @@ import type { HostCore } from '../src/net/lanBattle';
 import { Lobby } from '../src/net/lobby';
 import { sideOfChoice } from '../src/net/sideChoice';
 import type { SideChoice } from '../src/net/sideChoice';
+import { LINE } from '../src/net/lineWatch';
 import { NET } from '../src/sim/data';
 import { MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
 import type { HostMessage } from '../src/net/protocol';
@@ -114,7 +115,7 @@ lines.push('');
 
 // --- http: the built game, the log, the status --------------------------------------------------------------------------------
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
 
 const CLIENT_LOG_MAX = 4 * 1024 * 1024;
 // MP-9: the newest log text of every captain's browser; each post is also written to <dir>/<stamp>/client-NAME.txt.
@@ -405,6 +406,7 @@ wss.on('connection', (ws, req) => {
       log(`ERROR in a message of #${id}: ${e instanceof Error ? e.message : String(e)}`); // one bad message must not stop the host
     }
   });
+  let sleeper: ReturnType<typeof setTimeout> | undefined; // MOB-4
   const onMessage = (data: unknown): void => {
     const parsed = parseClientMessage(String(data));
     if (!parsed.ok) {
@@ -476,6 +478,10 @@ wss.on('connection', (ws, req) => {
         core.requestKey(); // MP-8: the next snapshot is a whole world for everybody
         log(`RESYNC: #${id} ${core.connectionName(id) ?? ''} missed a patch; a whole world goes next`);
       }
+    } else if (m.t === 'away') {
+      // MOB-4: a phone went to sleep: a short look at another app costs nothing, then the crew sails on (as after a lost line)
+      clearTimeout(sleeper);
+      if (m.on && core.hasConnection(id)) sleeper = setTimeout(() => core.hasConnection(id) && dropConnection(id, `${core.connectionName(id) ?? ''} sleeps; the crew sails on`), LINE.awaySeconds * 1000);
     } else if (m.t === 'clock') {
       // E2-1b: a watcher alone in the arena may change its time speed (with more people only the admin page can)
       if (!core.arenaMode) sendTo(ws, { t: 'reject', reason: 'the time speed is for the arena only' });
@@ -489,6 +495,7 @@ wss.on('connection', (ws, req) => {
     }
   };
   ws.on('close', () => {
+    clearTimeout(sleeper);
     sockets.delete(id);
     if (lobby.remove(id)) {
       waiting.delete(id);

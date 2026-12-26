@@ -79,7 +79,8 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **MOB-1** (done 26 Dec, D171, `dev-log-mob-1.md`) | Touch screen: modes, menu, short messages | |
 | **MOB-2** (done 26 Dec, D172, `dev-log-mob-2.md`) | Touch screen: helm, fight camera, map, letters | |
 | **MOB-3** (done 26 Dec, D173, `dev-log-mob-3.md`) | Touch screen: fire joystick, levels of help | |
-| **MOB-3b** (done 26 Dec, D174, `dev-log-mob-3b.md`) | Touch screen: port squares, short battle buttons, closer look | Next: MOB-4 sleep and return |
+| **MOB-3b** (done 26 Dec, D174, `dev-log-mob-3b.md`) | Touch screen: port squares, short battle buttons, closer look | |
+| **MOB-4** (done 26 Dec, D175, `dev-log-mob-4.md`) | Phone: sleep and return | Next: MOB-5, the network |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

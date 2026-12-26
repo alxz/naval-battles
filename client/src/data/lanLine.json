@@ -1,0 +1,8 @@
+{
+  "awaySeconds": 5,
+  "silentSeconds": 4,
+  "wakeSeconds": 1.5,
+  "trySeconds": 5,
+  "retrySeconds": [0, 1, 2, 3],
+  "returnMinutes": 30
+}

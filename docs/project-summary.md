@@ -383,3 +383,7 @@ D173, touch screens only. `view/fireStick.ts` (`dragShift`, `knobAt`, `stickStat
 ## MOB-3b (26 Dec 2026)
 
 D174, touch screens only. `view/portTiles.ts` (`portTiles`, `portHead`), `view/closeLook.ts` (`lookCloser`, `keepIn`), `scenes/CloseLook.ts` (two fingers over the village field, owned by `AssaultField`; `closer` switches it on), `scenes/orderCard.ts` (one card for RUSH / VOLLEY / HOLD in BoardScreen, AssaultScreen, WallsScreen), `scenes/portPictureLook.ts`. `PortCard` has a home page (`hooks.touch`). New text kind `wide` (Silkscreen 16). Next: MOB-4.
+
+## MOB-4 (26 Dec 2026)
+
+D175. `net/lineWatch.ts` (`lineStep`, `sameBerth`, `backWords`, the mark of a sleeping page), numbers in `data/lanLine.json`. A touch page tells the host `away` when it is hidden; after `awaySeconds` the host drops the connection and the ship gets a bot. `SeaScene.keepLine` runs every frame: silence or a closed socket means `LanClient.connect` again under the same name; `lanBack` goes on in the same sea, else `lanReload`. `liftFingers` frees held buttons. `public/manifest.webmanifest`, `public/assets/icon/` (`tools/make_icon.py`). Next: MOB-5.

@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from 'vite';
 import { WebSocket } from 'ws';
+import { LINE } from '../src/net/lineWatch';
 
 const outDir = resolve('node_modules/.cache/host-test'); // inside the project, so the built file finds `ws`
 const dir = mkdtempSync(join(tmpdir(), 'host-live-'));
@@ -136,7 +137,24 @@ describe('AUD-1a: the running host', () => {
     again.send('{"t":"hello","name":"BOB"}');
     expect(JSON.parse(await seen('"t":"welcome"'))).toMatchObject({ navyNation: 'france' });
     expect(bobs.some((t) => t.includes('"t":"lobby"'))).toBe(false);
-    again.close();
+    // MOB-4: his phone goes to sleep: a short look away costs nothing, a longer one hands the ship to the crew at once; he comes back to her
+    again.send('{"t":"away","on":true}');
+    await wait(1500);
+    again.send('{"t":"away","on":false}');
+    await wait(LINE.awaySeconds * 1000 + 500);
+    expect((await status()).players).toContain('BOB');
+    const cut = new Promise((done) => again.once('close', done));
+    again.send('{"t":"away","on":true}');
+    await cut;
+    expect((await status()).players).toEqual(['ANNA']);
+    bobs.length = 0;
+    const woke = new WebSocket(`ws://127.0.0.1:${port}`);
+    woke.on('message', (d) => bobs.push(String(d)));
+    await new Promise((done) => woke.once('open', done));
+    woke.send('{"t":"hello","name":"BOB"}');
+    expect(JSON.parse(await seen('"t":"welcome"'))).toMatchObject({ name: 'BOB', navyNation: 'france' });
+    expect(await (await fetch(`${base}/log`)).text()).toContain('back on his own ship');
+    woke.close();
     ws.close();
   });
 });
