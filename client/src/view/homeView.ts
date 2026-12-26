@@ -9,7 +9,8 @@ import { isNight, kindOf, watchOf } from '../sim/villageAssault';
 import { captainOf } from '../sim/captains';
 import { VILLAGES, commanderOf, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { ArmsChoice, WatchChoice } from './defenceView';
-import { coatOf } from './assaultView';
+import type { FieldState } from './assaultView';
+import { coatOf, fieldState } from './assaultView';
 import { boxes } from './boardLayout';
 import type { Rect } from './boardingLayout';
 
@@ -33,6 +34,7 @@ export interface HomeView {
   chest: number;
   income: number; // VB-2b: gold a minute, with its riches
   land: VillageLand;
+  field: FieldState; // VB-2c
   secondsLeft: number;
 }
 
@@ -65,8 +67,9 @@ export function homeView(world: World, myId: number): HomeView | null {
     arms: v.arms ?? 'auto',
     shares: watchOf(v),
     chest: Math.floor(v.treasury),
-    income: Math.round(VILLAGES.incomePerMinute * incomeFactor(v) * 10) / 10,
+    income: Math.round(VILLAGES.incomePerMinute * incomeFactor(v, world.tick) * 10) / 10,
     land: landOf(v),
+    field: fieldState(world, v, undefined),
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
   };
 }

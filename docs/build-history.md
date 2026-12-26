@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- VB-2c: VB-2c: night, ambush and fire at a village. Lights or none, a bonfire on one road, half a post in the bushes (HOLD is the answer), a burning cane field and its smoke by the wind. Works in LAN; bots, bosun and elder use it
 - AI-1: AI-1: one brain for the bots, the bosun and the elder: it fights every plan in its head with what a captain can see, has a nature (brave, cunning, careful) and tells in the report what it weighed; a believed shout is less often true next time
 - VB-2b: VB-2b: the land round the 27 villages: open roads, bushes that hide men, a forest path for a small party that strikes in the back, cliffs, a lake; riches and more gold
 - GH-1: the gun rings and the shot frames show only while guns load, you aim or a foe is near, and fade 4 s later; the computer has the rings too, the key stands above each shot frame, the number is inside it, round shot shows the infinity sign (GH-1)

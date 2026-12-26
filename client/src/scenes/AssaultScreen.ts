@@ -21,12 +21,13 @@ import { ASSAULT } from '../sim/assault';
 import { fitMen } from '../sim/villageLand';
 import { bosunOdds, bosunOrder, bosunParty, bosunPlan, bosunSays } from '../view/bosun';
 import type { AssaultField } from './AssaultField';
+import { LIGHT_WORDS, SMOKE_WORDS } from '../view/assaultView';
 import { BoardPainter, INK } from './BoardPainter';
 import { drawCliff, drawLand } from './landSigns';
 import type { SoundKey } from './Sounds';
 
 export interface AssaultScreenHost {
-  onAttack(men: number[], means: AssaultMeans[], mind?: Mind): void;
+  onAttack(men: number[], means: AssaultMeans[], mind?: Mind, how?: { torches?: boolean; burn?: boolean }): void;
   onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice, mind?: Mind): void;
   onDeed(deed: VillageDeed, road?: number): void;
   onWithdraw(mind?: Mind): void;
@@ -74,6 +75,10 @@ export class AssaultScreen {
   private means: AssaultMeans[] = ['axes', 'axes', 'axes'];
   private style: WaveStyle = 'hold';
   private trail: TrailEnd | null = null; // VB-2b: news of the forest party, told when the round is over
+  private torches = false; // VB-2c: your two choices on the beach
+  private burn = false;
+  private wary = false; // VB-2c: the first round goes through bushes: a word of warning
+  private news: string | null = null; // VB-2c: an ambush, told when the round is over
   private help = [true, true, true];
   private count = READY_SECONDS;
   private waiting = 0; // seconds: a command is on its way, no second press
@@ -147,6 +152,9 @@ export class AssaultScreen {
     this.field.fight.reset(view.kind, view.villageId);
     this.think = 0;
     this.trail = null;
+    this.torches = view.alarmed; // (they are awake: nothing to hide)
+    this.burn = false;
+    this.news = null;
     this.result = null;
     this.ending = null;
     this.terms = false;
@@ -226,6 +234,10 @@ export class AssaultScreen {
       this.fitPlan(view);
       this.stand(view);
       this.hearCry(view);
+      if (this.wary && view.stage === 'fight') {
+        this.wary = false;
+        if (view.round === 1) this.note = { text: 'BUSHES! HOLD IS SAFEST IF AN AMBUSH WAITS', colour: '#ffe066', left: READY_SECONDS };
+      }
     }
     if (!this.shown || !this.view) return;
     this.waiting = Math.max(0, this.waiting - seconds);
@@ -249,8 +261,8 @@ export class AssaultScreen {
   private stand(v: AssaultView): void {
     const landed = v.stage === 'landed';
     const mine = landed ? [...this.split, 0] : v.yours;
-    const theirs = v.theirs.map((n, i) => n ?? (i < 3 && (v.land.sides[i] !== 'bush' || !landed) ? 2 : 0)); // (nobody shows himself in the bushes)
-    const key = [landed, v.phase, mine, theirs, v.repelled, v.gateOpen, v.wood.walking, v.wood.bare, v.wood.behind?.road].join('|');
+    const theirs = v.theirs.map((n, i) => n ?? (i < 3 && ((v.land.sides[i] !== 'bush' && v.fireAt !== i) || !landed) ? 2 : 0)); // (nobody shows himself in the bushes)
+    const key = [landed, v.phase, mine, theirs, v.fireAt, v.repelled, v.gateOpen, v.wood.walking, v.wood.bare, v.wood.behind?.road].join('|');
     if (key === this.placed) return;
     this.placed = key;
     this.field.fight.place(mine, theirs, landed ? 'beach' : v.phase, v.gateOpen, v.repelled, v.wood);
@@ -278,7 +290,9 @@ export class AssaultScreen {
       repelled: next?.repelled ?? [false, false, false],
       end: e.end,
       ...(next ? { wood: next.wood } : {}),
+      ...(e.ambush ? { ambush: e.ambush.road } : {}),
     });
+    this.news = e.ambush && next ? `AMBUSH IN THE BUSHES! ${e.ambush.lost} MEN FELL` : null;
     this.trail = e.trail && next?.phase === 'roads' ? e.trail : null;
   }
 
@@ -302,6 +316,12 @@ export class AssaultScreen {
 
   /** VB-2b: word from the forest. */
   private tellTrail(): void {
+    if (this.news) {
+      this.note = { text: this.news, colour: '#ff8a7a', left: NOTE_SECONDS + 3 };
+      this.news = null;
+      this.trail = null;
+      return;
+    }
     if (!this.trail) return;
     const words: Record<TrailEnd, [string, string]> = {
       passed: ['OUT OF THE FOREST: YOUR MEN ARE BEHIND THEM!', '#9be89a'],
@@ -322,6 +342,8 @@ export class AssaultScreen {
       return k;
     });
     if (view.stage === 'landed') this.split = fitMen(view.land.sides, this.split);
+    if (!view.night) this.torches = false;
+    if (!view.smoke) this.burn = false;
   }
 
   key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold' | 'quick'): void {
@@ -360,6 +382,8 @@ export class AssaultScreen {
       const plan = bosunPlan(v);
       this.split = [...plan.men];
       this.means = [...plan.means];
+      this.torches = !!plan.torches;
+      this.burn = !!plan.burn;
       this.note = { text: bosunSays(v), colour: '#ffe066', left: NOTE_SECONDS };
       this.tab = 'plan'; // you see his plan on the beach
     }
@@ -397,7 +421,8 @@ export class AssaultScreen {
     this.tried = 1.5;
     this.count = this.ready;
     if (remember) this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
-    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? mindOf({ why: bosunPlan(this.view).why, score: bosunPlan(this.view).win }) : undefined);
+    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? mindOf({ why: bosunPlan(this.view).why, score: bosunPlan(this.view).win }) : undefined, { ...(this.torches ? { torches: true } : {}), ...(this.burn ? { burn: true } : {}) });
+    this.wary = this.split.some((n, i) => n > 0 && this.view?.land.sides[i] === 'bush') && !this.bosun;
   }
 
   private go(citadel?: CitadelChoice, mind?: Mind): void {
@@ -425,8 +450,9 @@ export class AssaultScreen {
     u.plate(r, act ? fill : INK.dim, picked ? INK.green : INK.light, 1, picked ? 3 : 1);
     const c = act ? colour : '#9fb0c0';
     const two = sub !== '';
-    u.text('main', words, r.x + r.w / 2, r.y + r.h / 2 - (two ? 9 : 4), c, 0.5, r.w - 4);
-    if (two) u.text('small', sub, r.x + r.w / 2, r.y + r.h / 2 + 3, c, 0.5, r.w - 4);
+    const low = r.h < 30 ? 2 : 0; // a low button: both lines a little up
+    u.text('main', words, r.x + r.w / 2, r.y + r.h / 2 - (two ? 9 + low / 2 : 4), c, 0.5, r.w - 4);
+    if (two) u.text('small', sub, r.x + r.w / 2, r.y + r.h / 2 + 3 - low, c, 0.5, r.w - 4);
     if (act) this.buttons.push({ r, act });
   }
 
@@ -455,7 +481,7 @@ export class AssaultScreen {
     const l = this.lay;
     const u = this.ui;
     const shot = this.shot(v);
-    this.field.draw(l.field, v, shot, this.flagNow(v), seconds);
+    this.field.draw(l.field, v.stage === 'landed' ? { ...v, torches: this.torches } : v, shot, this.flagNow(v), seconds);
     this.buttons = [];
     u.begin();
     u.plate(l.header, INK.panel, INK.panel);
@@ -516,7 +542,7 @@ export class AssaultScreen {
       return;
     }
     if (v.stage === 'landed') {
-      drawLand(u, (p) => this.field.toScreen(p), l.field, v.land);
+      drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, undefined, v.fireAt);
       this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
       if (v.blockedBy !== '') this.drawWait(v);
       else if (this.tab === 'deeds') this.drawDeeds(v);
@@ -645,6 +671,12 @@ export class AssaultScreen {
     const men = this.split.reduce((n, m) => n + m, 0);
     const keg = this.means.includes('powder') ? ', A POWDER KEG FOR THE GATE' : '';
     const wide = l.ready.x - l.panel.x - 12;
+    const how = [...(v.night ? [this.torches ? 'WITH TORCHES' : 'WITHOUT LIGHTS'] : []), ...(this.burn ? ['HE BURNS THE FIELD'] : [])].join(', ');
+    if (how) {
+      const r = { ...l.tricks[0]!, h: 14, y: l.tricks[0]!.y + l.tricks[0]!.h - 14 };
+      this.ui.plate(r, INK.panel, INK.gold, 0.92);
+      this.ui.text('small', how, r.x + r.w / 2, r.y + 3, '#ffe066', 0.5, r.w - 6);
+    }
     this.ui.text('big', v.toArms > 0 ? [`THEY RUN TO ARMS: ${v.toArms} S`, `TO ARMS: ${v.toArms} S`] : [`THE BOSUN LEADS ${men} MEN`, `BOSUN: ${men} MEN`], l.panel.x + 8, l.panel.y + l.panel.h / 2 - 18, '#ffe066', 0, wide);
     this.ui.text('main', [`${ROAD_WORDS.map((w, i) => `${w} ${this.split[i]}`).join(', ')}${keg}`, ROAD_WORDS.map((w, i) => `${w} ${this.split[i]}`).join(', ')], l.panel.x + 8, l.panel.y + l.panel.h / 2 + 5, '#ffffff', 0, wide);
     this.button(l.ready, 'STOP', 'I COMMAND', INK.red, () => this.lead(false, v));
@@ -668,7 +700,7 @@ export class AssaultScreen {
         // The path: no pots, no powder; what counts is whether they are seen.
         u.plate(r.means, INK.post, INK.light);
         const cx = r.means.x + r.means.w / 2;
-        u.text('main', this.split[i]! > 0 ? `~${trailOdds(v, this.split[i]!)}%` : 'PATH', cx, r.means.y + r.means.h / 2 - 10, '#9be89a', 0.5, r.means.w - 4);
+        u.text('main', this.split[i]! > 0 ? `~${trailOdds(v, this.split[i]!, this.torches)}%` : 'PATH', cx, r.means.y + r.means.h / 2 - 10, '#9be89a', 0.5, r.means.w - 4);
         u.text('small', ['PASS UNSEEN', 'UNSEEN'], cx, r.means.y + r.means.h / 2 + 3, '#ffffff', 0.5, r.means.w - 4);
         return;
       }
@@ -678,6 +710,13 @@ export class AssaultScreen {
     const used = this.means.filter((m) => m !== 'axes').length;
     u.plate({ x: Math.round(l.panel.w / 2) - 100, y: l.panel.y - 14, w: 200, h: 13 }, INK.panel, INK.edge, 0.9);
     u.text('small', `ITEMS LEFT ${Math.max(0, v.items - used)}   MEN ${this.split.reduce((s, n) => s + n, 0)} OF ${v.canLand}`, l.panel.w / 2, l.panel.y - 11, '#ffffff', 0.5);
+    // VB-2c: at night the lights, before a field the fire: only when there is something to choose.
+    const at = [...l.tricks];
+    if (v.night) {
+      const [word, sub] = LIGHT_WORDS[this.torches ? 'torches' : 'dark'];
+      this.button(at.shift()!, word, sub, this.torches ? 0xa85a16 : INK.deep, () => (this.torches = !this.torches));
+    }
+    if (v.smoke) this.button(at.shift()!, this.burn ? 'THE FIELD WILL BURN' : 'BURN THE FIELD', SMOKE_WORDS[v.smoke], this.burn ? INK.red : INK.post, () => (this.burn = !this.burn), '#ffffff', this.burn);
     if (v.toArms > 0) this.button(l.onward, `${v.toArms} S`, 'THEY RUN TO ARMS', INK.green, null);
     else this.button(l.onward, 'START', v.onWalls ? 'HE WAITS FOR YOU' : '', INK.green, this.split.some((n) => n > 0) ? () => this.attack() : null);
   }

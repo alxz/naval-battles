@@ -13,11 +13,14 @@ import type { Rect } from '../view/boardingLayout';
 import { barred, scenery } from '../view/villageScenery';
 
 /** What the field must know of the village. */
-export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation' | 'land'>;
+export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation' | 'land' | 'fireAt' | 'smoke' | 'field' | 'torches'>;
 
 const PEOPLE = artJson.people;
 const FRAMES = fieldJson.frames as unknown as Record<string, [number, number, number, number]>;
 const NIGHT = 0x5a6cb0;
+/** VB-2c: where the bonfires stand, and which way the smoke goes on the picture. */
+const BONFIRES: readonly P[] = [{ x: 92, y: 210 }, { x: 372, y: 212 }, { x: 548, y: 210 }];
+const DRIFT = { village: [0, -1], beach: [0, 0.6], left: [-1.4, -0.2], right: [1.4, -0.2] } as const;
 const PAN_SPEED = 150; // the camera, field pixels a second
 
 /** Loads the pictures of the village battlefield (once, with the game's other pictures). */
@@ -39,6 +42,10 @@ export class AssaultField {
   private flag: Phaser.GameObjects.Image | null = null;
   private mill: Phaser.GameObjects.Image | null = null;
   private readonly men: Phaser.GameObjects.Image[] = [];
+  private patches: P[] = []; // VB-2c: the rows of the field before the gate
+  private smoked = 0;
+  private drift: readonly [number, number] = [0, -1];
+  private lights: P[] = []; // VB-2c: who carries a torch
   private built = '';
   private cam: { y: number; scale: number } | null = null;
   private at: P = { x: 0, y: 0 };
@@ -80,11 +87,14 @@ export class AssaultField {
     const tint = view.night ? NIGHT : 0xffffff;
     this.ground = new Phaser.GameObjects.Image(this.scene, -fieldJson.ox, -fieldJson.oy, `vf-ground-${view.kind}`).setOrigin(0, 0).setDepth(-2000).setTint(tint);
     this.root.add(this.ground);
+    this.patches = [];
     this.shade.clear().fillStyle(0x121e10, 0.33);
     for (const { name, x, y, base, shadow } of scenery(view.kind, view.land, view.villageId)) {
       if (shadow) this.shade.fillEllipse(x + FRAMES[name]![2] / 2 + 3, base - 1, FRAMES[name]![2] * 0.9, 9);
       const lit = view.night && FRAMES[`${name}-lit`] ? `${name}-lit` : name;
-      const im = this.image(lit, x, y, base, tint);
+      const cane = name.startsWith('cane');
+      if (cane && base > 200) this.patches.push({ x: x + 48, y: base });
+      const im = this.image(lit, x, y, base, cane && view.field === 'burnt' ? 0x4a3c34 : tint);
       this.things.push(im);
       if (name === 'mill0') this.mill = im;
     }
@@ -96,7 +106,7 @@ export class AssaultField {
   }
 
   draw(rect: Rect, view: FieldScene, shot: FieldShot, flag: string, seconds: number): void {
-    const key = `${view.villageId}|${view.kind}|${view.night}`;
+    const key = `${view.villageId}|${view.kind}|${view.night}|${view.field === 'burnt'}`;
     if (key !== this.built) {
       this.built = key;
       this.build(view);
@@ -122,11 +132,44 @@ export class AssaultField {
     this.flag?.setFrame(FRAMES[`flag-${flag}`] ? `flag-${flag}` : 'flag-locals');
     this.mill?.setFrame(`mill${Math.floor(f.time * 3) % 4}`);
     this.drawMen(view);
+    if (view.smoke) this.drift = DRIFT[view.smoke];
     this.drawLight(view);
     this.high.clear();
     f.burning.forEach((b, i) => b !== null && this.fire(BARS[i]!.x, BARS[i]!.y + (i === 1 && view.kind !== 'hamlet' ? 2 : 1), b, i === 1 ? 1.2 : 0.9));
+    if (view.field === 'burning') this.burnField(seconds);
+    if (view.night && view.fireAt >= 0) this.bonfire(BONFIRES[view.fireAt]!);
+    for (const p of this.lights) {
+      const x = Math.round(p.x) + 5;
+      const y = Math.round(p.y) - 20;
+      this.high.fillStyle(0x6b4322, 1).fillRect(x, y + 3, 1, 6);
+      this.high.fillStyle(0xff8a22, 1).fillRect(x - 1, y - 1, 3, 4).fillStyle(0xffe36a, 1).fillRect(x, y - (Math.floor(this.fight.time * 9 + p.x) % 2), 1, 3);
+    }
     for (const e of f.fx) this.effect(e);
     this.root.sort('depth');
+  }
+
+  /** VB-2c: the rows burn, and the wind (as the village lies) carries the smoke. */
+  private burnField(seconds: number): void {
+    const f = this.fight;
+    this.patches.forEach((p, i) => {
+      if (i % 2 === 0) for (const dx of [-26, 14]) this.fire(p.x + dx, p.y - 4, 2 + i * 0.13 + f.time, 0.8);
+    });
+    this.smoked += seconds;
+    if (this.smoked < 0.16 || this.patches.length === 0) return;
+    this.smoked = 0;
+    const k = Math.floor(f.time * 6.1);
+    const p = this.patches[k % this.patches.length]!;
+    const far = 30 + ((k * 37) % 120);
+    const [dx, dy] = this.drift;
+    f.fx.push({ type: 'puff', x: p.x + ((k * 23) % 60) - 30 + dx * far, y: p.y - 24 + dy * far, age: 0, life: 2.4, r: 9 + (k % 4), dark: k % 3 === 0 });
+  }
+
+  /** VB-2c: a heap of logs and its flames; its light lies on the road. */
+  private bonfire(p: P): void {
+    const g = this.high;
+    g.fillStyle(0x140d0a, 1).fillRect(p.x - 13, p.y - 5, 26, 7);
+    g.fillStyle(0x8a5a30, 1).fillRect(p.x - 12, p.y - 4, 24, 2).fillRect(p.x - 9, p.y - 1, 18, 2);
+    this.fire(p.x, p.y - 3, 5 + this.fight.time, 1);
   }
 
   /** The sounds asked for since the last frame; `pan` -1..1. */
@@ -153,6 +196,7 @@ export class AssaultField {
       im.setOrigin(flip ? 1 - size.x / size.w : size.x / size.w, size.y / size.h).setFlipX(flip).setPosition(Math.round(p.x), Math.round(p.y));
       im.setDepth(m.pose === 'lie' ? m.y - 6 : m.y).setTint(view.night ? 0x93a0d6 : 0xffffff).setVisible(true);
     });
+    this.lights = view.night && view.torches ? f.men.filter((m, i) => m.side === 'a' && m.pose !== 'lie' && i % 3 === 0).map((m) => f.drawn(m)) : [];
     for (let i = f.men.length; i < this.men.length; i++) this.men[i]!.setVisible(false);
   }
 
@@ -160,6 +204,11 @@ export class AssaultField {
     const g = this.low.clear();
     if (!view.night) return;
     const flicker = 1 + 0.06 * Math.sin(this.fight.time * 9);
+    const glow = (x: number, y: number, r: number): void => {
+      for (let k = 0; k < 4; k++) g.fillStyle(0xffa040, 0.1).fillEllipse(x, y, r * 2 * (1 - k * 0.2) * flicker, r * 1.4 * (1 - k * 0.2) * flicker);
+    };
+    if (view.fireAt >= 0) glow(BONFIRES[view.fireAt]!.x, BONFIRES[view.fireAt]!.y, 74);
+    for (const p of this.lights) glow(p.x, p.y - 4, 20);
     for (const [x, y, r] of [[121, 152, 34], [517, 152, 34], [285, 136, 22], [355, 136, 22], [320, 118, 30], [215, 78, 14], [447, 76, 14], [504, 120, 14], [283, 90, 18]] as const) {
       for (let k = 0; k < 4; k++) g.fillStyle(0xffa040, 0.1).fillEllipse(x, y, r * 2 * (1 - k * 0.2) * flicker, r * 1.4 * (1 - k * 0.2) * flicker);
     }

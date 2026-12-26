@@ -445,7 +445,7 @@ export function stepVillages(world: World, p: VillageParams = VILLAGES): void {
     .filter((s): s is ShipState => !!s && !s.sunk);
   const keys = new Set(captains.map((s) => sideKey(world, s)));
   for (const v of world.villages) {
-    if (v.owner !== 'locals' && v.men > 0) v.treasury = Math.min(p.treasuryCap, v.treasury + (p.incomePerMinute * incomeFactor(v)) / 60);
+    if (v.owner !== 'locals' && v.men > 0) v.treasury = Math.min(p.treasuryCap, v.treasury + (p.incomePerMinute * incomeFactor(v, world.tick)) / 60);
     if ((keys.has(v.owner) || v.held) && v.men > 0 && v.men < v.room) { // VIL-8: a taken village grows, a bot's too
       v.growSeconds = (v.growSeconds ?? 0) + 1; // once a second
       if (v.growSeconds >= p.growSeconds) {

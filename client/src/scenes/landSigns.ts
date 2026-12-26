@@ -8,18 +8,19 @@ import type { BoardPainter } from './BoardPainter';
 type Place = { x: number; y: number };
 
 /** The signs on the field; the gate has one only when it is not in the open. */
-export function drawLand(u: BoardPainter, toScreen: (p: Place) => Place, field: Rect, land: VillageLand, help: Record<LandKind, string> = LAND_HELP): void {
+export function drawLand(u: BoardPainter, toScreen: (p: Place) => Place, field: Rect, land: VillageLand, help: Record<LandKind, string> = LAND_HELP, fireAt = -1): void {
   land.sides.forEach((kind, i) => {
     if (i === 1 && kind === 'open') return;
     let c = toScreen(LAND_SIGNS[i]!);
     // A low screen shows the village only: the sign stands over the watch, clear of the buttons below.
     if (c.y + 25 > field.y + field.h - 46) c = toScreen({ x: LAND_SIGNS[i]!.x + (i === 0 ? 47 : i === 2 ? -49 : 0), y: i === 1 ? 88 : 94 });
-    const w = Math.max(LAND_WORDS[kind].length * 8, help[kind].length * 7) + 10;
+    const why = i === fireAt && kind === 'bush' ? 'LIT BY A FIRE' : help[kind]; // VB-2c
+    const w = Math.max(LAND_WORDS[kind].length * 8, why.length * 7) + 10;
     const x = Math.max(4, Math.min(field.w - w - 4, Math.round(c.x - w / 2)));
     const y = Math.max(field.y + 4, Math.min(field.y + field.h - 30, c.y));
     u.plate({ x, y, w, h: 25 }, INK.panel, LAND_INKS[kind], 0.9, 2);
     u.text('main', LAND_WORDS[kind], x + w / 2, y + 4, '#ffffff', 0.5, w - 4);
-    u.text('small', help[kind], x + w / 2, y + 14, '#c5d2de', 0.5, w - 4);
+    u.text('small', why, x + w / 2, y + 14, '#c5d2de', 0.5, w - 4);
   });
 }
 

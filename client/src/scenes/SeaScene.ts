@@ -963,8 +963,8 @@ export class SeaScene extends Phaser.Scene {
     this.villageScreen = new VillageScreen(this, isTouch, {
       posting: this.settings.posting,
       sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan, key.startsWith('bs-cry') ? 0 : 120),
-      onAttack: (men, means, mind) => {
-        this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means, mind });
+      onAttack: (men, means, mind, how) => {
+        this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means, mind, ...how });
         this.decisionPending = true;
       },
       onRound: (style, help, citadel, mind) => {
@@ -1000,6 +1000,7 @@ export class SeaScene extends Phaser.Scene {
       // LAN-4: the captain on the walls
       onCommand: (villageId, on) => this.sim.queueCommand({ type: 'villageCommand', shipId: this.myId, villageId, on }),
       onPosts: (villageId, men) => this.sim.queueCommand({ type: 'villagePosts', shipId: this.myId, villageId, men }),
+      onTrick: (villageId, trick) => this.sim.queueCommand({ type: 'villageTrick', shipId: this.myId, villageId, trick }),
       onHelp: (villageId, men) => this.sim.queueCommand({ type: 'villageHelp', shipId: this.myId, villageId, men }),
       onDefend: (villageId, style) => this.sim.queueCommand({ type: 'villageDefend', shipId: this.myId, villageId, style }),
       onAnswer: (villageId, accept) => this.sim.queueCommand({ type: 'villageAnswer', shipId: this.myId, villageId, accept }),

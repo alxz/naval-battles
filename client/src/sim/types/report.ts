@@ -1,6 +1,6 @@
 // LOG-1: the report of one fight for people: who knew what, who chose what and why, the dice, the end.
 import type { AttackPlan, DefencePlan, WaveStyle } from './boarding';
-import type { ArmsKind, AssaultKind, AssaultMeans, LandKind, Nature, TrailEnd, VillageDeed } from './village';
+import type { ArmsKind, AssaultKind, AssaultMeans, LandKind, Nature, SmokeWay, TrailEnd, VillageDeed } from './village';
 
 /** Who gave the order. 'elder': a village of a living captain without him; 'village': a village with no captain at all. */
 export type Commander = 'human' | 'bosun' | 'bot' | 'elder' | 'village';
@@ -48,6 +48,7 @@ export interface ReportRound {
   spiritD: number;
   dice?: number[][]; // each fight of the round: [attacker's roll, defender's roll]; 1 is the middle
   trail?: TrailEnd; // VB-2b: the party in the forest after this round
+  ambush?: { road: number; lost: number }; // VB-2c: it broke out of the bushes
   ropes?: number; // a boarding: ropes that hold after the wave
 }
 
@@ -79,6 +80,10 @@ export interface BattleReport {
     guess: number; // the garrison as the attacker guessed it (defMen is the truth)
     guns: number;
     land: LandKind[]; // VB-2b: left, by the gate, right
+    torches?: boolean; // VB-2c: at night
+    fireAt?: number;
+    burn?: { smoke: SmokeWay; by: 'a' | 'd' };
+    ambush?: { road: number; men: number };
     deeds: { deed: VillageDeed; ok: boolean }[];
     spied: boolean; // the attacker saw the watch
     watch: number[]; // the truth: men on the three roads

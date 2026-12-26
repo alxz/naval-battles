@@ -4,7 +4,7 @@ import { callForHelp } from './friends';
 import { callBoats } from './towFree';
 import { giveMap, startDig } from './treasure';
 import { landAt, landingOf, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
-import { answerTerms, attackVillage, bringMen, defendRound, doDeed, fightRound, giveArms, noteWithdraw, postMen, postWatch, takeCommand } from './villageAssault';
+import { answerTerms, attackVillage, bringMen, defendRound, doDeed, fightRound, giveArms, noteWithdraw, postMen, prepareTrick, postWatch, takeCommand } from './villageAssault';
 import { noteMind } from './battleRecord';
 import { onBroadsideFired } from './law';
 import { normalizeAngle } from './angles';
@@ -242,7 +242,7 @@ export function applyCommand(world: World, command: Command): void {
       landAt(world, ship, command.villageId);
       break;
     case 'villageAttack':
-      attackVillage(world, ship, command.men, command.means, command.style, undefined, undefined, command.mind);
+      attackVillage(world, ship, command.men, command.means, command.style, undefined, undefined, command.mind, { torches: !!command.torches, burn: !!command.burn });
       break;
     case 'villageRound':
       noteMind(landingOf(world, ship.id)?.assault?.rec, command.mind);
@@ -268,6 +268,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villagePosts':
       postMen(world, ship, command.villageId, command.men);
+      break;
+    case 'villageTrick':
+      prepareTrick(world, ship, command.villageId, command.trick);
       break;
     case 'villageHelp':
       bringMen(world, ship, command.villageId, command.men);

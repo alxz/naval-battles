@@ -2,7 +2,7 @@
 // Before the fight he posts his men on the three roads and gives them arms; then an order for every round (it stays secret till both are ready);
 // in the strong house he answers the terms. The pure part is view/wallsView.ts. It only sends commands. Keys: R V H = the order, Esc = back.
 import type Phaser from 'phaser';
-import type { SimEvent, WaveStyle } from '../sim/types';
+import type { SimEvent, VillageTrick, WaveStyle } from '../sim/types';
 import { tagPlaces } from '../view/assaultView';
 import type { AssaultResult, FieldShot } from '../view/assaultView';
 import { FIGHT_T } from '../view/assaultFight';
@@ -12,7 +12,7 @@ import type { Rect } from '../view/boardingLayout';
 import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS } from '../view/defenceView';
 import type { ArmsChoice } from '../view/defenceView';
 import { styleVerdict } from '../view/villageUi';
-import { movedPost, wallsLayout, wallsResult } from '../view/wallsView';
+import { TRICK_WORDS, movedPost, trickBoxes, trickHelp, wallsLayout, wallsResult } from '../view/wallsView';
 import type { WallsLayout, WallsView } from '../view/wallsView';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
@@ -27,6 +27,7 @@ export interface WallsScreenHost {
   onDefend(villageId: number, style: WaveStyle): void;
   onArms(villageId: number, arms: ArmsChoice): void;
   onAnswer(villageId: number, accept: boolean): void;
+  onTrick(villageId: number, trick: VillageTrick): void;
   sfx(key: SoundKey, loudness: number, pan: number): void;
 }
 
@@ -60,6 +61,7 @@ export class WallsScreen {
   private answered = false;
   private placed = '';
   private buttons: { r: Rect; act: () => void; repeat?: boolean }[] = [];
+  private trick: VillageTrick = 'none'; // VB-2c: what you prepared
   private news = ''; // VB-2b: what came out of the forest
   private held: { act: () => void; wait: number } | null = null;
 
@@ -100,6 +102,7 @@ export class WallsScreen {
     this.result = null;
     this.answered = false;
     this.news = '';
+    this.trick = 'none';
     this.placed = '';
     this.held = null;
     this.field.fight.reset(v.kind, v.villageId);
@@ -183,8 +186,9 @@ export class WallsScreen {
       repelled: [false, false, false],
       end: e.end,
       ...(next ? { wood: next.wood } : {}),
+      ...(e.ambush ? { ambush: e.ambush.road } : {}),
     });
-    this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : '';
+    this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : e.ambush ? `YOUR AMBUSH WORKED: ${e.ambush.lost} OF THEM FELL` : '';
   }
 
   key(k: string): void {
@@ -264,7 +268,7 @@ export class WallsScreen {
     const at = tagPlaces(shot, v.kind, v.phase === 'citadel');
     (posts ? [...this.split, 0] : v.yours).forEach((n, i) => n > 0 && this.tag(at.theirs[i]!, String(n), INK.red));
     if (!posts) v.theirs.forEach((n, i) => n !== 0 && this.tag(at.yours[i]!, n === null ? '?' : String(n), INK.blue));
-    if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD);
+    if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD, v.fireAt);
     if (!posts && this.news !== '' && v.phase === 'roads') {
       u.plate(l.note, INK.panel, INK.gold, 0.92);
       u.text('main', this.news, l.note.x + 6, l.note.y + l.note.h / 2 - 4, '#ffe066', 0, l.note.w - 10);
@@ -307,6 +311,19 @@ export class WallsScreen {
       u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
       u.text('main', ARMS_WORDS[a], r.x + r.w / 2, r.y + r.h / 2 - 4, INK.dark, 0.5, r.w - 4);
       this.buttons.push({ r, act: () => this.host.onArms(v.villageId, a) });
+    });
+    // VB-2c: one thing may be prepared (only what this place and hour allow).
+    if (!v.tricks.includes(this.trick)) this.trick = 'none';
+    if (v.tricks.length < 2) return;
+    u.plate(l.tricksPlate, INK.panel, INK.edge, 0.9);
+    u.text('small', trickHelp(this.trick, v.smoke), l.tricksPlate.x + l.tricksPlate.w / 2, l.tricksPlate.y + 4, '#ffffff', 0.5, l.tricksPlate.w - 8);
+    const at = trickBoxes(l, v.tricks.length);
+    v.tricks.forEach((t, i) => {
+      const r = at[i]!;
+      const on = this.trick === t;
+      u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
+      u.text('main', TRICK_WORDS[t], r.x + r.w / 2, r.y + r.h / 2 - 4, INK.dark, 0.5, r.w - 4);
+      this.buttons.push({ r, act: () => { this.trick = t; this.host.onTrick(v.villageId, t); } });
     });
   }
 

@@ -108,6 +108,7 @@ export interface Village {
   gunDownUntil?: number[]; // VIL-7: the tick each wrecked gun is back (0 = working)
   held?: boolean; // VIL-8: taken in a storm: its garrison grows, a bot's too
   look?: AssaultKind; // VB-1e: how it looked when it was taken (for the picture only)
+  burntUntil?: number; // VB-2c: the tick its field has grown again
   arms?: ArmsKind; // VB-1f: what its holder gave the guard (none: the elder decides)
   captain?: number; // LAN-4: the ship of the living captain who took it (or put men into it): he alone gives the orders here
   watch?: WatchKind; // VB-1d: how its holder posted the guard (none: the village's own habit)
@@ -127,6 +128,7 @@ export interface Landing {
   defender?: number; // LAN-4: the ship of the captain who commands the defence himself, on the spot
   helpers?: number; // MIS-1: men of his ship whom he took to the walls: the survivors go back aboard
   posts?: number[]; // LAN-4: ... and how he posted his men on the three roads (shares)
+  trick?: VillageTrick; // VB-2c: what the captain on the walls has prepared (a LAN host tells the others of a bonfire only)
   deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
 }
 
@@ -167,6 +169,19 @@ export type AssaultKind = 'hamlet' | 'stockade' | 'garrison';
 export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder';
 export type VillageDeed = 'spy' | 'bribe' | 'gate' | 'buy';
 export type CitadelChoice = 'terms' | 'storm';
+
+/** VB-2c: where the smoke of a burning field goes: over the village, into the eyes of those on the beach, over the left or the right road. */
+export type SmokeWay = 'village' | 'beach' | 'left' | 'right';
+
+/** VB-2c: what the captain on the walls prepares, one thing at most: men hidden in the bushes, a bonfire (at night), his own field set alight. */
+export type VillageTrick = 'none' | 'ambush' | 'fire' | 'burn';
+
+/** VB-2c: what a fire in the field does in round 1. */
+export interface BurnEffect {
+  defence: number[]; // on the three roads: the defenders' power (below 1: they cannot see whom to shoot at)
+  aSpirit: number;
+  dSpirit: number;
+}
 
 export interface VillageDeeds {
   done: VillageDeed[]; // each once; at most maxDeeds
@@ -231,6 +246,10 @@ export interface Assault {
   roads: AssaultRoad[];
   square: { a: number; d: number };
   coming: { men: number; to: number }[]; // groups on the way: to a road (0..2) or the square (-1); they arrive after the next round
+  torches?: boolean; // VB-2c: at night: they came with lights: all together, but seen
+  fireAt?: number; // VB-2c: at night: a bonfire of the village lights this road
+  burn?: { smoke: SmokeWay; by: 'a' | 'd' }; // VB-2c: the field before the gate burns
+  ambush?: { road: number; men: number }; // VB-2c: men in the bushes till round 1 (stays on a LAN host)
   sides?: LandKind[]; // VB-2b: the land beside the three roads
   trail?: { men: number; road: number; rounds: number }; // VB-2b: a party in the forest on this side: rounds it still walks
   behind?: { road: number; men: number }; // VB-2b: the coming round: on this road the guard is struck in the back
@@ -321,6 +340,9 @@ export interface AssaultParams {
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
   deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };
+  night: { lost: number; torchSpirit: number; fireLight: number; bonfire: number }; // VB-2c: without lights this share comes a round late; ...; the light of a fire against a hidden party; how often a village keeps a bonfire
+  ambush: { share: number; kill: number; least: number; habit: number; rush: number; volley: number; hold: number; dark: number; cover: number; spirit: number; wary: number }; // VB-2c
+  burn: Record<SmokeWay, BurnEffect> & { minWind: number; minutes: number; cost: number; homeCost: number; water: number }; // VB-2c
   lieShift: number; // AI-1: when the attacker has just believed a shout, the next one is so much less often true
   bosun: { good: number; even: number; readySeconds: number; speed: number }; // VB-2a: the quick storm; AI-1: his words for the odds
   bot: { feintMen: number };

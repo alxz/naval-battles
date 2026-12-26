@@ -2,13 +2,13 @@
 // The captain sees what a man at the pier would: a guess of the garrison, his own men, the shout of their captain. The exact
 // watch of each road is told only by a spy.
 import boardingData from '../data/boarding.json';
-import { ASSAULT, attackersAshore, defendersLeft, roadMen, splitMen } from '../sim/assault';
+import { ASSAULT, attackersAshore, defendersLeft, roadMen, splitMen, trailOf } from '../sim/assault';
 import { boardStock, goldOf } from '../sim/boarding';
 import { captainOf } from '../sim/captains';
 import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
-import { LAND, fitMen, landOf, trailChance, type Stealth } from '../sim/villageLand';
-import type { Assault, AssaultKind, AssaultMeans, LandKind, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
+import { LAND, fitMen, isBurnt, landOf, type Stealth } from '../sim/villageLand';
+import type { Assault, AssaultKind, AssaultMeans, LandKind, SmokeWay, Village, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
 import { battleAt, defenderNow, holderOf, isNight, kindOf, stealthAt, toArmsLeft } from '../sim/villageAssault';
 import type { Belief } from '../sim/assaultBrain';
 import { beliefOf, defendersSeen, sentriesSeen } from '../sim/villageBelief';
@@ -72,6 +72,10 @@ export interface AssaultView {
   stealth: Stealth; // VB-2b: what hides a party in the forest now
   sentries: number; // VB-2b: the guard at the forest (a spy saw it, else a guess)
   wood: WoodParty; // VB-2b: where your forest party is
+  fireAt: number; // VB-2c: the road lit by their bonfire (-1: none)
+  smoke: SmokeWay | null; // VB-2c: where the smoke of their field would go (null: nothing to burn)
+  field: FieldState;
+  torches: boolean; // VB-2c: your men carry lights
   belief: Belief; // AI-1: the same knowledge as numbers for the bosun
 }
 
@@ -85,8 +89,16 @@ export interface WoodParty {
 /** VB-2b: the same for both screens (yours and that of the captain on the walls). */
 export const woodParty = (s: Assault | undefined): WoodParty => ({ walking: s?.trail?.road ?? -1, bare: s?.phase === 'roads' ? (s.bare ?? -1) : -1, behind: s?.behind ?? null });
 
+/** VB-2c: the field before the gate, for the picture. */
+export type FieldState = 'whole' | 'burning' | 'burnt';
+export const fieldState = (world: World, v: Village, s: Assault | undefined): FieldState => (s?.burn && s.phase === 'roads' && s.round < 2 ? 'burning' : isBurnt(v, world.tick) ? 'burnt' : 'whole');
+
+/** VB-2c: the words of the two choices on the beach. */
+export const LIGHT_WORDS = { dark: ['NO LIGHTS', 'UNSEEN, SOME GET LOST'], torches: ['TORCHES', 'TOGETHER, BUT SEEN'] } as const;
+export const SMOKE_WORDS: Record<SmokeWay, string> = { village: 'SMOKE BLINDS THEM', beach: 'SMOKE BLINDS US', left: 'SMOKE COVERS LEFT', right: 'SMOKE COVERS RIGHT' };
+
 /** VB-2b: about what chance a party of `men` has to pass the forest unseen, in percent. */
-export const trailOdds = (v: Pick<AssaultView, 'stealth' | 'sentries'>, men: number): number => Math.round(trailChance(men, v.sentries, v.stealth) * 20) * 5;
+export const trailOdds = (v: Pick<AssaultView, 'stealth' | 'sentries' | 'fireAt' | 'land'>, men: number, torches = false): number => Math.round(trailOf(men, v.sentries, v.stealth, { torches, fire: v.fireAt >= 0 && v.land.sides[v.fireAt] === 'forest' }) * 20) * 5;
 
 const cries = boardingData.cries as Record<WaveStyle, string[]>;
 
@@ -183,9 +195,9 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   const canLand = menToLand(me);
   const spied = !!l.deeds?.spied;
   const yours = s ? [...roadMen(s), s.square.a] : [0, 0, 0, 0];
-  const theirs = defendersSeen(l, v); // AI-1: the brain of a computer thinks with the same numbers
   const belief = beliefOf(world, me);
   if (!belief) return null;
+  const theirs = defendersSeen(l, v, belief.fireAt); // AI-1: the brain of a computer thinks with the same numbers
   const captain = holder ? (captainOf(world, holder.id)?.name ?? '').toUpperCase() : '';
   const onWalls = defenderNow(world, l, v) !== undefined;
   const full = ASSAULT.kinds[kind].spirit;
@@ -231,6 +243,10 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     stealth: stealthAt(world, v, !!l.deeds?.alarmed),
     sentries: sentriesSeen({ sides: land.sides, seen: theirs, men: l.estimate }),
     wood: woodParty(s),
+    fireAt: belief.fireAt,
+    smoke: s ? (s.burn?.smoke ?? null) : belief.smoke,
+    field: fieldState(world, v, s),
+    torches: !!s?.torches,
     belief,
   };
 }
@@ -256,6 +272,7 @@ export interface AssaultLayout {
   roads: { minus: Rect; count: Rect; plus: Rect; means: Rect }[];
   helps: Rect[]; // over the field, for the thrown back groups
   leave: Rect;
+  tricks: Rect[]; // VB-2c: over the START button: the lights, the field
   quick: Rect; // VB-2a: QUICK STORM, over the field before the battle
   bosun: Rect; // VB-2a: the bosun leads / the captain takes the command back
   cry: Rect;
@@ -293,6 +310,9 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
     };
   });
   const leave = { x: gap, y: field.y + field.h - (big ? 24 : 20) - gap, w: big ? 92 : 74, h: big ? 24 : 20 };
+  const trickW = big ? 150 : 138;
+  const trickH = big ? 28 : 25;
+  const tricks = [1, 2].map((k) => ({ x: w - gap - trickW, y: field.y + field.h - k * (trickH + gap), w: trickW, h: trickH }));
   const helpW = big ? 104 : 86;
   const helps = [0.2, 0.5, 0.8].map((k) => ({ x: Math.round(w * k - helpW / 2), y: field.y + field.h - (big ? 24 : 20) - gap, w: helpW, h: big ? 24 : 20 }));
   const quickW = big ? 210 : 176;
@@ -302,7 +322,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
   const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
-  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, quick, bosun, cry, line };
+  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, quick, bosun, cry, line };
 }
 
 /** In the strong house the three styles make room for OFFER TERMS. */

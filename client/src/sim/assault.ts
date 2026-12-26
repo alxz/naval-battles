@@ -24,6 +24,7 @@ export interface AssaultSetting {
   surprise: boolean; // night and nobody gave the alarm
   gateOpen: boolean;
   stealth?: Stealth; // VB-2b: what hides a party in the forest
+  ambushed?: { road: number; lost: number }[]; // VB-2c: when given, what an ambush did is noted here
   news?: TrailEnd[]; // VB-2b: when given, how the walk of the forest party went is noted here
   dice?: number[][]; // LOG-1: when given, the rolls of every fight of the round are noted here [attacker, defender]
 }
@@ -71,6 +72,52 @@ export function coverOf(kind: Assault['kind'], road: number, means: AssaultMeans
   if (means === 'fire') return round > (gate ? 2 : 1) ? 1 : full;
   if (means === 'grenades') return round === 1 ? half : full;
   return full;
+}
+
+/** VB-2c: does the night still hide the attackers on this road in round 1? Not with torches, by a bonfire or by the light of a burning field. */
+export const inTheDark = (s: Pick<Assault, 'torches' | 'fireAt' | 'burn'>, road: number): boolean => !s.torches && s.fireAt !== road && !s.burn;
+
+/** VB-2c: how a fire in the field changes the defenders' power on this road in round 1 (water at hand halves it). */
+export function smokeOn(s: Pick<Assault, 'burn' | 'arms'>, road: number, p: AssaultParams = ASSAULT): number {
+  if (!s.burn) return 1;
+  const k = p.burn[s.burn.smoke].defence[road]!;
+  return s.arms === 'water' ? 1 + (k - 1) * p.burn.water : k;
+}
+
+/** VB-2c: how many fall when the ambush on their road breaks out. Slow and wary (HOLD) they lose few, at a run many; in the dark both sides miss. */
+export const ambushKills = (hidden: number, a: number, styleA: WaveStyle, dark: boolean, p: AssaultParams = ASSAULT): number => Math.min(a, Math.round(hidden * p.ambush.kill * p.ambush[styleA] * (dark ? p.ambush.dark : 1)));
+
+/** VB-2c: what is true as the boats touch the beach, the same in the world and in the head of a computer. */
+export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number }, p: AssaultParams = ASSAULT): void {
+  if (o.night) {
+    if (o.torches) {
+      s.torches = true;
+      s.aSpirit += p.night.torchSpirit;
+    } else {
+      // Without lights some lose their way and come a round late.
+      s.roads.forEach((r, to) => {
+        const men = Math.floor(r.a * p.night.lost);
+        if (men <= 0) return;
+        r.a -= men;
+        r.aStart -= men;
+        s.coming.push({ men, to });
+      });
+    }
+    if (o.fireAt !== undefined && o.fireAt >= 0) s.fireAt = o.fireAt;
+  }
+  if (o.burn) {
+    s.burn = o.burn;
+    s.aSpirit += p.burn[o.burn.smoke].aSpirit;
+    s.dSpirit += p.burn[o.burn.smoke].dSpirit;
+  }
+  const road = o.ambushAt;
+  if (road !== undefined && road >= 0 && sideOf(s, road) === 'bush' && s.roads[road]!.d >= p.ambush.least) s.ambush = { road, men: Math.floor(s.roads[road]!.d * p.ambush.share) };
+}
+
+/** VB-2c: the road where an ambush makes sense: bushes with the most men behind them (-1: nowhere). */
+export function ambushRoad(sides: readonly LandKind[], guard: readonly number[], p: AssaultParams = ASSAULT): number {
+  const best = [0, 1, 2].filter((i) => sides[i] === 'bush' && guard[i]! >= p.ambush.least).sort((x, y) => guard[y]! - guard[x]!)[0];
+  return best ?? -1;
 }
 
 /** VB-1f: pikes tell against a rush, muskets in a volley of their own. */
@@ -175,6 +222,7 @@ function moveIdle(s: Assault): void {
     }
     road.idle++;
     if (target === undefined) continue;
+    if (road.idle < 2 && s.ambush?.road === s.roads.indexOf(road)) continue; // VB-2c: those in the bushes still wait
     // VB-2b: the men at the forest listen a round longer (so nobody learns from them whether a party walks there).
     if (road.idle < 2 && sideOf(s, s.roads.indexOf(road)) === 'forest') continue;
     s.roads[target]!.d += road.d;
@@ -183,6 +231,10 @@ function moveIdle(s: Assault): void {
     road.dStart = 0;
   }
 }
+
+/** VB-2c: the chance of the forest party with the lights of this night: torches or burning houses take the dark away, a bonfire on that side still more. */
+export const trailOf = (men: number, sentries: number, st: Stealth, light: { torches: boolean; fire: boolean }, p: AssaultParams = ASSAULT): number =>
+  Math.max(LAND.least, trailChance(men, sentries, { ...st, night: st.night && !light.torches && !light.fire }) - (light.fire ? p.night.fireLight : 0));
 
 /**
  * VB-2b: the party in the forest walks on. When it comes out unseen, it falls on the guard's back where the fight is hottest;
@@ -197,7 +249,7 @@ function walkTrail(s: Assault, set: AssaultSetting, roll: () => number): void {
     return;
   }
   delete s.trail;
-  const passed = roll() < trailChance(t.men, s.roads[t.road]!.d, set.stealth ?? { night: false, fog: 0, alarm: false });
+  const passed = roll() < trailOf(t.men, s.roads[t.road]!.d, set.stealth ?? { night: false, fog: 0, alarm: false }, { torches: !!s.torches || s.fires > 0, fire: s.fireAt === t.road });
   set.news?.push(passed ? 'passed' : 'noticed');
   const hot = [0, 1, 2].filter((i) => s.roads[i]!.a > 0 && s.roads[i]!.d > 0 && !s.roads[i]!.repelled).sort((x, y) => s.roads[y]!.a - s.roads[x]!.a)[0];
   const to = passed && hot !== undefined ? hot : t.road;
@@ -260,12 +312,12 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
   const styleD = s.nextD ?? 'hold';
   const rushIntoPikes = kind.pikes && styleA === 'rush' ? 1 / p.pikesRushFactor : 1;
   const armed = armsFactor(s.arms, styleA, styleD, p);
-  const surprised = first && set.surprise ? p.surpriseFactor : 1;
+  const surprisedOn = (road: number): boolean => first && set.surprise && inTheDark(s, road);
   let lostA = 0;
   let lostD = 0;
   const menA = attackersAshore(s);
   const menD = defendersLeft(s);
-  const clash = (a: number, d: number, width: number, defence: number, blind = false): { a: number; d: number } => {
+  const clash = (a: number, d: number, width: number, defence: number, blind = false, surprised = 1): { a: number; d: number } => {
     const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes * armed, blind, dice: set.dice }, roll, p);
     const la = Math.min(a, Math.round(lost.lostA));
     const ld = Math.min(d, Math.round(lost.lostD));
@@ -274,9 +326,19 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
     return { a: a - la, d: d - ld };
   };
   if (s.phase === 'roads') {
+    // VB-2c: the bushes come alive before a blow has fallen.
+    const trap = first ? s.ambush : undefined;
+    if (trap && s.roads[trap.road]!.a > 0) {
+      const road = s.roads[trap.road]!;
+      const fell = ambushKills(trap.men, road.a, styleA, set.surprise && inTheDark(s, trap.road), p);
+      road.a -= fell;
+      lostA += fell;
+      s.aSpirit = Math.max(1, s.aSpirit - p.ambush.spirit);
+      set.ambushed?.push({ road: trap.road, lost: fell });
+    }
     s.roads.forEach((road, i) => {
       if (road.a <= 0 || road.d <= 0) return;
-      if (first && i === CENTRE && kind.cannon && !set.surprise && !(kind.gate && set.gateOpen)) {
+      if (first && i === CENTRE && kind.cannon && !surprisedOn(i) && !(kind.gate && set.gateOpen)) {
         const grape = Math.min(road.a, Math.round(Math.min(road.a, roadWidth(i, p, sideOf(s, i))) * p.cannonShare));
         road.a -= grape;
         lostA += grape;
@@ -286,9 +348,11 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
       let defence = behind || s.bare === i ? 1 : coverOf(s.kind, i, means, s.round, set.gateOpen, p);
       if (behind) defence *= LAND.backFactor;
       if (first && sideOf(s, i) === 'bush') defence *= p.forestFactor; // out of the bushes: few shots at them
+      if (trap?.road === i) defence = 1 + (defence - 1) * p.ambush.cover; // they stand before the barricade, not behind it
+      if (first) defence *= smokeOn(s, i, p);
       if (first && road.means === 'smoke') defence *= p.smokeFactor;
       if (first && means === 'fire') s.fires++;
-      const left = clash(road.a, road.d, roadWidth(i, p, sideOf(s, i)), defence, behind);
+      const left = clash(road.a, road.d, roadWidth(i, p, sideOf(s, i)), defence, behind, surprisedOn(i) ? p.surpriseFactor : 1);
       road.a = left.a;
       road.d = left.d;
     });
@@ -313,6 +377,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
       moveIdle(s);
       walkTrail(s, set, roll);
     }
+    if (s.round > 1) delete s.ambush;
   }
   return judge(s, p);
 }

@@ -173,8 +173,8 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
         const deed = bot.sworn ? null : deedFor(world, ship, v, belief, plan, nature, seed);
         if (deed) return [deed];
         bot.stormed = true;
-        const style = pickStyle(belief.kind, null, false, nature, () => nextRandom(world)).style; // nobody has shouted yet
-        return [{ type: 'villageAttack', shipId: ship.id, men: plan.men, means: plan.means, style, mind: { by: 'bot', why: bot.sworn ? 'sworn' : plan.why, score: plan.win, nature, plans: plan.plans } }];
+        const style = pickStyle(belief.kind, null, false, nature, () => nextRandom(world), ASSAULT, plan.men.some((n, i) => n > 0 && belief.sides[i] === 'bush')).style; // nobody has shouted yet
+        return [{ type: 'villageAttack', shipId: ship.id, men: plan.men, means: plan.means, style, ...(plan.torches ? { torches: true } : {}), ...(plan.burn ? { burn: true } : {}), mind: { by: 'bot', why: bot.sworn ? 'sworn' : plan.why, score: plan.win, nature, plans: plan.plans } }];
       }
       delete bot.villageId;
       delete bot.raidTick;

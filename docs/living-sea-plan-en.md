@@ -217,5 +217,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | UI-10 | The captain, the shipyard, the star, the letters | Done 25 Dec, `dev-log-ui-10.md` |
 | VB-2b | The land of the villages and the forest path | Done 25 Dec, `dev-log-vb-2b.md` |
 | AI-1 | One brain for all computers | Done 25 Dec, `dev-log-ai-1.md` |
+| VB-2c | Night, ambush, burning field | Done 25 Dec, `dev-log-vb-2c.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

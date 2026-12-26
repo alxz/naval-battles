@@ -61,6 +61,7 @@ export interface RoundShow {
   repelled: readonly boolean[];
   end: 'next' | 'won' | 'terms' | 'lost';
   wood?: WoodParty; // VB-2b: where the forest party is after the round
+  ambush?: number; // VB-2c: on this road men rose from the bushes
 }
 
 /** The moments of a round, seconds. */
@@ -121,6 +122,9 @@ export function woodHomes(spot: Spot, road: number, n: number): P[] {
   if (spot === 'side') return ranks({ x: left ? 72 : 568, y: 150 }, n, 3, 1);
   return ranks({ x: [122, 320, 518][road] ?? 320, y: road === 1 ? 130 : 134 }, n, 5, -1);
 }
+
+/** VB-2c: the bushes where an ambush lies. */
+const AMBUSH_AT = [{ x: 84, y: 232, w: 60 }, { x: 320, y: 236, w: 170 }, { x: 556, y: 232, w: 60 }] as const;
 
 /** VB-2b: from the beach round through the trees; out of them past the houses. */
 function woodRoute(from: P, to: P, spot: Spot): P[] {
@@ -366,6 +370,18 @@ export class AssaultFight {
     for (const m of D) {
       if (r.dStyle === 'rush') this.cue(0.5 + this.roll() * 0.3, () => (m.path = [{ x: m.x, y: m.y + (r.phase === 'roads' ? (m.group === 1 && this.kind !== 'hamlet' ? 0 : 14) : 9) }]));
       if (!walks(m.group) || r.phase !== 'roads') this.cue(FIGHT_T.clash, () => (m.fights = true));
+    }
+    if (r.ambush !== undefined) {
+      const at = AMBUSH_AT[r.ambush]!;
+      for (let i = 0; i < 9; i++) {
+        this.cue(0.12 + this.roll() * 0.4, () => {
+          const x = at.x + (this.roll() - 0.5) * at.w;
+          const y = at.y + (this.roll() - 0.5) * 34;
+          this.fx.push({ type: 'flash', x, y, age: 0, life: 0.16, r: 5, dark: false });
+          this.puff(x, y - 2, 5 + this.roll() * 2);
+          if (i % 3 === 0) this.hear('musket', x, 0.8);
+        });
+      }
     }
     if (r.aStyle === 'rush' || r.dStyle === 'rush') this.cue(0.15, () => this.hear('roar', 320, 0.6));
     // --- firing: a volley is every man at once; else a few single shots ---

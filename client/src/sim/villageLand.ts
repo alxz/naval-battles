@@ -65,11 +65,20 @@ export function trailChance(men: number, sentries: number, s: Stealth, p: LandPa
 /** Rounds the party walks: one, and one more when so many of the guard stand at the forest that they felled trees over the path. */
 export const trailRounds = (sentries: number, guard: number, p: LandParams = LAND): number => (guard > 0 && sentries / guard >= p.blockShare ? 2 : 1);
 
+/** VB-2c: has the field burnt and not grown again? */
+export const isBurnt = (v: Pick<Village, 'burntUntil'>, tick: number): boolean => (v.burntUntil ?? 0) > tick;
+
+/** What it lives by now: a burnt field feeds nobody. */
+export const richesNow = (v: Pick<Village, 'name' | 'burntUntil'>, tick: number): VillageLand['riches'] => landOf(v).riches.filter((r) => r !== 'field' || !isBurnt(v, tick));
+
+/** VB-2c: a field that can be set alight: it stands before a gate in the open. */
+export const hasField = (v: Pick<Village, 'name' | 'burntUntil'>, tick: number): boolean => landOf(v).sides[1] === 'open' && richesNow(v, tick).includes('field');
+
 /** Gold of a village a minute: each of its riches adds, a fortress has little land to live on. */
-export function incomeFactor(v: Pick<Village, 'name'>, p: LandParams = LAND): number {
+export function incomeFactor(v: Pick<Village, 'name' | 'burntUntil'>, tick = 0, p: LandParams = LAND): number {
   const l = landOf(v);
-  return 1 + p.richIncome * l.riches.length + (isFortress(l) ? p.fortressIncome : 0);
+  return 1 + p.richIncome * richesNow(v, tick).length + (isFortress(l) ? p.fortressIncome : 0);
 }
 
 /** What the storming party finds in the pens, nets and barns. */
-export const richGold = (v: Pick<Village, 'name'>, p: LandParams = LAND): number => landOf(v).riches.length * p.richGold;
+export const richGold = (v: Pick<Village, 'name' | 'burntUntil'>, tick = 0, p: LandParams = LAND): number => richesNow(v, tick).length * p.richGold;

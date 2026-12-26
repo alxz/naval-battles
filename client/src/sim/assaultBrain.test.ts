@@ -19,7 +19,7 @@ import { createWorld } from './world';
 const sum = (a: readonly number[]): number => a.reduce((n, x) => n + x, 0);
 const base: Belief = {
   kind: 'stockade', sides: ['open', 'open', 'bush'], men: 20, error: 0.25, seen: [6, 8, null], worth: worthSeen('stockade', 'pirates'), skillA: 4, skillD: VILLAGES.defenderSkill,
-  surprise: false, gateOpen: false, stealth: { night: false, fog: 0, alarm: false }, guns: 0, items: 3, can: 60, spirit: 90, cry: null,
+  surprise: false, gateOpen: false, stealth: { night: false, fog: 0, alarm: false }, guns: 0, items: 3, can: 60, spirit: 90, cry: null, fireAt: -1, smoke: null,
 };
 
 function ashore(name: string, owner: string, men: number, crew = 80): World {
@@ -184,5 +184,20 @@ describe('AI-1: no computer peeps', () => {
     const of = (character?: 'boarder' | 'careful' | 'gunner', shipId = 5): Nature => natureOf({ shipId, personality: { character } as never });
     expect([of('boarder'), of('careful'), of('gunner')]).toEqual(['brave', 'careful', 'cunning']);
     expect(new Set(Array.from({ length: 40 }, (_, i) => of(undefined, i)))).toEqual(new Set(['brave', 'cunning', 'careful']));
+  });
+});
+
+describe('VB-2c: the brain and the new tricks', () => {
+  const b: Belief = { kind: 'stockade', sides: ['open', 'open', 'open'], men: 24, error: 0.2, seen: [null, null, null], worth: 1.15, skillA: 4, skillD: 0.3, surprise: true, gateOpen: false, stealth: { night: true, fog: 0, alarm: false }, guns: 0, items: 0, can: 45, spirit: 90, cry: null, fireAt: -1, smoke: null };
+  const share = (x: Belief, what: 'torches' | 'burn'): number => Array.from({ length: 30 }, (_, i) => (planStorm(x, 'steady', i * 77 + 5)[what] ? 1 : 0) as number).reduce((n, k) => n + k, 0) / 30;
+  it('asleep: mostly no lights; alarmed: mostly torches', () => {
+    expect(share(b, 'torches')).toBeLessThan(0.35);
+    expect(share({ ...b, surprise: false, stealth: { ...b.stealth, alarm: true } }, 'torches')).toBeGreaterThan(0.65);
+  });
+  it('burns a field only when short of men and the smoke goes the right way: the bread is worth something too', () => {
+    const day: Belief = { ...b, can: 26, surprise: false, stealth: { night: false, fog: 0, alarm: false } };
+    expect(share({ ...day, smoke: 'village' }, 'burn')).toBeGreaterThan(0.5);
+    expect(share({ ...day, smoke: 'beach' }, 'burn')).toBeLessThan(0.1);
+    expect(share({ ...day, can: 40, smoke: 'village' }, 'burn')).toBeLessThan(0.1);
   });
 });

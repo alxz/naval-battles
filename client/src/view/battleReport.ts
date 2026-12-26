@@ -32,6 +32,7 @@ const BY: Record<Commander, string> = { human: 'a person', bosun: 'the bosun', b
 
 const WATCH = { human: 'posted by the captain on the walls', order: 'as the captain ordered', 'elder saw': 'the elder saw where they go', habit: 'its habit' } as const;
 
+const SIDE = ['left', 'gate', 'right'] as const;
 const TRAIL: Record<TrailEnd, string> = { passed: 'the forest party comes out UNSEEN and strikes in the back', noticed: 'the forest party is SEEN: they wait for it', late: 'felled trees on the forest path: the party is LATE' };
 
 const clock = (tick: number): string => {
@@ -64,6 +65,7 @@ function roundLines(r: ReportRound): string[] {
     `     attack  ${orderText(r.a)}`,
     `     defence ${orderText(r.d)}`,
     `     ${edge(r.a.style, r.d.style)}${dice}; lost ${r.lostA} v ${r.lostD}${r.ropes !== undefined ? `, ${r.ropes} ropes hold` : ''}`,
+    ...(r.ambush ? [`     the AMBUSH breaks out: ${r.ambush.lost} of the attackers fall`] : []),
     ...(r.trail ? [`     ${TRAIL[r.trail]}`] : []),
   ];
 }
@@ -100,6 +102,9 @@ export function fightText(r: BattleReport, no: number, names: FightNames): strin
     if (r.defId !== undefined) out.push(`  its captain: ${names.def}`);
     out.push(`  knew: flag ${v.shown}, about ${v.guess} men${v.spied ? ', a spy saw the watch' : ''}`);
     out.push(`  true: held by ${v.owner}, ${r.defMen} men, ${v.guns} guns${v.watch.length > 0 ? `, watch ${v.watch.join('/')} (${WATCH[v.watchBy]})` : ''}${v.arms ? `, arms: ${v.arms}` : ''}`);
+    if (v.torches !== undefined) out.push(`  night: the attackers come ${v.torches ? 'with TORCHES' : 'WITHOUT LIGHTS'}${(v.fireAt ?? -1) >= 0 ? `; a bonfire lights the ${SIDE[v.fireAt!]} road` : ''}`);
+    if (v.burn) out.push(`  the field BURNS (set alight by the ${v.burn.by === 'a' ? 'attackers' : 'defenders'}): smoke over ${v.burn.smoke === 'village' ? 'the village' : v.burn.smoke === 'beach' ? 'the beach' : `the ${v.burn.smoke} road`}`);
+    if (v.ambush) out.push(`  AMBUSH: ${v.ambush.men} men hide in the bushes by the ${SIDE[v.ambush.road]} road`);
     out.push(`  land: left ${v.land[0]}, gate ${v.land[1]}, right ${v.land[2]}`);
     if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);
     if (v.men.length > 0) out.push(`  plan: ${v.men.join('/')} men with ${v.means.join('/')}${v.why ? `: ${WHY[v.why]}${scored(v.score)}` : ''}`);
