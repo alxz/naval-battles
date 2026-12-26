@@ -219,6 +219,16 @@ export function panelCovers(r: Rect, points: readonly { x: number; y: number }[]
   return points.some((p) => p.x > r.x - clearance && p.x < r.x + r.w + clearance && p.y > r.y - clearance && p.y < r.y + r.h + clearance);
 }
 
+/** MOB-2 (your test 26 Dec): the map of a touch screen: small in a fight, as it was on a quiet sea, big for a while after a tap on it. */
+export type MapForm = 'small' | 'plain' | 'big';
+
+export function mapRect(width: number, height: number, form: MapForm): Rect {
+  const r = hudLayout(width, height, true).minimap;
+  const right = r.x + r.w;
+  const w = form === 'small' ? Math.round(r.w * 0.6) : form === 'big' ? Math.round(Math.min(width * 0.64, 420)) : r.w;
+  return { x: right - w, y: r.y, w, h: Math.round(w / SEA_RATIO) };
+}
+
 /** MOB-1: the menu button of a touch screen: left of the minimap, always in the same place (also when a fight hides the map). At least 44 CSS px on a phone. */
 export function menuButton(width: number, height: number): Rect {
   const map = hudLayout(width, height, true).minimap;

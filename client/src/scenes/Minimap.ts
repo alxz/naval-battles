@@ -5,9 +5,9 @@ import type { ShipState } from '../sim/types';
 import { chartFit, fromChart, isKnown, toChart, viewFrame } from '../view/chart';
 import { dashed } from './Chart';
 import type { ChartState } from '../view/chart';
-import { hudLayout, mapFrame, panelCovers } from '../view/hudLayout';
+import { hudLayout, mapFrame, mapRect, panelCovers } from '../view/hudLayout';
 import { drawMapScroll } from './mapScroll';
-import type { Rect } from '../view/hudLayout';
+import type { MapForm, Rect } from '../view/hudLayout';
 import type { TaskPin } from '../view/jobPins';
 
 const COVERED_ALPHA = 0.25;
@@ -60,7 +60,7 @@ export class Minimap {
     const nw = at({ x: WORLD.minX, y: WORLD.minY });
     const se = at({ x: WORLD.maxX, y: WORLD.maxY });
     this.frameBox = { x: nw.x, y: nw.y, w: se.x - nw.x, h: se.y - nw.y };
-    g.fillStyle(0x0b2a44, 0.22);
+    g.fillStyle(0x0b2a44, this.form === 'big' ? 0.85 : 0.22); // MOB-2: the big map is read, the small ones let the sea through
     g.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
     g.lineStyle(1, 0xcfe6f7, 0.7); // the reef: the frame of the sea
     g.strokeRect(nw.x + 0.5, nw.y + 0.5, se.x - nw.x - 1, se.y - nw.y - 1);
@@ -92,11 +92,22 @@ export class Minimap {
   }
 
   private screenH = 400;
+  private screenW = 520;
+  private form: MapForm = 'plain';
+
+  /** MOB-2: small, plain or big (a touch screen). */
+  setForm(form: MapForm): void {
+    if (form === this.form) return;
+    this.form = form;
+    this.baseKey = '';
+    this.layout(this.screenW, this.screenH);
+  }
 
   layout(width: number, height: number): void {
     this.screenH = height;
+    this.screenW = width;
     const hud = hudLayout(width, height, this.touch);
-    this.home = hud.minimap;
+    this.home = this.touch && this.form !== 'plain' ? mapRect(width, height, this.form) : hud.minimap;
     this.guns = hud.guns;
     this.place(0);
   }
@@ -109,8 +120,9 @@ export class Minimap {
     const y = shift > 0 && x < this.guns.x + this.guns.w + 4 ? this.guns.y - this.home.h - 4 : this.home.y;
     if (x === this.box.x && y === this.box.y && this.home.w === this.box.w) return;
     this.box = { ...this.home, x, y };
-    this.zone.setPosition(this.box.x, this.box.y).setSize(this.box.w, this.box.h);
-    this.zone.input?.hitArea.setTo(0, 0, this.box.w, this.box.h);
+    const more = this.touch && this.form === 'small' ? 8 : 0; // MOB-2: a small map still takes a thumb
+    this.zone.setPosition(this.box.x - more, this.box.y).setSize(this.box.w + more, this.box.h + more);
+    this.zone.input?.hitArea.setTo(0, 0, this.box.w + more, this.box.h + more);
   }
 
   /**
@@ -141,7 +153,7 @@ export class Minimap {
       return;
     }
     const b = this.box;
-    const goal = panelCovers(b, shipsOnScreen) ? COVERED_ALPHA : 1;
+    const goal = this.form !== 'big' && panelCovers(b, shipsOnScreen) ? COVERED_ALPHA : 1;
     this.alpha += (goal - this.alpha) * Math.min(1, seconds * 6);
     g.setAlpha(this.alpha);
     this.base.setAlpha(this.alpha);

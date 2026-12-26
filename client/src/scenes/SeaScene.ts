@@ -25,6 +25,8 @@ import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
 import { forgetShip, newRosterMemory, updateRosterMemory } from '../view/roster';
 import { onAimSea, onSea, PinchTracker } from '../view/pinch';
+import { fightShift, framedFoe } from '../view/fightCamera';
+import { holdDoes, tapDoes } from '../view/touchHelm';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
 import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, planAimedFire, settleStep } from '../sim/aim';
 import { COURSE_PRESS_SECONDS, COURSE_PRESS_SLOP_PX, DOUBLE_TAP_SECONDS, DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
@@ -808,12 +810,17 @@ export class SeaScene extends Phaser.Scene {
       const w = this.scale.width;
       const h = this.scale.height;
       // UI-10: two fingers over a parchment change its letters, not the sea
-      if (a.isDown && b.isDown && !this.chart.isOpen()) {
+      if (a.isDown && b.isDown && (!this.chart.isOpen() || this.ordersWindow.isOpen())) { // (MOB-2: the orders lie over the chart)
         const r = this.readingAt((a.downX + b.downX) / 2, (a.downY + b.downY) / 2);
         if (r) {
           const by = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
           if (by !== 0 && r === 'target') this.targetWindow.setLarge(by > 0);
-          else stepMessageSize(by);
+          else if (r === 'log') this.messages.stepLetters(by);
+          else if (r === 'screen') this.setTextBig(by);
+          else if (by !== 0) {
+            stepMessageSize(by);
+            if (this.shipConsole.isShown()) this.shipConsole.layout(this.scale.width, this.scale.height);
+          }
           return;
         }
       }
@@ -823,6 +830,15 @@ export class SeaScene extends Phaser.Scene {
       this.doubleTap.reset();
       // M4e-5c (your test 6 Dec): the pinch works like the mouse wheel: step by step, and spreading out past the widest
       // zoom opens the spyglass (fingers together again put it away).
+      if (this.fightView()) { // MOB-2: a fight has its own zoom, until it is over
+        const steps = viewJson.fightZoomSteps;
+        const at = steps.reduce((best, z, i) => (Math.abs(z - (this.fightZoom ?? viewJson.fightCamera.zoom)) < Math.abs((steps[best] ?? 1) - (this.fightZoom ?? viewJson.fightCamera.zoom)) ? i : best), 0);
+        const act = wheelAction(-step, this.spyglassLeft > 0, at === 0);
+        if (act === 'spyglassOn') this.spyglassLeft = viewJson.spyglassSeconds;
+        else if (act === 'spyglassOff') this.spyglassLeft = 0;
+        else if (act !== null) this.fightZoom = steps[Math.max(0, Math.min(steps.length - 1, at + (act === 'zoomIn' ? 1 : -1)))] ?? null;
+        return;
+      }
       const action = wheelAction(-step, this.spyglassLeft > 0, this.panel.values.zoom <= (viewJson.manualZoomSteps[0] ?? 1) + 1e-6);
       if (action === 'spyglassOn') this.spyglassLeft = viewJson.spyglassSeconds;
       else if (action === 'spyglassOff') this.spyglassLeft = 0;
@@ -855,13 +871,18 @@ export class SeaScene extends Phaser.Scene {
         }
         if (this.touch) {
           // HC-6 (your wish 21 Dec): on a phone a plain tap aims (a tap on a port opens its card on release); a LONG press on free sea sets the course
-          if (second) return void this.courseClick(p.x, p.y, true);
+          if (this.mapBigUntil > this.time.now && !second) return void (this.mapBigUntil = 0); // MOB-2: a tap beside the big map only closes it
+          const onFoe = this.clickTarget(p.x, p.y)?.kind === 'foe';
+          const does = tapDoes(this.screenMode.mode, onFoe);
+          if (second && does === 'aim') return void this.courseClick(p.x, p.y, true);
           const at = this.toWorld(p.x, p.y, this.panel.values.pixelsPerMetre * this.shownZoom);
           if (this.portAt(at.x, at.y, this.panel.values.pixelsPerMetre * this.shownZoom) >= 0) return;
-          // MOB-1 (your wish 26 Dec): on a quiet sea a tap sets the course (nothing to aim at); in a fight it aims and a long press steers, as before
-          if (this.screenMode.mode === 'sail') return void this.courseClick(p.x, p.y, false);
-          this.seaPress = { x: p.x, y: p.y, at: this.time.now };
-          this.touchAimTap(p.x, p.y, false);
+          // MOB-2 (your test 26 Dec): a tap never steers: it aims (an enemy, or the sea in a fight); a finger HELD on a quiet sea sets the course
+          if (does === 'aim') this.touchAimTap(p.x, p.y, false);
+          else {
+            this.seaPress = { x: p.x, y: p.y, at: this.time.now };
+            if (this.holdHints-- > 0) this.say('HOLD THE SEA: COURSE', true, 1800);
+          }
           return;
         }
         if (this.clickMode === 'course' && !single && !(this.touch === null && this.keys.SHIFT.isDown && !this.modClick(p))) return void this.courseClick(p.x, p.y, second, this.touch === null && this.modClick(p));
@@ -944,7 +965,11 @@ export class SeaScene extends Phaser.Scene {
     this.minimap = new Minimap(this, isTouch, (sea) => {
       // M3 step 7c: in the arena a click on the minimap moves the view there (M still opens the chart).
       if (this.arena && !this.chart.isOpen()) this.freeView = sea;
-      else this.chart.setOpen(!this.chart.isOpen());
+      else if (this.touch && !this.chart.isOpen() && this.mapBigUntil <= this.time.now) this.mapBigUntil = this.time.now + viewJson.touchMap.openSeconds * 1000; // MOB-2: the first tap makes it big for a while
+      else {
+        this.mapBigUntil = 0;
+        this.chart.setOpen(!this.chart.isOpen());
+      }
     });
     this.boardingUi = new BoardingUi(
       this,
@@ -1714,8 +1739,10 @@ export class SeaScene extends Phaser.Scene {
     // The spyglass (or the panel's "look ahead" off) puts the ship exactly in the middle.
     const spyglassOn = this.spyglassLeft > 0;
     const myClass = SHIP_CLASSES[myShip.shipClass];
-    const goalLead =
-      v.combatCamera && !spyglassOn && myClass
+    const framed = this.framed === null || spyglassOn || !this.fightView() ? undefined : this.ship(this.framed);
+    const goalLead = framed
+      ? fightShift(myShip, framed, v.pixelsPerMetre * this.zoomGoal, cam.width, cam.height, this.turn, viewJson.fightCamera) // MOB-2: you and the enemy between the buttons
+      : v.combatCamera && !spyglassOn && myClass
         ? leadOffset(me.headingRad, myShip.speed, myClass.maxSpeed, myClass.length * viewJson.cameraLeadHulls, halfW, halfH, viewJson.cameraCircleMaxShare)
         : { x: 0, y: 0 };
     this.cameraLead = smoothToward(this.cameraLead, goalLead, seconds, viewJson.combatCameraSmoothing * 3);
@@ -1813,7 +1840,7 @@ export class SeaScene extends Phaser.Scene {
     const cosT = Math.abs(Math.cos(this.turn));
     const sinT = Math.abs(Math.sin(this.turn));
     const viewNow = { x: (cam.scrollX + cam.width / 2) / s, y: (cam.scrollY + cam.height / 2) / s, halfW: halfW * cosT + halfH * sinT, halfH: halfW * sinT + halfH * cosT };
-    this.minimap.update(v.minimap && (this.arena || this.touch === null || this.look.map) && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
+    this.minimap.update(v.minimap && !(this.touch !== null && this.chart.isOpen()) && !this.endCardsShown(), this.chartState, myShip, shipsOnScreen, seconds, this.panel.openWidthCss() / layout.cssZoom, viewNow, this.arena ? [] : (routeOf(this.sim.world, this.myId)?.points ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.legs ?? []), this.arena ? [] : (routeOf(this.sim.world, this.myId)?.later ?? []));
     this.hud.setDebugBeside(this.arena && this.arenaHud.right() > 0 ? { x: this.arenaHud.right() + 10, y: this.arenaHud.top() + 3 } : null);
     this.hud.update({
       soundOn: v.sound,
@@ -2061,6 +2088,8 @@ export class SeaScene extends Phaser.Scene {
   private chooseZoom(): number {
     const v = this.panel.values;
     const me = this.sim.world.ships[this.focusIndex];
+    if (this.fightView()) return this.fightZoom ?? viewJson.fightCamera.zoom;
+    if (this.touch && !this.arena) return v.zoom; // MOB-2: no enemy near: your own zoom
     if (!v.autoZoom || !me || this.freeView) return v.zoom;
     const seen = knownShips(this.sim.world, me.id, observerSeesAll(this.arena, v.botEyes));
     const others = this.sim.world.ships.filter((sh, i) => sh.id !== me.id && !sh.sunk && (seen[i]?.shown ?? true) && !neutralTo(this.sim.world, me, sh)); // (M4b step 3: the camera does not frame a ship you cannot see)
@@ -2786,9 +2815,11 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** UI-10: the parchment to read at this place of the screen, if any. */
-  private readingAt(x: number, y: number): 'paper' | 'target' | null {
+  private readingAt(x: number, y: number): 'paper' | 'target' | 'log' | 'screen' | null {
     const over = (r: { x: number; y: number; w: number; h: number } | null): boolean => r !== null && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-    if (this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen()) return 'paper';
+    if (this.touch && this.messages.windowOpen()) return 'log';
+    if (this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || (this.touch && this.shipConsole.isShown())) return 'paper';
+    if (this.touch && (this.touchMenu?.isOpen() || (this.paused && !this.anyCardOpen()))) return 'screen';
     if (over(this.targetWindow.bounds())) return 'target';
     return [this.boardingUi.toastBounds(), this.legendCard.bounds(), this.legendStory.bounds(), this.jobCard.bounds(), this.mysticCard.bounds()].some(over) ? 'paper' : null;
   }
@@ -3018,6 +3049,9 @@ export class SeaScene extends Phaser.Scene {
   private startChase(id: number): void {
     const foe = this.ship(id);
     if (!foe || foe.sunk) return;
+    const mine = this.ship(this.myId);
+    if (this.touch && mine && Math.hypot(foe.x - mine.x, foe.y - mine.y) <= viewJson.touchHelm.chaseEndM) return void this.say('TOO CLOSE TO CHASE', false, 1800);
+    this.noteTouch(`chase ship ${id}`);
     this.pendingCourse = null;
     this.chase = { id, sentAt: this.time.now, lastAt: -1e9 };
     const seenAs = contactOf(this.sim.world, this.myId, id);
@@ -3037,6 +3071,11 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     if (this.time.now - c.sentAt > 600 && route?.course === undefined) return void (this.chase = null); // the rudder, the chart or a route took the helm back
+    if (this.touch && Math.hypot(foe.x - me.x, foe.y - me.y) <= viewJson.touchHelm.chaseEndM) {
+      this.chase = null; // MOB-2 (your test 26 Dec): near her the helm is yours: nothing turns the ship while you aim
+      this.noteTouch(`the chase ends near ship ${c.id}`);
+      return void this.say('CLOSE: THE HELM IS YOURS', false, 2200);
+    }
     if (this.time.now - c.lastAt < 500) return;
     c.lastAt = this.time.now;
     const dist = Math.hypot(foe.x - me.x, foe.y - me.y);
@@ -3121,10 +3160,37 @@ export class SeaScene extends Phaser.Scene {
     this.longPressCourse(sp.x, sp.y);
   }
 
+  private holdHints = 2; // MOB-2: the first taps on a quiet sea tell what to do
+  private routeAskedAt = -Infinity; // MOB-2: a hold on the sea asked to be repeated (a way from the chart is laid)
+  private mapBigUntil = 0; // MOB-2: the map of a touch screen is big until then
+  private fightZoom: number | null = null; // MOB-2: the zoom your fingers chose in this fight
+  private framed: number | null = null; // MOB-2: the enemy the camera frames with you
+
+  /** MOB-2: the log tells what the fingers did to the helm and the screen (a phone's log is read later). */
+  private noteTouch(what: string): void {
+    if (this.touch) this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `TOUCH: ${what}`);
+  }
+
+  /** MOB-2: does the fight camera of a touch screen lead now? */
+  private fightView(): boolean {
+    return this.touch !== null && !this.arena && !this.freeView && this.screenMode.mode === 'fight';
+  }
+
   /** HC-6: the course (or chase) of a long press at screen (x, y). The marker stays on that point. */
   private longPressCourse(x: number, y: number): void {
     const me = this.ship(this.myId);
     if (!me || me.sunk || !this.started) return;
+    if (this.touch) {
+      const onRoute = (routeOf(this.sim.world, this.myId)?.points.length ?? 0) > 0;
+      const does = holdDoes(this.screenMode.mode, this.clickTarget(x, y)?.kind === 'foe', onRoute, (this.time.now - this.routeAskedAt) / 1000, viewJson.touchHelm.askSeconds);
+      if (does === 'nothing') return;
+      if (does === 'ask') {
+        this.routeAskedAt = this.time.now;
+        return void this.say('ON ROUTE. HOLD AGAIN TO LEAVE IT', false, viewJson.touchHelm.askSeconds * 1000);
+      }
+      this.routeAskedAt = -Infinity;
+      this.noteTouch(`course to (${Math.round(this.toWorld(x, y, this.panel.values.pixelsPerMetre * this.shownZoom).x)}, ${Math.round(this.toWorld(x, y, this.panel.values.pixelsPerMetre * this.shownZoom).y)})${onRoute ? ', the route is left' : ''}`);
+    }
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
     const at = this.toWorld(x, y, s);
     const { target } = this.clickPlan(x, y);
@@ -3898,10 +3964,13 @@ export class SeaScene extends Phaser.Scene {
     if (this.arena) return this.touch.setLook({ guns: true, tools: true, corner: false, padAlpha: 1 });
     const nowS = world.tick / 30;
     let foeM = Infinity;
+    const foes: { id: number; m: number }[] = [];
     for (const sh of world.ships) {
       if (sh.id === me.id || sh.sunk || sh.abandoned || sh.team === me.team || !(this.knownIds.get(sh.id) ?? false) || neutralTo(world, me, sh)) continue;
       if (sh.nation === 'netherlands' && world.bots.find((x) => x.shipId === sh.id)?.enemyId !== me.id) continue; // the Dutch are at war with nobody
-      foeM = Math.min(foeM, Math.hypot(sh.x - me.x, sh.y - me.y));
+      const m = Math.hypot(sh.x - me.x, sh.y - me.y);
+      foes.push({ id: sh.id, m });
+      foeM = Math.min(foeM, m);
     }
     const params = SHIP_CLASSES[me.shipClass];
     const lg = world.legends;
@@ -3909,12 +3978,22 @@ export class SeaScene extends Phaser.Scene {
     for (const b of beasts) if (b) foeM = Math.min(foeM, Math.hypot(b.x - me.x, b.y - me.y));
     if (inSafeWater(me.x, me.y)) foeM = Infinity; // nobody fights in the safe water of a port
     const danger = nowS < this.dangerUntil || me.offender !== undefined || (this.aimTouch !== null && this.time.now < this.aimTouch.until) || (!!params && !me.sunk && gunsLoading(me, params));
+    const was = this.screenMode.mode;
     const mode = stepScreenMode(this.screenMode, { foeM, danger }, nowS, viewJson.screenMode);
+    if (mode !== was) {
+      this.fightZoom = null;
+      this.noteTouch(mode === 'fight' ? `the screen of a fight (${foeM < Infinity ? `an enemy at ${Math.round(foeM)} m` : 'danger'})` : 'the screen of a quiet sea');
+    }
+    const aimed = this.aimTouch !== null && this.time.now < this.aimTouch.until ? this.aimTouch.targetId : null;
+    this.framed = mode === 'fight' ? framedFoe(foes.filter((f) => f.m <= viewJson.screenMode.leaveM), this.framed, aimed, viewJson.fightCamera.switchShare) : null;
+    if (this.screenTaken() || this.paused) this.mapBigUntil = 0;
     this.look = screenLook(mode, isCompact(this.scale.height), this.actionNow !== null);
     this.touch.setLook({ guns: this.look.guns, tools: this.look.tools, corner: true, padAlpha: this.look.padAlpha });
     this.strips?.setVisible(this.look.guns);
     const career = world.career;
-    this.touchMenu?.update(this.started && !this.ended && !this.paused && !this.screenTaken(), {
+    const mapBig = this.mapBigUntil > this.time.now;
+    this.minimap.setForm(mapBig ? 'big' : this.look.map);
+    this.touchMenu?.update(!mapBig && this.started && !this.ended && !this.paused && !this.screenTaken(), {
       career: career !== undefined,
       lan: this.lanOn(),
       unread: this.messages.unreadCount(this.messageLog),
@@ -3923,6 +4002,7 @@ export class SeaScene extends Phaser.Scene {
       lamps: !!world.daylight,
       lampsLit: lanternsLit(me),
       soundOn: this.panel.values.sound,
+      text: this.screenFit.isPhone ? (uiSize() === 'big' ? 'A-' : 'A+') : '',
     });
   }
 
@@ -3980,6 +4060,7 @@ export class SeaScene extends Phaser.Scene {
     } else if (id === 'friends') this.callHelp();
     else if (id === 'lamp') this.toggleLanterns();
     else if (id === 'sound') this.panel.toggleSound();
+    else if (id === 'text') this.toggleTextSize();
     else if (id === 'lan') this.lanTools?.show();
     else if (id === 'setup') this.setPaused(true);
     else if (id === 'end') this.endGame();
@@ -4011,6 +4092,11 @@ export class SeaScene extends Phaser.Scene {
     setUiSize(next);
     this.screenFit.apply();
     if (this.paused) this.showPauseMenu();
+  }
+
+  /** MOB-2: two fingers over the menu or the pause window: apart = BIG, together = STANDARD. */
+  private setTextBig(by: number): void {
+    if (by !== 0 && this.screenFit.isPhone && (uiSize() === 'big') !== by > 0) this.toggleTextSize();
   }
 
   /** LS-3: a message when your ship sails into rain, a squall or snow, and when a waterspout comes in sight. */

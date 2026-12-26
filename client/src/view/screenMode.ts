@@ -43,12 +43,13 @@ export function stepScreenMode(s: ScreenModeState, f: ScreenFacts, nowS: number,
 export interface ScreenLook {
   guns: boolean; // the fire cross and the elevation strip
   tools: boolean; // the clock and the binoculars in the right bottom corner
-  map: boolean;
+  /** MOB-2: a phone keeps a small map in a fight (it was gone). */
+  map: 'small' | 'plain';
   padAlpha: number;
 }
 
 /** `phone`: a low screen (a tablet has room for the map in a fight too); `action`: the big round button (PORT, LAND ...) is up. */
 export function screenLook(mode: ScreenMode, phone: boolean, action: boolean): ScreenLook {
   const fight = mode === 'fight';
-  return { guns: fight, tools: !fight && !action, map: !fight || !phone, padAlpha: fight ? 1 : 0.5 };
+  return { guns: fight, tools: !fight && !action, map: fight && phone ? 'small' : 'plain', padAlpha: fight ? 1 : 0.5 };
 }

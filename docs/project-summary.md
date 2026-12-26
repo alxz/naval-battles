@@ -371,3 +371,7 @@ D170. `AssaultMeans` 'gun', `VillageTrick` 'grape', `villageAttack.salvo`; `Assa
 ## MOB-1 (26 Dec 2026)
 
 D171, touch screens only. `view/screenMode.ts` (`stepScreenMode`, `screenLook`), `view/actionWord.ts`, `view/shortMessage.ts`, `view/touchMenu.ts` (pure, tested); `scenes/ActionButton.ts`, `ShortLine.ts`, `TouchMenu.ts`, `PhoneLog.ts`. `SeaScene.stepScreen` picks the mode, `stepShortLine` turns toasts into a line, `pickMenu` runs a square. Numbers in `data/view.json` (`screenMode`, `shortMessage`). The top panel with its chevron is for the arena only on a touch screen. Next: MOB-2 (fight camera 0.667), MOB-3 (fire joystick, plan in `mobile-ui-plan-ru.md`).
+
+## MOB-2 (26 Dec 2026)
+
+D172, touch screens only. `view/fightCamera.ts` (`freeSea`, `fightShift`, `framedFoe`), `view/touchHelm.ts` (`tapDoes`, `holdDoes`), `mapRect` in `view/hudLayout.ts`, `scenes/tapZone.ts` (`onTap`: a press counts when the finger goes up). `Minimap.setForm` small / plain / big. `PhoneLog` has three sizes of letters. Log lines `TOUCH:`. Numbers in `data/view.json` (`fightCamera`, `fightZoomSteps`, `touchHelm`, `touchMap`). Next: MOB-3, the fire joystick.

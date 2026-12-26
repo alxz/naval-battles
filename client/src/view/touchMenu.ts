@@ -3,7 +3,7 @@
 import type { IconKey } from './boardingIcons';
 import type { Rect } from './hudLayout';
 
-export type MenuId = 'goals' | 'log' | 'captain' | 'ship' | 'orders' | 'friends' | 'lamp' | 'sound' | 'resume' | 'lan' | 'setup' | 'end';
+export type MenuId = 'goals' | 'log' | 'captain' | 'ship' | 'orders' | 'friends' | 'lamp' | 'sound' | 'resume' | 'lan' | 'text' | 'setup' | 'end';
 
 export interface MenuFacts {
   career: boolean;
@@ -16,6 +16,8 @@ export interface MenuFacts {
   lamps: boolean;
   lampsLit: boolean;
   soundOn: boolean;
+  /** MOB-2: what the letters button does now: 'A+' or 'A-' ('' = no button: a tablet has one size). */
+  text: string;
 }
 
 export interface MenuTile {
@@ -59,7 +61,7 @@ export interface MenuLayout {
   foot: FootButton[];
 }
 
-export function menuLayout(width: number, height: number, lan: boolean, career = false): MenuLayout {
+export function menuLayout(width: number, height: number, lan: boolean, career = false, text = ''): MenuLayout {
   const w = Math.min(width - 16, 620);
   const h = Math.min(height - 16, 340);
   const x0 = Math.round((width - w) / 2);
@@ -71,7 +73,7 @@ export function menuLayout(width: number, height: number, lan: boolean, career =
   const tiles = Array.from({ length: 8 }, (_, i) => ({ x: x0 + (i % 4) * (tw + gap), y: y0 + Math.floor(i / 4) * (th + gap), w: tw, h: th }));
   const y = y0 + 2 * (th + gap);
   const small = Math.floor((w - 4 * gap) / 5);
-  const right: [MenuId, string][] = [...(lan ? [['lan', 'LAN'] as [MenuId, string]] : []), ['setup', 'MORE'], ['end', career ? 'QUIT' : 'END']]; // (a career is saved: it does not end)
+  const right: [MenuId, string][] = [...(lan ? [['lan', 'LAN'] as [MenuId, string]] : []), ...(text ? [['text', text] as [MenuId, string]] : []), ['setup', 'MORE'], ['end', career ? 'QUIT' : 'END']]; // (a career is saved: it does not end)
   const foot: FootButton[] = [{ id: 'resume', word: lan ? 'BACK' : 'RESUME', r: { x: x0, y, w: w - right.length * (small + gap), h: footH } }];
   right.forEach(([id, word], i) => foot.push({ id, word, r: { x: x0 + w - (right.length - i) * small - (right.length - 1 - i) * gap, y, w: small, h: footH } }));
   return { tiles, foot };

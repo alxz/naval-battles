@@ -59,5 +59,9 @@
   "soloStartM": { "x": 6500, "y": 1800 },
   "gunHud": { "hideAfterSeconds": 4, "fadeSeconds": 0.4, "restAmmoAlpha": 0.55, "restStripAlpha": 0.35 },
   "screenMode": { "enterM": 450, "leaveM": 600, "quietSeconds": 8 },
+  "fightCamera": { "zoom": 0.667, "lean": 0.25, "marginPx": 14, "switchShare": 0.7 },
+  "fightZoomSteps": [0.667, 1, 1.5, 2],
+  "touchHelm": { "askSeconds": 4, "chaseEndM": 250 },
+  "touchMap": { "openSeconds": 6 },
   "shortMessage": { "seconds": 4, "badSeconds": 7 }
 }

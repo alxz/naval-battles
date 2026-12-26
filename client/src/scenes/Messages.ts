@@ -78,6 +78,11 @@ export class Messages {
     return Math.max(0, log.total - Math.min(this.readTotal, log.total));
   }
 
+  /** MOB-2: two fingers over the log of a touch screen. */
+  stepLetters(by: number): void {
+    this.phoneLog.stepLetters(by);
+  }
+
   /** The icon's rectangle; null while hidden. */
   bounds(): { x: number; y: number; w: number; h: number } | null {
     return this.shown ? this.plate : null;

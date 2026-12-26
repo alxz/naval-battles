@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { iconSize } from '../view/boardingIcons';
 import { cardColumns } from '../view/shipConsole';
 import type { CardCell, ShipCard } from '../view/shipConsole';
+import { onTap } from './tapZone';
 import { charWidth, messageSize, setMessageSize } from '../view/messageSize';
 import { makeIconTextures } from './iconTextures';
 import { INK, drawScroll } from './scrollPaper';
@@ -45,7 +46,7 @@ export class ShipConsole {
     makeIconTextures(scene);
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH);
-    this.blocker.on('pointerdown', () => {
+    onTap(scene, this.blocker, () => {
       if (!this.shown) return;
       if (this.page < this.pages - 1) {
         this.page++;

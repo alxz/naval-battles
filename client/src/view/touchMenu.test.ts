@@ -5,13 +5,13 @@ import { menuBadge, menuLayout, menuTiles } from './touchMenu';
 
 const SCREENS = [[507, 234], [520, 240], [633, 292], [480, 222], [590, 410]] as const;
 const inside = (r: Rect, w: number, h: number): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
-const facts = { career: true, lan: false, unread: 0, goalNews: false, points: 0, lamps: true, lampsLit: true, soundOn: true };
+const facts = { career: true, lan: false, unread: 0, goalNews: false, points: 0, lamps: true, lampsLit: true, soundOn: true, text: 'A+' };
 
 describe('MOB-1: the menu of a touch screen', () => {
   for (const [w, h] of SCREENS)
     for (const lan of [false, true])
       it(`${w} x ${h}${lan ? ' LAN' : ''}: everything on the screen, nothing on top of anything, big enough for a finger`, () => {
-        const l = menuLayout(w, h, lan);
+        const l = menuLayout(w, h, lan, true, 'A-');
         const all = [...l.tiles, ...l.foot.map((b) => b.r)];
         for (const r of all) {
           expect(inside(r, w, h)).toBe(true);
@@ -57,7 +57,7 @@ describe('MOB-1: the places on a touch screen', () => {
 });
 
 describe('MOB-1 the words of the menu', () => {
-  const facts = { career: true, lan: false, unread: 0, goalNews: false, points: 0, lamps: true, lampsLit: false, soundOn: false };
+  const facts = { career: true, lan: false, unread: 0, goalNews: false, points: 0, lamps: true, lampsLit: false, soundOn: false, text: '' };
   it('are at most 8 letters, so they fit a square of a small phone', () => {
     for (const lit of [true, false]) for (const t of menuTiles({ ...facts, lampsLit: lit, soundOn: lit })) expect(t.word.length).toBeLessThanOrEqual(8);
   });

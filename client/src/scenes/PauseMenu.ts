@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { onTap } from './tapZone';
 import { pauseLayout, pauseThumb } from '../view/pauseLayout';
 import { textStyle } from './text';
 
@@ -60,7 +61,7 @@ export class PauseMenu {
     ] as const) {
       const text = scene.add.text(0, 0, label, textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(142);
       const hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(142);
-      hit.on('pointerdown', () => {
+      onTap(scene, hit, () => {
         if (this.shown) action();
       });
       this.buttons.push({ text, hit });

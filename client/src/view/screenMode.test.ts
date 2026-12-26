@@ -33,10 +33,10 @@ describe('MOB-1: the mode of a touch screen', () => {
     expect(viewJson.screenMode.leaveM).toBeGreaterThan(viewJson.screenMode.enterM);
     expect(viewJson.screenMode.enterM).toBeGreaterThan(212); // the guns must be there before they reach
   });
-  it('what stands on the screen: the guns only in a fight, the map there only on a tablet, no tools under the round button', () => {
-    expect(screenLook('sail', true, false)).toEqual({ guns: false, tools: true, map: true, padAlpha: 0.5 });
+  it('what stands on the screen: the guns only in a fight, a small map there on a phone, no tools under the round button', () => {
+    expect(screenLook('sail', true, false)).toEqual({ guns: false, tools: true, map: 'plain', padAlpha: 0.5 });
     expect(screenLook('sail', true, true).tools).toBe(false);
-    expect(screenLook('fight', true, false)).toEqual({ guns: true, tools: false, map: false, padAlpha: 1 });
-    expect(screenLook('fight', false, false).map).toBe(true);
+    expect(screenLook('fight', true, false)).toEqual({ guns: true, tools: false, map: 'small', padAlpha: 1 });
+    expect(screenLook('fight', false, false).map).toBe('plain');
   });
 });

@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'MOB-1: the touch screen. Two modes: quiet sailing (few things on the screen, a tap on the sea sets the course) and a fight (guns, target). One menu button with eight big squares, one round button for PORT / LAND / BOARD, messages as an icon and two words, a big log. The digits of the speed no longer run into the sails';
+export const BUILD_NOTE = 'MOB-2: the phone after your test. A tap never steers: a finger held on a quiet sea sets the course, a way laid on the chart asks for a second hold, no chase near an enemy. The camera of a fight stands farther off and keeps both ships between the buttons. The map stays in a fight, a tap makes it big. Letters: a button and two fingers in the log, the menu, the pause window';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

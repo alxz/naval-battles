@@ -2,13 +2,21 @@ import type Phaser from 'phaser';
 import { clockText } from '../view/messageLog';
 import type { LogMessage } from '../view/messageLog';
 import { shortMessage } from '../view/shortMessage';
+import { loadTextSize, nextTextSize, saveTextSize, stepTextSize, TEXT_SIZE_LABELS } from '../view/textSize';
+import type { TextSize } from '../view/textSize';
 import { wrapWords } from '../view/boardingUi';
 import { makeIconTextures } from './iconTextures';
 import { FONT_SMALL, paint, textStyle } from './text';
 
 const DEPTH = 150;
 const HEAD_H = 32;
-const ROW_H = 44;
+/** MOB-2 (your test 26 Dec): three sizes of letters: the rows, the words, the picture's scale. */
+const LETTERS = [
+  { rowH: 28, px: 8, icon: 1, chars: 5.8 },
+  { rowH: 44, px: 16, icon: 2, chars: 11.5 },
+  { rowH: 58, px: 24, icon: 3, chars: 17.2 },
+] as const;
+const LETTERS_KEY = 'naval.logLetters';
 const INK = { plain: '#3c2210', good: '#1e6e28', bad: '#a02819', dim: '#785a32' };
 
 /**
@@ -22,6 +30,9 @@ export class PhoneLog {
   private readonly rows: { icon: Phaser.GameObjects.Image; words: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text; valueIcon: Phaser.GameObjects.Image; time: Phaser.GameObjects.Text }[] = [];
   private readonly blocker: Phaser.GameObjects.Zone;
   private readonly closeZone: Phaser.GameObjects.Zone;
+  private readonly sizeText: Phaser.GameObjects.Text;
+  private readonly sizeZone: Phaser.GameObjects.Zone;
+  private letters: TextSize = loadTextSize(LETTERS_KEY);
   private readonly scene: Phaser.Scene;
   private shown = false;
   private key = '';
@@ -40,6 +51,12 @@ export class PhoneLog {
     this.cross = this.text(16);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH);
     this.closeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 1);
+    this.sizeText = this.text(16);
+    this.sizeZone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 1);
+    this.sizeZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+      e.stopPropagation();
+      this.setLetters(nextTextSize(this.letters));
+    });
     this.closeZone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
       this.hide();
@@ -51,20 +68,38 @@ export class PhoneLog {
       this.rolled = false;
     });
     this.blocker.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (this.downY !== null && !this.rolled) this.tapped = p.y;
+      if (this.downY !== null && !this.rolled && scene.time.now > this.pinchedAt + 400) this.tapped = p.y;
       this.downY = null;
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.shown || this.downY === null || !p.isDown) return;
-      const steps = Math.trunc((this.downY - p.y) / (ROW_H * 0.6));
+      const steps = Math.trunc((this.downY - p.y) / (this.rowH() * 0.6));
       if (steps === 0) return;
-      this.downY -= steps * ROW_H * 0.6;
+      this.downY -= steps * this.rowH() * 0.6;
       this.rolled = true;
       this.first = Math.max(0, Math.min(this.count - this.fit, this.first + steps));
     });
   }
 
   private tapped: number | null = null;
+  private pinchedAt = -Infinity;
+
+  private rowH(): number {
+    return LETTERS[this.letters].rowH;
+  }
+
+  private setLetters(size: TextSize): void {
+    if (size === this.letters) return;
+    this.letters = size;
+    saveTextSize(LETTERS_KEY, size);
+  }
+
+  /** Two fingers: 1 bigger, -1 smaller. */
+  stepLetters(by: number): void {
+    this.pinchedAt = this.scene.time.now; // the fingers that go up now are no tap on a row
+    this.rolled = true;
+    if (by !== 0) this.setLetters(stepTextSize(this.letters, by));
+  }
 
   private text(px: 8 | 16): Phaser.GameObjects.Text {
     return this.scene.add.text(0, 0, '', { ...textStyle('small'), fontFamily: FONT_SMALL, fontSize: `${px}px` }).setScrollFactor(0).setDepth(DEPTH + 0.5).setVisible(false);
@@ -87,17 +122,21 @@ export class PhoneLog {
     this.clear();
     this.blocker.disableInteractive();
     this.closeZone.disableInteractive();
+    this.sizeZone.disableInteractive();
   }
 
   private clear(): void {
     this.g.clear();
     this.title.setVisible(false);
     this.cross.setVisible(false);
+    this.sizeText.setVisible(false);
     for (const r of this.rows) for (const o of Object.values(r)) o.setVisible(false);
   }
 
   show(items: readonly LogMessage[], version: number, width: number, height: number): void {
     this.shown = true;
+    const look = LETTERS[this.letters];
+    const ROW_H = look.rowH;
     const x = 6;
     const y = 4;
     const w = width - 12;
@@ -112,7 +151,7 @@ export class PhoneLog {
       this.openRow = m ?? null;
       this.tapped = null;
     }
-    const key = `${version}|${width}|${height}|${this.first}|${this.openRow ? newest.indexOf(this.openRow) : -1}`;
+    const key = `${version}|${width}|${height}|${this.first}|${this.letters}|${this.openRow ? newest.indexOf(this.openRow) : -1}`;
     if (key === this.key) return;
     this.key = key;
     this.clear();
@@ -126,6 +165,10 @@ export class PhoneLog {
     this.closeZone.setPosition(cx - 8, y).setSize(cs + 16, HEAD_H + 2);
     if (!this.closeZone.input?.enabled) this.closeZone.setInteractive();
     this.closeZone.input?.hitArea.setTo(0, 0, cs + 16, HEAD_H + 2);
+    paint(this.sizeText, TEXT_SIZE_LABELS[this.letters], INK.plain).setPosition(cx - 74, y + 9).setVisible(true);
+    this.sizeZone.setPosition(cx - 84, y).setSize(74, HEAD_H + 2);
+    if (!this.sizeZone.input?.enabled) this.sizeZone.setInteractive();
+    this.sizeZone.input?.hitArea.setTo(0, 0, 74, HEAD_H + 2);
     this.blocker.setSize(width, height);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, width, height);
@@ -137,8 +180,9 @@ export class PhoneLog {
       const cy = ry + (ROW_H - 3) / 2;
       const s = shortMessage(m);
       g.fillStyle((this.first + i) % 2 ? 0xdec690 : 0xf0deb0, 1).fillRect(x + 8, ry, w - 22, ROW_H - 3);
-      g.fillStyle(0x2d4868, 1).fillRect(x + 11, ry + 3, 35, 35);
-      r.icon.setTexture(`bi-${s.icon}`).setScale(2).setPosition(x + 28, ry + 20).setVisible(true);
+      const side = ROW_H - 9;
+      g.fillStyle(0x2d4868, 1).fillRect(x + 11, ry + 3, side, side);
+      r.icon.setTexture(`bi-${s.icon}`).setScale(look.icon).setPosition(x + 11 + Math.floor(side / 2), ry + 3 + Math.floor(side / 2)).setVisible(true);
       const right = x + w - 20;
       paint(r.time, clockText(m.atSeconds), INK.dim).setPosition(right, cy + 1).setVisible(true);
       let vx = right - 38;
@@ -147,9 +191,9 @@ export class PhoneLog {
           r.valueIcon.setTexture(`bi-${s.value.icon}`).setPosition(vx - 6, cy).setVisible(true);
           vx -= 16;
         }
-        paint(r.value, s.value.text, s.value.good ? INK.good : INK.bad).setPosition(vx, cy).setVisible(true);
+        paint(r.value.setFontSize(look.px), s.value.text, s.value.good ? INK.good : INK.bad).setPosition(vx, cy).setVisible(true);
       }
-      paint(r.words.setOrigin(0, 0.5), s.words, m.good ? INK.plain : INK.bad).setPosition(x + 54, cy).setVisible(true);
+      paint(r.words.setFontSize(look.px).setOrigin(0, 0.5), s.words, m.good ? INK.plain : INK.bad).setPosition(x + side + 19, cy).setVisible(true);
     });
     if (this.count > this.fit) {
       const th = this.fit * ROW_H - 3;
@@ -162,8 +206,8 @@ export class PhoneLog {
   private drawWhole(m: LogMessage, x: number, y: number, w: number): void {
     const r = this.row(0);
     r.icon.setTexture(`bi-${shortMessage(m).icon}`).setScale(3).setPosition(x + 34, y + HEAD_H + 26).setVisible(true);
-    const lines = wrapWords(`${m.title}. ${m.line}`.toUpperCase(), Math.floor((w - 90) / 11.5));
-    paint(r.words.setLineSpacing(3), lines.join('\n'), INK.plain).setOrigin(0, 0).setPosition(x + 66, y + HEAD_H + 6).setVisible(true);
+    const lines = wrapWords(`${m.title}. ${m.line}`.toUpperCase(), Math.floor((w - 90) / LETTERS[this.letters].chars));
+    paint(r.words.setFontSize(LETTERS[this.letters].px).setLineSpacing(3), lines.join('\n'), INK.plain).setOrigin(0, 0).setPosition(x + 66, y + HEAD_H + 6).setVisible(true);
     this.rows[0]!.time.setVisible(false);
   }
 }

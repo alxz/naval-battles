@@ -5,6 +5,7 @@ import { menuBadge, menuLayout, menuTiles } from '../view/touchMenu';
 import type { MenuFacts, MenuId } from '../view/touchMenu';
 import { VERSION } from '../view/version';
 import { makeIconTextures } from './iconTextures';
+import { onTap } from './tapZone';
 import { FONT_SMALL, paint, textStyle } from './text';
 
 const DEPTH = 138;
@@ -40,7 +41,7 @@ export class TouchMenu {
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH);
     this.blocker.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e.stopPropagation());
     this.version = text(8, DEPTH + 0.5).setText(VERSION).setAlpha(0.6).setOrigin(1, 1);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 13; i++) {
       const cell = {
         icon: scene.add.image(0, 0, 'bi-goal').setScrollFactor(0).setDepth(DEPTH + 0.5).setVisible(false),
         word: text(16, DEPTH + 0.5),
@@ -48,12 +49,12 @@ export class TouchMenu {
         zone: scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 1),
         id: null as MenuId | null,
       };
-      cell.zone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
-        e.stopPropagation();
+      cell.zone.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e.stopPropagation());
+      onTap(scene, cell.zone, () => {
         const id = cell.id;
         if (!this.open || !id) return;
         if (id === 'end' && scene.time.now > this.sureUntil) return void (this.sureUntil = scene.time.now + SURE_MS);
-        if (id !== 'sound') this.open = false; // the sound button only switches
+        if (id !== 'sound' && id !== 'text') this.open = false; // the sound and the letters only switch
         this.sureUntil = 0;
         if (id !== 'resume') onPick(id);
       });
@@ -122,7 +123,7 @@ export class TouchMenu {
     this.blocker.setSize(width, height);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, width, height);
-    const l = menuLayout(width, height, f.lan, f.career);
+    const l = menuLayout(width, height, f.lan, f.career, f.text);
     const press = (i: number, id: MenuId, r: Rect): void => {
       const c = this.cells[i]!;
       c.id = id;
