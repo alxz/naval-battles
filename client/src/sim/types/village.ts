@@ -166,7 +166,7 @@ export type WatchKind = 'even' | 'gate' | 'sides' | 'left' | 'right';
 export type ArmsKind = 'pikes' | 'muskets' | 'water';
 
 export type AssaultKind = 'hamlet' | 'stockade' | 'garrison';
-export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder';
+export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder' | 'gun';
 export type VillageDeed = 'spy' | 'bribe' | 'gate' | 'buy';
 export type CitadelChoice = 'terms' | 'storm';
 
@@ -174,7 +174,13 @@ export type CitadelChoice = 'terms' | 'storm';
 export type SmokeWay = 'village' | 'beach' | 'left' | 'right';
 
 /** VB-2c: what the captain on the walls prepares, one thing at most: men hidden in the bushes, a bonfire (at night), his own field set alight. */
-export type VillageTrick = 'none' | 'ambush' | 'fire' | 'burn';
+export type VillageTrick = 'none' | 'ambush' | 'fire' | 'burn' | 'grape'; // VB-2d: grape: a gun of the village turned to the gate
+
+/** VB-2d: what the guns did in a round: the broadside of the ship, the field gun (the gate down, grape, no shot because they rushed it, lost). */
+export interface GunNews {
+  what: 'salvo' | 'gate' | 'grape' | 'silent' | 'lost';
+  fell: number; // defenders
+}
 
 /** VB-2c: what a fire in the field does in round 1. */
 export interface BurnEffect {
@@ -250,6 +256,10 @@ export interface Assault {
   fireAt?: number; // VB-2c: at night: a bonfire of the village lights this road
   burn?: { smoke: SmokeWay; by: 'a' | 'd' }; // VB-2c: the field before the gate burns
   ambush?: { road: number; men: number }; // VB-2c: men in the bushes till round 1 (stays on a LAN host)
+  salvo?: number; // VB-2d: the ship fired first: 0..1 of a full broadside
+  grape?: boolean; // VB-2d: a gun of the village points at the road to the gate
+  gun?: { road: number; ready: boolean }; // VB-2d: the field gun of the attackers; ready from round 2 on
+  breach?: boolean; // VB-2d: it has shot the gate down
   sides?: LandKind[]; // VB-2b: the land beside the three roads
   trail?: { men: number; road: number; rounds: number }; // VB-2b: a party in the forest on this side: rounds it still walks
   behind?: { road: number; men: number }; // VB-2b: the coming round: on this road the guard is struck in the back
@@ -343,6 +353,7 @@ export interface AssaultParams {
   night: { lost: number; torchSpirit: number; fireLight: number; bonfire: number }; // VB-2c: without lights this share comes a round late; ...; the light of a fire against a hidden party; how often a village keeps a bonfire
   ambush: { share: number; kill: number; least: number; habit: number; rush: number; volley: number; hold: number; dark: number; cover: number; spirit: number; wary: number }; // VB-2c
   burn: Record<SmokeWay, BurnEffect> & { minWind: number; minutes: number; cost: number; homeCost: number; water: number }; // VB-2c
+  guns: { full: number; gate: number; kill: number; spirit: number; earth: number; silence: number; crew: number; grape: number; cost: number }; // VB-2d
   lieShift: number; // AI-1: when the attacker has just believed a shout, the next one is so much less often true
   bosun: { good: number; even: number; readySeconds: number; speed: number }; // VB-2a: the quick storm; AI-1: his words for the odds
   bot: { feintMen: number };

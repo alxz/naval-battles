@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { assetUrl } from '../assets';
 import artJson from '../data/boardingArt.json';
 import fieldJson from '../data/villageField.json';
-import { AssaultFight, BARS } from '../view/assaultFight';
+import { AssaultFight, BARS, GATE_GUN, gunPlace } from '../view/assaultFight';
 import type { FightSound, Fx, P } from '../view/assaultFight';
 import type { AssaultView } from '../view/assaultView';
 import { fieldCamera } from '../view/assaultView';
@@ -13,7 +13,7 @@ import type { Rect } from '../view/boardingLayout';
 import { barred, scenery } from '../view/villageScenery';
 
 /** What the field must know of the village. */
-export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation' | 'land' | 'fireAt' | 'smoke' | 'field' | 'torches'>;
+export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation' | 'land' | 'fireAt' | 'smoke' | 'field' | 'torches' | 'grape' | 'gun'> & { gunBeach?: boolean };
 
 const PEOPLE = artJson.people;
 const FRAMES = fieldJson.frames as unknown as Record<string, [number, number, number, number]>;
@@ -41,6 +41,7 @@ export class AssaultField {
   private bars: Phaser.GameObjects.Image[] = [];
   private flag: Phaser.GameObjects.Image | null = null;
   private mill: Phaser.GameObjects.Image | null = null;
+  private guns: Phaser.GameObjects.Image[] = []; // VB-2d: theirs at the gate, yours
   private readonly men: Phaser.GameObjects.Image[] = [];
   private patches: P[] = []; // VB-2c: the rows of the field before the gate
   private smoked = 0;
@@ -80,7 +81,7 @@ export class AssaultField {
   private build(view: FieldScene): void {
     const sheet = this.scene.textures.get('vf-things');
     if (!sheet.has('gate')) for (const [n, [x, y, w, h]] of Object.entries(FRAMES)) sheet.add(n, 0, x, y, w, h);
-    for (const im of [...this.things, ...this.bars, this.flag, this.mill, this.ground]) im?.destroy();
+    for (const im of [...this.things, ...this.bars, ...this.guns, this.flag, this.mill, this.ground]) im?.destroy();
     this.things = [];
     this.bars = [];
     this.mill = null;
@@ -103,6 +104,7 @@ export class AssaultField {
     const bars = barred(view.land);
     this.bars.forEach((im, i) => im.setVisible(bars[i]!));
     this.flag = this.image('flag-locals', 316, 72, 124, tint);
+    this.guns = [this.image('gun', 0, 0, 0, tint).setVisible(false), this.image('gun', 0, 0, 0, tint).setVisible(false)];
   }
 
   draw(rect: Rect, view: FieldScene, shot: FieldShot, flag: string, seconds: number): void {
@@ -132,6 +134,11 @@ export class AssaultField {
     this.flag?.setFrame(FRAMES[`flag-${flag}`] ? `flag-${flag}` : 'flag-locals');
     this.mill?.setFrame(`mill${Math.floor(f.time * 3) % 4}`);
     this.drawMen(view);
+    [view.grape ? GATE_GUN : null, view.gun >= 0 ? gunPlace(view.gun, !!view.gunBeach) : null].forEach((p, i) => {
+      const im = this.guns[i]!;
+      im.setVisible(p !== null);
+      if (p) im.setPosition(p.x - 15, p.y - 18).setDepth(p.y);
+    });
     if (view.smoke) this.drift = DRIFT[view.smoke];
     this.drawLight(view);
     this.high.clear();

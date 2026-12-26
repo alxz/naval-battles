@@ -4,10 +4,10 @@ import { ASSAULT, defendersLeft, splitMen } from '../sim/assault';
 import { captainOf } from '../sim/captains';
 import { landOf } from '../sim/villageLand';
 import type { AssaultKind, LandKind, SmokeWay, VillageLand, VillageTrick, World } from '../sim/types';
-import { bonfireAt, defenderNow, isNight, kindOf, smokeNow, toArmsLeft, tricksOpen, watchOf } from '../sim/villageAssault';
+import { gateGun, bonfireAt, defenderNow, isNight, kindOf, smokeNow, toArmsLeft, tricksOpen, watchOf } from '../sim/villageAssault';
 import { menToLand, sideKey } from '../sim/villages';
 import type { AssaultResult, FieldState, WoodParty } from './assaultView';
-import { assaultLayout, coatOf, fieldState, woodParty } from './assaultView';
+import { assaultLayout, coatOf, fieldState, gunAtGate, gunRoad, woodParty } from './assaultView';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 import type { ArmsChoice } from './defenceView';
@@ -36,6 +36,8 @@ export interface WallsView {
   tricks: VillageTrick[]; // VB-2c: what may be prepared here now
   smoke: SmokeWay | null; // VB-2c: where the smoke of your field would go
   fireAt: number;
+  grape: boolean; // VB-2d
+  gun: number;
   field: FieldState;
   torches: boolean;
   wood: WoodParty;
@@ -88,6 +90,8 @@ export function wallsView(world: World, myId: number): WallsView | null {
     tricks: s ? [] : tricksOpen(world, v),
     smoke: s ? (s.burn?.smoke ?? null) : smokeNow(world, v),
     fireAt: s ? (s.fireAt ?? -1) : bonfireAt(world, l, v),
+    grape: gunAtGate(s, gateGun(world, l, v, kind)),
+    gun: gunRoad(s),
     field: fieldState(world, v, s),
     torches: !!s?.torches,
     wood: { ...party, walking: -1 }, // nobody tells you of a party in the forest
@@ -156,6 +160,19 @@ export function wallsLayout(width: number, height: number): WallsLayout {
 
 /** VB-2c: the buttons of the plate, as wide as their number allows. */
 export const trickBoxes = (l: Pick<WallsLayout, 'tricksPlate'>, n: number): Rect[] => boxes(n, l.tricksPlate.x + 4, l.tricksPlate.y + 14, l.tricksPlate.w - 8, 24, 2);
+/** VB-2d: five of them only fit when a long word gets more room than a short one. */
+export function trickRow(l: Pick<WallsLayout, 'tricksPlate'>, tricks: readonly VillageTrick[]): Rect[] {
+  if (tricks.length < 5) return trickBoxes(l, tricks.length);
+  const part = tricks.map((t) => TRICK_WORDS[t].length + 1);
+  const room = l.tricksPlate.w - 8 - 2 * (tricks.length - 1);
+  const all = part.reduce((s, n) => s + n, 0);
+  let x = l.tricksPlate.x + 4;
+  return part.map((n) => {
+    const r = { x: Math.round(x), y: l.tricksPlate.y + 14, w: Math.floor((room * n) / all), h: 24 };
+    x += r.w + 2;
+    return r;
+  });
+}
 
 /** The end card for the captain on the walls. */
 export function wallsResult(name: string, e: { won: boolean; lostAttackers: number; lostDefenders: number; men: number; terms?: boolean }): AssaultResult {
@@ -165,10 +182,11 @@ export function wallsResult(name: string, e: { won: boolean; lostAttackers: numb
 }
 
 /** VB-2c: what the captain may prepare: one word for the button, a line for the plate. */
-export const TRICK_WORDS: Record<VillageTrick, string> = { none: 'NONE', ambush: 'AMBUSH', fire: 'BONFIRE', burn: 'BURN' };
+export const TRICK_WORDS: Record<VillageTrick, string> = { none: 'NONE', ambush: 'AMBUSH', fire: 'BONFIRE', burn: 'BURN', grape: 'GUN' };
 export function trickHelp(t: VillageTrick, smoke: SmokeWay | null): string {
   if (t === 'ambush') return 'HALF A POST HIDES IN THE BUSHES';
   if (t === 'fire') return 'LIGHTS ONE ROAD: NO SURPRISE';
+  if (t === 'grape') return 'ONE GUN AIMS AT THE GATE: GRAPE';
   if (t === 'burn') return { village: 'SMOKE BLINDS US: BAD', beach: 'SMOKE BLINDS THEM: GOOD', left: 'SMOKE HIDES THEIR LEFT ROAD', right: 'SMOKE HIDES THEIR RIGHT ROAD' }[smoke ?? 'village'];
   return 'PREPARE ONE THING';
 }

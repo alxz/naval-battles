@@ -3,7 +3,7 @@
 // The pure part (numbers, places) is view/assaultView.ts; the field is scenes/AssaultField.ts. It only sends commands.
 // Keys: Enter = the big button, Esc = back / leave, R V H = the style.
 import Phaser from 'phaser';
-import type { AssaultMeans, CitadelChoice, Mind, SimEvent, TrailEnd, VillageDeed, WaveStyle } from '../sim/types';
+import type { GunNews, AssaultMeans, CitadelChoice, Mind, SimEvent, TrailEnd, VillageDeed, WaveStyle } from '../sim/types';
 import {
   MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces, trailOdds,
 } from '../view/assaultView';
@@ -21,13 +21,13 @@ import { ASSAULT } from '../sim/assault';
 import { fitMen } from '../sim/villageLand';
 import { bosunOdds, bosunOrder, bosunParty, bosunPlan, bosunSays } from '../view/bosun';
 import type { AssaultField } from './AssaultField';
-import { LIGHT_WORDS, SMOKE_WORDS } from '../view/assaultView';
+import { LIGHT_WORDS, SALVO_WORDS, SMOKE_WORDS, gunNews } from '../view/assaultView';
 import { BoardPainter, INK } from './BoardPainter';
-import { drawCliff, drawLand } from './landSigns';
+import { drawCliff, drawGateGun, drawLand } from './landSigns';
 import type { SoundKey } from './Sounds';
 
 export interface AssaultScreenHost {
-  onAttack(men: number[], means: AssaultMeans[], mind?: Mind, how?: { torches?: boolean; burn?: boolean }): void;
+  onAttack(men: number[], means: AssaultMeans[], mind?: Mind, how?: { torches?: boolean; burn?: boolean; salvo?: boolean }): void;
   onRound(style: WaveStyle, help: boolean[], citadel?: CitadelChoice, mind?: Mind): void;
   onDeed(deed: VillageDeed, road?: number): void;
   onWithdraw(mind?: Mind): void;
@@ -77,7 +77,9 @@ export class AssaultScreen {
   private trail: TrailEnd | null = null; // VB-2b: news of the forest party, told when the round is over
   private torches = false; // VB-2c: your two choices on the beach
   private burn = false;
+  private salvo = false; // VB-2d: the ship fires first
   private wary = false; // VB-2c: the first round goes through bushes: a word of warning
+  private gunWord: readonly GunNews[] = []; // VB-2d
   private news: string | null = null; // VB-2c: an ambush, told when the round is over
   private help = [true, true, true];
   private count = READY_SECONDS;
@@ -154,6 +156,7 @@ export class AssaultScreen {
     this.trail = null;
     this.torches = view.alarmed; // (they are awake: nothing to hide)
     this.burn = false;
+    this.salvo = false;
     this.news = null;
     this.result = null;
     this.ending = null;
@@ -291,8 +294,12 @@ export class AssaultScreen {
       end: e.end,
       ...(next ? { wood: next.wood } : {}),
       ...(e.ambush ? { ambush: e.ambush.road } : {}),
+      ...(e.guns ? { guns: e.guns } : {}),
+      gun: before.stage === 'fight' ? before.gun : -1,
+      grape: before.stage === 'fight' && before.grape && !e.guns?.some((g) => g.what === 'salvo') && (before.yours[1] ?? 0) > 0,
     });
     this.news = e.ambush && next ? `AMBUSH IN THE BUSHES! ${e.ambush.lost} MEN FELL` : null;
+    this.gunWord = next ? (e.guns ?? []) : [];
     this.trail = e.trail && next?.phase === 'roads' ? e.trail : null;
   }
 
@@ -314,8 +321,11 @@ export class AssaultScreen {
     this.host.sfx(key, loudness, pan);
   }
 
-  /** VB-2b: word from the forest. */
+  /** VB-2b: word from the forest; VB-2d: or from the guns, when there is nothing worse to tell. */
   private tellTrail(): void {
+    const guns = gunNews(this.gunWord, true);
+    if (guns && !this.news && !this.trail) this.note = { text: guns, colour: this.gunWord.some((g) => g.what === 'lost' || g.what === 'silent') ? '#ff8a7a' : '#9be89a', left: NOTE_SECONDS + 3 };
+    this.gunWord = [];
     if (this.news) {
       this.note = { text: this.news, colour: '#ff8a7a', left: NOTE_SECONDS + 3 };
       this.news = null;
@@ -344,6 +354,7 @@ export class AssaultScreen {
     if (view.stage === 'landed') this.split = fitMen(view.land.sides, this.split);
     if (!view.night) this.torches = false;
     if (!view.smoke) this.burn = false;
+    if (!view.belief.broadside) this.salvo = false; // (she has sailed off, or has no men at her guns)
   }
 
   key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold' | 'quick'): void {
@@ -384,6 +395,7 @@ export class AssaultScreen {
       this.means = [...plan.means];
       this.torches = !!plan.torches;
       this.burn = !!plan.burn;
+      this.salvo = !!plan.salvo;
       this.note = { text: bosunSays(v), colour: '#ffe066', left: NOTE_SECONDS };
       this.tab = 'plan'; // you see his plan on the beach
     }
@@ -421,7 +433,7 @@ export class AssaultScreen {
     this.tried = 1.5;
     this.count = this.ready;
     if (remember) this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
-    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? mindOf({ why: bosunPlan(this.view).why, score: bosunPlan(this.view).win }) : undefined, { ...(this.torches ? { torches: true } : {}), ...(this.burn ? { burn: true } : {}) });
+    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? mindOf({ why: bosunPlan(this.view).why, score: bosunPlan(this.view).win }) : undefined, { ...(this.torches ? { torches: true } : {}), ...(this.burn ? { burn: true } : {}), ...(this.salvo ? { salvo: true } : {}) });
     this.wary = this.split.some((n, i) => n > 0 && this.view?.land.sides[i] === 'bush') && !this.bosun;
   }
 
@@ -481,7 +493,7 @@ export class AssaultScreen {
     const l = this.lay;
     const u = this.ui;
     const shot = this.shot(v);
-    this.field.draw(l.field, v.stage === 'landed' ? { ...v, torches: this.torches } : v, shot, this.flagNow(v), seconds);
+    this.field.draw(l.field, v.stage === 'landed' ? { ...v, torches: this.torches, gun: this.tab === 'plan' ? this.means.indexOf('gun') : -1, gunBeach: true } : v, shot, this.flagNow(v), seconds);
     this.buttons = [];
     u.begin();
     u.plate(l.header, INK.panel, INK.panel);
@@ -543,6 +555,7 @@ export class AssaultScreen {
     }
     if (v.stage === 'landed') {
       drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, undefined, v.fireAt);
+      if (v.grape && this.tab === 'plan') drawGateGun(u, (p) => this.field.toScreen(p));
       this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
       if (v.blockedBy !== '') this.drawWait(v);
       else if (this.tab === 'deeds') this.drawDeeds(v);
@@ -669,9 +682,9 @@ export class AssaultScreen {
   private drawBosunPlan(v: AssaultView): void {
     const l = this.lay;
     const men = this.split.reduce((n, m) => n + m, 0);
-    const keg = this.means.includes('powder') ? ', A POWDER KEG FOR THE GATE' : '';
+    const keg = this.means.includes('powder') ? ', A POWDER KEG FOR THE GATE' : this.means.includes('gun') ? ', A FIELD GUN' : '';
     const wide = l.ready.x - l.panel.x - 12;
-    const how = [...(v.night ? [this.torches ? 'WITH TORCHES' : 'WITHOUT LIGHTS'] : []), ...(this.burn ? ['HE BURNS THE FIELD'] : [])].join(', ');
+    const how = [...(v.night ? [this.torches ? 'WITH TORCHES' : 'WITHOUT LIGHTS'] : []), ...(this.burn ? ['HE BURNS THE FIELD'] : []), ...(this.salvo ? ['THE SHIP FIRES FIRST'] : [])].join(', ');
     if (how) {
       const r = { ...l.tricks[0]!, h: 14, y: l.tricks[0]!.y + l.tricks[0]!.h - 14 };
       this.ui.plate(r, INK.panel, INK.gold, 0.92);
@@ -700,7 +713,7 @@ export class AssaultScreen {
         // The path: no pots, no powder; what counts is whether they are seen.
         u.plate(r.means, INK.post, INK.light);
         const cx = r.means.x + r.means.w / 2;
-        u.text('main', this.split[i]! > 0 ? `~${trailOdds(v, this.split[i]!, this.torches)}%` : 'PATH', cx, r.means.y + r.means.h / 2 - 10, '#9be89a', 0.5, r.means.w - 4);
+        u.text('main', this.split[i]! > 0 ? `~${trailOdds(v, this.split[i]!, this.torches, this.salvo)}%` : 'PATH', cx, r.means.y + r.means.h / 2 - 10, '#9be89a', 0.5, r.means.w - 4);
         u.text('small', ['PASS UNSEEN', 'UNSEEN'], cx, r.means.y + r.means.h / 2 + 3, '#ffffff', 0.5, r.means.w - 4);
         return;
       }
@@ -717,6 +730,7 @@ export class AssaultScreen {
       this.button(at.shift()!, word, sub, this.torches ? 0xa85a16 : INK.deep, () => (this.torches = !this.torches));
     }
     if (v.smoke) this.button(at.shift()!, this.burn ? 'THE FIELD WILL BURN' : 'BURN THE FIELD', SMOKE_WORDS[v.smoke], this.burn ? INK.red : INK.post, () => (this.burn = !this.burn), '#ffffff', this.burn);
+    if (v.belief.broadside) this.button(l.salvo, SALVO_WORDS[this.salvo ? 'on' : 'off'][0], SALVO_WORDS[this.salvo ? 'on' : 'off'][1], this.salvo ? INK.red : INK.post, () => (this.salvo = !this.salvo), '#ffffff', this.salvo);
     if (v.toArms > 0) this.button(l.onward, `${v.toArms} S`, 'THEY RUN TO ARMS', INK.green, null);
     else this.button(l.onward, 'START', v.onWalls ? 'HE WAITS FOR YOU' : '', INK.green, this.split.some((n) => n > 0) ? () => this.attack() : null);
   }

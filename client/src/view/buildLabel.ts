@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'FIX-1: a captain in a taken caravel or fluyt no longer breaks the step once a second (jerks, lost sounds and messages); the prize window says in red when the ship you took will sink by her leak or fire';
+export const BUILD_NOTE = 'VB-2d: guns at a village. The ship may fire first (the gate breaks, but all wake), one field gun goes with a group (a round to set up, then the gate, then grape; a RUSH keeps it silent), a gun of the village may aim at the gate. Boarders with 1.6 times the men are never thrown back';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

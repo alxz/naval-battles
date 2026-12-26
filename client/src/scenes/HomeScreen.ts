@@ -193,7 +193,7 @@ export class HomeScreen {
   private draw(v: HomeView, seconds: number, lan: boolean): void {
     const l = this.lay;
     const u = this.ui;
-    this.field.draw(l.field, { ...v, fireAt: -1, smoke: null, torches: false }, 'all', v.mine, seconds);
+    this.field.draw(l.field, { ...v, fireAt: -1, smoke: null, torches: false, grape: false, gun: -1 }, 'all', v.mine, seconds);
     this.field.takeSounds();
     u.begin();
     u.plate(l.header, INK.panel, INK.panel);

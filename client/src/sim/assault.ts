@@ -9,7 +9,7 @@ import { linePower, styleFactor } from './boarding2';
 import { BOARDING, WAVE } from './data';
 import { clamp } from './math';
 import { LAND, trailChance, type Stealth } from './villageLand';
-import type { Assault, AssaultMeans, AssaultParams, AssaultRoad, CitadelChoice, LandKind, TrailEnd, WaveStyle } from './types';
+import type { Assault, AssaultMeans, AssaultParams, AssaultRoad, CitadelChoice, GunNews, LandKind, TrailEnd, WaveStyle } from './types';
 
 export const ASSAULT = assaultJson as AssaultParams;
 
@@ -25,6 +25,7 @@ export interface AssaultSetting {
   gateOpen: boolean;
   stealth?: Stealth; // VB-2b: what hides a party in the forest
   ambushed?: { road: number; lost: number }[]; // VB-2c: when given, what an ambush did is noted here
+  guns?: GunNews[]; // VB-2d: when given, what the guns did is noted here
   news?: TrailEnd[]; // VB-2b: when given, how the walk of the forest party went is noted here
   dice?: number[][]; // LOG-1: when given, the rolls of every fight of the round are noted here [attacker, defender]
 }
@@ -74,8 +75,35 @@ export function coverOf(kind: Assault['kind'], road: number, means: AssaultMeans
   return full;
 }
 
-/** VB-2c: does the night still hide the attackers on this road in round 1? Not with torches, by a bonfire or by the light of a burning field. */
-export const inTheDark = (s: Pick<Assault, 'torches' | 'fireAt' | 'burn'>, road: number): boolean => !s.torches && s.fireAt !== road && !s.burn;
+/** VB-2c: does the night still hide the attackers on this road in round 1? Not with torches, by a bonfire or by the light of a burning field; VB-2d: nor after a broadside: all are awake. */
+export const inTheDark = (s: Pick<Assault, 'torches' | 'fireAt' | 'burn' | 'salvo'>, road: number): boolean => !s.torches && s.fireAt !== road && !s.burn && !s.salvo;
+
+/** VB-2d: how much of a full broadside this many guns are. */
+export const salvoOf = (guns: number, p: AssaultParams = ASSAULT): number => Math.round(clamp(guns / p.guns.full, 0, 1) * 100) / 100;
+
+/** VB-2d: what is left of a broadside behind earth and water: half. */
+const salvoFelt = (s: Pick<Assault, 'salvo' | 'arms'>, p: AssaultParams): number => (s.salvo ?? 0) * (s.arms === 'water' ? p.guns.earth : 1);
+
+/** VB-2d: the cover on this road now: the field gun shot the gate down, the ship shot it half to pieces. */
+export function coverNow(s: Assault, road: number, means: AssaultMeans, gateOpen: boolean, p: AssaultParams = ASSAULT): number {
+  const full = coverOf(s.kind, road, means, s.round, gateOpen, p);
+  if (road !== CENTRE) return full;
+  return s.breach ? 1 : 1 + (full - 1) * (1 - p.guns.gate * salvoFelt(s, p));
+}
+
+/** VB-2d: one shot of the field gun, before the men clash. A rush of the defenders is the answer to it: the gunners draw their sabres. */
+function fireGun(s: Assault, set: AssaultSetting, p: AssaultParams): GunNews | null {
+  const road = s.gun?.ready ? s.roads[s.gun.road] : undefined;
+  if (!road || road.a <= p.guns.crew || road.d <= 0 || road.repelled) return null;
+  if ((s.nextD ?? 'hold') === 'rush') return { what: 'silent', fell: 0 };
+  if (s.gun!.road === CENTRE && p.kinds[s.kind].gate && !set.gateOpen && !s.breach && road.means !== 'powder') {
+    s.breach = true;
+    return { what: 'gate', fell: 0 };
+  }
+  const fell = Math.min(road.d, Math.max(1, Math.round(Math.min(road.d, roadWidth(s.gun!.road, p, sideOf(s, s.gun!.road))) * p.guns.grape)));
+  road.d -= fell;
+  return { what: 'grape', fell };
+}
 
 /** VB-2c: how a fire in the field changes the defenders' power on this road in round 1 (water at hand halves it). */
 export function smokeOn(s: Pick<Assault, 'burn' | 'arms'>, road: number, p: AssaultParams = ASSAULT): number {
@@ -88,7 +116,7 @@ export function smokeOn(s: Pick<Assault, 'burn' | 'arms'>, road: number, p: Assa
 export const ambushKills = (hidden: number, a: number, styleA: WaveStyle, dark: boolean, p: AssaultParams = ASSAULT): number => Math.min(a, Math.round(hidden * p.ambush.kill * p.ambush[styleA] * (dark ? p.ambush.dark : 1)));
 
 /** VB-2c: what is true as the boats touch the beach, the same in the world and in the head of a computer. */
-export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number }, p: AssaultParams = ASSAULT): void {
+export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number; salvo?: number; grape?: boolean }, p: AssaultParams = ASSAULT): void {
   if (o.night) {
     if (o.torches) {
       s.torches = true;
@@ -110,6 +138,14 @@ export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fir
     s.aSpirit += p.burn[o.burn.smoke].aSpirit;
     s.dSpirit += p.burn[o.burn.smoke].dSpirit;
   }
+  // VB-2d: the guns. The broadside breaks the gate, a few men and their courage; the gun of the village waits at the gate; the field gun comes along.
+  s.grape = !!o.grape;
+  if (o.salvo) {
+    s.salvo = o.salvo;
+    s.dSpirit = Math.max(1, Math.round(s.dSpirit - p.guns.spirit * o.salvo));
+  }
+  const g = s.roads.findIndex((r) => r.means === 'gun' && r.a > p.guns.crew);
+  if (g >= 0) s.gun = { road: g, ready: false };
   const road = o.ambushAt;
   if (road !== undefined && road >= 0 && sideOf(s, road) === 'bush' && s.roads[road]!.d >= p.ambush.least) s.ambush = { road, men: Math.floor(s.roads[road]!.d * p.ambush.share) };
 }
@@ -249,7 +285,7 @@ function walkTrail(s: Assault, set: AssaultSetting, roll: () => number): void {
     return;
   }
   delete s.trail;
-  const passed = roll() < trailOf(t.men, s.roads[t.road]!.d, set.stealth ?? { night: false, fog: 0, alarm: false }, { torches: !!s.torches || s.fires > 0, fire: s.fireAt === t.road });
+  const passed = roll() < trailOf(t.men, s.roads[t.road]!.d, { ...(set.stealth ?? { night: false, fog: 0, alarm: false }), ...(s.salvo ? { alarm: true } : {}) }, { torches: !!s.torches || s.fires > 0, fire: s.fireAt === t.road });
   set.news?.push(passed ? 'passed' : 'noticed');
   const hot = [0, 1, 2].filter((i) => s.roads[i]!.a > 0 && s.roads[i]!.d > 0 && !s.roads[i]!.repelled).sort((x, y) => s.roads[y]!.a - s.roads[x]!.a)[0];
   const to = passed && hot !== undefined ? hot : t.road;
@@ -283,7 +319,7 @@ function citadel(s: Assault, set: AssaultSetting, orders: AssaultOrders, roll: (
     if (orders.answer ?? roll() < kind.terms) return 'terms';
   }
   const means = s.roads.map((r) => meansAgainst(r.means, s.arms));
-  const open = means.includes('powder') || (kind.citadel === 'house' && means.includes('fire'));
+  const open = means.includes('powder') || !!s.gun || (kind.citadel === 'house' && means.includes('fire'));
   if (!means.includes('powder') && kind.citadel === 'house' && means.includes('fire')) s.fires++;
   const menA = s.square.a;
   const menD = s.square.d;
@@ -336,24 +372,38 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
       s.aSpirit = Math.max(1, s.aSpirit - p.ambush.spirit);
       set.ambushed?.push({ road: trap.road, lost: fell });
     }
+    // VB-2d: first the ship, then the field gun.
+    if (first && s.salvo && s.roads[CENTRE]!.d > 0) {
+      const gate = s.roads[CENTRE]!;
+      const fell = Math.min(gate.d, Math.round(p.guns.kill * salvoFelt(s, p)));
+      gate.d -= fell;
+      lostD += fell;
+      set.guns?.push({ what: 'salvo', fell });
+    }
+    const shot = fireGun(s, set, p);
+    if (shot) {
+      lostD += shot.fell;
+      set.guns?.push(shot);
+    }
     s.roads.forEach((road, i) => {
       if (road.a <= 0 || road.d <= 0) return;
-      if (first && i === CENTRE && kind.cannon && !surprisedOn(i) && !(kind.gate && set.gateOpen)) {
+      if (first && i === CENTRE && (s.grape ?? kind.cannon) && !(s.salvo && s.salvo >= p.guns.silence) && !surprisedOn(i) && !(kind.gate && set.gateOpen)) {
         const grape = Math.min(road.a, Math.round(Math.min(road.a, roadWidth(i, p, sideOf(s, i))) * p.cannonShare));
         road.a -= grape;
         lostA += grape;
       }
       const means = meansAgainst(road.means, s.arms);
       const behind = s.behind?.road === i;
-      let defence = behind || s.bare === i ? 1 : coverOf(s.kind, i, means, s.round, set.gateOpen, p);
+      let defence = behind || s.bare === i ? 1 : coverNow(s, i, means, set.gateOpen, p);
       if (behind) defence *= LAND.backFactor;
       if (first && sideOf(s, i) === 'bush') defence *= p.forestFactor; // out of the bushes: few shots at them
       if (trap?.road === i) defence = 1 + (defence - 1) * p.ambush.cover; // they stand before the barricade, not behind it
       if (first) defence *= smokeOn(s, i, p);
       if (first && road.means === 'smoke') defence *= p.smokeFactor;
       if (first && means === 'fire') s.fires++;
-      const left = clash(road.a, road.d, roadWidth(i, p, sideOf(s, i)), defence, behind, surprisedOn(i) ? p.surpriseFactor : 1);
-      road.a = left.a;
+      const gunners = s.gun?.road === i && road.a > p.guns.crew ? p.guns.crew : 0; // they stand at the gun, not in the line
+      const left = clash(road.a - gunners, road.d, roadWidth(i, p, sideOf(s, i)), defence, behind, surprisedOn(i) ? p.surpriseFactor : 1);
+      road.a = left.a + gunners;
       road.d = left.d;
     });
     delete s.behind;
@@ -373,6 +423,14 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
           road.repelled = true;
           s.aSpirit = Math.max(0, s.aSpirit - p.repelledSpirit);
         }
+      }
+      if (s.gun) {
+        // Thrown back: the gun stays where it is, and is theirs.
+        const mine = s.roads[s.gun.road]!;
+        if (mine.repelled || mine.a <= 0) {
+          delete s.gun;
+          set.guns?.push({ what: 'lost', fell: 0 });
+        } else s.gun.ready = true;
       }
       moveIdle(s);
       walkTrail(s, set, roll);

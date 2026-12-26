@@ -11,7 +11,7 @@ import { landingOf } from '../sim/villages';
 import { createWorld } from '../sim/world';
 import { assaultLayout } from './assaultView';
 import { fightText } from './battleReport';
-import { TRICK_WORDS, trickBoxes, trickHelp, wallsLayout } from './wallsView';
+import { TRICK_WORDS, trickBoxes, trickHelp, trickRow, wallsLayout } from './wallsView';
 
 const apart = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
 
@@ -23,6 +23,12 @@ describe('VB-2c: the screens', () => {
       for (const t of a.tricks) for (const o of [a.leave, a.ready, a.header]) expect(apart(t, o)).toBe(true);
       const l = wallsLayout(w, h);
       expect(apart(l.tricksPlate, l.armsPlate)).toBe(true);
+      // VB-2d: the guns of the ship at the left, and five things to prepare
+      for (const o of [a.leave, a.tricks[0]!, a.tricks[1]!, a.header, a.panel]) expect(apart(a.salvo, o)).toBe(true);
+      const five = trickRow(l, ['none', 'ambush', 'fire', 'burn', 'grape']);
+      for (let i = 1; i < 5; i++) expect(apart(five[i - 1]!, five[i]!)).toBe(true);
+      expect(five[4]!.x + five[4]!.w).toBeLessThanOrEqual(l.tricksPlate.x + l.tricksPlate.w);
+      expect(five[2]!.w).toBeGreaterThan(five[0]!.w);
       for (const n of [2, 3, 4]) {
         const b = trickBoxes(l, n);
         expect(b).toHaveLength(n);
@@ -32,7 +38,7 @@ describe('VB-2c: the screens', () => {
   });
 
   it('says from the wall whom the smoke will blind', () => {
-    expect(Object.values(TRICK_WORDS)).toHaveLength(4);
+    expect(Object.values(TRICK_WORDS)).toHaveLength(5);
     expect(trickHelp('burn', 'village')).toContain('BAD');
     expect(trickHelp('burn', 'beach')).toContain('GOOD');
     expect(trickHelp('ambush', null)).toContain('BUSHES');

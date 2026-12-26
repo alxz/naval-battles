@@ -5,7 +5,7 @@ import type { Belief } from './assaultBrain';
 import { boardStock } from './boarding';
 import { hashUnit } from './renegade';
 import { landOf } from './villageLand';
-import { bonfireAt, defenderNow, guardSeen, holderOf, isNight, kindOf, smokeNow, stealthAt } from './villageAssault';
+import { broadsideAt, gateGun, bonfireAt, defenderNow, guardSeen, holderOf, isNight, kindOf, smokeNow, stealthAt } from './villageAssault';
 import { VILLAGES, gunsWorking, landingOf, menToLand, sideKey } from './villages';
 import type { Assault, AssaultKind, Landing, ShipState, Village, VillageParams, World } from './types';
 
@@ -64,6 +64,8 @@ export function beliefOf(world: World, ship: ShipState, p: VillageParams = VILLA
     fireAt,
     smoke: s ? null : smokeNow(world, v),
     trap: !spied && !s?.round,
+    broadside: s ? 0 : broadsideAt(ship, v, p),
+    gateGun: s ? !!s.grape : gateGun(world, l, v, kind, p),
     guns: s ? 0 : gunsWorking(v, world.tick, p),
     items: Math.min(boardStock(ship).items, p.maxItems),
     can: menToLand(ship, p),

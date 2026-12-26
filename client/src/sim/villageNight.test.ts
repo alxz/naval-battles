@@ -37,7 +37,7 @@ describe('VB-2c: lights at night', () => {
     expect(lit.aSpirit).toBe(90 + ASSAULT.night.torchSpirit);
     const day = battle(['open', 'open', 'open'], [10, 20, 10], [6, 8, 6]);
     setStage(day, { night: false, torches: true, fireAt: 1 });
-    expect(day).toEqual(battle(['open', 'open', 'open'], [10, 20, 10], [6, 8, 6]));
+    expect(day).toEqual({ ...battle(['open', 'open', 'open'], [10, 20, 10], [6, 8, 6]), grape: false });
   });
 
   it('the dark hides them from all but a bonfire; torches and a burning field end it', () => {

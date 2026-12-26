@@ -35,6 +35,8 @@ const WATCH = { human: 'posted by the captain on the walls', order: 'as the capt
 const SIDE = ['left', 'gate', 'right'] as const;
 const TRAIL: Record<TrailEnd, string> = { passed: 'the forest party comes out UNSEEN and strikes in the back', noticed: 'the forest party is SEEN: they wait for it', late: 'felled trees on the forest path: the party is LATE' };
 
+const GUNS = { salvo: 'the ship fires a BROADSIDE at the gate', gate: 'the FIELD GUN shoots the gate down', grape: 'the FIELD GUN fires grape', silent: 'they rush the field gun: NO SHOT', lost: 'the FIELD GUN is lost' } as const;
+
 const clock = (tick: number): string => {
   const s = Math.floor(tick / 30);
   const two = (n: number): string => String(n).padStart(2, '0');
@@ -66,6 +68,7 @@ function roundLines(r: ReportRound): string[] {
     `     defence ${orderText(r.d)}`,
     `     ${edge(r.a.style, r.d.style)}${dice}; lost ${r.lostA} v ${r.lostD}${r.ropes !== undefined ? `, ${r.ropes} ropes hold` : ''}`,
     ...(r.ambush ? [`     the AMBUSH breaks out: ${r.ambush.lost} of the attackers fall`] : []),
+    ...(r.guns ?? []).map((g) => `     ${GUNS[g.what]}${g.fell > 0 ? `: ${g.fell} of the defenders fall` : ''}`),
     ...(r.trail ? [`     ${TRAIL[r.trail]}`] : []),
   ];
 }
@@ -104,6 +107,8 @@ export function fightText(r: BattleReport, no: number, names: FightNames): strin
     out.push(`  true: held by ${v.owner}, ${r.defMen} men, ${v.guns} guns${v.watch.length > 0 ? `, watch ${v.watch.join('/')} (${WATCH[v.watchBy]})` : ''}${v.arms ? `, arms: ${v.arms}` : ''}`);
     if (v.torches !== undefined) out.push(`  night: the attackers come ${v.torches ? 'with TORCHES' : 'WITHOUT LIGHTS'}${(v.fireAt ?? -1) >= 0 ? `; a bonfire lights the ${SIDE[v.fireAt!]} road` : ''}`);
     if (v.burn) out.push(`  the field BURNS (set alight by the ${v.burn.by === 'a' ? 'attackers' : 'defenders'}): smoke over ${v.burn.smoke === 'village' ? 'the village' : v.burn.smoke === 'beach' ? 'the beach' : `the ${v.burn.smoke} road`}`);
+    if (v.salvo) out.push(`  the SHIP fires first (${Math.round(v.salvo * 100)}% of a full broadside): the village is awake`);
+    if (v.grape) out.push('  a GUN of the village points at the gate');
     if (v.ambush) out.push(`  AMBUSH: ${v.ambush.men} men hide in the bushes by the ${SIDE[v.ambush.road]} road`);
     out.push(`  land: left ${v.land[0]}, gate ${v.land[1]}, right ${v.land[2]}`);
     if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);

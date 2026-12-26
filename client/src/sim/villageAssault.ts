@@ -1,11 +1,12 @@
 // VB-1a: the battle for a village in the world: who is where, the secret deeds before it, the flag and the chest after it.
 // The rules of a round are in sim/assault.ts. Commands: villageDeed, villageAttack, villageRound (sim/commands.ts).
-import { ASSAULT, ambushRoad, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, setStage, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
+import { ASSAULT, ambushRoad, salvoOf, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, setStage, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
 import { boardStock, goldOf } from './boarding';
 import { cryTruth, planGuard } from './assaultBrain';
 import { counterStyle, gainVeterancy } from './boarding2';
 import { humanIds, isHuman } from './captains';
-import { crewOf } from './condition';
+import { crewOf, gunsManned } from './condition';
+import { SHIP_CLASSES } from './data';
 import { nightStormFactor, DAYLIGHT } from './daylight';
 import { dayNumber } from './daylight';
 import { fogAt } from './fog';
@@ -16,7 +17,7 @@ import { fitMen, fitWatch, hasField, landOf, richGold, trailRounds, type Stealth
 import { counterOf, defenderChoice } from './villageWaves';
 import { addRound, closeReport, noteMind } from './battleRecord';
 import { VILLAGES, helpersBack, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
-import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, Mind, OpenReport, ShipState, SmokeWay, TrailEnd, Village, VillageDeed, VillageTrick, VillageParams, WatchKind, WaveStyle, World } from './types';
+import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, GunNews, Landing, Mind, OpenReport, ShipState, SmokeWay, TrailEnd, Village, VillageDeed, VillageTrick, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -209,7 +210,25 @@ export function prepareTrick(world: World, ship: ShipState, villageId: number, t
 
 /** VB-2c: what may be prepared in this village now. */
 export function tricksOpen(world: World, v: Village): VillageTrick[] {
-  return ['none', ...(landOf(v).sides.includes('bush') ? ['ambush' as const] : []), ...(isNight(world) ? ['fire' as const] : []), ...(smokeNow(world, v) ? ['burn' as const] : [])];
+  return ['none', ...(landOf(v).sides.includes('bush') ? ['ambush' as const] : []), ...(isNight(world) ? ['fire' as const] : []), ...(smokeNow(world, v) ? ['burn' as const] : []), ...(mayGrape(world, v) ? ['grape' as const] : [])];
+}
+
+/** VB-2d: a gun of this village may be turned to the gate: she has a gate and a gun that works. A garrison of a nation always does it. */
+function mayGrape(world: World, v: Village, vp: VillageParams = VILLAGES): boolean {
+  const kind = ASSAULT.kinds[kindOf(v, keysOf(world))];
+  return kind.gate && !kind.cannon && gunsWorking(v, world.tick, vp) > 0;
+}
+
+/** VB-2d: a gun of the village waits at the gate, as all on the beach can see. Shoot her guns down from the sea, and there is none. */
+export function gateGun(world: World, l: Pick<Landing, 'trick'>, v: Village, kind: AssaultKind, vp: VillageParams = VILLAGES): boolean {
+  return gunsWorking(v, world.tick, vp) > 0 && (ASSAULT.kinds[kind].cannon || (l.trick === 'grape' && ASSAULT.kinds[kind].gate));
+}
+
+/** VB-2d: what the broadside of this ship is worth at the village (0..1): she must still lie near the pier, and have men at her guns. */
+export function broadsideAt(ship: ShipState, v: Village, vp: VillageParams = VILLAGES): number {
+  const params = SHIP_CLASSES[ship.shipClass];
+  if (!params || ship.sunk || Math.hypot(ship.x - v.pierX, ship.y - v.pierY) > vp.landRadiusM * 1.5) return 0;
+  return salvoOf(gunsManned(ship, params));
 }
 
 function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: VillageParams): AssaultSetting {
@@ -228,7 +247,7 @@ function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: Vi
  * without one the party waits for the defenders' shout and the first `villageRound` (the captain's screen).
  * Fire, smoke, grenades and powder cost one boarding item each (when there is none left, the group takes axes).
  */
-export function attackVillage(world: World, ship: ShipState, menAsked: readonly number[], meansAsked: readonly AssaultMeans[], style: WaveStyle | undefined, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES, mind?: Mind, o: { torches?: boolean; burn?: boolean } = {}): boolean {
+export function attackVillage(world: World, ship: ShipState, menAsked: readonly number[], meansAsked: readonly AssaultMeans[], style: WaveStyle | undefined, p: AssaultParams = ASSAULT, vp: VillageParams = VILLAGES, mind?: Mind, o: { torches?: boolean; burn?: boolean; salvo?: boolean } = {}): boolean {
   const open = openLanding(world, ship);
   if (!open) return false;
   const { l, v } = open;
@@ -246,9 +265,11 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   const means = [0, 1, 2].map((i): AssaultMeans => {
     const m = meansAsked[i] ?? 'axes';
     if (m === 'axes' || men[i]! <= 0 || items <= 0 || sides[i] === 'forest') return 'axes';
+    if (m === 'gun' && meansAsked.slice(0, i).includes('gun')) return 'axes'; // VB-2d: one field gun
     items--;
     return m;
   });
+  const salvo = o.salvo ? broadsideAt(ship, v, vp) : 0; // VB-2d: before the men leave her
   ship.boardItems = items;
   ship.crew = Math.max(0, crewOf(ship) - sent);
   const keys = keysOf(world);
@@ -261,7 +282,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     learn(world, sideKey(world, ship), v, v.men);
     return true;
   }
-  const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p, { kind, worth: defenderWorth(v, keys, vp) * vp.defenderBonus, night: isNight(world), smoke: smokeNow(world, v, p) }) : null;
+  const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p, { kind, worth: defenderWorth(v, keys, vp) * vp.defenderBonus, night: isNight(world), smoke: smokeNow(world, v, p), grape: mayGrape(world, v, vp) }) : null;
   const watch = splitMen(v.men, l.posts ? fitWatch(sides, l.posts) : (elder ? elder.shares : watchOf(v, p)));
   let away = 0;
   const bribed = l.deeds?.bribedRoad;
@@ -306,7 +327,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   const trick = l.trick ?? (l.defender !== undefined ? 'none' : (elder?.trick ?? (nextRandom(world) < p.ambush.habit ? 'ambush' : 'none')));
   const smoke = smokeNow(world, v, p);
   const burn = smoke && (o.burn || trick === 'burn') ? { smoke, by: o.burn ? ('a' as const) : ('d' as const) } : undefined;
-  setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
+  setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), salvo, grape: gateGun(world, { trick }, v, kind, vp), ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
   if (burn) {
     v.burntUntil = world.tick + p.burn.minutes * 60 * 30;
     if (burn.by === 'a') s.fires++; // a part of the plunder goes up in smoke
@@ -361,7 +382,8 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   const dice: number[][] = [];
   const news: TrailEnd[] = [];
   const ambushed: { road: number; lost: number }[] = [];
-  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice, news, ambushed }, orders, () => nextRandom(world), p);
+  const guns: GunNews[] = [];
+  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice, news, ambushed, guns }, orders, () => nextRandom(world), p);
   v.men = defendersLeft(s);
   world.events.push({
     type: 'villageRound',
@@ -379,6 +401,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     end,
     ...(news[0] ? { trail: news[0] } : {}),
     ...(ambushed[0] ? { ambush: ambushed[0] } : {}),
+    ...(guns.length > 0 ? { guns } : {}),
   });
   const mind = s.rec?.mind;
   // (Terms that are taken end it without a blow: no round to report.)
@@ -396,6 +419,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     dice,
     ...(news[0] ? { trail: news[0] } : {}),
     ...(ambushed[0] ? { ambush: ambushed[0] } : {}),
+    ...(guns.length > 0 ? { guns } : {}),
   });
   const key = sideKey(world, ship);
   if (end === 'next') {
@@ -416,7 +440,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   delete l.deeds;
   let gold = 0;
   if (won) {
-    const share = 1 - p.fireLootLoss * s.fires - (end === 'terms' ? p.termsShare : 0);
+    const share = 1 - p.fireLootLoss * (s.fires + (s.salvo ? 1 : 0)) - (end === 'terms' ? p.termsShare : 0);
     gold = takeVillage(world, ship, l, v, back, share, vp);
     delete l.assault;
     learn(world, key, v, v.men);
@@ -463,6 +487,8 @@ function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: As
       land: [...landOf(v).sides],
       ...(isNight(world) ? { torches: !!s.torches, fireAt: s.fireAt ?? -1 } : {}),
       ...(s.burn ? { burn: s.burn } : {}),
+      ...(s.salvo ? { salvo: s.salvo } : {}),
+      ...(s.grape ? { grape: true } : {}),
       ...(s.ambush ? { ambush: { ...s.ambush } } : {}),
       deeds: done.map((deed, i) => ({ deed, ok: !(l.deeds?.alarmed && i === done.length - 1) })), // a failure is always the last one
       spied: !!l.deeds?.spied,
@@ -559,7 +585,7 @@ export interface ElderPlan {
  * road most of them take and what they carry; AI-1: then he fights it through in his head with every guard and takes the one that holds
  * best (sim/assaultBrain.ts). Else he does as the village always does.
  */
-export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { name?: string }, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT, home: { kind: AssaultKind; worth: number; night: boolean; smoke?: SmokeWay | null } = { kind: 'stockade', worth: VILLAGES.strength.held * VILLAGES.defenderBonus, night: false }): ElderPlan {
+export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { name?: string }, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT, home: { kind: AssaultKind; worth: number; night: boolean; smoke?: SmokeWay | null; grape?: boolean } = { kind: 'stockade', worth: VILLAGES.strength.held * VILLAGES.defenderBonus, night: false }): ElderPlan {
   const sides = landOf(v).sides;
   // VB-2b: what goes through the forest he never sees; a crowd in the bushes he sees half as often.
   const seen = men.map((n, i) => (sides[i] === 'forest' ? 0 : n));
@@ -572,7 +598,7 @@ export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { 
   let trick: VillageTrick = roll() < p.ambush.habit ? 'ambush' : 'none';
   let arms: ArmsKind = v.arms ?? (men.reduce((s, n) => s + n, 0) > v.men ? 'pikes' : 'muskets');
   if (sees && v.men > 0) {
-    const belief = { kind: home.kind, sides: [...sides], men: v.men, error: 0, seen: [null, null, null], worth: home.worth, skillA: p.brain.elderSkill, skillD: VILLAGES.defenderSkill, surprise: false, gateOpen: false, stealth: { night: home.night, fog: 0, alarm: false }, guns: 0, items: 0, can: total, spirit: p.attackerSpirit, cry: null, fireAt: -1, smoke: home.smoke ?? null };
+    const belief = { kind: home.kind, sides: [...sides], men: v.men, error: 0, seen: [null, null, null], worth: home.worth, skillA: p.brain.elderSkill, skillD: VILLAGES.defenderSkill, surprise: false, gateOpen: false, stealth: { night: home.night, fog: 0, alarm: false }, guns: 0, items: 0, can: total, spirit: p.attackerSpirit, cry: null, fireAt: -1, smoke: home.smoke ?? null, canGrape: !!home.grape };
     const plan = planGuard(belief, seen, means, v.arms, Math.floor(roll() * 0x7fffffff), v.watch ? shares : undefined, p);
     if (!v.watch) shares = plan.shares;
     arms = plan.arms;

@@ -55,7 +55,7 @@ const three = (key: string, ok: (v: unknown) => boolean): Check => (f) => {
   return Array.isArray(list) && list.length === 3 && list.every(ok) ? null : `${key} is not a list of three`;
 };
 const isCount = (v: unknown): boolean => isNumber(v) && v >= 0;
-const MEANS: readonly AssaultMeans[] = ['axes', 'fire', 'smoke', 'grenades', 'powder'];
+const MEANS: readonly AssaultMeans[] = ['axes', 'fire', 'smoke', 'grenades', 'powder', 'gun'];
 
 const SIDES_OF_FIRE: readonly Side[] = ['port', 'starboard', 'stern', 'bow'];
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -117,7 +117,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   villageLand: whole('villageId'),
   villageAssault: all(count('men'), count('items'), maybe('style', word('style', STYLES)), maybe('mind', mind)),
   villageWithdraw: maybe('mind', mind),
-  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), maybe('style', word('style', STYLES)), maybe('torches', flag('torches')), maybe('burn', flag('burn')), maybe('mind', mind)),
+  villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), maybe('style', word('style', STYLES)), maybe('torches', flag('torches')), maybe('burn', flag('burn')), maybe('salvo', flag('salvo')), maybe('mind', mind)),
   villageRound: all(word('style', STYLES), maybe('help', three('help', (v) => typeof v === 'boolean')), maybe('citadel', word('citadel', ['terms', 'storm'])), maybe('mind', mind)),
   villageDeed: all(word('deed', ['spy', 'bribe', 'gate', 'buy']), maybe('road', count('road'))),
   villageWatch: all(whole('villageId'), word('watch', ['auto', 'even', 'gate', 'sides', 'left', 'right'])),
@@ -126,7 +126,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   villageAnswer: all(whole('villageId'), flag('accept')),
   villageCommand: all(whole('villageId'), flag('on')),
   villagePosts: all(whole('villageId'), three('men', isCount)),
-  villageTrick: all(whole('villageId'), word('trick', ['none', 'ambush', 'fire', 'burn'])),
+  villageTrick: all(whole('villageId'), word('trick', ['none', 'ambush', 'fire', 'burn', 'grape'])),
   villageHelp: all(whole('villageId'), count('men')),
   villageDefend: all(whole('villageId'), word('style', STYLES)),
   villageCrew: whole('ashore'),

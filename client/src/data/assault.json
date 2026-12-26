@@ -51,6 +51,7 @@
     "left": { "defence": [0.65, 0.95, 1], "aSpirit": 0, "dSpirit": 0 },
     "right": { "defence": [1, 0.95, 0.65], "aSpirit": 0, "dSpirit": 0 }
   },
+  "guns": { "full": 6, "gate": 0.5, "kill": 1, "spirit": 5, "earth": 0.5, "silence": 0.5, "crew": 4, "grape": 0.4, "cost": 0.05 },
   "lieShift": 0.15,
   "bosun": { "good": 0.75, "even": 0.45, "readySeconds": 2.5, "speed": 1.5 },
   "bot": { "feintMen": 3 },

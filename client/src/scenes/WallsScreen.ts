@@ -3,7 +3,7 @@
 // in the strong house he answers the terms. The pure part is view/wallsView.ts. It only sends commands. Keys: R V H = the order, Esc = back.
 import type Phaser from 'phaser';
 import type { SimEvent, VillageTrick, WaveStyle } from '../sim/types';
-import { tagPlaces } from '../view/assaultView';
+import { gunNews, tagPlaces } from '../view/assaultView';
 import type { AssaultResult, FieldShot } from '../view/assaultView';
 import { FIGHT_T } from '../view/assaultFight';
 import type { IconKey } from '../view/boardingIcons';
@@ -12,11 +12,11 @@ import type { Rect } from '../view/boardingLayout';
 import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS } from '../view/defenceView';
 import type { ArmsChoice } from '../view/defenceView';
 import { styleVerdict } from '../view/villageUi';
-import { TRICK_WORDS, movedPost, trickBoxes, trickHelp, wallsLayout, wallsResult } from '../view/wallsView';
+import { TRICK_WORDS, movedPost, trickHelp, trickRow, wallsLayout, wallsResult } from '../view/wallsView';
 import type { WallsLayout, WallsView } from '../view/wallsView';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
-import { drawCliff, drawLand } from './landSigns';
+import { drawCliff, drawGateGun, drawLand } from './landSigns';
 import { LAND_GUARD } from '../view/villageScenery';
 import type { SoundKey } from './Sounds';
 
@@ -187,8 +187,11 @@ export class WallsScreen {
       end: e.end,
       ...(next ? { wood: next.wood } : {}),
       ...(e.ambush ? { ambush: e.ambush.road } : {}),
+      ...(e.guns ? { guns: e.guns } : {}),
+      gun: before.gun,
+      grape: before.grape && !e.guns?.some((g) => g.what === 'salvo') && (e.a[1] ?? 0) > 0,
     });
-    this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : e.ambush ? `YOUR AMBUSH WORKED: ${e.ambush.lost} OF THEM FELL` : '';
+    this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : e.ambush ? `YOUR AMBUSH WORKED: ${e.ambush.lost} OF THEM FELL` : gunNews(e.guns, false);
   }
 
   key(k: string): void {
@@ -269,6 +272,7 @@ export class WallsScreen {
     (posts ? [...this.split, 0] : v.yours).forEach((n, i) => n > 0 && this.tag(at.theirs[i]!, String(n), INK.red));
     if (!posts) v.theirs.forEach((n, i) => n !== 0 && this.tag(at.yours[i]!, n === null ? '?' : String(n), INK.blue));
     if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD, v.fireAt);
+    if (posts && v.grape) drawGateGun(u, (p) => this.field.toScreen(p));
     if (!posts && this.news !== '' && v.phase === 'roads') {
       u.plate(l.note, INK.panel, INK.gold, 0.92);
       u.text('main', this.news, l.note.x + 6, l.note.y + l.note.h / 2 - 4, '#ffe066', 0, l.note.w - 10);
@@ -317,7 +321,7 @@ export class WallsScreen {
     if (v.tricks.length < 2) return;
     u.plate(l.tricksPlate, INK.panel, INK.edge, 0.9);
     u.text('small', trickHelp(this.trick, v.smoke), l.tricksPlate.x + l.tricksPlate.w / 2, l.tricksPlate.y + 4, '#ffffff', 0.5, l.tricksPlate.w - 8);
-    const at = trickBoxes(l, v.tricks.length);
+    const at = trickRow(l, v.tricks);
     v.tricks.forEach((t, i) => {
       const r = at[i]!;
       const on = this.trick === t;

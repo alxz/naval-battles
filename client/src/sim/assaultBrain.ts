@@ -33,6 +33,9 @@ export interface Belief {
   cry: WaveStyle | null; // their shout for the coming round
   fireAt: number; // VB-2c: the road lit by a bonfire (-1: none)
   smoke: SmokeWay | null; // VB-2c: where the smoke of the field would go (null: nothing to burn)
+  broadside?: number; // VB-2d: 0..1: what the guns of the ship are worth here (0: she cannot fire)
+  canGrape?: boolean; // VB-2d: the elder may turn a gun to the gate
+  gateGun?: boolean; // VB-2d: a gun of the village points at the gate
   trap?: boolean; // VB-2c: an ambush may wait in the bushes
   fight?: Assault; // the battle as the attacker sees it (no secret of the defenders in it)
 }
@@ -47,6 +50,7 @@ export interface Plan {
   why: MindWhy;
   torches?: boolean; // VB-2c
   burn?: boolean;
+  salvo?: boolean; // VB-2d
 }
 
 export interface Forecast {
@@ -98,7 +102,7 @@ export function pickStyle(kind: AssaultKind, cry: WaveStyle | null, believed: bo
 const settingOf = (b: Belief): AssaultSetting => ({ worth: b.worth, skillA: b.skillA, skillD: b.skillD, surprise: b.surprise, gateOpen: b.gateOpen, stealth: b.stealth });
 
 /** A battle in the head begins: the same landing as in sim/villageAssault.ts. */
-function begin(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn'>, guard: readonly number[], p: AssaultParams, trick: VillageTrick): Assault {
+function begin(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn' | 'salvo'>, guard: readonly number[], p: AssaultParams, trick: VillageTrick): Assault {
   const men = fitMen(b.sides, plan.men);
   const sent = sum(men);
   for (let i = 0, g = b.guns; g > 0 && men.some((n) => n > 0); i = (i + 1) % 3) {
@@ -117,7 +121,7 @@ function begin(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn'>
     cry: 'hold', away: 0, inBoats: 0, fires: 0, offered: false, lostA: sent - sum(men), lostD: 0,
   };
   const burn = b.smoke && (plan.burn || trick === 'burn') ? { smoke: b.smoke, by: plan.burn ? ('a' as const) : ('d' as const) } : undefined;
-  setStage(s, { night: b.stealth.night, torches: !!plan.torches, fireAt: b.fireAt, ...(burn ? { burn } : {}), ...(trick === 'ambush' ? { ambushAt: ambushRoad(b.sides, guard, p) } : {}) }, p);
+  setStage(s, { night: b.stealth.night, torches: !!plan.torches, fireAt: b.fireAt, ...(burn ? { burn } : {}), ...(trick === 'ambush' ? { ambushAt: ambushRoad(b.sides, guard, p) } : {}), salvo: plan.salvo ? (b.broadside ?? 0) : 0, grape: !!b.gateGun || trick === 'grape' }, p);
   return s;
 }
 
@@ -164,7 +168,7 @@ function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Na
 }
 
 /** `looks` battles in the head with this plan (or, without a plan, with the battle that goes on). The same seed gives every plan the same luck. */
-export function forecast(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn'> | null, looks: number, seed: number, nature: Nature = 'steady', p: AssaultParams = ASSAULT): Forecast {
+export function forecast(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn' | 'salvo'> | null, looks: number, seed: number, nature: Nature = 'steady', p: AssaultParams = ASSAULT): Forecast {
   let won = 0;
   let lost = 0;
   const set = settingOf(b);
@@ -221,6 +225,9 @@ export function packsOf(b: Pick<Belief, 'sides' | 'kind' | 'gateOpen' | 'items'>
   const packs = [[...AXES]];
   if (b.items <= 0) return packs;
   if (gate) packs.push([0, 1, 2].map((i) => (i === 1 ? 'powder' : 'axes')));
+  // VB-2d: the field gun goes with the biggest group (and a keg for the gate, when it goes elsewhere).
+  const big = [...roads].sort((x, y) => men[y]! - men[x]!)[0];
+  if (big !== undefined && men[big]! > p.guns.crew * 2) packs.push([0, 1, 2].map((i) => (i === big ? 'gun' : 'axes')));
   packs.push(give('smoke', gate ? 'powder' : 'smoke'), give('grenades', gate ? 'powder' : 'grenades'), give('fire', gate ? 'powder' : 'fire'));
   return packs.filter((x, i) => packs.findIndex((o) => o.join() === x.join()) === i);
 }
@@ -244,7 +251,7 @@ export function planStorm(b0: Belief, nature: Nature, seed: number, o: StormOpti
   const judge = (plan: Plan, looks: number): Choice => {
     const f = forecast(b, plan, looks, seed, nature, p);
     const used = plan.means.filter((m) => m !== 'axes').length;
-    return { ...plan, ...f, score: f.win - n.loss * f.loss + (n.likes[plan.why] ?? 0) - p.brain.itemCost * used - (plan.burn ? p.burn.cost : 0), plans: [] };
+    return { ...plan, ...f, score: f.win - n.loss * f.loss + (n.likes[plan.why] ?? 0) - p.brain.itemCost * used - (plan.burn ? p.burn.cost : 0) - (plan.salvo ? p.guns.cost : 0), plans: [] };
   };
   const better = (x: Choice, y: Choice): number => y.score - x.score;
   const ways = waysOf(b, usual, p).map((w) => judge(w, p.brain.firstLook)).sort(better).slice(0, p.brain.best);
@@ -259,14 +266,16 @@ export function planStorm(b0: Belief, nature: Nature, seed: number, o: StormOpti
   const chosen = nature === 'steady' ? full[0]! : full[at]!;
   const lights = b.stealth.night ? [false, true] : [false];
   const taken = lights
-    .flatMap((torches) => (b.smoke ? [false, true] : [false]).map((burn) => (torches || burn ? judge({ men: chosen.men, means: chosen.means, why: chosen.why, ...(torches ? { torches } : {}), ...(burn ? { burn } : {}) }, p.brain.secondLook) : chosen)))
+    .flatMap((torches) => (b.smoke ? [false, true] : [false]).map((burn) => ({ torches, burn })))
+    .flatMap((x) => ((b.broadside ?? 0) > 0 ? [false, true] : [false]).map((salvo) => ({ ...x, salvo }))) // VB-2d: and with or without the guns of the ship
+    .map(({ torches, burn, salvo }) => (torches || burn || salvo ? judge({ men: chosen.men, means: chosen.means, why: chosen.why, ...(torches ? { torches } : {}), ...(burn ? { burn } : {}), ...(salvo ? { salvo } : {}) }, p.brain.secondLook) : chosen))
     .sort(better)[0]!;
   const plans = full.map((c) => ({ why: c.why, men: sum(c.men), win: round2(c.win), loss: round2(c.loss) }));
   // How many go: the smallest party that reaches the wish, else the one with the best chance.
   let out: Choice | undefined;
   for (const size of [...new Set(p.brain.sizes.map((k) => Math.min(cap, Math.max(o.floor ?? 1, 1, Math.ceil(b.men * k)))).concat(cap))].sort((x, y) => x - y)) {
     const way = waysOf(b, size, p).find((w) => w.why === taken.why) ?? waysOf(b, size, p)[0]!;
-    const c = size === usual ? taken : judge({ ...way, ...(taken.torches ? { torches: true } : {}), ...(taken.burn ? { burn: true } : {}), means: way.why === 'small' ? packsOf(b, way.men, p)[0]! : taken.means.map((m, i) => (way.men[i]! > 0 ? m : 'axes')) }, p.brain.secondLook);
+    const c = size === usual ? taken : judge({ ...way, ...(taken.torches ? { torches: true } : {}), ...(taken.burn ? { burn: true } : {}), ...(taken.salvo ? { salvo: true } : {}), means: way.why === 'small' ? packsOf(b, way.men, p)[0]! : taken.means.map((m, i) => (way.men[i]! > 0 ? m : 'axes')) }, p.brain.secondLook);
     if (!out || c.win > out.win) out = c;
     if (c.win >= n.wish) break;
   }
@@ -325,5 +334,6 @@ export function planGuard(b: Belief, men: readonly number[], means: readonly Ass
   const { shares, arms } = best!;
   if (b.sides.includes('bush')) look(shares, arms, 'ambush');
   if (b.smoke) look(shares, arms, 'burn');
+  if (b.canGrape) look(shares, arms, 'grape');
   return best!;
 }

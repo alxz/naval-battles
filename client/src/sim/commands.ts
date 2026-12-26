@@ -242,7 +242,7 @@ export function applyCommand(world: World, command: Command): void {
       landAt(world, ship, command.villageId);
       break;
     case 'villageAttack':
-      attackVillage(world, ship, command.men, command.means, command.style, undefined, undefined, command.mind, { torches: !!command.torches, burn: !!command.burn });
+      attackVillage(world, ship, command.men, command.means, command.style, undefined, undefined, command.mind, { torches: !!command.torches, burn: !!command.burn, salvo: !!command.salvo });
       break;
     case 'villageRound':
       noteMind(landingOf(world, ship.id)?.assault?.rec, command.mind);

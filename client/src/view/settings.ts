@@ -42,7 +42,7 @@ export interface Settings {
 export const USUAL_POSTING: PostingSettings = { storm: null, watch: 'auto', arms: 'auto', boardAuto: false, attackPost: null, defencePost: null };
 
 const FLAGS = ['sound', 'screenShake', 'autoZoom', 'christmas', 'minimap', 'rangeRings', 'shipBars', 'shipSpeeds'] as const;
-const MEANS: readonly string[] = ['axes', 'fire', 'smoke', 'grenades', 'powder'];
+const MEANS: readonly string[] = ['axes', 'fire', 'smoke', 'grenades', 'powder', 'gun'];
 const WATCHES: readonly string[] = ['auto', 'even', 'gate', 'sides', 'left', 'right'];
 const ARMS: readonly string[] = ['auto', 'pikes', 'muskets', 'water'];
 const ATTACK_POSTS: readonly string[] = ['board', 'masts', 'guard'];

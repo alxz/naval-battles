@@ -371,8 +371,7 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
     return;
   }
   // Calibration 5 Dec: heavy losses throw the attacker back only while he is losing the exchange (a larger share of his men than theirs).
-  const losingShare = b.lostA / Math.max(1, b.startAttackers) > b.lostD / Math.max(1, b.startDefenders);
-  const weak = crewOf(att) < pa.crew * p.repelShare || (losingShare && b.lostA > b.startAttackers * WAVE.repelLossShare * (1 - WAVE.reserveShare)) || b.moraleA < WAVE.repelMorale || crewOf(att) <= 0;
+  const weak = thrownBack({ men: crewOf(att), theirs: crewOf(def), full: pa.crew, lost: b.lostA, start: b.startAttackers, theirLost: b.lostD, theirStart: b.startDefenders, morale: b.moraleA }, p.repelShare);
   // Calibration 5 Dec: after the last wave a defender heavily outnumbered on its own decks gives up.
   if (b.round >= WAVE.maxWaves && !weak && crewOf(att) >= crewOf(def) * WAVE.decksCaptureRatio) {
     endBoarding(world, b, 'won');
@@ -388,6 +387,17 @@ function fightWave(world: World, b: Boarding, att: ShipState, def: ShipState, pa
     return;
   }
   callStyles(world, b, att, def);
+}
+
+/**
+ * Are the boarders thrown back after a wave? Too few of a full crew left, heavy losses while they lose the exchange, or no courage left.
+ * VB-2d (your yes 26 Dec; log 00:44: 9 men against 4 were thrown back): never while they have 1.6 times the men of the defender.
+ */
+export function thrownBack(x: { men: number; theirs: number; full: number; lost: number; start: number; theirLost: number; theirStart: number; morale: number }, repelShare: number): boolean {
+  if (x.men <= 0) return true;
+  if (x.men >= x.theirs * WAVE.decksCaptureRatio) return false;
+  const losing = x.lost / Math.max(1, x.start) > x.theirLost / Math.max(1, x.theirStart);
+  return x.men < x.full * repelShare || (losing && x.lost > x.start * WAVE.repelLossShare * (1 - WAVE.reserveShare)) || x.morale < WAVE.repelMorale;
 }
 
 interface ShipParamsLike {

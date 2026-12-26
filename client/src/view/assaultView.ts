@@ -8,7 +8,7 @@ import { captainOf } from '../sim/captains';
 import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
 import { LAND, fitMen, isBurnt, landOf, type Stealth } from '../sim/villageLand';
-import type { Assault, AssaultKind, AssaultMeans, LandKind, SmokeWay, Village, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
+import type { Assault, AssaultKind, AssaultMeans, GunNews, LandKind, SmokeWay, Village, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
 import { battleAt, defenderNow, holderOf, isNight, kindOf, stealthAt, toArmsLeft } from '../sim/villageAssault';
 import type { Belief } from '../sim/assaultBrain';
 import { beliefOf, defendersSeen, sentriesSeen } from '../sim/villageBelief';
@@ -16,8 +16,8 @@ import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 
-export const MEANS_ORDER: readonly AssaultMeans[] = ['axes', 'fire', 'smoke', 'grenades', 'powder'];
-export const MEANS_WORDS: Record<AssaultMeans, string> = { axes: 'AXES', fire: 'FIRE POTS', smoke: 'SMOKE POTS', grenades: 'GRENADES', powder: 'POWDER KEG' };
+export const MEANS_ORDER: readonly AssaultMeans[] = ['axes', 'fire', 'smoke', 'grenades', 'powder', 'gun'];
+export const MEANS_WORDS: Record<AssaultMeans, string> = { axes: 'AXES', fire: 'FIRE POTS', smoke: 'SMOKE POTS', grenades: 'GRENADES', powder: 'POWDER KEG', gun: 'FIELD GUN' };
 export const ROAD_WORDS = ['LEFT', 'CENTRE', 'RIGHT'] as const;
 /** READY? counts this long, then the chosen style goes by itself. */
 export const READY_SECONDS = 15;
@@ -76,6 +76,8 @@ export interface AssaultView {
   smoke: SmokeWay | null; // VB-2c: where the smoke of their field would go (null: nothing to burn)
   field: FieldState;
   torches: boolean; // VB-2c: your men carry lights
+  grape: boolean; // VB-2d: a gun of the village at the gate
+  gun: number; // VB-2d: the road where your field gun stands (-1: none)
   belief: Belief; // AI-1: the same knowledge as numbers for the bosun
 }
 
@@ -89,6 +91,26 @@ export interface WoodParty {
 /** VB-2b: the same for both screens (yours and that of the captain on the walls). */
 export const woodParty = (s: Assault | undefined): WoodParty => ({ walking: s?.trail?.road ?? -1, bare: s?.phase === 'roads' ? (s.bare ?? -1) : -1, behind: s?.behind ?? null });
 
+/** VB-2d: the guns on the picture: theirs at the gate till it has fired (or the ship has silenced it), yours on its road. */
+export const gunAtGate = (s: Assault | undefined, waits: boolean): boolean => (s ? !!s.grape && s.phase === 'roads' && s.round === 0 : waits);
+export const gunRoad = (s: Assault | undefined): number => (s?.phase === 'roads' ? (s.gun?.road ?? -1) : -1);
+/** VB-2d: the broadside: the two words of the button. */
+export const SALVO_WORDS = { on: ['SHIP FIRES FIRST', 'GATE BREAKS, ALL WAKE'], off: ['SHIP IS SILENT', 'TAP: BROADSIDE'] } as const;
+/** VB-2d: what the guns did, in a line for each side ('' = nothing worth a word). */
+export function gunNews(guns: readonly GunNews[] | undefined, mine: boolean): string {
+  const g = guns?.find((x) => x.what !== 'salvo') ?? guns?.[0];
+  if (!g) return '';
+  const them = mine ? 'THEY' : 'YOU';
+  const words: Record<GunNews['what'], string> = {
+    salvo: `${mine ? 'YOUR' : 'THEIR'} BROADSIDE HIT THE GATE: ${g.fell} FELL`,
+    gate: `${mine ? 'YOUR' : 'THEIR'} GUN SHOT THE GATE DOWN`,
+    grape: `${mine ? 'YOUR' : 'THEIR'} GUN FIRED GRAPE: ${g.fell} FELL`,
+    silent: `${them} RUSHED THE GUN: IT WAS SILENT`,
+    lost: mine ? 'THROWN BACK: YOUR GUN IS LOST' : 'THROWN BACK: THEIR GUN IS YOURS',
+  };
+  return words[g.what];
+}
+
 /** VB-2c: the field before the gate, for the picture. */
 export type FieldState = 'whole' | 'burning' | 'burnt';
 export const fieldState = (world: World, v: Village, s: Assault | undefined): FieldState => (s?.burn && s.phase === 'roads' && s.round < 2 ? 'burning' : isBurnt(v, world.tick) ? 'burnt' : 'whole');
@@ -98,7 +120,7 @@ export const LIGHT_WORDS = { dark: ['NO LIGHTS', 'UNSEEN, SOME GET LOST'], torch
 export const SMOKE_WORDS: Record<SmokeWay, string> = { village: 'SMOKE BLINDS THEM', beach: 'SMOKE BLINDS US', left: 'SMOKE COVERS LEFT', right: 'SMOKE COVERS RIGHT' };
 
 /** VB-2b: about what chance a party of `men` has to pass the forest unseen, in percent. */
-export const trailOdds = (v: Pick<AssaultView, 'stealth' | 'sentries' | 'fireAt' | 'land'>, men: number, torches = false): number => Math.round(trailOf(men, v.sentries, v.stealth, { torches, fire: v.fireAt >= 0 && v.land.sides[v.fireAt] === 'forest' }) * 20) * 5;
+export const trailOdds = (v: Pick<AssaultView, 'stealth' | 'sentries' | 'fireAt' | 'land'>, men: number, torches = false, loud = false): number => Math.round(trailOf(men, v.sentries, loud ? { ...v.stealth, alarm: true } : v.stealth, { torches, fire: v.fireAt >= 0 && v.land.sides[v.fireAt] === 'forest' }) * 20) * 5;
 
 const cries = boardingData.cries as Record<WaveStyle, string[]>;
 
@@ -143,7 +165,10 @@ export function nextMeans(means: readonly AssaultMeans[], road: number, items: n
   const out = [...means];
   const used = out.filter((m, i) => i !== road && m !== 'axes').length;
   if (used >= items) out[road] = 'axes';
-  else out[road] = MEANS_ORDER[(MEANS_ORDER.indexOf(out[road] ?? 'axes') + 1) % MEANS_ORDER.length]!;
+  else {
+    const free = MEANS_ORDER.filter((m) => m !== 'gun' || !out.some((x, i) => i !== road && x === 'gun')); // VB-2d: one gun
+    out[road] = free[(free.indexOf(out[road] ?? 'axes') + 1) % free.length]!;
+  }
   return out;
 }
 
@@ -247,6 +272,8 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     smoke: s ? (s.burn?.smoke ?? null) : belief.smoke,
     field: fieldState(world, v, s),
     torches: !!s?.torches,
+    grape: gunAtGate(s, !!belief.gateGun),
+    gun: gunRoad(s),
     belief,
   };
 }
@@ -273,6 +300,7 @@ export interface AssaultLayout {
   helps: Rect[]; // over the field, for the thrown back groups
   leave: Rect;
   tricks: Rect[]; // VB-2c: over the START button: the lights, the field
+  salvo: Rect; // VB-2d: over LEAVE: the guns of the ship
   quick: Rect; // VB-2a: QUICK STORM, over the field before the battle
   bosun: Rect; // VB-2a: the bosun leads / the captain takes the command back
   cry: Rect;
@@ -313,6 +341,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const trickW = big ? 150 : 138;
   const trickH = big ? 28 : 25;
   const tricks = [1, 2].map((k) => ({ x: w - gap - trickW, y: field.y + field.h - k * (trickH + gap), w: trickW, h: trickH }));
+  const salvo = { x: gap, y: leave.y - trickH - gap, w: trickW, h: trickH };
   const helpW = big ? 104 : 86;
   const helps = [0.2, 0.5, 0.8].map((k) => ({ x: Math.round(w * k - helpW / 2), y: field.y + field.h - (big ? 24 : 20) - gap, w: helpW, h: big ? 24 : 20 }));
   const quickW = big ? 210 : 176;
@@ -322,7 +351,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
   const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
-  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, quick, bosun, cry, line };
+  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, quick, bosun, cry, line };
 }
 
 /** In the strong house the three styles make room for OFFER TERMS. */

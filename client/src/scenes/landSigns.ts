@@ -2,6 +2,7 @@
 import type { LandKind, VillageLand } from '../sim/types';
 import type { Rect } from '../view/boardingLayout';
 import { LAND_HELP, LAND_INKS, LAND_SIGNS, LAND_WORDS } from '../view/villageScenery';
+import { GATE_GUN } from '../view/assaultFight';
 import { INK } from './BoardPainter';
 import type { BoardPainter } from './BoardPainter';
 
@@ -22,6 +23,13 @@ export function drawLand(u: BoardPainter, toScreen: (p: Place) => Place, field: 
     u.text('main', LAND_WORDS[kind], x + w / 2, y + 4, '#ffffff', 0.5, w - 4);
     u.text('small', why, x + w / 2, y + 14, '#c5d2de', 0.5, w - 4);
   });
+}
+
+/** VB-2d: the gun that waits at the gate has a name of its own, or it is taken for a cart. */
+export function drawGateGun(u: BoardPainter, toScreen: (p: Place) => Place): void {
+  const c = toScreen({ x: GATE_GUN.x + 17, y: GATE_GUN.y - 13 });
+  u.plate({ x: c.x, y: c.y, w: 32, h: 13 }, INK.red, INK.light);
+  u.text('main', 'GUN', c.x + 16, c.y + 3, '#ffffff');
 }
 
 /** In the panel: this road is no road. */

@@ -1,6 +1,6 @@
 // LOG-1: the report of one fight for people: who knew what, who chose what and why, the dice, the end.
 import type { AttackPlan, DefencePlan, WaveStyle } from './boarding';
-import type { ArmsKind, AssaultKind, AssaultMeans, LandKind, Nature, SmokeWay, TrailEnd, VillageDeed } from './village';
+import type { ArmsKind, AssaultKind, AssaultMeans, GunNews, LandKind, Nature, SmokeWay, TrailEnd, VillageDeed } from './village';
 
 /** Who gave the order. 'elder': a village of a living captain without him; 'village': a village with no captain at all. */
 export type Commander = 'human' | 'bosun' | 'bot' | 'elder' | 'village';
@@ -49,6 +49,7 @@ export interface ReportRound {
   dice?: number[][]; // each fight of the round: [attacker's roll, defender's roll]; 1 is the middle
   trail?: TrailEnd; // VB-2b: the party in the forest after this round
   ambush?: { road: number; lost: number }; // VB-2c: it broke out of the bushes
+  guns?: GunNews[]; // VB-2d
   ropes?: number; // a boarding: ropes that hold after the wave
 }
 
@@ -83,6 +84,8 @@ export interface BattleReport {
     torches?: boolean; // VB-2c: at night
     fireAt?: number;
     burn?: { smoke: SmokeWay; by: 'a' | 'd' };
+    salvo?: number; // VB-2d: 0..1
+    grape?: boolean;
     ambush?: { road: number; men: number };
     deeds: { deed: VillageDeed; ok: boolean }[];
     spied: boolean; // the attacker saw the watch

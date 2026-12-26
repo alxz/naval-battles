@@ -363,3 +363,7 @@ D168. `setStage` in `sim/assault.ts` sets the night, lights, bonfire, burning fi
 ## FIX-1 (26 Dec 2026)
 
 D169. `stepConvoys` lists only traders with a bot: a captain (no bot) in a taken caravel or fluyt made it throw once a second in Solo. In `sim/` never write `botOf(...)!` for a ship that may be a captain's. `sinksIn(ship, men)` in `sim/wounds.ts`, `doomOf` in `view/boardingUi.ts` (red note, `PlunderChoice.bad`), cause `BY_OWN_WOUNDS`. See `docs/dev-log-fix-1.md`.
+
+## VB-2d (26 Dec 2026)
+
+D170. `AssaultMeans` 'gun', `VillageTrick` 'grape', `villageAttack.salvo`; `Assault.salvo / gun / breach / grape` set in `setStage`, `coverNow` and `fireGun` in `sim/assault.ts`, `GunNews` in the event, the report and `gunNews` of `view/assaultView.ts`. `broadsideAt`, `gateGun` in `sim/villageAssault.ts`; `Belief.broadside / gateGun / canGrape`. Layout `salvo`, `trickRow` (five buttons by word length), `drawGateGun` in `scenes/landSigns.ts`, `gunPlace` in `view/assaultFight.ts`. Numbers `guns` in `data/assault.json`. Boarding: `thrownBack` in `sim/boarding.ts`. See `docs/dev-log-vb-2d.md`.

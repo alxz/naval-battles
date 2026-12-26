@@ -3,7 +3,7 @@
 // break through to the square or run back. Pure (no Phaser): scenes/AssaultField.ts only draws `men` and `fx` and plays `sounds`.
 // All places are pixels of the accepted sketch, 640 x 330 (tools/make_village_field.py).
 import { hashUnit } from '../sim/renegade';
-import type { AssaultKind, AssaultMeans, WaveStyle } from '../sim/types';
+import type { AssaultKind, AssaultMeans, GunNews, WaveStyle } from '../sim/types';
 import { figures } from './assaultView';
 import type { WoodParty } from './assaultView';
 import { arcAt } from './boardFx';
@@ -62,6 +62,9 @@ export interface RoundShow {
   end: 'next' | 'won' | 'terms' | 'lost';
   wood?: WoodParty; // VB-2b: where the forest party is after the round
   ambush?: number; // VB-2c: on this road men rose from the bushes
+  guns?: readonly GunNews[]; // VB-2d: what the ship and the field gun did
+  gun?: number; // VB-2d: the road of the field gun (-1: none)
+  grape?: boolean; // VB-2d: the gun at the gate fires
 }
 
 /** The moments of a round, seconds. */
@@ -122,6 +125,11 @@ export function woodHomes(spot: Spot, road: number, n: number): P[] {
   if (spot === 'side') return ranks({ x: left ? 72 : 568, y: 150 }, n, 3, 1);
   return ranks({ x: [122, 320, 518][road] ?? 320, y: road === 1 ? 130 : 134 }, n, 5, -1);
 }
+
+/** VB-2d: where the field gun stands: in its boat's place on the beach, then on its road beside the men. */
+export const gunPlace = (road: number, onBeach: boolean): P => (onBeach ? { x: homes('a', road, 'beach', 1, 'hamlet')[0]!.x + (road === 2 ? -58 : 58), y: 288 } : { x: [170, 366, 470][road] ?? 366, y: 246 });
+/** VB-2d: the gun of the village before its gate. */
+export const GATE_GUN: P = { x: 352, y: 204 };
 
 /** VB-2c: the bushes where an ambush lies. */
 const AMBUSH_AT = [{ x: 84, y: 232, w: 60 }, { x: 320, y: 236, w: 170 }, { x: 556, y: 232, w: 60 }] as const;
@@ -371,6 +379,7 @@ export class AssaultFight {
       if (r.dStyle === 'rush') this.cue(0.5 + this.roll() * 0.3, () => (m.path = [{ x: m.x, y: m.y + (r.phase === 'roads' ? (m.group === 1 && this.kind !== 'hamlet' ? 0 : 14) : 9) }]));
       if (!walks(m.group) || r.phase !== 'roads') this.cue(FIGHT_T.clash, () => (m.fights = true));
     }
+    this.gunfire(r);
     if (r.ambush !== undefined) {
       const at = AMBUSH_AT[r.ambush]!;
       for (let i = 0; i < 9; i++) {
@@ -439,6 +448,43 @@ export class AssaultFight {
         this.place(r.afterA, r.afterD, r.next, false, r.repelled, r.wood);
       }
     });
+  }
+
+  /** VB-2d: the broadside, the field gun and the gun at the gate. */
+  private gunfire(r: RoundShow): void {
+    const bang = (at: number, from: P, to: P | null, loud: number): void => {
+      this.cue(at, () => {
+        const up = to ? Math.sign(to.y - from.y) : 1;
+        this.fx.push({ type: 'flash', x: from.x, y: from.y + up * 9, age: 0, life: 0.18, r: 8, dark: false });
+        for (let i = 0; i < 3; i++) this.puff(from.x + (this.roll() - 0.5) * 14, from.y + up * (10 + i * 7), 7 + i, 3.2);
+        this.hear('cannon', from.x, loud);
+      });
+      if (!to) return;
+      this.cue(at + 0.12, () => {
+        this.fx.push({ type: 'boom', x: to.x, y: to.y, age: 0, life: 0.35, r: 0.8, dark: false });
+        this.puff(to.x, to.y, 8, 3, true);
+        this.chips(to);
+      });
+    };
+    for (const g of r.guns ?? []) {
+      if (g.what === 'salvo') {
+        // From the sea: balls strike the gate and the palisade one after the other.
+        [[-14, -6], [18, 0], [-46, -2], [4, -14], [52, -4], [-4, 4]].forEach(([dx, dy], i) => {
+          this.cue(0.05 + i * 0.11, () => {
+            const p = { x: 320 + dx!, y: BARS[1]!.y - 8 + dy! };
+            this.fx.push({ type: 'boom', x: p.x, y: p.y, age: 0, life: 0.4, r: 1, dark: false });
+            this.puff(p.x, p.y, 9, 3.4, i % 2 === 0);
+            this.chips(p);
+            if (i % 2 === 0) this.hear('cannon', 320 + dx!, 0.8);
+          });
+        });
+      } else if ((g.what === 'gate' || g.what === 'grape') && r.gun !== undefined && r.gun >= 0) {
+        const bar = BARS[r.gun]!;
+        bang(0.3, gunPlace(r.gun, false), { x: bar.x, y: bar.y - 8 }, 0.9);
+        if (g.what === 'gate') this.cue(0.5, () => (this.broken[1] = true));
+      }
+    }
+    if (r.grape) bang(0.35, GATE_GUN, null, 0.9);
   }
 
   private carry(g: number, means: AssaultMeans, round: number): void {
