@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'MOB-2: the phone after your test. A tap never steers: a finger held on a quiet sea sets the course, a way laid on the chart asks for a second hold, no chase near an enemy. The camera of a fight stands farther off and keeps both ships between the buttons. The map stays in a fight, a tap makes it big. Letters: a button and two fingers in the log, the menu, the pause window';
+export const BUILD_NOTE = 'MOB-3: the fire joystick of a touch screen. The game holds the aim on the target, a finger shifts it, the shift stays until the target changes, a tap fires. NEXT takes another target. Solo runs at half speed while a finger lies on it. CONTROLS in the pause window: help FULL, AIM or MANUAL, the guns at the right or the left hand, big buttons';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

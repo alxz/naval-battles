@@ -9,9 +9,10 @@ import { rotate } from './worldTurn';
 export function freeSea(width: number, height: number): Rect {
   const { move, fire } = crossRects(width, height);
   const l = hudLayout(width, height, true);
-  const x = move.x + move.w;
+  const [a, b] = move.x < fire.x ? [move, fire] : [fire, move]; // (MOB-3: the left hand on the guns)
+  const x = a.x + a.w;
   const y = l.ship.y + l.ship.h;
-  return { x, y, w: fire.x - x, h: l.target.y - y };
+  return { x, y, w: b.x - x, h: l.target.y - y };
 }
 
 /** One axis, pixels: how far the camera moves from your ship. `d`: the enemy from your ship; the free strip from `lo` to `hi`; `mid`: the middle of the screen. */

@@ -222,5 +222,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | VB-2d | Guns at a village | Done 26 Dec, `dev-log-vb-2d.md` |
 | MOB-1 | Touch screen: modes, menu, short messages | Done 26 Dec, `dev-log-mob-1.md` |
 | MOB-2 | Touch screen: helm, fight camera, map, letters | Done 26 Dec, `dev-log-mob-2.md` |
+| MOB-3 | Touch screen: fire joystick, levels of help | Done 26 Dec, `dev-log-mob-3.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

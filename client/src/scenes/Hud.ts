@@ -517,7 +517,9 @@ export class Hud {
         for (const [x, share, colour] of [[row.x, tg.sailShare, SAILS_COLOUR], [row.x + half + 3, tg.crewShare, CREW_COLOUR]] as const) this.gfx.target.fillStyle(0xffffff, 0.18).fillRect(x, row.y + 3, half, 1).fillStyle(share > 0.25 ? colour : 0xe0533d, 1).fillRect(x, row.y + 3, Math.round(half * Math.max(0, Math.min(1, share))), 1);
       }
       this.targetZone.setPosition(t.x, t.y).setSize(t.w, t.h);
-      if (!this.targetZone.input?.enabled) this.targetZone.setInteractive({ useHandCursor: true });
+      // MOB-3: a ship lies under the card of a touch screen (it is see-through now): a tap there is a tap on the ship
+      if (this.touch && this.fade.target < 0.6) this.targetZone.disableInteractive();
+      else if (!this.targetZone.input?.enabled) this.targetZone.setInteractive({ useHandCursor: true });
     } else this.targetZone.disableInteractive();
 
     // --- Guns ---

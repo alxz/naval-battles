@@ -5,7 +5,7 @@ import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
 import { nextAmmo } from '../view/ammoLabel';
 import { PORTS, inSafeWater } from '../sim/port';
-import { safePortIndex } from '../sim/law';
+import { protectedByPort, safePortIndex } from '../sim/law';
 import { Fog } from './Fog';
 import { Christmas } from './Christmas';
 import { isChristmasNow, xmasShipIds } from '../view/season';
@@ -26,9 +26,16 @@ import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../v
 import { forgetShip, newRosterMemory, updateRosterMemory } from '../view/roster';
 import { onAimSea, onSea, PinchTracker } from '../view/pinch';
 import { fightShift, framedFoe } from '../view/fightCamera';
+import { bosunFires, clampLength, dragShift, knobAt, nextTarget, stickState, stickWord } from '../view/fireStick';
+import { touchSetup } from '../view/touchSetup';
+import { FireStick } from './FireStick';
+import { ControlsWindow } from './ControlsWindow';
+import { shotClear } from '../sim/bot';
+import { friendOnLine } from '../sim/fireLine';
+import type { AimPlan } from '../sim/aim';
 import { holdDoes, tapDoes } from '../view/touchHelm';
 import { appearAt, arenaSaleAlpha, saleAlpha, saleDone } from '../view/saleFade';
-import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, planAimedFire, settleStep } from '../sim/aim';
+import { aimBearingRel, aimSpread, batteryOrigin, leadShareOf, maxRangeM, planAimedFire, settleStep } from '../sim/aim';
 import { COURSE_PRESS_SECONDS, COURSE_PRESS_SLOP_PX, DOUBLE_TAP_SECONDS, DoubleTap, FIRE_BUTTONS_RANGE_M, AIM_OVERSHOOT, SEA_TAP_SHOW_SECONDS, seaTapAction, shipUnder, sideToward } from '../view/doubleTap';
 import { elevationForRange } from '../view/strips';
 import { GunArcs } from './GunArcs';
@@ -88,7 +95,7 @@ import Phaser from 'phaser';
 import viewJson from '../data/view.json';
 import { sailPedal } from '../view/sailPedal';
 import { bearingDegToHeadingRad, headingRadToBearingDeg } from '../sim/angles';
-import { AMMO, DAMAGE, ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
+import { AMMO, DAMAGE, FRIEND_FIRE, ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
 import { touchesLand } from '../sim/land';
 import { openWaterSpot } from '../sim/spawn';
 import { respawnSpot, soloStartSpot, seaHeading } from '../view/respawn';
@@ -128,7 +135,7 @@ import { circleRudder } from '../sim/circle';
 import type { Circle } from '../sim/circle';
 import { STEP_SECONDS, sailingInfo } from '../sim/step';
 import { GUNS } from '../sim/data';
-import { gunPosition, gunsOn, predictLanding, reloadLeft } from '../sim/guns';
+import { batteryReloadSeconds, gunPosition, gunsOn, predictLanding, reloadLeft } from '../sim/guns';
 import { foeInChaserArc, turnAbout } from '../view/chaserAim';
 import type { ShipParams, ShipState, Side, SimEvent, World } from '../sim/types';
 import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../sim/world';
@@ -150,7 +157,7 @@ import { falseFlagFor } from '../sim/nation';
 import { flagSeen, knownShips, observerSeesAll, shotSeen } from '../view/knownShips';
 import { makeFog } from '../sim/fog';
 import { speedScaleFor, wreckAlpha, wreckGone } from '../view/wreck';
-import { GEAR_CSS_H, actionButton, cornerTools, crossRects, hudLayout, isCompact, menuButton, messageStrip, touchButtonRects } from '../view/hudLayout';
+import { GEAR_CSS_H, actionButton, cornerTools, crossRects, hudLayout, isCompact, menuButton, messageStrip, stickRects, touchButtonRects } from '../view/hudLayout';
 import type { Rect } from '../view/hudLayout';
 import type { ChartState } from '../view/chart';
 import { leadOffset, nearest, smoothToward } from '../view/combatCamera';
@@ -750,6 +757,13 @@ export class SeaScene extends Phaser.Scene {
         () => this.callHelp(), // 13c: call the friends
         () => this.toggleLanterns(), // LS-3b: the lantern button beside the binoculars
       );
+      this.stick = new FireStick(this, { px: viewJson.fireStick.tapPx, seconds: viewJson.fireStick.tapSeconds }, {
+        onStart: () => (this.shiftFrom = { ...this.shift }),
+        onDrag: (dx, dy) => this.stickDrag(dx, dy),
+        onTap: () => this.fireStick(false),
+        onNext: () => this.stickNext(),
+      });
+      this.controls = new ControlsWindow(this, () => this.setupChanged());
     }
     this.sounds = new Sounds(this);
     this.hud = new Hud(
@@ -825,6 +839,7 @@ export class SeaScene extends Phaser.Scene {
         }
       }
       if (this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.touchMenu?.isOpen() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
+      if (this.onControls(a.downX, a.downY) || this.onControls(b.downX, b.downY)) return; // MOB-3: two thumbs at work (the pad and the joystick) are no pinch
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
       if (step === 0) return;
       this.doubleTap.reset();
@@ -874,6 +889,7 @@ export class SeaScene extends Phaser.Scene {
           if (this.mapBigUntil > this.time.now && !second) return void (this.mapBigUntil = 0); // MOB-2: a tap beside the big map only closes it
           const onFoe = this.clickTarget(p.x, p.y)?.kind === 'foe';
           const does = tapDoes(this.screenMode.mode, onFoe);
+          if (this.helpOn() && does === 'aim') return this.stickTap(p.x, p.y, second); // MOB-3: the joystick aims; a tap picks the target
           if (second && does === 'aim') return void this.courseClick(p.x, p.y, true);
           const at = this.toWorld(p.x, p.y, this.panel.values.pixelsPerMetre * this.shownZoom);
           if (this.portAt(at.x, at.y, this.panel.values.pixelsPerMetre * this.shownZoom) >= 0) return;
@@ -1080,6 +1096,7 @@ export class SeaScene extends Phaser.Scene {
       () => this.endGame(),
       () => this.toggleTextSize(),
       () => {
+        if (this.controls) return this.controls.show(); // MOB-3: a touch screen: the help, the hand, the buttons
         this.toggleFireMode(); // GN-1: the FIRE button of the pause window
         if (this.paused) this.showPauseMenu();
       },
@@ -1282,7 +1299,7 @@ export class SeaScene extends Phaser.Scene {
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
     const paidStep = this.tavernStep;
     this.tavernStep = false;
-    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.touchMenu?.isOpen() || this.houseOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun));
+    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.touchMenu?.isOpen() || this.houseOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun * this.stickSlow()));
     this.perf.note(delta, performance.now() - simStart);
     this.consoleClock += seconds;
     if (this.shipConsole.isShown() && this.consoleClock >= 0.4) {
@@ -1712,6 +1729,7 @@ export class SeaScene extends Phaser.Scene {
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
       this.updateAimView(myShip, myParams, seconds);
+      this.stepStick(myShip);
       this.stepCourse(myShip);
       this.stepUiLock();
       this.stepOrders(seconds);
@@ -1826,7 +1844,7 @@ export class SeaScene extends Phaser.Scene {
     const params = SHIP_CLASSES[myShip.shipClass];
     const sailing = params ? sailingInfo(myShip, params, wind) : { twaDeg: 0, share: 0, noGoDeg: 0 };
     // JOB-1 (your wish 22 Dec): the card shows the ship you chase, else the one you aim at, else the nearest foe in view, else a friend.
-    const aimId = this.touch ? (this.aimTouch?.targetId ?? null) : this.aimLockPc;
+    const aimId = this.helpOn() ? this.stickShip() : this.touch ? (this.aimTouch?.targetId ?? null) : this.aimLockPc;
     const chaseId = this.chase?.id ?? null;
     const picked = pickTarget(this.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team }])), chaseId, aimId);
     const target = picked === null ? undefined : this.ship(picked);
@@ -2132,6 +2150,7 @@ export class SeaScene extends Phaser.Scene {
     this.announce.layout(layout.width, layout.height);
     this.arenaResults.layout(layout.width, layout.height);
     this.pauseMenu.layout(layout.width, layout.height);
+    this.controls?.layout();
     this.shipConsole.layout(layout.width, layout.height);
     const buttons = hudLayout(layout.width, layout.height, this.touch !== null).sound;
     this.chart.layout(layout.width, layout.height, buttons.y + buttons.h + 6);
@@ -3271,7 +3290,10 @@ export class SeaScene extends Phaser.Scene {
     if (this.fireMode === 'aimed' && !this.arena && !me.sunk) {
       if (this.touch) {
         if (this.aimTouch && this.time.now >= this.aimTouch.until) this.aimTouch = null;
-        if (this.aimTouch) {
+        if (this.helpOn()) {
+          world = this.stickPoint(me); // MOB-3: the joystick's aim: the target and the shift
+          locked = world ? this.stickShip() : null;
+        } else if (this.aimTouch) {
           world = this.aimTouchWorld(this.aimTouch);
           locked = this.aimTouch.targetId;
         }
@@ -3287,6 +3309,7 @@ export class SeaScene extends Phaser.Scene {
       }
     }
     this.aimLockPc = this.touch ? null : locked;
+    this.stickPlan = null;
     if (!world) {
       this.aimK = 0;
       this.aimRel = null;
@@ -3294,11 +3317,12 @@ export class SeaScene extends Phaser.Scene {
     }
     const target = locked === null ? undefined : this.ship(locked);
     const plan = planAimedFire(me, world.x, world.y, target);
+    this.stickPlan = plan;
     const origin = plan.side ? batteryOrigin(me, params, plan.side) : { x: me.x, y: me.y };
     // GN-3: the guns settle by the sim's rule, on the game's time (a pause no longer settles them), and lose it when the aim swings round
     if (plan.side && (plan.reason === 'ok' || plan.reason === 'reload' || plan.reason === 'crew')) {
       const rel = aimBearingRel(me, origin, world.x, world.y);
-      this.aimK = settleStep(this.aimK, this.paused ? 0 : dtS, this.aimRel === null ? 0 : rel - this.aimRel, me);
+      this.aimK = settleStep(this.aimK, this.paused ? 0 : dtS * this.stickSlow(), this.aimRel === null ? 0 : rel - this.aimRel, me);
       this.aimRel = rel;
     } else {
       this.aimK = 0;
@@ -3320,7 +3344,8 @@ export class SeaScene extends Phaser.Scene {
     // GN-2c: on a locked ship, the point the balls fall on (her course x the gunners' share of the lead x the flight time)
     const flight = plan.guns[0]?.seconds;
     const fall = target && flight !== undefined ? { x: world.x + Math.cos(target.headingRad) * target.speed * leadShareOf(me) * flight, y: world.y + Math.sin(target.headingRad) * target.speed * leadShareOf(me) * flight } : undefined;
-    this.markers2.setAim({ ...(target ? { rake: { headingRad: target.headingRad, end: rakeFrom(me, target) } } : {}), fall, x: world.x, y: world.y, side: plan.side, ok: plan.reason === 'ok', settle: this.aimK, alongM: Math.max(1.5, halfDepth + spread.alongM * k), acrossM: Math.max(1.5, halfStrip + spread.acrossM * k), dirRad });
+    const help = this.helpOn();
+    this.markers2.setAim({ ...(help && target ? { from: { x: target.x, y: target.y } } : {}), ...(target && (!help || this.stick?.held || rakeFrom(me, target) !== null) ? { rake: { headingRad: target.headingRad, end: rakeFrom(me, target) } } : {}), fall, x: world.x, y: world.y, side: plan.side, ok: plan.reason === 'ok', settle: this.aimK, alongM: Math.max(1.5, halfDepth + spread.alongM * k), acrossM: Math.max(1.5, halfStrip + spread.acrossM * k), dirRad });
   }
 
   /** GN-1: a click (or tap) at screen (x, y): every gun of the side that faces it trains on that point and fires when loaded. */
@@ -3953,6 +3978,7 @@ export class SeaScene extends Phaser.Scene {
     else if (this.ordersWindow.isOpen()) this.ordersWindow.close();
     else if (this.chart.isOpen()) this.chart.setOpen(false);
     else if (this.arenaResults.isShown()) this.arenaResults.hide();
+    else if (this.controls?.isOpen()) this.controls.hide(); // MOB-3
     else if (this.paused) this.setPaused(false);
     else if (!this.banner.isShown() && !this.ended) this.setPaused(true);
   }
@@ -3961,7 +3987,7 @@ export class SeaScene extends Phaser.Scene {
   private stepScreen(me: ShipState): void {
     if (!this.touch) return;
     const world = this.sim.world;
-    if (this.arena) return this.touch.setLook({ guns: true, tools: true, corner: false, padAlpha: 1 });
+    if (this.arena) return this.touch.setLook({ guns: true, tools: true, corner: false, stick: false, padAlpha: 1 });
     const nowS = world.tick / 30;
     let foeM = Infinity;
     const foes: { id: number; m: number }[] = [];
@@ -3970,6 +3996,12 @@ export class SeaScene extends Phaser.Scene {
       if (sh.nation === 'netherlands' && world.bots.find((x) => x.shipId === sh.id)?.enemyId !== me.id) continue; // the Dutch are at war with nobody
       const m = Math.hypot(sh.x - me.x, sh.y - me.y);
       foes.push({ id: sh.id, m });
+      foeM = Math.min(foeM, m);
+    }
+    const chosen = this.picked?.kind === 'ship' ? this.ship(this.picked.id) : undefined;
+    if (chosen && !foes.some((f) => f.id === chosen.id)) {
+      const m = Math.hypot(chosen.x - me.x, chosen.y - me.y);
+      foes.push({ id: chosen.id, m }); // MOB-3: a neutral ship you chose yourself
       foeM = Math.min(foeM, m);
     }
     const params = SHIP_CLASSES[me.shipClass];
@@ -3984,12 +4016,13 @@ export class SeaScene extends Phaser.Scene {
       this.fightZoom = null;
       this.noteTouch(mode === 'fight' ? `the screen of a fight (${foeM < Infinity ? `an enemy at ${Math.round(foeM)} m` : 'danger'})` : 'the screen of a quiet sea');
     }
-    const aimed = this.aimTouch !== null && this.time.now < this.aimTouch.until ? this.aimTouch.targetId : null;
+    const aimed = this.picked?.kind === 'ship' ? this.picked.id : this.aimTouch !== null && this.time.now < this.aimTouch.until ? this.aimTouch.targetId : null;
     this.framed = mode === 'fight' ? framedFoe(foes.filter((f) => f.m <= viewJson.screenMode.leaveM), this.framed, aimed, viewJson.fightCamera.switchShare) : null;
     if (this.screenTaken() || this.paused) this.mapBigUntil = 0;
     this.look = screenLook(mode, isCompact(this.scale.height), this.actionNow !== null);
-    this.touch.setLook({ guns: this.look.guns, tools: this.look.tools, corner: true, padAlpha: this.look.padAlpha });
-    this.strips?.setVisible(this.look.guns);
+    this.touch.setLook({ guns: this.look.guns, tools: this.look.tools, corner: true, stick: this.helpOn(), padAlpha: this.look.padAlpha });
+    this.strips?.setVisible(this.look.guns && !this.helpOn());
+    this.stepTarget(me, foes, beasts);
     const career = world.career;
     const mapBig = this.mapBigUntil > this.time.now;
     this.minimap.setForm(mapBig ? 'big' : this.look.map);
@@ -4038,7 +4071,208 @@ export class SeaScene extends Phaser.Scene {
     const b = touchButtonRects(w, h);
     const { move, fire } = crossRects(w, h);
     const tools = cornerTools(w, h);
-    return [move, menuButton(w, h), ...(this.look.guns ? [fire, b.gunsUp, b.gunsDown] : []), ...(this.look.tools ? [tools.clock, tools.spyglass] : []), ...(this.actionNow ? [actionButton(w, h, this.look.guns)] : [])];
+    return [move, menuButton(w, h), ...(this.look.guns ? (this.helpOn() ? Object.values(stickRects(w, h)) : [fire, b.gunsUp, b.gunsDown]) : []), ...(this.look.tools ? [tools.clock, tools.spyglass] : []), ...(this.actionNow ? [actionButton(w, h, this.look.guns)] : [])];
+  }
+
+  /** MOB-3: does this point lie on the pad or the guns? */
+  private onControls(x: number, y: number): boolean {
+    const { move, fire } = crossRects(this.scale.width, this.scale.height);
+    return [move, ...(this.look.guns ? [fire] : [])].some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  }
+
+  // ---- MOB-3 (your idea 26 Dec): the fire joystick. The rules: view/fireStick.ts; the picture: scenes/FireStick.ts.
+  private stick: FireStick | null = null;
+  private controls: ControlsWindow | null = null;
+  /** What the guns are on: a ship, a place (a gun on the shore, a beast), or free: a point off your ship that only the joystick sets. */
+  private stickAim: { kind: 'ship'; id: number } | { kind: 'place'; x: number; y: number } | { kind: 'free' } = { kind: 'free' };
+  /** ... and what your finger chose: it stays until it is gone. `until`: a neutral ship is let go when you leave her alone. */
+  private picked: ({ kind: 'ship'; id: number; until: number } | { kind: 'place'; x: number; y: number }) | null = null;
+  private shift = { x: 0, y: 0 }; // metres off the target; it stays after a volley, until the target changes
+  private shiftFrom = { x: 0, y: 0 };
+  private stickPlan: AimPlan | null = null;
+  private stickFoes: { id: number; m: number }[] = [];
+  private bosunShotAt = -Infinity;
+  private portAskedAt = -Infinity;
+  private stickTold = false;
+
+  /** The game aims (help FULL or AIM): the joystick is there. */
+  private helpOn(): boolean {
+    return this.touch !== null && !this.arena && touchSetup().help !== 'manual';
+  }
+
+  private stickShip(): number | null {
+    return this.stickAim.kind === 'ship' ? this.stickAim.id : null;
+  }
+
+  /** Solo: the sea runs slower while a finger lies on the joystick (your wish 26 Dec). */
+  private stickSlow(): number {
+    return this.stick?.held && !this.arena && !this.lanOn() ? viewJson.fireStick.slowTime : 1;
+  }
+
+  /** The middle of the target, without the shift; null: nothing. */
+  private stickMiddle(me: ShipState): { x: number; y: number } | null {
+    const a = this.stickAim;
+    if (a.kind === 'free') return { x: me.x, y: me.y };
+    if (a.kind === 'place') return { x: a.x, y: a.y };
+    const t = this.ship(a.id);
+    return t && !t.sunk ? { x: t.x, y: t.y } : null;
+  }
+
+  /** Where the guns are laid now; null: no aim. */
+  private stickPoint(me: ShipState): { x: number; y: number } | null {
+    if (!this.look.guns) return null;
+    if (this.stickAim.kind === 'free' && Math.hypot(this.shift.x, this.shift.y) < 15) return null; // no target and no shift
+    const c = this.stickMiddle(me);
+    return c ? { x: c.x + this.shift.x, y: c.y + this.shift.y } : null;
+  }
+
+  /** The longest shift: about a target, or the whole range of the guns with no target. */
+  private stickReach(): number {
+    return this.stickAim.kind === 'free' ? maxRangeM(GUNS) : viewJson.fireStick.shiftM;
+  }
+
+  private setStickAim(a: typeof this.stickAim): void {
+    const o = this.stickAim;
+    const same = o.kind === a.kind && (a.kind !== 'ship' || (o.kind === 'ship' && o.id === a.id)) && (a.kind !== 'place' || (o.kind === 'place' && Math.hypot(o.x - a.x, o.y - a.y) < 60)); // (a beast moves)
+    this.stickAim = a;
+    if (!same) this.shift = { x: 0, y: 0 };
+  }
+
+  /** Each frame: the target. Your choice while it is there; else the enemy the camera frames; else a beast close by; else none. A finger on the joystick holds it. */
+  private stepTarget(me: ShipState, foes: readonly { id: number; m: number }[], beasts: readonly ({ x: number; y: number } | undefined)[]): void {
+    if (!this.helpOn()) return;
+    const fair = foes.filter((f) => f.m <= viewJson.fireStick.pickM && !this.ship(f.id)?.struck);
+    this.stickFoes = fair;
+    const p = this.picked;
+    if (p?.kind === 'ship') {
+      const t = this.ship(p.id);
+      const m = t ? Math.hypot(t.x - me.x, t.y - me.y) : Infinity;
+      if (!t || t.sunk || t.abandoned || t.team === me.team || !(this.knownIds.get(p.id) ?? false) || m > viewJson.fireStick.pickM || (this.time.now > p.until && !this.stick?.held && neutralTo(this.sim.world, me, t))) this.picked = null;
+    } else if (p && Math.hypot(p.x - me.x, p.y - me.y) > viewJson.fireStick.pickM) this.picked = null;
+    if (!this.look.guns) return;
+    const near = beasts.flatMap((b) => (b ? [{ x: b.x, y: b.y }] : [])).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+    if (this.picked?.kind === 'ship') this.setStickAim({ kind: 'ship', id: this.picked.id });
+    else if (this.picked) {
+      const at = this.picked;
+      const moved = near.find((b) => Math.hypot(b.x - at.x, b.y - at.y) < 40);
+      if (moved) this.picked = { kind: 'place', ...moved };
+      this.setStickAim({ kind: 'place', x: this.picked.x, y: this.picked.y });
+    } else if (this.stick?.held && this.stickAim.kind === 'ship' && fair.some((f) => f.id === this.stickShip())) return; // the finger holds her
+    else if (this.framed !== null && fair.some((f) => f.id === this.framed)) this.setStickAim({ kind: 'ship', id: this.framed });
+    else if (near[0] && Math.hypot(near[0].x - me.x, near[0].y - me.y) <= 300) this.setStickAim({ kind: 'place', ...near[0] });
+    else this.setStickAim({ kind: 'free' });
+  }
+
+  /** Each frame, after the aim is known: the picture of the joystick, and the bosun of the help FULL. */
+  private stepStick(me: ShipState): void {
+    if (!this.stick) return;
+    const covered = !this.helpOn() || !this.look.guns || me.sunk || !this.started || this.paused || this.ended || this.screenTaken() || !!this.touchMenu?.isOpen() || this.banner.isShown();
+    if (covered) return this.stick.update(null);
+    const { width, height } = this.scale;
+    const rects = stickRects(width, height);
+    const plan = this.stickPlan;
+    const state = stickState(plan !== null, plan?.reason ?? 'arc', this.aimK);
+    const params = SHIP_CLASSES[me.shipClass];
+    const guns = plan?.side && params ? gunsOn(params, plan.side) : 0;
+    const loads = plan?.side ? Array.from({ length: guns }, (_, i) => me.gunReload?.[plan.side!]?.[i] ?? 0) : [];
+    const left = loads.length > 0 ? Math.min(...loads) : 0;
+    const total = plan?.side && params ? batteryReloadSeconds(this.sim.world, me, params) : 1;
+    this.stick.update({
+      rect: rects.stick,
+      next: rects.next,
+      nextOn: this.stickFoes.length > 1,
+      state,
+      word: stickWord(state, left),
+      knob: knobAt(this.shift, this.stickReach(), rects.stick.w * 0.18, this.turn),
+      ring: state === 'reload' ? 1 - left / Math.max(total, left) : state === 'hasty' || state === 'settled' ? this.aimK : 0,
+    });
+    if (!this.stickTold && plan) {
+      this.stickTold = true;
+      this.say('SLIDE: AIM.  TAP: FIRE', true, 4000);
+    }
+    if (touchSetup().help !== 'full' || !plan || state !== 'settled' || this.time.now - this.bosunShotAt < 700) return;
+    if (bosunFires(state, plan.guns.length, guns, this.stick.held, this.bosunClear(me, plan))) {
+      this.bosunShotAt = this.time.now;
+      this.fireStick(false, true);
+    }
+  }
+
+  /** FULL: the bosun holds his fire in port water, at a struck ship, through a hill and through a friend (as in the standing orders). */
+  private bosunClear(me: ShipState, plan: AimPlan): boolean {
+    const at = this.stickPoint(me);
+    const id = this.stickShip();
+    const foe = id === null ? undefined : this.ship(id);
+    const first = plan.guns[0];
+    if (!at || !first || this.stickAim.kind === 'free' || me.struck || foe?.struck || protectedByPort(me) || (foe && protectedByPort(foe))) return false;
+    if (foe && neutralTo(this.sim.world, me, foe)) return false;
+    return (!foe || shotClear(me, at, first.elevDeg, ISLANDS)) && !friendOnLine(this.sim.world, me, id ?? -1, at, FRIEND_FIRE);
+  }
+
+  private stickDrag(dx: number, dy: number): void {
+    const { stick } = stickRects(this.scale.width, this.scale.height);
+    this.shift = dragShift(this.shiftFrom, dx, dy, stick.w / 2, this.stickReach(), this.turn);
+    if (this.picked?.kind === 'ship') this.picked.until = this.time.now + 12000;
+    else if (this.stickAim.kind === 'ship') this.picked = { ...this.stickAim, until: this.time.now + 12000 }; // a shifted aim stays on her
+  }
+
+  private stickNext(): void {
+    const id = nextTarget(this.stickFoes, this.stickShip());
+    if (id === null) return;
+    this.picked = { kind: 'ship', id, until: this.time.now + 12000 };
+    this.setStickAim({ kind: 'ship', id });
+  }
+
+  /** A tap on the sea in a fight: it picks a target (a tap on the one you have puts the aim back on her middle); a double tap on her fires. The open sea: only with no target. */
+  private stickTap(x: number, y: number, second: boolean): void {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk || !this.started) return;
+    const t = this.clickTarget(x, y);
+    if (t && t.kind !== 'ally') {
+      if (Math.hypot(t.x - me.x, t.y - me.y) > viewJson.fireStick.pickM) return void this.say('TOO FAR', false, 1200);
+      if (second) return this.fireStick(true);
+      if (t.kind === 'foe') this.picked = { kind: 'ship', id: t.id, until: this.time.now + 12000 };
+      else this.picked = { kind: 'place', x: t.x, y: t.y };
+      this.dangerUntil = Math.max(this.dangerUntil, this.sim.world.tick / 30 + 6);
+      this.shift = { x: 0, y: 0 };
+      return;
+    }
+    if (t || second || this.stickAim.kind !== 'free') return; // a stray tap does not spoil the aim
+    const at = this.toWorld(x, y, this.panel.values.pixelsPerMetre * this.shownZoom);
+    this.shift = clampLength({ x: at.x - me.x, y: at.y - me.y }, this.stickReach());
+  }
+
+  /** Fire at the aim of the joystick. `volley`: all guns at one moment (a double tap on the target). */
+  private fireStick(volley: boolean, bosun = false): void {
+    const me = this.ship(this.myId);
+    const at = me ? this.stickPoint(me) : null;
+    if (!me || me.sunk || !this.started) return;
+    const id = this.stickShip();
+    const target = id === null ? undefined : this.ship(id);
+    if (!at) return void this.say('NO TARGET: SLIDE TO AIM', false, 1500);
+    const plan = planAimedFire(me, at.x, at.y, target);
+    if (plan.reason !== 'ok') {
+      if (plan.reason !== 'reload') this.markers2.addRefusal(at.x, at.y, 0.9);
+      if (plan.reason !== 'reload') this.say(plan.reason === 'arc' ? 'TURN THE SHIP' : plan.reason === 'range' ? 'TOO FAR' : 'NO GUNNERS', false, 1200);
+      return;
+    }
+    const portWater = (p: { x: number; y: number }): boolean => PORTS.some((port) => Math.hypot(port.x - p.x, port.y - p.y) <= DAMAGE.port.safeRange);
+    if (!bosun && (portWater(me) || portWater(at)) && this.time.now - this.portAskedAt > 4000) {
+      this.portAskedAt = this.time.now;
+      return void this.say('PORT WATER! TAP AGAIN TO FIRE', false, 2500);
+    }
+    if (this.picked?.kind === 'ship') this.picked.until = this.time.now + 12000;
+    this.sim.queueCommand({ type: 'fireAt', shipId: this.myId, x: at.x, y: at.y, ...(target ? { targetId: target.id } : {}), ...(volley ? { volley: true } : {}), settle: this.aimK });
+    this.markers2.addGhost(at.x, at.y, Math.max(...plan.guns.map((g) => g.seconds)) + 0.8);
+    this.noteTouch(`${bosun ? 'the bosun fires' : volley ? 'volley' : 'fire'} ${plan.side} at ${target ? `ship ${target.id}` : `(${Math.round(at.x)}, ${Math.round(at.y)})`}, ${Math.round(Math.hypot(at.x - me.x, at.y - me.y))} m, shift ${Math.round(Math.hypot(this.shift.x, this.shift.y))} m, settled ${Math.round(this.aimK * 100)}%`);
+  }
+
+  /** The CONTROLS window changed something: the buttons take their new places. */
+  private setupChanged(): void {
+    this.picked = null;
+    this.aimTouch = null;
+    this.shift = { x: 0, y: 0 };
+    this.touch?.layout(this.scale.width, this.scale.height);
+    this.noteTouch(`controls: ${Object.values(touchSetup()).join(', ')}`);
   }
 
   /** MOB-1: a press on the round button. */
@@ -4324,7 +4558,7 @@ export class SeaScene extends Phaser.Scene {
       settingsLabel: this.touch !== null && !this.arena ? 'SETTINGS' : '',
       touch: this.touch !== null,
       textLabel: this.screenFit.isPhone ? this.textSizeLabel() : '',
-      fireLabel: this.arena ? '' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
+      fireLabel: this.arena ? '' : this.touch !== null ? 'CONTROLS' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
       clickLabel: this.arena || this.touch !== null || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
     });
   }
@@ -4336,7 +4570,10 @@ export class SeaScene extends Phaser.Scene {
   private setPaused(on: boolean): void {
     this.paused = on;
     if (on) this.showPauseMenu();
-    else this.pauseMenu.hide();
+    else {
+      this.pauseMenu.hide();
+      this.controls?.hide();
+    }
   }
 
   /** The statistics in the pause window: the battle's ships, or the arena table. */

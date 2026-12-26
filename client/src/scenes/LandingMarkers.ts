@@ -23,7 +23,7 @@ export class LandingMarkers {
   /** GN-1b: red crosses where a click was refused. */
   private readonly refusals: { x: number; y: number; age: number; life: number }[] = [];
   /** GN-2: the aim shown while SHIFT is held (PC) or for 5 s after a tap (touch). */
-  private aim: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number }; rake?: { headingRad: number; end: RakeEnd | null } } | null = null;
+  private aim: { from?: { x: number; y: number }; x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number }; rake?: { headingRad: number; end: RakeEnd | null } } | null = null;
   private readonly ghosts: { x: number; y: number; age: number; life: number }[] = [];
   /** HC-1: the course set by a click: a dashed line ahead along it, and a ring where you clicked (fades). */
   private course: { x: number; y: number; headingRad: number } | null = null;
@@ -66,7 +66,7 @@ export class LandingMarkers {
     this.refusals.push({ x, y, age: 0, life: seconds });
   }
 
-  setAim(a: { x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number }; rake?: { headingRad: number; end: RakeEnd | null } } | null): void {
+  setAim(a: { from?: { x: number; y: number }; x: number; y: number; side: Side | null; ok: boolean; settle: number; alongM: number; acrossM: number; dirRad: number; fall?: { x: number; y: number }; rake?: { headingRad: number; end: RakeEnd | null } } | null): void {
     this.aim = a;
   }
 
@@ -216,16 +216,19 @@ export class LandingMarkers {
       for (const end of ['stern', 'bow'] as RakeEnd[]) {
         const on = aim.rake.end === end;
         const c = cones[end];
+        const cx = (aim.from ?? aim).x * s; // the cones stand on the ship, not on the shifted aim
+        const cy = (aim.from ?? aim).y * s;
         g.fillStyle(0xffd24a, on ? 0.3 : 0.12);
-        g.slice(aim.x * s, aim.y * s, far, c - cones.half, c + cones.half, false).fillPath();
+        g.slice(cx, cy, far, c - cones.half, c + cones.half, false).fillPath();
         g.lineStyle(on ? 2 : 1, 0xffd24a, on ? 0.95 : 0.45);
-        for (const a of [c - cones.half, c + cones.half]) g.lineBetween(aim.x * s + Math.cos(a) * near, aim.y * s + Math.sin(a) * near, aim.x * s + Math.cos(a) * far, aim.y * s + Math.sin(a) * far);
+        for (const a of [c - cones.half, c + cones.half]) g.lineBetween(cx + Math.cos(a) * near, cy + Math.sin(a) * near, cx + Math.cos(a) * far, cy + Math.sin(a) * far);
       }
     }
     const colour = !aim.ok ? 0xff5a4a : aim.settle >= 1 ? 0x9fe870 : 0xffe066;
     const x = aim.x * s;
     const y = aim.y * s;
     const r = 4 + 2 * s;
+    if (aim.from && Math.hypot(aim.from.x - aim.x, aim.from.y - aim.y) > 2) g.lineStyle(1, 0xffffff, 0.7).lineBetween(aim.from.x * s, aim.from.y * s, x, y); // MOB-3: how far the joystick shifted the aim off her
     g.lineStyle(2, colour, 0.95);
     g.lineBetween(x - r, y, x + r, y);
     g.lineBetween(x, y - r, x, y + r);

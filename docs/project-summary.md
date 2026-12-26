@@ -375,3 +375,7 @@ D171, touch screens only. `view/screenMode.ts` (`stepScreenMode`, `screenLook`),
 ## MOB-2 (26 Dec 2026)
 
 D172, touch screens only. `view/fightCamera.ts` (`freeSea`, `fightShift`, `framedFoe`), `view/touchHelm.ts` (`tapDoes`, `holdDoes`), `mapRect` in `view/hudLayout.ts`, `scenes/tapZone.ts` (`onTap`: a press counts when the finger goes up). `Minimap.setForm` small / plain / big. `PhoneLog` has three sizes of letters. Log lines `TOUCH:`. Numbers in `data/view.json` (`fightCamera`, `fightZoomSteps`, `touchHelm`, `touchMap`). Next: MOB-3, the fire joystick.
+
+## MOB-3 (26 Dec 2026)
+
+D173, touch screens only. `view/fireStick.ts` (`dragShift`, `knobAt`, `stickState`, `stickWord`, `nextTarget`, `bosunFires`), `view/touchSetup.ts` (help, hand, size; storage key `naval.touch`; read by `crossRects`, `stickRects`, `cornerTools`, `actionButton`), `scenes/FireStick.ts`, `scenes/ControlsWindow.ts`. In `SeaScene`: `stepTarget` (whom), `stickPoint` (where), `stepStick` (picture and the bosun of FULL), `fireStick` (the `fireAt` command with a shifted point and the target id). `helpOn()` is false for MANUAL: the old cross and `aimTouch`. Numbers in `data/view.json` (`fireStick`). Next: MOB-3b.

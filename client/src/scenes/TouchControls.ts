@@ -2,7 +2,8 @@ import { INFINITY_SIZE, ammoBadge, infinityPixels } from '../view/ammoBadge';
 import Phaser from 'phaser';
 import type { AmmoType } from '../sim/types';
 import { ammoIconPixels, ammoIconSize } from '../view/ammoIcons';
-import { cornerTools, crossRects, touchButtonRects } from '../view/hudLayout';
+import { cornerTools, crossRects, stickRects, touchButtonRects } from '../view/hudLayout';
+import { touchSetup } from '../view/touchSetup';
 import type { ButtonName, Rect } from '../view/hudLayout';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
 import type { PadDirection } from '../view/movePad';
@@ -41,6 +42,8 @@ export interface TouchLook {
   guns: boolean;
   tools: boolean;
   corner: boolean;
+  /** MOB-3: the fire joystick stands in the place of the cross (scenes/FireStick.ts); of the cross only the kind of shot is left. */
+  stick: boolean;
   padAlpha: number;
 }
 
@@ -61,7 +64,7 @@ export class TouchControls {
   private hasStern = false;
   private fireKey = '';
   private lastSize = { w: 520, h: 240 };
-  private look: TouchLook = { guns: true, tools: true, corner: false, padAlpha: 1 }; // MOB-1
+  private look: TouchLook = { guns: true, tools: true, corner: false, stick: false, padAlpha: 1 }; // MOB-1
   private readonly speedText: Phaser.GameObjects.Text; // MOB-1: x2 beside the round clock
 
   constructor(
@@ -134,17 +137,17 @@ export class TouchControls {
     this.applyFire();
     this.slideTop(this.topDy, this.topVisible);
     this.pad.setVisible(on);
-    if (on && this.look.guns) this.backing.setInteractive();
+    if (on && this.look.guns && !this.look.stick) this.backing.setInteractive();
     else this.backing.disableInteractive();
   }
 
   /** MOB-1: a new look of the screen: the guns come and go, the tools stand where the thumb is. */
   setLook(look: TouchLook): void {
     const o = this.look;
-    if (o.guns === look.guns && o.tools === look.tools && o.corner === look.corner && o.padAlpha === look.padAlpha) return;
+    if (o.guns === look.guns && o.tools === look.tools && o.corner === look.corner && o.stick === look.stick && o.padAlpha === look.padAlpha) return;
     this.look = look;
     this.pad.setRest(look.padAlpha);
-    if (look.guns && this.shipButtonsOn) this.backing.setInteractive();
+    if (look.guns && !look.stick && this.shipButtonsOn) this.backing.setInteractive();
     else this.backing.disableInteractive();
     this.fireKey = '';
     this.applyFire();
@@ -172,7 +175,7 @@ export class TouchControls {
 
   private placeSpeedText(): void {
     const r = cornerTools(this.lastSize.w, this.lastSize.h).clock;
-    paint(this.speedText, `x${this.clockSpeed}`, this.clockHeld ? '#ff9a3c' : '#ffe066').setPosition(r.x - 5, Math.round(r.y + r.h / 2)).setVisible(this.look.corner && this.look.tools && this.clockSpeed > 1);
+    paint(this.speedText, `x${this.clockSpeed}`, this.clockHeld ? '#ff9a3c' : '#ffe066').setOrigin(touchSetup().hand === 'left' ? 0 : 1, 0.5).setPosition(touchSetup().hand === 'left' ? r.x + r.w + 5 : r.x - 5, Math.round(r.y + r.h / 2)).setVisible(this.look.corner && this.look.tools && this.clockSpeed > 1);
   }
 
   /** HC-8: what the thumb holds on the movement pad. */
@@ -191,7 +194,7 @@ export class TouchControls {
     this.shotKey = '';
     const corner = this.look.corner ? cornerTools(width, height) : null;
     for (const b of this.buttons) {
-      const r = corner && b.name === 'zoom' ? corner.spyglass : rects[b.name];
+      const r = corner && b.name === 'zoom' ? corner.spyglass : b.name === 'ammo' ? this.ammoRect() : rects[b.name];
       const x = r.x + r.w / 2;
       const y = r.y + r.h / 2 + (TOP_BUTTONS.includes(b.name) ? this.topDy : 0);
       if (b.name === 'speed') {
@@ -253,13 +256,19 @@ export class TouchControls {
     }
   }
 
+  /** MOB-3: the kind of shot: in the middle of the cross, or over the joystick. */
+  private ammoRect(): Rect {
+    const { w, h } = this.lastSize;
+    return this.look.stick ? stickRects(w, h).ammo : touchButtonRects(w, h).ammo;
+  }
+
   /** HC-8: the kind of shot loaded now and how many broadsides are left ('' = not counted), on the middle button. */
   setShot(type: AmmoType, count: string): void {
     const shown = this.shipButtonsOn && this.look.guns;
     const key = `${type}|${count}|${shown}`;
     if (key === this.shotKey) return;
     this.shotKey = key;
-    const r = touchButtonRects(this.lastSize.w, this.lastSize.h).ammo;
+    const r = this.ammoRect();
     const size = ammoIconSize(type);
     const k = r.w >= 40 ? 3 : 2;
     const x0 = Math.round(r.x + r.w / 2 - (size.w * k) / 2);
@@ -293,7 +302,7 @@ export class TouchControls {
 
   private applyFire(): void {
     const shown = this.shipButtonsOn && this.look.guns; // MOB-1: no guns on a quiet sea
-    const key = `${shown}|${this.fight}|${this.hasStern}|${this.hasBow}`;
+    const key = `${shown}|${this.look.stick}|${this.fight}|${this.hasStern}|${this.hasBow}`;
     if (key === this.fireKey) return;
     this.fireKey = key;
     this.shotKey = '';
@@ -302,10 +311,11 @@ export class TouchControls {
     for (const b of this.buttons) {
       if (!FIRE_BUTTONS.includes(b.name)) continue;
       const gun = b.name === 'fireStern' ? this.hasStern : b.name === 'fireBow' ? this.hasBow : true; // a side with no guns: an empty faint ring, the cross keeps its shape
-      b.box.setVisible(shown).setAlpha(gun ? alpha * 0.8 : 0.25);
-      b.label.setVisible(shown && gun);
-      b.icon?.setVisible(shown && gun);
-      if (shown && gun) b.box.setInteractive();
+      const here = shown && (b.name === 'ammo' || !this.look.stick); // MOB-3
+      b.box.setVisible(here).setAlpha(gun ? alpha * 0.8 : 0.25);
+      b.label.setVisible(here && gun);
+      b.icon?.setVisible(here && gun);
+      if (here && gun) b.box.setInteractive();
       else b.box.disableInteractive();
     }
   }

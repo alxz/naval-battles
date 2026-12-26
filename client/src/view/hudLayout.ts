@@ -9,6 +9,7 @@
 //              the reload, so there is no guns panel; the elevation strip stands above the cross.
 //              Debug text under the target card.
 
+import { BIG_BUTTONS, touchSetup } from './touchSetup';
 import { WORLD } from '../sim/data';
 
 export interface Rect {
@@ -100,7 +101,7 @@ export const EDGE_GAP = 2;
 
 /** HC-8: a round button of the fire cross on touch screens (logical px): at least 44 CSS px on a phone. */
 export function crossButtonSize(height: number): number {
-  return Math.round(Math.min(46, height * 0.128));
+  return Math.round(Math.min(46, height * 0.128) * (touchSetup().size === 'big' ? BIG_BUTTONS : 1)); // MOB-3: BIG buttons
 }
 const CROSS_GAP = 2;
 const CROSS_EDGE = 4; // the two crosses stand this far from the screen edges
@@ -109,7 +110,19 @@ const CROSS_EDGE = 4; // the two crosses stand this far from the screen edges
 export function crossRects(width: number, height: number): { move: Rect; fire: Rect } {
   const d = 3 * crossButtonSize(height) + 2 * CROSS_GAP;
   const y = height - CROSS_EDGE - d;
-  return { move: { x: CROSS_EDGE, y, w: d, h: d }, fire: { x: width - CROSS_EDGE - d, y, w: d, h: d } };
+  const left = { x: CROSS_EDGE, y, w: d, h: d };
+  const right = { x: width - CROSS_EDGE - d, y, w: d, h: d };
+  return touchSetup().hand === 'left' ? { move: right, fire: left } : { move: left, fire: right }; // MOB-3: the left hand on the guns
+}
+
+/** MOB-3: the fire joystick in the place of the fire cross; over it the kind of shot (at the edge) and NEXT (another target). */
+export function stickRects(width: number, height: number): { stick: Rect; ammo: Rect; next: Rect } {
+  const { fire } = crossRects(width, height);
+  const c = crossButtonSize(height);
+  const y = fire.y - 5 - c;
+  const a = { x: fire.x + 4, y, w: c, h: c };
+  const b = { x: fire.x + fire.w - 4 - c, y, w: c, h: c };
+  return touchSetup().hand === 'left' ? { stick: fire, ammo: a, next: b } : { stick: fire, ammo: b, next: a };
 }
 
 /** Touch button size: a bit under a fifth of the screen height, at most 48 logical pixels. */
@@ -170,7 +183,7 @@ export function hudLayout(width: number, height: number, touch: boolean, shipOpe
     : { x: width - m - frame.x - MINIMAP_W, y: height - m - frame.y - Math.round(MINIMAP_W / SEA_RATIO), w: MINIMAP_W, h: Math.round(MINIMAP_W / SEA_RATIO) }; // Squadrons 3: the lower roll of the frame stands on the dashboard's line (the bottom edge less the margin)
   // Computer: the target card at the top right (M3 step 4c: in the middle it covered the key hints).
   const target: Rect = touch
-    ? { x: Math.round((b.move.x + b.move.w + b.firePort.x) / 2 - TARGET_W / 2), y: height - LAN_BUTTON_H - TARGET_H, w: TARGET_W, h: TARGET_H } // JOB-1 (your wish 22 Dec): in the middle of the bottom, over the LAN button (it stood under the compass)
+    ? { x: Math.round(width / 2 - TARGET_W / 2), y: height - LAN_BUTTON_H - TARGET_H, w: TARGET_W, h: TARGET_H } // JOB-1 (your wish 22 Dec): in the middle of the bottom, over the LAN button (it stood under the compass)
     : { x: width - m - TARGET_W, y: TARGET_TOP_COMPUTER, w: TARGET_W, h: TARGET_H };
   // Computer: the guns panel in the bottom middle; in a narrow window above my ship panel,
   // with room for the ammunition row between them.
@@ -239,7 +252,7 @@ export function menuButton(width: number, height: number): Rect {
 /** MOB-1: the clock and the binoculars of a quiet sea stand in the right bottom corner, where the fire cross comes up in a fight. */
 export function cornerTools(width: number, height: number): { clock: Rect; spyglass: Rect } {
   const d = Math.round(crossButtonSize(height) * 1.25);
-  const x = width - HUD_MARGIN - d;
+  const x = touchSetup().hand === 'left' ? HUD_MARGIN : width - HUD_MARGIN - d;
   const y = height - HUD_MARGIN - d;
   return { clock: { x, y, w: d, h: d }, spyglass: { x, y: y - d - 6, w: d, h: d } };
 }
@@ -247,10 +260,20 @@ export function cornerTools(width: number, height: number): { clock: Rect; spygl
 /** MOB-1: the big round button for the one thing to do here (PORT, LAND, BOARD): in the corner on a quiet sea, left of the fire cross in a fight. */
 export function actionButton(width: number, height: number, fight: boolean): Rect {
   const want = Math.round(Math.min(84, height * 0.31));
-  if (!fight) return { x: width - 6 - want, y: height - 6 - want, w: want, h: want };
+  const left = touchSetup().hand === 'left';
+  if (!fight) return { x: left ? 6 : width - 6 - want, y: height - 6 - want, w: want, h: want };
   const l = hudLayout(width, height, true);
-  const right = crossRects(width, height).fire.x - 6;
+  const { fire } = crossRects(width, height);
+  const overCard = { x: Math.round(width / 2) - 24, y: l.target.y - 52, w: 48, h: 48 }; // a narrow phone with big buttons: over the target card
+  if (left) {
+    const x = fire.x + fire.w + 6;
+    const w = Math.min(want, l.target.x - 6 - x);
+    if (w < 42) return overCard;
+    return { x, y: height - 6 - w, w, h: w };
+  }
+  const right = fire.x - 6;
   const d = Math.min(want, right - (l.target.x + l.target.w + 6)); // never on the target card
+  if (d < 42) return overCard;
   return { x: right - d, y: height - 6 - d, w: d, h: d };
 }
 
