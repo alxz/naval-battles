@@ -8,7 +8,8 @@ import assaultJson from '../data/assault.json';
 import { linePower, styleFactor } from './boarding2';
 import { BOARDING, WAVE } from './data';
 import { clamp } from './math';
-import type { Assault, AssaultMeans, AssaultParams, AssaultRoad, CitadelChoice, WaveStyle } from './types';
+import { LAND, trailChance, type Stealth } from './villageLand';
+import type { Assault, AssaultMeans, AssaultParams, AssaultRoad, CitadelChoice, LandKind, TrailEnd, WaveStyle } from './types';
 
 export const ASSAULT = assaultJson as AssaultParams;
 
@@ -22,6 +23,8 @@ export interface AssaultSetting {
   skillD: number;
   surprise: boolean; // night and nobody gave the alarm
   gateOpen: boolean;
+  stealth?: Stealth; // VB-2b: what hides a party in the forest
+  news?: TrailEnd[]; // VB-2b: when given, how the walk of the forest party went is noted here
   dice?: number[][]; // LOG-1: when given, the rolls of every fight of the round are noted here [attacker, defender]
 }
 
@@ -53,7 +56,10 @@ export function newRoad(a: number, d: number, means: AssaultMeans = 'axes'): Ass
   return { a, aStart: a, d, dStart: d, means, idle: 0, repelled: false };
 }
 
-export const roadWidth = (road: number, p: AssaultParams = ASSAULT): number => (road === CENTRE ? p.widthGate : p.widthSide);
+export const roadWidth = (road: number, p: AssaultParams = ASSAULT, land?: LandKind): number => (land === 'lake' ? LAND.lakeWidth : road === CENTRE ? p.widthGate : p.widthSide);
+
+/** VB-2b: the land beside this road; a battle without a land is as before: bushes at both sides. */
+export const sideOf = (s: Pick<Assault, 'sides'>, road: number): LandKind => s.sides?.[road] ?? (road === CENTRE ? 'open' : 'bush');
 
 /** How much the defenders' cover on this road multiplies their power in this round (1 = none). */
 export function coverOf(kind: Assault['kind'], road: number, means: AssaultMeans, round: number, gateOpen: boolean, p: AssaultParams = ASSAULT): number {
@@ -86,6 +92,7 @@ export interface FightInput {
   skillA: number;
   skillD: number;
   defence: number; // worth x cover x the round's factors
+  blind?: boolean; // VB-2b: the defenders are struck in the back: their style does not help them
   dice?: number[][];
 }
 
@@ -95,8 +102,8 @@ export function fight(f: FightInput, roll: () => number, p: AssaultParams = ASSA
   const rollA = jitter();
   const rollD = jitter();
   f.dice?.push([Math.round(rollA * 100) / 100, Math.round(rollD * 100) / 100]);
-  const sA = styleFactor(f.styleA, f.styleD, WAVE);
-  const sD = styleFactor(f.styleD, f.styleA, WAVE);
+  const sA = f.blind ? Math.max(1, styleFactor(f.styleA, f.styleD, WAVE)) : styleFactor(f.styleA, f.styleD, WAVE);
+  const sD = f.blind ? Math.min(1, styleFactor(f.styleD, f.styleA, WAVE)) : styleFactor(f.styleD, f.styleA, WAVE);
   let a = f.a;
   let d = f.d;
   for (let i = 0; i < p.exchanges && a > 0.0001 && d > 0.0001; i++) {
@@ -149,6 +156,8 @@ function breakThrough(s: Assault, roll: () => number, p: AssaultParams): number 
     road.repelled = false;
   }
   s.coming = s.coming.map((g) => ({ men: g.men, to: TO_SQUARE }));
+  if (s.trail) s.coming.push({ men: s.trail.men, to: TO_SQUARE }); // they hear the shouts and hurry out of the forest
+  delete s.trail;
   s.dSpirit -= p.takenSpirit * broken.length;
   const [lo, hi] = p.kinds[s.kind].bell; // the village bell: peasants with pitchforks run to the square
   if (hi > 0) s.square.d += lo + Math.floor(roll() * (hi - lo + 1));
@@ -166,11 +175,39 @@ function moveIdle(s: Assault): void {
     }
     road.idle++;
     if (target === undefined) continue;
+    // VB-2b: the men at the forest listen a round longer (so nobody learns from them whether a party walks there).
+    if (road.idle < 2 && sideOf(s, s.roads.indexOf(road)) === 'forest') continue;
     s.roads[target]!.d += road.d;
     s.roads[target]!.dStart += road.d;
     road.d = 0;
     road.dStart = 0;
   }
+}
+
+/**
+ * VB-2b: the party in the forest walks on. When it comes out unseen, it falls on the guard's back where the fight is hottest;
+ * when it was seen, it meets the men who stood there: no barricade between them, but they are ready.
+ */
+function walkTrail(s: Assault, set: AssaultSetting, roll: () => number): void {
+  const t = s.trail;
+  if (!t) return;
+  t.rounds--;
+  if (t.rounds > 0) {
+    set.news?.push('late');
+    return;
+  }
+  delete s.trail;
+  const passed = roll() < trailChance(t.men, s.roads[t.road]!.d, set.stealth ?? { night: false, fog: 0, alarm: false });
+  set.news?.push(passed ? 'passed' : 'noticed');
+  const hot = [0, 1, 2].filter((i) => s.roads[i]!.a > 0 && s.roads[i]!.d > 0 && !s.roads[i]!.repelled).sort((x, y) => s.roads[y]!.a - s.roads[x]!.a)[0];
+  const to = passed && hot !== undefined ? hot : t.road;
+  const road = s.roads[to]!;
+  road.a += t.men;
+  road.aStart += t.men;
+  if (to === t.road) s.bare = to;
+  if (!passed) return;
+  s.behind = { road: to, men: t.men };
+  s.dSpirit = Math.max(1, s.dSpirit - LAND.backSpirit);
 }
 
 function spirits(s: Assault, lostA: number, lostD: number, menA: number, menD: number): void {
@@ -181,7 +218,9 @@ function spirits(s: Assault, lostA: number, lostD: number, menA: number, menD: n
   s.dSpirit = clamp(Math.round(s.dSpirit - move), 0, 130);
 }
 
-export const attackersAshore = (s: Assault): number => s.square.a + s.roads.reduce((n, r) => n + r.a, 0) + s.coming.reduce((n, g) => n + g.men, 0);
+export const attackersAshore = (s: Assault): number => s.square.a + s.roads.reduce((n, r) => n + r.a, 0) + s.coming.reduce((n, g) => n + g.men, 0) + (s.trail?.men ?? 0);
+/** The men on each road as their captain counts them: with the party in the forest on that side. */
+export const roadMen = (s: Assault): number[] => s.roads.map((r, i) => r.a + (s.trail?.road === i ? s.trail.men : 0));
 export const defendersLeft = (s: Assault): number => s.square.d + s.roads.reduce((n, r) => n + r.d, 0);
 
 /** The strong house: offer terms (once; the chance by who they are) or one round of storm against x1.4. */
@@ -226,8 +265,8 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
   let lostD = 0;
   const menA = attackersAshore(s);
   const menD = defendersLeft(s);
-  const clash = (a: number, d: number, width: number, defence: number): { a: number; d: number } => {
-    const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes * armed, dice: set.dice }, roll, p);
+  const clash = (a: number, d: number, width: number, defence: number, blind = false): { a: number; d: number } => {
+    const lost = fight({ a, d, width, styleA, styleD, spiritA: s.aSpirit, spiritD: s.dSpirit, skillA: set.skillA, skillD: set.skillD, defence: defence * set.worth * surprised * rushIntoPikes * armed, blind, dice: set.dice }, roll, p);
     const la = Math.min(a, Math.round(lost.lostA));
     const ld = Math.min(d, Math.round(lost.lostD));
     lostA += la;
@@ -238,19 +277,22 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
     s.roads.forEach((road, i) => {
       if (road.a <= 0 || road.d <= 0) return;
       if (first && i === CENTRE && kind.cannon && !set.surprise && !(kind.gate && set.gateOpen)) {
-        const grape = Math.min(road.a, Math.round(Math.min(road.a, roadWidth(i, p)) * p.cannonShare));
+        const grape = Math.min(road.a, Math.round(Math.min(road.a, roadWidth(i, p, sideOf(s, i))) * p.cannonShare));
         road.a -= grape;
         lostA += grape;
       }
       const means = meansAgainst(road.means, s.arms);
-      let defence = coverOf(s.kind, i, means, s.round, set.gateOpen, p);
-      if (first && i !== CENTRE) defence *= p.forestFactor;
+      const behind = s.behind?.road === i;
+      let defence = behind || s.bare === i ? 1 : coverOf(s.kind, i, means, s.round, set.gateOpen, p);
+      if (behind) defence *= LAND.backFactor;
+      if (first && sideOf(s, i) === 'bush') defence *= p.forestFactor; // out of the bushes: few shots at them
       if (first && road.means === 'smoke') defence *= p.smokeFactor;
       if (first && means === 'fire') s.fires++;
-      const left = clash(road.a, road.d, roadWidth(i, p), defence);
+      const left = clash(road.a, road.d, roadWidth(i, p, sideOf(s, i)), defence, behind);
       road.a = left.a;
       road.d = left.d;
     });
+    delete s.behind;
   } else {
     const left = clash(s.square.a, s.square.d, p.widthSquare, p.cartsBonus);
     s.square.a = left.a;
@@ -269,6 +311,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
         }
       }
       moveIdle(s);
+      walkTrail(s, set, roll);
     }
   }
   return judge(s, p);
@@ -290,7 +333,7 @@ export function judge(s: Assault, p: AssaultParams = ASSAULT): AssaultEnd {
     if (ashore <= p.brokenShare * s.sent) return 'lost';
   } else if (s.dSpirit <= 0) {
     return 'won';
-  } else if (s.roads.every((r) => r.a <= 0 || r.repelled) && s.coming.length === 0) {
+  } else if (s.roads.every((r) => r.a <= 0 || r.repelled) && s.coming.length === 0 && !s.trail) {
     return 'lost';
   }
   return s.round >= kind.maxRounds ? 'lost' : 'next';

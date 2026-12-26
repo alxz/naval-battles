@@ -16,6 +16,8 @@ import { movedPost, wallsLayout, wallsResult } from '../view/wallsView';
 import type { WallsLayout, WallsView } from '../view/wallsView';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
+import { drawCliff, drawLand } from './landSigns';
+import { LAND_GUARD } from '../view/villageScenery';
 import type { SoundKey } from './Sounds';
 
 export interface WallsScreenHost {
@@ -58,6 +60,7 @@ export class WallsScreen {
   private answered = false;
   private placed = '';
   private buttons: { r: Rect; act: () => void; repeat?: boolean }[] = [];
+  private news = ''; // VB-2b: what came out of the forest
   private held: { act: () => void; wait: number } | null = null;
 
   constructor(scene: Phaser.Scene, field: AssaultField, host: WallsScreenHost) {
@@ -96,6 +99,7 @@ export class WallsScreen {
     this.showing = null;
     this.result = null;
     this.answered = false;
+    this.news = '';
     this.placed = '';
     this.held = null;
     this.field.fight.reset(v.kind, v.villageId);
@@ -151,11 +155,11 @@ export class WallsScreen {
   private stand(v: WallsView): void {
     const posts = v.stage === 'posts';
     const mine = posts ? [...this.split, 0] : v.yours;
-    const theirs = posts ? [6, 6, 6, 0] : v.theirs; // on the beach nobody can count them yet
-    const key = [posts, v.phase, mine, theirs].join('|');
+    const theirs = posts ? [6, 6, 6, 0] : v.foes.map((n, i) => (v.theirs[i] === null ? Math.min(n, 5) : n)); // of a crowd in the bushes only some heads // on the beach nobody can count them yet
+    const key = [posts, v.phase, mine, theirs, v.wood.bare, v.wood.behind?.road].join('|');
     if (key === this.placed) return;
     this.placed = key;
-    this.field.fight.place(theirs, mine, posts ? 'beach' : v.phase);
+    this.field.fight.place(theirs, mine, posts ? 'beach' : v.phase, false, [], v.wood);
   }
 
   private act(e: RoundEvent, before: WallsView, after: WallsView | null): void {
@@ -169,16 +173,18 @@ export class WallsScreen {
       next: next?.phase ?? e.phase,
       aStyle: e.aStyle,
       dStyle: e.dStyle,
-      beforeA: known ? before.theirs : e.a,
+      beforeA: known ? before.foes : e.a,
       beforeD: known ? before.yours : e.d,
-      afterA: next?.theirs ?? e.a,
+      afterA: next?.foes ?? e.a,
       afterD: next?.yours ?? e.d,
       lostA: e.lostA,
       lostD: e.lostD,
       means: ['axes', 'axes', 'axes'],
       repelled: [false, false, false],
       end: e.end,
+      ...(next ? { wood: next.wood } : {}),
     });
+    this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : '';
   }
 
   key(k: string): void {
@@ -249,7 +255,7 @@ export class WallsScreen {
     const barW = Math.round(l.header.w * 0.15);
     const mine = u.text('main', `YOU ${v.men}`, 6, hy, '#ff9a8a', 0);
     this.bar(12 + mine.width, hy, barW, v.youSpirit, INK.mine, false);
-    const foe = u.text('main', `${v.foe}${posts ? '' : ` ${v.them}`}`, l.header.w - 6, hy, '#a9c0ff', 1, l.header.w * 0.22);
+    const foe = u.text('main', `${v.foe}${posts ? '' : ` ${v.hidden ? (v.them > 0 ? `${v.them}+?` : '?') : v.them}`}`, l.header.w - 6, hy, '#a9c0ff', 1, l.header.w * 0.22);
     this.bar(l.header.w - 12 - foe.width - barW, hy, barW, v.themSpirit, INK.theirs, true);
     const title = posts ? `${v.name}: TO ARMS!` : v.phase === 'citadel' ? 'LAST STAND' : v.phase === 'square' ? `THE SQUARE, ROUND ${v.round}` : `DEFENCE, ROUND ${v.round}`;
     u.text('main', [title, title.replace(', ROUND', '')], l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 105));
@@ -257,7 +263,12 @@ export class WallsScreen {
     if (this.result) return this.drawResult(this.result);
     const at = tagPlaces(shot, v.kind, v.phase === 'citadel');
     (posts ? [...this.split, 0] : v.yours).forEach((n, i) => n > 0 && this.tag(at.theirs[i]!, String(n), INK.red));
-    if (!posts) v.theirs.forEach((n, i) => n > 0 && this.tag(at.yours[i]!, String(n), INK.blue));
+    if (!posts) v.theirs.forEach((n, i) => n !== 0 && this.tag(at.yours[i]!, n === null ? '?' : String(n), INK.blue));
+    if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD);
+    if (!posts && this.news !== '' && v.phase === 'roads') {
+      u.plate(l.note, INK.panel, INK.gold, 0.92);
+      u.text('main', this.news, l.note.x + 6, l.note.y + l.note.h / 2 - 4, '#ffe066', 0, l.note.w - 10);
+    }
     if (posts) this.drawPosts(v);
     else if (v.stage === 'terms') this.drawTerms(v);
     else this.drawOrders(v);
@@ -269,8 +280,9 @@ export class WallsScreen {
     const l = this.lay;
     const u = this.ui;
     l.roads.forEach((r, i) => {
+      if (v.land.sides[i] === 'rock') return drawCliff(u, { ...r.minus, w: r.plus.x + r.plus.w - r.minus.x }, `${ROADS[i]}: CLIFFS`, 'NO GUARD NEEDED');
       const move = (by: 1 | -1) => () => {
-        this.split = movedPost(this.split, i, by);
+        this.split = movedPost(this.split, i, by, v.land.sides);
         this.sendIn = SEND_AFTER;
       };
       for (const [rect, words, by] of [[r.minus, '-', -1], [r.plus, '+', 1]] as const) {

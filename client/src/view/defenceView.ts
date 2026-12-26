@@ -53,7 +53,7 @@ export function defenceView(world: World, myId: number): DefenceView | null {
       attackerId: foe.id,
       stage,
       name: v.name.toUpperCase(),
-      line: s ? (s.asked ? `${s.square.d} OF YOUR MEN IN THE STRONG HOUSE, ${s.square.a} AROUND IT` : `${place}: YOURS ${defendersLeft(s)}, THEIRS ${attackersAshore(s)}`) : `${foe.shipClass.toUpperCase()} ${foe.id} PUTS MEN ASHORE. GUARD: ${v.men} MEN`,
+      line: s ? (s.asked ? `${s.square.d} OF YOUR MEN IN THE STRONG HOUSE, ${s.square.a} AROUND IT` : `${place}: YOURS ${defendersLeft(s)}, THEIRS ${attackersAshore(s) - (s.trail?.men ?? 0)}`) : `${foe.shipClass.toUpperCase()} ${foe.id} PUTS MEN ASHORE. GUARD: ${v.men} MEN`,
       secondsLeft: s?.asked ? Math.max(0, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
       watch: v.watch ?? 'auto',
       arms: s?.arms ?? v.arms ?? 'auto',

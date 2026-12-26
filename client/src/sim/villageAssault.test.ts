@@ -18,6 +18,7 @@ function ashore(men = 30, owner = 'locals'): World {
   me.crew = SHIP_CLASSES['brigantine']!.crew;
   me.gold = 1000;
   const v = w.villages![0]!;
+  v.name = 'Plain'; // VB-2b: a land with nothing special: bushes at both sides
   v.owner = owner;
   v.men = men;
   v.treasury = 200;

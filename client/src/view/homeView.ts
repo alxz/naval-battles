@@ -2,7 +2,9 @@
 import { ASSAULT, splitMen } from '../sim/assault';
 import { crewCap } from '../sim/data';
 import { wholeCrew } from '../sim/condition';
-import type { AssaultKind, WatchKind, World } from '../sim/types';
+import type { AssaultKind, LandKind, VillageLand, WatchKind, World } from '../sim/types';
+import { fitWatch, incomeFactor, landOf } from '../sim/villageLand';
+import { RICH_WORDS } from './villageScenery';
 import { isNight, kindOf, watchOf } from '../sim/villageAssault';
 import { captainOf } from '../sim/captains';
 import { VILLAGES, commanderOf, landingOf, menToLand, sideKey } from '../sim/villages';
@@ -29,6 +31,8 @@ export interface HomeView {
   arms: ArmsChoice;
   shares: number[]; // of the guard on the three roads
   chest: number;
+  income: number; // VB-2b: gold a minute, with its riches
+  land: VillageLand;
   secondsLeft: number;
 }
 
@@ -61,6 +65,8 @@ export function homeView(world: World, myId: number): HomeView | null {
     arms: v.arms ?? 'auto',
     shares: watchOf(v),
     chest: Math.floor(v.treasury),
+    income: Math.round(VILLAGES.incomePerMinute * incomeFactor(v) * 10) / 10,
+    land: landOf(v),
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
   };
 }
@@ -69,8 +75,8 @@ export function homeView(world: World, myId: number): HomeView | null {
 export const posted = (men: number, shares: readonly number[]): number[] => splitMen(men, shares);
 
 /** The little picture on a guard button: the heights (0..1) of its three bars. */
-export function watchBars(watch: WatchKind): number[] {
-  const s = ASSAULT.watches[watch];
+export function watchBars(watch: WatchKind, sides: readonly LandKind[] = ['open', 'open', 'open']): number[] {
+  const s = fitWatch(sides, ASSAULT.watches[watch]);
   const top = Math.max(...s);
   return s.map((x) => x / top);
 }
@@ -81,9 +87,9 @@ export const watchOfRoad = (road: number): WatchKind => (road === 0 ? 'left' : r
 /** How many men one step of a held + or - moves: the longer it is held, the faster. */
 export const heldStep = (seconds: number): number => (seconds < 1.2 ? 1 : 3);
 
-export const homeFacts = (v: Pick<HomeView, 'chest'>, goldAboard: number): string[] => [
+export const homeFacts = (v: Pick<HomeView, 'chest' | 'income' | 'land'>, goldAboard: number): string[] => [
   goldAboard > 0 ? `+${goldAboard} GOLD CAME ABOARD` : `CHEST ${v.chest} / ${VILLAGES.treasuryCap} GOLD`,
-  `+${VILLAGES.incomePerMinute} GOLD A MINUTE`,
+  `+${v.income} GOLD A MINUTE${v.land.riches.length > 0 ? `: ${v.land.riches.map((r) => RICH_WORDS[r]).join(', ')}` : ''}`,
   `+1 MAN EVERY ${Math.round(VILLAGES.growSeconds / 60)} MINUTES`,
 ];
 

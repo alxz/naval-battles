@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { landOf } from '../sim/villageLand';
 import { addCaptain } from '../sim/captains';
 import { applyCommand } from '../sim/commands';
 import type { World } from '../sim/types';
@@ -39,7 +40,7 @@ describe('VB-1e: your own village', () => {
     expect(watchBars('gate')).toEqual([1 / 3, 1, 1 / 3]);
     expect([0, 1, 2].map(watchOfRoad)).toEqual(['left', 'gate', 'right']);
     expect([heldStep(0.5), heldStep(2)]).toEqual([1, 3]);
-    expect(homeFacts({ chest: 5 }, 90)[0]).toBe('+90 GOLD CAME ABOARD');
+    expect(homeFacts({ chest: 5, income: 11.5, land: landOf({ name: 'Gonave south' }) }, 90).slice(0, 2)).toEqual(['+90 GOLD CAME ABOARD', '+11.5 GOLD A MINUTE: FISH']);
   });
 
   it('everything fits and nothing overlaps on a computer, a phone and a small phone', () => {

@@ -95,7 +95,7 @@ describe('VB-1d: a village fight between two captains in a LAN game', () => {
     t.w.landings![0]!.since = -9999;
     t.core.command(1, { type: 'villageAttack', shipId: t.a, men: [20, 5, 5], means: ['fire', 'axes', 'axes'] });
     t.play(4);
-    expect(defenceView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', arms: 'pikes', foes: [20, 5, 5, 0] });
+    expect(defenceView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', arms: 'pikes', foes: [20, 5, 0, 0] }); // VB-2b: five went into the forest: nobody tells him
     expect(assaultView(t.screen.world, t.a)).not.toBeNull();
   });
 
@@ -134,14 +134,14 @@ describe('VB-1d: a village fight between two captains in a LAN game', () => {
     t.core.command(2, { type: 'villagePosts', shipId: t.b, villageId: t.v.id, men: [2, 16, 2] });
     t.play(4);
     expect(t.w.landings![0]!.posts).toEqual([2, 16, 2]);
-    expect(t.screen.world.landings![0]!.posts).toBeUndefined(); // the attacker's browser must not hold it
+    expect(t.screen.world.landings![0]!.posts).toEqual([2, 16, -1]); // VB-2b: he sees the men in the open; those at the forest his browser must not hold
     expect(wallsView(t.screen.world, t.b)).toMatchObject({ stage: 'posts', men: 20 });
     expect(assaultView(t.screen.world, t.a)).toMatchObject({ captain: 'BORIS', onWalls: true });
     t.w.landings![0]!.since = -9999;
     t.core.command(1, { type: 'villageAttack', shipId: t.a, men: [10, 10, 10], means: ['axes', 'axes', 'axes'] });
     t.play(4);
     expect(assaultView(t.screen.world, t.a)).toMatchObject({ stage: 'fight', cry: null });
-    expect(wallsView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', yours: [2, 16, 2, 0], theirs: [10, 10, 10, 0], theyWait: 0 });
+    expect(wallsView(t.screen.world, t.b)).toMatchObject({ stage: 'fight', yours: [2, 16, 2, 0], theirs: [10, 10, null, 0], hidden: true, them: 20, theyWait: 0 });
     t.core.command(1, { type: 'villageRound', shipId: t.a, style: 'rush' });
     t.play(4);
     expect(wallsView(t.screen.world, t.b)!.theyWait).toBeGreaterThan(5);

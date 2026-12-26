@@ -1,12 +1,12 @@
 // LOG-1: the report of one fight for people: who knew what, who chose what and why, the dice, the end.
 import type { AttackPlan, DefencePlan, WaveStyle } from './boarding';
-import type { ArmsKind, AssaultKind, AssaultMeans, VillageDeed } from './village';
+import type { ArmsKind, AssaultKind, AssaultMeans, LandKind, TrailEnd, VillageDeed } from './village';
 
 /** Who gave the order. 'elder': a village of a living captain without him; 'village': a village with no captain at all. */
 export type Commander = 'human' | 'bosun' | 'bot' | 'elder' | 'village';
 
 /** Why a computer chose what it chose, one word each (view/battleReport.ts puts it in a sentence). */
-export const MIND_WHYS = ['cry', 'counter', 'strength', 'habit', 'guess', 'small', 'split', 'weak', 'plain', 'sworn', 'few', 'odds'] as const;
+export const MIND_WHYS = ['cry', 'counter', 'strength', 'habit', 'guess', 'small', 'split', 'weak', 'plain', 'sworn', 'few', 'odds', 'path'] as const;
 export type MindWhy = (typeof MIND_WHYS)[number];
 
 /** What a computer says about its own order. It changes nothing in the fight. */
@@ -37,6 +37,7 @@ export interface ReportRound {
   spiritA: number; // 0..~110, before the round
   spiritD: number;
   dice?: number[][]; // each fight of the round: [attacker's roll, defender's roll]; 1 is the middle
+  trail?: TrailEnd; // VB-2b: the party in the forest after this round
   ropes?: number; // a boarding: ropes that hold after the wave
 }
 
@@ -67,6 +68,7 @@ export interface BattleReport {
     shown: string; // the owner as the attacker saw it
     guess: number; // the garrison as the attacker guessed it (defMen is the truth)
     guns: number;
+    land: LandKind[]; // VB-2b: left, by the gate, right
     deeds: { deed: VillageDeed; ok: boolean }[];
     spied: boolean; // the attacker saw the watch
     watch: number[]; // the truth: men on the three roads

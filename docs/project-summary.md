@@ -347,3 +347,7 @@ D165. `learningPlace` (`sim/captain.ts`): points are spent in a port that deals 
 ## GH-1 (25 Dec 2026)
 
 Gun rings, strip dots and shot frames show only while guns load, you aim or a foe is near (4 s hold, 0.4 s fade); rings also on the computer; shot frame 28 x 28 with the key above and the number or infinity inside (D134). See `docs/dev-log-gh-1.md`.
+
+## VB-2b (25 Dec 2026)
+
+D166. `data/villageLand.json` (`rules`, `villages` by name: `sides`, `back`, `riches`; nothing in the saves), `sim/villageLand.ts` (`landOf`, `fitMen`, `fitWatch`, `trailChance`, `trailRounds`, `trailParty`, `incomeFactor`, `richGold`); `Assault.sides / trail / behind / bare`, `walkTrail` in `sim/assault.ts`, `guardSeen`, `postsSeen`, `stealthAt` in `sim/villageAssault.ts`; event `villageRound.trail`, report `village.land`, reason `path`. View: `view/villageScenery.ts` (props by land and riches), `scenes/landSigns.ts`, `WoodParty`, `trailOdds` in `view/assaultView.ts`, `Spot` in `view/assaultFight.ts`. Sprites (cliffs, lake, cane, fruit trees, sheep, racks) by `tools/make_village_field.py`. A new village needs a land in the JSON (test). `dev-log-vb-2b.md`. Next: AI-1 one brain.

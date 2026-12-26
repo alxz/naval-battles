@@ -10,19 +10,19 @@ import type { AssaultView } from '../view/assaultView';
 import { fieldCamera } from '../view/assaultView';
 import type { FieldShot } from '../view/assaultView';
 import type { Rect } from '../view/boardingLayout';
+import { barred, scenery } from '../view/villageScenery';
 
 /** What the field must know of the village. */
-export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation'>;
+export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation' | 'land'>;
 
 const PEOPLE = artJson.people;
 const FRAMES = fieldJson.frames as unknown as Record<string, [number, number, number, number]>;
-const KINDS = fieldJson.kinds as unknown as Record<AssaultView['kind'], [string, number, number, number][]>;
 const NIGHT = 0x5a6cb0;
 const PAN_SPEED = 150; // the camera, field pixels a second
 
 /** Loads the pictures of the village battlefield (once, with the game's other pictures). */
 export function loadVillageField(scene: Phaser.Scene): void {
-  for (const k of Object.keys(KINDS)) scene.load.image(`vf-ground-${k}`, assetUrl(`assets/village/ground-${k}.png`));
+  for (const k of Object.keys(fieldJson.kinds)) scene.load.image(`vf-ground-${k}`, assetUrl(`assets/village/ground-${k}.png`));
   scene.load.image('vf-things', assetUrl('assets/village/things.png'));
 }
 
@@ -30,6 +30,7 @@ export class AssaultField {
   readonly fight = new AssaultFight();
   private readonly scene: Phaser.Scene;
   private readonly root: Phaser.GameObjects.Container;
+  private readonly shade: Phaser.GameObjects.Graphics; // the shadows of the trees
   private readonly low: Phaser.GameObjects.Graphics; // lamp light on the ground
   private readonly high: Phaser.GameObjects.Graphics; // fire, smoke, flashes
   private ground: Phaser.GameObjects.Image | null = null;
@@ -46,9 +47,10 @@ export class AssaultField {
   constructor(scene: Phaser.Scene, depth: number) {
     this.scene = scene;
     this.root = scene.add.container(0, 0).setDepth(depth).setScrollFactor(0).setVisible(false);
+    this.shade = new Phaser.GameObjects.Graphics(scene).setDepth(-1400);
     this.low = new Phaser.GameObjects.Graphics(scene).setDepth(-1000).setBlendMode(Phaser.BlendModes.ADD);
     this.high = new Phaser.GameObjects.Graphics(scene).setDepth(5000);
-    this.root.add([this.low, this.high]);
+    this.root.add([this.shade, this.low, this.high]);
   }
 
   hide(): void {
@@ -78,7 +80,9 @@ export class AssaultField {
     const tint = view.night ? NIGHT : 0xffffff;
     this.ground = new Phaser.GameObjects.Image(this.scene, -fieldJson.ox, -fieldJson.oy, `vf-ground-${view.kind}`).setOrigin(0, 0).setDepth(-2000).setTint(tint);
     this.root.add(this.ground);
-    for (const [name, x, y, base] of KINDS[view.kind]) {
+    this.shade.clear().fillStyle(0x121e10, 0.33);
+    for (const { name, x, y, base, shadow } of scenery(view.kind, view.land, view.villageId)) {
+      if (shadow) this.shade.fillEllipse(x + FRAMES[name]![2] / 2 + 3, base - 1, FRAMES[name]![2] * 0.9, 9);
       const lit = view.night && FRAMES[`${name}-lit`] ? `${name}-lit` : name;
       const im = this.image(lit, x, y, base, tint);
       this.things.push(im);
@@ -86,6 +90,8 @@ export class AssaultField {
     }
     const mid = view.kind === 'hamlet' ? this.image('barricade-mid', 292, 161, 188, tint) : this.image('gate', 272, 120, 186.5, tint);
     this.bars = [this.image('barricade', 96, 161, 188, tint), mid, this.image('barricade', 492, 161, 188, tint)];
+    const bars = barred(view.land);
+    this.bars.forEach((im, i) => im.setVisible(bars[i]!));
     this.flag = this.image('flag-locals', 316, 72, 124, tint);
   }
 

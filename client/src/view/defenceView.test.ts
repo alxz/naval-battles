@@ -30,7 +30,7 @@ describe('VB-1d: the card of an attack on your village', () => {
     expect(defenceView(w, 2)).toMatchObject({ stage: 'alarm', men: 20, watch: 'auto', arms: 'auto', foes: null });
     expect(defenceView(w, 1)).toBeNull();
     applyCommand(w, { type: 'villageAttack', shipId: 1, men: [5, 5, 5], means: ['axes', 'axes', 'axes'] });
-    expect(defenceView(w, 2)!.line).toBe('AT THE BARRICADES: YOURS 20, THEIRS 15');
+    expect(defenceView(w, 2)!.line).toBe('AT THE BARRICADES: YOURS 20, THEIRS 10');
     landingOf(w, 1)!.assault!.asked = { untilTick: w.tick + 450, style: 'rush' };
     expect(defenceView(w, 2)).toMatchObject({ stage: 'terms', secondsLeft: 15, keepGold: 50 });
   });

@@ -2,13 +2,14 @@
 // The captain sees what a man at the pier would: a guess of the garrison, his own men, the shout of their captain. The exact
 // watch of each road is told only by a spy.
 import boardingData from '../data/boarding.json';
-import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
+import { ASSAULT, attackersAshore, defendersLeft, roadMen, splitMen } from '../sim/assault';
 import { boardStock, goldOf } from '../sim/boarding';
 import { captainOf } from '../sim/captains';
 import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
-import type { AssaultKind, AssaultMeans, VillageDeed, WaveStyle, World } from '../sim/types';
-import { battleAt, defenderNow, holderOf, isNight, kindOf, toArmsLeft, watchOf } from '../sim/villageAssault';
+import { LAND, fitMen, landOf, trailChance, type Stealth } from '../sim/villageLand';
+import type { Assault, AssaultKind, AssaultMeans, LandKind, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
+import { battleAt, defenderNow, holderOf, guardSeen, isNight, kindOf, stealthAt, toArmsLeft } from '../sim/villageAssault';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
@@ -65,7 +66,24 @@ export interface AssaultView {
   deeds: DeedCard[];
   gateOpen: boolean;
   secondsLeft: number; // the LAN clock of the landing
+  land: VillageLand; // VB-2b: the kinds of its three sides, what is behind it, what it lives by
+  stealth: Stealth; // VB-2b: what hides a party in the forest now
+  sentries: number; // VB-2b: the guard at the forest (a spy saw it, else a guess)
+  wood: WoodParty; // VB-2b: where your forest party is
 }
+
+/** VB-2b: the forest party on the picture: still among the trees, out of them, or in the back of the guard. */
+export interface WoodParty {
+  walking: number; // the road beside its forest, -1: nobody walks
+  bare: number; // the road where it came out and fights past the barricade
+  behind: { road: number; men: number } | null;
+}
+
+/** VB-2b: the same for both screens (yours and that of the captain on the walls). */
+export const woodParty = (s: Assault | undefined): WoodParty => ({ walking: s?.trail?.road ?? -1, bare: s?.phase === 'roads' ? (s.bare ?? -1) : -1, behind: s?.behind ?? null });
+
+/** VB-2b: about what chance a party of `men` has to pass the forest unseen, in percent. */
+export const trailOdds = (v: Pick<AssaultView, 'stealth' | 'sentries'>, men: number): number => Math.round(trailChance(men, v.sentries, v.stealth) * 20) * 5;
 
 const cries = boardingData.cries as Record<WaveStyle, string[]>;
 
@@ -75,9 +93,10 @@ export function cryLine(cry: WaveStyle, seed: number, villageId: number, round: 
   return lines[Math.floor(hashUnit(seed, villageId, round * 7 + 3) * lines.length)] ?? lines[0] ?? '';
 }
 
-/** The default split: by the gate the most; a small party all by the gate. */
-export function defaultSplit(men: number): number[] {
-  return men < ASSAULT.bot.feintMen * 3 ? [0, men, 0] : splitMen(men, [30, 40, 30]);
+/** The default split: by the gate the most; a small party all by the gate. VB-2b: nobody to a cliff, few to a narrow bank, a party through the forest. */
+export function defaultSplit(men: number, sides: readonly LandKind[] = ['open', 'open', 'open']): number[] {
+  if (men < ASSAULT.bot.feintMen * 3) return [0, men, 0];
+  return fitMen(sides, splitMen(men, [30, 40, 30].map((x, i) => (sides[i] === 'rock' ? 0 : sides[i] === 'lake' || sides[i] === 'forest' ? 20 : x))));
 }
 
 /** A sensible party: about 1.6 of the guess, never more than may land. */
@@ -91,11 +110,15 @@ export function menStep(canLand: number): number {
 }
 
 /** + or - on one road, within the men that may land. */
-export function movedMen(split: readonly number[], road: number, sign: 1 | -1, canLand: number): number[] {
+export function movedMen(split: readonly number[], road: number, sign: 1 | -1, canLand: number, land: LandKind = 'open'): number[] {
   const out = [...split];
+  if (land === 'rock') return out;
   const total = out.reduce((s, n) => s + n, 0);
   const step = menStep(canLand);
-  const d = sign > 0 ? Math.min(step, canLand - total) : -Math.min(step, out[road] ?? 0);
+  // VB-2b: through the forest goes at most a third of all, whatever comes later by the other roads.
+  const others = total - (out[road] ?? 0);
+  const most = land === 'forest' ? Math.max(0, Math.min(LAND.trailMax, Math.floor((others * LAND.trailShare) / (1 - LAND.trailShare))) - (out[road] ?? 0)) : Infinity;
+  const d = sign > 0 ? Math.min(step, canLand - total, most) : -Math.min(step, out[road] ?? 0);
   out[road] = (out[road] ?? 0) + d;
   return out;
 }
@@ -153,20 +176,22 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   const holder = holderOf(world, v, myId);
   const kind = s?.kind ?? kindOf(v, new Set(holder ? [key, v.owner] : [key]));
   const shown = l.shown;
+  const land = landOf(v);
   const canLand = menToLand(me);
   const spied = !!l.deeds?.spied;
   const guess = (n: number, i: number): number => (n <= 0 ? 0 : Math.max(1, Math.round(n * (0.85 + 0.3 * hashUnit(s?.defStart ?? 0, v.id * 8 + i, s?.round ?? 0)))));
   let yours = [0, 0, 0, 0];
   let theirs: (number | null)[] = [null, null, null, null];
   if (s) {
-    yours = [...s.roads.map((r) => r.a), s.square.a];
-    theirs = [...s.roads.map((r) => r.d), s.square.d].map(guess);
-  } else if (spied) {
-    const watch = splitMen(v.men, l.posts ?? watchOf(v));
-    const bribed = l.deeds?.bribedRoad;
-    if (bribed !== undefined) watch[bribed]! -= Math.floor(watch[bribed]! / 2);
-    theirs = [...watch, 0];
+    yours = [...roadMen(s), s.square.a];
+    // VB-2b: before the first shots nobody sees who waits in the bushes, and who listens at the forest till your men come out of it.
+    const hidden = (i: number): boolean => !spied && s.phase === 'roads' && ((land.sides[i] === 'bush' && s.round === 0) || (land.sides[i] === 'forest' && s.roads[i]!.a === 0 && s.roads[i]!.d > 0));
+    theirs = [...s.roads.map((r) => r.d), s.square.d].map((n, i) => (i < 3 && hidden(i) ? null : guess(n, i)));
+  } else {
+    theirs = [...guardSeen(l, v, spied).map((n, i) => (n === null || spied ? n : guess(n, i))), 0];
   }
+  const forest = land.sides.indexOf('forest');
+  const watchers = theirs[forest] ?? Math.round(l.estimate * 0.2);
   const captain = holder ? (captainOf(world, holder.id)?.name ?? '').toUpperCase() : '';
   const onWalls = defenderNow(world, l, v) !== undefined;
   const full = ASSAULT.kinds[kind].spirit;
@@ -208,6 +233,10 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand, holderOf(world, v, myId) !== undefined),
     gateOpen: !!l.deeds?.gateOpen,
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
+    land,
+    stealth: stealthAt(world, v, !!l.deeds?.alarmed),
+    sentries: watchers,
+    wood: woodParty(s),
   };
 }
 

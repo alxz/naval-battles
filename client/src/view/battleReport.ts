@@ -1,7 +1,7 @@
 // LOG-1: one fight for people (a storm of a village, a boarding) in words, and once more as one line of JSON for tools/fights.py.
 // What each side KNEW stands next to what was TRUE; every choice of a computer has its reason. Pure: no Phaser.
 import { styleBeats } from '../sim/boarding2';
-import type { AttackPlan, BattleReport, Commander, DefencePlan, MindWhy, ReportOrder, ReportRound, WaveStyle } from '../sim/types';
+import type { AttackPlan, BattleReport, Commander, DefencePlan, MindWhy, ReportOrder, ReportRound, TrailEnd, WaveStyle } from '../sim/types';
 
 /** The first word of the JSON line: the Python tool looks for it. */
 export const FIGHT_JSON = 'FIGHT-JSON ';
@@ -19,11 +19,14 @@ const WHY: Record<MindWhy, string> = {
   sworn: 'it came for this village',
   few: 'too few men left',
   odds: 'the odds are poor',
+  path: 'a small party goes round through the forest',
 };
 
 const BY: Record<Commander, string> = { human: 'a person', bosun: 'the bosun', bot: 'a bot', elder: 'the elder', village: 'the village' };
 
 const WATCH = { human: 'posted by the captain on the walls', order: 'as the captain ordered', 'elder saw': 'the elder saw where they go', habit: 'its habit' } as const;
+
+const TRAIL: Record<TrailEnd, string> = { passed: 'the forest party comes out UNSEEN and strikes in the back', noticed: 'the forest party is SEEN: they wait for it', late: 'felled trees on the forest path: the party is LATE' };
 
 const clock = (tick: number): string => {
   const s = Math.floor(tick / 30);
@@ -55,6 +58,7 @@ function roundLines(r: ReportRound): string[] {
     `     attack  ${orderText(r.a)}`,
     `     defence ${orderText(r.d)}`,
     `     ${edge(r.a.style, r.d.style)}${dice}; lost ${r.lostA} v ${r.lostD}${r.ropes !== undefined ? `, ${r.ropes} ropes hold` : ''}`,
+    ...(r.trail ? [`     ${TRAIL[r.trail]}`] : []),
   ];
 }
 
@@ -90,6 +94,7 @@ export function fightText(r: BattleReport, no: number, names: FightNames): strin
     if (r.defId !== undefined) out.push(`  its captain: ${names.def}`);
     out.push(`  knew: flag ${v.shown}, about ${v.guess} men${v.spied ? ', a spy saw the watch' : ''}`);
     out.push(`  true: held by ${v.owner}, ${r.defMen} men, ${v.guns} guns${v.watch.length > 0 ? `, watch ${v.watch.join('/')} (${WATCH[v.watchBy]})` : ''}${v.arms ? `, arms: ${v.arms}` : ''}`);
+    out.push(`  land: left ${v.land[0]}, gate ${v.land[1]}, right ${v.land[2]}`);
     if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);
     if (v.men.length > 0) out.push(`  plan: ${v.men.join('/')} men with ${v.means.join('/')}${v.why ? `: ${WHY[v.why]}${scored(v.score)}` : ''}`);
   } else out.push(`  defender: ${r.defMen} men`);

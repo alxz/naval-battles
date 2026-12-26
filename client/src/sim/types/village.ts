@@ -175,6 +175,43 @@ export interface VillageDeeds {
   gateOpen: boolean; // a peasant opens the gate at night
 }
 
+/** VB-2b: the land beside a road (sim/villageLand.ts). */
+export type LandKind = 'open' | 'bush' | 'forest' | 'rock' | 'lake';
+export type Riches = 'fish' | 'sheep' | 'orchard' | 'field';
+
+export interface VillageLand {
+  sides: LandKind[]; // left, by the gate, right
+  back: 'jungle' | 'rock';
+  riches: Riches[];
+}
+
+/** VB-2b: how the walk through the forest ended. */
+export type TrailEnd = 'passed' | 'noticed' | 'late';
+
+export interface LandParams {
+  lakeWidth: number; // men abreast on the narrow bank
+  trailShare: number; // of the party may go through the forest ...
+  trailMax: number; // ... and never more than this
+  hidden: number; // the chance to pass unseen, and what moves it
+  night: number;
+  fog: number;
+  small: number; // up to so many men hide well
+  perMan: number; // each man more
+  sentry: number; // each man of the guard on that side
+  alarm: number;
+  least: number;
+  most: number;
+  blockShare: number; // so big a part of the guard there fells trees over the path: a round more
+  habitForest: number; // a village left to itself keeps this part of its usual guard at a forest
+  backFactor: number; // the guard struck in the back, in that one round
+  backSpirit: number;
+  botDares: number; // a bot goes by the path at this chance or better
+  botShare: number; // ... with this part of the party: few men hide well
+  richIncome: number; // each of the riches: more gold a minute
+  fortressIncome: number;
+  richGold: number; // gold found after a storm, for each of the riches
+}
+
 /** One of the three roads (0 left, 1 centre, 2 right). */
 export interface AssaultRoad {
   a: number; // attackers on it
@@ -193,6 +230,10 @@ export interface Assault {
   roads: AssaultRoad[];
   square: { a: number; d: number };
   coming: { men: number; to: number }[]; // groups on the way: to a road (0..2) or the square (-1); they arrive after the next round
+  sides?: LandKind[]; // VB-2b: the land beside the three roads
+  trail?: { men: number; road: number; rounds: number }; // VB-2b: a party in the forest on this side: rounds it still walks
+  behind?: { road: number; men: number }; // VB-2b: the coming round: on this road the guard is struck in the back
+  bare?: number; // VB-2b: on this road they fight past the barricade (the party came out of the forest there)
   sent: number;
   defStart: number;
   aSpirit: number; // 0..~110, one bar a side

@@ -24,7 +24,7 @@ function siege(): World {
   a.gold = 500;
   b.gold = 100;
   const v = w.villages![0]!;
-  Object.assign(v, { owner: 'spain', men: 20, treasury: 200, gunDownUntil: [1e9, 1e9, 1e9] });
+  Object.assign(v, { name: 'Plain', owner: 'spain', men: 20, treasury: 200, gunDownUntil: [1e9, 1e9, 1e9] });
   Object.assign(w.villages![1]!, { owner: 'spain', men: 10, room: 60 });
   for (const x of w.villages!.slice(2)) x.owner = 'locals';
   Object.assign(a, { x: v.pierX + 30, y: v.pierY, speed: 0 });

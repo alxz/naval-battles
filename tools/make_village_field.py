@@ -158,6 +158,110 @@ def boat():
 def gun():
     im,d=lay(30,20); d.rectangle([6,10,20,14],fill='#6d4322'); d.ellipse([5,11,12,18],fill='#8a5a30'); d.ellipse([15,11,22,18],fill='#8a5a30'); d.rectangle([5,6,25,10],fill='#3b4149'); d.line([5,6,25,6],fill='#7c8894'); d.rectangle([23,5,26,11],fill='#3b4149'); return outline(im)
 
+# --- VB-2b: the land round a village: cliffs, a lake, and what the village lives by ---
+
+def cliff(w, h, seed):
+    """A wall of rock columns with grass on top."""
+    r = random.Random(seed); im = Image.new('RGBA', (w, h)); px = im.load()
+    top = [int(6 + 5 * math.sin(x / 7 + seed) + 4 * math.sin(x / 3.1) + r.random() * 2) for x in range(w)]
+    cols = [(126, 118, 108), (108, 100, 92), (146, 138, 124), (92, 84, 80)]
+    x = 0
+    while x < w:
+        cw, c = r.randint(7, 15), cols[r.randrange(4)]
+        for q in range(x, min(w, x + cw)):
+            for y in range(top[q], h):
+                k = (q - x) / cw
+                s = (1.12 if k < .25 else .78 if k > .82 else 1) * (.8 + .2 * (1 - (y - top[q]) / h)) * (.82 if (y * 3 + x) % 23 < 2 else 1)
+                px[q, y] = tuple(max(0, min(255, int(v * s))) for v in c) + (255,)
+        x += cw
+    for q in range(w):
+        for y in range(top[q] - 3, top[q] + 2):
+            if 0 <= y < h: px[q, y] = (78, 132, 62, 255) if (q + y) % 5 else (58, 104, 50, 255)
+        if top[q] >= 4: px[q, top[q] - 4] = (20, 13, 10, 255)
+        px[q, h - 1] = (20, 13, 10, 255)
+    for y in range(h):
+        for q in (0, w - 1):
+            if px[q, y][3]: px[q, y] = (20, 13, 10, 255)
+    return im
+
+
+def boulder(seed):
+    r = random.Random(seed); im, d = lay(34, 24)
+    d.polygon([(3, 20), (6, 9), (14, 3), (24, 5), (31, 13), (31, 20)], fill='#8c8478'); d.polygon([(6, 9), (14, 3), (24, 5), (19, 11), (10, 13)], fill='#b0a898'); d.polygon([(19, 11), (24, 5), (31, 13), (31, 20), (22, 20)], fill='#6a635c')
+    for _ in range(8): d.point((r.randrange(8, 28), r.randrange(8, 19)), fill='#5a534c')
+    return outline(im)
+
+
+def lake():
+    im, d = lay(210, 96)
+    d.ellipse([2, 2, 207, 93], fill='#c9b173'); d.ellipse([6, 5, 203, 90], fill='#4f9dc0'); d.ellipse([12, 10, 197, 85], fill='#2f7099')
+    r = random.Random(5)
+    for _ in range(60):
+        x, y = r.randrange(24, 180), r.randrange(16, 80)
+        if im.getpixel((x, y))[:3] == rgb('#2f7099'): d.line([x, y, x + r.randrange(3, 9), y], fill='#5c9fc4')
+    return im
+
+
+def reeds(seed):
+    r = random.Random(seed); im, d = lay(26, 26)
+    for i in range(11):
+        x = 3 + i * 2; h = r.randrange(10, 20); q = r.randrange(-2, 3)
+        d.line([x, 24, x + q, 24 - h], fill=r.choice(['#4a7d3c', '#6a9a46', '#86a850'])); 
+        if i % 3 == 0: d.line([x + q, 24 - h, x + q, 27 - h], fill='#6b4322', width=2)
+    return outline(im, (20, 34, 18, 255))
+
+
+def cane(seed):
+    """One row of maize or sugar cane: tall, yellow-green."""
+    r = random.Random(seed); im, d = lay(98, 27)
+    for i in range(30):
+        x = 4 + i * 3 + r.randrange(2); h = r.randrange(14, 20)
+        d.line([x, 25, x, 25 - h], fill=r.choice(['#9aa83c', '#7f9a38', '#b3b24a']), width=2)
+        d.line([x, 25 - h + 5, x + r.choice([-3, 3]), 25 - h + 1], fill='#c6c65a'); d.line([x, 25 - h + 10, x + r.choice([-3, 3]), 25 - h + 7], fill='#8fae45')
+        d.point((x, 24 - h), fill='#f0d878')
+    return outline(im, (52, 52, 20, 255))
+
+
+def fruit(seed):
+    im = tree('oak', seed); d = ImageDraw.Draw(im); r = random.Random(seed)
+    im = im.resize((36, 44), Image.NEAREST); d = ImageDraw.Draw(im)
+    n = 0
+    while n < 9:
+        x, y = r.randrange(5, 31), r.randrange(5, 28)
+        if im.getpixel((x, y))[3]: d.rectangle([x, y, x + 1, y + 1], fill='#f39a2c'); n += 1
+    return im
+
+
+def sheep(flip):
+    im, d = lay(19, 14); d.ellipse([2, 2, 14, 10], fill='#f3efe4'); d.ellipse([4, 1, 10, 7], fill='#ffffff'); d.rectangle([13, 3, 16, 7], fill='#4a3f38')
+    for x in (5, 11): d.line([x, 10, x, 12], fill='#4a3f38')
+    d.line([4, 9, 12, 9], fill='#cfc8b8'); im = outline(im)
+    return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if flip else im
+
+
+def fence():
+    im, d = lay(50, 14)
+    for y in (4, 8): d.line([2, y, 47, y], fill='#b98a52', width=2)
+    for x in range(3, 48, 11): d.rectangle([x, 1, x + 2, 12], fill='#8a5a30')
+    return outline(im)
+
+
+def rack():
+    """Fish drying on a line, and a net."""
+    im, d = lay(46, 28)
+    for x in (4, 40): d.line([x, 3, x, 25], fill='#8a5a30', width=2); d.line([x - 3, 25, x, 3], fill='#6b4322')
+    d.line([4, 5, 41, 5], fill='#d3a566')
+    for i, x in enumerate(range(8, 38, 5)): d.ellipse([x, 6, x + 2, 13], fill='#b9ccd6' if i % 2 else '#8fa9b8'); d.line([x, 14, x + 2, 14], fill='#6b8796')
+    for x in range(9, 36, 4): d.line([x, 17, x + 5, 24], fill='#c9b173'); d.line([x + 5, 17, x, 24], fill='#c9b173')
+    return outline(im)
+
+
+def skiff():
+    im, d = lay(40, 34); d.polygon([(2, 24), (37, 24), (32, 32), (7, 32)], fill='#8a5a30'); d.line([2, 24, 37, 24], fill='#c08c54', width=2)
+    d.line([18, 3, 18, 24], fill='#6b4322', width=2); d.polygon([(20, 4), (33, 21), (20, 21)], fill='#efe6cc'); d.line([20, 12, 26, 12], fill='#cfc2a0')
+    return outline(im)
+
+
 def flagp(col):
     im, d = lay(30, 54)
     d.rectangle([4, 2, 5, 52], fill='#d9c49a'); d.line([6, 3, 6, 52], fill='#8a6a3c')
@@ -225,11 +329,6 @@ class Field:
         for _ in range(190):
             d.point((rr.randrange(GW), Y(rr.randrange(290, 303))), fill=rr.choice(['#cbb67a', '#f1e3b4']))
         rr = random.Random(77)
-        if size > 1:  # fields at the back
-            for fx, fy in ((26, 58), (560, 96)):
-                d.rectangle([X(fx), Y(fy), X(fx + 58), Y(fy + 30)], fill='#7a5a34')
-                for y in range(fy + 3, fy + 30, 5):
-                    d.line([X(fx + 2), Y(y), X(fx + 56), Y(y)], fill='#9dbb4a', width=2); d.line([X(fx + 2), Y(y + 2), X(fx + 56), Y(y + 2)], fill='#5f4526')
         self.houses(size)
         self.walls(size)
         self.woods(size, rr)
@@ -318,7 +417,9 @@ class Field:
         sh = Image.new('RGBA', self.im.size)
         d = ImageDraw.Draw(sh)
         extra = [] if self.hamlet() else [(186.5, 'gate', THINGS['gate'], 272, 120)]
-        for _, name, im, x, y in self.q + extra + [(188, 'barricade', THINGS['barricade'], 96, 161), (188, 'barricade', THINGS['barricade'], 492, 161)]:
+        # (the woods, the mill and the fences at the edges stand where the land of the village wants them: their shadows are drawn by the game)
+        still = [q for q in self.q if not q[1].startswith(('oak', 'palm', 'bush', 'mill', 'stakes3'))]
+        for _, name, im, x, y in still + extra + [(188, 'barricade', THINGS['barricade'], 96, 161), (188, 'barricade', THINGS['barricade'], 492, 161)]:
             bb = im.getbbox()
             w, x0, y1 = bb[2] - bb[0], x + bb[0] + OX, y + bb[3] + OY
             if im.height < 50 or w < 60:
@@ -346,6 +447,15 @@ def main():
     THINGS['barricade-mid-burnt'] = barricade(48, 1)
     for f in ('england', 'france', 'spain', 'netherlands', 'pirates', 'locals'):
         THINGS[f'flag-{f}'] = flagp(f)
+    for i in range(4):
+        THINGS[f'cliff{i}'] = cliff(150, 100 + i * 3, 11 + i)
+        THINGS[f'wall{i}'] = cliff(118, 96, 31 + i)
+        THINGS[f'cane{i}'] = cane(i)
+    for i in range(3):
+        THINGS[f'boulder{i}'] = boulder(i)
+        THINGS[f'fruit{i}'] = fruit(i)
+        THINGS[f'reeds{i}'] = reeds(i)
+    THINGS.update({'lake': lake(), 'sheep0': sheep(False), 'sheep1': sheep(True), 'fence': fence(), 'rack': rack(), 'skiff': skiff()})
     kinds = {}
     for k, name in enumerate(KINDS):
         f = Field(k + 1)

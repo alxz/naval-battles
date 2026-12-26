@@ -12,6 +12,8 @@ import { heldStep, homeFacts, homeLayout, posted, watchBars, watchOfRoad } from 
 import type { HomeLayout, HomeView } from '../view/homeView';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
+import { drawLand } from './landSigns';
+import { LAND_GUARD } from '../view/villageScenery';
 
 export interface HomeScreenHost {
   onCrew(ashore: number): void; // + men ashore, - men aboard
@@ -182,7 +184,7 @@ export class HomeScreen {
     // A tap on a post: the guard gathers there.
     [121, 320, 517].forEach((px, road) => {
       const c = this.field.toScreen({ x: px, y: 155 });
-      if (Math.abs(x - c.x) < 48 && Math.abs(y - c.y) < 42) this.host.onWatch(v.villageId, watchOfRoad(road));
+      if (v.land.sides[road] !== 'rock' && Math.abs(x - c.x) < 48 && Math.abs(y - c.y) < 42) this.host.onWatch(v.villageId, watchOfRoad(road));
     });
   }
 
@@ -205,9 +207,11 @@ export class HomeScreen {
     const fw = 156;
     u.plate({ x: 5, y: l.field.y + 4, w: fw, h: facts.length * 12 + 6 }, INK.panel, INK.edge, 0.82);
     facts.forEach((t, i) => u.text('small', t, 11, l.field.y + 9 + i * 12, i === 0 && this.gold > 0 ? '#ffe066' : '#ffffff', 0, fw - 10));
+    drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD);
     // The men on their posts.
     const at = tagPlaces('all', v.kind, false).theirs;
     posted(this.want, v.shares).forEach((n, i) => {
+      if (v.land.sides[i] === 'rock') return;
       const c = this.field.toScreen(at[i]!);
       const w = l.big ? 26 : 22;
       u.plate({ x: Math.round(c.x - w / 2), y: c.y, w, h: 14 }, INK.red, INK.light);
@@ -268,7 +272,7 @@ export class HomeScreen {
     u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
     const high = r.h - 24;
     if (w === 'auto') u.icon('man', r.x + r.w / 2, r.y + 6 + high / 2, 2);
-    else watchBars(w).forEach((k, i) => {
+    else watchBars(w, this.view?.land.sides).forEach((k, i) => {
       const h = Math.max(3, Math.round(high * k));
       u.g.fillStyle(k === 1 ? 0xb8281f : 0x5b6a7a, 1).fillRect(Math.round(r.x + r.w / 2) - 12 + i * 9, r.y + 6 + high - h, 6, h);
     });

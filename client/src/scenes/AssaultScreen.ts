@@ -3,9 +3,9 @@
 // The pure part (numbers, places) is view/assaultView.ts; the field is scenes/AssaultField.ts. It only sends commands.
 // Keys: Enter = the big button, Esc = back / leave, R V H = the style.
 import Phaser from 'phaser';
-import type { AssaultMeans, CitadelChoice, Mind, SimEvent, VillageDeed, WaveStyle } from '../sim/types';
+import type { AssaultMeans, CitadelChoice, Mind, SimEvent, TrailEnd, VillageDeed, WaveStyle } from '../sim/types';
 import {
-  MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces,
+  MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces, trailOdds,
 } from '../view/assaultView';
 import type { AssaultLayout, AssaultResult, AssaultView, FieldShot } from '../view/assaultView';
 import { FIGHT_T } from '../view/assaultFight';
@@ -18,9 +18,11 @@ import type { Rect } from '../view/boardingLayout';
 import boardingData from '../data/boarding.json';
 import { styleVerdict } from '../view/villageUi';
 import { ASSAULT } from '../sim/assault';
+import { fitMen } from '../sim/villageLand';
 import { bosunOdds, bosunOrder, bosunParty, bosunPlan } from '../view/bosun';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
+import { drawCliff, drawLand } from './landSigns';
 import type { SoundKey } from './Sounds';
 
 export interface AssaultScreenHost {
@@ -68,6 +70,7 @@ export class AssaultScreen {
   private split = [0, 0, 0];
   private means: AssaultMeans[] = ['axes', 'axes', 'axes'];
   private style: WaveStyle = 'hold';
+  private trail: TrailEnd | null = null; // VB-2b: news of the forest party, told when the round is over
   private help = [true, true, true];
   private count = READY_SECONDS;
   private waiting = 0; // seconds: a command is on its way, no second press
@@ -127,7 +130,7 @@ export class AssaultScreen {
     this.bribing = false;
     const party = defaultParty(view.them, view.canLand);
     const plan = rememberedPlan(this.host.posting.storm, party, view.items);
-    this.split = plan?.split ?? defaultSplit(party);
+    this.split = plan ? fitMen(view.land.sides, plan.split) : defaultSplit(party, view.land.sides);
     this.means = plan?.means ?? ['axes', 'axes', 'axes'];
     this.style = 'hold';
     this.help = [true, true, true];
@@ -140,6 +143,7 @@ export class AssaultScreen {
     this.heardCry = '';
     this.field.fight.reset(view.kind, view.villageId);
     this.think = 0;
+    this.trail = null;
     this.result = null;
     this.ending = null;
     this.terms = false;
@@ -215,6 +219,7 @@ export class AssaultScreen {
         this.tried = 0;
       }
       this.view = view;
+      this.tellTrail();
       this.fitPlan(view);
       this.stand(view);
       this.hearCry(view);
@@ -241,11 +246,11 @@ export class AssaultScreen {
   private stand(v: AssaultView): void {
     const landed = v.stage === 'landed';
     const mine = landed ? [...this.split, 0] : v.yours;
-    const theirs = v.theirs.map((n, i) => n ?? (i < 3 ? 2 : 0));
-    const key = [landed, v.phase, mine, theirs, v.repelled, v.gateOpen].join('|');
+    const theirs = v.theirs.map((n, i) => n ?? (i < 3 && (v.land.sides[i] !== 'bush' || !landed) ? 2 : 0)); // (nobody shows himself in the bushes)
+    const key = [landed, v.phase, mine, theirs, v.repelled, v.gateOpen, v.wood.walking, v.wood.bare, v.wood.behind?.road].join('|');
     if (key === this.placed) return;
     this.placed = key;
-    this.field.fight.place(mine, theirs, landed ? 'beach' : v.phase, v.gateOpen, v.repelled);
+    this.field.fight.place(mine, theirs, landed ? 'beach' : v.phase, v.gateOpen, v.repelled, v.wood);
   }
 
   /** Acts the round out: `before` as shown till now, `after` as the world is (null: the battle is over). */
@@ -269,7 +274,9 @@ export class AssaultScreen {
       means: before.stage === 'fight' ? before.means : this.means,
       repelled: next?.repelled ?? [false, false, false],
       end: e.end,
+      ...(next ? { wood: next.wood } : {}),
     });
+    this.trail = e.trail && next?.phase === 'roads' ? e.trail : null;
   }
 
   /** The horn and the words of their captain (as in a boarding). */
@@ -290,7 +297,20 @@ export class AssaultScreen {
     this.host.sfx(key, loudness, pan);
   }
 
-  /** The plan must fit the men and items there are. */
+  /** VB-2b: word from the forest. */
+  private tellTrail(): void {
+    if (!this.trail) return;
+    const words: Record<TrailEnd, [string, string]> = {
+      passed: ['OUT OF THE FOREST: YOUR MEN ARE BEHIND THEM!', '#9be89a'],
+      noticed: ['YOUR FOREST PARTY WAS SEEN: THEY WAIT FOR IT', '#ff8a7a'],
+      late: ['FELLED TREES ON THE PATH: ONE ROUND MORE', '#ffe066'],
+    };
+    const [text, colour] = words[this.trail];
+    this.note = { text, colour, left: NOTE_SECONDS + 4 };
+    this.trail = null;
+  }
+
+  /** The plan must fit the men, the items and the land. */
   private fitPlan(view: AssaultView): void {
     let room = view.canLand;
     this.split = this.split.map((n) => {
@@ -298,6 +318,7 @@ export class AssaultScreen {
       room -= k;
       return k;
     });
+    if (view.stage === 'landed') this.split = fitMen(view.land.sides, this.split);
   }
 
   key(k: 'enter' | 'esc' | 'left' | 'right' | 'left10' | 'right10' | 'rush' | 'volley' | 'hold' | 'quick'): void {
@@ -491,6 +512,7 @@ export class AssaultScreen {
       return;
     }
     if (v.stage === 'landed') {
+      drawLand(u, (p) => this.field.toScreen(p), l.field, v.land);
       this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
       if (v.blockedBy !== '') this.drawWait(v);
       else if (this.tab === 'deeds') this.drawDeeds(v);
@@ -629,13 +651,23 @@ export class AssaultScreen {
     const u = this.ui;
     if (this.bosun) return this.drawBosunPlan(v);
     l.roads.forEach((r, i) => {
-      const move = (sign: 1 | -1) => () => (this.split = movedMen(this.split, i, sign, v.canLand));
+      const land = v.land.sides[i]!;
+      if (land === 'rock') return drawCliff(u, { ...r.minus, w: r.means.x + r.means.w - r.minus.x }, `${ROAD_WORDS[i]}: CLIFFS`, 'NO WAY UP');
+      const move = (sign: 1 | -1) => () => (this.split = movedMen(this.split, i, sign, v.canLand, v.land.sides[i]));
       this.button(r.minus, '-', '', INK.gold, move(-1), '#14202e');
       this.button(r.plus, '+', '', INK.gold, move(1), '#14202e');
       for (const b of this.buttons.slice(-2)) b.repeat = true;
       u.plate(r.count, INK.red, INK.light);
       u.text('small', ROAD_WORDS[i]!, r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
       u.text('big', String(this.split[i]), r.count.x + r.count.w / 2, r.count.y + r.count.h / 2 - 4, '#ffffff', 0.5, r.count.w - 4);
+      if (land === 'forest') {
+        // The path: no pots, no powder; what counts is whether they are seen.
+        u.plate(r.means, INK.post, INK.light);
+        const cx = r.means.x + r.means.w / 2;
+        u.text('main', this.split[i]! > 0 ? `~${trailOdds(v, this.split[i]!)}%` : 'PATH', cx, r.means.y + r.means.h / 2 - 10, '#9be89a', 0.5, r.means.w - 4);
+        u.text('small', ['PASS UNSEEN', 'UNSEEN'], cx, r.means.y + r.means.h / 2 + 3, '#ffffff', 0.5, r.means.w - 4);
+        return;
+      }
       const words = MEANS_WORDS[this.means[i]!].split(' ');
       this.button(r.means, words[0]!, words[1] ?? '', INK.post, v.items > 0 ? () => (this.means = nextMeans(this.means, i, v.items)) : null);
     });

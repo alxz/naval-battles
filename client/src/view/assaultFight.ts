@@ -5,6 +5,7 @@
 import { hashUnit } from '../sim/renegade';
 import type { AssaultKind, AssaultMeans, WaveStyle } from '../sim/types';
 import { figures } from './assaultView';
+import type { WoodParty } from './assaultView';
 import { arcAt } from './boardFx';
 
 export interface P {
@@ -14,6 +15,9 @@ export interface P {
 export type FightPhase = 'beach' | 'roads' | 'square' | 'citadel';
 export type ManPose = 'sabre' | 'musket' | 'axe' | 'chop' | 'pike' | 'lie';
 export type FightSound = 'musket' | 'roar' | 'steel' | 'cannon' | 'bs-grenade' | 'bs-fire' | 'bs-chop' | 'bs-agh-1' | 'bs-agh-2' | 'bs-agh-3' | 'bs-agh-4';
+
+/** VB-2b: 'road' in front of the barricade as ever; 'wood' among the trees; 'side' come out of them; 'back' behind the guard. */
+export type Spot = 'road' | 'wood' | 'side' | 'back';
 
 export interface Man {
   side: 'a' | 'd';
@@ -25,6 +29,7 @@ export interface Man {
   path: P[];
   fights: boolean;
   leaves: boolean; // gone when he gets there
+  spot: Spot; // VB-2b: where he fights
   seed: number;
 }
 
@@ -55,6 +60,7 @@ export interface RoundShow {
   means: readonly AssaultMeans[];
   repelled: readonly boolean[];
   end: 'next' | 'won' | 'terms' | 'lost';
+  wood?: WoodParty; // VB-2b: where the forest party is after the round
 }
 
 /** The moments of a round, seconds. */
@@ -106,6 +112,22 @@ export function homes(side: 'a' | 'd', group: number, phase: FightPhase, n: numb
     return Array.from({ length: n }, (_, i) => (i === 0 ? { x: 320, y: 150 } : i % 2 === 1 ? { x: 258 - 7 * (i - 1), y: 168 } : { x: 382 + 7 * (i - 2), y: 168 }));
   }
   return ranks({ x: xs[group] ?? 320, y: 162 }, n, 4, -1);
+}
+
+/** VB-2b: where the men of a forest party stand: among the trees, at the edge of the wood, or behind the guard of a road. */
+export function woodHomes(spot: Spot, road: number, n: number): P[] {
+  const left = road === 0;
+  if (spot === 'wood') return Array.from({ length: n }, (_, i) => ({ x: 320 + (left ? -1 : 1) * (294 - (i % 3) * 17 - (Math.floor(i / 3) % 2) * 8), y: 150 + Math.floor(i / 3) * 13 }));
+  if (spot === 'side') return ranks({ x: left ? 72 : 568, y: 150 }, n, 3, 1);
+  return ranks({ x: [122, 320, 518][road] ?? 320, y: road === 1 ? 130 : 134 }, n, 5, -1);
+}
+
+/** VB-2b: from the beach round through the trees; out of them past the houses. */
+function woodRoute(from: P, to: P, spot: Spot): P[] {
+  const left = (Math.abs(from.x - 320) > Math.abs(to.x - 320) ? from : to).x < 320; // the forest is where one of the two places is far out
+  const X = (x: number): number => (left ? x : 640 - x);
+  if (from.y > FENCE_Y) return [{ x: X(96), y: 278 }, { x: X(44), y: 236 }, to];
+  return spot === 'wood' || Math.abs(from.x - to.x) < 60 ? [to] : [{ x: X(74), y: 122 }, { x: X(150), y: 132 }, to];
 }
 
 /** The way from one place to another: across the fence only by a road. */
@@ -193,7 +215,7 @@ export class AssaultFight {
     }
     this.men = winners;
     this.peace = true;
-    for (const m of this.men) Object.assign(m, { side: 'd', group: 3, path: [], fights: false });
+    for (const m of this.men) Object.assign(m, { side: 'd', group: 3, path: [], fights: false, spot: 'road' });
     this.burning = [null, null, null];
     this.playTime = -1;
     this.cues = [];
@@ -216,7 +238,7 @@ export class AssaultFight {
   }
 
   /** The men stand where the numbers say. New men appear in their places; men of other groups run there. */
-  place(a: readonly number[], d: readonly number[], phase: FightPhase, gateOpen = false, repelled: readonly boolean[] = []): void {
+  place(a: readonly number[], d: readonly number[], phase: FightPhase, gateOpen = false, repelled: readonly boolean[] = [], wood?: WoodParty): void {
     this.phase = phase;
     if (gateOpen) this.broken[1] = true;
     const put = (side: 'a' | 'd', counts: readonly number[]): void => {
@@ -233,24 +255,41 @@ export class AssaultFight {
         const want = side === 'd' && phase === 'citadel' ? 0 : figures(counts[g] ?? 0, g === 3 ? 18 : 12);
         while (here.length > want) pool.push(here.pop()!);
         const at = homes(side, g, phase, want, this.kind);
+        // VB-2b: the forest party has places of its own; the men in the back stand for their share of the group.
+        const spots: Spot[] = at.map(() => 'road');
+        if (side === 'a' && phase === 'roads' && wood) {
+          const count = counts[g] ?? 0;
+          const n = wood.walking === g || wood.bare === g ? want : wood.behind?.road === g ? Math.min(want, Math.max(1, Math.round((want * wood.behind.men) / Math.max(1, count)))) : 0;
+          const spot: Spot = wood.walking === g ? 'wood' : wood.bare === g ? 'side' : 'back';
+          woodHomes(spot, g, n).forEach((p, i) => {
+            at[want - n + i] = p;
+            spots[want - n + i] = spot;
+          });
+        }
         for (let i = 0; i < want; i++) {
-          let m = here[i] ?? pool.shift();
+          const spot = spots[i]!;
+          // Those who come out of the trees are the men who went in.
+          const from = spot === 'back' ? pool.findIndex((x) => x.spot === 'wood') : -1;
+          let m = here[i] ?? (from >= 0 ? pool.splice(from, 1)[0] : pool.shift());
           const to = side === 'a' && phase === 'roads' && repelled[g] ? { x: at[i]!.x, y: at[i]!.y + 32 } : at[i]!; // thrown back: further down the road
           if (!m) {
-            m = { side, group: g, kind: 0, pose: 'sabre', x: to.x, y: to.y, path: [], fights: false, leaves: false, seed: Math.floor(this.roll() * 1000) };
+            m = { side, group: g, kind: 0, pose: 'sabre', x: to.x, y: to.y, path: [], fights: false, leaves: false, spot, seed: Math.floor(this.roll() * 1000) };
             m.kind = i === 0 && want > 3 ? 3 : m.seed % 3;
             this.men.push(m);
           }
           m.group = g;
           m.fights = false;
           m.pose = this.idle(m, i);
-          if (Math.hypot(m.x - to.x, m.y - to.y) > 1) m.path = route(m, to, side === 'a' || this.peace ? this.way : -1);
+          const was = m.spot;
+          m.spot = spot;
+          if (Math.hypot(m.x - to.x, m.y - to.y) > 1) m.path = spot !== 'road' || (was !== 'road' && phase !== 'beach') ? woodRoute(m, to, spot) : route(m, to, side === 'a' || this.peace ? this.way : -1);
         }
       });
       // Those left over: yours are on their way to the others; theirs run into the strong house or the woods.
       const over = homes('a', 4, 'roads', pool.length, this.kind);
       pool.forEach((m, i) => {
         m.group = 4;
+        m.spot = 'road';
         m.fights = false;
         if (side === 'a' && phase !== 'beach') m.path = route(m, over[i]!, this.way);
         else {
@@ -310,19 +349,23 @@ export class AssaultFight {
     for (const m of A) m.pose = poseOf(r.aStyle, m);
     for (const m of D) m.pose = m.group === 1 && this.kind !== 'hamlet' && m.kind !== 3 ? 'musket' : poseOf(r.dStyle, m);
     // --- running up ---
-    const busy = (m: Man): boolean => m.group === 3 || (r.beforeD[m.group] ?? 0) > 0;
+    const walks = (g: number): boolean => A.some((m) => m.group === g && m.spot === 'wood');
+    const busy = (m: Man): boolean => m.spot !== 'wood' && !(m.side === 'd' && walks(m.group)) && (m.group === 3 || (r.beforeD[m.group] ?? 0) > 0);
     for (const m of A) {
+      if (m.spot === 'wood') continue; // quiet among the trees
       const wait = r.aStyle === 'volley' ? FIGHT_T.clash - 0.1 : r.aStyle === 'hold' ? 0.5 : 0;
       this.cue(wait + this.roll() * 0.2, () => {
         const to = r.phase === 'roads' ? { x: m.x + (this.roll() - 0.5) * 6, y: m.y - 31 } : { x: m.x + Math.sign(320 - m.x) * (Math.abs(m.x - 320) > 30 ? 24 : 0), y: m.y - 7 };
         if (r.phase === 'citadel') to.y = m.y - 12;
+        if (m.spot === 'back') to.y = m.y + 9; // down on the guard's back
+        if (m.spot === 'side') Object.assign(to, { x: m.x + (m.x < 320 ? 26 : -26), y: m.y });
         if (m.path.length === 0) m.path = [to]; // those still on their way run on
       });
       this.cue(FIGHT_T.clash, () => (m.fights = busy(m)));
     }
     for (const m of D) {
       if (r.dStyle === 'rush') this.cue(0.5 + this.roll() * 0.3, () => (m.path = [{ x: m.x, y: m.y + (r.phase === 'roads' ? (m.group === 1 && this.kind !== 'hamlet' ? 0 : 14) : 9) }]));
-      this.cue(FIGHT_T.clash, () => (m.fights = true));
+      if (!walks(m.group) || r.phase !== 'roads') this.cue(FIGHT_T.clash, () => (m.fights = true));
     }
     if (r.aStyle === 'rush' || r.dStyle === 'rush') this.cue(0.15, () => this.hear('roar', 320, 0.6));
     // --- firing: a volley is every man at once; else a few single shots ---
@@ -348,9 +391,9 @@ export class AssaultFight {
       for (const at of [1.2, 1.7, 2.2, 2.7]) this.cue(at, () => this.chips(DOOR[this.kind]));
     }
     // --- what they carry ---
-    if (r.phase === 'roads') for (let g = 0; g < 3; g++) if ((r.beforeA[g] ?? 0) > 0) this.carry(g, r.means[g] ?? 'axes', r.round);
+    if (r.phase === 'roads') for (let g = 0; g < 3; g++) if ((r.beforeA[g] ?? 0) > 0 && A.some((m) => m.group === g && m.spot === 'road')) this.carry(g, r.means[g] ?? 'axes', r.round);
     // --- sword against sword ---
-    const places = r.phase === 'roads' ? [0, 1, 2].filter((g) => (r.beforeA[g] ?? 0) > 0 && (r.beforeD[g] ?? 0) > 0).map((g) => ({ x: BARS[g]!.x, y: 178 })) : [{ x: 372, y: 124 }, { x: 266, y: 126 }];
+    const places = r.phase === 'roads' ? [0, 1, 2].filter((g) => !walks(g) && (r.beforeA[g] ?? 0) > 0 && (r.beforeD[g] ?? 0) > 0).map((g) => ({ x: BARS[g]!.x, y: 178 })) : [{ x: 372, y: 124 }, { x: 266, y: 126 }];
     for (let t = FIGHT_T.clash; t < FIGHT_T.over; t += 0.16) {
       this.cue(t, () => {
         const p = places[Math.floor(this.roll() * places.length)];
@@ -359,13 +402,14 @@ export class AssaultFight {
     }
     if (places.length > 0) for (const at of [1.4, 2, 2.6]) this.cue(at, () => this.hear('steel', places[Math.floor(this.roll() * places.length)]!.x, 0.5));
     // --- the fallen ---
-    this.falls(A, r.beforeA, r.afterA, r.lostA);
+    const quiet = (x: readonly number[]): number[] => x.map((n, g) => (r.phase === 'roads' && walks(g) ? 0 : n)); // nobody falls in the forest
+    this.falls(A, quiet(r.beforeA), quiet(r.afterA), r.lostA);
     this.falls(D, r.beforeD, r.afterD, r.lostD);
     // --- how it ended ---
     this.cue(FIGHT_T.over, () => {
       for (const m of this.men) m.fights = false;
       if (r.phase === 'roads' && (r.next !== 'roads' || r.end === 'won')) {
-        this.way = brokenRoad(r.beforeA, r.beforeD);
+        this.way = brokenRoad(quiet(r.beforeA), r.beforeD);
         if (this.way >= 0) this.broken[this.way] = true;
         this.hear('roar', BARS[this.way]?.x ?? 320, 0.6);
         this.chips(BARS[this.way] ?? BARS[1]!);
@@ -376,7 +420,7 @@ export class AssaultFight {
         this.place([0, 0, 0, 0], r.afterD, r.next);
         for (const m of this.men) if (m.side === 'a' && m.pose !== 'lie') Object.assign(m, { leaves: true, path: route(m, { x: m.x, y: 304 }, this.way) });
       } else {
-        this.place(r.afterA, r.afterD, r.next, false, r.repelled);
+        this.place(r.afterA, r.afterD, r.next, false, r.repelled, r.wood);
       }
     });
   }

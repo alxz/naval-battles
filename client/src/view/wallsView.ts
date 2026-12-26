@@ -1,12 +1,13 @@
 // LAN-4: the captain is at his own village when they come: the battle seen from the walls. Pure (scenes/WallsScreen.ts draws it).
 // He sees what a man on the wall sees: how many come down each road (not what they carry), never which style they have chosen.
-import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
+import { ASSAULT, defendersLeft, splitMen } from '../sim/assault';
 import { captainOf } from '../sim/captains';
-import type { AssaultKind, World } from '../sim/types';
+import { landOf } from '../sim/villageLand';
+import type { AssaultKind, LandKind, VillageLand, World } from '../sim/types';
 import { defenderNow, isNight, kindOf, toArmsLeft, watchOf } from '../sim/villageAssault';
 import { menToLand, sideKey } from '../sim/villages';
-import type { AssaultResult } from './assaultView';
-import { assaultLayout, coatOf } from './assaultView';
+import type { AssaultResult, WoodParty } from './assaultView';
+import { assaultLayout, coatOf, woodParty } from './assaultView';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 import type { ArmsChoice } from './defenceView';
@@ -27,8 +28,12 @@ export interface WallsView {
   canHelp: number; // men your ship can spare for the walls (before the fight)
   usual: number[]; // the guard as the village posts it itself: your start
   yours: number[]; // left, centre, right, square
-  theirs: number[];
-  them: number;
+  theirs: (number | null)[]; // VB-2b: null: who is behind the bushes or among the trees you cannot tell
+  foes: number[]; // for the picture only: the men that come out of the bushes
+  them: number; // whom you see
+  hidden: boolean; // ... and there may be more
+  land: VillageLand;
+  wood: WoodParty;
   youSpirit: number; // 0..1
   themSpirit: number;
   arms: ArmsChoice;
@@ -48,6 +53,11 @@ export function wallsView(world: World, myId: number): WallsView | null {
   if (!l || !v || !foe || !me || defenderNow(world, l, v)?.id !== myId) return null;
   const s = l.assault;
   const kind = s?.kind ?? kindOf(v, new Set([v.owner]));
+  const land = landOf(v);
+  // VB-2b: from the walls too: the bushes hide them till the first shots, the forest till they come out of it.
+  const hide = (i: number): boolean => !!s && s.phase === 'roads' && ((land.sides[i] === 'bush' && s.round === 0) || (land.sides[i] === 'forest' && s.roads[i]!.a === 0 && s.round < 3 && s.behind === undefined));
+  const theirs = s ? [...s.roads.map((r, i) => (hide(i) ? null : r.a)), s.square.a] : [0, 0, 0, 0];
+  const party = woodParty(s);
   const left = (tick: number): number => Math.max(1, Math.ceil((tick - world.tick) / 30));
   return {
     villageId: v.id,
@@ -65,8 +75,12 @@ export function wallsView(world: World, myId: number): WallsView | null {
     canHelp: s ? 0 : Math.max(0, Math.min(menToLand(me), v.room - v.men)),
     usual: splitMen(v.men, watchOf(v)),
     yours: s ? [...s.roads.map((r) => r.d), s.square.d] : [0, 0, 0, 0],
-    theirs: s ? [...s.roads.map((r) => r.a), s.square.a] : [0, 0, 0, 0],
-    them: s ? attackersAshore(s) : 0,
+    theirs,
+    foes: s ? [...s.roads.map((r) => r.a), s.square.a] : [0, 0, 0, 0],
+    them: theirs.reduce<number>((n, x) => n + (x ?? 0), 0),
+    hidden: theirs.includes(null),
+    land,
+    wood: { ...party, walking: -1 }, // nobody tells you of a party in the forest
     youSpirit: Math.min(1, (s?.dSpirit ?? ASSAULT.kinds[kind].spirit) / Math.max(1, ASSAULT.kinds[kind].spirit)),
     themSpirit: Math.min(1, (s?.aSpirit ?? ASSAULT.attackerSpirit) / 100),
     arms: s?.arms ?? v.arms ?? 'auto',
@@ -79,9 +93,10 @@ export function wallsView(world: World, myId: number): WallsView | null {
 }
 
 /** A man moved to this road (+) or from it (-): the others give or take evenly, nobody is lost. */
-export function movedPost(split: readonly number[], road: number, by: 1 | -1): number[] {
+export function movedPost(split: readonly number[], road: number, by: 1 | -1, sides: readonly LandKind[] = ['open', 'open', 'open']): number[] {
   const out = [...split];
-  const others = [0, 1, 2].filter((i) => i !== road).sort((a, b) => (by > 0 ? out[b]! - out[a]! : out[a]! - out[b]!));
+  if (sides[road] === 'rock') return out;
+  const others = [0, 1, 2].filter((i) => i !== road && sides[i] !== 'rock').sort((a, b) => (by > 0 ? out[b]! - out[a]! : out[a]! - out[b]!));
   const from = by > 0 ? others[0]! : road;
   const to = by > 0 ? road : others[0]!;
   if (out[from]! <= 0) return out;

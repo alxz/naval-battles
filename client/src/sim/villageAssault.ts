@@ -1,16 +1,18 @@
 // VB-1a: the battle for a village in the world: who is where, the secret deeds before it, the flag and the chest after it.
 // The rules of a round are in sim/assault.ts. Commands: villageDeed, villageAttack, villageRound (sim/commands.ts).
-import { ASSAULT, assaultRound, attackersAshore, defendersLeft, newRoad, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
+import { ASSAULT, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
 import { boardStock, goldOf } from './boarding';
 import { gainVeterancy } from './boarding2';
 import { humanIds, isHuman } from './captains';
 import { crewOf } from './condition';
 import { nightStormFactor, DAYLIGHT } from './daylight';
+import { fogAt } from './fog';
 import { nextRandom } from './random';
+import { fitMen, fitWatch, landOf, richGold, trailRounds, type Stealth } from './villageLand';
 import { counterOf, defenderChoice } from './villageWaves';
 import { addRound, closeReport, noteMind } from './battleRecord';
 import { VILLAGES, helpersBack, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
-import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, Mind, OpenReport, ShipState, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
+import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, Landing, Mind, OpenReport, ShipState, TrailEnd, Village, VillageDeed, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -26,9 +28,34 @@ export function isNight(world: World): boolean {
 }
 
 /** How this village likes to post its watch [left, centre, right]: the same all game, so it can be learned. */
-export function watchOf(v: Pick<Village, 'id' | 'watch'>, p: AssaultParams = ASSAULT): number[] {
-  if (v.watch) return p.watches[v.watch]; // VB-1d: its holder posted it
-  return p.splits[((v.id * 2654435761) >>> 0) % p.splits.length] ?? [30, 40, 30];
+export function watchOf(v: Pick<Village, 'id' | 'watch'> & { name?: string }, p: AssaultParams = ASSAULT): number[] {
+  const sides = landOf(v).sides; // VB-2b: nobody guards a cliff
+  if (v.watch) return fitWatch(sides, p.watches[v.watch]); // VB-1d: its holder posted it
+  return fitWatch(sides, p.splits[((v.id * 2654435761) >>> 0) % p.splits.length] ?? [30, 40, 30], true);
+}
+
+/**
+ * VB-2b: the guard as the boats see it from the beach before the fight: men on a road in the open, null where bushes, trees or
+ * nothing at all hide them, 0 under a cliff. The last moment may change it (the elder moves them, a captain bluffs).
+ */
+export function guardSeen(l: Pick<Landing, 'posts' | 'deeds'>, v: Village, all = false): (number | null)[] {
+  const sides = landOf(v).sides;
+  const bribed = l.deeds?.bribedRoad;
+  // A LAN host has already sent the men themselves, -1 where they are hidden.
+  const watch = l.posts?.some((n) => n < 0) ? l.posts : splitMen(v.men, l.posts ? fitWatch(sides, l.posts) : watchOf(v));
+  return watch.map((n, i) => {
+    if (sides[i] === 'rock') return 0;
+    if (n < 0 || (!all && (sides[i] === 'bush' || sides[i] === 'forest'))) return null;
+    return bribed === i ? n - Math.floor(n / 2) : n;
+  });
+}
+
+/** VB-2b: what a LAN host may tell of the posts of a captain on his walls: the men in the open, -1 for the hidden ones. */
+export function postsSeen(world: World, l: Landing): number[] | undefined {
+  const v = world.villages?.find((x) => x.id === l.villageId);
+  if (!v || !l.posts) return undefined;
+  const seen = guardSeen({ posts: l.posts }, v).map((n) => n ?? -1);
+  return seen.some((n) => n < 0) ? seen : l.posts;
 }
 
 const keysOf = (world: World): Set<string> => new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
@@ -49,7 +76,7 @@ function decideTicks(world: World, ship: ShipState, p: VillageParams): number {
 
 /** The village changes hands: the flag, the chest (less what burnt or left with the defenders), the new garrison. */
 function takeVillage(world: World, ship: ShipState, l: Landing, v: Village, men: number, share: number, p: VillageParams): number {
-  const gold = Math.floor(v.treasury * Math.max(0, share));
+  const gold = Math.floor((v.treasury + (v.owner === 'locals' ? richGold(v) : 0)) * Math.max(0, share)); // VB-2b: the chest, and what stands in the pens and barns
   v.treasury = 0;
   v.look = l.assault?.kind ?? v.look ?? kindOf(v, keysOf(world)); // before the flag changes
   ship.gold = goldOf(world, ship) + gold;
@@ -134,6 +161,11 @@ function shout(world: World, v: Village, s: Assault, p: AssaultParams, vp: Villa
   }
 }
 
+/** VB-2b: what hides a party in the forest of this village now. */
+export function stealthAt(world: World, v: Pick<Village, 'x' | 'y'>, alarm: boolean): Stealth {
+  return { night: isNight(world), fog: Math.round(fogAt(world.fog, world.wind, v.x, v.y) * 100) / 100, alarm };
+}
+
 function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: VillageParams): AssaultSetting {
   return {
     worth: defenderWorth(v, keysOf(world), vp) * vp.defenderBonus, // home ground
@@ -141,6 +173,7 @@ function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: Vi
     skillD: vp.defenderSkill,
     surprise: isNight(world) && !l.deeds?.alarmed,
     gateOpen: !!l.deeds?.gateOpen,
+    stealth: stealthAt(world, v, !!l.deeds?.alarmed),
   };
 }
 
@@ -155,17 +188,18 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   const { l, v } = open;
   if (toArmsLeft(world, l, v, p) > 0) return false;
   let room = menToLand(ship, vp);
-  const men = [0, 1, 2].map((i) => {
+  const sides = landOf(v).sides;
+  const men = fitMen(sides, [0, 1, 2].map((i) => {
     const n = Math.max(0, Math.min(Math.floor(menAsked[i] ?? 0), room));
     room -= n;
     return n;
-  });
+  }));
   const sent = men.reduce((s, n) => s + n, 0);
   if (sent <= 0) return false;
   let items = boardStock(ship).items;
   const means = [0, 1, 2].map((i): AssaultMeans => {
     const m = meansAsked[i] ?? 'axes';
-    if (m === 'axes' || men[i]! <= 0 || items <= 0) return 'axes';
+    if (m === 'axes' || men[i]! <= 0 || items <= 0 || sides[i] === 'forest') return 'axes';
     items--;
     return m;
   });
@@ -182,7 +216,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     return true;
   }
   const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p) : null;
-  const watch = splitMen(v.men, l.posts ?? (elder ? elder.shares : watchOf(v, p)));
+  const watch = splitMen(v.men, l.posts ? fitWatch(sides, l.posts) : (elder ? elder.shares : watchOf(v, p)));
   let away = 0;
   const bribed = l.deeds?.bribedRoad;
   if (bribed !== undefined) {
@@ -197,13 +231,16 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     grape--;
   }
   const landed = men.reduce((s, n) => s + n, 0);
+  const path = [0, 2].find((i) => sides[i] === 'forest' && men[i]! > 0); // VB-2b: who goes round through the forest
   const s: Assault = {
     kind,
     phase: 'roads',
     round: 0,
-    roads: [0, 1, 2].map((i) => newRoad(men[i]!, watch[i]!, means[i]!)),
+    roads: [0, 1, 2].map((i) => newRoad(i === path ? 0 : men[i]!, watch[i]!, means[i]!)),
     square: { a: 0, d: 0 },
     coming: [],
+    sides: [...sides],
+    ...(path !== undefined ? { trail: { men: men[path]!, road: path, rounds: trailRounds(watch[path]!, v.men - away) } } : {}),
     sent,
     defStart: v.men - away,
     aSpirit: p.attackerSpirit + ((ship.veterancy ?? 0) > 0.2 ? p.veteranSpirit : 0),
@@ -264,9 +301,10 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   }
   delete s.asked;
   const phase = s.phase;
-  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry, a: [...s.roads.map((r) => r.a), s.square.a], d: [...s.roads.map((r) => r.d), s.square.d], spiritA: s.aSpirit, spiritD: s.dSpirit };
+  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry, a: [...roadMen(s), s.square.a], d: [...s.roads.map((r) => r.d), s.square.d], spiritA: s.aSpirit, spiritD: s.dSpirit };
   const dice: number[][] = [];
-  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice }, orders, () => nextRandom(world), p);
+  const news: TrailEnd[] = [];
+  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice, news }, orders, () => nextRandom(world), p);
   v.men = defendersLeft(s);
   world.events.push({
     type: 'villageRound',
@@ -277,11 +315,12 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     aStyle: orders.style,
     dStyle: before.nextD,
     cry: before.cry,
-    a: [...s.roads.map((r) => r.a), s.square.a],
+    a: [...roadMen(s), s.square.a],
     d: [...s.roads.map((r) => r.d), s.square.d],
     lostA: s.lostA - before.lostA,
     lostD: s.lostD - before.lostD,
     end,
+    ...(news[0] ? { trail: news[0] } : {}),
   });
   const mind = s.rec?.mind;
   // (Terms that are taken end it without a blow: no round to report.)
@@ -297,6 +336,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     spiritA: before.spiritA,
     spiritD: before.spiritD,
     dice,
+    ...(news[0] ? { trail: news[0] } : {}),
   });
   const key = sideKey(world, ship);
   if (end === 'next') {
@@ -361,12 +401,13 @@ function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: As
       shown: l.shown,
       guess: l.estimate,
       guns: gunsWorking(v, world.tick, vp),
+      land: [...landOf(v).sides],
       deeds: done.map((deed, i) => ({ deed, ok: !(l.deeds?.alarmed && i === done.length - 1) })), // a failure is always the last one
       spied: !!l.deeds?.spied,
       watch: [...watch],
       watchBy: l.posts ? 'human' : v.watch ? 'order' : elder?.saw ? 'elder saw' : 'habit',
       ...(s.arms ? { arms: s.arms } : {}),
-      men: s.roads.map((r) => r.a),
+      men: roadMen(s),
       means: [...means],
       ...(mind ? { why: mind.why } : {}),
       ...(mind?.score !== undefined ? { score: mind.score } : {}),
@@ -403,7 +444,7 @@ export function noteWithdraw(world: World, ship: ShipState, mind: Mind | undefin
       lostD: 0,
       gold: 0,
       mind,
-      village: { id: v.id, name: v.name, kind: kindOf(v, keysOf(world)), owner: v.owner, shown: l.shown, guess: l.estimate, guns: gunsWorking(v, world.tick, vp), deeds: [], spied: false, watch: [], watchBy: 'habit', men: [], means: [] },
+      village: { id: v.id, name: v.name, kind: kindOf(v, keysOf(world)), owner: v.owner, shown: l.shown, guess: l.estimate, guns: gunsWorking(v, world.tick, vp), land: [...landOf(v).sides], deeds: [], spied: false, watch: [], watchBy: 'habit', men: [], means: [] },
     },
     'declined',
   );
@@ -452,16 +493,22 @@ export interface ElderPlan {
  * VB-1f: the elder of a captain's village decides what the captain left to him (AUTO). He stands on the wall: often he sees which
  * road most of them take and what they carry, and answers it; else he does as the village always does.
  */
-export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'>, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT): ElderPlan {
-  const sees = roll() < p.elder.sees;
-  const total = Math.max(1, men.reduce((s, n) => s + n, 0));
-  const share = men.map((n) => n / total);
+export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { name?: string }, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT): ElderPlan {
+  const sides = landOf(v).sides;
+  // VB-2b: what goes through the forest he never sees; a crowd in the bushes he sees half as often.
+  const seen = men.map((n, i) => (sides[i] === 'forest' ? 0 : n));
+  const total = Math.max(1, seen.reduce((s, n) => s + n, 0));
+  const share = seen.map((n) => n / total);
+  const most = share.indexOf(Math.max(...share));
+  const hidden = v.name !== undefined && sides[most] === 'bush' && most !== 1;
+  const sees = roll() < p.elder.sees * (hidden ? 0.5 : 1);
   let shares = watchOf(v, p);
   if (!v.watch && sees) {
     const main = share.findIndex((x) => x >= p.elder.heavy);
     shares = main === 0 ? p.watches.left : main === 1 ? p.watches.gate : main === 2 ? p.watches.right : share[1]! < 0.2 ? p.watches.sides : p.watches.even;
+    shares = fitWatch(sides, shares, true);
   }
-  let arms: ArmsKind = v.arms ?? (total > v.men ? 'pikes' : 'muskets');
+  let arms: ArmsKind = v.arms ?? (men.reduce((s, n) => s + n, 0) > v.men ? 'pikes' : 'muskets');
   if (!v.arms && sees && means.some((m) => m === 'fire' || m === 'grenades')) arms = 'water';
   return { shares, arms, saw: sees };
 }

@@ -8,12 +8,13 @@
 import { MISSIONS } from './missions';
 import { ASSAULT, attackersAshore, splitMen } from './assault';
 import { boardingOf, boardStock, goldOf } from './boarding';
-import { holderOf, isNight, kindOf } from './villageAssault';
+import { LAND, fitMen, landOf, trailParty, trailChance } from './villageLand';
+import { holderOf, isNight, kindOf, stealthAt } from './villageAssault';
 import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
-import type { Assault, AssaultMeans, BotState, Command, Mind, ShipState, Village, VillageParams, WaveStyle, World } from './types';
+import type { Assault, AssaultMeans, BotState, Command, LandKind, Mind, ShipState, Village, VillageParams, WaveStyle, World } from './types';
 import { isHuman } from './captains';
 import { normalizeAngle } from './angles';
 import { counterStyle } from './boarding2';
@@ -90,19 +91,36 @@ const round2 = (x: number): number => Math.round(x * 100) / 100;
 
 const captainKeys = (world: World): Set<string> => new Set(world.ships.filter((s) => isHuman(world, s.id)).map((s) => sideKey(world, s)));
 
+/** VB-2b: so big a part of the guard a bot expects at the forest. */
+const BOT_SENTRIES = 0.2;
+
+/** VB-2b: a party by the path, most of the rest by the gate, some by the other side. */
+function pathSplit(land: readonly LandKind[], men: number, cap: number): number[] {
+  const rest = men - cap;
+  const side = [0, 2].find((i) => land[i] !== 'forest' && land[i] !== 'rock');
+  const other = side === undefined ? 0 : Math.floor(rest * 0.4);
+  return [0, 1, 2].map((i) => (land[i] === 'forest' ? cap : i === 1 ? rest - other : i === side ? other : 0));
+}
+
 /** VB-1a: the bot's plan of attack: how it splits the party and what each road gets. */
-function attackOrder(world: World, ship: ShipState, v: Village, men: number, items: number, score?: number): Command {
+function attackOrder(world: World, ship: ShipState, v: Village, men: number, items: number, estimate: number, score?: number): Command {
   const splits = ASSAULT.bot.splits;
   const gate = ASSAULT.kinds[kindOf(v, captainKeys(world))].gate;
   // A small party does not split: under three times the feint it goes by the gate.
   const small = men < ASSAULT.bot.feintMen * 3;
   const mind: Mind = { by: 'bot', why: small ? 'small' : score === undefined ? 'sworn' : 'split', ...(score !== undefined ? { score: round2(score) } : {}) }; // LOG-1
   const shares = small ? [0, 1, 0] : (splits[(world.tick + v.id * 3) % splits.length] ?? [1, 1, 1]);
-  const parts = splitMen(men, shares);
+  const land = landOf(v).sides;
+  // VB-2b: the path through the forest: only when the dark, a fog or an easy watch gives it a fair chance.
+  const cap = trailParty(men);
+  const dares = !small && cap > 0 && trailChance(cap, Math.round(estimate * BOT_SENTRIES), stealthAt(world, v, !!landingOf(world, ship.id)?.deeds?.alarmed)) >= LAND.botDares;
+  const plain = shares.map((x, i) => (land[i] === 'forest' || land[i] === 'rock' ? 0 : land[i] === 'lake' ? x / 2 : x));
+  const parts = fitMen(land, dares ? pathSplit(land, men, cap) : splitMen(men, plain.some((x) => x > 0) ? plain : [0, 1, 0]));
+  if (dares && land.includes('forest')) mind.why = 'path';
   let left = items;
   const means: AssaultMeans[] = ['axes', 'axes', 'axes'];
   for (const i of [1, 0, 2]) {
-    if (left <= 0 || parts[i]! <= 0) continue;
+    if (left <= 0 || parts[i]! <= 0 || land[i] === 'forest') continue;
     means[i] = i === 1 && gate ? 'powder' : 'fire';
     left--;
   }
@@ -166,7 +184,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     if (landing.assault) return nextRound(world, bot, ship, landing.assault, landing.estimate, p);
     if (most > 0 && bot.sworn) {
       bot.stormed = true; // MIS-1: he came for this village
-      return [attackOrder(world, ship, v, Math.min(most, Math.max(8, Math.ceil(landing.estimate * MISSIONS.relief.stormFactor))), Math.min(items, 1))];
+      return [attackOrder(world, ship, v, Math.min(most, Math.max(8, Math.ceil(landing.estimate * MISSIONS.relief.stormFactor))), Math.min(items, 1), landing.estimate)];
     }
     if (most > 0 && stormChance(most, items, landing.estimate, worth, p) >= p.botStormMin) {
       // A dark night and gold to spare: a peasant may open the gate (VB-1a). No draw, no second try.
@@ -180,7 +198,7 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
           break;
         }
       bot.stormed = true;
-      return [attackOrder(world, ship, v, men, items, stormChance(men, items, landing.estimate, worth, p))];
+      return [attackOrder(world, ship, v, men, items, landing.estimate, stormChance(men, items, landing.estimate, worth, p))];
     }
     delete bot.villageId; // whatever it decides, this raid ends
     delete bot.raidTick;

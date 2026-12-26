@@ -20,6 +20,7 @@ function ashore(human: boolean, owner = 'locals'): World {
   me.crew = SHIP_CLASSES['brigantine']!.crew;
   me.gold = 1000;
   const v = w.villages![0]!;
+  v.name = 'Plain'; // VB-2b: a land with nothing special: bushes at both sides
   v.owner = owner;
   v.men = 10;
   v.gunDownUntil = [1e9, 1e9, 1e9];
@@ -37,7 +38,7 @@ describe('VB-1b: the numbers of the battle screen', () => {
     expect(v.stage).toBe('landed');
     expect(v.kind).toBe('hamlet');
     expect(v.enemy).toContain('LOCALS');
-    expect(v.theirs).toEqual([null, null, null, null]);
+    expect(v.theirs.map((n) => n === null)).toEqual([true, false, true, false]); // the gate is in the open, bushes at the sides
     expect(v.deeds.map((d) => d.deed)).toEqual(['spy', 'bribe', 'gate', 'buy']);
     expect(v.deeds[2]!.open).toBe(false);
   });

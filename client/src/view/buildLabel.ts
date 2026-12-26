@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'the gun rings and the shot frames show only while guns load, you aim or a foe is near, and fade 4 s later; the computer has the rings too, the key stands above each shot frame, the number is inside it, round shot shows the infinity sign (GH-1); the helmsman and the bots look where both ships WILL be and keep clear of each other (NAV-1); a new portrait of the captain and a new shipyard, painted by code; points are spent in a port or a village of yours, the star stands in the column; the hint of the key G goes over a message; letters of three sizes, the wheel and two fingers in the windows';
+export const BUILD_NOTE = 'VB-2b: the land round the 27 villages: open roads, bushes that hide men, a forest path for a small party that strikes in the back, cliffs, a lake; riches and more gold';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

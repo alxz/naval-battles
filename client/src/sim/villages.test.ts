@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { incomeFactor } from './villageLand';
 import { addCaptain } from './captains';
 import { applyCommand } from './commands';
 import { SHIP_CLASSES } from './data';
@@ -234,7 +235,7 @@ describe('VIL-1: once a second', () => {
       stepVillages(w);
     }
     expect(v.men).toBe(11);
-    expect(v.treasury).toBeCloseTo(Math.min(VILLAGES.treasuryCap, (VILLAGES.incomePerMinute * VILLAGES.growSeconds) / 60), 6);
+    expect(v.treasury).toBeCloseTo(Math.min(VILLAGES.treasuryCap, (VILLAGES.incomePerMinute * incomeFactor(v) * VILLAGES.growSeconds) / 60), 6);
     expect(loc.treasury).toBe(0);
   });
   it('a captain sailing past sees a raised flag (his side learns it); a village without a flag stays unknown', () => {

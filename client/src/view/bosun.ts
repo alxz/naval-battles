@@ -4,6 +4,7 @@
 import { ASSAULT, splitMen } from '../sim/assault';
 import { counterStyle } from '../sim/boarding2';
 import { hashUnit } from '../sim/renegade';
+import { LAND, trailParty, trailChance } from '../sim/villageLand';
 import type { AssaultMeans, CitadelChoice, MindWhy, WaveStyle } from '../sim/types';
 import type { AssaultView } from './assaultView';
 
@@ -22,18 +23,26 @@ export function bosunParty(v: Pick<AssaultView, 'them' | 'canLand'>): number {
 }
 
 /** His plan: by the gate the most; where a spy has seen the watch, most go where it is thinnest. Powder for a gate, axes for the rest. */
-export function bosunPlan(v: Pick<AssaultView, 'them' | 'canLand' | 'items' | 'kind' | 'theirs' | 'exact' | 'gateOpen'>): BosunPlan {
+export function bosunPlan(v: Pick<AssaultView, 'them' | 'canLand' | 'items' | 'kind' | 'theirs' | 'exact' | 'gateOpen'> & Partial<Pick<AssaultView, 'land' | 'stealth' | 'sentries'>>): BosunPlan {
   const party = bosunParty(v);
+  const sides = v.land?.sides ?? ['open', 'open', 'open'];
   let shares = [30, 40, 30];
   if (v.exact) {
-    const watch = [0, 1, 2].map((i) => v.theirs[i] ?? 0);
+    const watch = [0, 1, 2].map((i) => (sides[i] === 'rock' || sides[i] === 'forest' ? Infinity : (v.theirs[i] ?? 0)));
     const weak = watch.indexOf(Math.min(...watch));
     shares = [0, 1, 2].map((i) => (i === weak ? 50 : 25));
   }
-  const men = party < ASSAULT.bot.feintMen * 3 ? [0, party, 0] : splitMen(party, shares);
+  // VB-2b: nobody to the cliffs, few to a narrow bank; through the forest when they will likely pass unseen.
+  const cap = trailParty(party);
+  const path = cap > 0 && !!v.stealth && trailChance(cap, v.sentries ?? 0, v.stealth) >= LAND.botDares;
+  const fair = shares.map((x, i) => (sides[i] === 'rock' || sides[i] === 'forest' ? 0 : sides[i] === 'lake' ? x / 2 : x));
+  const small = party < ASSAULT.bot.feintMen * 3;
+  const goes = !small && path && sides.includes('forest');
+  const rest = splitMen(party - (goes ? cap : 0), fair);
+  const men = small ? [0, party, 0] : rest.map((n, i) => (goes && sides[i] === 'forest' ? cap : n));
   const powder = ASSAULT.kinds[v.kind].gate && !v.gateOpen && men[1]! > 0 && v.items > 0;
   const means: AssaultMeans[] = ['axes', powder ? 'powder' : 'axes', 'axes'];
-  return { men, means, why: party < ASSAULT.bot.feintMen * 3 ? 'small' : v.exact ? 'weak' : 'plain' };
+  return { men, means, why: small ? 'small' : goes ? 'path' : v.exact ? 'weak' : 'plain' };
 }
 
 /** The odds in one word, before it begins: men against the guess of the garrison, measured on hundreds of storms (GOOD: nine of ten and better). */
