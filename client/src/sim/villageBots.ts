@@ -1,25 +1,26 @@
 // VIL-3 (11 Dec, your note: "bots must take villages for their flag and attack ships busy with a storm"):
 //   - a warship bot sometimes picks a village of somebody else as its next stop (the pier), lies still inside the landing ring,
-//     puts the boats ashore, waits a few seconds, guesses the odds like the village screen does (no flag: it takes the village
-//     for locals' - a hidden pirate village fools a bot as it fools you) and storms, or calls the boats back and pays;
+//     puts the boats ashore, waits a few seconds, fights the storm in its head with what it sees (AI-1, sim/assaultBrain.ts)
+//     and storms, or calls the boats back and pays;
 //   - the ALARM: while boats lie ashore at a village that has an owner, the owner's warships near enough turn on the ship at the
 //     pier (the village's smoke and drums, as a friend is called to your fight, sim/friends.ts). Humans' villages are guarded too.
 // Pure and deterministic (the world's seeded random numbers only).
 import { MISSIONS } from './missions';
-import { ASSAULT, attackersAshore, splitMen } from './assault';
-import { boardingOf, boardStock, goldOf } from './boarding';
-import { LAND, fitMen, landOf, trailParty, trailChance } from './villageLand';
-import { holderOf, isNight, kindOf, stealthAt } from './villageAssault';
+import { ASSAULT } from './assault';
+import { deedGain, orderRound, pickStyle, planStorm, type Belief, type Choice } from './assaultBrain';
+import { boardingOf, goldOf } from './boarding';
+import { hashUnit } from './renegade';
+import { beliefOf } from './villageBelief';
+import { holderOf, isNight, kindOf } from './villageAssault';
 import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
-import type { Assault, AssaultMeans, BotState, Command, LandKind, Mind, ShipState, Village, VillageParams, WaveStyle, World } from './types';
+import type { Assault, BotState, Command, Mind, Nature, ShipState, Village, VillageParams, World } from './types';
 import { isHuman } from './captains';
 import { normalizeAngle } from './angles';
-import { counterStyle } from './boarding2';
 import { nextRandom } from './random';
-import { VILLAGES, gunDefence, gunsWorking, landProblem, landingOf, menToLand, minAboard, sideKey, stormChance } from './villages';
+import { VILLAGES, landProblem, landingOf, menToLand, minAboard, sideKey } from './villages';
 
 /** Is this village a fair target for the bot's side? Not its own, not an ally's (the same flag), and not a pirate's for a pirate. */
 export function raidable(world: World, ship: ShipState, v: Village): boolean {
@@ -77,76 +78,57 @@ function sails(ship: ShipState, value: number): Command[] {
   return Math.abs(ship.sailLevel - value) > 0.01 ? [{ type: 'setSails', shipId: ship.id, value }] : [];
 }
 
-/**
- * What a raiding bot does at its village, or null when it has none / is still far (cruise then sails to the stop).
- * Near the pier: lies still, lands, waits botDecideSeconds, storms or withdraws; when the village is its own: leaves.
- */
-const FIRST_STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
-/** A bot's first style: seeded by the world tick and the village, so two bots at the same hut may differ. */
-function firstStyle(world: World, v: Village): WaveStyle {
-  return FIRST_STYLES[(world.tick + v.id * 7 + 0) % 3] ?? 'rush';
-}
-
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 
 const captainKeys = (world: World): Set<string> => new Set(world.ships.filter((s) => isHuman(world, s.id)).map((s) => sideKey(world, s)));
 
-/** VB-2b: so big a part of the guard a bot expects at the forest. */
-const BOT_SENTRIES = 0.2;
+const NATURES: readonly Nature[] = ['brave', 'cunning', 'careful'];
 
-/** VB-2b: a party by the path, most of the rest by the gate, some by the other side. */
-function pathSplit(land: readonly LandKind[], men: number, cap: number): number[] {
-  const rest = men - cap;
-  const side = [0, 2].find((i) => land[i] !== 'forest' && land[i] !== 'rock');
-  const other = side === undefined ? 0 : Math.floor(rest * 0.4);
-  return [0, 1, 2].map((i) => (land[i] === 'forest' ? cap : i === 1 ? rest - other : i === side ? other : 0));
+/** AI-1: how this captain leads a storm: a boarder is brave, a careful one careful, a gunner cunning; the others by their ship. */
+export function natureOf(bot: Pick<BotState, 'shipId' | 'personality'>): Nature {
+  const c = bot.personality.character;
+  if (c === 'boarder') return 'brave';
+  if (c === 'careful') return 'careful';
+  if (c === 'gunner') return 'cunning';
+  return NATURES[Math.floor(hashUnit(bot.shipId, 7, 41) * 3)] ?? 'careful';
 }
 
-/** VB-1a: the bot's plan of attack: how it splits the party and what each road gets. */
-function attackOrder(world: World, ship: ShipState, v: Village, men: number, items: number, estimate: number, score?: number): Command {
-  const splits = ASSAULT.bot.splits;
+/** One random number of the world starts all the battles in its head. */
+const dreamSeed = (world: World): number => Math.floor(nextRandom(world) * 0x7fffffff);
+
+/** AI-1: a secret deed before the storm, when it is worth its gold: the gate by night, a spy where the land hides them. */
+function deedFor(world: World, ship: ShipState, v: Village, b: Belief, plan: Choice, nature: Nature, seed: number): Command | null {
+  const d = ASSAULT.deeds;
+  const night = isNight(world);
+  const purse = goldOf(world, ship);
+  if (landingOf(world, ship.id)?.deeds || !night) return null;
   const gate = ASSAULT.kinds[kindOf(v, captainKeys(world))].gate;
-  // A small party does not split: under three times the feint it goes by the gate.
-  const small = men < ASSAULT.bot.feintMen * 3;
-  const mind: Mind = { by: 'bot', why: small ? 'small' : score === undefined ? 'sworn' : 'split', ...(score !== undefined ? { score: round2(score) } : {}) }; // LOG-1
-  const shares = small ? [0, 1, 0] : (splits[(world.tick + v.id * 3) % splits.length] ?? [1, 1, 1]);
-  const land = landOf(v).sides;
-  // VB-2b: the path through the forest: only when the dark, a fog or an easy watch gives it a fair chance.
-  const cap = trailParty(men);
-  const dares = !small && cap > 0 && trailChance(cap, Math.round(estimate * BOT_SENTRIES), stealthAt(world, v, !!landingOf(world, ship.id)?.deeds?.alarmed)) >= LAND.botDares;
-  const plain = shares.map((x, i) => (land[i] === 'forest' || land[i] === 'rock' ? 0 : land[i] === 'lake' ? x / 2 : x));
-  const parts = fitMen(land, dares ? pathSplit(land, men, cap) : splitMen(men, plain.some((x) => x > 0) ? plain : [0, 1, 0]));
-  if (dares && land.includes('forest')) mind.why = 'path';
-  let left = items;
-  const means: AssaultMeans[] = ['axes', 'axes', 'axes'];
-  for (const i of [1, 0, 2]) {
-    if (left <= 0 || parts[i]! <= 0 || land[i] === 'forest') continue;
-    means[i] = i === 1 && gate ? 'powder' : 'fire';
-    left--;
-  }
-  return { type: 'villageAttack', shipId: ship.id, men: parts, means, style: firstStyle(world, v), mind };
+  if (gate && purse >= d.gate.gold * 2 && deedGain(b, plan, d.gate.night, nature, seed) > 0) return { type: 'villageDeed', shipId: ship.id, deed: 'gate' };
+  const hidden = b.seen.filter((n) => n === null).length;
+  if (nature === 'cunning' && hidden >= ASSAULT.brain.spyHidden && purse >= d.spy.gold * 4 && plan.win < ASSAULT.brain.natures[nature].wish) return { type: 'villageDeed', shipId: ship.id, deed: 'spy' };
+  return null;
 }
 
-/**
- * VB-1a: the battle is on. The bot knows what a captain knows: the cry (maybe a lie), its own men and its guess of the garrison.
- * It goes on while it still has men enough, else calls the boats back.
- */
-function nextRound(world: World, bot: BotState, ship: ShipState, s: Assault, estimate: number, p: VillageParams): Command[] {
-  const ashore = attackersAshore(s);
-  const enough = s.phase === 'citadel' ? s.square.a >= estimate * ASSAULT.bot.stormCitadelRatio : ashore >= estimate * p.botKeepOn * ASSAULT.bot.ratio;
-  if (!enough) {
+/** VB-1a / AI-1: the battle is on: go on or call the boats back, by the battles in its head. */
+function nextRound(world: World, bot: BotState, ship: ShipState, s: Assault): Command[] {
+  const b = beliefOf(world, ship);
+  if (!b) return [];
+  const order = orderRound(b, natureOf(bot), dreamSeed(world));
+  const mind: Mind = { by: 'bot', ...order.mind };
+  if (order.do === 'back') {
     delete bot.villageId;
     delete bot.raidTick;
     delete bot.stormed;
-    return [{ type: 'villageWithdraw', shipId: ship.id, mind: { by: 'bot', why: 'few', score: round2((s.phase === 'citadel' ? s.square.a : ashore) / Math.max(1, estimate)) } }];
+    return [{ type: 'villageWithdraw', shipId: ship.id, mind }];
   }
-  const trust = nextRandom(world) < ASSAULT.bot.trustCry;
-  const mind: Mind = { by: 'bot', why: trust ? 'cry' : 'guess', score: round2(ashore / Math.max(1, estimate)) };
-  const style = trust ? counterStyle(s.cry) : (FIRST_STYLES[Math.min(2, Math.floor(nextRandom(world) * 3))] ?? 'rush');
-  if (s.phase === 'citadel') return [{ type: 'villageRound', shipId: ship.id, style, citadel: s.offered ? 'storm' : 'terms', mind }];
-  return [{ type: 'villageRound', shipId: ship.id, style, help: s.roads.map((r) => r.repelled), mind }];
+  if (order.citadel) return [{ type: 'villageRound', shipId: ship.id, style: order.style, citadel: order.citadel, mind }];
+  return [{ type: 'villageRound', shipId: ship.id, style: order.style, help: s.roads.map((r) => r.repelled), mind }];
 }
 
+/**
+ * What a raiding bot does at its village, or null when it has none / is still far (cruise then sails to the stop).
+ * Near the pier: lies still, lands, waits botDecideSeconds, storms or withdraws; when the village is its own: leaves.
+ */
 export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLAGES): Command[] | null {
   if (bot.villageId === undefined) return null;
   const v = world.villages?.find((x) => x.id === bot.villageId);
@@ -179,30 +161,28 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     const wait = !landing.assault && holderOf(world, v, ship.id) ? ASSAULT.alarmSeconds : p.botDecideSeconds;
     if (waited < Math.round(wait * 30)) return sails(ship, 0);
     const most = menToLand(ship);
-    const items = Math.min(boardStock(ship).items, p.maxItems);
-    const worth = (landing.shown === 'none' ? p.strength.locals : landing.shown === 'pirates' ? p.strength.pirates : p.strength.navy) * gunDefence(gunsWorking(v, world.tick, p), p); // VIL-7: live guns help them
-    if (landing.assault) return nextRound(world, bot, ship, landing.assault, landing.estimate, p);
-    if (most > 0 && bot.sworn) {
-      bot.stormed = true; // MIS-1: he came for this village
-      return [attackOrder(world, ship, v, Math.min(most, Math.max(8, Math.ceil(landing.estimate * MISSIONS.relief.stormFactor))), Math.min(items, 1), landing.estimate)];
+    if (landing.assault) return nextRound(world, bot, ship, landing.assault);
+    const nature = natureOf(bot);
+    const belief = beliefOf(world, ship, p);
+    if (most > 0 && belief) {
+      const seed = dreamSeed(world);
+      // VIL-8: a post is to be held: leave a garrison. MIS-1: he came for this village and does not count his men.
+      const floor = bot.sworn ? Math.min(most, Math.max(8, Math.ceil(landing.estimate * MISSIONS.relief.stormFactor))) : bot.postId === v.id ? Math.min(most, p.toll.garrisonMen) : 1;
+      const plan = planStorm(belief, nature, seed, { floor, ...(bot.sworn ? { items: 1 } : {}) });
+      if (bot.sworn || plan.win >= ASSAULT.brain.natures[nature].dare) {
+        const deed = bot.sworn ? null : deedFor(world, ship, v, belief, plan, nature, seed);
+        if (deed) return [deed];
+        bot.stormed = true;
+        const style = pickStyle(belief.kind, null, false, nature, () => nextRandom(world)).style; // nobody has shouted yet
+        return [{ type: 'villageAttack', shipId: ship.id, men: plan.men, means: plan.means, style, mind: { by: 'bot', why: bot.sworn ? 'sworn' : plan.why, score: plan.win, nature, plans: plan.plans } }];
+      }
+      delete bot.villageId;
+      delete bot.raidTick;
+      return [{ type: 'villageWithdraw', shipId: ship.id, mind: { by: 'bot', why: 'odds', score: round2(plan.win), nature } }];
     }
-    if (most > 0 && stormChance(most, items, landing.estimate, worth, p) >= p.botStormMin) {
-      // A dark night and gold to spare: a peasant may open the gate (VB-1a). No draw, no second try.
-      if (!landing.deeds && isNight(world) && goldOf(world, ship) >= ASSAULT.deeds.gate.gold * 2 && ASSAULT.kinds[kindOf(v, captainKeys(world))].gate)
-        return [{ type: 'villageDeed', shipId: ship.id, deed: 'gate' }];
-      let men = most; // as few men as reach the wish (a sloop must not strip herself for a hut)
-      const floor = bot.postId === v.id ? Math.min(most, p.toll.garrisonMen) : 1; // VIL-8: a post is to be held: leave a garrison
-      for (let n = floor; n < most; n++)
-        if (stormChance(n, items, landing.estimate, worth, p) >= p.botStormWish) {
-          men = n;
-          break;
-        }
-      bot.stormed = true;
-      return [attackOrder(world, ship, v, men, items, landing.estimate, stormChance(men, items, landing.estimate, worth, p))];
-    }
-    delete bot.villageId; // whatever it decides, this raid ends
+    delete bot.villageId; // nobody to send: this raid ends
     delete bot.raidTick;
-    return [{ type: 'villageWithdraw', shipId: ship.id, mind: { by: 'bot', why: 'odds', score: round2(most > 0 ? stormChance(most, items, landing.estimate, worth, p) : 0) } }];
+    return [{ type: 'villageWithdraw', shipId: ship.id, mind: { by: 'bot', why: 'odds', score: 0, nature } }];
   }
   if (d > SLOW_M) return null;
   // Close: lie still inside the ring, then land.

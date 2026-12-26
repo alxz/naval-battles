@@ -26,7 +26,7 @@
   "splits": [[30, 40, 30], [20, 60, 20], [40, 20, 40]],
   "watches": { "even": [30, 40, 30], "gate": [20, 60, 20], "sides": [40, 20, 40], "left": [60, 20, 20], "right": [20, 20, 60] },
   "armsBonus": 1.2,
-  "elder": { "sees": 0.6, "heavy": 0.5 },
+  "elder": { "sees": 0.6 },
   "termsSeconds": 20,
   "alarmSeconds": 20,
   "toArmsSeconds": 12,
@@ -42,6 +42,25 @@
     "gate": { "gold": 150, "night": 0.5, "day": 0 },
     "buy": { "goldPerMan": 20, "slope": 0.8 }
   },
-  "bosun": { "party": 1.6, "trustCry": 0.75, "keepOn": 0.5, "citadelRatio": 0.9, "odds": { "hamlet": [1.1, 0.8], "stockade": [1.2, 0.95], "garrison": [1.45, 1.2] }, "readySeconds": 2.5, "speed": 1.5 },
-  "bot": { "ratio": 1.0, "wishRatio": 1.6, "trustCry": 0.75, "stormCitadelRatio": 1.0, "feintMen": 3, "splits": [[35, 30, 35], [50, 0, 50], [20, 60, 20]] }
+  "lieShift": 0.15,
+  "bosun": { "good": 0.75, "even": 0.45, "readySeconds": 2.5, "speed": 1.5 },
+  "bot": { "feintMen": 3 },
+  "brain": {
+    "firstLook": 24,
+    "secondLook": 48,
+    "best": 3,
+    "sizes": [1, 1.3, 1.6, 2, 2.5],
+    "pikes": 0.15,
+    "itemCost": 0.02,
+    "alarmCost": 0.1,
+    "spyHidden": 2,
+    "elderLook": 14,
+    "elderSkill": 4,
+    "natures": {
+      "brave": { "loss": 0.1, "dare": 0.4, "wish": 0.65, "quit": 0.12, "whim": 0.5, "deeds": 0.5, "likes": { "gate": 0.08, "even": 0.03 }, "rush": 0.3, "volley": 0, "hold": -0.15 },
+      "cunning": { "loss": 0.25, "dare": 0.5, "wish": 0.75, "quit": 0.22, "whim": 0.3, "deeds": 1.5, "likes": { "path": 0.1, "sides": 0.04, "gate": -0.05 }, "rush": 0, "volley": 0.1, "hold": 0 },
+      "careful": { "loss": 0.5, "dare": 0.65, "wish": 0.85, "quit": 0.35, "whim": 0.4, "deeds": 1, "likes": { "even": 0.05 }, "rush": -0.15, "volley": 0, "hold": 0.25 },
+      "steady": { "loss": 0.25, "dare": 0, "wish": 0.95, "quit": 0.12, "whim": 0.2, "deeds": 0, "likes": {}, "rush": 0, "volley": 0, "hold": 0 }
+    }
+  }
 }

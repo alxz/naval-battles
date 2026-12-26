@@ -73,6 +73,8 @@ def main() -> None:
     plans = defaultdict(lambda: [0, 0])
     truth = defaultdict(lambda: [0, 0])
     styles = defaultdict(lambda: [0, 0])
+    natures = defaultdict(lambda: [0, 0])
+    foreseen = defaultdict(lambda: [0, 0])
     guesses, declined = [], 0
     for r in fights:
         village = r.get("village")
@@ -87,6 +89,14 @@ def main() -> None:
         if village:
             if r["defMen"]:
                 guesses.append(abs(village["guess"] - r["defMen"]) / r["defMen"])
+            if village.get("nature"):
+                add = natures[f"{r['attBy']}: {village['nature']}"]
+                add[0] += won
+                add[1] += 1
+                low = min(80, int(village.get("score", 0) * 5) * 20)
+                add = foreseen[f"it saw a chance of {low}-{low + 20}%"]
+                add[0] += won
+                add[1] += 1
             if village.get("why"):
                 add = plans[f"{r['attBy']}: {village['why']}"]
                 add[0] += won
@@ -104,6 +114,8 @@ def main() -> None:
 
     table("Who wins the attack", wins, "won")
     table("The plan of the attack and its luck", plans, "won")
+    table("The nature of the attacker (AI-1)", natures, "won")
+    table("Is the brain honest with itself? (AI-1)", foreseen, "won")
     table("The shout tells the truth", truth, "true")
     table("The reason of a style: it beat the other style (a blind guess: 33%)", styles, "better")
     if guesses:

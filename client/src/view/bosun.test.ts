@@ -1,7 +1,5 @@
 // VB-2a: the quick storm: what the bosun plans, when he turns back, and how well he does.
 import { describe, expect, it } from 'vitest';
-import { ASSAULT } from '../sim/assault';
-import { counterStyle } from '../sim/boarding2';
 import { addCaptain } from '../sim/captains';
 import { applyCommand } from '../sim/commands';
 import { crewOf } from '../sim/condition';
@@ -9,11 +7,9 @@ import type { World } from '../sim/types';
 import { landingOf } from '../sim/villages';
 import { createWorld } from '../sim/world';
 import { assaultLayout, assaultView } from './assaultView';
-import { bosunOdds, bosunOrder, bosunParty, bosunPlan } from './bosun';
+import { bosunOdds, bosunOrder, bosunParty, bosunPlan, bosunSays } from './bosun';
 
 const sum = (a: readonly number[]): number => a.reduce((n, x) => n + x, 0);
-const plan: Parameters<typeof bosunPlan>[0] = { them: 20, canLand: 60, items: 3, kind: 'stockade', theirs: [null, null, null, null], exact: false, gateOpen: false };
-const fight = { cryStyle: 'rush', phase: 'roads', you: 30, them: 20, offered: false, round: 1, villageId: 3, canLand: 10 } as const;
 
 function ashore(seed: number, owner: string, men: number, crew: number): World {
   const w = createWorld(seed, 0);
@@ -45,41 +41,31 @@ function storm(w: World): { won: boolean; back: boolean; rounds: number } {
 }
 
 describe('VB-2a: the bosun', () => {
-  it('takes more men than they have, never more than may land; a small party goes by the gate', () => {
-    expect(bosunParty({ them: 20, canLand: 60 })).toBe(Math.ceil(20 * ASSAULT.bosun.party));
-    expect(bosunParty({ them: 20, canLand: 12 })).toBe(12);
-    expect(sum(bosunPlan(plan).men)).toBe(bosunParty(plan));
-    expect(bosunPlan({ ...plan, them: 3 }).men).toEqual([0, 5, 0]);
+  it('takes as many men as he needs, never more than may land; a small party goes by the gate', () => {
+    const v = assaultView(ashore(8, 'pirates', 20, 90), 1)!;
+    expect(sum(bosunPlan(v).men)).toBe(bosunParty(v));
+    expect(bosunParty(v)).toBeGreaterThan(v.them * 0.9);
+    expect(bosunParty(v)).toBeLessThanOrEqual(v.canLand);
+    const few = assaultView(ashore(8, 'locals', 3, 90), 1)!;
+    expect(bosunPlan({ belief: { ...few.belief, can: 7 } }).men).toEqual([0, 7, 0].map((n) => (n > 0 ? bosunParty({ belief: { ...few.belief, can: 7 } }) : 0)));
+    expect(bosunSays({ belief: { ...few.belief, can: 7 } })).toBe('BOSUN: ALL BY THE GATE');
   });
 
-  it('a keg for a gate, only when there is one, it is shut and the store has it', () => {
-    expect(bosunPlan(plan).means).toEqual(['axes', 'powder', 'axes']);
-    for (const other of [{ kind: 'hamlet' as const }, { gateOpen: true }, { items: 0 }]) expect(bosunPlan({ ...plan, ...other }).means).toEqual(['axes', 'axes', 'axes']);
+  it('the same sight gives the same answer', () => {
+    const v = assaultView(ashore(9, 'pirates', 20, 90), 1)!;
+    const plan = bosunPlan(v);
+    bosunPlan(assaultView(ashore(10, 'spain', 30, 60), 1)!);
+    expect(bosunPlan(v)).toEqual(plan);
   });
 
-  it('where the spy has looked he sends the most to the thinnest watch', () => {
-    const men = bosunPlan({ ...plan, exact: true, theirs: [9, 8, 3, 0] }).men;
-    expect(Math.max(...men)).toBe(men[2]);
-  });
-
-  it('mostly believes their shout, not always, and the same way every time', () => {
-    let believed = 0;
-    for (let i = 0; i < 400; i++) {
-      const v = { ...fight, you: 10 + i, them: 5 };
-      const o = bosunOrder(v);
-      expect(bosunOrder(v)).toEqual(o);
-      if (o.do === 'round' && o.style === counterStyle('rush')) believed++;
-    }
-    expect(believed / 400).toBeGreaterThan(ASSAULT.bosun.trustCry);
-    expect(believed / 400).toBeLessThan(0.95);
-    expect(bosunOrder({ ...fight, cryStyle: null }).do).toBe('round'); // LAN: a captain on the walls does not shout
-  });
-
-  it('calls the boats back when too few are left; at the strong house offers terms first', () => {
-    expect(bosunOrder({ ...fight, you: 5, them: 20 })).toEqual({ do: 'back' });
-    expect(bosunOrder({ ...fight, phase: 'citadel' })).toMatchObject({ do: 'round', citadel: 'terms' });
-    expect(bosunOrder({ ...fight, phase: 'citadel', offered: true })).toMatchObject({ do: 'round', citadel: 'storm' });
-    expect(bosunOrder({ ...fight, phase: 'citadel', offered: true, you: 8 })).toEqual({ do: 'back' });
+  it('calls the boats back when it is lost; at the strong house offers terms first', () => {
+    const w = ashore(8, 'spain', 25, 90);
+    applyCommand(w, { type: 'villageAttack', shipId: 1, men: [10, 15, 10], means: ['axes', 'axes', 'axes'] });
+    const { belief } = assaultView(w, 1)!;
+    const at = (a: number, men: number, offered: boolean): Parameters<typeof bosunOrder>[0] => ({ belief: { ...belief, men, fight: { ...belief.fight!, phase: 'citadel', offered, square: { a, d: 0 }, roads: belief.fight!.roads.map((r) => ({ ...r, a: 0 })) } } });
+    expect(bosunOrder(at(20, 5, false))).toMatchObject({ do: 'round', citadel: 'terms' });
+    expect(bosunOrder(at(20, 5, true))).toMatchObject({ do: 'round', citadel: 'storm' });
+    expect(bosunOrder(at(3, 25, true)).do).toBe('back');
   });
 
   it('tells the odds honestly: GOOD wins nearly always, BAD mostly not', () => {

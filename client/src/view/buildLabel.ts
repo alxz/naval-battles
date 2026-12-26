@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'VB-2b: the land round the 27 villages: open roads, bushes that hide men, a forest path for a small party that strikes in the back, cliffs, a lake; riches and more gold';
+export const BUILD_NOTE = 'AI-1: one brain for the bots, the bosun and the elder: it fights every plan in its head with what a captain can see, has a nature (brave, cunning, careful) and tells in the report what it weighed; a believed shout is less often true next time';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

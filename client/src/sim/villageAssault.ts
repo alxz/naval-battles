@@ -2,7 +2,8 @@
 // The rules of a round are in sim/assault.ts. Commands: villageDeed, villageAttack, villageRound (sim/commands.ts).
 import { ASSAULT, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
 import { boardStock, goldOf } from './boarding';
-import { gainVeterancy } from './boarding2';
+import { cryTruth, planGuard } from './assaultBrain';
+import { counterStyle, gainVeterancy } from './boarding2';
 import { humanIds, isHuman } from './captains';
 import { crewOf } from './condition';
 import { nightStormFactor, DAYLIGHT } from './daylight';
@@ -151,10 +152,11 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
 /** The defenders pick their style for the coming round; their captain shouts it, or a lie. */
 function shout(world: World, v: Village, s: Assault, p: AssaultParams, vp: VillageParams): void {
   const roll = (): number => nextRandom(world);
+  s.believed = s.lastA !== undefined && s.lastA === counterStyle(s.cry); // AI-1: he took their word: now a lie pays
   const choice = defenderChoice(v, s.lastA, counterOf(v, keysOf(world), vp), roll, vp);
   s.nextD = choice.style;
   if (s.rec) s.rec.whyD = choice.why;
-  if (roll() < p.kinds[s.kind].cryTruth) s.cry = s.nextD;
+  if (roll() < cryTruth(s.kind, s.believed, p)) s.cry = s.nextD;
   else {
     const others = STYLES.filter((x) => x !== s.nextD);
     s.cry = others[roll() < 0.5 ? 0 : 1]!;
@@ -215,7 +217,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     learn(world, sideKey(world, ship), v, v.men);
     return true;
   }
-  const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p) : null;
+  const elder = holderOf(world, v, ship.id) ? elderPlan(v, men, means, () => nextRandom(world), p, { kind, worth: defenderWorth(v, keys, vp) * vp.defenderBonus, night: isNight(world) }) : null;
   const watch = splitMen(v.men, l.posts ? fitWatch(sides, l.posts) : (elder ? elder.shares : watchOf(v, p)));
   let away = 0;
   const bribed = l.deeds?.bribedRoad;
@@ -256,7 +258,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   };
   if (elder) s.arms = elder.arms;
   s.rec = openReport(world, ship, l, v, s, sent, watch, means, elder, mind, vp);
-  if (mind && style) noteMind(s.rec, { by: mind.by, why: 'guess' }); // its first style is a throw of the dice
+  if (mind && style) noteMind(s.rec, { by: mind.by, why: 'guess', ...(mind.nature ? { nature: mind.nature } : {}) }); // its first style is a throw of the dice
   l.assault = s;
   shout(world, v, s, p, vp);
   if (style) return fightRound(world, ship, { style }, p, vp);
@@ -411,6 +413,8 @@ function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: As
       means: [...means],
       ...(mind ? { why: mind.why } : {}),
       ...(mind?.score !== undefined ? { score: mind.score } : {}),
+      ...(mind?.nature ? { nature: mind.nature } : {}),
+      ...(mind?.plans ? { plans: mind.plans } : {}),
     },
   };
 }
@@ -444,7 +448,7 @@ export function noteWithdraw(world: World, ship: ShipState, mind: Mind | undefin
       lostD: 0,
       gold: 0,
       mind,
-      village: { id: v.id, name: v.name, kind: kindOf(v, keysOf(world)), owner: v.owner, shown: l.shown, guess: l.estimate, guns: gunsWorking(v, world.tick, vp), land: [...landOf(v).sides], deeds: [], spied: false, watch: [], watchBy: 'habit', men: [], means: [] },
+      village: { id: v.id, name: v.name, kind: kindOf(v, keysOf(world)), owner: v.owner, shown: l.shown, guess: l.estimate, guns: gunsWorking(v, world.tick, vp), land: [...landOf(v).sides], deeds: [], spied: false, watch: [], watchBy: 'habit', men: [], means: [], ...(mind.nature ? { nature: mind.nature } : {}) },
     },
     'declined',
   );
@@ -491,9 +495,10 @@ export interface ElderPlan {
 
 /**
  * VB-1f: the elder of a captain's village decides what the captain left to him (AUTO). He stands on the wall: often he sees which
- * road most of them take and what they carry, and answers it; else he does as the village always does.
+ * road most of them take and what they carry; AI-1: then he fights it through in his head with every guard and takes the one that holds
+ * best (sim/assaultBrain.ts). Else he does as the village always does.
  */
-export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { name?: string }, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT): ElderPlan {
+export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { name?: string }, men: readonly number[], means: readonly AssaultMeans[], roll: () => number, p: AssaultParams = ASSAULT, home: { kind: AssaultKind; worth: number; night: boolean } = { kind: 'stockade', worth: VILLAGES.strength.held * VILLAGES.defenderBonus, night: false }): ElderPlan {
   const sides = landOf(v).sides;
   // VB-2b: what goes through the forest he never sees; a crowd in the bushes he sees half as often.
   const seen = men.map((n, i) => (sides[i] === 'forest' ? 0 : n));
@@ -503,13 +508,13 @@ export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { 
   const hidden = v.name !== undefined && sides[most] === 'bush' && most !== 1;
   const sees = roll() < p.elder.sees * (hidden ? 0.5 : 1);
   let shares = watchOf(v, p);
-  if (!v.watch && sees) {
-    const main = share.findIndex((x) => x >= p.elder.heavy);
-    shares = main === 0 ? p.watches.left : main === 1 ? p.watches.gate : main === 2 ? p.watches.right : share[1]! < 0.2 ? p.watches.sides : p.watches.even;
-    shares = fitWatch(sides, shares, true);
-  }
   let arms: ArmsKind = v.arms ?? (men.reduce((s, n) => s + n, 0) > v.men ? 'pikes' : 'muskets');
-  if (!v.arms && sees && means.some((m) => m === 'fire' || m === 'grenades')) arms = 'water';
+  if (sees && v.men > 0 && (!v.watch || !v.arms)) {
+    const belief = { kind: home.kind, sides: [...sides], men: v.men, error: 0, seen: [null, null, null], worth: home.worth, skillA: p.brain.elderSkill, skillD: VILLAGES.defenderSkill, surprise: false, gateOpen: false, stealth: { night: home.night, fog: 0, alarm: false }, guns: 0, items: 0, can: total, spirit: p.attackerSpirit, cry: null };
+    const plan = planGuard(belief, seen, means, v.arms, Math.floor(roll() * 0x7fffffff), v.watch ? shares : undefined, p);
+    if (!v.watch) shares = plan.shares;
+    arms = plan.arms;
+  }
   return { shares, arms, saw: sees };
 }
 

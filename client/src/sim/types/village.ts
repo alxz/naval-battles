@@ -1,4 +1,5 @@
 // AUD-3: villages: their guns, tolls, landings and storms. Plain data types (see ../types.ts).
+import type { MindWhy } from './report';
 import type { WaveStyle } from './boarding';
 import type { OpenReport } from './report';
 import type { ShoreParams } from './guns';
@@ -248,10 +249,41 @@ export interface Assault {
   arms?: ArmsKind; // VB-1f: a living captain's village only
   dOrder?: WaveStyle; // LAN-4: the style the defending captain has ordered for the coming round (stays on a LAN host)
   waiting?: { untilTick: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice }; // LAN-4: the attacker is ready, the defending captain still chooses
+  believed?: boolean; // AI-1: the attacker answered their last shout: they lie more now
   asked?: { untilTick: number; style: WaveStyle }; // VB-1d: a living holder thinks about the terms; no answer = the storm, in this style
   lostA: number;
   lostD: number;
   rec?: OpenReport; // LOG-1: the report as it grows (stays on a LAN host)
+}
+
+/** AI-1: how a computer leads a storm. Bots are brave, cunning or careful; the bosun and the elders are steady. */
+export type Nature = 'brave' | 'cunning' | 'careful' | 'steady';
+
+export interface NatureParams {
+  loss: number; // what the loss of ALL its men would cost, against 1 for a win
+  dare: number; // it storms from this chance on
+  wish: number; // it sends as few men as reach this chance
+  quit: number; // in the fight: below this chance the boats go back
+  whim: number; // how far a style strays from the best one
+  deeds: number; // how much it likes secret deeds
+  likes: Partial<Record<MindWhy, number>>; // added to the score of such a plan
+  rush: number; // added to the score of a style
+  volley: number;
+  hold: number;
+}
+
+export interface BrainParams {
+  firstLook: number; // battles in its head for each way to split the men
+  secondLook: number; // ... for the best ways, with the things to carry
+  best: number; // so many plans it chooses from
+  sizes: number[]; // parties it thinks of, by the guess of the garrison
+  pikes: number; // a rush against pikes is worth so much less
+  itemCost: number;
+  alarmCost: number;
+  spyHidden: number; // so many hidden roads make a spy worth his price
+  elderLook: number;
+  elderSkill: number; // the battle skill he expects of those who come
+  natures: Record<Nature, NatureParams>;
 }
 
 export interface AssaultParams {
@@ -282,15 +314,17 @@ export interface AssaultParams {
   splits: number[][];
   watches: Record<WatchKind, number[]>;
   armsBonus: number; // the right arms at the right moment
-  elder: { sees: number; heavy: number }; // VB-1f: the chance that he sees where they go; the share of men that makes a road the main one
+  elder: { sees: number }; // VB-1f: the chance that he sees where they go
   termsSeconds: number; // a living holder answers the terms within this time
   toArmsSeconds: number; // LAN-4: nobody storms a living captain's village sooner than this after his boats came in
   orderSeconds: number; // LAN-4: a captain on the walls has this long for his order when the attacker is ready
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
   deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };
-  bosun: { party: number; trustCry: number; keepOn: number; citadelRatio: number; odds: Record<AssaultKind, number[]>; readySeconds: number; speed: number }; // VB-2a: the quick storm
-  bot: { ratio: number; wishRatio: number; trustCry: number; stormCitadelRatio: number; feintMen: number; splits: number[][] };
+  lieShift: number; // AI-1: when the attacker has just believed a shout, the next one is so much less often true
+  bosun: { good: number; even: number; readySeconds: number; speed: number }; // VB-2a: the quick storm; AI-1: his words for the odds
+  bot: { feintMen: number };
+  brain: BrainParams;
 }
 
 export interface DeedChance {

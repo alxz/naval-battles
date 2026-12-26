@@ -72,6 +72,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **NAV-1** (done 25 Dec, D164, `dev-log-nav-1.md`) | The helmsman keeps clear of ships | |
 | **UI-10** (done 25 Dec, D165, `dev-log-ui-10.md`) | The captain, the shipyard, the star, the letters | |
 | **VB-2b** (done 25 Dec, D166, `dev-log-vb-2b.md`) | The land of the villages and the forest path | |
+| **AI-1** (done 25 Dec, D167, `dev-log-ai-1.md`) | One brain for all computers | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

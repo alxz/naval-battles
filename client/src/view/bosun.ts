@@ -1,72 +1,59 @@
 // VB-2a: the quick storm. The bosun leads it for a captain who does not want to plan: he splits the men, gives them what is in the store,
-// answers the shouts and calls the boats back when it goes badly. He knows no more than the captain's screen shows (AssaultView) and his
-// orders are the captain's own commands, so a LAN game sees no difference. Pure: no Phaser.
-import { ASSAULT, splitMen } from '../sim/assault';
-import { counterStyle } from '../sim/boarding2';
+// answers the shouts and calls the boats back when it goes badly. AI-1: he thinks with the brain the bots have (sim/assaultBrain.ts), of
+// the steady sort, and with no more than the captain's screen shows (AssaultView.belief). His orders are the captain's own commands, so
+// a LAN game sees no difference. The same sight gives the same answer: nothing jumps on the screen. Pure: no Phaser.
+import { ASSAULT } from '../sim/assault';
+import { orderRound, planStorm, type Belief, type Choice, type RoundOrder } from '../sim/assaultBrain';
 import { hashUnit } from '../sim/renegade';
-import { LAND, trailParty, trailChance } from '../sim/villageLand';
-import type { AssaultMeans, CitadelChoice, MindWhy, WaveStyle } from '../sim/types';
-import type { AssaultView } from './assaultView';
+import type { MindWhy } from '../sim/types';
 
-const B = ASSAULT.bosun;
-const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
-
-export interface BosunPlan {
-  men: number[];
-  means: AssaultMeans[];
-  why: MindWhy; // LOG-1: for the report
+/** The screen asks at every picture: he thinks once for each sight. */
+function once<T>(think: (b: Belief, seed: number) => T): (b: Belief) => T {
+  let key = '';
+  let kept: T | undefined;
+  return (b) => {
+    const k = JSON.stringify(b);
+    if (kept === undefined || k !== key) {
+      // The luck in his head depends on the place and the round only: a little more fog does not turn his plan over.
+      kept = think(b, Math.floor(hashUnit(b.men * 64 + b.can, b.fight?.round ?? 99, (b.fight?.lostA ?? 0) + b.sides.join().length) * 0x7fffffff));
+      key = k;
+    }
+    return kept;
+  };
 }
 
-/** How many he takes: well more than the garrison looks, never more than may land. */
-export function bosunParty(v: Pick<AssaultView, 'them' | 'canLand'>): number {
-  return Math.min(v.canLand, Math.max(1, Math.ceil(v.them * B.party)));
+const planned = once<Choice>((b, seed) => planStorm(b, 'steady', seed));
+const ordered = once<RoundOrder>((b, seed) => orderRound(b, 'steady', seed));
+
+/** His plan: who goes where with what, and the chance he sees. */
+export const bosunPlan = (v: { belief: Belief }): Choice => planned(v.belief);
+
+/** How many he takes. */
+export const bosunParty = (v: { belief: Belief }): number => bosunPlan(v).men.reduce((s, n) => s + n, 0);
+
+/** The odds in one word, before it begins: the share of the storms he won in his head. */
+export function bosunOdds(v: { belief: Belief }): 'GOOD' | 'EVEN' | 'BAD' {
+  const { win } = bosunPlan(v);
+  return win >= ASSAULT.bosun.good ? 'GOOD' : win >= ASSAULT.bosun.even ? 'EVEN' : 'BAD';
 }
 
-/** His plan: by the gate the most; where a spy has seen the watch, most go where it is thinnest. Powder for a gate, axes for the rest. */
-export function bosunPlan(v: Pick<AssaultView, 'them' | 'canLand' | 'items' | 'kind' | 'theirs' | 'exact' | 'gateOpen'> & Partial<Pick<AssaultView, 'land' | 'stealth' | 'sentries'>>): BosunPlan {
-  const party = bosunParty(v);
-  const sides = v.land?.sides ?? ['open', 'open', 'open'];
-  let shares = [30, 40, 30];
-  if (v.exact) {
-    const watch = [0, 1, 2].map((i) => (sides[i] === 'rock' || sides[i] === 'forest' ? Infinity : (v.theirs[i] ?? 0)));
-    const weak = watch.indexOf(Math.min(...watch));
-    shares = [0, 1, 2].map((i) => (i === weak ? 50 : 25));
-  }
-  // VB-2b: nobody to the cliffs, few to a narrow bank; through the forest when they will likely pass unseen.
-  const cap = trailParty(party);
-  const path = cap > 0 && !!v.stealth && trailChance(cap, v.sentries ?? 0, v.stealth) >= LAND.botDares;
-  const fair = shares.map((x, i) => (sides[i] === 'rock' || sides[i] === 'forest' ? 0 : sides[i] === 'lake' ? x / 2 : x));
-  const small = party < ASSAULT.bot.feintMen * 3;
-  const goes = !small && path && sides.includes('forest');
-  const rest = splitMen(party - (goes ? cap : 0), fair);
-  const men = small ? [0, party, 0] : rest.map((n, i) => (goes && sides[i] === 'forest' ? cap : n));
-  const powder = ASSAULT.kinds[v.kind].gate && !v.gateOpen && men[1]! > 0 && v.items > 0;
-  const means: AssaultMeans[] = ['axes', powder ? 'powder' : 'axes', 'axes'];
-  return { men, means, why: small ? 'small' : goes ? 'path' : v.exact ? 'weak' : 'plain' };
-}
+/** The coming round: a style, or back to the boats when it looks lost. */
+export const bosunOrder = (v: { belief: Belief }): RoundOrder => ordered(v.belief);
 
-/** The odds in one word, before it begins: men against the guess of the garrison, measured on hundreds of storms (GOOD: nine of ten and better). */
-export function bosunOdds(v: Pick<AssaultView, 'them' | 'canLand' | 'kind'>): 'GOOD' | 'EVEN' | 'BAD' {
-  const ratio = bosunParty(v) / Math.max(1, v.them);
-  const [good, even] = B.odds[v.kind] as [number, number];
-  return ratio >= good ? 'GOOD' : ratio >= even ? 'EVEN' : 'BAD';
-}
-
-export type BosunOrder = { do: 'round'; style: WaveStyle; why: MindWhy; citadel?: CitadelChoice } | { do: 'back' };
-
-/** The style for the coming round: mostly he believes their shout, sometimes he knows better (or there is none: a captain on the walls). */
-function styleFor(v: Pick<AssaultView, 'cryStyle' | 'you' | 'round' | 'villageId' | 'canLand'>): { style: WaveStyle; why: MindWhy } {
-  const seed = v.you + v.canLand * 64;
-  if (v.cryStyle && hashUnit(seed, v.villageId, v.round) < B.trustCry) return { style: counterStyle(v.cryStyle), why: 'cry' };
-  return { style: STYLES[Math.min(2, Math.floor(hashUnit(seed, v.villageId, v.round + 50) * 3))]!, why: 'guess' };
-}
-
-/** The coming round: a style, or back to the boats when too few are left. */
-export function bosunOrder(v: Pick<AssaultView, 'cryStyle' | 'phase' | 'you' | 'them' | 'offered' | 'round' | 'villageId' | 'canLand'>): BosunOrder {
-  const { style, why } = styleFor(v);
-  if (v.phase === 'citadel') {
-    if (!v.offered) return { do: 'round', style, why, citadel: 'terms' };
-    return v.you >= v.them * B.citadelRatio ? { do: 'round', style, why, citadel: 'storm' } : { do: 'back' };
-  }
-  return v.you < v.them * B.keepOn ? { do: 'back' } : { do: 'round', style, why };
+/** His plan in a few words for the captain. */
+const PLAN_WORDS: Partial<Record<MindWhy, string>> = {
+  small: 'ALL BY THE GATE',
+  gate: 'ALL BY THE GATE',
+  even: 'ON ALL ROADS',
+  sides: 'ROUND BY THE SIDES',
+  left: 'MOST BY THE LEFT',
+  right: 'MOST BY THE RIGHT',
+  weak: 'WHERE THE WATCH IS THIN',
+  path: 'A PARTY THROUGH THE FOREST',
+};
+export function bosunSays(v: { belief: Belief }): string {
+  const { men, why } = bosunPlan(v);
+  const roads = [0, 1, 2].filter((i) => men[i]! > 0);
+  // (Where a cliff or a forest shuts a side, "by the sides" may be one road only.)
+  return `BOSUN: ${roads.length === 1 ? `ALL BY THE ${['LEFT', 'GATE', 'RIGHT'][roads[0]!]!}` : (PLAN_WORDS[why] ?? 'FORWARD')}`;
 }

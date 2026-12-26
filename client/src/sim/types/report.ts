@@ -1,12 +1,12 @@
 // LOG-1: the report of one fight for people: who knew what, who chose what and why, the dice, the end.
 import type { AttackPlan, DefencePlan, WaveStyle } from './boarding';
-import type { ArmsKind, AssaultKind, AssaultMeans, LandKind, TrailEnd, VillageDeed } from './village';
+import type { ArmsKind, AssaultKind, AssaultMeans, LandKind, Nature, TrailEnd, VillageDeed } from './village';
 
 /** Who gave the order. 'elder': a village of a living captain without him; 'village': a village with no captain at all. */
 export type Commander = 'human' | 'bosun' | 'bot' | 'elder' | 'village';
 
 /** Why a computer chose what it chose, one word each (view/battleReport.ts puts it in a sentence). */
-export const MIND_WHYS = ['cry', 'counter', 'strength', 'habit', 'guess', 'small', 'split', 'weak', 'plain', 'sworn', 'few', 'odds', 'path'] as const;
+export const MIND_WHYS = ['cry', 'counter', 'strength', 'habit', 'guess', 'small', 'split', 'weak', 'plain', 'sworn', 'few', 'odds', 'path', 'gate', 'even', 'sides', 'left', 'right', 'deed'] as const;
 export type MindWhy = (typeof MIND_WHYS)[number];
 
 /** What a computer says about its own order. It changes nothing in the fight. */
@@ -14,6 +14,16 @@ export interface Mind {
   by: 'bot' | 'bosun';
   why: MindWhy;
   score?: number; // what it weighed: a chance, or men against men
+  nature?: Nature; // AI-1
+  plans?: MindPlan[]; // AI-1: the plans it chose from, the best first
+}
+
+/** AI-1: a plan as it looked in the head of a computer. */
+export interface MindPlan {
+  why: MindWhy;
+  men: number;
+  win: number; // 0..1: the chance it saw
+  loss: number; // 0..1: the part of its men it thought to lose
 }
 
 export interface ReportOrder {
@@ -78,6 +88,8 @@ export interface BattleReport {
     means: AssaultMeans[];
     why?: MindWhy;
     score?: number;
+    nature?: Nature; // AI-1
+    plans?: MindPlan[];
   };
 }
 

@@ -9,7 +9,9 @@ import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
 import { LAND, fitMen, landOf, trailChance, type Stealth } from '../sim/villageLand';
 import type { Assault, AssaultKind, AssaultMeans, LandKind, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
-import { battleAt, defenderNow, holderOf, guardSeen, isNight, kindOf, stealthAt, toArmsLeft } from '../sim/villageAssault';
+import { battleAt, defenderNow, holderOf, isNight, kindOf, stealthAt, toArmsLeft } from '../sim/villageAssault';
+import type { Belief } from '../sim/assaultBrain';
+import { beliefOf, defendersSeen, sentriesSeen } from '../sim/villageBelief';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
@@ -70,6 +72,7 @@ export interface AssaultView {
   stealth: Stealth; // VB-2b: what hides a party in the forest now
   sentries: number; // VB-2b: the guard at the forest (a spy saw it, else a guess)
   wood: WoodParty; // VB-2b: where your forest party is
+  belief: Belief; // AI-1: the same knowledge as numbers for the bosun
 }
 
 /** VB-2b: the forest party on the picture: still among the trees, out of them, or in the back of the guard. */
@@ -179,19 +182,10 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   const land = landOf(v);
   const canLand = menToLand(me);
   const spied = !!l.deeds?.spied;
-  const guess = (n: number, i: number): number => (n <= 0 ? 0 : Math.max(1, Math.round(n * (0.85 + 0.3 * hashUnit(s?.defStart ?? 0, v.id * 8 + i, s?.round ?? 0)))));
-  let yours = [0, 0, 0, 0];
-  let theirs: (number | null)[] = [null, null, null, null];
-  if (s) {
-    yours = [...roadMen(s), s.square.a];
-    // VB-2b: before the first shots nobody sees who waits in the bushes, and who listens at the forest till your men come out of it.
-    const hidden = (i: number): boolean => !spied && s.phase === 'roads' && ((land.sides[i] === 'bush' && s.round === 0) || (land.sides[i] === 'forest' && s.roads[i]!.a === 0 && s.roads[i]!.d > 0));
-    theirs = [...s.roads.map((r) => r.d), s.square.d].map((n, i) => (i < 3 && hidden(i) ? null : guess(n, i)));
-  } else {
-    theirs = [...guardSeen(l, v, spied).map((n, i) => (n === null || spied ? n : guess(n, i))), 0];
-  }
-  const forest = land.sides.indexOf('forest');
-  const watchers = theirs[forest] ?? Math.round(l.estimate * 0.2);
+  const yours = s ? [...roadMen(s), s.square.a] : [0, 0, 0, 0];
+  const theirs = defendersSeen(l, v); // AI-1: the brain of a computer thinks with the same numbers
+  const belief = beliefOf(world, me);
+  if (!belief) return null;
   const captain = holder ? (captainOf(world, holder.id)?.name ?? '').toUpperCase() : '';
   const onWalls = defenderNow(world, l, v) !== undefined;
   const full = ASSAULT.kinds[kind].spirit;
@@ -235,8 +229,9 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
     land,
     stealth: stealthAt(world, v, !!l.deeds?.alarmed),
-    sentries: watchers,
+    sentries: sentriesSeen({ sides: land.sides, seen: theirs, men: l.estimate }),
     wood: woodParty(s),
+    belief,
   };
 }
 

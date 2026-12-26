@@ -20,6 +20,12 @@ const WHY: Record<MindWhy, string> = {
   few: 'too few men left',
   odds: 'the odds are poor',
   path: 'a small party goes round through the forest',
+  gate: 'all by the gate',
+  even: 'on all roads, the most by the gate',
+  sides: 'round by both sides',
+  left: 'most men by the left',
+  right: 'most men by the right',
+  deed: 'first a secret deed',
 };
 
 const BY: Record<Commander, string> = { human: 'a person', bosun: 'the bosun', bot: 'a bot', elder: 'the elder', village: 'the village' };
@@ -89,7 +95,7 @@ export interface FightNames {
 export function fightText(r: BattleReport, no: number, names: FightNames): string {
   const v = r.village;
   const out = [`FIGHT ${no}  ${clock(r.from)}-${clock(r.to)}  ${v ? `VILLAGE ${v.name} (${v.kind}, held by ${v.owner})` : `BOARDING of ${names.def}`}${r.night ? ', night' : ''}`];
-  out.push(`  attacker: ${names.att}, ${r.attMen} men, led by ${BY[r.attBy]}`);
+  out.push(`  attacker: ${names.att}, ${r.attMen} men, led by ${BY[r.attBy]}${v?.nature && v.nature !== 'steady' ? `, ${v.nature.toUpperCase()}` : ''}`);
   if (v) {
     if (r.defId !== undefined) out.push(`  its captain: ${names.def}`);
     out.push(`  knew: flag ${v.shown}, about ${v.guess} men${v.spied ? ', a spy saw the watch' : ''}`);
@@ -97,6 +103,7 @@ export function fightText(r: BattleReport, no: number, names: FightNames): strin
     out.push(`  land: left ${v.land[0]}, gate ${v.land[1]}, right ${v.land[2]}`);
     if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);
     if (v.men.length > 0) out.push(`  plan: ${v.men.join('/')} men with ${v.means.join('/')}${v.why ? `: ${WHY[v.why]}${scored(v.score)}` : ''}`);
+    for (const p of v.plans ?? []) out.push(`    it weighed: ${WHY[p.why]}, ${p.men} men: wins ${Math.round(p.win * 100)}%, loses ${Math.round(p.loss * 100)}% of them`);
   } else out.push(`  defender: ${r.defMen} men`);
   for (const round of r.rounds) out.push(...roundLines(round));
   out.push(endText(r));

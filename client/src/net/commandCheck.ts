@@ -47,7 +47,7 @@ const nothing: Check = () => null;
 /** LOG-1: a reason from a browser: only its bosun gives one, and only a word of the list (it goes into the logs of all). */
 const mind: Check = (f) => {
   const m = f['mind'];
-  return isObject(m) && m['by'] === 'bosun' && MIND_WHYS.some((w) => w === m['why']) && (m['score'] === undefined || isNumber(m['score'])) ? null : 'mind is not a reason';
+  return isObject(m) && m['by'] === 'bosun' && MIND_WHYS.some((w) => w === m['why']) && (m['score'] === undefined || isNumber(m['score'])) && m['nature'] === undefined && m['plans'] === undefined ? null : 'mind is not a reason';
 };
 /** One entry for each of the three roads of a village. */
 const three = (key: string, ok: (v: unknown) => boolean): Check => (f) => {

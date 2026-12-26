@@ -19,7 +19,7 @@ import boardingData from '../data/boarding.json';
 import { styleVerdict } from '../view/villageUi';
 import { ASSAULT } from '../sim/assault';
 import { fitMen } from '../sim/villageLand';
-import { bosunOdds, bosunOrder, bosunParty, bosunPlan } from '../view/bosun';
+import { bosunOdds, bosunOrder, bosunParty, bosunPlan, bosunSays } from '../view/bosun';
 import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
 import { drawCliff, drawLand } from './landSigns';
@@ -54,6 +54,9 @@ interface Button {
   act: () => void;
   repeat?: boolean;
 }
+
+/** The bosun's reason for the report (LOG-1). */
+const mindOf = (m: Omit<Mind, 'by'>): Mind => ({ by: 'bosun', why: m.why, ...(m.score !== undefined ? { score: m.score } : {}) });
 
 export class AssaultScreen {
   private readonly ui: BoardPainter;
@@ -355,8 +358,9 @@ export class AssaultScreen {
     this.count = on ? ASSAULT.bosun.readySeconds : READY_SECONDS;
     if (on && v.stage === 'landed') {
       const plan = bosunPlan(v);
-      this.split = plan.men;
-      this.means = plan.means;
+      this.split = [...plan.men];
+      this.means = [...plan.means];
+      this.note = { text: bosunSays(v), colour: '#ffe066', left: NOTE_SECONDS };
       this.tab = 'plan'; // you see his plan on the beach
     }
     if (!on) this.note = { text: 'YOU COMMAND AGAIN', colour: '#ffe066', left: NOTE_SECONDS };
@@ -382,8 +386,8 @@ export class AssaultScreen {
     this.help = [true, true, true];
     this.count -= seconds;
     if (this.count > 0) return;
-    if (order.do === 'back') this.host.onWithdraw({ by: 'bosun', why: 'few', score: Math.round((v.you / Math.max(1, v.them)) * 100) / 100 });
-    else this.go(order.citadel, { by: 'bosun', why: order.why });
+    if (order.do === 'back') this.host.onWithdraw(mindOf(order.mind));
+    else this.go(order.citadel, mindOf(order.mind));
     this.count = ASSAULT.bosun.readySeconds;
   }
 
@@ -393,7 +397,7 @@ export class AssaultScreen {
     this.tried = 1.5;
     this.count = this.ready;
     if (remember) this.host.posting.storm = { shares: asShares(this.split), means: [...this.means] };
-    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? { by: 'bosun', why: bosunPlan(this.view).why } : undefined);
+    this.host.onAttack([...this.split], [...this.means], this.bosun && this.view ? mindOf({ why: bosunPlan(this.view).why, score: bosunPlan(this.view).win }) : undefined);
   }
 
   private go(citadel?: CitadelChoice, mind?: Mind): void {
