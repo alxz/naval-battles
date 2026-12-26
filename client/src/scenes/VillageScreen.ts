@@ -28,9 +28,9 @@ export class VillageScreen {
 
   constructor(scene: Phaser.Scene, touch: boolean, host: VillageScreenHost) {
     const field = new AssaultField(scene, 206);
-    this.assault = new AssaultScreen(scene, field, host);
+    this.assault = new AssaultScreen(scene, field, host, touch);
     this.home = new HomeScreen(scene, field, touch, host);
-    this.walls = new WallsScreen(scene, field, host);
+    this.walls = new WallsScreen(scene, field, host, touch);
   }
 
   isOpen(): boolean {

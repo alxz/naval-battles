@@ -11,6 +11,7 @@ import { fieldCamera } from '../view/assaultView';
 import type { FieldShot } from '../view/assaultView';
 import type { Rect } from '../view/boardingLayout';
 import { barred, scenery } from '../view/villageScenery';
+import { CloseLook } from './CloseLook';
 
 /** What the field must know of the village. */
 export type FieldScene = Pick<AssaultView, 'villageId' | 'kind' | 'night' | 'mine' | 'nation' | 'land' | 'fireAt' | 'smoke' | 'field' | 'torches' | 'grape' | 'gun'> & { gunBeach?: boolean };
@@ -31,6 +32,9 @@ export function loadVillageField(scene: Phaser.Scene): void {
 
 export class AssaultField {
   readonly fight = new AssaultFight();
+  /** MOB-3b: two fingers over the field. The screens of a battle switch it on. */
+  readonly close: CloseLook;
+  closer = false;
   private readonly scene: Phaser.Scene;
   private readonly root: Phaser.GameObjects.Container;
   private readonly shade: Phaser.GameObjects.Graphics; // the shadows of the trees
@@ -54,6 +58,7 @@ export class AssaultField {
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.scene = scene;
+    this.close = new CloseLook(scene, 3);
     this.root = scene.add.container(0, 0).setDepth(depth).setScrollFactor(0).setVisible(false);
     this.shade = new Phaser.GameObjects.Graphics(scene).setDepth(-1400);
     this.low = new Phaser.GameObjects.Graphics(scene).setDepth(-1000).setBlendMode(Phaser.BlendModes.ADD);
@@ -65,6 +70,8 @@ export class AssaultField {
     this.root.setVisible(false);
     this.cam = null;
     this.built = '';
+    this.closer = false;
+    this.close.update(null);
   }
 
   /** From a place of the sketch to the screen. */
@@ -120,8 +127,10 @@ export class AssaultField {
       const d = want.y - this.cam.y;
       this.cam = { scale: want.scale, y: Math.abs(d) <= PAN_SPEED * seconds ? want.y : this.cam.y + Math.sign(d) * PAN_SPEED * seconds };
     }
-    this.scale = this.cam.scale;
-    this.at = { x: Math.round(rect.x + rect.w / 2 - 320 * this.scale), y: Math.round(rect.y - this.cam.y * this.scale) };
+    this.close.update(this.closer ? rect : null);
+    const look = this.close.look;
+    this.scale = this.cam.scale * look.zoom;
+    this.at = { x: Math.round(rect.x + look.x + (rect.w / 2 - 320 * this.cam.scale) * look.zoom), y: Math.round(rect.y + look.y - this.cam.y * this.scale) };
     this.root.setPosition(this.at.x, this.at.y).setScale(this.scale);
     const f = this.fight;
     f.update(seconds);

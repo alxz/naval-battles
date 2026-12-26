@@ -379,3 +379,7 @@ D172, touch screens only. `view/fightCamera.ts` (`freeSea`, `fightShift`, `frame
 ## MOB-3 (26 Dec 2026)
 
 D173, touch screens only. `view/fireStick.ts` (`dragShift`, `knobAt`, `stickState`, `stickWord`, `nextTarget`, `bosunFires`), `view/touchSetup.ts` (help, hand, size; storage key `naval.touch`; read by `crossRects`, `stickRects`, `cornerTools`, `actionButton`), `scenes/FireStick.ts`, `scenes/ControlsWindow.ts`. In `SeaScene`: `stepTarget` (whom), `stickPoint` (where), `stepStick` (picture and the bosun of FULL), `fireStick` (the `fireAt` command with a shifted point and the target id). `helpOn()` is false for MANUAL: the old cross and `aimTouch`. Numbers in `data/view.json` (`fireStick`). Next: MOB-3b.
+
+## MOB-3b (26 Dec 2026)
+
+D174, touch screens only. `view/portTiles.ts` (`portTiles`, `portHead`), `view/closeLook.ts` (`lookCloser`, `keepIn`), `scenes/CloseLook.ts` (two fingers over the village field, owned by `AssaultField`; `closer` switches it on), `scenes/orderCard.ts` (one card for RUSH / VOLLEY / HOLD in BoardScreen, AssaultScreen, WallsScreen), `scenes/portPictureLook.ts`. `PortCard` has a home page (`hooks.touch`). New text kind `wide` (Silkscreen 16). Next: MOB-4.

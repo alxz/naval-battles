@@ -1,5 +1,6 @@
 // VB-2b: the small signs that tell the captain what each side of a village is: BUSHES, FOREST, CLIFFS, LAKE. Drawn before the fight only.
 import type { LandKind, VillageLand } from '../sim/types';
+import type { IconKey } from '../view/boardingIcons';
 import type { Rect } from '../view/boardingLayout';
 import { LAND_HELP, LAND_INKS, LAND_SIGNS, LAND_WORDS } from '../view/villageScenery';
 import { GATE_GUN } from '../view/assaultFight';
@@ -22,6 +23,29 @@ export function drawLand(u: BoardPainter, toScreen: (p: Place) => Place, field: 
     u.plate({ x, y, w, h: 25 }, INK.panel, LAND_INKS[kind], 0.9, 2);
     u.text('main', LAND_WORDS[kind], x + w / 2, y + 4, '#ffffff', 0.5, w - 4);
     u.text('small', why, x + w / 2, y + 14, '#c5d2de', 0.5, w - 4);
+  });
+}
+
+const LAND_ICONS: Record<LandKind, IconKey> = { open: 'eye', bush: 'bushes', forest: 'tree', rock: 'cliff', lake: 'water' };
+
+/**
+ * MOB-3b: the same signs for a touch screen: the land as a picture and how many men watch there, big. Returns the places, so a tap can tell more.
+ * `watch`: a number, "?" or "" for each side.
+ */
+export function drawLandShort(u: BoardPainter, toScreen: (p: Place) => Place, field: Rect, land: VillageLand, watch: readonly string[], fireAt = -1, close = false): (Rect | null)[] {
+  return land.sides.map((kind, i) => {
+    let c = toScreen(LAND_SIGNS[i]!);
+    if (close && (c.x < field.x || c.x > field.x + field.w || c.y < field.y || c.y > field.y + field.h)) return null; // looked at closer: this side is not on the screen
+    if (!close && c.y + 30 > field.y + field.h - 34) c = toScreen({ x: LAND_SIGNS[i]!.x + (i === 0 ? 47 : i === 2 ? -49 : 0), y: i === 1 ? 88 : 94 });
+    const words = watch[i] ?? '';
+    const w = words === '' ? 34 : 40 + words.length * 12;
+    const x = Math.max(4, Math.min(field.w - w - 4, Math.round(c.x - w / 2)));
+    const y = Math.max(field.y + 4, Math.min(field.y + field.h - 34, c.y));
+    const r = { x, y, w, h: 28 };
+    u.plate(r, INK.panel, LAND_INKS[kind], 0.9, 2);
+    u.icon(i === fireAt ? 'bomb' : i === 1 && kind === 'open' ? 'man' : LAND_ICONS[kind], x + 17, y + 14, 2);
+    if (words !== '') u.text('wide', words, x + 34, y + 6, '#ffffff', 0);
+    return r;
   });
 }
 

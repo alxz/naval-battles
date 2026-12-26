@@ -14,6 +14,11 @@ import { rewardPicture } from '../view/rewardPicture';
 import type { Gazette } from '../view/gazette';
 import { loadTextSize, saveTextSize, stepTextSize, type TextSize } from '../view/textSize';
 import { onLetterGesture } from './letterGestures';
+import { PAGE_WORDS, portHead, portTiles } from '../view/portTiles';
+import type { PortTile } from '../view/portTiles';
+import { ICONS, ICON_COLOURS, iconSize } from '../view/boardingIcons';
+import type { IconKey } from '../view/boardingIcons';
+import { PortPictureLook } from './portPictureLook';
 
 // GN-2d (your test 20 Dec): three text sizes for the card, kept in the browser. TAV-2 (your test 22 Dec): all three much bigger.
 const FONT_STEPS = [1, 1.3, 1.65] as const;
@@ -23,6 +28,8 @@ const FONT_KEY = 'csg.portCardFont';
 const REFRESH_MS = 330; // the numbers are made again this often
 
 export interface PortCardHooks {
+  /** MOB-3b: a touch screen: big squares in place of the tabs. */
+  touch?: boolean;
   /** The view for a port (the scene knows the world); null: nothing to show (the card closes). */
   view: (index: number) => CardView | null;
   /** What the picture needs: the town's size for a port. */
@@ -66,6 +73,8 @@ export class PortCard {
   private toastTimer = 0;
   private index = -1;
   private tab: CardTab = 'overview';
+  private home = false; // MOB-3b: a touch screen shows the squares; false: a page
+  private readonly look: PortPictureLook | null = null;
   private until = 0;
   private lastMade = -1e9;
   private lastKey = '';
@@ -156,6 +165,10 @@ export class PortCard {
     document.body.appendChild(toast);
     this.toast = toast;
     window.addEventListener('resize', this.resize);
+    if (hooks.touch) {
+      this.card.classList.add('pc-touch');
+      this.look = new PortPictureLook(this.picture, () => this.touch());
+    }
   }
 
   /** The (i) button: shown or hidden by the scene; `onTap` runs when pressed. */
@@ -197,6 +210,8 @@ export class PortCard {
       this.lastKey = '';
     }
     this.index = index;
+    this.home = this.hooks.touch === true;
+    this.lastKey = '';
     this.open_ = true;
     this.until = cardUntil(performance.now());
     this.lastMade = -1e9;
@@ -208,6 +223,7 @@ export class PortCard {
   close(): void {
     if (!this.open_) return;
     this.open_ = false;
+    this.look?.close();
     this.ask.style.display = 'none';
     this.root.style.display = 'none';
     this.hooks.onClose?.();
@@ -242,6 +258,7 @@ export class PortCard {
     this.root.remove();
     this.infoButton.remove();
     this.toast.remove();
+    this.look?.destroy();
   }
 
   // ---------------------------------------------------------------- painting
@@ -255,9 +272,11 @@ export class PortCard {
     }
     this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.tab, view.tavern, view.shipyard, view.captain, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
+    const key = JSON.stringify([this.home, view.relation, view.wanted, view.guns, view.tabs.find((t) => t.id === 'board')?.rows.length, this.tab, view.tavern, view.shipyard, view.captain, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
+    this.card.classList.toggle('pc-home', this.home);
+    if (this.home) return this.paintHome(view);
     const tabScroll = this.tabs.scrollLeft;
     this.tabs.replaceChildren(
       ...view.tabs.map((t) => {
@@ -279,6 +298,7 @@ export class PortCard {
     if (view.shipyard) doors.push(this.doorEl('Shipyard', this.hooks.shipyard));
     if (view.captain) doors.push(this.doorEl(view.captain.star ? 'Captain *' : 'Captain', this.hooks.captain));
     this.tabs.children[0]?.after(...doors);
+    if (this.hooks.touch) this.tabs.replaceChildren(...this.pageHead(view)); // MOB-3b
     this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => { this.hooks.act?.(a.id, this.index); this.lastKey = ''; this.lastMade = -1e9; this.touch(); } })) : []);
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -310,6 +330,99 @@ export class PortCard {
     this.body.classList.toggle('pc-board', this.tab === 'board'); // LIFE-1: the jobs take the width, the pay only what it needs
     this.body.scrollTop = scroll;
     this.markMore();
+  }
+
+  /** MOB-3b (your mock-up 26 Dec): what the port is to you, and eight squares to press. */
+  private paintHome(view: CardView): void {
+    const head = portHead(view);
+    const line = document.createElement('button');
+    line.className = `pc-line ${head.tone}`;
+    line.setAttribute('aria-label', 'about the port');
+    const words = document.createElement('span');
+    words.textContent = head.words;
+    const guns = document.createElement('span');
+    guns.className = 'pc-guns';
+    if (view.guns) guns.append(iconCanvas('ball', 2), document.createTextNode(`${view.guns} GUNS`));
+    const more = document.createElement('b');
+    more.textContent = 'i';
+    line.append(words, guns, more);
+    line.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.goTo('overview');
+    });
+    this.tabs.replaceChildren(line);
+    this.setActions([]);
+    const grid = document.createElement('div');
+    grid.className = 'pc-tiles';
+    grid.append(...portTiles(view).map((t) => this.tileEl(t)));
+    this.body.classList.remove('pc-board');
+    this.body.replaceChildren(grid);
+    this.body.scrollTop = 0;
+    this.markMore();
+  }
+
+  private tileEl(t: PortTile): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.className = t.on ? 'pc-tile' : 'pc-tile pale';
+    const word = document.createElement('span');
+    word.textContent = t.word;
+    const box = document.createElement('div');
+    box.className = 'pc-iconbox';
+    box.append(iconCanvas(t.icon, isPhone() ? 4 : 7));
+    b.append(box, word);
+    if (t.badge) {
+      const n = document.createElement('i');
+      n.textContent = t.badge;
+      b.append(n);
+    }
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.touch();
+      if (t.id === 'leave') this.close();
+      else if (!t.on) this.hint(t.why ?? 'NOT HERE');
+      else if (t.page) this.goTo(t.page);
+      else if (t.id === 'tavern') this.hooks.tavern?.(this.index);
+      else if (t.id === 'yard') this.hooks.shipyard?.(this.index);
+      else if (t.id === 'captain') this.hooks.captain?.(this.index);
+    });
+    return b;
+  }
+
+  /** Another page, or the squares again (null). */
+  private goTo(page: CardTab | null): void {
+    this.toast.style.display = 'none';
+    this.home = page === null;
+    if (page) this.tab = page;
+    this.body.scrollTop = 0;
+    this.lastKey = '';
+    this.lastMade = -1e9;
+    this.touch();
+  }
+
+  /** The head of a page: BACK to the squares, its name (and the way to the developer's page). */
+  private pageHead(view: CardView): HTMLElement[] {
+    const back = document.createElement('button');
+    back.className = 'pc-back';
+    back.append(iconCanvas('exit', 2), document.createTextNode('BACK'));
+    back.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.goTo(null);
+    });
+    const name = document.createElement('span');
+    name.className = 'pc-page';
+    name.textContent = PAGE_WORDS[this.tab];
+    const out: HTMLElement[] = [back, name];
+    if (this.tab === 'overview' && view.tabs.some((t) => t.id === 'dev')) {
+      const dev = document.createElement('button');
+      dev.className = 'pc-back';
+      dev.textContent = 'DEV';
+      dev.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.goTo('dev');
+      });
+      out.push(dev);
+    }
+    return out;
   }
 
   /** A gold button among the tabs: the way into a house of the port. */
@@ -450,6 +563,7 @@ export class PortCard {
    * text scrolls with a visible bar.
    */
   private fit(): void {
+    this.look?.fit();
     const w = window.innerWidth;
     const h = window.innerHeight;
     const phone = isPhone();
@@ -498,6 +612,26 @@ export class PortCard {
   }
 }
 
+/** A pictogram of the game (view/boardingIcons.ts) as a canvas for the page; whole pixels. */
+function iconCanvas(key: IconKey, scale: number): HTMLCanvasElement {
+  const { w, h } = iconSize(key);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  c.className = 'pc-icon';
+  c.style.width = `${w * scale}px`;
+  c.style.height = `${h * scale}px`;
+  const ctx = c.getContext('2d');
+  const colours: Record<string, number> = { '#': ICON_COLOURS[key].base, a: ICON_COLOURS[key].accent, w: 0xffffff, b: 0xb07a45 };
+  if (ctx) ICONS[key].forEach((row, y) => [...row].forEach((k, x) => {
+    const colour = colours[k];
+    if (colour === undefined) return;
+    ctx.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+    ctx.fillRect(x, y, 1, 1);
+  }));
+  return c;
+}
+
 export { PORT_CARD_MS };
 
 const CSS = `
@@ -536,7 +670,7 @@ const CSS = `
 .pc-small{gap:8px;padding:10px 10px 14px;}
 .pc-small .pc-title{font-size:14px;}.pc-small .pc-who{font-size:14px;}.pc-small .pc-caption{display:none;}
 .pc-small .pc-tab{font-size:14px;padding:7px 10px;}.pc-small .pc-row{padding:6px 0;}.pc-small .pc-x{width:40px;height:40px;top:-4px;right:-6px;}.pc-small .pc-fs{top:-4px;}
-.pc-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:26;padding:8px 14px;font:16px Silkscreen,monospace;color:#ffe9b0;background:rgba(42,25,12,.88);border:2px solid #c9a24a;pointer-events:none;}
+.pc-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:1096;padding:8px 14px;font:16px Silkscreen,monospace;color:#ffe9b0;background:rgba(42,25,12,.88);border:2px solid #c9a24a;pointer-events:none;}
 .pc-info{position:fixed;left:8px;top:38%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;z-index:24;font:bold 20px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);border:3px solid #2a190c;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;padding:0;opacity:.82;}
 .pc-fs{position:absolute;right:38px;top:-10px;height:32px;padding:0 8px;font:14px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);border:2px solid #2a190c;border-radius:6px;cursor:pointer;z-index:3;display:flex;align-items:flex-end;gap:4px;}
 .pc-fs i{font-style:normal;opacity:.45;}.pc-fs i:first-child,.pc-fs b:first-child{font-size:10px;}.pc-fs b:last-child,.pc-fs i:last-child{font-size:18px;}
@@ -564,5 +698,26 @@ const CSS = `
 .pc-gz-head{font:bold calc(14px * var(--pcf,1)) Silkscreen,monospace;text-align:center;border-bottom:2px solid #5a3a10;margin-bottom:6px;padding-bottom:3px;}
 .pc-gz p{margin:0 0 10px;font-size:calc(16px * var(--pcf,1));line-height:1.35;text-align:justify;}
 .pc-gz p b{font-family:Silkscreen,monospace;font-weight:bold;}
+.pc-icon{image-rendering:pixelated;display:block;}
+.pc-look{position:fixed;inset:0;z-index:1095;display:none;background:#140c06;overflow:hidden;touch-action:none;}
+.pc-look canvas{position:absolute;image-rendering:pixelated;touch-action:none;}
+.pc-look .pc-x{top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:48px;height:48px;}
+.pc-touch .pc-pic{touch-action:none;cursor:pointer;}
+.pc-touch .pc-x{width:48px;height:48px;font-size:18px;}.pc-touch .pc-fs{right:46px;height:40px;}
+.pc-home .pc-fs{display:none;}
+.pc-touch .pc-tabs{align-items:center;gap:12px;padding:6px 100px 6px 8px;}.pc-touch.pc-home .pc-tabs{padding-right:50px;}
+.pc-back{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font:18px Silkscreen,monospace;color:#ffe9b0;background:#4a2e18;border:2px solid #c9a24a;cursor:pointer;}
+.pc-page{font:22px Silkscreen,monospace;color:#2b1d10;}
+.pc-line{flex:1;display:flex;align-items:center;gap:18px;min-height:44px;padding:0 6px;font:24px Silkscreen,monospace;color:#2b1d10;background:none;border:none;text-align:left;cursor:pointer;white-space:nowrap;}
+.pc-line.bad{color:#a3261c;}.pc-line.good{color:#2f6b2a;}
+.pc-guns{display:flex;align-items:center;gap:8px;font-size:18px;color:#5a4020;}
+.pc-line b{margin-left:auto;width:32px;height:32px;line-height:28px;text-align:center;border:2px solid #2a190c;border-radius:50%;font:bold 16px/28px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);}
+.pc-home .pc-body{overflow:hidden;padding:8px;display:flex;}
+.pc-tiles{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;}
+.pc-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;min-width:0;min-height:0;padding:4px 0;font:clamp(14px,2.35vw,26px) Silkscreen,monospace;color:#ffe9b0;background:#4a2e18;border:3px solid #c9a24a;cursor:pointer;}
+.pc-iconbox{height:84px;display:flex;align-items:center;}.pc-small .pc-iconbox{height:48px;}
+.pc-tile:active{background:#6b4526;}
+.pc-tile.pale{color:#8a7448;background:#d3bf8c;border-color:#b39a62;}.pc-tile.pale .pc-icon{opacity:.35;}
+.pc-tile i{position:absolute;top:4px;right:4px;min-width:26px;height:26px;padding:0 5px;box-sizing:border-box;font:normal 16px/24px Silkscreen,monospace;text-align:center;color:#fff;background:#b8281f;border:1px solid #fff;border-radius:13px;}
 .pc-small .pc-gz p{font-size:calc(13px * var(--pcf,1));}.pc-small .pc-gz-mast{font-size:calc(14px * var(--pcf,1));}
 `;

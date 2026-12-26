@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- MOB-3b: MOB-3b: ports and battles on a touch screen. A port begins with eight big squares in place of the tabs. A storm has four buttons: QUICK, PLAN, TRICKS and back to the ship; the roads show a sign and a number, a tap tells more. An order shows the sign of the order it beats. Two fingers look closer at the field of a village and at the painting of a port
 - MOB-3: MOB-3: the fire joystick of a touch screen. The game holds the aim on the target, a finger shifts it, the shift stays until the target changes, a tap fires. NEXT takes another target. Solo runs at half speed while a finger lies on it. CONTROLS in the pause window: help FULL, AIM or MANUAL, the guns at the right or the left hand, big buttons
 - MOB-2: MOB-2: the phone after your test. A tap never steers: a finger held on a quiet sea sets the course, a way laid on the chart asks for a second hold, no chase near an enemy. The camera of a fight stands farther off and keeps both ships between the buttons. The map stays in a fight, a tap makes it big. Letters: a button and two fingers in the log, the menu, the pause window
 - MOB-1: MOB-1: the touch screen. Two modes: quiet sailing (few things on the screen, a tap on the sea sets the course) and a fight (guns, target). One menu button with eight big squares, one round button for PORT / LAND / BOARD, messages as an icon and two words, a big log. The digits of the speed no longer run into the sails

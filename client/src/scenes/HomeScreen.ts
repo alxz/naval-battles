@@ -193,6 +193,7 @@ export class HomeScreen {
   private draw(v: HomeView, seconds: number, lan: boolean): void {
     const l = this.lay;
     const u = this.ui;
+    this.field.closer = false; // (nothing to look at closer here: MOB-3b)
     this.field.draw(l.field, { ...v, fireAt: -1, smoke: null, torches: false, grape: false, gun: -1 }, 'all', v.mine, seconds);
     this.field.takeSounds();
     u.begin();

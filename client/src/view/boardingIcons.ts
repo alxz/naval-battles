@@ -9,6 +9,7 @@ export type IconKey =
   | 'news' | 'goal' // the two corner icons: MESSAGES and GOALS, one size (your wish 22 Dec)
   // BS-1b: the new boarding screen
   | 'volley' | 'pikes' | 'ropes' | 'sliders' | 'speaker' | 'menu'
+  | 'tree' | 'bushes' | 'cliff' | 'water' // MOB-3b: the land on the sides of a village
   | 'paper' | 'man' | 'officer' | 'veteran' | 'rope' | 'hull' | 'sail' | 'ball' | 'chain' | 'barrel';
 
 export const ICONS: Record<IconKey, readonly string[]> = {
@@ -50,6 +51,10 @@ export const ICONS: Record<IconKey, readonly string[]> = {
   ropes: ['#..........#', '.#........#.', '.##......##.', '..########..', '....####....', '............', '#..........#', '.#........#.', '.##......##.', '..########..', '....####....'],
   sliders: ['...aa.......', '#..aa#######', '...aa.......', '............', '.......aa...', '######.aa.##', '.......aa...', '............', '.aa.........', '.aa.########', '.aa.........'],
   speaker: ['....#...a...', '...##....a..', '####..a...a.', '####...a..a.', '####...a..a.', '####..a...a.', '...##....a..', '....#...a...'],
+  tree: ['....###.....', '..#######...', '.#########..', '.##a###a###.', '###########.', '.#########..', '..###b###...', '....bb......', '....bb......', '....bb......', '...bbbb.....'],
+  bushes: ['............', '..###...##..', '.#####.####.', '###a#######.', '#######a####', '##a#########', '############', '.##########.'],
+  cliff: ['.....#......', '....###.....', '...##a##....', '...#aa##.#..', '..##a#####..', '.###a####a#.', '.##aa###aa##', '###a####a###', '############'],
+  water: ['.##....##...', '#..#..#..#..', '....##....##', '............', '.##....##...', '#..#..#..#..', '....##....##'],
   menu: ['##.##.##', '##.##.##', '........', '##.##.##', '##.##.##'],
 };
 
@@ -92,6 +97,10 @@ export const ICON_COLOURS: Record<IconKey, { base: number; accent: number }> = {
   ropes: { base: 0xe8d3a0, accent: 0xffffff },
   sliders: { base: 0x9fb6c9, accent: 0xffe066 },
   speaker: { base: 0xffffff, accent: 0x7be08b },
+  tree: { base: 0x3fa648, accent: 0x7fd66a },
+  bushes: { base: 0x6fae3a, accent: 0xd8e86a },
+  cliff: { base: 0x9aa0aa, accent: 0xd4d8de },
+  water: { base: 0x7ec8ff, accent: 0xffffff },
   menu: { base: 0xffffff, accent: 0xffffff },
 };
 

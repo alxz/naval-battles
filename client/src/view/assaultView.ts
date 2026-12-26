@@ -301,6 +301,8 @@ export interface AssaultLayout {
   leave: Rect;
   tricks: Rect[]; // VB-2c: over the START button: the lights, the field
   salvo: Rect; // VB-2d: over LEAVE: the guns of the ship
+  short: Rect[]; // MOB-3b, a touch screen: QUICK, PLAN, TRICKS, back to the ship
+  odds: Rect; // ... and what the bosun would take, over the field
   quick: Rect; // VB-2a: QUICK STORM, over the field before the battle
   bosun: Rect; // VB-2a: the bosun leads / the captain takes the command back
   cry: Rect;
@@ -348,10 +350,13 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const quick = { x: Math.round((w - quickW) / 2), y: field.y + field.h - (big ? 40 : 32) - gap, w: quickW, h: big ? 40 : 32 };
   const bx = Math.round(w * 0.8 + helpW / 2) + gap; // right of the third group's button
   const bosun = { x: bx, y: leave.y, w: w - gap - bx, h: leave.h };
+  const parts = [0.3, 0.55, 0.85, 1].map((k) => Math.round((w - gap) * k));
+  const short = parts.map((end, i) => ({ x: (i ? parts[i - 1]! : 0) + gap, y: by, w: end - (i ? parts[i - 1]! : 0) - gap, h: bh }));
+  const odds = { x: Math.round(w / 2) - 66, y: field.y + field.h - 27 - gap, w: 132, h: 27 };
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
   const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
-  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, quick, bosun, cry, line };
+  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, short, odds, quick, bosun, cry, line };
 }
 
 /** In the strong house the three styles make room for OFFER TERMS. */

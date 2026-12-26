@@ -639,6 +639,7 @@ export class SeaScene extends Phaser.Scene {
     this.economyWindow = new EconomyWindow(this);
     this.portTowns = new PortTowns(this, (name) => this.openPortCard(PORTS.findIndex((p) => p.name === name))); // after ShipBars: it uses the flag pictures made there
     this.portCard = new PortCard({
+      touch: isTouch && !this.arena, // MOB-3b
       view: (i) => this.portCardFor(i),
       size: (i) => TOWN_INFO.get(PORTS[i]?.name ?? '')?.size ?? 'small',
       act: (id) => this.boardAct(id), // LS-6: the quest board's buttons
@@ -1022,7 +1023,7 @@ export class SeaScene extends Phaser.Scene {
       sfx: (key, loudness, pan) => this.sounds.playUi(key, loudness, pan, key.startsWith('bs-cry') ? 0 : 120), // BS-1c: the words of a captain keep their pitch
       soundOn: () => this.panel.values.sound,
       posting: this.settings.posting,
-    });
+    }, isTouch);
     // VIL-2: the village screen (Solo stands still while it is open; LAN: the time runs, see sim/villages.ts).
     this.announce = new Announce(this);
     this.villageScreen = new VillageScreen(this, isTouch, {

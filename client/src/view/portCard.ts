@@ -84,6 +84,10 @@ export interface CardView {
   dark?: number;
   /** GN-2d: the GAZETTE tab. */
   gazette?: Gazette;
+  /** MOB-3b: for the line over the squares of a touch screen. */
+  relation?: Relation;
+  wanted?: boolean;
+  guns?: number;
 }
 
 const NATION_NAMES: Record<string, string> = { spain: 'Spain', france: 'France', england: 'England', netherlands: 'The Netherlands', pirates: 'The Brethren of the Coast' };
@@ -279,7 +283,7 @@ export function portCardView(input: CardInput): CardView {
     tabs.push({ id: 'dev', label: 'Dev', rows: dev });
   }
 
-  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, ...(boardActions ? { boardActions } : {}), ...(input.gazette ? { gazette: input.gazette } : {}) };
+  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, guns: port.haven ? 0 : guns, ...(relation ? { relation } : {}), ...(viewer?.offender?.port === index ? { wanted: true } : {}), ...(boardActions ? { boardActions } : {}), ...(input.gazette ? { gazette: input.gazette } : {}) };
 }
 
 function financeRows(world: World, port: Port, m: PortMoney): CardRow[] {

@@ -24,8 +24,8 @@ export const INK = {
   dark: '#14202e',
 } as const;
 
-const PX: Record<TextKind, number> = { small: 8, main: 8, big: 16, huge: 24 };
-const LADDER: readonly TextKind[] = ['huge', 'big', 'main', 'small'];
+const PX: Record<TextKind, number> = { small: 8, main: 8, wide: 16, big: 16, huge: 24 };
+const LADDER: readonly TextKind[] = ['huge', 'big', 'wide', 'main', 'small'];
 
 /**
  * BS-1b: draws a panel anew each time something changed: plates in one Graphics, texts and pictograms from pools (an object is

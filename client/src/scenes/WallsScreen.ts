@@ -12,6 +12,7 @@ import type { Rect } from '../view/boardingLayout';
 import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS } from '../view/defenceView';
 import type { ArmsChoice } from '../view/defenceView';
 import { styleVerdict } from '../view/villageUi';
+import { drawOrderCard } from './orderCard';
 import { TRICK_WORDS, movedPost, trickHelp, trickRow, wallsLayout, wallsResult } from '../view/wallsView';
 import type { WallsLayout, WallsView } from '../view/wallsView';
 import type { AssaultField } from './AssaultField';
@@ -65,13 +66,20 @@ export class WallsScreen {
   private news = ''; // VB-2b: what came out of the forest
   private held: { act: () => void; wait: number } | null = null;
 
-  constructor(scene: Phaser.Scene, field: AssaultField, host: WallsScreenHost) {
+  private readonly touch: boolean;
+  private downAt: { x: number; y: number } | null = null;
+
+  constructor(scene: Phaser.Scene, field: AssaultField, host: WallsScreenHost, touch: boolean) {
+    this.touch = touch;
     this.host = host;
     this.field = field;
     this.ui = new BoardPainter(scene, DEPTH + 1);
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 6);
-    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.press(p.x, p.y));
-    scene.input.on('pointerup', () => (this.held = null));
+    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => (touch ? this.fingerDown(p.x, p.y) : this.press(p.x, p.y)));
+    scene.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      this.held = null;
+      if (touch) this.fingerUp(p.x, p.y);
+    });
   }
 
   isOpen(): boolean {
@@ -213,6 +221,23 @@ export class WallsScreen {
     this.host.onDefend(this.view.villageId, style);
   }
 
+  /** MOB-3b: as in the storm (scenes/AssaultScreen.ts): the buttons work when the finger goes up, two fingers look closer. */
+  private fingerDown(x: number, y: number): void {
+    this.downAt = null;
+    if (!this.shown) return;
+    this.field.close.begin();
+    if (this.buttons.some((b) => b.repeat && inside(b.r, x, y))) return this.press(x, y);
+    this.downAt = { x, y };
+  }
+
+  private fingerUp(x: number, y: number): void {
+    const d = this.downAt;
+    this.downAt = null;
+    if (!this.shown || !d || this.field.close.used || Math.hypot(x - d.x, y - d.y) > 14) return;
+    if (this.buttons.some((b) => inside(b.r, d.x, d.y))) this.press(d.x, d.y);
+    else this.field.close.tap(d.x, d.y);
+  }
+
   private press(x: number, y: number): void {
     const b = this.buttons.find((q) => inside(q.r, x, y));
     if (!b) return;
@@ -239,6 +264,7 @@ export class WallsScreen {
   private tag(p: { x: number; y: number }, words: string, fill: number): void {
     const f = this.lay.field;
     const c = this.field.toScreen(p);
+    if (this.field.close.look.zoom > 1 && (c.x < 0 || c.x > f.w || c.y < f.y || c.y > f.y + f.h)) return; // (MOB-3b: out of the closer look)
     const x = Math.max(16, Math.min(f.w - 16, c.x));
     const w = Math.max(20, words.length * 8 + 6);
     const r = { x: Math.round(x - w / 2), y: Math.max(f.y + 3, Math.min(f.y + f.h - 20, c.y)), w, h: 14 };
@@ -253,6 +279,7 @@ export class WallsScreen {
     const posts = v.stage === 'posts';
     const phase = this.field.fight.phase;
     const shot: FieldShot = posts ? 'all' : phase === 'square' || phase === 'citadel' ? 'square' : 'roads';
+    this.field.closer = !this.result;
     this.field.draw(l.field, v, shot, this.result && !this.result.good && !this.acting ? v.mine : v.nation, seconds);
     this.buttons = [];
     u.begin();
@@ -337,6 +364,10 @@ export class WallsScreen {
     STYLES.forEach((s, i) => {
       const r = l.styles[i]!;
       const on = this.order === s;
+      if (this.touch) {
+        drawOrderCard(u, r, s, on);
+        return void this.buttons.push({ r, act: () => this.command(s) });
+      }
       u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 4 : 1);
       const ix = r.x + (r.w < 120 ? 16 : 24);
       u.plate({ x: ix - 15, y: r.y + r.h / 2 - 15, w: 30, h: 30 }, INK.post, INK.post);

@@ -19,11 +19,12 @@ export const FONT_SMALL = 'Silkscreen';
 /** One texture pixel per logical pixel (see above). */
 export const TEXT_RESOLUTION = 1;
 
-export type TextKind = 'small' | 'main' | 'big' | 'huge';
+export type TextKind = 'small' | 'main' | 'wide' | 'big' | 'huge';
 
 const KINDS: Record<TextKind, { family: string; size: number }> = {
   small: { family: FONT_SMALL, size: 8 }, // debug text, ring labels, units
   main: { family: FONT_MAIN, size: 8 }, // most HUD text
+  wide: { family: FONT_SMALL, size: 16 }, // MOB-3b: one big word on a button of a phone (narrower than `big`)
   big: { family: FONT_MAIN, size: 16 }, // speed, banner title
   huge: { family: FONT_MAIN, size: 24 }, // touch button labels
 };

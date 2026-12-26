@@ -30,6 +30,7 @@ import type { SoundKey } from './Sounds';
 import type { StageCrew, StageSounds, StageState } from './BoardStage';
 import { makeIconTextures } from './iconTextures';
 import type { TextKind } from './text';
+import { drawOrderCard } from './orderCard';
 
 /**
  * BS-1b (D142): the boarding screen. Solo stands still while it is open; each wave is fought at once when it goes (the scene runs
@@ -159,7 +160,10 @@ export class BoardScreen {
   private nations = { a: 'pirates', d: 'pirates' };
   private info: Info = { round: 0, ropes: 0, thrown: false, myMorale: 0.75, foeMorale: 0.75, parleys: 0, last: undefined, heard: undefined, cry: '', myMen: 0, foeMen: 0, ropeStock: 0, items: 0, myOfficers: 1, foeOfficers: 1, myHurt: 0, foeHurt: 0, cutShare: null };
 
-  constructor(scene: Phaser.Scene, host: BoardScreenHost) {
+  private readonly touch: boolean;
+
+  constructor(scene: Phaser.Scene, host: BoardScreenHost, touch = false) {
+    this.touch = touch;
     this.scene = scene;
     this.host = host;
     makeIconTextures(scene);
@@ -1157,7 +1161,8 @@ export class BoardScreen {
     if (!l.big) {
       if (this.edge !== 'none' || !l.menu) return;
       u.plate(l.menu, INK.panel, INK.edge, 0.8);
-      if (labelMode() === 'icons') u.icon('menu', l.menu.x + l.menu.w / 2, l.menu.y + l.menu.h / 2, 1);
+      if (this.touch) u.icon('lines', l.menu.x + l.menu.w / 2, l.menu.y + l.menu.h / 2, 2);
+      else if (labelMode() === 'icons') u.icon('menu', l.menu.x + l.menu.w / 2, l.menu.y + l.menu.h / 2, 1);
       else u.text('main', 'MENU', l.menu.x + l.menu.w / 2, l.menu.y + 6);
       return;
     }
@@ -1208,6 +1213,7 @@ export class BoardScreen {
     STYLES.forEach((s, i) => {
       const r = l.cards[i]!;
       const on = this.count.style === s;
+      if (this.touch && labelMode() === 'both') return drawOrderCard(u, r, s, on, off); // MOB-3b
       u.plate(r, off ? (on ? 0x8a94a0 : INK.dim) : on ? 0xffffff : INK.gold, on ? INK.green : off ? INK.edge : 0xffffff, 1, on ? (big ? 3 : 2) : big ? 2 : 1);
       const ink = off && !on ? '#8a99a8' : INK.dark;
       const beats = [`BEATS ${styleWord(BEATS[s])}`];
@@ -1256,9 +1262,9 @@ export class BoardScreen {
     u.plate(r, go ? INK.green : INK.dim, go ? 0xffffff : INK.edge, 1, l.big && go ? 2 : 1);
     const lan = this.netLeft >= 0 && !go && !off ? `AUTO IN ${this.netLeft}` : '';
     const sub = off ? '' : this.auto ? 'AUTO' : go ? `${Math.ceil(this.count.left)} S` : lan;
-    const h = l.big ? 16 : 8;
+    const h = l.big || this.touch ? 16 : 8;
     const y = r.y + Math.round((r.h - h - (sub ? (l.big ? 14 : 11) : 0)) / 2);
-    u.text(l.big ? 'big' : 'main', off ? '...' : 'READY?', r.x + r.w / 2, y, go ? '#ffffff' : '#9fb0c0', 0.5, r.w - 6);
+    u.text(l.big ? 'big' : this.touch ? 'wide' : 'main', off ? '...' : this.touch ? ['READY?', 'READY'] : 'READY?', r.x + r.w / 2, y, go ? '#ffffff' : '#9fb0c0', 0.5, r.w - 3);
     if (sub) u.text('main', sub, r.x + r.w / 2, y + h + (l.big ? 6 : 4), go ? '#ffffff' : '#ffe066', 0.5, r.w - 6);
   }
 

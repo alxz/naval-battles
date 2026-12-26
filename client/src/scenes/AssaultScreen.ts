@@ -23,7 +23,9 @@ import { bosunOdds, bosunOrder, bosunParty, bosunPlan, bosunSays } from '../view
 import type { AssaultField } from './AssaultField';
 import { LIGHT_WORDS, SALVO_WORDS, SMOKE_WORDS, gunNews } from '../view/assaultView';
 import { BoardPainter, INK } from './BoardPainter';
-import { drawCliff, drawGateGun, drawLand } from './landSigns';
+import { drawCliff, drawGateGun, drawLand, drawLandShort } from './landSigns';
+import { LAND_HELP, LAND_WORDS } from '../view/villageScenery';
+import { drawOrderCard } from './orderCard';
 import type { SoundKey } from './Sounds';
 
 export interface AssaultScreenHost {
@@ -71,6 +73,8 @@ export class AssaultScreen {
   private buttons: Button[] = [];
   private tab: 'deeds' | 'plan' = 'deeds';
   private bribing = false;
+  private tricks = false; // MOB-3b: a touch screen: the four secret deeds are behind one button
+  private downAt: { x: number; y: number } | null = null;
   private split = [0, 0, 0];
   private means: AssaultMeans[] = ['axes', 'axes', 'axes'];
   private style: WaveStyle = 'hold';
@@ -101,14 +105,20 @@ export class AssaultScreen {
   private bosun = false; // VB-2a: the bosun leads: he plans, answers the shouts and gives the orders
   private readonly host: AssaultScreenHost;
 
-  constructor(scene: Phaser.Scene, field: AssaultField, host: AssaultScreenHost) {
+  private readonly touch: boolean;
+
+  constructor(scene: Phaser.Scene, field: AssaultField, host: AssaultScreenHost, touch: boolean) {
+    this.touch = touch;
     this.host = host;
     this.field = field;
     this.ui = new BoardPainter(scene, DEPTH + 1);
     // The whole screen takes the presses, so nothing under it (buttons of the sea) hears them.
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 6);
-    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.press(p.x, p.y, p.button === 2));
-    scene.input.on('pointerup', () => (this.held = null));
+    this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => (touch ? this.fingerDown(p.x, p.y) : this.press(p.x, p.y, p.button === 2)));
+    scene.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      this.held = null;
+      if (touch) this.fingerUp(p.x, p.y);
+    });
   }
 
   isOpen(): boolean {
@@ -138,6 +148,7 @@ export class AssaultScreen {
     this.view = view;
     this.tab = view.stage === 'fight' ? 'plan' : 'deeds';
     this.bribing = false;
+    this.tricks = false;
     const party = defaultParty(view.them, view.canLand);
     const plan = rememberedPlan(this.host.posting.storm, party, view.items);
     this.split = plan ? fitMen(view.land.sides, plan.split) : defaultSplit(party, view.land.sides);
@@ -374,6 +385,7 @@ export class AssaultScreen {
       else this.attack();
     } else if (k === 'esc') {
       if (this.bribing) this.bribing = false;
+      else if (this.tricks && this.tab === 'deeds') this.tricks = false;
       else if (v.stage === 'landed' && this.tab === 'plan') this.tab = 'deeds';
       else this.host.onWithdraw();
     }
@@ -445,6 +457,23 @@ export class AssaultScreen {
     this.host.onRound(this.style, [...this.help], citadel, mind);
   }
 
+  /** MOB-3b: a touch screen: + and - work while the finger lies on them; every other button when it goes up, or the first finger of a pinch would press one. */
+  private fingerDown(x: number, y: number): void {
+    this.downAt = null;
+    if (!this.shown) return;
+    this.field.close.begin();
+    if (this.buttons.some((b) => b.repeat && inside(b.r, x, y))) return this.press(x, y);
+    this.downAt = { x, y };
+  }
+
+  private fingerUp(x: number, y: number): void {
+    const d = this.downAt;
+    this.downAt = null;
+    if (!this.shown || !d || this.field.close.used || Math.hypot(x - d.x, y - d.y) > 14) return;
+    if (this.buttons.some((b) => inside(b.r, d.x, d.y))) this.press(d.x, d.y);
+    else this.field.close.tap(d.x, d.y);
+  }
+
   private press(x: number, y: number, right = false): void {
     if (!this.shown) return;
     for (const b of this.buttons) {
@@ -493,6 +522,7 @@ export class AssaultScreen {
     const l = this.lay;
     const u = this.ui;
     const shot = this.shot(v);
+    this.field.closer = !this.result;
     this.field.draw(l.field, v.stage === 'landed' ? { ...v, torches: this.torches, gun: this.tab === 'plan' ? this.means.indexOf('gun') : -1, gunBeach: true } : v, shot, this.flagNow(v), seconds);
     this.buttons = [];
     u.begin();
@@ -517,13 +547,14 @@ export class AssaultScreen {
     const fighting = v.stage === 'fight';
     const tag = (p: { x: number; y: number }, words: string, fill: number): void => {
       const c = this.field.toScreen(p);
+      if (this.field.close.look.zoom > 1 && (c.x < 0 || c.x > l.field.w || c.y < l.field.y || c.y > l.field.y + l.field.h)) return; // (MOB-3b: out of the closer look)
       this.tag({ x: Math.max(16, Math.min(l.field.w - 16, c.x)), y: Math.max(l.field.y + 3, Math.min(l.field.y + l.field.h - 20, c.y)) }, words, fill, l.big);
     };
     (fighting ? v.yours : [...this.split, 0]).forEach((n, i) => {
       if (n > 0 && (fighting || this.tab === 'plan')) tag(at.yours[i]!, String(n), INK.red);
     });
     v.theirs.forEach((n, i) => {
-      if (n === 0 || (i === 3 && n === null)) return;
+      if (n === 0 || (i === 3 && n === null) || (this.touch && !fighting && i < 3)) return; // (MOB-3b: there the sign tells it)
       tag(at.theirs[i]!, n === null ? '?' : `${v.exact ? '' : '~'}${n}`, INK.blue);
     });
     // Their captain's shout with the sign of the style he shouts of.
@@ -554,9 +585,13 @@ export class AssaultScreen {
       return;
     }
     if (v.stage === 'landed') {
-      drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, undefined, v.fireAt);
+      if (this.touch) {
+        const watch = v.theirs.slice(0, 3).map((n) => (n === null ? '?' : n === 0 ? '' : `${v.exact ? '' : '~'}${n}`));
+        drawLandShort(u, (p) => this.field.toScreen(p), l.field, v.land, watch, v.fireAt, this.field.close.look.zoom > 1).forEach((r, i) => r && this.buttons.push({ r, act: () => this.tellLand(v, i) }));
+      } else drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, undefined, v.fireAt);
       if (v.grape && this.tab === 'plan') drawGateGun(u, (p) => this.field.toScreen(p));
-      this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
+      if (this.touch && this.tab === 'plan' && !this.bosun && v.blockedBy === '') this.button(l.leave, '< BACK', '', INK.plate, () => (this.tab = 'deeds')); // (the way to the ship is on the first page)
+      else if (!this.touch || this.bosun || v.blockedBy !== '') this.button(l.leave, v.fee > 0 ? `LEAVE  -${v.fee} G` : 'LEAVE', '', INK.post, () => this.host.onWithdraw());
       if (v.blockedBy !== '') this.drawWait(v);
       else if (this.tab === 'deeds') this.drawDeeds(v);
       else this.drawPlan(v);
@@ -617,6 +652,10 @@ export class AssaultScreen {
   private styleButton(r: Rect, s: WaveStyle): void {
     const u = this.ui;
     const on = this.style === s;
+    if (this.touch) {
+      drawOrderCard(u, r, s, on);
+      return void this.buttons.push({ r, act: () => this.pickStyle(s) });
+    }
     u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 4 : 1);
     const tight = r.w < 120;
     const ix = r.x + (tight ? 16 : 24);
@@ -655,20 +694,59 @@ export class AssaultScreen {
     u.text('main', ['YOUR BOATS WAIT. YOUR TURN COMES WHEN HIS BATTLE ENDS', 'YOUR TURN COMES WHEN HIS BATTLE ENDS'], l.panel.w / 2, l.panel.y + l.panel.h / 2 + 6, '#ffffff', 0.5, l.panel.w - 16);
   }
 
+  /** MOB-3b (your mock-up 26 Dec): four buttons in place of seven: QUICK, PLAN, TRICKS, and back to the ship. */
+  private drawShort(v: AssaultView): void {
+    const l = this.lay;
+    const u = this.ui;
+    const odds = bosunOdds(v);
+    const lead = (): void => this.lead(true, v);
+    const big = (i: number, icon: IconKey, word: string, fill: number, act: () => void): void => {
+      const r = l.short[i]!;
+      u.plate(r, fill, INK.light, 1, 2);
+      u.icon(icon, r.x + 20, r.y + r.h / 2, 2);
+      u.text('wide', word, r.x + 38 + (r.w - 42) / 2, r.y + r.h / 2 - 8, '#ffffff', 0.5, r.w - 44);
+      this.buttons.push({ r, act });
+    };
+    big(0, 'swords', 'QUICK', odds === 'BAD' ? INK.post : INK.red, lead);
+    big(1, 'sliders', 'PLAN', INK.green, () => (this.tab = 'plan'));
+    big(2, 'coin', 'TRICKS', 0x9a6a10, () => (this.tricks = true));
+    const back = l.short[3]!;
+    u.plate(back, INK.post, INK.light, 1, 2);
+    u.icon('exit', back.x + back.w / 2, back.y + back.h / 2 - (v.fee > 0 ? 5 : 0), 2);
+    if (v.fee > 0) u.text('main', `-${v.fee} G`, back.x + back.w / 2, back.y + back.h - 12, '#ffe066', 0.5, back.w - 4);
+    this.buttons.push({ r: back, act: () => this.host.onWithdraw() });
+    u.plate(l.odds, INK.panel, odds === 'BAD' ? 0xff7a5a : odds === 'GOOD' ? 0x7ee06a : INK.gold, 0.92, 2);
+    u.icon('swords', l.odds.x + 17, l.odds.y + l.odds.h / 2, 2);
+    u.text('wide', `${bosunParty(v)} ${odds}`, l.odds.x + 34 + (l.odds.w - 38) / 2, l.odds.y + l.odds.h / 2 - 8, odds === 'BAD' ? '#ff9a7a' : odds === 'GOOD' ? '#9be89a' : '#ffe066', 0.5, l.odds.w - 40);
+    this.buttons.push({ r: l.odds, act: lead });
+  }
+
   private drawDeeds(v: AssaultView): void {
     const l = this.lay;
+    if (this.touch && !this.tricks && !this.bribing) return this.drawShort(v);
     if (this.bribing) {
       ROAD_WORDS.forEach((w, i) => this.button(l.cards[i]!, `BRIBE ${w}`, 'HALF LEAVE', INK.post, () => this.send('bribe', i)));
-      this.button(l.cards[3]!, 'BACK', '', INK.plate, () => (this.bribing = false));
+      if (!this.touch) this.button(l.cards[3]!, 'BACK', '', INK.plate, () => (this.bribing = false));
     } else {
       v.deeds.forEach((d, i) =>
         this.deedCard(l.cards[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed]], d.open ? d.price : d.why, d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
       );
     }
+    if (this.touch) return this.button(l.onward, '< BACK', '', INK.plate, () => {
+      if (this.bribing) this.bribing = false;
+      else this.tricks = false;
+    });
     this.button(l.onward, 'PLAN >', 'YOU LEAD', INK.green, () => (this.tab = 'plan'));
     if (this.bribing) return;
     const odds = bosunOdds(v);
     this.button(l.quick, 'QUICK STORM', `BOSUN, ${bosunParty(v)} MEN. ODDS: ${odds}`, odds === 'BAD' ? INK.post : INK.red, () => this.lead(true, v));
+  }
+
+  /** MOB-3b: a tap on a sign: the same in words. */
+  private tellLand(v: AssaultView, i: number): void {
+    const kind = v.land.sides[i]!;
+    const n = v.theirs[i];
+    this.note = { text: `${ROAD_WORDS[i]}: ${LAND_WORDS[kind]}, ${i === v.fireAt && kind === 'bush' ? 'LIT BY A FIRE' : LAND_HELP[kind]}. ${n === null ? 'WATCH NOT KNOWN' : `WATCH ${v.exact ? '' : '~'}${n}`}`, colour: '#ffe066', left: NOTE_SECONDS };
   }
 
   private send(deed: VillageDeed, road?: number): void {

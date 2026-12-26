@@ -115,7 +115,7 @@ function phoneLayout(w: number, h: number): BoardLayout {
   const scene = { x: 0, y: headH, w, h: h - headH - panelH };
   const y = panel.y + 4;
   const rowH = panelH - 8;
-  const sideW = Math.min(66, Math.max(50, Math.floor(w * 0.155)));
+  const sideW = Math.min(60, Math.max(50, Math.floor(w * 0.155))) /* MOB-3b: the orders got the room for one big word */;
   const cardsW = w - 2 * m - 2 * sideW - 2 * gap;
   const edgeW = 52;
   const edgeH = Math.min(38, Math.floor((scene.h - 8 - 2 * 3) / 3));
