@@ -80,6 +80,7 @@ export interface BotState {
   quietSeconds?: number; // seconds in a fight without firing a broadside (then it closes in)
   blockedSeconds?: number; // MP-11: how long a friend has stood on its line of fire (it holds the fire meanwhile)
   rammer?: boolean; // it has rammed an enemy on purpose and hit: now it likes the tactic (chain, grape, ram)
+  flank?: { board?: 'port' | 'starboard'; way?: BotState['route'] }; // ST-3: a friend fights her broadside on: this bot goes for her stern
   // --- M3 step 7b: crew spirit and running ---
   fear?: number; // grows with hits, men lost and near misses (more under a black flag), fades slowly
   weighLeft?: number; // seconds until it weighs its chances again (3-6 s, random)

@@ -45,6 +45,29 @@ export interface OrderParams {
   villageRoundM: number; // the way goes round a hostile village at this distance (her guns reach 220 m)
   whirlpoolRoundM: number;
   whirlpoolSeeM: number;
+  man: ManParams;
+}
+
+/** ST-3: what the helmsman does about one enemy until you say otherwise: keep 80 / 140 / 250 m off her broadside on, get astern of her, or run. */
+export type Manoeuvre = 'near' | 'mid' | 'far' | 'stern' | 'away';
+
+/** ST-3: the numbers of the manoeuvres (data/orders.json `man`). */
+export interface ManParams {
+  nearM: number;
+  midM: number;
+  farM: number;
+  giveM: number; // an order is taken for a ship no farther than this
+  lostSeconds: number; // out of sight this long: the manoeuvre ends
+  freeM: number; // running: this far away you are free
+  sternM: number; // he crosses her wake this far astern
+  sternArcDeg: number; // within this of her keel line, astern: here the broadside rakes
+  sternReachM: number; // ... and no farther than this
+  sideM: number; // on the way round he keeps this far off her side
+  readySeconds: number; // he turns broadside on when a side is loaded, or will be within this
+  leadMaxSeconds: number; // he aims at where she will be, this far ahead at most
+  gainM: number; // side by side: 1 m/s faster for so many metres she is ahead ...
+  gainMps: number; // ... at most this much
+  mateM: number; // bots: a friend this close who fights the same enemy: I go for her stern
 }
 
 /** D73: the player's route. The autopilot steers the ship to each point in turn (rudder only; the sails stay the player's). */
@@ -65,6 +88,7 @@ export interface AutoRoute {
   groundings?: number; // times aground on this route
   wasAground?: boolean; // aground at the last think
   nearEnemy?: boolean; // an enemy warship was within enemyM at the last think (the ship then sails slower, F13)
+  man?: { order: Manoeuvre; targetId: number; x: number; y: number; lost: number; tack: -1 | 0 | 1; tackSeconds: number; board?: 'port' | 'starboard'; way?: BotState['route'] }; // ST-3: a manoeuvre: it goes before the route, which waits
   // SO-1: the standing orders at work
   meet?: {
     kind: MeetKind | 'village'; act: OrderAct; id: number; x: number; y: number; seconds: number; clear: number; hunted?: number; side?: 1 | -1; hand?: number; tack: -1 | 0 | 1; tackSeconds: number;

@@ -84,6 +84,8 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **MOB-5** (done 26 Dec, D176, `dev-log-mob-5.md`) | Network: tunnel, safety, signs | Next: a trial, MOB-6 ship prediction |
 | **VB-2e** (done 26 Dec, D177, `dev-log-vb-2e.md`) | Relief and siege | |
 | **VB-2f** (done 26 Dec, D178, `dev-log-vb-2f.md`) | Spies and people | |
+| **ST-3** (done 26 Dec, D179, `dev-log-st-3.md`) | Manoeuvres | |
+| **UI-11** (done 26 Dec, D180, `dev-log-ui-11.md`) | One letter size | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

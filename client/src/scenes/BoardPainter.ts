@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { letters } from '../view/letters';
 import { iconSize } from '../view/boardingIcons';
 import type { IconKey } from '../view/boardingIcons';
 import type { Rect } from '../view/boardingLayout';
@@ -81,6 +82,12 @@ export class BoardPainter {
     const list = typeof words === 'string' ? [words] : words;
     let used = kind;
     const fits = (): boolean => maxW <= 0 || t.width <= maxW;
+    // UI-11: NORMAL and LARGE letters: a small line in the wide clear font where it fits (the same height), else as before
+    if (kind === 'small' && maxW > 0 && letters() > 0) {
+      this.setKind(t, 'main', colour);
+      paint(t, list[0]!, colour);
+      if (fits()) return t.setPosition(Math.round(x - t.width * originX), Math.round(y)).setVisible(true);
+    }
     outer: for (let k = LADDER.indexOf(kind); k < LADDER.length; k++) {
       used = LADDER[k]!;
       this.setKind(t, used, colour);

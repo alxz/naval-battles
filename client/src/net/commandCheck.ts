@@ -9,6 +9,7 @@
 import { AMMO } from '../sim/data';
 import { REFIT_PLACES } from '../sim/refit';
 import { MIND_WHYS } from '../sim/types';
+import { MANOEUVRES } from '../sim/manoeuvre';
 import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
 
 /** The host's own commands: a client may never send them. */
@@ -97,6 +98,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   setRoute: all(points, maybe('known', known)),
   clearRoute: nothing,
   setCourse: number('headingRad'),
+  manoeuvre: all(word('order', MANOEUVRES), whole('targetId')),
   setOrders: (f) => (isObject(f['orders']) ? null : 'orders is not a table'), // the words inside are cleaned by sim/orders.ts cleanOrders
   callHelp: nothing,
   jettison: nothing,

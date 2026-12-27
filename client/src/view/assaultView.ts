@@ -16,6 +16,7 @@ import type { Belief } from '../sim/assaultBrain';
 import { beliefOf, defendersSeen, sentriesSeen } from '../sim/villageBelief';
 import { mayRevolt, revoltChance, strawSeen } from '../sim/spies';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
+import { letterButton } from './boardingLayout';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 
@@ -317,6 +318,7 @@ export interface AssaultLayout {
   roads: { minus: Rect; count: Rect; plus: Rect; means: Rect }[];
   helps: Rect[]; // over the field, for the thrown back groups
   leave: Rect;
+  letters: Rect; // UI-11: a:A, beside it
   tricks: Rect[]; // VB-2c: over the START button: the lights, the field
   relief: Rect; // VB-2e: under the last line of news: the help that comes
   siege: { food: Rect; spirit: Rect; block: Rect; sea: Rect; stop: Rect }; // VB-2e: the panel while the ring stands
@@ -366,7 +368,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const salvo = { x: gap, y: leave.y - trickH - gap, w: trickW, h: trickH };
   const helpW = big ? 104 : 86;
   const helps = [0.2, 0.5, 0.8].map((k) => ({ x: Math.round(w * k - helpW / 2), y: field.y + field.h - (big ? 24 : 20) - gap, w: helpW, h: big ? 24 : 20 }));
-  const quickW = big ? 210 : 176;
+  const quickW = big ? 210 : Math.min(176, w - 2 * (122 + 2 * gap)); // (UI-11: LARGE letters: clear of SIEGE)
   const quick = { x: Math.round((w - quickW) / 2), y: field.y + field.h - (big ? 40 : 32) - gap, w: quickW, h: big ? 40 : 32 };
   const bx = Math.round(w * 0.8 + helpW / 2) + gap; // right of the third group's button
   const bosun = { x: bx, y: leave.y, w: w - gap - bx, h: leave.h };
@@ -387,7 +389,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
     sea: { x: 3 * gap + col * 3, y: by, w: ready.x - 4 * gap - col * 3, h: bh },
     stop: leave,
   };
-  return { relief, siege, big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, short, odds, quick, bosun, cry, whisper, line };
+  return { relief, siege, big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, letters: letterButton(leave), tricks, salvo, short, odds, quick, bosun, cry, whisper, line };
 }
 
 /** VB-2f: the secret deeds: four of them, or five when the villagers may be called to rise. */

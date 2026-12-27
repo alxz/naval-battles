@@ -16,10 +16,13 @@ export function drawOrderCard(u: BoardPainter, r: Rect, style: WaveStyle, on: bo
   const mid = r.y + r.h / 2;
   const box = big ? 28 : r.w < 100 ? 16 : 18;
   const right = { x: r.x + r.w - box - 4, y: Math.round(mid - box / 2), w: box, h: box };
-  u.icon(ORDER_ICONS[style], r.x + (big ? 20 : 15), mid, 2, grey ? 0x7a8a9a : 0xffffff);
+  // UI-11: the three words in one kind of letters: a narrow card (LARGE letters) has a small sign and the middle font
+  const tight = !big && r.w < 100;
+  u.icon(ORDER_ICONS[style], r.x + (big ? 20 : tight ? 10 : 15), mid, tight ? 1 : 2, grey ? 0x7a8a9a : 0xffffff);
   u.plate(right, INK.post, INK.edge);
   u.icon(ORDER_ICONS[ORDER_BEATS[style]], right.x + box / 2, mid, big ? 2 : 1, grey ? 0x7a8a9a : 0xffffff);
-  const x = r.x + (big ? 34 : 27);
+  const x = r.x + (big ? 34 : tight ? 17 : 27);
   const room = right.x - x;
-  u.text('wide', style.toUpperCase(), x + room / 2, mid - 8, grey ? '#8a99a8' : INK.dark, 0.5, room);
+  const wide = room >= 76;
+  u.text(wide ? 'wide' : 'main', style.toUpperCase(), x + room / 2, mid - (wide ? 8 : 4), grey ? '#8a99a8' : INK.dark, 0.5, room);
 }

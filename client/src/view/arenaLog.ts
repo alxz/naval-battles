@@ -805,6 +805,8 @@ export class ArenaLog {
       } else if (e.type === 'lifeboat') {
         this.lifeboats++;
         this.add(now, `LIFEBOAT: ${e.men} men of ${who(world, e.shipId)} row away`);
+      } else if (e.type === 'manoeuvre') {
+        this.add(now, `HELM: ${who(world, e.shipId)}: ${e.what === 'start' ? 'takes the order' : 'ends'} ${e.order.toUpperCase()} against ${who(world, e.targetId)}${e.what === 'start' ? '' : ` (${e.what})`}`);
       } else if (e.type === 'helm') {
         const what = e.what === 'land' ? `LAND AHEAD: ${e.island ?? 'land'} on the way, the helmsman goes round` : e.what === 'enemy' ? 'ENEMY IN SIGHT: the autopilot keeps the route, sails 25% slower' : e.what === 'aground' ? 'AGROUND AGAIN: the helmsman gives up, the autopilot is off' : e.what !== 'noWay' ? helmOrderWords(e.what, e.kind, e.targetId ? who(world, e.targetId) : e.island) : 'NO WAY ROUND: the helmsman finds no way to the next point, the autopilot is off';
         this.add(now, `HELM: ${who(world, e.shipId)}: ${what}`);

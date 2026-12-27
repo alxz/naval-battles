@@ -1,13 +1,12 @@
 import type Phaser from 'phaser';
 import type { Rect } from '../view/hudLayout';
-import { loadTextSize, saveTextSize } from '../view/textSize';
+import { messageSize, setMessageSize } from '../view/messageSize';
 import { targetBox } from '../view/targetBox';
 import type { TargetAsk } from '../view/targetInfo';
 import { INK, drawScroll } from './scrollPaper';
 import { paint, textStyle } from './text';
 
 const PAD = 14;
-const FONT_KEY = 'csg.targetFont';
 
 export interface TargetWindowData {
   title: string;
@@ -35,7 +34,9 @@ export class TargetWindow {
   private readonly onAnswer: (yes: boolean) => void;
   private readonly size: Phaser.GameObjects.Text;
   private readonly sizeZone: Phaser.GameObjects.Zone;
-  private large = loadTextSize(FONT_KEY, 1) > 0;
+  private get large(): boolean {
+    return messageSize() === 'large';
+  }
   private rect: Rect | null = null;
   private key = '';
 
@@ -68,8 +69,7 @@ export class TargetWindow {
 
   /** UI-10: the button, the wheel, two fingers. */
   setLarge(large: boolean): void {
-    this.large = large;
-    saveTextSize(FONT_KEY, large ? 1 : 0);
+    setMessageSize(large ? 'large' : 'normal');
     this.key = ''; // drawn again in the next frame
   }
 
@@ -92,7 +92,7 @@ export class TargetWindow {
 
   /** `card`: the target card; the window stands under it on a computer, over it on a phone. Call every frame while it is open. */
   show(width: number, height: number, card: Rect, above: boolean, d: TargetWindowData): void {
-    const key = JSON.stringify([width, height, card, d]);
+    const key = JSON.stringify([width, height, card, d, this.large]);
     if (key === this.key) return;
     this.key = key;
     const box = targetBox(width, height, d.rows, d.ask !== null, this.large, d.title);

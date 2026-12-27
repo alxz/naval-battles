@@ -5,7 +5,7 @@ import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
 import type { BattleReport } from './report';
 import type { ReliefNews, SiegeNews, GunNews, TrailEnd, VillageDeed } from './village';
 import type { AmmoType, Side } from './guns';
-import type { MeetKind } from './orders';
+import type { Manoeuvre, MeetKind } from './orders';
 import type { HappeningKind, WeatherKind } from './sea';
 import type { SightLevel } from './sight';
 import type { ContractKind, RumourKind } from './town';
@@ -173,6 +173,7 @@ export type SimEvent =
   | { type: 'portBlocked'; shipId: number; port: string; seconds: number }
   | { type: 'routePlanned'; shipId: number; stops: { x: number; y: number }[]; kind: 'ports' | 'islands' } // M4b step 5b-1: a bot got its default route
   | { type: 'helm'; shipId: number; what: 'land' | 'enemy' | 'noWay' | 'aground' | 'evade' | 'alarm' | 'resume' | 'persist' | 'round' | 'attack' | 'breakoff' | 'alongside' | 'silenced' | 'giveUp'; island?: string; kind?: MeetKind; targetId?: number } // M4g (D106): new land on the way (he goes round), or he gives the helm back
+  | { type: 'manoeuvre'; shipId: number; targetId: number; order: Manoeuvre; what: 'start' | 'lost' | 'free' | 'done' | 'aground' } // ST-3: the helmsman takes the order, or gives the helm back
   | { type: 'routePoint'; shipId: number; left: number } // D73: a route point reached; `left` points still ahead (0: the autopilot is off) // D74: a bot gives up a port it cannot get into
   | { type: 'ramDecision'; shipId: number; enemyId: number; go: boolean; distance: number; desperate?: boolean } // desperate (M3 step 7b): a runner that cannot get away turns to ram
   | { type: 'rammerLearned'; shipId: number; enemyId: number }

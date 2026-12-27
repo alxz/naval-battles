@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import viewJson from '../data/view.json';
 import { isPhoneScreen, pixelLayout } from '../view/pixelLayout';
-import { scaleLowerBy, uiSize } from '../view/uiSize';
+import { letters, scaleStep } from '../view/letters';
 import type { PixelLayout } from '../view/pixelLayout';
 
 /**
@@ -13,6 +13,7 @@ export class ScreenFit {
   readonly isPhone: boolean;
   targetHeight: number;
   layout: PixelLayout;
+  private fight = false;
   private readonly scale: Phaser.Scale.ScaleManager;
   private readonly onChange: (layout: PixelLayout) => void;
 
@@ -40,6 +41,13 @@ export class ScreenFit {
     window.removeEventListener('orientationchange', this.onTurn);
   }
 
+  /** UI-11: a boarding or a village fills the screen: it has its own pixel scale (view/letters.ts). */
+  setFight(on: boolean): void {
+    if (on === this.fight) return;
+    this.fight = on;
+    if (this.measure().pixelScale !== this.layout.pixelScale) this.apply();
+  }
+
   /** Measure the window again and resize the game. */
   apply(): void {
     this.layout = this.measure();
@@ -59,6 +67,6 @@ export class ScreenFit {
   }
 
   private measure(): PixelLayout {
-    return pixelLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, this.targetHeight, this.isPhone ? 0 : viewJson.minLogicalWidth, this.isPhone ? scaleLowerBy(uiSize()) : 0);
+    return pixelLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, this.targetHeight, this.isPhone ? 0 : viewJson.minLogicalWidth, scaleStep(letters(), this.fight, this.isPhone));
   }
 }

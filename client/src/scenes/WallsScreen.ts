@@ -3,6 +3,8 @@
 // in the strong house he answers the terms. The pure part is view/wallsView.ts. It only sends commands. Keys: R V H = the order, Esc = back.
 import type Phaser from 'phaser';
 import type { SimEvent, VillageTrick, WaveStyle } from '../sim/types';
+import { letters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize } from '../view/textSize';
 import { gunNews, tagPlaces } from '../view/assaultView';
 import type { AssaultResult, FieldShot } from '../view/assaultView';
 import { FIGHT_T } from '../view/assaultFight';
@@ -307,13 +309,15 @@ export class WallsScreen {
     const foe = u.text('main', `${v.foe}${posts ? '' : ` ${v.hidden ? (v.them > 0 ? `${v.them}+?` : '?') : v.them}`}`, l.header.w - 6, hy, '#a9c0ff', 1, l.header.w * 0.22);
     this.bar(l.header.w - 12 - foe.width - barW, hy, barW, v.themSpirit, INK.theirs, true);
     const title = posts ? `${v.name}: TO ARMS!` : v.phase === 'citadel' ? 'LAST STAND' : v.phase === 'square' ? `THE SQUARE, ROUND ${v.round}` : `DEFENCE, ROUND ${v.round}`;
-    u.text('main', [title, title.replace(', ROUND', '')], l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 105));
+    u.text('main', [title, posts ? 'TO ARMS!' : title.replace(', ROUND', ''), title.replace('THE SQUARE, ROUND', 'SQUARE')], l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 105));
     if (this.acting) return this.drawVerdict();
     if (this.result) return this.drawResult(this.result);
     const at = tagPlaces(shot, v.kind, v.phase === 'citadel');
     (posts ? [...this.split, 0] : v.yours).forEach((n, i) => n > 0 && (i < 3 || v.phase !== 'roads') && this.tag(at.theirs[i]!, v.straw?.road === i ? `${n}+${v.straw.men} STRAW` : String(n), INK.red));
     if (!posts) v.theirs.forEach((n, i) => n !== 0 && this.tag(at.yours[i]!, n === null ? '?' : String(n), INK.blue));
-    if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD, v.fireAt);
+    const low = l.tricksPlate.y + l.tricksPlate.h + 2; // UI-11: the signs of the land stay under the two plates
+    const room = l.field.y + l.field.h - low; // LARGE letters on a phone: no room for them, the road names below stay
+    if (posts && room >= 90) drawLand(u, (p) => this.field.toScreen(p), { ...l.field, y: low, h: room }, v.land, LAND_GUARD, v.fireAt);
     if (posts && v.grape) drawGateGun(u, (p) => this.field.toScreen(p));
     if (!posts && this.news !== '' && (v.phase === 'roads' || v.phase === 'square')) {
       u.plate(l.note, INK.panel, INK.gold, 0.92);
@@ -330,6 +334,7 @@ export class WallsScreen {
     if (posts) this.drawPosts(v);
     else if (v.stage === 'terms') this.drawTerms(v);
     else this.drawOrders(v);
+    if (v.stage !== 'terms') this.button(l.letters, TEXT_SIZE_LABELS[letters()], '', INK.plate, () => setLetters(nextTextSize(letters()))); // UI-11
     if (v.stage !== 'terms') this.button(l.leave, 'TO THE SHIP', '', INK.post, () => this.leave());
     u.end();
   }
@@ -348,7 +353,7 @@ export class WallsScreen {
         this.buttons[this.buttons.length - 1]!.repeat = true;
       }
       u.plate(r.count, INK.red, INK.light);
-      u.text('small', `MEN ${ROADS[i]}`, r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
+      u.text('small', [`MEN ${ROADS[i]}`, ROADS[i]!, i === 1 ? 'MID' : ROADS[i]!], r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
       u.text('big', String(this.split[i]), r.count.x + r.count.w / 2, r.count.y + r.count.h / 2 - 4, '#ffffff', 0.5, r.count.w - 4);
     });
     if (v.siege) {

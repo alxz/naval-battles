@@ -21,5 +21,6 @@
   "portHomeM": 600,
   "villageRoundM": 240,
   "whirlpoolRoundM": 320,
-  "whirlpoolSeeM": 1500
+  "whirlpoolSeeM": 1500,
+  "man": { "nearM": 80, "midM": 140, "farM": 250, "giveM": 1500, "lostSeconds": 8, "freeM": 900, "sternM": 75, "sternArcDeg": 24, "sternReachM": 150, "sideM": 110, "readySeconds": 2, "leadMaxSeconds": 12, "gainM": 15, "gainMps": 4, "mateM": 350 }
 }

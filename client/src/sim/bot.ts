@@ -39,7 +39,8 @@ import type { Port } from './port';
 import { paramsOfCharacter } from './character';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
 import { CONVOY, escortSpares, recallEscort, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
-import { BOTS, DAMAGE, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
+import { BOTS, DAMAGE, ORDERS, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
+import { sternMove } from './manoeuvre';
 import { polarShare } from './polar';
 import { batteryAmmo, gunsOn, isChaser, predictLanding, reloadLeft, sideAngleRad } from './guns';
 import { aimBearingRel, batteryOrigin, planAimedFire, settleStep } from './aim';
@@ -270,6 +271,16 @@ export function broadsideHeading(bearingRad: number, distance: number, side: Sid
   const bend = clamp((distance - p.preferredRange) / p.rangeBand, -1, 1);
   const b = degToRad(p.rangeBendDeg) * bend; // > 0: turn the bow toward the enemy
   return side === 'port' ? normalizeAngle(bearingRad + Math.PI / 2 - b) : normalizeAngle(bearingRad - Math.PI / 2 + b);
+}
+
+/** ST-3: does a friend nearer to her fight the same enemy broadside on? (Once I go for her stern I keep at it while he fights.) */
+function mateOn(world: World, bot: BotState, ship: ShipState, enemy: ShipState, distance: number): boolean {
+  return world.bots.some((b) => {
+    if (b === bot || b.enemyId !== enemy.id || b.mode !== 'engage' || b.flank) return false;
+    const s = world.ships.find((o) => o.id === b.shipId);
+    if (!s || s.sunk || s.struck || s.team !== ship.team || Math.hypot(s.x - ship.x, s.y - ship.y) > ORDERS.man.mateM) return false;
+    return !!bot.flank || Math.hypot(s.x - enemy.x, s.y - enemy.y) < distance;
+  });
 }
 
 /** ST-1: the side to turn to the enemy so that the course leads toward her stern (bearing to her, her heading). */
@@ -1298,11 +1309,17 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
       goal = interceptBearing(ship, enemy, p);
       sails = 1;
     }
+    // ST-3: two against one: a friend holds her broadside, so I go for her stern (sim/manoeuvre.ts).
+    if (!blocked && !weak && !bot.rammer && mateOn(world, bot, ship, enemy, distance)) {
+      bot.flank ??= {};
+      ({ headingRad: goal, sails } = sternMove(world, bot.flank, ship, enemy, islands));
+    } else delete bot.flank;
     if (blocked) {
       goal = via(enemy);
       sails = 1;
     }
   }
+  if (bot.mode !== 'engage') delete bot.flank;
   // M3 step 7b (headless arena: a sloop that had escaped into the Isla Verde harbour ground along the
   // inlet's bank for minutes on its way out): inside a harbour up an inlet, whatever it is after, a
   // bot first sails out through the inlet's mouth.

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import tune from '../data/boardScreen.json';
 import type { PostingSettings } from '../view/settings';
+import { letters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize } from '../view/textSize';
 import { nestPlaces, officersLeft } from '../sim/boarding2';
 import { BOARD_CRIES, NET, WAVE } from '../sim/data';
 import type { AttackAim, AttackPlan, AttackPost, Boarding, DefenceAim, DefencePlan, DefencePost, ShipState, SimEvent, WaveReport, WaveStyle, World } from '../sim/types';
@@ -838,6 +840,7 @@ export class BoardScreen {
       this.edge = 'none';
     };
     const sound = (): void => this.host.onSound();
+    const letterSize = (): void => setLetters(nextTextSize(letters()));
     const labels = (): void => {
       setLabelMode(nextLabelMode(labelMode()));
       this.note(labelModeName(labelMode()));
@@ -852,10 +855,12 @@ export class BoardScreen {
       add(l.log, 'log', openLog);
       add(l.sound, 'sound', sound);
       add(l.labels, 'labels', labels);
+      add(l.letters, 'letters', letterSize);
     } else if (this.edge === 'menu') {
       add(l.log, 'log', openLog);
       add(l.sound, 'sound', sound);
       add(l.labels, 'labels', labels);
+      add(l.letters, 'letters', letterSize);
       add(l.auto, 'auto', () => this.toggleAuto());
       if (this.phase === 'plan') {
         add(l.strike, att ? 'leave' : 'strike', () => this.leaveOrStrike());
@@ -1112,9 +1117,10 @@ export class BoardScreen {
     const words = d ? (d.offer ? `TAKE ${d.gold} GOLD AND LET US GO` : `${d.gold} GOLD OR WE FIGHT`) : this.phase === 'plan' && !this.waitingStep ? this.info.cry : '';
     if (!words) return;
     const u = this.ui;
-    const kind: TextKind = l.big ? 'main' : 'small';
-    const w = l.big ? Math.min(140, Math.floor(sc.w * 0.215)) : Math.min(84, Math.floor(sc.w * 0.2));
-    const px = l.big ? 8 : 6;
+    const clear = l.big || letters() > 0; // UI-11: all the lines of a shout in one kind of letters
+    const kind: TextKind = clear ? 'main' : 'small';
+    const w = l.big ? Math.min(140, Math.floor(sc.w * 0.215)) : clear ? Math.min(100, Math.floor(sc.w * 0.235)) : Math.min(84, Math.floor(sc.w * 0.2));
+    const px = clear ? 8 : 6;
     const lines = wrapWords(words, w - 14, (s) => s.length * px);
     const lh = l.big ? 12 : 9;
     const h = lines.length * lh + (l.big ? 12 : 8);
@@ -1166,11 +1172,12 @@ export class BoardScreen {
       else u.text('main', 'MENU', l.menu.x + l.menu.w / 2, l.menu.y + 6);
       return;
     }
-    for (const r of [l.log, l.sound, l.labels]) u.plate(r, INK.panel, INK.edge, 0.85);
+    for (const r of [l.log, l.sound, l.labels, l.letters]) u.plate(r, INK.panel, INK.edge, 0.85);
     u.icon('lines', l.log.x + 11, l.log.y + 9);
     u.icon('speaker', l.sound.x + 11, l.sound.y + 9, 1, this.host.soundOn() ? 0xffffff : 0x66727e);
     if (!this.host.soundOn()) u.icon('cross', l.sound.x + 11, l.sound.y + 9, 1, 0xff6a58);
     u.text('small', this.labelsWord(), l.labels.x + 11, l.labels.y + 4, '#ffe066');
+    u.text('main', TEXT_SIZE_LABELS[letters()], l.letters.x + 23, l.letters.y + 5, '#ffe066');
   }
 
   private labelsWord(): string {
@@ -1202,6 +1209,8 @@ export class BoardScreen {
     button(l.sound, 'speaker', [this.host.soundOn() ? 'SOUND' : 'SOUND OFF'], false, !this.host.soundOn());
     u.plate(l.labels, INK.panel, INK.edge, 0.72);
     u.text('main', this.labelsWord(), l.labels.x + l.labels.w / 2, l.labels.y + 4, '#ffe066');
+    u.plate(l.letters, INK.panel, INK.edge, 0.72);
+    u.text('main', TEXT_SIZE_LABELS[letters()], l.letters.x + l.letters.w / 2, l.letters.y + 4, '#ffe066');
   }
 
   /** The three styles, the men, READY. */
@@ -1403,8 +1412,9 @@ export class BoardScreen {
     u.begin();
     if (this.tip) {
       const big = this.lay.big;
-      const px = big ? 8 : 6;
-      const kind: TextKind = big ? 'main' : 'small';
+      const clear = big || letters() > 0;
+      const px = clear ? 8 : 6;
+      const kind: TextKind = clear ? 'main' : 'small';
       const lh = big ? 12 : 9;
       const lines = wrapWords(tipText(this.tip.key), Math.min(big ? 330 : 220, this.width - 28), (s) => s.length * px);
       const w = Math.max(...lines.map((s) => s.length)) * px + 14;

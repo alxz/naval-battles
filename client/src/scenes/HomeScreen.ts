@@ -3,6 +3,8 @@
 // Keys: left / right = a man (Shift: 10), 0 = the elder decides, 1-5 = the guard, Enter or Esc = sail on. A tap on a post gathers the guard there.
 import Phaser from 'phaser';
 import type { SimEvent } from '../sim/types';
+import { letters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize } from '../view/textSize';
 import { tagPlaces } from '../view/assaultView';
 import { inside, sliderKnobX, sliderValueAt } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
@@ -165,6 +167,7 @@ export class HomeScreen {
     const v = this.view;
     if (!v) return;
     const l = this.lay;
+    if (inside(l.letters, x, y)) return setLetters(nextTextSize(letters())); // UI-11
     if (inside(l.done, x, y)) return this.done();
     if (inside(l.minus, x, y) || inside(l.plus, x, y)) {
       const sign = inside(l.plus, x, y) ? 1 : -1;
@@ -234,6 +237,8 @@ export class HomeScreen {
       u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
       u.text('main', ARMS_WORDS[a], r.x + r.w / 2, r.y + r.h / 2 - 4, INK.dark, 0.5, r.w - 4);
     });
+    u.plate(l.letters, INK.panel, INK.edge, 0.85);
+    u.text('main', TEXT_SIZE_LABELS[letters()], l.letters.x + l.letters.w / 2, l.letters.y + 6, '#ffe066');
     u.plate(l.done, INK.green, INK.light);
     u.text('big', ['SAIL ON', 'SAIL'], l.done.x + l.done.w / 2, l.done.y + l.done.h / 2 - 8, '#ffffff', 0.5, l.done.w - 6);
     u.end();

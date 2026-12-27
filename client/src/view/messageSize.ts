@@ -1,40 +1,22 @@
 // LS-5b (your wish 18 Dec): the message scrolls are big (up to 70% of the width and 60% of the height) with large letters,
-// and a switch [a: A] in the header of the message flips between small and large letters. Kept in the browser.
+// and a switch [a: A] in the header of the message flips between small and large letters.
 import { wrapWords } from './boardingUi';
+import { letters, setSmallLetters } from './letters';
 
 export type MessageSize = 'normal' | 'large';
 
-const KEY = 'naval.messageSize';
-let current: MessageSize | null = null;
-
+/** UI-11: a parchment has two sizes: SMALL letters, or the larger ones (view/letters.ts keeps the one choice of the game). */
 export function messageSize(): MessageSize {
-  if (current !== null) return current;
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(KEY);
-  } catch {
-    saved = null;
-  }
-  current = saved === 'normal' ? 'normal' : 'large';
-  return current;
+  return letters() === 0 ? 'normal' : 'large';
 }
 
 export function setMessageSize(size: MessageSize): void {
-  current = size;
-  try {
-    localStorage.setItem(KEY, size);
-  } catch {
-    // kept in memory only
-  }
+  setSmallLetters(size === 'normal');
 }
 
 /** UI-10: the wheel or two fingers over a parchment: 1 bigger, -1 smaller. */
 export function stepMessageSize(by: number): void {
   if (by !== 0) setMessageSize(by > 0 ? 'large' : 'normal');
-}
-
-export function forgetMessageSize(): void {
-  current = null;
 }
 
 export const MAX_W_SHARE = 0.7;

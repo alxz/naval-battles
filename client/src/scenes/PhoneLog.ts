@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import { clockText } from '../view/messageLog';
 import type { LogMessage } from '../view/messageLog';
 import { shortMessage } from '../view/shortMessage';
-import { loadTextSize, nextTextSize, saveTextSize, stepTextSize, TEXT_SIZE_LABELS } from '../view/textSize';
+import { letters, setLetters } from '../view/letters';
+import { nextTextSize, stepTextSize, TEXT_SIZE_LABELS } from '../view/textSize';
 import type { TextSize } from '../view/textSize';
 import { wrapWords } from '../view/boardingUi';
 import { makeIconTextures } from './iconTextures';
@@ -16,7 +17,6 @@ const LETTERS = [
   { rowH: 44, px: 16, icon: 2, chars: 11.5 },
   { rowH: 58, px: 24, icon: 3, chars: 17.2 },
 ] as const;
-const LETTERS_KEY = 'naval.logLetters';
 const INK = { plain: '#3c2210', good: '#1e6e28', bad: '#a02819', dim: '#785a32' };
 
 /**
@@ -32,7 +32,9 @@ export class PhoneLog {
   private readonly closeZone: Phaser.GameObjects.Zone;
   private readonly sizeText: Phaser.GameObjects.Text;
   private readonly sizeZone: Phaser.GameObjects.Zone;
-  private letters: TextSize = loadTextSize(LETTERS_KEY);
+  private get letters(): TextSize {
+    return letters();
+  }
   private readonly scene: Phaser.Scene;
   private shown = false;
   private key = '';
@@ -89,9 +91,7 @@ export class PhoneLog {
   }
 
   private setLetters(size: TextSize): void {
-    if (size === this.letters) return;
-    this.letters = size;
-    saveTextSize(LETTERS_KEY, size);
+    setLetters(size);
   }
 
   /** Two fingers: 1 bigger, -1 smaller. */

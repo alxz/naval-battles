@@ -18,6 +18,7 @@
   "rangeRingLabelAlpha": 0.5,
   "fireArcAlpha": 0.06,
   "autoZoom": true,
+  "helmPadM": 900,
   "autoZoomMarginPx": 36,
   "autoZoomSpareInPx": 24,
   "closeFightRange": 120,

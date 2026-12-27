@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'VB-2f: spies and people. Your spy stays in the village and whispers their style before each round: right two times out of three, unless the captain on the walls has bought him. Men of straw make a weak road look strong. A tavern sells an informer in a village. The people of a taken or starving village may rise against the guard. LAN and bots';
+export const BUILD_NOTE = 'ST-3 the helm obeys: 80, 140 or 250 metres off her with the broadside on, HER STERN, RUN, STOP (keys 5 to 9 and 0, a square HELM on a touch screen). Two bots against one: the farther goes for her stern. UI-11 one letter size for the whole game, SMALL, NORMAL, LARGE: windows, boarding, village fight; the switch a:A is on every fight screen.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -5,7 +5,6 @@ import { pictureHeight } from '../view/levels';
 import { LetterSize } from './letterGestures';
 import type { LevelEffect, LevelRow, LevelsView } from '../view/levels';
 
-const LETTERS_KEY = 'csg.levelsFont';
 
 /** In a LAN battle the window closes by itself after this long without a touch. */
 const LAN_SECONDS = 30;
@@ -24,6 +23,7 @@ export class LevelsWindow {
   private readonly root: HTMLDivElement;
   private readonly frame: HTMLDivElement;
   private readonly picture: HTMLCanvasElement;
+  private readonly letters: LetterSize;
   private readonly head: HTMLDivElement;
   private readonly rows: HTMLDivElement;
   private readonly clock: HTMLDivElement;
@@ -63,7 +63,7 @@ export class LevelsWindow {
         this.left = LAN_SECONDS;
       }, { passive: true });
     }
-    new LetterSize(LETTERS_KEY, root.querySelector('.sy-fs') as HTMLButtonElement, root.querySelector('.sy-right') as HTMLDivElement, this.rows, (size) => {
+    this.letters = new LetterSize(root.querySelector('.sy-fs') as HTMLButtonElement, root.querySelector('.sy-right') as HTMLDivElement, this.rows, (size) => {
       root.classList.toggle('sy-s0', size === 0);
       root.classList.toggle('sy-s2', size === 2);
     });
@@ -114,6 +114,7 @@ export class LevelsWindow {
   }
 
   destroy(): void {
+    this.letters.stop();
     this.root.remove();
   }
 

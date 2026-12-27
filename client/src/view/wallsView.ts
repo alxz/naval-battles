@@ -11,6 +11,7 @@ import type { AssaultResult, FieldState, WoodParty } from './assaultView';
 import { assaultLayout, coatOf, fieldState, gunAtGate, gunRoad, woodParty } from './assaultView';
 import { reliefView, siegeView } from './siegeView';
 import type { ReliefView, SiegeView } from './siegeView';
+import { letterButton } from './boardingLayout';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 import type { ArmsChoice } from './defenceView';
@@ -145,6 +146,7 @@ export interface WallsLayout {
   arms: Rect[];
   tricksPlate: Rect; // VB-2c: in the other corner
   leave: Rect;
+  letters: Rect; // UI-11
   help: Rect; // men of your ship to the walls
   note: Rect;
   relief: Rect; // VB-2e
@@ -169,6 +171,7 @@ export function wallsLayout(width: number, height: number): WallsLayout {
     arms: boxes(4, armsPlate.x + 4, armsPlate.y + 14, armsPlate.w - 8, 24, 2),
     tricksPlate,
     leave: { ...a.leave, w: a.leave.w + 20 },
+    letters: letterButton({ ...a.leave, w: a.leave.w + 20 }),
     help: { ...a.leave, x: a.header.w - 5 - 176, w: 176 },
     note: a.line,
     relief: a.relief,

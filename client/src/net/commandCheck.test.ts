@@ -20,6 +20,7 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   setRoute: { type: 'setRoute', shipId: 1, points: [{ x: 1, y: 2 }], known: ['Isla Verde'] },
   clearRoute: { type: 'clearRoute', shipId: 1 },
   setCourse: { type: 'setCourse', shipId: 1, headingRad: 1 },
+  manoeuvre: { type: 'manoeuvre', shipId: 1, order: 'stern', targetId: 2 },
   setOrders: { type: 'setOrders', shipId: 1, orders: { merchant: 'go', warship: 'evade', pirate: 'evade', legend: 'evade', village: 'round', friends: true } },
   callHelp: { type: 'callHelp', shipId: 1 },
   jettison: { type: 'jettison', shipId: 1 },

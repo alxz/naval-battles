@@ -12,7 +12,8 @@ import { nightPicture } from '../view/night';
 import type { CardRow, CardTab, CardView } from '../view/portCard';
 import { rewardPicture } from '../view/rewardPicture';
 import type { Gazette } from '../view/gazette';
-import { loadTextSize, saveTextSize, stepTextSize, type TextSize } from '../view/textSize';
+import { letters, onLetters, setLetters } from '../view/letters';
+import { nextTextSize, stepTextSize } from '../view/textSize';
 import { onLetterGesture } from './letterGestures';
 import { PAGE_WORDS, portHead, portTiles } from '../view/portTiles';
 import type { PortTile } from '../view/portTiles';
@@ -23,7 +24,6 @@ import { PortPictureLook } from './portPictureLook';
 // GN-2d (your test 20 Dec): three text sizes for the card, kept in the browser. TAV-2 (your test 22 Dec): all three much bigger.
 const FONT_STEPS = [1, 1.3, 1.65] as const;
 const PHONE_FONT_STEPS = [0.9, 1.1, 1.35] as const;
-const FONT_KEY = 'csg.portCardFont';
 
 const REFRESH_MS = 330; // the numbers are made again this often
 
@@ -68,7 +68,7 @@ export class PortCard {
   private readonly toast: HTMLDivElement;
   private readonly fontButton: HTMLButtonElement;
   private readonly ask: HTMLDivElement;
-  private fontStep: number = loadTextSize(FONT_KEY);
+  private stopLetters: () => void = () => undefined;
   private dark = 0;
   private toastTimer = 0;
   private index = -1;
@@ -131,17 +131,14 @@ export class PortCard {
     this.fontButton = root.querySelector('.pc-fs') as HTMLButtonElement;
     this.fontButton.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.fontStep = (this.fontStep + 1) % FONT_STEPS.length;
-      saveTextSize(FONT_KEY, this.fontStep as TextSize);
-      this.applyFont();
+      setLetters(nextTextSize(letters()));
       this.touch();
     });
     onLetterGesture(this.wrap, this.body, (by) => {
-      this.fontStep = stepTextSize(this.fontStep as TextSize, by);
-      saveTextSize(FONT_KEY, this.fontStep as TextSize);
-      this.applyFont();
+      setLetters(stepTextSize(letters(), by));
       this.touch();
     });
+    this.stopLetters = onLetters(() => this.applyFont());
     this.applyFont();
     // The card keeps every touch to itself (the sea behind it must not get a tap) and a touch starts the 30 s again.
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'touchstart', 'mousedown', 'click']) {
@@ -254,6 +251,7 @@ export class PortCard {
   }
 
   destroy(): void {
+    this.stopLetters();
     window.removeEventListener('resize', this.resize);
     this.root.remove();
     this.infoButton.remove();
@@ -441,8 +439,8 @@ export class PortCard {
   /** GN-2d: the text size of the card (S / M / L): the button shows which is on. */
   private applyFont(): void {
     const steps = isPhone() ? PHONE_FONT_STEPS : FONT_STEPS;
-    this.card.style.setProperty('--pcf', String(steps[this.fontStep] ?? 1));
-    this.fontButton.innerHTML = ['a', 'A', 'A'].map((t, i) => (i === this.fontStep ? `<b>${t}</b>` : `<i>${t}</i>`)).join('');
+    this.card.style.setProperty('--pcf', String(steps[letters()] ?? 1));
+    this.fontButton.innerHTML = ['a', 'A', 'A'].map((t, i) => (i === letters() ? `<b>${t}</b>` : `<i>${t}</i>`)).join('');
   }
 
   /** GN-2d: the reward as a canvas (pixel art scaled by whole pixels). */

@@ -24,6 +24,7 @@ export interface BoardLayout {
   log: Rect;
   sound: Rect;
   labels: Rect;
+  letters: Rect; // UI-11: a:A
   // The other pages of the panel.
   sliders: Rect[];
   items: Rect[];
@@ -93,6 +94,7 @@ function bigLayout(w: number, h: number): BoardLayout {
     log: { x: m, y: corner, w: 22, h: 18 },
     sound: { x: m + 26, y: corner, w: 22, h: 18 },
     labels: { x: m + 52, y: corner, w: 22, h: 18 },
+    letters: { x: m + 78, y: corner, w: 45, h: 18 },
     sliders: boxes(4, m, top, w - 2 * m, postH + 4, gap),
     items: boxes(4, m, cardY + 10, leftW, cardH - 10, gap),
     back: { ...back, y: cardY + 10, h: cardH - 10 },
@@ -142,7 +144,8 @@ function phoneLayout(w: number, h: number): BoardLayout {
     gold: right[0]!,
     details: right[1]!,
     sound: right[2]!,
-    labels: { x: Math.floor(w / 2) - 24, y: scene.y + scene.h - 20, w: 48, h: 16 },
+    labels: { x: Math.floor(w / 2) - 50, y: scene.y + scene.h - 20, w: 48, h: 16 },
+    letters: { x: Math.floor(w / 2) + 2, y: scene.y + scene.h - 20, w: 48, h: 16 },
     sliders: boxes(4, m, panel.y + 2, w - 2 * m, 24, 3),
     items: boxes(4, m, panel.y + 28, goldW, 19, 3),
     back: { x: rx, y: panel.y + 28, w: sideW, h: 19 },

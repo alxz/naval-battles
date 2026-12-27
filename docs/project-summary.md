@@ -27,10 +27,10 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (26 Dec 2026, version `VB-2f`, 2321 tests, last decision D178)
+## Status (26 Dec 2026, version `ST-3`, 2340 tests, last decision D180)
 - **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
-- **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete.
-- **Next, the developer chooses:** ST-3 manoeuvres, CR-3 governor, CR-4 squadron (`next-stages-plan-en.md`), or letter sizes in the fight screens.
+- **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180).
+- **Next, the developer chooses:** CR-3 governor, CR-4 squadron (`next-stages-plan-en.md`).
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
 - **Start of a new chat:** `next-chat-start-2026-12-26.md`. Each step has its own section at the end of this file.
 
@@ -402,6 +402,10 @@ D176. Host: `visitor.ts` (here / home / internet), `invite.ts`, `files.ts` (cach
 ## VB-2e (26 Dec 2026)
 
 D177. `sim/siege.ts`: `reliefFor`, `moveRelief` (real men leave and come home: the count of people stays right), `besiege`, `stepSieges` (called in `simulation.ts`), `sortieBy`, `chestAfter`. In a storm `Assault.relief` runs inside `assaultRound` (`stepRelief`, `meetRelief`, `mayBlock`, order `block`), so the brain knows it. `Landing.siege / helped`; `spiritOf`, `isAwake` in `sim/villageAssault.ts`; `Belief.relief / dSpirit`. Commands `villageSiege`, `villageBlock`, `villageSortie`; event `villageSiege`. Views `view/siegeView.ts`, layouts `relief`, `siege`, `sortie`; `scenes/SiegeCard.ts` over the sea. `VillageScreen.waits()` lets the Solo sea run while the siege page is open. Numbers `relief`, `siege`, `brain.siege` in `data/assault.json`. See `docs/dev-log-vb-2e.md`.
+
+## ST-3 and UI-11 (26 Dec 2026)
+D179. `sim/manoeuvre.ts` (`stationM`, `startManoeuvre`, `sternMove`, `stepManoeuvre`), numbers `orders.json` `man`, state `AutoRoute.man`, command and event `manoeuvre`; `sim/autopilot.ts` obeys it before a course, a route and standing orders. Bots: `BotState.flank`. Screen: `view/helmPad.ts`, `scenes/HelmPad.ts`, keys 5 to 9 and 0.
+D180. `view/letters.ts` is the only setting of the letter size (`csg.letters` 0, 1, 2); `scaleStep` and `view/pixelLayout.ts` make a fight screen one whole scale larger; `BoardPainter.text` takes the clear font for small lines with NORMAL and LARGE. A new window reads `letters()` and listens with `onLetters`.
 
 ## VB-2f (26 Dec 2026)
 

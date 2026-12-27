@@ -12,6 +12,7 @@ import type { ArmsChoice, WatchChoice } from './defenceView';
 import type { FieldState } from './assaultView';
 import { coatOf, fieldState } from './assaultView';
 import { boxes } from './boardLayout';
+import { LETTER_BUTTON_W } from './boardingLayout';
 import type { Rect } from './boardingLayout';
 
 export interface HomeView {
@@ -109,6 +110,7 @@ export interface HomeLayout {
   arms: Rect[]; // AUTO and three, in the corner of the picture
   armsPlate: Rect;
   done: Rect;
+  letters: Rect; // UI-11: in the corner of the picture
 }
 
 export function homeLayout(width: number, height: number): HomeLayout {
@@ -142,5 +144,6 @@ export function homeLayout(width: number, height: number): HomeLayout {
     armsPlate,
     arms: boxes(4, armsPlate.x + 4, armsPlate.y + 14, armsPlate.w - 8, 24, 2),
     done,
+    letters: { x: gap, y: h - panelH - gap - 20, w: LETTER_BUTTON_W, h: 20 },
   };
 }

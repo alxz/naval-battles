@@ -4,6 +4,8 @@
 // Keys: Enter = the big button, Esc = back / leave, R V H = the style.
 import Phaser from 'phaser';
 import type { GunNews, AssaultMeans, CitadelChoice, Mind, SimEvent, TrailEnd, VillageDeed, WaveStyle } from '../sim/types';
+import { letters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize } from '../view/textSize';
 import {
   MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, deedRow, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces, trailOdds,
 } from '../view/assaultView';
@@ -50,10 +52,11 @@ const MAX_SOUNDS = 5;
 const CRIES = boardingData.cries as Record<WaveStyle, string[]>;
 const STYLE_ICONS: Record<WaveStyle, IconKey> = { rush: 'swords', volley: 'volley', hold: 'shield' }; // the same signs as in a boarding
 const DEED_SHORT: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE GUARD', gate: 'PAY PEASANT', buy: 'BUY THEM', revolt: 'REVOLT' };
-const DEED_TINY: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE', gate: 'PEASANT', buy: 'BUY', revolt: 'REVOLT' }; // VB-2f: five cards on a phone
+const DEED_TINY: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE', gate: 'GUIDE', buy: 'BUY', revolt: 'REVOLT' }; // VB-2f: five cards on a phone
 const DEED_ICONS: Record<VillageDeed, IconKey> = { spy: 'eye', bribe: 'coin', gate: 'man', buy: 'flag', revolt: 'axe' };
 type RoundEvent = Extract<SimEvent, { type: 'villageRound' }>;
 const WHY_SHORT: Record<string, string> = { 'NO MORE TONIGHT': 'NO MORE', 'THE VILLAGE IS UP': 'ALL AWAKE', 'TOO LITTLE GOLD': 'NO GOLD', 'YOUR MAN IS IN': 'HE IS IN', 'ASK ITS CAPTAIN': 'NOT HERE', 'ONLY AT NIGHT': 'AT NIGHT', 'NO GATE HERE': 'NO GATE' };
+const SHORT_TITLES: Record<string, string> = { 'BEFORE THE STORM': 'THE BEACH', 'THE NIGHT BEFORE': 'NIGHT', 'PLAN THE STORM': 'PLAN' }; // UI-11: LARGE letters
 const HOLD_DELAY = 0.4;
 const HOLD_EVERY = 0.1;
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -527,7 +530,7 @@ export class AssaultScreen {
 
   // --- drawing ---
 
-  private button(r: Rect, words: string, sub: string, fill: number, act: (() => void) | null, colour = '#ffffff', picked = false): void {
+  private button(r: Rect, words: string, sub: string | string[], fill: number, act: (() => void) | null, colour = '#ffffff', picked = false): void {
     const u = this.ui;
     u.plate(r, act ? fill : INK.dim, picked ? INK.green : INK.light, 1, picked ? 3 : 1);
     const c = act ? colour : '#9fb0c0';
@@ -578,7 +581,7 @@ export class AssaultScreen {
     this.bar(6 + mine.width + 6, hy, barW, v.youSpirit, INK.mine, false);
     const theirs = u.text('main', `${v.enemy} ${v.exact ? '' : '~'}${v.them}`, l.header.w - 6, hy, '#a9c0ff', 1);
     this.bar(l.header.w - 6 - theirs.width - 6 - barW, hy, barW, v.themSpirit, INK.theirs, true);
-    u.text('main', `${this.title(v)}${lan ? `  ${v.secondsLeft} S` : ''}`, l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 110));
+    u.text('main', [this.title(v), SHORT_TITLES[this.title(v)] ?? this.title(v)].map((t) => `${t}${lan ? `  ${v.secondsLeft} S` : ''}`), l.header.w / 2, hy, '#ffe066', 0.5, l.header.w - 2 * (barW + 110));
     if (this.acting && this.think <= 0) {
       if (!this.ending && v.stage === 'fight') this.bosunButton(v);
       return this.drawVerdict();
@@ -651,6 +654,7 @@ export class AssaultScreen {
       else if (this.tab !== 'plan') this.drawDeeds(v);
       else this.drawPlan(v);
     } else this.drawRound(v);
+    this.button(l.letters, TEXT_SIZE_LABELS[letters()], '', INK.plate, () => setLetters(nextTextSize(letters()))); // UI-11
     u.end();
   }
 
@@ -733,9 +737,10 @@ export class AssaultScreen {
     u.icon(icon, strip.x + 10, strip.y + strip.h / 2, 1, act ? 0xffffff : 0x9fb0c0);
     u.text('main', title, strip.x + 20 + (strip.w - 22) / 2, strip.y + strip.h / 2 - 4, act ? INK.dark : '#c5d2de', 0.5, strip.w - 24);
     const y = strip.y + strip.h + Math.floor((r.y + r.h - strip.y - strip.h) / 2) - 4;
+    // UI-11: a narrow card (LARGE letters): the price must never lose a figure, so the percent goes without its sign ~
     if (right === '') u.text('main', left, r.x + r.w / 2, y, '#c5d2de', 0.5, r.w - 8);
     else {
-      const pct = u.text('main', right, r.x + r.w - 5, y, '#ffffff', 1);
+      const pct = u.text('main', r.w < 72 ? right.replace('~', '') : right, r.x + r.w - 5, y, '#ffffff', 1);
       u.text('main', left, r.x + 5, y, '#ffe066', 0, r.w - 14 - pct.width);
     }
     if (act) this.buttons.push({ r, act });
@@ -778,7 +783,7 @@ export class AssaultScreen {
 
   private drawDeeds(v: AssaultView): void {
     const l = this.lay;
-    if (v.offer !== null && !this.bribing) this.button(l.tricks[0]!, 'SIEGE', v.offer || 'HUNGER FIGHTS FOR YOU', INK.post, v.offer === '' ? () => this.command(() => this.host.onSiege(true)) : null);
+    if (v.offer !== null && !this.bribing) this.button(l.tricks[0]!, 'SIEGE', v.offer || ['HUNGER FIGHTS FOR YOU', 'STARVE THEM OUT', 'BY HUNGER'], INK.post, v.offer === '' ? () => this.command(() => this.host.onSiege(true)) : null);
     if (this.touch && !this.tricks && !this.bribing) return this.drawShort(v);
     if (this.bribing) {
       ROAD_WORDS.forEach((w, i) => this.button(l.cards[i]!, `BRIBE ${w}`, 'HALF LEAVE', INK.post, () => this.send('bribe', i)));
@@ -786,7 +791,7 @@ export class AssaultScreen {
     } else {
       const row = deedRow(l, v.deeds.length);
       v.deeds.forEach((d, i) =>
-        this.deedCard(row[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed], DEED_TINY[d.deed]], d.open ? [d.price, d.price.replace(' GOLD', ' G')] : [d.why, WHY_SHORT[d.why] ?? d.why], d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
+        this.deedCard(row[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed], DEED_TINY[d.deed]], d.open ? [d.price, d.price.replace(' GOLD', ' G'), d.price.replace(' GOLD', '')] : [d.why, WHY_SHORT[d.why] ?? d.why], d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
       );
     }
     if (this.touch) return this.button(l.onward, '< BACK', '', INK.plate, () => {
@@ -882,14 +887,14 @@ export class AssaultScreen {
       this.button(r.plus, '+', '', INK.gold, move(1), '#14202e');
       for (const b of this.buttons.slice(-2)) b.repeat = true;
       u.plate(r.count, INK.red, INK.light);
-      u.text('small', ROAD_WORDS[i]!, r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
+      u.text('small', [ROAD_WORDS[i]!, i === 1 ? 'MID' : ROAD_WORDS[i]!], r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
       u.text('big', String(this.split[i]), r.count.x + r.count.w / 2, r.count.y + r.count.h / 2 - 4, '#ffffff', 0.5, r.count.w - 4);
       if (land === 'forest') {
         // The path: no pots, no powder; what counts is whether they are seen.
         u.plate(r.means, INK.post, INK.light);
         const cx = r.means.x + r.means.w / 2;
         u.text('main', this.split[i]! > 0 ? `~${trailOdds(v, this.split[i]!, this.torches, this.salvo)}%` : 'PATH', cx, r.means.y + r.means.h / 2 - 10, '#9be89a', 0.5, r.means.w - 4);
-        u.text('small', ['PASS UNSEEN', 'UNSEEN'], cx, r.means.y + r.means.h / 2 + 3, '#ffffff', 0.5, r.means.w - 4);
+        u.text('small', ['PASS UNSEEN', 'UNSEEN', 'PASS'], cx, r.means.y + r.means.h / 2 + 3, '#ffffff', 0.5, r.means.w - 4);
         return;
       }
       const words = MEANS_WORDS[this.means[i]!].split(' ');

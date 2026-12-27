@@ -60,6 +60,9 @@ import type { TargetFacts } from '../view/targetInfo';
 import { TargetWindow } from './TargetWindow';
 import { BoardPainter } from './BoardPainter';
 import { WoundBar } from './WoundBar';
+import { HelmPad } from './HelmPad';
+import { HELM_KEYS, HELM_ORDERS, helmPadLayout, manoeuvreNews } from '../view/helmPad';
+import type { HelmOrder } from '../view/helmPad';
 import { nextWound, woundCry, woundList, woundRow } from '../view/woundView';
 import { OrdersWindow } from './OrdersWindow';
 import { loadOrders, sameOrders, saveOrders } from '../view/ordersTable';
@@ -85,6 +88,7 @@ import { MessageLog, goalsButton, goalsIconPc, PAPER_W_PC, starIcon } from '../v
 import { HelmNotes } from './HelmNotes';
 import { autoNote, bosunNote, newBosunMemory } from '../view/helmNotes';
 import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from '../view/soloSpeed';
+import { canManoeuvre } from '../sim/manoeuvre';
 import { routeOf, routeTacking, withPoint } from '../sim/autopilot';
 import { clipPolyline, routePolyline } from '../view/routePath';
 import { infoButtonSpot, portHitIndex } from '../view/portHit';
@@ -240,7 +244,8 @@ import type { TavernView } from '../view/tavern';
 import { houseOf, rumoursOf, tavernNight } from '../sim/tavern';
 import type { CardView } from '../view/portCard';
 import mapPicture from '../data/mapPicture.json';
-import { otherSize, setUiSize, uiSize } from '../view/uiSize';
+import { LETTER_WORDS, letters, onLetters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize, stepTextSize } from '../view/textSize';
 import { ArenaHud } from './ArenaHud';
 import { ArenaResults } from './ArenaResults';
 import { PauseMenu } from './PauseMenu';
@@ -464,6 +469,7 @@ export class SeaScene extends Phaser.Scene {
   private rakeSign!: BoardPainter; // ST-1: the plate RAKE HER STERN! under the short words at the top
   private rakeCryUntil = 0;
   private woundBar!: WoundBar; // ST-2
+  private helmPad!: HelmPad; // ST-3
   private zoomGoal = 1; // the whole zoom step we are heading for
   private shownZoom = 1; // the zoom on the screen now (between steps only while changing)
   private targetCircle: Circle | null = null; // the circle the moving target sails round
@@ -638,6 +644,11 @@ export class SeaScene extends Phaser.Scene {
     this.spyglass = new Spyglass(this);
     this.rakeSign = new BoardPainter(this, 105);
     this.woundBar = new WoundBar(this, (wound) => this.sim.queueCommand({ type: 'mendFirst', shipId: this.myId, wound }));
+    this.helmPad = new HelmPad(this, (order) => this.orderHelm(order));
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      const i = (HELM_KEYS as readonly string[]).indexOf(e.key); // ST-3: 5 6 7 8 9 0
+      if (i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.screenTaken()) this.orderHelm(HELM_ORDERS[i]!);
+    });
     this.input.keyboard?.on('keydown-J', () => {
       const me = this.ship(this.myId); // ST-2: the next wound goes first
       const wound = me && !this.arena ? nextWound(me) : null;
@@ -1137,6 +1148,11 @@ export class SeaScene extends Phaser.Scene {
 
     // Integer pixel scaling: measure the screen now and after every resize.
     this.screenFit = new ScreenFit(this, (layout) => this.onLayout(layout));
+    const stopLetters = onLetters(() => {
+      this.screenFit.apply();
+      if (this.paused) this.showPauseMenu();
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, stopLetters);
 
     this.panel = new TuningPanel(
       {
@@ -1541,6 +1557,10 @@ export class SeaScene extends Phaser.Scene {
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
       if (vt && ((e.type === 'villageSiege' && !this.villageScreen.isOpen()) || e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
+      if (e.type === 'manoeuvre' && e.shipId === this.myId) {
+        const news = manoeuvreNews(e); // ST-3
+        this.say(news.words, news.good, 2500);
+      }
       if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) {
         // SO-1: the ship's bell: three strokes for the alarm, one for bearing away
         const mine = this.ship(this.myId);
@@ -1741,8 +1761,10 @@ export class SeaScene extends Phaser.Scene {
       }
       const covered = away || this.arena || !this.started || this.paused || this.ended || this.villageScreen.isOpen() || this.chart.isOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.shipConsole.isShown() || this.banner.isShown();
       this.woundBar.update(covered || this.arena ? null : woundRow(myShip, hudLayout(this.scale.width, this.scale.height, this.touch !== null, this.hud.isShipOpen()), this.touch !== null), this.time.now / 1000);
+      this.stepHelmPad(myShip, covered);
       this.defenceCard.update(covered ? null : defenceView(this.sim.world, this.myId), this.scale.width, this.scale.height);
     }
+    this.screenFit.setFight(this.boardScreen.isOpen() || this.villageScreen.isOpen()); // UI-11
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen(), this.touch === null || !!this.arena);
     this.rings.update(me.x, me.y, me.headingRad, s);
@@ -2879,6 +2901,7 @@ export class SeaScene extends Phaser.Scene {
   private windowRects(): { x: number; y: number; w: number; h: number }[] {
     const list: ({ x: number; y: number; w: number; h: number } | null)[] = [
       this.woundBar.bounds(), // ST-2
+      ...this.helmPad.bounds(), // ST-3
       this.legendCard.bounds(),
       this.legendStory.bounds(),
       this.jobCard.bounds(),
@@ -3135,6 +3158,34 @@ export class SeaScene extends Phaser.Scene {
     const seenAs = contactOf(this.sim.world, this.myId, id);
     this.say(`CHASING THE ${(seenAs?.nation && foe.name ? foe.name : classWords({ shipClass: foe.shipClass, best: seenAs?.level ?? 1 })).toUpperCase()}: STEER TO STOP`, false, 2200);
     this.stepChase();
+  }
+
+  /** ST-3: an order to the helmsman about the enemy on the target card (or the one he is busy with). */
+  private orderHelm(order: HelmOrder): void {
+    const me = this.ship(this.myId);
+    if (!this.started || this.arena || this.paused || this.ended || !me || me.sunk) return;
+    const man = routeOf(this.sim.world, this.myId)?.man;
+    if (order === 'off') {
+      if (man) this.sim.queueCommand({ type: 'setRudder', shipId: this.myId, value: 0 });
+      return;
+    }
+    const targetId = this.signTarget ?? man?.targetId ?? null;
+    const foe = targetId === null ? undefined : this.ship(targetId);
+    if (!foe || !canManoeuvre(this.sim.world, me, foe)) return void this.say('NO ENEMY TO STEER BY', false, 1500);
+    this.chase = null;
+    this.pendingCourse = null;
+    this.noteTouch(`helm: ${order} against ship ${foe.id}`);
+    this.sim.queueCommand({ type: 'manoeuvre', shipId: this.myId, order, targetId: foe.id });
+  }
+
+  /** ST-3: the pad stands there while an enemy is near, or while he is at work. */
+  private stepHelmPad(me: ShipState, covered: boolean): void {
+    const man = routeOf(this.sim.world, this.myId)?.man;
+    const foe = this.signTarget === null ? undefined : this.ship(this.signTarget);
+    const near = !!foe && Math.hypot(foe.x - me.x, foe.y - me.y) <= viewJson.helmPadM && canManoeuvre(this.sim.world, me, foe);
+    const show = !covered && !me.sunk && (man !== undefined || (near && (this.touch === null || this.look.guns)));
+    const { width, height } = this.scale;
+    this.helmPad.update(show ? helmPadLayout(width, height, this.touch !== null, hudLayout(width, height, this.touch !== null, this.hud.isShipOpen())) : null, man?.order ?? null);
   }
 
   private stepChase(): void {
@@ -4132,7 +4183,7 @@ export class SeaScene extends Phaser.Scene {
       lamps: !!world.daylight,
       lampsLit: lanternsLit(me),
       soundOn: this.panel.values.sound,
-      text: this.screenFit.isPhone ? (uiSize() === 'big' ? 'A-' : 'A+') : '',
+      text: TEXT_SIZE_LABELS[letters()],
     });
   }
 
@@ -4446,17 +4497,14 @@ export class SeaScene extends Phaser.Scene {
     this.shipConsole.show(shipCard(this.sim.world, me), this.touch !== null);
   }
 
-  /** M4g-4 (a phone): the pause window's fourth button switches the text between BIG and STANDARD (one pixel scale lower). */
+  /** UI-11: the pause window, the menu of a touch screen and the a:A of the fight screens go round the three sizes of letters (view/letters.ts). */
   private toggleTextSize(): void {
-    const next = otherSize(uiSize());
-    setUiSize(next);
-    this.screenFit.apply();
-    if (this.paused) this.showPauseMenu();
+    setLetters(nextTextSize(letters()));
   }
 
-  /** MOB-2: two fingers over the menu or the pause window: apart = BIG, together = STANDARD. */
+  /** MOB-2: two fingers over the menu or the pause window: apart = larger letters, together = smaller. */
   private setTextBig(by: number): void {
-    if (by !== 0 && this.screenFit.isPhone && (uiSize() === 'big') !== by > 0) this.toggleTextSize();
+    if (by !== 0) setLetters(stepTextSize(letters(), by));
   }
 
   /** LS-3: a message when your ship sails into rain, a squall or snow, and when a waterspout comes in sight. */
@@ -4683,14 +4731,10 @@ export class SeaScene extends Phaser.Scene {
       ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT', captainLabel: this.touch !== null ? '' : 'CAPTAIN' } : {}), // (MOB-1: a touch screen has him in the menu)
       settingsLabel: this.touch !== null && !this.arena ? 'SETTINGS' : '',
       touch: this.touch !== null,
-      textLabel: this.screenFit.isPhone ? this.textSizeLabel() : '',
+      textLabel: LETTER_WORDS[letters()],
       fireLabel: this.arena ? '' : this.touch !== null ? 'CONTROLS' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
       clickLabel: this.arena || this.touch !== null || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
     });
-  }
-
-  private textSizeLabel(): string {
-    return uiSize() === 'big' ? 'TEXT: BIG' : 'TEXT: STD';
   }
 
   private setPaused(on: boolean): void {

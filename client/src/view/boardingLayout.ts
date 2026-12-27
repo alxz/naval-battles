@@ -1,6 +1,10 @@
 // Rectangles, rows and sliders for the full-screen windows (the boarding, the village). Pure (no Phaser).
 // BS-1b: the layout of the boarding screen itself is in view/boardLayout.ts.
 
+/** UI-11: the switch a:A of a fight screen stands right of its LEAVE button. */
+export const LETTER_BUTTON_W = 45;
+export const letterButton = (leave: Rect): Rect => ({ x: leave.x + leave.w + 4, y: leave.y, w: LETTER_BUTTON_W, h: leave.h });
+
 export interface Rect {
   x: number;
   y: number;

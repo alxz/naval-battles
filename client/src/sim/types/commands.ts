@@ -5,7 +5,7 @@ import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding
 import type { AssaultMeans, CitadelChoice, ArmsKind, VillageDeed, VillageTrick, WatchKind } from './village';
 import type { AmmoType, Side } from './guns';
 import type { Mind } from './report';
-import type { StandingOrders } from './orders';
+import type { Manoeuvre, StandingOrders } from './orders';
 
 /** Everything the player or a bot may do goes through a command. */
 export type Command =
@@ -45,6 +45,7 @@ export type Command =
   | { type: 'setRoute'; shipId: number; points: { x: number; y: number }[]; known?: string[] } // M4g: `known` = the islands on your chart
   | { type: 'clearRoute'; shipId: number }
   | { type: 'setOrders'; shipId: number; orders: Omit<StandingOrders, 'shipId'> } // SO-1: what the helmsman does at a meeting
+  | { type: 'manoeuvre'; shipId: number; order: Manoeuvre; targetId: number } // ST-3: keep off, get astern, run (sim/manoeuvre.ts); your hand on the helm, a course or clearRoute ends it
   | { type: 'setCourse'; shipId: number; headingRad: number } // HC-1: a click on the sea: the helmsman holds this heading (beats to windward along it); your hand on the helm ends it
   // VIL-1: land the boats at a village (near its pier, slow); then one choice within decideSeconds:
   | { type: 'villageLand'; shipId: number; villageId: number }

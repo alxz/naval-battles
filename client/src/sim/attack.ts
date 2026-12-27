@@ -14,6 +14,8 @@ import { STEP_SECONDS } from './step';
 import type { AutoRoute, BotParams, Command, Island, OrderParams, ShipState, World } from './types';
 
 type Meet = NonNullable<AutoRoute['meet']>;
+/** What the steering remembers between two thinks (a meeting, or a manoeuvre of ST-3). */
+export type SteerMemory = Pick<Meet, 'way' | 'board'>;
 
 export interface AttackMove {
   headingRad: number;
@@ -23,7 +25,7 @@ export interface AttackMove {
 }
 
 /** Where to steer for a point: straight, or round the land that lies between. */
-function toward(meet: Meet, me: ShipState, islands: readonly Island[], goal: { x: number; y: number }, p: BotParams): number {
+export function toward(meet: SteerMemory, me: ShipState, islands: readonly Island[], goal: { x: number; y: number }, p: BotParams): number {
   if (!landBetween(me, islands, goal, p)) {
     delete meet.way;
     return Math.atan2(goal.y - me.y, goal.x - me.x);
@@ -56,7 +58,7 @@ function gunner(world: World, meet: Meet, me: ShipState, at: { x: number; y: num
 }
 
 /** Lie broadside on to `at`, about `rangeM` off; far off, close in bow first. */
-function broadside(world: World, meet: Meet, me: ShipState, at: { x: number; y: number }, foeSpeed: number, rangeM: number, islands: readonly Island[], p: BotParams): { headingRad: number; sails: number } {
+export function broadside(world: World, meet: SteerMemory, me: ShipState, at: { x: number; y: number }, foeSpeed: number, rangeM: number, islands: readonly Island[], p: BotParams): { headingRad: number; sails: number } {
   const params = SHIP_CLASSES[me.shipClass]!;
   const distance = Math.hypot(at.x - me.x, at.y - me.y);
   const bearing = Math.atan2(at.y - me.y, at.x - me.x);

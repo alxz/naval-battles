@@ -28,8 +28,17 @@ export function pixelLayout(cssWidth: number, cssHeight: number, dpr: number, ta
   // or the HUD panels would not fit side by side.
   const byWidth = minWidth > 0 ? Math.floor(deviceWidth / minWidth) : Infinity;
   const base = Math.max(1, Math.min(Math.round(deviceHeight / targetHeight), byWidth));
+  // UI-11: LARGE letters of a fight screen: one scale higher, if the smallest layout still fits (a phone 844 x 390).
+  if (lowerBy < 0) return layoutOf(deviceWidth, deviceHeight, deviceWidth / (base + 1) >= LARGE_MIN_W && deviceHeight / (base + 1) >= LARGE_MIN_H ? base + 1 : base, dpr);
   // M4g-4: the phone's STANDARD text size is one whole scale lower, but never below x2 (and never above what the screen gave).
   const pixelScale = lowerBy > 0 ? Math.max(Math.min(base, 2), base - lowerBy) : base;
+  return layoutOf(deviceWidth, deviceHeight, pixelScale, dpr);
+}
+
+const LARGE_MIN_W = 420;
+const LARGE_MIN_H = 194;
+
+function layoutOf(deviceWidth: number, deviceHeight: number, pixelScale: number, dpr: number): PixelLayout {
   return {
     pixelScale,
     // Round up: the picture may be a few device pixels bigger than the window (cut off at the edges),

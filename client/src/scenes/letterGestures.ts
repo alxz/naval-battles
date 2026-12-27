@@ -1,6 +1,7 @@
 // UI-10 (your wish 25 Dec): the letters of every window on the page can be made bigger and smaller: a button, the mouse wheel over the text, two
 // fingers. Shift + wheel rolls a long page (as in the tavern, TAV-4).
-import { TEXT_SIZE_LABELS, loadTextSize, nextTextSize, saveTextSize, stepTextSize } from '../view/textSize';
+import { letters, onLetters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize, stepTextSize } from '../view/textSize';
 import type { TextSize } from '../view/textSize';
 
 const WHEEL_MS = 180; // one turn of the wheel sends many events: one step at a time
@@ -32,32 +33,19 @@ export function onLetterGesture(area: HTMLElement, page: HTMLElement, step: (by:
   }, { passive: false });
 }
 
-/** One of three sizes of letters, kept in the browser under `key`: the button goes round them, the gestures step. */
+/** The letters of a window of the page: the button goes round the three sizes, the gestures step; UI-11: one size for the whole game. */
 export class LetterSize {
-  private size: TextSize;
-  private readonly key: string;
-  private readonly button: HTMLElement;
-  private readonly show: (size: TextSize) => void;
+  /** Call it when the window is thrown away. */
+  readonly stop: () => void;
 
-  constructor(key: string, button: HTMLElement, area: HTMLElement, page: HTMLElement, show: (size: TextSize) => void) {
-    this.key = key;
-    this.size = loadTextSize(key);
-    this.button = button;
-    this.show = show;
-    button.addEventListener('click', () => this.set(nextTextSize(this.size)));
-    onLetterGesture(area, page, (by) => this.set(stepTextSize(this.size, by)));
-    this.apply();
-  }
-
-  private set(size: TextSize): void {
-    if (size === this.size) return;
-    this.size = size;
-    saveTextSize(this.key, size);
-    this.apply();
-  }
-
-  private apply(): void {
-    this.button.textContent = TEXT_SIZE_LABELS[this.size];
-    this.show(this.size);
+  constructor(button: HTMLElement, area: HTMLElement, page: HTMLElement, show: (size: TextSize) => void) {
+    const apply = (size: TextSize): void => {
+      button.textContent = TEXT_SIZE_LABELS[size];
+      show(size);
+    };
+    button.addEventListener('click', () => setLetters(nextTextSize(letters())));
+    onLetterGesture(area, page, (by) => setLetters(stepTextSize(letters(), by)));
+    this.stop = onLetters(apply);
+    apply(letters());
   }
 }

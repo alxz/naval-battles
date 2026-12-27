@@ -6,6 +6,7 @@
 import { BOTS, AUTOPILOT, ISLANDS, SHIP_CLASSES } from './data';
 import { helmStep } from './helm';
 import { clearHeading } from './clearance';
+import { stepManoeuvre } from './manoeuvre';
 import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
 import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
@@ -46,7 +47,10 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       world.events.push({ type: 'routePoint', shipId: ship.id, left: route.points.length });
     }
     // HC-1: a course by a click: hold the heading, beat to windward along it when it lies in the wind's eye; aground ends it
-    if (route.course !== undefined) {
+    // ST-3: a manoeuvre against one enemy goes before everything else; when it ends, the route goes on
+    const ended = route.man !== undefined;
+    const man = route.man ? stepManoeuvre(world, route, ship, islands, thinkSeconds) : null;
+    if (!man && route.course !== undefined) {
       if (ship.aground) {
         world.events.push({ type: 'helm', shipId: ship.id, what: 'aground' });
         commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });
@@ -60,7 +64,11 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       continue;
     }
     const next = route.points[0];
-    if (!next) {
+    if (ended && !man && !next) {
+      commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true }); // ST-3: the helm is yours again, under the sails she has
+      continue;
+    }
+    if (!next && !man) {
       // QB-1 (your wish 21 Dec): the last point of a route: the ship stops there (the rudder amidships, the sails furled); the sails are yours again after
       commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });
       if (ship.sailLevel > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: 0, auto: true });
@@ -68,19 +76,19 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     }
     route.tackSeconds += thinkSeconds;
     // SO-1: your standing orders: who is there, and what he does about her.
-    const order = orderStep(world, route, ship, islands, thinkSeconds);
+    const order = man ?? orderStep(world, route, ship, islands, thinkSeconds);
     if (order.callFriends) commands.push({ type: 'callHelp', shipId: ship.id });
     if (order.act !== 'route') {
-      let level = order.act === 'stop' ? 0 : order.act === 'attack' ? order.sails : p.sails;
+      let level = order.act === 'stop' ? 0 : order.act === 'attack' ? order.sails : p.sails; // (ST-3: a manoeuvre comes as an attack without shots, or as an evasion)
       let rudder = 0;
       if (order.act === 'attack' && order.fire) commands.push(order.fire);
       if (order.act === 'evade' || order.act === 'attack') {
-        const beat = route.meet ?? route; // her own tacks: those of the route wait
+        const beat = route.man ?? route.meet ?? route; // her own tacks: those of the route wait
         beat.tackSeconds += thinkSeconds;
         let away = steerWithTacks(order.headingRad, params, world.wind, beat, bp);
         away = avoidLand(ship, params, islands, away, bp, world.wind) ?? away;
         away = shoreGuard(ship, params, islands, away, bp, world.wind) ?? away;
-        const clear = clearHeading(world, ship, params, away, islands, route, order.act === 'attack' ? route.meet?.id : undefined, p.clear); // NAV-1
+        const clear = clearHeading(world, ship, params, away, islands, route, order.act === 'attack' && !man ? route.meet?.id : undefined, p.clear); // NAV-1
         if (clear) away = clear.headingRad;
         if (clear?.cornered) level = Math.min(level, p.clear.corneredSails);
         rudder = rudderFor(ship, params, away, world.wind, bp);
@@ -95,6 +103,7 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       delete route.sailsBack;
     }
     // M4g: the helmsman's way round the land he knows; or he gives the helm back (an enemy, no way).
+    if (!next) continue; // (never: a manoeuvre was dealt with above)
     const h = helmStep(world, route, ship, next, islands, thinkSeconds, p.helm, circlesFor(world, ship, route.points));
     if ('abort' in h) {
       commands.push({ type: 'setRudder', shipId: ship.id, value: 0, auto: true });

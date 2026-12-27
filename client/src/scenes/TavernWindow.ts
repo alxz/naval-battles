@@ -2,15 +2,14 @@
 // tools/make_tavern.py); the rest is the house, what goes on in it, the free talk and the two people who sell better news.
 // TAV-3: each table of the picture is also a thing to press: what is to be had there stands in a little window over it.
 // A name asks YES / NO, and what you paid for unrolls as a scroll. The words are view/tavern.ts, the rules sim/tavern.ts.
-import { TEXT_SIZE_LABELS, loadTextSize, nextTextSize, saveTextSize, stepTextSize, type TextSize } from '../view/textSize';
+import { letters, onLetters, setLetters } from '../view/letters';
+import { TEXT_SIZE_LABELS, nextTextSize, stepTextSize } from '../view/textSize';
 import type { RumourText, TavernSeller, TavernTable, TavernView } from '../view/tavern';
 import { ROOM_X, ROOM_Y, ROOM_ZOOM_STEP, TABLE_SPOTS, VIEW_H, VIEW_W, clampFit, coverFit, tableAt, zoomFit, type RoomFit } from '../view/tavernStage';
 import { TavernStage } from './tavernStage';
 
 /** In a LAN battle the window closes by itself after this long without a touch. */
 export const TAVERN_LAN_SECONDS = 30;
-/** Where the tavern's size of letters is kept. */
-export const TAVERN_FONT_KEY = 'csg.tavernFont';
 
 /** A pointer that travelled this far was dragging, not pressing. */
 const DRAG_PX = 8;
@@ -59,7 +58,7 @@ export class TavernWindow {
   private readonly crossUntil = [0, 0, 0];
   private lastMade = 0;
   private left = TAVERN_LAN_SECONDS;
-  private size: TextSize = loadTextSize(TAVERN_FONT_KEY);
+  private stopLetters: () => void = () => undefined;
 
   constructor(hooks: TavernHooks) {
     this.hooks = hooks;
@@ -124,6 +123,7 @@ export class TavernWindow {
     this.fingers.clear();
     this.closeTip();
     this.stage.load();
+    this.stopLetters = onLetters(() => this.applySize());
     this.applySize();
     this.update(0, false);
     this.page.scrollTop = 0;
@@ -192,6 +192,7 @@ export class TavernWindow {
   }
 
   destroy(): void {
+    this.stopLetters();
     this.root.remove();
   }
 
@@ -290,7 +291,7 @@ export class TavernWindow {
         const now = performance.now();
         if (by === 0 || now - this.lastWheel < WHEEL_LETTERS_MS) return;
         this.lastWheel = now;
-        this.setSize(stepTextSize(this.size, -by));
+        setLetters(stepTextSize(letters(), -by));
       },
       { passive: false },
     );
@@ -306,7 +307,7 @@ export class TavernWindow {
         const ratio = now / apart;
         if (ratio < PINCH_LETTERS && ratio > 1 / PINCH_LETTERS) return;
         apart = now;
-        this.setSize(stepTextSize(this.size, ratio > 1 ? 1 : -1));
+        setLetters(stepTextSize(letters(), ratio > 1 ? 1 : -1));
       },
       { passive: false },
     );
@@ -403,21 +404,14 @@ export class TavernWindow {
   }
 
   private nextSize(): void {
-    this.setSize(nextTextSize(this.size));
-  }
-
-  private setSize(size: TextSize): void {
-    if (size === this.size) return;
-    this.size = size;
-    saveTextSize(TAVERN_FONT_KEY, this.size);
-    this.applySize();
+    setLetters(nextTextSize(letters()));
   }
 
   private applySize(): void {
-    this.root.classList.toggle('tv-s0', this.size === 0);
-    this.root.classList.toggle('tv-s2', this.size === 2);
+    this.root.classList.toggle('tv-s0', letters() === 0);
+    this.root.classList.toggle('tv-s2', letters() === 2);
     this.closeTip();
-    const label = TEXT_SIZE_LABELS[this.size];
+    const label = TEXT_SIZE_LABELS[letters()];
     (this.root.querySelector('.tv-fs') as HTMLButtonElement).textContent = label;
     for (const b of this.root.querySelectorAll('.tv-sizer')) b.textContent = label;
   }

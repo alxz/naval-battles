@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { forgetMessageSize, messageSize, setMessageSize, toastBox } from './messageSize';
+import { forgetLetters } from './letters';
+import { messageSize, setMessageSize, toastBox } from './messageSize';
 
 const LINE = 'A WHIRLPOOL OPENS IN 20 SECONDS, ABOUT 1500 M AHEAD, 1.5 K NORTH OF PORT ROYAL: KEEP AWAY!';
 
@@ -21,7 +22,7 @@ describe('LS-5b message scrolls', () => {
     expect(n.h).toBeLessThan(l.h);
   });
   it('the choice is kept (large by default)', () => {
-    forgetMessageSize();
+    forgetLetters();
     expect(messageSize()).toBe('large');
     setMessageSize('normal');
     expect(messageSize()).toBe('normal');

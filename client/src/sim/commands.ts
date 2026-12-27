@@ -1,4 +1,5 @@
 import { watchSpies } from './spies';
+import { startManoeuvre } from './manoeuvre';
 import { besiege, blockRoad, sortieBy } from './siege';
 import { learnSkill } from './captain';
 import { newLife } from './career';
@@ -101,6 +102,9 @@ export function applyCommand(world: World, command: Command): void {
       world.routes.push({ shipId: ship.id, points: [], tack: 0, tackSeconds: 0, handSails: true, course: normalizeAngle(command.headingRad), known: old?.known ?? [] });
       break;
     }
+    case 'manoeuvre':
+      startManoeuvre(world, ship, command.order, command.targetId);
+      break;
     case 'clearRoute':
       if (world.routes) world.routes = world.routes.filter((r) => r.shipId !== ship.id);
       break;

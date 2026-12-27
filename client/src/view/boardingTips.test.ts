@@ -5,7 +5,7 @@ import type { TipKey } from './boardingTips';
 const ALL: TipKey[] = [
   'ropes', 'boarders', 'snipers', 'holders', 'line1', 'line2', 'defSnipers', 'cutters', 'grape', 'grenades', 'armour', 'rum', 'nets',
   'cardRush', 'cardVolley', 'cardHold', 'pikes', 'cut', 'mastsD', 'board', 'guard', 'mastsA', 'men', 'aim',
-  'auto', 'ransom', 'offer', 'leave', 'strike', 'ready', 'details', 'back', 'menu', 'sum', 'pay', 'fight', 'labels', 'log', 'sound',
+  'auto', 'ransom', 'offer', 'leave', 'strike', 'ready', 'details', 'back', 'menu', 'sum', 'pay', 'fight', 'labels', 'letters', 'log', 'sound',
 ];
 
 describe('M4e-5b boarding tips', () => {

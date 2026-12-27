@@ -10,7 +10,7 @@ export type TipKey =
   | 'cardRush' | 'cardVolley' | 'cardHold' // BS-1b: the three big cards
   | 'pikes' | 'cut' | 'mastsD' | 'board' | 'guard' | 'mastsA' | 'men' | 'aim'
   | 'auto' | 'ransom' | 'offer' | 'leave' | 'strike' | 'ready' | 'details' | 'back' | 'menu' | 'sum' | 'pay' | 'fight'
-  | 'labels' | 'log' | 'sound';
+  | 'labels' | 'letters' | 'log' | 'sound';
 
 /** A computer: the mouse rests this long on a control before its tip shows. */
 export const HOVER_SECONDS = 1.0;
@@ -97,6 +97,8 @@ export function tipText(key: TipKey): string {
       return 'PAY, AND THE SHIPS PART. THE FIGHT IS OVER.';
     case 'fight':
       return 'NO GOLD CHANGES HANDS. THE FIGHT GOES ON.';
+    case 'letters':
+      return 'THE SIZE OF THE LETTERS IN THE WHOLE GAME: SMALL, NORMAL, LARGE.';
     case 'labels':
       return 'BUTTON LABELS: I+A = ICONS AND WORDS, I = ICONS ONLY, A = WORDS ONLY. TAP TO SWITCH.';
     case 'log':
