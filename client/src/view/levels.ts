@@ -24,6 +24,17 @@ export interface LevelRow {
   warning: string;
 }
 
+/** REP-1: a place on a scale from bad to good (the captain's name with one side). */
+export interface ScaleRow {
+  key: string;
+  flag: string;
+  name: string;
+  value: number;
+  word: string;
+  text: string;
+  good: boolean | null;
+}
+
 /** A painted picture. When its frame has another shape, the side `keep` is never cut off. */
 export interface LevelsPicture {
   width: number;
@@ -44,7 +55,10 @@ export interface LevelsView {
   /** UI-10: how high it is painted for a frame of this shape; the width is always `pictureW`. */
   pictureW: number;
   pictureH: number; // the least height
-  picture: (h: number) => LevelsPicture;
+  picture?: (h: number) => LevelsPicture; // REP-1: none: the rows take the whole window
+  /** REP-1: scales in place of the rows, and lines under them. */
+  scales?: ScaleRow[];
+  foot?: { text: string; good: boolean | null }[];
   rows: LevelRow[];
 }
 

@@ -31,7 +31,7 @@ export function portTiles(v: CardView): PortTile[] {
     tile('repair', 'rope', 'REPAIR', page('services'), { page: 'services' }),
     tile('jobs', 'paper', 'JOBS', page('board') && (jobs > 0 || mine), { page: 'board', badge: mine ? '!' : jobs > 0 ? String(jobs) : '', why: 'NO JOBS TODAY' }),
     tile('news', 'news', 'NEWS', page('news'), { page: 'news', why: 'NO NEWS YET' }),
-    tile('captain', 'veteran', 'CAPTAIN', v.captain !== undefined, { badge: v.captain?.star ? '!' : '', why: 'ONLY IN A CAREER' }),
+    tile('captain', 'veteran', 'CAPTAIN', v.captain !== undefined, { badge: v.captain?.star ? '!' : '', why: 'YOU HAVE NO SHIP' }),
     ...(v.governor ? [tile('governor', 'shield', v.nation === 'pirates' ? 'CHIEF' : 'GOVERNOR', true, { badge: v.governor.sign ? '!' : '' })] : []), // CR-3a
     tile('leave', 'exit', 'LEAVE', true),
   ];

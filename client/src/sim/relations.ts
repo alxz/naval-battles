@@ -10,6 +10,7 @@
 
 import relationsJson from '../data/relations.json';
 import type { Port } from './port';
+import { priceWith } from './standing';
 import type { ShipState } from './types';
 
 export type Relation = 'own' | 'friend' | 'neutral' | 'enemy';
@@ -42,9 +43,16 @@ export function relationOf(ship: Pick<ShipState, 'nation' | 'foes' | 'patron'>, 
   return atWar(owner, flag, p) ? 'enemy' : 'neutral';
 }
 
-/** The port's dues for this ship: the base fee, by her class, times the relation's factor (rounded to whole gold). */
-export function feeFor(ship: Pick<ShipState, 'nation' | 'shipClass' | 'foes' | 'patron'>, port: Pick<Port, 'owner'>, baseFee: number, p: RelationParams = RELATIONS): number {
-  return Math.round(baseFee * (p.classFee[ship.shipClass] ?? 1) * p.dues[relationOf(ship, port, p)]);
+type Asked = Pick<ShipState, 'nation' | 'foes' | 'patron' | 'repute' | 'haggle'>;
+
+/** REP-1: what this port asks of her captain, times the price list: her flag, what the port thinks of him, and what he haggles off (yards and repair). */
+export function priceFactor(ship: Asked, port: Pick<Port, 'owner'>, haggles = false, p: RelationParams = RELATIONS): number {
+  return priceWith(p.dues[relationOf(ship, port, p)] ?? 1, ship, port.owner, haggles ? (ship.haggle ?? 1) : 1);
+}
+
+/** The port's dues for this ship: the base fee, by her class, times the port's factor for her (whole gold; what has a price costs at least 1). */
+export function feeFor(ship: Asked & Pick<ShipState, 'shipClass'>, port: Pick<Port, 'owner'>, baseFee: number, p: RelationParams = RELATIONS): number {
+  return Math.max(baseFee > 0 ? 1 : 0, Math.round(baseFee * (p.classFee[ship.shipClass] ?? 1) * priceFactor(ship, port, false, p)));
 }
 
 /** Does the port sell her this (powder and ball, new hands)? */

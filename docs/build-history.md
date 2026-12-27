@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- REP-1: REP-1 your name. England, Spain, France, the Dutch guild and the Brotherhood each think of you from -10 to +10: prices, pay, the best work of the yard. A dropped job costs your name and a day without work there; the price is told before. Gold mends a bad name. A letter of marque costs more, and the Crown takes 10-15% of a prize by the port of the sale. Solo, career, LAN
 - CR-3b: CR-3b work from the governor, in a career: every day he names a pirate captain to sink or take, and his spies send word where he was seen. The Dutch agent gives a merchant into your care: keep by her to the next port, raiders lie on her way. While you are within 700 m nobody can board her and she holds her course. More pay for a privateer.
 - CR-3a: CR-3a the governor, in a career: a new door in every port. A letter of marque pays for every enemy ship you sink or take and halves the prices of your patron. Peace for gold with a side that hunts you, also through the governor of another nation. The Dutch agent speaks for his guild, the chief for the Brotherhood. Five new portraits.
 - ST-3: ST-3 the helm obeys: 80, 140 or 250 metres off her with the broadside on, HER STERN, RUN, STOP (keys 5 to 9 and 0, a square HELM on a touch screen). Two bots against one: the farther goes for her stern. UI-11 one letter size for the whole game, SMALL, NORMAL, LARGE: windows, boarding, village fight; the switch a:A is on every fight screen.

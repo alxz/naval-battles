@@ -18,6 +18,7 @@ import { safePortIndex } from './law';
 import { PORTS } from './port';
 import type { Port } from './port';
 import { atWar } from './relations';
+import { STANDING, houseKey, levelWith, noWork, raiseTo, standingKey } from './standing';
 import type { CareerState, GovernorDeal, PortMoney, ShipState, World } from './types';
 
 export type GovernorParams = (typeof careerJson)['governor'];
@@ -46,9 +47,9 @@ export function speaksFor(host: Faction, me: Pick<ShipState, 'foes'>): { faction
   return host === 'netherlands' ? [own, { faction: 'pirates', broker: true }] : [own];
 }
 
-/** What peace with this side costs him now; `fee`: the go-between's part of it. */
-export function pardonPrice(c: Pick<CareerState, 'pardons'>, faction: string, broker: boolean, p: GovernorParams = GOVERNOR): { gold: number; fee: number } {
-  const plain = Math.round(p.pardonGold * (1 + p.pardonMore * (c.pardons?.[faction] ?? 0)));
+/** What peace with this side costs him now; `fee`: the go-between's part of it. `host`: who asks it (REP-1: by what he thinks of him). */
+export function pardonPrice(c: Pick<CareerState, 'pardons'>, faction: string, broker: boolean, p: GovernorParams = GOVERNOR, me: Pick<ShipState, 'repute'> = {}, host?: string): { gold: number; fee: number } {
+  const plain = Math.round(p.pardonGold * levelWith(me, host).pardon * (1 + p.pardonMore * (c.pardons?.[faction] ?? 0)));
   const fee = broker ? Math.round(plain * p.brokerShare) : 0;
   return { gold: plain + fee, fee };
 }
@@ -56,7 +57,19 @@ export function pardonPrice(c: Pick<CareerState, 'pardons'>, faction: string, br
 /** The reward for one ship of the enemy, by her class. */
 export const rewardGold = (shipClass: string, p: GovernorParams = GOVERNOR): number => Math.round((SHIP_CLASSES[shipClass]?.valueGold ?? 0) * p.rewardShare);
 
-export type GovernorRefusal = 'sunk' | 'port' | 'here' | 'foe' | 'have' | 'peace' | 'letter' | 'gold' | 'busy' | 'none';
+/** REP-1: what a letter of marque costs him at this governor's. */
+export const letterPrice = (me: Pick<ShipState, 'repute'>, host: string, p: GovernorParams = GOVERNOR): number => Math.round(p.letterGold * levelWith(me, host).letter);
+
+/** REP-1: does this host want to see him at all? The chief of the Brotherhood does not receive a cheat. */
+export const receives = (host: Faction, me: Pick<ShipState, 'repute'>): boolean => host !== 'pirates' || standingKey(me, host) !== 'cheat';
+
+/** REP-1: a governor trusts no man with a bad name; the guild looks only for cheats. */
+export const trusts = (host: Faction, me: Pick<ShipState, 'repute'>): boolean => {
+  const key = standingKey(me, host);
+  return key !== 'cheat' && (key !== 'bad' || !isNation(host));
+};
+
+export type GovernorRefusal = 'name' | 'shut' | 'sunk' | 'port' | 'here' | 'foe' | 'have' | 'peace' | 'letter' | 'gold' | 'busy' | 'none';
 
 /** May he have this now, in the port he lies in? Null: yes. `gold`: what is aboard. */
 export function governorProblem(world: World, me: ShipState, index: number, deal: GovernorDeal, faction: string, gold: number, ports: readonly Port[] = PORTS, p: GovernorParams = GOVERNOR): GovernorRefusal | null {
@@ -70,6 +83,8 @@ export function governorProblem(world: World, me: ShipState, index: number, deal
     if (!host) return 'here';
     if (me.foes?.includes(host)) return 'foe';
     if (contractOf(world, me.id)) return 'busy';
+    if (!trusts(host, me)) return 'name'; // REP-1
+    if (noWork(world, me, host, houseKey(index, host))) return 'shut';
     return governorJob(world, me, index, host, ports, slotOf(world)) ? null : 'none';
   }
   if (deal === 'letter') {
@@ -77,17 +92,19 @@ export function governorProblem(world: World, me: ShipState, index: number, deal
     if (!host) return 'here';
     if (me.foes?.includes(host)) return 'foe';
     if (c.letter) return 'have';
-    return gold < p.letterGold ? 'gold' : null;
+    if (!trusts(host, me)) return 'name';
+    return gold < letterPrice(me, host, p) ? 'gold' : null;
   }
   if (!me.foes?.includes(faction)) return 'peace';
   const by = spokesman(hosts, me, faction);
   if (!by) return 'here';
+  if (!receives(by.host, me)) return 'name';
   if (c.letter?.against === faction) return 'letter';
-  return gold < pardonPrice(c, faction, by.broker, p).gold ? 'gold' : null;
+  return gold < pardonPrice(c, faction, by.broker, p, me, by.host).gold ? 'gold' : null;
 }
 
-function spokesman(hosts: readonly Faction[], me: ShipState, faction: string): { broker: boolean } | undefined {
-  const all = hosts.flatMap((h) => speaksFor(h, me)).filter((s) => s.faction === faction);
+function spokesman(hosts: readonly Faction[], me: ShipState, faction: string): { host: Faction; broker: boolean } | undefined {
+  const all = hosts.flatMap((h) => speaksFor(h, me).map((s) => ({ ...s, host: h }))).filter((s) => s.faction === faction);
   return all.find((s) => !s.broker) ?? all[0];
 }
 
@@ -111,15 +128,17 @@ export function governorDeal(world: World, me: ShipState, deal: GovernorDeal, fa
   }
   if (deal === 'letter') {
     const from = port.owner!;
-    me.gold = gold - p.letterGold;
+    const price = letterPrice(me, from, p);
+    me.gold = gold - price;
     const purse = purseOf(world, from);
-    if (purse) purse.treasury += p.letterGold;
+    if (purse) purse.treasury += price;
     c.letter = { from, against: faction, paid: 0, ships: 0 };
     me.patron = from;
-    world.events.push({ type: 'letter', shipId: me.id, state: 'given', from, against: faction, gold: p.letterGold });
+    world.events.push({ type: 'letter', shipId: me.id, state: 'given', from, against: faction, gold: price });
     return null;
   }
-  const price = pardonPrice(c, faction, spokesman(hostsOf(port), me, faction)!.broker, p);
+  const by = spokesman(hostsOf(port), me, faction)!;
+  const price = pardonPrice(c, faction, by.broker, p, me, by.host);
   me.gold = gold - price.gold;
   const theirs = purseOf(world, faction);
   if (theirs) theirs.treasury += price.gold - price.fee;
@@ -127,6 +146,7 @@ export function governorDeal(world: World, me: ShipState, deal: GovernorDeal, fa
   if (local) local.treasury += price.fee; // the go-between
   c.pardons = { ...c.pardons, [faction]: (c.pardons?.[faction] ?? 0) + 1 };
   forgive(world, me, c, faction, port);
+  raiseTo(world, me, faction, STANDING.peaceRaisesTo, 'peace'); // REP-1: peace must mean something
   world.events.push({ type: 'peaceBought', shipId: me.id, faction, gold: price.gold, port: index });
   return null;
 }

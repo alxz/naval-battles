@@ -40,7 +40,8 @@
     }
   },
   "governor": {
-    "letterGold": 250,
+    "letterGold": 400,
+    "prizeShare": { "england": 0.1, "france": 0.12, "spain": 0.15 },
     "rewardShare": 0.06,
     "pardonGold": 200,
     "pardonMore": 0.5,

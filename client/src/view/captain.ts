@@ -8,6 +8,7 @@ import type { CaptainSkill, ShipState, SimEvent, World } from '../sim/types';
 import { reputation } from '../sim/career';
 import { CABIN_H, CABIN_W, captainPicture } from './captainPicture';
 import type { LevelEffect, LevelsView } from './levels';
+import { nameView } from './goodName';
 import { percent } from './shipyard';
 
 export const SKILL_NAMES: Record<CaptainSkill, string> = { combat: 'COMBAT', navigation: 'NAVIGATION', trade: 'TRADE', surgeon: 'SURGEON' };
@@ -31,7 +32,15 @@ export function skillEffects(skill: CaptainSkill, points: number): LevelEffect[]
   return good(`${Math.round(CAPTAIN.surgeon.sharePerPoint * points * 100)}% OF LOST RETURN`, 'AFTER A SEA FIGHT');
 }
 
-export function captainView(world: World, me: ShipState): LevelsView | null {
+/** REP-1: the pages of the captain's window: his skills (a career), his name (every mode). */
+export function captainView(world: World, me: ShipState, page = 'skills'): LevelsView {
+  const skills = skillsView(world, me);
+  if (!skills) return nameView(world, me);
+  const tabs = [{ key: 'skills', label: 'SKILLS', on: page !== 'name', alert: false }, { key: 'name', label: 'YOUR NAME', on: page === 'name', alert: false }];
+  return { ...(page === 'name' ? nameView(world, me) : skills), tabs };
+}
+
+export function skillsView(world: World, me: ShipState): LevelsView | null {
   const c = world.career;
   if (!c || c.shipId !== me.id) return null;
   const xp = c.xp ?? 0;

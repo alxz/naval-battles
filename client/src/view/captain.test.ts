@@ -20,10 +20,11 @@ describe('CR-2: the captain on the screen', () => {
     expect(skillEffects('trade', 5)[0]!.text).toBe('-25% YARD, REPAIR');
   });
 
-  it('shows the level, the points and what can be learned; nothing outside a career', () => {
+  it('shows the level, the points and what can be learned; only his name outside a career', () => {
     const w = createWorld(5, 1);
     const me = w.ships[0]!;
-    expect(captainView(w, me)).toBeNull();
+    expect(captainView(w, me)).toMatchObject({ rows: [] }); // REP-1
+    expect(captainView(w, me).scales).toHaveLength(5);
     startCareer(w, me);
     expect(captainView(w, me)!.rows.every((r) => !r.canBuy)).toBe(true);
     Object.assign(w.career!, { xp: 130, skills: { trade: 1 } });

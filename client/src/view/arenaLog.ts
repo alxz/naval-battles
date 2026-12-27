@@ -980,7 +980,7 @@ export class ArenaLog {
       } else if (e.type === 'prizeSold') {
         this.prizesSold++;
         this.prizeGold += e.gold;
-        this.add(now, `PRIZE SOLD: ${who(world, e.shipId)} reached ${PORTS[e.port]?.name ?? 'a port'}: ${e.gold} gold to ${who(world, e.byShipId)}${e.bounty ? ` (bounty ${e.bounty})` : ''}`);
+        this.add(now, `PRIZE SOLD: ${who(world, e.shipId)} reached ${PORTS[e.port]?.name ?? 'a port'}: ${e.gold} gold to ${who(world, e.byShipId)}${e.bounty ? ` (bounty ${e.bounty})` : ''}${e.crown ? ` (${e.crown} to the Crown)` : ''}`);
       } else if (e.type === 'prizeLost') {
         this.prizesLost++;
         this.add(now, `PRIZE LOST: ${who(world, e.shipId)} did not reach a port in time`);

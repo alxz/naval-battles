@@ -1,5 +1,5 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
-import type { RefitPlace, WoundKind } from './ship';
+import type { RefitPlace, ReputeWhy, WoundKind } from './ship';
 import type { CaptainSkill } from './world';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
 import type { BattleReport } from './report';
@@ -67,6 +67,7 @@ export type SimEvent =
   | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier
   | { type: 'letter'; shipId: number; state: 'given' | 'returned' | 'lost' | 'paid'; from: string; against: string; gold: number; victimId?: number } // CR-3a: the letter of marque; paid: for the ship victimId
   | { type: 'peaceBought'; shipId: number; faction: string; gold: number; port: number } // CR-3a: a side forgave the free captain
+  | { type: 'repute'; shipId: number; side: string; by: number; now: number; why: ReputeWhy } // REP-1: a side thinks better or worse of a captain
   | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' | 'seen' | 'unseen'; ships?: number; boat?: boolean; seconds?: number } // CR-0: how a side thinks of the free captain now
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
   | { type: 'contractDone'; shipId: number; kind: ContractKind; toPort: number; gold: number; jobs?: number; toName?: string; payPort?: number } // LS-6; QB-1: `jobs` = the jobs this ship has done now
@@ -143,7 +144,7 @@ export type SimEvent =
   | { type: 'prizeChoice'; shipId: number; byShipId: number; choice: PrizeChoice; prizeCrew: number }
   | { type: 'salvage'; shipId: number; byShipId: number; gold: number; men: number } // M4-7: a beaten ship sunk on purpose still pays a little
   | { type: 'convoyReward'; shipId: number; role: 'trader' | 'escort'; gold: number; fought: boolean; port: string; traders: number } // UI 5: a ship brought a caravan home
-  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number; duty?: number }
+  | { type: 'prizeSold'; shipId: number; byShipId: number; gold: number; port: number; bounty?: number; duty?: number; crown?: number; crownTo?: string; own?: boolean } // REP-1: crown: the share of the Crown whose letter he holds; own: his old ship, no prize
   | { type: 'insurance'; shipId: number; port: number; gold: number } // E1-3 (port -1: the Dutch guild)
   | { type: 'bountyRaised'; shipId: number; victimId: number; gold: number } // E2-4: the new price on shipId's head
   | { type: 'bounty'; shipId: number; byShipId: number; gold: number; port: number } // E2-4: shipId = the outlaw beaten

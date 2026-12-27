@@ -15,6 +15,7 @@ import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
 import { setAgainst } from './missions';
 import { PORTS } from './port';
+import { STANDING, addStanding } from './standing';
 import { carriesNews, forgetWitnesses, saw, stepWitnesses } from './witnesses';
 import type { Port } from './port';
 import type { CareerState, ShipState, World } from './types';
@@ -71,6 +72,7 @@ export function startCareer(world: World, ship: ShipState, p: CareerParams = CAR
 function makeEnemy(world: World, me: ShipState, c: CareerState, faction: Faction): void {
   if (me.foes?.includes(faction)) return;
   me.foes = [...(me.foes ?? []), faction];
+  addStanding(world, me, faction, STANDING.deeds.attack, 'attack'); // REP-1
   delete c.strikes[faction];
   forgetWitnesses(world, c, (w) => w.faction === faction); // the news is out
   if (c.letter?.from === faction) loseLetter(world, me, c, 'lost'); // CR-3a: he bit the hand that signed it
@@ -88,6 +90,7 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   const c = world.career;
   const me = c && world.ships.find((s) => s.id === c.shipId);
   if (!c || !me) return;
+  for (const e of world.events) if (c.letter && e.type === 'prizeSold' && e.byShipId === me.id && e.crown) c.letter.share = (c.letter.share ?? 0) + e.crown; // REP-1
   if (c.letter) me.patron = c.letter.from;
   else delete me.patron;
   if (!me.sunk) c.bestGold = Math.max(c.bestGold, Math.floor(me.gold ?? 0));

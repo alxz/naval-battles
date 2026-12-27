@@ -44,6 +44,7 @@ const REFUSED: Record<RefitRefusal, string> = {
   offender: 'THE PORT DOES NOT FORGIVE YOU YET',
   closed: 'THEY DO NOT WORK FOR AN ENEMY',
   done: 'THE BEST THERE IS',
+  name: `FRIENDS ONLY: NAME +${SHIPYARD.levelTwoStanding}`,
   gold: 'NOT ENOUGH GOLD',
 };
 

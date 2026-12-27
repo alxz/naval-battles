@@ -3,14 +3,18 @@
 // The counters that used to hang under every port name on the field now live here.
 
 import type { Gazette } from './gazette';
+import { boardShut, dropWords, fencePercent, nameRow, promiseWords, sideName, signed } from './goodName';
+import { mendPrice, mendProblem } from '../sim/goodName';
+import { crownShareAt } from '../sim/prize';
+import { dropPrice, houseKey, jobBonus, standingKey, standingOf } from '../sim/standing';
 import { DAMAGE, SHIP_CLASSES } from '../sim/data';
 import { styleOf } from './portPicture';
 import { ECONOMY, crownNationOf, crownOf } from '../sim/economy';
 import { lawRange } from '../sim/law';
-import { RELATIONS, feeFor, relationOf, serves } from '../sim/relations';
+import { RELATIONS, feeFor, priceFactor, relationOf, serves } from '../sim/relations';
 import { goodsOf } from '../sim/trade';
 import { captainOf } from '../sim/captains';
-import { contractOf, jobsDone, offersAt, rivalsFor } from '../sim/contracts';
+import { contractOf, dropCost, isCostly, jobsDone, offersAt, portSide, rivalsFor } from '../sim/contracts';
 import { isOffenderOf, safePortIndex } from '../sim/law';
 import type { Relation } from '../sim/relations';
 import type { Port } from '../sim/port';
@@ -30,6 +34,8 @@ export interface CardRow {
   head?: boolean;
   /** GN-2d: a job of the board: a tap on the row asks YES / NO, then sends this id (`accept:N`). */
   act?: string;
+  /** REP-1: said under the question. */
+  warn?: string;
   /** GN-2d: the job's pay (the pile of doubloons). */
   pay?: number;
 }
@@ -83,7 +89,7 @@ export interface CardView {
   caption: string; // one line about the place, under the flag
   tabs: CardTabView[];
   /** LS-6: the buttons of the BOARD tab (ACCEPT 1..3, ABANDON); `id` goes back to the scene. */
-  boardActions?: { id: string; label: string; enabled: boolean }[];
+  boardActions?: { id: string; label: string; enabled: boolean; ask?: { q: string; what: string } }[]; // REP-1: `ask`: YES / NO first
   /** LS-2: how dark it is (0 day .. 1 night): the picture follows the world clock. */
   dark?: number;
   /** GN-2d: the GAZETTE tab. */
@@ -175,7 +181,8 @@ export function portCardView(input: CardInput): CardView {
   // UI-7 (your test 17 Dec): the player's tabs say only what he needs, in short words; every other detail is in the DEV tab.
   const guns = port.guns?.length ?? 0;
   const factor = (r: Relation): number => RELATIONS.dues[r];
-  const f = relation ? factor(relation) : 1;
+  const f = viewer ? priceFactor(viewer, port) : 1; // REP-1: his flag and his name
+  const mend = viewer ? priceFactor(viewer, port, true) : 1; // ... and what he haggles off
   const price = (base: number | undefined): string => gold((base ?? 0) * f);
   const ammoOk = viewer ? serves(viewer, port, 'ammo') : true;
   const crewOk = viewer ? serves(viewer, port, 'crew') : true;
@@ -188,6 +195,8 @@ export function portCardView(input: CardInput): CardView {
     { label: 'Kind', value: port.haven ? 'Pirate haven' : cap(town?.size ?? 'small') + ' colonial port' },
   ];
   if (relation) overview.push({ label: 'To you', value: cap(relation === 'own' && viewer?.patron && viewer.patron === port.owner ? 'your patron' : RELATION_WORDS[relation]), tone: relation === 'enemy' ? 'bad' : relation === 'own' ? 'good' : undefined });
+  const side = portSide(port);
+  if (viewer && side) overview.push({ label: 'Your name', ...nameRow(viewer, side) }); // REP-1
   if (viewer?.offender?.port === index) overview.push({ label: 'Your standing', value: 'OFFENDER: the shore guns fire at you', tone: 'bad' });
   if (poor === true) overview.push({ label: 'Purse', value: 'Poor: slow guns, no repair for its fleet', tone: 'bad' });
   overview.push({ label: 'Safe water', value: `${DAMAGE.port.safeRange} m: no fighting` });
@@ -197,10 +206,10 @@ export function portCardView(input: CardInput): CardView {
   // ---- services: what the port asks of YOU (or the table, with no ship of your own)
   const services: CardRow[] = [];
   if (viewer) services.push({ label: 'Entry fee', value: `${feeFor(viewer, port, ECONOMY.entryFee)} gold` });
-  services.push({ label: 'Hull repair', value: `${price(ECONOMY.repairPricePerHull)} gold a point` });
-  services.push({ label: 'Sail repair', value: `${price(ECONOMY.repairPricePerSail)} gold a point` });
+  services.push({ label: 'Hull repair', value: `${gold((ECONOMY.repairPricePerHull ?? 0) * mend)} gold a point` });
+  services.push({ label: 'Sail repair', value: `${gold((ECONOMY.repairPricePerSail ?? 0) * mend)} gold a point` });
   services.push({ label: 'Chain / grape', value: ammoOk ? `${price(ECONOMY.chainPrice)} / ${price(ECONOMY.grapePrice)} gold` : 'Refused: at war with you', tone: ammoOk ? undefined : 'bad' });
-  services.push({ label: 'New hands', value: crewOk ? `${price(ECONOMY.crewPrice)} gold each` : 'Refused: at war with you', tone: crewOk ? undefined : 'bad' });
+  services.push({ label: 'New hands', value: crewOk ? `${gold(Math.max(1, Math.round((ECONOMY.crewPrice ?? 0) * f)))} gold each` : 'Refused: at war with you', tone: crewOk ? undefined : 'bad' });
   services.push({ label: 'Free patch', value: `up to ${Math.round((ECONOMY.patchShare ?? 0) * 100)}% of hull and sails` });
   if (viewer) {
     const credit = viewer.nation && viewer.nation !== 'pirates' && !port.haven && port.owner === viewer.nation;
@@ -215,11 +224,13 @@ export function portCardView(input: CardInput): CardView {
     { label: 'Buys', value: port.haven ? 'prizes and plunder' : Object.keys(ECONOMY.goods).filter((g) => !makes.includes(g)).join(', ') },
   ];
   if (colonial.length) trade.push({ label: 'For Europe', value: colonial.join(', ') });
-  trade.push({ label: 'Prizes', value: port.haven ? `fences pay ${Math.round((ECONOMY.fenceShare ?? 0) * 100)}%` : 'bought for gold, if the port is rich' });
+  trade.push({ label: 'Prizes', value: port.haven ? `fences pay ${fencePercent(viewer)}%` : 'bought for gold, if the port is rich' });
+  const share = viewer?.patron && !port.haven ? crownShareAt(port.owner) : 0;
+  if (share > 0) trade.push({ label: 'The Crown takes', value: `${Math.round(share * 100)}% of your prizes sold here (your letter)`, tone: 'warn' }); // REP-1
   tabs.push({ id: 'trade', label: 'Trade', rows: trade });
 
   // ---- board (LS-6): the jobs of this port, for a captain with a ship (not for the arena's watcher)
-  let boardActions: { id: string; label: string; enabled: boolean }[] | undefined;
+  let boardActions: CardView['boardActions'];
   if (viewer && !world.arena) {
     const board: CardRow[] = [];
     const mine = contractOf(world, viewer.id);
@@ -231,22 +242,31 @@ export function portCardView(input: CardInput): CardView {
       board.push({ label: jobWords(mine.kind, mine.toName ?? ports[mine.toPort]?.name ?? '?', mine.nightOnly, mine.stage), value: '' });
       const race = rivalNames(world, mine.fromPort, mine, viewer.id);
       if (race) board.push({ label: 'In the race', value: `${race}: the first one is paid`, tone: 'warn' }); // LAN-1
-      board.push({ label: 'Pay', value: `${mine.pay} gold` });
+      board.push({ label: 'Pay', value: `${mine.pay}${mine.bonus ? ` +${mine.bonus}` : ''} gold` });
       const until = mine.deadlineTick ?? mine.raidTick;
       if (until !== undefined) {
         const left = Math.max(0, Math.ceil((until - world.tick) / 30));
         board.push({ label: mine.raidTick !== undefined ? 'They storm in' : 'Time left', value: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tone: left < 120 ? 'bad' : undefined });
       }
-      boardActions = [{ id: 'abandon', label: 'ABANDON', enabled: true }];
+      const cost = dropCost(world, viewer, mine, ports); // REP-1: the price of a broken word
+      board.push({ label: `If you give it up: ${dropWords(cost).toLowerCase()}`, value: '', ...(cost.free ? {} : { tone: 'bad' as const }) });
+      boardActions = [{ id: 'abandon', label: 'ABANDON', enabled: true, ask: { q: 'GIVE UP THE JOB?', what: dropWords(cost) } }];
     } else {
-      const offers = offersAt(world, index, ports, jobsDone(world, viewer.id));
+      const shut = boardShut(world, viewer, side, houseKey(index)); // REP-1
+      const offers = shut ? [] : offersAt(world, index, ports, jobsDone(world, viewer.id), standingKey(viewer, side) === 'hero');
+      const word = dropPrice(viewer, side, false);
       board.push({ label: here ? 'On the board' : 'On the board (sail into the port to take a job)', value: '', head: true });
-      if (offers.length === 0) board.push({ label: 'Nothing today: the port has no work (or no money)', value: '' });
+      if (shut) board.push({ label: shut, value: '', tone: 'bad' });
+      else if (offers.length === 0) board.push({ label: 'Nothing today: the port has no work (or no money)', value: '' });
       boardActions = [];
+      if (side && here && standingOf(viewer, side) < 0 && !viewer.foes?.includes(side)) {
+        const gold = mendPrice(viewer, side);
+        boardActions.push({ id: `mend:${side}`, label: `MEND YOUR NAME: ${gold} GOLD`, enabled: mendProblem(world, viewer, side, ports) === null, ask: { q: 'PAY FOR A BETTER NAME?', what: `${gold} GOLD: ${sideName(side)} ${signed(standingOf(viewer, side))} BECOMES ${signed(standingOf(viewer, side) + 1)}` } });
+      }
       for (const o of offers) {
         // GN-2d (your test 20 Dec): a tap on the job itself takes it (the card asks YES / NO); no more TAKE buttons under the list
         // LIFE-1 (your note 22 Dec): the job in the wide column, the pay (and the time) in the narrow one
-        board.push({ label: `${board.filter((r) => r.pay !== undefined).length + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}${rivalNames(world, index, o, viewer.id, ' (RACE: ', ')')}`, value: `${o.pay} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}` } : {}) });
+        board.push({ label: `${board.filter((r) => r.pay !== undefined).length + 1}. ${jobWords(o.kind, o.toName, o.nightOnly)}${rivalNames(world, index, o, viewer.id, ' (RACE: ', ')')}`, value: `${o.pay}${jobBonus(viewer, side, o.pay) > 0 ? ` +${jobBonus(viewer, side, o.pay)}` : ''} gold${o.limitMin ? `, ${o.limitMin} min` : ''}`, pay: o.pay, ...(here ? { act: `accept:${o.index}`, warn: promiseWords(side, isCostly(o.kind), word.by, word.cheat) } : {}) });
       }
     }
     tabs.push({ id: 'board', label: 'Board', rows: board });

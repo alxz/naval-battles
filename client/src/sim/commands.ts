@@ -26,6 +26,7 @@ import { orderBroadside } from './guns';
 import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
 import { buyRefit } from './shipyard';
+import { mendName } from './goodName';
 import { buyRumour, dropRumour } from './tavern';
 import { clamp } from './math';
 import { cleanOrders } from './orders';
@@ -327,6 +328,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'buyRefit':
       buyRefit(world, ship, command.place);
+      break;
+    case 'mendName':
+      mendName(world, ship, command.side);
       break;
     case 'buyRumour':
       buyRumour(world, ship, command.seller, undefined, command.turn);

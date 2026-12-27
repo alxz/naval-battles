@@ -106,6 +106,8 @@ describe('SH-1: buying', () => {
     expect(me.gold).toBe(5000 - first);
     if (w.economy) expect(w.economy.ports[spain]!.treasury).toBe(before + first);
     expect(w.events).toContainEqual({ type: 'refitted', shipId: 1, place: 'hull', level: 1, gold: first, port: spain });
+    expect(buyRefit(w, me, 'hull')).toBe('name'); // REP-1: the best work is for friends
+    me.repute = { points: { spain: 3 } };
     expect(buyRefit(w, me, 'hull')).toBeNull();
     expect(buyRefit(w, me, 'hull')).toBe('done');
     expect(buyRefit(w, me, 'sails')).toBeNull();

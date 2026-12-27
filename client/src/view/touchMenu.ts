@@ -35,7 +35,7 @@ export function menuTiles(f: MenuFacts): MenuTile[] {
   return [
     tile('goals', 'goal', 'GOALS', f.goalNews ? '!' : ''),
     tile('log', 'paper', 'LOG', f.unread > 0 ? String(Math.min(99, f.unread)) : ''),
-    tile('captain', 'veteran', 'CAPTAIN', f.career && f.points > 0 ? String(f.points) : '', f.career),
+    tile('captain', 'veteran', 'CAPTAIN', f.career && f.points > 0 ? String(f.points) : ''), // REP-1: his name with the sides is there in every mode
     tile('ship', 'icon-ship', 'SHIP'),
     tile('orders', 'icon-chart', 'ORDERS'),
     tile('friends', 'icon-call', 'FRIENDS'),

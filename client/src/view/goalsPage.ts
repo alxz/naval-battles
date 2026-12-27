@@ -21,6 +21,8 @@ export interface GoalsPage {
 export interface GoalsInput {
   goal: GoalState | null;
   job: Contract | undefined;
+  /** REP-1: what giving the job up costs now. */
+  drop?: string;
   /** CR-3b: how the merchant in your care fares. */
   ward?: string;
   tick: number;
@@ -118,8 +120,9 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
     text = `BRING ${WHAT[c.kind as keyof typeof WHAT]} TO ${to}`;
     rows.push(['HOW', 'INTO THE SAFE WATER OF THE PORT']);
   }
-  rows.push(['PAY', `${c.pay} GOLD FROM ${c.kind === 'guard' ? 'THE GUILD' : c.kind === 'warrant' ? 'THE CROWN' : from}`]);
+  rows.push(['PAY', `${c.pay}${c.bonus ? `+${c.bonus}` : ''} GOLD FROM ${c.kind === 'guard' ? 'THE GUILD' : c.kind === 'warrant' ? 'THE CROWN' : from}`]);
   if (c.deadlineTick !== undefined) rows.push(['TIME LEFT', mmss((c.deadlineTick - i.tick) / 30)]);
+  if (i.drop) rows.push(['IF YOU DROP IT', i.drop]);
   return { text, rows };
 }
 

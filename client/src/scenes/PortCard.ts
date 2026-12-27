@@ -300,7 +300,7 @@ export class PortCard {
     if (view.captain) doors.push(this.doorEl(view.captain.star ? 'Captain *' : 'Captain', this.hooks.captain));
     this.tabs.children[0]?.after(...doors);
     if (this.hooks.touch) this.tabs.replaceChildren(...this.pageHead(view)); // MOB-3b
-    this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => { this.hooks.act?.(a.id, this.index); this.lastKey = ''; this.lastMade = -1e9; this.touch(); } })) : []);
+    this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => (a.ask ? this.askYes(a.ask.q, [a.ask.what], a.id) : this.act(a.id)) })) : []);
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const rows = view.tabs.find((t) => t.id === this.tab)?.rows ?? [];
@@ -311,7 +311,7 @@ export class PortCard {
         const row = document.createElement('div');
         row.className = r.head ? 'pc-row pc-head' : r.act ? 'pc-row pc-job' : 'pc-row';
         const a = document.createElement('div');
-        a.className = 'pc-label';
+        a.className = r.value === '' && r.tone === 'bad' ? 'pc-label bad' : 'pc-label';
         if (r.pay !== undefined) a.append(this.pileCanvas(r.pay, false, 2)); // GN-2d: the doubloons of each job
         a.append(document.createTextNode(r.label));
         const b = document.createElement('div');
@@ -462,14 +462,30 @@ export class PortCard {
 
   /** GN-2d (your test 20 Dec): a tap on a job asks first: TAKE THIS JOB? with the pile of doubloons it pays. */
   private askJob(r: CardRow): void {
+    this.askYes('TAKE THIS JOB?', [`${r.label.replace(/^\d+\.\s*/, '')}: ${r.value}`, ...(r.warn ? [r.warn] : [])], r.act, r.pay ?? 0);
+  }
+
+  /** The order goes out, and the card is painted again at once. */
+  private act(id: string): void {
+    this.hooks.act?.(id, this.index);
+    this.lastKey = '';
+    this.lastMade = -1e9;
+    this.touch();
+  }
+
+  /** YES / NO over the card; `pay`: with the pile of doubloons. */
+  private askYes(question: string, lines: readonly string[], act?: string, pay?: number): void {
     const box = document.createElement('div');
     box.className = 'pc-ask-box';
     const h = document.createElement('div');
     h.className = 'pc-ask-q';
-    h.textContent = 'TAKE THIS JOB?';
-    const what = document.createElement('div');
-    what.className = 'pc-ask-what';
-    what.textContent = `${r.label.replace(/^\d+\.\s*/, '')}: ${r.value}`;
+    h.textContent = question;
+    const what = lines.map((line, i) => {
+      const el = document.createElement('div');
+      el.className = i === 0 ? 'pc-ask-what' : 'pc-ask-what pc-ask-warn';
+      el.textContent = line;
+      return el;
+    });
     const buttons = document.createElement('div');
     buttons.className = 'pc-ask-buttons';
     const yes = document.createElement('button');
@@ -481,10 +497,7 @@ export class PortCard {
     yes.addEventListener('click', (e) => {
       e.stopPropagation();
       this.ask.style.display = 'none';
-      if (r.act) this.hooks.act?.(r.act, this.index);
-      this.lastKey = '';
-      this.lastMade = -1e9;
-      this.touch();
+      if (act) this.act(act);
     });
     no.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -492,7 +505,7 @@ export class PortCard {
       this.touch();
     });
     buttons.append(yes, no);
-    box.append(h, this.pileCanvas(r.pay ?? 0, true, 3), what, buttons);
+    box.append(h, ...(pay !== undefined ? [this.pileCanvas(pay, true, 3)] : []), ...what, buttons);
     this.ask.replaceChildren(box);
     this.ask.style.display = 'flex';
     this.touch();
@@ -689,7 +702,7 @@ const CSS = `
 .pc-ask{position:absolute;inset:0;z-index:4;align-items:center;justify-content:center;background:rgba(20,10,4,.55);}
 .pc-ask-box{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 22px;background:#ead8a6;border:3px solid #2a190c;box-shadow:0 0 0 2px #c9a24a,0 8px 20px rgba(0,0,0,.5);max-width:80%;}
 .pc-ask-q{font:16px "Press Start 2P",monospace;color:#2a190c;}
-.pc-ask-what{font-size:calc(16px * var(--pcf,1));color:#3a2a10;text-align:center;}
+.pc-ask-what{font-size:calc(16px * var(--pcf,1));color:#3a2a10;text-align:center;}.pc-ask-warn{color:#a3261c;margin-top:4px;}.pc-label.bad{color:#a3261c;}
 .pc-ask-buttons{display:flex;gap:16px;}
 .pc-reward{image-rendering:pixelated;background:#5a3a1f;border:2px solid #2a190c;}
 .pc-gz{font-family:Georgia,"Times New Roman",serif;color:#24170a;}

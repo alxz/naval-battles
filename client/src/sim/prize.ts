@@ -31,7 +31,10 @@ import { damageHull } from './damage';
 import { safePortIndex } from './law';
 import { nearestPort, PORTS } from './port';
 import { isPirate, retellFlag, WAR_NATIONS } from './nation';
-import { ECONOMY } from './economy';
+import { ECONOMY, crownOf } from './economy';
+import { STANDING, standingKey } from './standing';
+import careerJson from '../data/career.json';
+import type { Port } from './port';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
 /** The prize crew a prize of this class needs. */
@@ -132,6 +135,8 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
     if (oldBody[key] === undefined) delete captor[key];
     else captor[key] = oldBody[key];
   }
+  if (oldBody.repute) captor.repute = oldBody.repute; // REP-1: his name goes with him
+  else delete captor.repute;
   setHome(captor, homes.captor);
   const prizeId = prize.id;
   setBody(prize, oldBody);
@@ -145,6 +150,8 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   prize.sailLevel = 0;
   prize.rudder = 0;
   for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', 'offences', ...CAPTAINS_OWN] as const) delete prize[key];
+  if (newBody.repute) prize.repute = newBody.repute;
+  else delete prize.repute; // REP-1: a man's name stays with his number (a person of the LAN, also while he is away)
   setHome(prize, homes.prize); // the berth in the fleet belongs to the number: lost, she comes back under the flag she was launched with, not yours
   world.routes = (world.routes ?? []).filter((r) => r.shipId !== captor.id && r.shipId !== prizeId);
   retellFlag(world, captor);
@@ -154,7 +161,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
     const worth = prizeValue(oldBody.shipClass, p) + refitWorth(oldBody, SHIP_CLASSES[oldBody.shipClass]?.valueGold ?? 0); // SH-1: the work of the shipyard is sold with her
     // Your old ship, under your flag, sails to the nearest port with its prize crew and is sold there (stepPrizes).
     prize.crew = Math.max(plan.prizeCrew, left);
-    prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: worth, team: mine.team, nation: mine.nation };
+    prize.prizeOf = { captorId: captor.id, seconds: 0, valueGold: worth, team: mine.team, nation: mine.nation, own: true };
     delete prize.offender;
     bot.enemyId = -1;
     bot.mode = 'port';
@@ -295,6 +302,17 @@ export function notePrizeHits(world: World, p: PrizeParams = PRIZE): void {
   }
 }
 
+/** REP-1: what the fences of a pirate haven pay this captain: a hero of the Brotherhood gets more. */
+export const fenceShareFor = (captor: Pick<ShipState, 'repute'>): number => (standingKey(captor, 'pirates') === 'hero' ? STANDING.heroFenceShare : (ECONOMY.fenceShare ?? 1));
+
+const PRIZE_SHARES: Readonly<Record<string, number>> = careerJson.governor.prizeShare;
+/** REP-1: the part of a prize's price that the Crown takes from a captain with a letter of marque when she is sold in a port of this nation (a haven tells nobody). */
+export const crownShareAt = (owner: string | undefined): number => (owner === undefined ? 0 : (PRIZE_SHARES[owner] ?? 0));
+
+export function crownShare(captor: Pick<ShipState, 'patron'>, port: Pick<Port, 'owner' | 'haven'> | undefined, gold: number): number {
+  return captor.patron === undefined || !port || port.haven ? 0 : Math.round(gold * crownShareAt(port.owner));
+}
+
 /** The gold a prize brings now: its value less the cuts for shelling it on the way (never below nothing). */
 /**
  * M4c-9 (D101): the price on the head of a black-flag ship. A prize that was a pirate (its first nation is `pirates`) brings
@@ -370,7 +388,7 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
       if (money && PORTS[soldIn]?.haven) {
         // E2-3 (arena 16 Dec: the pirates went broke buying their own prizes): at a haven the fences buy the prize and sell it on
         // abroad: gold comes in from outside, at the black-market price `fenceShare`; the haven keeps its duty.
-        gold = Math.round(gold * (ECONOMY.fenceShare ?? 1));
+        gold = Math.round(gold * (captor ? fenceShareFor(captor) : (ECONOMY.fenceShare ?? 1)));
         money.treasury += duty;
         money.duties = (money.duties ?? 0) + duty;
       } else if (money) {
@@ -383,8 +401,15 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
         money.duties = (money.duties ?? 0) + dutyTaken;
         money.prizesBought = (money.prizesBought ?? 0) + gold;
       }
+      // REP-1: a privateer's Crown takes its share of the sale, by the custom of the port where the ship is sold
+      const crown = captor && !captor.sunk && !prize.own ? crownShare(captor, PORTS[soldIn], gold) : 0;
+      if (crown > 0) {
+        gold -= crown;
+        const theirs = crownOf(world, captor!.patron);
+        if (theirs) theirs.treasury += crown;
+      }
       if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
-      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(dutyTaken > 0 ? { duty: dutyTaken } : {}) });
+      world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(dutyTaken > 0 ? { duty: dutyTaken } : {}), ...(crown > 0 ? { crown, crownTo: captor!.patron! } : {}), ...(prize.own ? { own: true } : {}) });
       delete ship.prizeOf;
       if (!world.arena) renewSold(world, ship, soldIn, prize.captorId); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)
     } else if (prize.seconds >= p.seconds) {

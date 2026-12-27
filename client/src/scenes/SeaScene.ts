@@ -49,7 +49,7 @@ import { Announce } from './Announce';
 import { isHuman, sideOfCaptain, captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
 import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
-import { contractOf, huntName } from '../sim/contracts';
+import { contractOf, dropCost, huntName } from '../sim/contracts';
 import { whereWords } from '../view/placeWords';
 import { contactOf } from '../sim/perception';
 import { goalsPage, wardWords } from '../view/goalsPage';
@@ -241,6 +241,7 @@ import { captainMessage, captainView } from '../view/captain';
 import { CAPTAIN_SKILLS, freePoints, learningPlace } from '../sim/captain';
 import { REFIT_PLACES } from '../sim/refit';
 import { LevelsWindow } from './LevelsWindow';
+import { dropWords, nameMessage } from '../view/goodName';
 import { dealOf, governorMessage, governorView, peaceHere } from '../view/governor';
 import { hostsOf } from '../sim/governor';
 import { CaptainStar } from './CaptainStar';
@@ -399,6 +400,7 @@ export class SeaScene extends Phaser.Scene {
   private captainWindow!: LevelsWindow; // CR-2: the free captain's skills
   private captainFrom = -1; // UI-10: the port card he came from
   private captainStar!: CaptainStar;
+  private captainPage = 'skills'; // REP-1: ... or 'name'
   private shipyard!: ShipyardWindow; // SH-1: the shipyard of the port, a window like the tavern
   private tavernStep = false; // ... Solo stands still under it: one step for what you paid for
   private portCard!: PortCard; // UI-6: the port card (a tap on a name or a ring, the (i) button, U)
@@ -695,6 +697,7 @@ export class SeaScene extends Phaser.Scene {
       tab: (key) => (this.governorHost = key),
       buy: (row) => {
         const d = dealOf(row);
+        if (row.startsWith('mend:')) this.sim.queueCommand({ type: 'mendName', shipId: this.myId, side: row.slice(5) }); // REP-1
         if (d) this.sim.queueCommand({ type: 'governor', shipId: this.myId, ...d });
         this.tavernStep = true;
       },
@@ -704,8 +707,9 @@ export class SeaScene extends Phaser.Scene {
     this.captainWindow = new LevelsWindow({
       view: () => {
         const me = this.ship(this.myId);
-        return me ? captainView(this.sim.world, me) : null;
+        return me && !me.sunk ? captainView(this.sim.world, me, this.captainPage) : null;
       },
+      tab: (key) => (this.captainPage = key),
       buy: (row) => {
         const skill = CAPTAIN_SKILLS.find((s) => s === row);
         if (skill) this.sim.queueCommand({ type: 'learnSkill', shipId: this.myId, skill });
@@ -1615,6 +1619,13 @@ export class SeaScene extends Phaser.Scene {
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAPTAIN: ${m.title} ${m.line}`);
         if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
       }
+      const nm = nameMessage(e, this.myId); // REP-1
+      if (nm) {
+        const { toast, ...m } = nm;
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `NAME: ${m.title}: ${m.line}`);
+        if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
+      }
       const rm = refitMessage(e, this.myId, (i) => PORTS[i]?.name ?? '?'); // SH-1
       if (rm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...rm });
@@ -2056,6 +2067,7 @@ export class SeaScene extends Phaser.Scene {
       goalsPage({
         goal: this.shownGoal(),
         job: contractOf(this.sim.world, this.myId),
+        drop: this.dropLine(),
         ward: wardWords(this.wardShip(), this.ship(this.myId)),
         tick: this.sim.world.tick,
         nameOf: (id) => this.goalNameOf(id), // the goal names her from the start, met or not
@@ -2071,8 +2083,8 @@ export class SeaScene extends Phaser.Scene {
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     const career = this.sim.world.career;
-    const starShown = this.started && !this.ended && career !== undefined && !crowded && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown();
-    const look = !starShown || this.touch !== null ? null : freePoints(career) <= 0 ? 'grey' : learningPlace(this.sim.world, myShip) !== null ? 'blink' : 'gold';
+    const starShown = this.started && !this.ended && !this.arena && !crowded && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown();
+    const look = !starShown || this.touch !== null ? null : !career || freePoints(career) <= 0 ? 'grey' : learningPlace(this.sim.world, myShip) !== null ? 'blink' : 'gold';
     this.captainStar.update(look, starIcon(this.scale.width, this.scale.height, this.touch !== null, this.roster.bottom() + 4)); // CR-2, UI-10: the third of the column
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded || this.touch !== null, this.touch === null ? this.roster.bottom() + 4 : undefined); // (MOB-1: a touch screen opens them from the menu)
     // M4d-3: the sail and gun strips and the shot menu (a phone).
@@ -2319,7 +2331,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.H)) this.panel.toggleDebugText();
     if (Phaser.Input.Keyboard.JustDown(this.keys.B)) this.toggleFireMode(); // your wish 22 Dec: B (TAB is for GOALS and MESSAGES)
     if (Phaser.Input.Keyboard.JustDown(this.keys.I)) this.toggleConsole();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.J)) this.openCaptain(); // CR-2
+    if (Phaser.Input.Keyboard.JustDown(this.keys.J) && this.sim.world.career) this.openCaptain(); // CR-2
     // L saves the battle log (M3 step 7d), as in the arena.
     if (Phaser.Input.Keyboard.JustDown(this.keys.L)) this.downloadLog();
 
@@ -4610,10 +4622,18 @@ export class SeaScene extends Phaser.Scene {
     this.tavernStep = true;
   }
 
+  /** REP-1: what giving up the job costs now. */
+  private dropLine(): string {
+    const me = this.ship(this.myId);
+    const job = contractOf(this.sim.world, this.myId);
+    return me && job ? dropWords(dropCost(this.sim.world, me, job, PORTS)) : '';
+  }
+
   /** LS-6: a button of the BOARD tab: take a job of the port you lie in, or give it up. */
   private boardAct(id: string): void {
     if (this.arena) return;
     if (id === 'abandon') this.sim.queueCommand({ type: 'abandonContract', shipId: this.myId });
+    else if (id.startsWith('mend:')) this.sim.queueCommand({ type: 'mendName', shipId: this.myId, side: id.slice(5) }); // REP-1
     else if (id.startsWith('accept:')) this.sim.queueCommand({ type: 'acceptContract', shipId: this.myId, offer: Number(id.slice(7)) });
   }
 
@@ -4629,7 +4649,7 @@ export class SeaScene extends Phaser.Scene {
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
     const card = portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
     const career = this.arena ? undefined : this.sim.world.career;
-    return { ...card, tavern: !this.arena, shipyard: !this.arena, ...(career ? { captain: { star: freePoints(career) > 0 } } : {}), ...(career && hostsOf(port).length > 0 ? { governor: { sign: !!me && peaceHere(me, port) } } : {}), ...(me?.patron !== undefined && me.patron === port.owner ? { patron: true } : {}) };
+    return { ...card, tavern: !this.arena, shipyard: !this.arena, ...(me && !me.sunk ? { captain: { star: career !== undefined && freePoints(career) > 0 } } : {}), ...(career && hostsOf(port).length > 0 ? { governor: { sign: !!me && peaceHere(me, port) } } : {}), ...(me?.patron !== undefined && me.patron === port.owner ? { patron: true } : {}) };
   }
 
   /** A window covers the screen and Solo stands still: the tavern, the shipyard, the captain's skills. */
@@ -4637,12 +4657,13 @@ export class SeaScene extends Phaser.Scene {
     return this.tavern.isOpen() || this.shipyard.isOpen() || this.governor.isOpen() || this.captainWindow.isOpen();
   }
 
-  /** CR-2: the window of the captain's skills (a career only): the star, the key J, the pause window. */
+  /** CR-2: the window of the captain: his skills (a career), REP-1: his name with the five sides (every mode): the star, the pause window, the port card; the key J in a career. */
   private openCaptain(): void {
-    if (!this.sim.world.career || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.ship(this.myId)?.sunk) return;
+    if (this.arena || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.ship(this.myId)?.sunk) return;
     this.setPaused(false);
     this.portCard.close();
     this.captainFrom = -1;
+    this.captainPage = 'skills';
     this.captainWindow.open(0);
   }
 
@@ -4730,7 +4751,7 @@ export class SeaScene extends Phaser.Scene {
       this.governor.close();
       this.captainWindow.close();
     }
-    this.captainWindow.update(this.game.loop.delta / 1000, false);
+    this.captainWindow.update(this.game.loop.delta / 1000, this.lanOn());
     this.governor.update(this.game.loop.delta / 1000, false);
     this.shipyard.update(this.game.loop.delta / 1000, this.lanOn());
     this.tavern.update(this.game.loop.delta / 1000, this.lanOn());
@@ -4784,7 +4805,8 @@ export class SeaScene extends Phaser.Scene {
   private showPauseMenu(): void {
     this.pauseMenu.show({
       ...this.pauseLines(),
-      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT', captainLabel: this.touch !== null ? '' : 'CAPTAIN' } : {}), // (MOB-1: a touch screen has him in the menu)
+      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT' } : {}),
+      captainLabel: this.arena || this.touch !== null ? '' : 'CAPTAIN', // (MOB-1: a touch screen has him in the menu)
       settingsLabel: this.touch !== null && !this.arena ? 'SETTINGS' : '',
       touch: this.touch !== null,
       textLabel: LETTER_WORDS[letters()],

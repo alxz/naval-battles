@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'CR-3b work from the governor, in a career: every day he names a pirate captain to sink or take, and his spies send word where he was seen. The Dutch agent gives a merchant into your care: keep by her to the next port, raiders lie on her way. While you are within 700 m nobody can board her and she holds her course. More pay for a privateer.';
+export const BUILD_NOTE = 'REP-1 your name. England, Spain, France, the Dutch guild and the Brotherhood each think of you from -10 to +10: prices, pay, the best work of the yard. A dropped job costs your name and a day without work there; the price is told before. Gold mends a bad name. A letter of marque costs more, and the Crown takes 10-15% of a prize by the port of the sale. Solo, career, LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

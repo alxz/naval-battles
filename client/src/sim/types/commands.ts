@@ -67,6 +67,7 @@ export type Command =
   | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first
   | { type: 'villageArms'; shipId: number; villageId: number; arms: ArmsKind | 'auto' } // VB-1f
   | { type: 'villageAnswer'; shipId: number; villageId: number; accept: boolean } // VB-1d: your village: the answer to the terms
+  | { type: 'mendName'; shipId: number; side: string } // REP-1: in a port: gold for one point of a bad name
   | { type: 'learnSkill'; shipId: number; skill: CaptainSkill } // CR-2: the free captain spends a point
   | { type: 'governor'; shipId: number; deal: GovernorDeal; faction: string } // CR-3a: in a port: buy a letter against this side, give it back, or pay for peace with this side
   | { type: 'newLife'; shipId: number; headingRad: number } // CR-0: the career goes on after a lost ship

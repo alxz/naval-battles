@@ -8,6 +8,7 @@
  */
 import { AMMO } from '../sim/data';
 import { REFIT_PLACES } from '../sim/refit';
+import { FACTIONS } from '../sim/career';
 import { MIND_WHYS } from '../sim/types';
 import { MANOEUVRES } from '../sim/manoeuvre';
 import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
@@ -114,6 +115,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   acceptContract: whole('offer'),
   abandonContract: nothing,
   buyRefit: word('place', REFIT_PLACES),
+  mendName: word('side', FACTIONS),
   buyRumour: all(whole('seller'), maybe('turn', number('turn'))),
   dropRumour: whole('rumourId'),
   villageLand: whole('villageId'),

@@ -1,0 +1,21 @@
+{
+  "least": -10,
+  "most": 10,
+  "levels": [
+    { "key": "hero", "from": 7, "price": 0.8, "jobBonus": 0.25, "letter": 0.5, "pardon": 0.75, "mendGold": 0 },
+    { "key": "friend", "from": 3, "price": 0.9, "jobBonus": 0, "letter": 0.75, "pardon": 1, "mendGold": 0 },
+    { "key": "stranger", "from": -2, "price": 1, "jobBonus": 0, "letter": 1, "pardon": 1, "mendGold": 80 },
+    { "key": "bad", "from": -5, "price": 1.25, "jobBonus": 0, "letter": 1, "pardon": 1, "mendGold": 120 },
+    { "key": "cheat", "from": -10, "price": 2, "jobBonus": 0, "letter": 1, "pardon": 2, "mendGold": 200 }
+  ],
+  "priceFloor": 0.4,
+  "priceCeil": 3,
+  "deeds": { "job": 1, "service": 2, "drop": -1, "dropAgain": -2, "theft": -3, "attack": -5, "hunt": -1, "warship": 1, "havenSale": 1, "ransom": 1, "dutchSaved": 1 },
+  "dropsToCheat": 3,
+  "graceSeconds": 60,
+  "closedSeconds": 720,
+  "cargoShare": 1,
+  "peaceRaisesTo": -2,
+  "heroFenceShare": 0.75,
+  "wordsKept": 4
+}

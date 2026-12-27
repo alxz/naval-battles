@@ -3,7 +3,10 @@
 // What is in it: view/levels.ts (the shape), view/shipyard.ts and view/captain.ts (the words).
 import { pictureHeight } from '../view/levels';
 import { LetterSize } from './letterGestures';
-import type { LevelEffect, LevelRow, LevelsView } from '../view/levels';
+import type { LevelEffect, LevelRow, LevelsView, ScaleRow } from '../view/levels';
+import { LEVEL_NAMES, scaleAt, scaleZones, signed } from '../view/goodName';
+import { FLAGS, FLAG_COLOURS } from '../view/flags';
+import type { FlagKey } from '../view/flags';
 
 
 /** In a LAN battle the window closes by itself after this long without a touch. */
@@ -106,6 +109,7 @@ export class LevelsWindow {
       this.left -= seconds;
       if (this.left <= 0) return this.leave();
     }
+    this.clock.classList.toggle('sy-still', !lan);
     this.clock.textContent = lan ? `${Math.ceil(this.left)} S` : 'PAUSED';
     const now = performance.now();
     if (now - this.lastMade < REFRESH_MS) return;
@@ -128,6 +132,7 @@ export class LevelsWindow {
   }
 
   private paint(view: LevelsView): void {
+    this.root.classList.toggle('sy-wide', !view.picture); // REP-1: a page without a picture takes the whole window
     this.showPicture(view); // (the frame may have another shape now)
     const key = JSON.stringify(view);
     if (key === this.key) return;
@@ -149,11 +154,12 @@ export class LevelsWindow {
     this.root.classList.toggle('sy-talk', view.speech !== undefined);
     if (view.speech) this.head.append(el('div', 'sy-speech', `"${view.speech}"`));
     const at = this.rows.scrollTop;
-    this.rows.replaceChildren(...view.rows.map((r) => this.rowEl(r)));
+    this.rows.replaceChildren(...view.rows.map((r) => this.rowEl(r)), ...(view.scales ? [scaleHeadEl(), ...view.scales.map(scaleEl)] : []), ...(view.foot?.length ? [footEl(view.foot)] : []));
     this.rows.scrollTop = at;
   }
 
   private showPicture(view: LevelsView): void {
+    if (!view.picture) return;
     const h = pictureHeight(view.pictureW, view.pictureH, this.frame.clientWidth, this.frame.clientHeight);
     const key = `${view.pictureKey}|${h}`;
     if (key === this.pictureKey) return;
@@ -208,6 +214,61 @@ export class LevelsWindow {
   }
 }
 
+const TONE = (good: boolean | null): string => (good === null ? '' : good ? 'good' : 'bad');
+
+/** REP-1: the names of the levels over the scales. */
+function scaleHeadEl(): HTMLDivElement {
+  const row = el('div', 'sy-scale sy-scalehead');
+  const bar = el('div', 'sy-bar');
+  for (const z of scaleZones()) {
+    const e = el('span', '', LEVEL_NAMES[z.key].split(' ')[0]!); // (BAD NAME is too long for its zone)
+    e.style.width = `${((z.to - z.from) / 21) * 100}%`;
+    bar.append(e);
+  }
+  row.append(el('i', 'sy-flagbox'), el('b', 'sy-side-name'), bar, el('span', 'sy-says'));
+  return row;
+}
+
+/** REP-1: one side: her flag, the scale with a mark, what it means. */
+function scaleEl(r: ScaleRow): HTMLDivElement {
+  const row = el('div', 'sy-scale');
+  const bar = el('div', 'sy-bar');
+  for (const z of scaleZones()) {
+    const e = el('i', `sy-z-${z.key}`);
+    e.style.width = `${((z.to - z.from) / 21) * 100}%`;
+    bar.append(e);
+  }
+  const mark = el('u', '', signed(r.value));
+  mark.style.left = `${scaleAt(r.value) * 100}%`;
+  bar.append(mark);
+  const says = el('span', `sy-says ${TONE(r.good)}`);
+  says.append(el('b', '', r.word), document.createTextNode(` ${r.text}`));
+  row.append(flagEl(r.flag), el('b', 'sy-side-name', r.name), bar, says);
+  return row;
+}
+
+function footEl(lines: NonNullable<LevelsView['foot']>): HTMLDivElement {
+  const out = el('div', 'sy-foot');
+  for (const l of lines) out.append(el('div', TONE(l.good), l.text));
+  return out;
+}
+
+function flagEl(key: string): HTMLCanvasElement {
+  const c = el('canvas', 'sy-flagbox');
+  c.width = 12;
+  c.height = 8;
+  const ctx = c.getContext('2d');
+  FLAGS[(key in FLAGS ? key : 'struck') as FlagKey].forEach((line, y) => {
+    [...line].forEach((letter, x) => {
+      const colour = FLAG_COLOURS[letter];
+      if (!ctx || colour === undefined) return;
+      ctx.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+      ctx.fillRect(x, y, 1, 1);
+    });
+  });
+  return c;
+}
+
 function effectsEl(head: string, list: readonly LevelEffect[]): HTMLDivElement {
   const out = el('div', 'sy-fx');
   if (head !== '') out.append(el('span', 'sy-when', head));
@@ -248,10 +309,22 @@ const CSS = `
 .sy-x{position:absolute;top:calc(var(--fr) + 10px);right:calc(var(--fr) + env(safe-area-inset-right,0px) + 10px);width:44px;height:44px;border:2px solid #160b04;border-radius:50%;font:bold 14px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);cursor:pointer;padding:0;}
 .sy-fs{position:absolute;top:calc(var(--fr) + 12px);right:calc(var(--fr) + env(safe-area-inset-right,0px) + 62px);width:70px;height:40px;border:2px solid #160b04;border-radius:3px;font:bold 11px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);cursor:pointer;padding:0;}
 .sy-root.sy-s0{--fs:16px;}.sy-root.sy-s2{--fs:28px;}
+.sy-wide .sy-left,.sy-wide .sy-still,.sy-s2 .sy-scalehead{display:none;}.sy-root.sy-wide .sy-clock{left:auto;top:auto;right:calc(var(--fr) + env(safe-area-inset-right,0px) + 10px);bottom:calc(var(--fr) + 8px);}
+.sy-scale{flex:1 1 auto;display:flex;align-items:center;gap:12px;padding:4px 12px;border:2px solid #8a6a34;background:#f8ecc8;min-height:2.6em;}
+.sy-scalehead{flex:0 0 auto;min-height:0;border-color:transparent;background:none;padding-top:0;padding-bottom:0;color:#7a5a34;font-size:.72em;}
+.sy-flagbox{flex:0 0 48px;width:48px;height:32px;image-rendering:pixelated;}.sy-scalehead .sy-flagbox{height:0;}
+.sy-side-name{flex:0 0 8.2em;}.sy-scalehead .sy-side-name{flex-basis:11.39em;}
+.sy-bar{flex:1 1 0;min-width:0;display:flex;position:relative;align-items:center;}.sy-bar span{text-align:center;overflow:hidden;white-space:nowrap;}
+.sy-bar i{height:.95em;box-sizing:border-box;border:2px solid #2a190c;border-right-width:0;}.sy-bar i:last-of-type{border-right-width:2px;}
+.sy-z-cheat{background:#c4604c;}.sy-z-bad{background:#e0a06c;}.sy-z-stranger{background:#e2d4a8;}.sy-z-friend{background:#aecb80;}.sy-z-hero{background:#6fa85c;}
+.sy-bar u{position:absolute;top:50%;transform:translate(-50%,-50%);min-width:2em;box-sizing:border-box;padding:0 3px;text-align:center;text-decoration:none;font-weight:bold;color:#ffe9b0;background:#2a190c;border:2px solid #e6c35c;border-radius:3px;line-height:1.2;}
+.sy-says{flex:0 0 35%;font-size:.8em;line-height:1.15;}.sy-scalehead .sy-says{flex-basis:35%;font-size:1em;}.sy-says b{display:block;}
+.sy-says.good,.sy-foot .good{color:#2f6b2a;}.sy-says.bad,.sy-foot .bad{color:#a3261c;}
+.sy-foot{flex:0 0 auto;font-size:.8em;color:#5a3a10;}
 .sy-clock{position:absolute;left:calc(var(--fr) + env(safe-area-inset-left,0px) + 10px);top:calc(var(--fr) + 8px);padding:2px 6px;font-size:12px;color:#ffe9b0;background:rgba(22,11,4,.6);}
 .sy-ask{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,5,2,.65);}
 .sy-box{max-width:min(27em,92vw);box-sizing:border-box;padding:16px;background:#f0e2b6;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;text-align:center;}
 .sy-q{color:#8a2a1a;font-weight:bold;margin-bottom:6px;}.sy-box p{margin:10px 0;font-size:.8em;color:#5a3a10;}
 .sy-buttons{display:flex;gap:16px;justify-content:center;}
-@media (max-height:520px){.sy-root{--fr:12px;--fs:14px;gap:10px;}.sy-root.sy-s0{--fs:12px;}.sy-root.sy-s2{--fs:18px;}.sy-left{flex-basis:30%;}.sy-right{padding:6px 10px;}.sy-rows{gap:4px;}.sy-tabs{margin-bottom:3px;}.sy-tab{min-height:34px;padding:2px 10px;}.sy-speech{margin-bottom:4px;line-height:1.15;}.sy-row{padding:2px 10px;}.sy-purse{margin-bottom:4px;}.sy-title{font-size:1em;line-height:1.15;}.sy-fx{margin-top:0;line-height:1.12;}.sy-pips i{width:11px;height:11px;}}
+@media (max-height:520px){.sy-root{--fr:12px;--fs:14px;gap:10px;}.sy-root.sy-s0{--fs:12px;}.sy-root.sy-s2{--fs:18px;}.sy-left{flex-basis:30%;}.sy-right{padding:6px 10px;}.sy-rows{gap:4px;}.sy-tabs{margin-bottom:3px;}.sy-tab{min-height:34px;padding:2px 10px;}.sy-speech{margin-bottom:4px;line-height:1.15;}.sy-row{padding:2px 10px;}.sy-side{flex-basis:8.6em;}.sy-side small{line-height:1.1;}.sy-scale{padding:1px 8px;gap:8px;min-height:2.3em;}.sy-flagbox{flex-basis:30px;width:30px;height:20px;}.sy-purse{margin-bottom:4px;}.sy-title{font-size:1em;line-height:1.15;}.sy-fx{margin-top:0;line-height:1.12;}.sy-pips i{width:11px;height:11px;}}
 `;

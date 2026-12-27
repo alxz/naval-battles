@@ -49,6 +49,17 @@ export interface Polar {
 /** SH-1: the places of a ship that a shipyard makes better. */
 export type RefitPlace = 'hull' | 'guns' | 'sails';
 
+/** REP-1: why a side thinks better or worse of him. */
+export type ReputeWhy = 'job' | 'service' | 'dropped' | 'theft' | 'cheat' | 'attack' | 'hunt' | 'huntOff' | 'warship' | 'havenSale' | 'ransom' | 'dutchSaved' | 'peace' | 'gold';
+
+/** REP-1: a captain's name with the five sides (sim/standing.ts). It goes with the man, not with the ship. */
+export interface Repute {
+  points: Record<string, number>; // -10 .. +10 by side; absent = 0
+  drops?: Record<string, number>; // jobs dropped in a row, by side
+  shut?: Record<string, number>; // houses that give him no work until this step (houseKey)
+  words?: { side: string; by: number; why: ReputeWhy }[]; // the last things said of him, the newest first
+}
+
 /** The changing state of one ship. */
 export interface ShipState {
   name?: string; // LIFE-1: the ship's own name (data/shipNames.json); a new life gets a new one
@@ -78,6 +89,7 @@ export interface ShipState {
   hull: number; // hull points left
   sunk: boolean; // a sunk ship stays in the list (for the picture) but takes no part any more
   haggle?: number; // CR-2: the free captain's skill in trade: what yards and repair cost him, a factor (absent = 1)
+  repute?: Repute; // REP-1: what each side thinks of her captain (a person only; absent = a stranger to all)
   battleSkill: number; // the captain's Battle skill 0..10 (plan 4.4 and 4.7); 4 for everyone until captains come (M6)
   team: number; // ships of different teams are enemies (0 = you, 1 = the bots, for now)
   refit?: Partial<Record<RefitPlace, number>>; // SH-1: what a shipyard did to her, by place: level 1 or 2 (absent = as built)
@@ -121,7 +133,7 @@ export interface ShipState {
   foes?: string[];
   patron?: string; // CR-3a: whose letter of marque her captain holds: that nation's ports treat her as their own
   /** M4-3 (D94): a prize under a prize crew of `captorId`, sailing to a port to be sold; it can be retaken. `team` / `nation`: what it was before. */
-  prizeOf?: { captorId: number; seconds: number; bestPortM?: number; valueGold: number; team: number; nation?: string; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number; portSeconds?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
+  prizeOf?: { captorId: number; seconds: number; bestPortM?: number; valueGold: number; team: number; nation?: string; own?: boolean; hitSeconds?: number[]; shelled?: number; auction?: number; auctionHeadingRad?: number; auctionPort?: number; portSeconds?: number }; // hitSeconds / shelled: M4-7, hits from the captor's own side and how many of them cut the price
   abandoned?: boolean; // M4-4: the hull the player left when he took a prize as his new ship (it goes down empty)
 }
 

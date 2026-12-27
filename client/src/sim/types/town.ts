@@ -65,6 +65,9 @@ export interface Contract {
   deadlineTick?: number;
   /** QB-1: the pay is held back from the giving port's treasury when the job is taken (a sure pay), and goes back to it if the job is lost. */
   escrow?: boolean;
+  /** REP-1: what a hero gets on top (out of the same purse, when the job is done), and that the Brotherhood took this hunt amiss. */
+  bonus?: number;
+  huntCost?: boolean;
   /** QB-2: the name of the goal (a port or a village), the village id (toPort is -1), the dark-only rule, and a flag that the contact waits for night. */
   toName?: string;
   toVillage?: number;

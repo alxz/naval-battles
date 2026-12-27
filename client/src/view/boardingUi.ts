@@ -282,7 +282,7 @@ export function boardingToast(e: SimEvent, meId: number): ShipToast | null {
     return { title: 'NO WAY ROUND!', line: 'THE HELMSMAN FINDS NO WAY: TAKE THE HELM', good: false };
   }
   if (e.type === 'prizeSold' && e.byShipId === meId) {
-    return { title: 'PRIZE SOLD!', line: `+${e.gold} GOLD${e.bounty ? ` (BOUNTY ${e.bounty})` : ''}${PORTS[e.port] ? ` IN ${PORTS[e.port]!.name.toUpperCase()}` : ''}`, good: true };
+    return { title: 'PRIZE SOLD!', line: `+${e.gold} GOLD${e.bounty ? ` (BOUNTY ${e.bounty})` : ''}${e.crown ? ` (${e.crown} TO THE CROWN)` : ''}${PORTS[e.port] ? ` IN ${PORTS[e.port]!.name.toUpperCase()}` : ''}`, good: true };
   }
   if (e.type === 'repelled' && e.shipId === meId) {
     return { title: 'BOARDING REPELLED!', line: `YOU LOST ${e.lostAttackers} MEN, THEY LOST ${e.lostDefenders}. TRY AGAIN IN ${BOARDING.cooldownSeconds} S`, good: false };

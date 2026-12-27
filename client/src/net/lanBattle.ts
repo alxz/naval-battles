@@ -112,13 +112,13 @@ export function hideMoney(economy: NonNullable<World['economy']>, noWork: readon
 
 /**
  * LAN-1: the board of every port without the money: which offers it could not pay now. Without this the captains saw a purse of 0 gold and
- * so an empty board in every port. (The highest number of done jobs is assumed: the great jobs are checked too.)
+ * so an empty board in every port. (A hero with many done jobs is assumed: the great jobs are checked too.)
  */
 export function unpaidOffers(world: World): number[][] {
   const { economy: _purses, ...rich } = world; // a world without purses offers everything
   return PORTS.map((_, i) => {
-    const real = new Set(offersAt(world, i, PORTS, EPIC_AFTER_JOBS).map((o) => o.index));
-    return offersAt(rich, i, PORTS, EPIC_AFTER_JOBS).map((o) => o.index).filter((k) => !real.has(k));
+    const real = new Set(offersAt(world, i, PORTS, EPIC_AFTER_JOBS, true).map((o) => o.index));
+    return offersAt(rich, i, PORTS, EPIC_AFTER_JOBS, true).map((o) => o.index).filter((k) => !real.has(k));
   });
 }
 
