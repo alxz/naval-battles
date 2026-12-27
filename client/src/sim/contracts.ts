@@ -6,6 +6,8 @@ import { lightNow } from './daylight';
 import { SHIP_CLASSES } from './data';
 import { inKrakenWater, startCurse, summonKraken } from './legends';
 import { MISSIONS, isMission, missionOffer, missionProgress, startMission, stepMissions } from './missions';
+import { endGuard, payerPurse, startGuard, stepGuard, stepWarrant } from './governorJobs';
+import type { GovernorJob } from './governorJobs';
 import { isOutlaw } from './payouts';
 import { giveMap } from './treasure';
 import { isOffenderOf, safePortIndex } from './law';
@@ -13,7 +15,7 @@ import { VILLAGES } from './villages';
 import { purseAt } from './economy';
 import { PORTS } from './port';
 import type { Port } from './port';
-import type { Contract, ContractKind, ContractOffer, ShipState, World } from './types';
+import type { Contract, ContractKind, ContractOffer, PortMoney, ShipState, World } from './types';
 
 // LAN-1 (your wish 23 Dec): several captains may take the same job (the same port, kind and goal). It is a race: the first one to do it is paid,
 // for the others the job is over. The port holds back the pay once, however many are after it.
@@ -27,7 +29,7 @@ export function vipMinutes(from: Port, to: Port): number {
   return Math.max(10, Math.ceil((Math.hypot(from.x - to.x, from.y - to.y) / VIP_MEAN_MPS) * 1.25 / 60));
 }
 /** Gold a hundred metres of the way is worth, by kind. */
-export const RATE_PER_100M: Record<ContractKind, number> = { valuables: 9, spy: 11, vip: 14, agent: 16, scout: 13, hunt: 0, epicMap: 0, epicBeak: 0, blockade: 0, alive: 0, relief: 0 };
+export const RATE_PER_100M: Record<ContractKind, number> = { valuables: 9, spy: 11, vip: 14, agent: 16, scout: 13, hunt: 0, epicMap: 0, epicBeak: 0, blockade: 0, alive: 0, relief: 0, warrant: 0, guard: 0 };
 /** QB-3: a hunt pays this share of the hunted ship's value. QB-4: epics need this many jobs done; pay range; time to do them (minutes). */
 export const HUNT_VALUE_SHARE = 0.15;
 export const EPIC_AFTER_JOBS = 3; // JOB-1 (your answer 22 Dec): it was 5
@@ -77,7 +79,7 @@ const CARRY: readonly ContractKind[] = ['valuables', 'spy', 'vip'];
 /** QB-2: village goals share the number space of ports in the job key. */
 const VILLAGE_KEY = 1000;
 
-function hash(a: number, b: number): number {
+export function hash(a: number, b: number): number {
   let h = (Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
@@ -213,6 +215,26 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   return null;
 }
 
+/** CR-3b: a job from a governor's house. The pay is held back from the Crown or the guild; the day's work of that house is given. */
+export function acceptGovernorJob(world: World, ship: ShipState, at: number, job: GovernorJob, ports: readonly Port[] = PORTS): boolean {
+  const target = world.ships.find((s) => s.id === job.targetId);
+  const purse = payerPurse(world, job.host);
+  if (contractOf(world, ship.id) || (purse && purse.treasury < job.pay)) return false;
+  const c: Contract = {
+    shipId: ship.id, kind: job.kind, fromPort: at, toPort: job.toPort, pay: job.pay, acceptedTick: world.tick, toName: job.toName, payer: job.host, escrow: true,
+    ...(job.targetId !== undefined ? { targetId: job.targetId } : {}), ...(target ? { tipX: target.x, tipY: target.y } : {}), ...(job.wardId !== undefined ? { wardId: job.wardId } : {}),
+  };
+  if (c.kind === 'guard' && !startGuard(world, c, job.raiders ?? 1, ports)) return false;
+  if (purse) purse.treasury -= job.pay;
+  (world.contracts ??= []).push(c);
+  (world.jobBook ??= { done: {}, taken: {} }).taken[`${job.host}:${at}`] = slotOf(world);
+  world.events.push({ type: 'contractAccepted', shipId: ship.id, kind: c.kind, fromPort: at, toPort: c.toPort, pay: c.pay, toName: c.toName });
+  return true;
+}
+
+/** Who holds back and pays the gold of this job. */
+const purseOf = (world: World, c: Contract): PortMoney | undefined => (c.payer ? payerPurse(world, c.payer) : purseAt(world, c.fromPort));
+
 export function abandonContract(world: World, shipId: number): void {
   const c = contractOf(world, shipId);
   if (!c) return;
@@ -225,7 +247,8 @@ function drop(world: World, c: Contract, paid = 0): void {
   const key = keyOf(c);
   const before = potOf(world, key);
   world.contracts = (world.contracts ?? []).filter((x) => x !== c);
-  const purse = purseAt(world, c.fromPort);
+  if (c.kind === 'guard') endGuard(world, c);
+  const purse = purseOf(world, c);
   if (purse && c.escrow) purse.treasury += before - potOf(world, key) - paid;
 }
 
@@ -277,7 +300,7 @@ export function stepContracts(world: World, ports: readonly Port[] = PORTS): voi
 function pay(world: World, c: Contract): void {
   const ship = world.ships.find((s) => s.id === c.shipId)!;
   // QB-1: the pay was held back when the job was taken: you get all of it (an old contract without the escrow is paid from what the port has)
-  const purse = purseAt(world, c.fromPort);
+  const purse = purseOf(world, c);
   const paid = c.escrow ? c.pay : Math.max(0, Math.min(c.pay, purse ? purse.treasury : c.pay));
   if (purse && !c.escrow) purse.treasury -= paid;
   drop(world, c, c.escrow ? paid : 0);
@@ -307,7 +330,9 @@ type Progress = 'going' | 'done' | 'gone' | 'fallen' | 'held';
  */
 function progress(world: World, c: Contract, ship: ShipState, ports: readonly Port[]): Progress {
   if (c.kind === 'alive' || c.kind === 'relief') return missionProgress(world, c, ship);
-  if (c.kind === 'hunt') {
+  if (c.kind === 'guard') return stepGuard(world, c, ship, ports); // CR-3b
+  if (c.kind === 'warrant') stepWarrant(world, c);
+  if (c.kind === 'hunt' || c.kind === 'warrant') {
     const target = world.ships.find((s) => s.id === c.targetId);
     if (!target) return 'gone';
     if (target.sunk || target.team === ship.team) {

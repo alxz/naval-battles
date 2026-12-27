@@ -8,7 +8,7 @@ import type { Mind } from './report';
 import type { Manoeuvre, StandingOrders } from './orders';
 
 /** CR-3a: what a governor can be asked for. */
-export type GovernorDeal = 'letter' | 'return' | 'pardon';
+export type GovernorDeal = 'letter' | 'return' | 'pardon' | 'job'; // CR-3b: job: the work this host (`faction`) has today
 
 /** Everything the player or a bot may do goes through a command. */
 export type Command =

@@ -1,5 +1,6 @@
 // JOB-1 (your test 22 Dec: the goals card was poor and hard to read): the page of the GOALS scroll. On top only the current tasks, numbered,
 // one short line each; under them the details of every task as a small table. Pure: no Phaser (scenes/GoalsScroll.ts draws it).
+import { SHIP_CLASSES } from '../sim/data';
 import type { GoalState } from '../sim/goals';
 import type { Contract, Rumour } from '../sim/types';
 import { taskNumbers } from './jobPins';
@@ -20,6 +21,8 @@ export interface GoalsPage {
 export interface GoalsInput {
   goal: GoalState | null;
   job: Contract | undefined;
+  /** CR-3b: how the merchant in your care fares. */
+  ward?: string;
   tick: number;
   nameOf: (id: number) => string;
   portName: (i: number) => string;
@@ -84,6 +87,12 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
   if (c.kind === 'hunt') {
     text = `HUNT THE ${to}`;
     rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU OR A FRIEND']);
+  } else if (c.kind === 'warrant') {
+    text = `HUNT ${to}`;
+    rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU'], ['HOW', 'THE PIN MOVES WHEN THE GOVERNOR SENDS WORD']);
+  } else if (c.kind === 'guard') {
+    text = `GUARD THE MERCHANT TO ${to}`;
+    rows.push(['SHE', i.ward ?? ''], ['HOW', 'KEEP BY HER, STOP THE RAIDERS']);
   } else if (c.kind === 'blockade') {
     text = `RUN THE BLOCKADE OF ${to}`;
     rows.push(['WATCHED BY', `${c.guards?.length ?? 0} WARSHIPS OFF THE PORT`], ['HOW', 'INTO THE SAFE WATER; DARK LANTERNS AT NIGHT, FOG, A FAST COURSE']);
@@ -109,9 +118,15 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
     text = `BRING ${WHAT[c.kind as keyof typeof WHAT]} TO ${to}`;
     rows.push(['HOW', 'INTO THE SAFE WATER OF THE PORT']);
   }
-  rows.push(['PAY', `${c.pay} GOLD FROM ${from}`]);
+  rows.push(['PAY', `${c.pay} GOLD FROM ${c.kind === 'guard' ? 'THE GUILD' : c.kind === 'warrant' ? 'THE CROWN' : from}`]);
   if (c.deadlineTick !== undefined) rows.push(['TIME LEFT', mmss((c.deadlineTick - i.tick) / 30)]);
   return { text, rows };
+}
+
+/** CR-3b: her hull, and how far she is. */
+export function wardWords(ward: { x: number; y: number; hull: number; shipClass: string } | undefined, me: { x: number; y: number } | undefined): string {
+  const full = ward ? (SHIP_CLASSES[ward.shipClass]?.hullPoints ?? 0) : 0;
+  return ward && me && full > 0 ? `HULL ${Math.round((100 * ward.hull) / full)}%, ${Math.round(Math.hypot(ward.x - me.x, ward.y - me.y) / 10) * 10} M FROM YOU` : '';
 }
 
 export function goalsPage(i: GoalsInput): GoalsPage {
@@ -123,7 +138,7 @@ export function goalsPage(i: GoalsInput): GoalsPage {
     page.details.push({ no, head, rows: where !== '' ? [...t.rows, ['WHERE', where]] : seek ? [...t.rows, ['WHERE', 'NOT SEEN YET: KEEP A LOOKOUT']] : t.rows, ...(cancel ? { cancel } : {}) });
   };
   if (n.goal !== null && i.goal) add(n.goal, 'GOAL OF THE VOYAGE', goalTask(i.goal, i), i.goal.status === 'open' && (i.goal.goal.kind === 'sinkPirate' || i.goal.goal.kind === 'sinkBiggest'));
-  if (n.job !== null && i.job) add(n.job, 'JOB FROM THE QUEST BOARD', jobTask(i.job, i), false, 'job');
+  if (n.job !== null && i.job) add(n.job, i.job.kind === 'guard' ? 'JOB FROM THE DUTCH GUILD' : i.job.kind === 'warrant' ? 'JOB FROM THE GOVERNOR' : 'JOB FROM THE QUEST BOARD', jobTask(i.job, i), false, 'job');
   (i.rumours ?? []).forEach((r, k) => {
     const HOW = { treasure: 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)', merchant: 'CATCH HER BEFORE SHE COMES IN', village: 'LAND AT HER PIER AND STORM THE VILLAGE', outlaw: 'SINK OR TAKE HER FOR THE PRICE', informer: 'LAND THERE: HE SHOWS YOU THE GUARD AND WHISPERS' }[r.kind];
     const rows: [string, string][] = [['HOW', HOW], ['HEARD AT', r.heardAt]];

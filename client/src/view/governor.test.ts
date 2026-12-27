@@ -33,7 +33,7 @@ describe('CR-3a: the window', () => {
     const v = governorView(a.w, a.me, a.i, '')!;
     expect(v.title).toBe(HOST_WORDS.england.name);
     expect(v.tabs!.map((t) => t.key)).toEqual(['england', 'netherlands']);
-    expect(v.rows.map((r) => r.key)).toEqual(['letter:spain', 'letter:france']);
+    expect(v.rows.map((r) => r.key)).toEqual(['job:england', 'letter:spain', 'letter:france']); // CR-3b: his work of the day first
     expect(v.rows.every((r) => r.canBuy)).toBe(true);
     expect(governorView(a.w, a.me, a.i, 'netherlands')!.rows).toEqual([]);
     const h = port('pirates');
@@ -55,9 +55,16 @@ describe('CR-3a: the window', () => {
     governorDeal(a.w, a.me, 'letter', 'england');
     const v = governorView(a.w, a.me, a.i, '')!;
     expect(v.speech).toBe(HOST_WORDS.spain.ours);
-    expect(v.rows.map((r) => r.key)).toEqual(['return:england']);
+    expect(v.rows.map((r) => r.key)).toEqual(['job:spain', 'return:england']);
     expect(dealOf('return:england')).toEqual({ deal: 'return', faction: 'england' });
     expect(dealOf('hull')).toBeNull();
+  });
+  it('CR-3b: the hunt of the day; while you are on it the row says so', () => {
+    const a = port('england');
+    const row = governorView(a.w, a.me, a.i, '')!.rows[0]!;
+    expect(row).toMatchObject({ canBuy: true, button: 'TAKE IT' });
+    expect(governorDeal(a.w, a.me, 'job', 'england')).toBeNull();
+    expect(governorView(a.w, a.me, a.i, '')!.rows[0]).toMatchObject({ canBuy: false, button: 'UNDER WAY', note: 'SEE YOUR GOALS' });
   });
   it('a message for every event', () => {
     for (const state of ['given', 'returned', 'lost', 'paid'] as const) expect(governorMessage({ type: 'letter', shipId: 1, state, from: 'england', against: 'spain', gold: 120 }, 1)!.title).not.toBe('');

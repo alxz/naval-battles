@@ -52,7 +52,7 @@ import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCar
 import { contractOf, huntName } from '../sim/contracts';
 import { whereWords } from '../view/placeWords';
 import { contactOf } from '../sim/perception';
-import { goalsPage } from '../view/goalsPage';
+import { goalsPage, wardWords } from '../view/goalsPage';
 import { taskPins } from '../view/jobPins';
 import type { TaskPin } from '../view/jobPins';
 import { CHARACTER_LEVEL, classWords, pickTarget, targetAsk, targetRows } from '../view/targetInfo';
@@ -73,7 +73,9 @@ import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import { isMission } from '../sim/missions';
-import { missionDone, missionTaken } from '../view/missionWords';
+import { isOrder } from '../sim/governorJobs';
+import type { ContractKind } from '../sim/types';
+import { missionDone, missionTaken, jobNews, orderLost } from '../view/missionWords';
 import { neutralTo, newLifePort, startCareer } from '../sim/career';
 import { careerStore, loadCareer, standingMessage, witnessPins } from '../view/careerView';
 import type { Nation as SimNation } from '../sim/nation';
@@ -120,6 +122,8 @@ import { VILLAGE_SITES, villageGunCount } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
 export const TOAST_FADE_MIN = 0.65;
+/** The jobs told in a card of their own: MIS-1 and CR-3b. */
+const isSpecial = (kind: ContractKind): boolean => isMission(kind) || isOrder(kind);
 const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
 import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
@@ -1638,23 +1642,23 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'contractWait' && e.shipId === this.myId) this.say('THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE', true, 5000);
       if ((e.type === 'contractAccepted' || e.type === 'contractDone' || e.type === 'contractFailed') && e.shipId === this.myId) {
         // LS-6: the quest board's jobs
-        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', blockade: 'THE CARGO', alive: 'THE CAPTAIN', relief: 'THE VILLAGE', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
+        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', blockade: 'THE CARGO', alive: 'THE CAPTAIN', relief: 'THE VILLAGE', warrant: 'THE HUNT', guard: 'THE MERCHANT', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
         const goalName = (e.type === 'contractAccepted' || e.type === 'contractDone' ? e.toName ?? PORTS[e.toPort]?.name ?? '?' : '?').toUpperCase();
         const t = this.sim.world.tick / 30;
         let title = 'JOB';
         let line = '';
         let good = true;
-        if (e.type === 'contractAccepted' && (isMission(e.kind) || e.kind === 'hunt' || e.kind === 'epicMap' || e.kind === 'epicBeak')) {
-          title = isMission(e.kind) ? 'SPECIAL JOB' : e.kind === 'hunt' ? 'HUNT' : 'EPIC JOB';
-          line = isMission(e.kind) ? missionTaken(e.kind, goalName, e.pay) : e.kind === 'hunt' ? `HUNT THE ${goalName} (SINK OR TAKE HER) FOR ${e.pay} GOLD. SHE IS ${this.huntWhere()}` : e.kind === 'epicMap' ? `FETCH THE PIRATES MAP AT ${goalName}, THEN HOME FOR ${e.pay} GOLD. THE PIRATES WILL HUNT YOU` : `SLAY THE KRAKEN IN THE FAR NORTH AND BRING THE BEAK HOME FOR ${e.pay} GOLD`;
+        if (e.type === 'contractAccepted' && (isSpecial(e.kind) || e.kind === 'hunt' || e.kind === 'epicMap' || e.kind === 'epicBeak')) {
+          title = isSpecial(e.kind) ? 'SPECIAL JOB' : e.kind === 'hunt' ? 'HUNT' : 'EPIC JOB';
+          line = isSpecial(e.kind) ? missionTaken(e.kind, goalName, e.pay) : e.kind === 'hunt' ? `HUNT THE ${goalName} (SINK OR TAKE HER) FOR ${e.pay} GOLD. SHE IS ${this.huntWhere()}` : e.kind === 'epicMap' ? `FETCH THE PIRATES MAP AT ${goalName}, THEN HOME FOR ${e.pay} GOLD. THE PIRATES WILL HUNT YOU` : `SLAY THE KRAKEN IN THE FAR NORTH AND BRING THE BEAK HOME FOR ${e.pay} GOLD`;
         } else if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${goalName}${e.kind === 'agent' ? ' (THE CENTRE CIRCLE)' : ''}${e.nightOnly ? ', AFTER DARK' : ''} FOR ${e.pay} GOLD`;
         else if (e.type === 'contractDone') {
           title = 'JOB DONE';
-          line = isMission(e.kind) ? `${missionDone(e.kind, goalName)}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
+          line = isSpecial(e.kind) ? `${missionDone(e.kind, goalName)}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
         } else {
           title = e.reason === 'abandoned' ? 'JOB GIVEN UP' : 'JOB LOST';
           good = false;
-          line = e.reason === 'taken' ? `${this.captainName(e.byShipId)} DID THE JOB FIRST: NO PAY FOR YOU` : e.reason === 'fallen' ? 'THE VILLAGE HAS FALLEN' : e.reason === 'held' ? 'THE VILLAGE HELD OUT WITHOUT YOU: NO PAY' : e.reason === 'gone' ? (e.kind === 'alive' ? 'NOBODY CAN TAKE HIM ALIVE NOW' : e.kind === 'relief' ? 'THERE IS NOTHING TO RELIEVE ANY MORE' : 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER') : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`;
+          line = orderLost(e.kind, e.reason) ?? (e.reason === 'taken' ? `${this.captainName(e.byShipId)} DID THE JOB FIRST: NO PAY FOR YOU` : e.reason === 'fallen' ? 'THE VILLAGE HAS FALLEN' : e.reason === 'held' ? 'THE VILLAGE HELD OUT WITHOUT YOU: NO PAY' : e.reason === 'gone' ? (e.kind === 'alive' ? 'NOBODY CAN TAKE HIM ALIVE NOW' : e.kind === 'relief' ? 'THERE IS NOTHING TO RELIEVE ANY MORE' : 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER') : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`);
         }
         this.messageLog.add({ atSeconds: t, title, line, good });
         this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
@@ -1663,7 +1667,7 @@ export class SeaScene extends Phaser.Scene {
           const pay = e.type === 'contractAccepted' ? e.pay : e.type === 'contractDone' ? e.gold : 0;
           const card =
             e.type === 'contractAccepted'
-              ? { title: isMission(e.kind) ? 'SPECIAL JOB' : 'JOB TAKEN', body: isMission(e.kind) ? line : `${line}. DELIVER IT SAFE: IF YOUR SHIP SINKS OR THE TIME RUNS OUT, THE JOB IS LOST.`, seconds: isMission(e.kind) ? 11 : 7 }
+              ? { title: isSpecial(e.kind) ? 'SPECIAL JOB' : 'JOB TAKEN', body: isSpecial(e.kind) ? line : `${line}. DELIVER IT SAFE: IF YOUR SHIP SINKS OR THE TIME RUNS OUT, THE JOB IS LOST.`, seconds: isSpecial(e.kind) ? 11 : 7 }
               : e.type === 'contractDone'
                 ? { title: 'JOB DONE! WELL SAILED, CAPTAIN!', body: `${line}. ${pay} GOLD IS IN YOUR CHEST. THE PORT REMEMBERS A CAPTAIN WHO KEEPS HIS WORD.`, seconds: 9 }
                 : { title: title, body: line, seconds: 7 };
@@ -1671,6 +1675,14 @@ export class SeaScene extends Phaser.Scene {
           const mine = this.ship(this.myId);
           if (mine && e.type === 'contractDone') this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 300);
         }
+      }
+      if (e.type === 'jobNews' && e.shipId === this.myId) { // CR-3b
+        const mine = this.ship(this.myId);
+        const about = e.what === 'far' ? this.ship(contractOf(this.sim.world, this.myId)?.wardId ?? -1) : e.otherId !== undefined ? this.ship(e.otherId) : undefined;
+        const m = jobNews(e, mine && about ? whereWords(mine, about).toUpperCase() : '');
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `JOB: ${m.title} ${m.line}`);
+        this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
       }
       if (e.type === 'reliefHour' && contractOf(this.sim.world, this.myId)?.toVillage === e.villageId) {
         const at = this.sim.world.villages?.find((q) => q.id === e.villageId)?.name.toUpperCase() ?? 'THE VILLAGE';
@@ -1869,7 +1881,7 @@ export class SeaScene extends Phaser.Scene {
     this.chart.setTreasure(treasureMarks(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-4
     this.chart.setLegends(legendMarks(this.sim.world, this.ship(this.myId), this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-5b
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
-    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip }).concat(witnessPins(this.sim.world, this.chartState.sightings)); // JOB-1; CR-1: the witnesses
+    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip, ward: this.wardShip() }).concat(witnessPins(this.sim.world, this.chartState.sightings)); // JOB-1; CR-1: the witnesses
     this.pinsNow = this.pinsNow.concat(this.signPins()); // MOB-5
     this.chart.setPins(this.pinsNow);
     this.minimap.setPins(this.pinsNow);
@@ -1905,12 +1917,14 @@ export class SeaScene extends Phaser.Scene {
     // JOB-1 (your wish 22 Dec): the card shows the ship you chase, else the one you aim at, else the nearest foe in view, else a friend.
     const aimId = this.helpOn() ? this.stickShip() : this.touch ? (this.aimTouch?.targetId ?? null) : this.aimLockPc;
     const chaseId = this.chase?.id ?? null;
-    const picked = pickTarget(this.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team }])), chaseId, aimId);
+    const wardId = this.wardShip()?.id; // CR-3b: the merchant in your care is a friend: a raider goes first on the card, no word about raking her
+    const picked = pickTarget(this.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team || sh.id === wardId }])), chaseId, aimId);
     const target = picked === null ? undefined : this.ship(picked);
-    this.signTarget = target && !target.sunk && target.team !== myShip.team ? target.id : null;
+    this.signTarget = target && !target.sunk && target.team !== myShip.team && target.id !== wardId ? target.id : null;
     this.signButton?.update(this.started && !this.paused && !myShip.sunk && !this.ended && !this.chart.isOpen() && !this.touchMenu?.isOpen() && !this.screenTaken() && this.hasMates(), this.signTarget !== null, cam.width, cam.height, this.touch !== null);
     this.cardTargetId = picked;
     const facts = target ? this.targetFacts(myShip, target, known[this.sim.world.ships.indexOf(target)]?.detail ?? 0, flag(this.sim.world.ships.indexOf(target))) : null;
+    if (facts && picked === wardId) facts.friend = true;
     const rangeM = params ? gunRange(myShip, params) : 0;
     // Ship centres on the screen: a HUD panel over one of them turns see-through.
     // A wreck never makes a panel see-through: only ships that float count.
@@ -2042,6 +2056,7 @@ export class SeaScene extends Phaser.Scene {
       goalsPage({
         goal: this.shownGoal(),
         job: contractOf(this.sim.world, this.myId),
+        ward: wardWords(this.wardShip(), this.ship(this.myId)),
         tick: this.sim.world.tick,
         nameOf: (id) => this.goalNameOf(id), // the goal names her from the start, met or not
         portName: (i) => PORTS[i]?.name ?? '?',
@@ -3349,6 +3364,12 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** QB-3: where the hunted ship was when the job was taken (the port's tip): words from the view/placeWords helper. */
+  /** CR-3b: the merchant in your care. */
+  private wardShip(): ShipState | undefined {
+    const id = contractOf(this.sim.world, this.myId)?.wardId;
+    return id === undefined ? undefined : this.ship(id);
+  }
+
   private huntWhere(): string {
     const c = contractOf(this.sim.world, this.myId);
     const s = c?.targetId !== undefined ? this.ship(c.targetId) : undefined;

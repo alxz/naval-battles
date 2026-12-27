@@ -45,5 +45,14 @@
     "pardonGold": 200,
     "pardonMore": 0.5,
     "brokerShare": 0.5
+  },
+  "jobs": {
+    "warrant": { "base": 150, "valueShare": 0.2, "letterBonus": 0.25, "hullReach": 1.7, "newsMinutes": 4 },
+    "guard": {
+      "base": 200, "per100M": 12, "raiderGold": 150, "minWayM": 2500, "maxWayM": 7000, "secondShare": 0.4,
+      "quayMinM": 90, "quayMaxM": 230, "placeShares": [0.45, 0.72], "ringMinM": 120, "ringMaxM": 480,
+      "waitM": 700, "lostM": 1500, "lostSeconds": 240, "wakeM": 1300, "chaseM": 2500
+    },
+    "names": ["BLACK MARTIN", "RED SILAS", "ONE-EYED JACOB", "TOM THE KNIFE", "MAD ANSELM", "PEG BARTON", "SALTY WADE", "GRIM GASPARD", "CROOKED NED", "IRON DIEGO", "HOLLOW JACK", "BLOODY FINN"]
   }
 }

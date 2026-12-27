@@ -63,6 +63,7 @@ export type SimEvent =
   | { type: 'refitted'; shipId: number; place: RefitPlace; level: number; gold: number; port: number } // SH-1
   | { type: 'rumourBought'; shipId: number; rumourId: number; kind: RumourKind; gold: number; port: number } // TAV-1
   | { type: 'rumourOver'; shipId: number; rumourId: number; kind: RumourKind; why: 'done' | 'stale' | 'dropped' | 'taken'; byShipId?: number } // LAN-1: taken = another captain (byShipId) was faster
+  | { type: 'jobNews'; shipId: number; kind: ContractKind; what: 'tip' | 'raider' | 'far' | 'port'; toName: string; otherId?: number } // CR-3b: word of the hunted ship; a raider comes out; the merchant is alone; she makes for another port
   | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier
   | { type: 'letter'; shipId: number; state: 'given' | 'returned' | 'lost' | 'paid'; from: string; against: string; gold: number; victimId?: number } // CR-3a: the letter of marque; paid: for the ship victimId
   | { type: 'peaceBought'; shipId: number; faction: string; gold: number; port: number } // CR-3a: a side forgave the free captain

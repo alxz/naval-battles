@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'CR-3a the governor, in a career: a new door in every port. A letter of marque pays for every enemy ship you sink or take and halves the prices of your patron. Peace for gold with a side that hunts you, also through the governor of another nation. The Dutch agent speaks for his guild, the chief for the Brotherhood. Five new portraits.';
+export const BUILD_NOTE = 'CR-3b work from the governor, in a career: every day he names a pirate captain to sink or take, and his spies send word where he was seen. The Dutch agent gives a merchant into your care: keep by her to the next port, raiders lie on her way. While you are within 700 m nobody can board her and she holds her course. More pay for a privateer.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

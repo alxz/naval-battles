@@ -60,7 +60,7 @@ The plan also had **Combat** (reload, accuracy, boarding). Advice: keep it, or f
 | CR-1 Reputation | stances, witnesses, auction reveals, sinking and ship change |
 | CR-2 Experience | charisma, 4-5 skills with small values |
 | CR-3a Governor (done 27 Dec, `dev-log-cr-3a.md`) | letter and pardon for gold, the agent of the Dutch guild, the chief of the Brotherhood |
-| CR-3b Hunt and escort | the governor pays for a named pirate, the guild for guarding a merchant |
+| CR-3b Hunt and escort (done 27 Dec, `dev-log-cr-3b.md`) | the governor pays for a named pirate, the guild for guarding a merchant |
 | CR-4 Squadron | second ship, then third |
 
 Career is Solo only; LAN stays.

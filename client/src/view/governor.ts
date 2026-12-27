@@ -5,6 +5,8 @@ import type { Faction } from '../sim/career';
 import { SHIP_CLASSES } from '../sim/data';
 import { GOVERNOR, governorProblem, hostsOf, letterFoes, pardonPrice, rewardGold, speaksFor } from '../sim/governor';
 import type { GovernorRefusal } from '../sim/governor';
+import { contractOf, huntName, slotOf } from '../sim/contracts';
+import { JOBS, governorJob } from '../sim/governorJobs';
 import { PORTS } from '../sim/port';
 import type { Port } from '../sim/port';
 import type { GovernorDeal, ShipState, SimEvent, World } from '../sim/types';
@@ -33,6 +35,8 @@ const REFUSED: Record<GovernorRefusal, string> = {
   peace: 'YOU ARE AT PEACE',
   letter: 'GIVE BACK YOUR LETTER FIRST',
   gold: 'NOT ENOUGH GOLD',
+  busy: 'ONE JOB AT A TIME',
+  none: 'COME BACK TOMORROW',
 };
 
 /** The least and the most a ship brings. */
@@ -44,7 +48,7 @@ export function rewardWords(): string {
 /** The row's key says what is asked: `letter:spain`. */
 export function dealOf(key: string): { deal: GovernorDeal; faction: string } | null {
   const [deal, faction] = key.split(':');
-  return (deal === 'letter' || deal === 'return' || deal === 'pardon') && faction ? { deal, faction } : null;
+  return (deal === 'letter' || deal === 'return' || deal === 'pardon' || deal === 'job') && faction ? { deal, faction } : null;
 }
 
 /** Can somebody in this port make peace for him? (A sign on the button.) */
@@ -74,6 +78,29 @@ export function governorView(world: World, me: ShipState, index: number, picked:
       name: `PEACE WITH ${factionName(faction)}`, now: [], nextName: broker ? `HE SPEAKS FOR THEM, ${price.fee} GOLD IS HIS` : 'THEY FORGET WHAT YOU DID',
       next: [{ text: 'SHIPS, PORTS, VILLAGES LET YOU PASS', good: true }, { text: `THE NEXT TIME IT COSTS ${later.gold}`, good: false }],
       button: `${price.gold} GOLD`, question: `PEACE WITH ${factionName(faction)} FOR ${price.gold} GOLD?`, warning: 'IF YOU ARE SEEN ATTACKING THEM AGAIN, THE PEACE IS OVER.',
+    }));
+  }
+  // CR-3b: his work of the day, or the job of his you are on
+  const running = contractOf(world, me.id);
+  const job = angry ? null : governorJob(world, me, index, host, ports, slotOf(world));
+  if (running?.payer === host) {
+    rows.push({ ...row('job', host, {
+      name: running.kind === 'warrant' ? 'YOU HUNT FOR HIM' : 'A MERCHANT IS IN YOUR CARE', now: [], nextName: running.toName ?? '',
+      next: [{ text: `${running.pay} GOLD WHEN IT IS DONE`, good: true }], button: 'UNDER WAY', question: '', warning: '',
+    }), note: 'SEE YOUR GOALS' });
+  } else if (job?.kind === 'warrant') {
+    rows.push(row('job', host, {
+      name: `HUNT ${job.toName}`, now: [], nextName: 'SINK HIM OR TAKE HIM YOURSELF',
+      next: [{ text: `${job.pay} GOLD${c.letter && mine ? ', MORE FOR OUR PRIVATEER' : ''}`, good: true }, { text: `MY SPIES SEND WORD EVERY ${JOBS.warrant.newsMinutes} MINUTES`, good: true }],
+      button: 'TAKE IT', question: `HUNT ${job.toName} FOR ${job.pay} GOLD?`, warning: 'IF SOMEBODY ELSE SINKS HIM FIRST, THERE IS NO PAY.',
+    }));
+  } else if (job) {
+    const ward = world.ships.find((s) => s.id === job.wardId);
+    rows.push(row('job', host, {
+      name: `GUARD OUR SHIP TO ${job.toName.toUpperCase()}`, now: [], nextName: `THE ${ward ? huntName(ward) : 'MERCHANT'}, ${(job.km ?? 0).toFixed(1)} KM`,
+      next: [{ text: `${job.pay} GOLD WHEN SHE IS IN PORT`, good: true }, { text: job.raiders === 1 ? 'A PIRATE WAITS FOR HER' : `${job.raiders} PIRATES WAIT FOR HER`, good: false }],
+      button: 'TAKE IT', question: `GUARD THE MERCHANT TO ${job.toName.toUpperCase()} FOR ${job.pay} GOLD?`,
+      warning: 'SHE PUTS TO SEA AT ONCE. KEEP BY HER: SHE WAITS A LITTLE, BUT NOT FOR EVER. IF SHE IS SUNK OR TAKEN, THERE IS NO PAY.',
     }));
   }
   if (c.letter && mine) {

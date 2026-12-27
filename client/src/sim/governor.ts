@@ -10,8 +10,10 @@
 import careerJson from '../data/career.json';
 import { goldOf } from './boarding';
 import type { Faction } from './career';
+import { acceptGovernorJob, contractOf, slotOf } from './contracts';
 import { SHIP_CLASSES } from './data';
 import { GUILD, crownOf, purseAt } from './economy';
+import { governorJob } from './governorJobs';
 import { safePortIndex } from './law';
 import { PORTS } from './port';
 import type { Port } from './port';
@@ -54,7 +56,7 @@ export function pardonPrice(c: Pick<CareerState, 'pardons'>, faction: string, br
 /** The reward for one ship of the enemy, by her class. */
 export const rewardGold = (shipClass: string, p: GovernorParams = GOVERNOR): number => Math.round((SHIP_CLASSES[shipClass]?.valueGold ?? 0) * p.rewardShare);
 
-export type GovernorRefusal = 'sunk' | 'port' | 'here' | 'foe' | 'have' | 'peace' | 'letter' | 'gold';
+export type GovernorRefusal = 'sunk' | 'port' | 'here' | 'foe' | 'have' | 'peace' | 'letter' | 'gold' | 'busy' | 'none';
 
 /** May he have this now, in the port he lies in? Null: yes. `gold`: what is aboard. */
 export function governorProblem(world: World, me: ShipState, index: number, deal: GovernorDeal, faction: string, gold: number, ports: readonly Port[] = PORTS, p: GovernorParams = GOVERNOR): GovernorRefusal | null {
@@ -63,6 +65,13 @@ export function governorProblem(world: World, me: ShipState, index: number, deal
   if (index < 0 || safePortIndex(me.x, me.y, ports) !== index) return 'port';
   const hosts = hostsOf(ports[index]);
   if (deal === 'return') return c.letter && hosts.some((h) => h === c.letter?.from) ? null : 'here';
+  if (deal === 'job') {
+    const host = hosts.find((h) => h === faction);
+    if (!host) return 'here';
+    if (me.foes?.includes(host)) return 'foe';
+    if (contractOf(world, me.id)) return 'busy';
+    return governorJob(world, me, index, host, ports, slotOf(world)) ? null : 'none';
+  }
   if (deal === 'letter') {
     const host = hosts.find((h) => letterFoes(h).some((f) => f === faction));
     if (!host) return 'here';
@@ -92,6 +101,10 @@ export function governorDeal(world: World, me: ShipState, deal: GovernorDeal, fa
   if (problem) return problem;
   const c = world.career!;
   const port = ports[index]!;
+  if (deal === 'job') {
+    const job = governorJob(world, me, index, faction as Faction, ports, slotOf(world));
+    return job && acceptGovernorJob(world, me, index, job, ports) ? null : 'none';
+  }
   if (deal === 'return') {
     loseLetter(world, me, c, 'returned');
     return null;

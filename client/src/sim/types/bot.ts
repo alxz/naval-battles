@@ -104,6 +104,7 @@ export interface BotState {
   stormed?: boolean; // VIL-4: its storm has begun (the raid ends when the landing does)
   beat?: { points: { x: number; y: number }[]; i: number }; // MIS-1: she sails this round while a job needs her watch
   tells?: { x: number; y: number }; // CR-1: she saw the free captain at work and runs home with the news
+  ward?: number; // CR-3b: a merchant in the care of this captain (no caravan, no hired escort)
   sworn?: boolean; // MIS-1: this raid goes through, whatever the odds
   raidTick?: number; // VIL-3: the tick the raid was chosen (a raid that takes 10 minutes is given up)
 }

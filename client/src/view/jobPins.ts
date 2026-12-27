@@ -38,6 +38,8 @@ export interface PinInput {
   ports: readonly Place[];
   sightings: readonly Seen[];
   me: Place;
+  /** CR-3b: the merchant in your care: you always know where she is. */
+  ward?: Place;
 }
 
 const portPin = (no: number, p: Place | undefined): TaskPin | null => (p ? { no, x: p.x, y: p.y } : null);
@@ -65,6 +67,11 @@ function jobPin(no: number, i: PinInput): TaskPin | null {
   const pier: TaskPin | null = village ? { no, x: village.pierX, y: village.pierY, radiusM: VILLAGES.landRadiusM } : null;
   if (c.stage === 'deliver') return portPin(no, i.ports[c.fromPort]);
   if (c.kind === 'scout' || c.kind === 'epicMap' || c.kind === 'relief') return pier;
+  if (c.kind === 'guard') return i.ward ? { no, x: i.ward.x, y: i.ward.y, note: 'YOUR MERCHANT' } : portPin(no, i.ports[c.toPort]);
+  if (c.kind === 'warrant') {
+    const p = shipPin(no, c.targetId, i.sightings, c.tipX !== undefined && c.tipY !== undefined ? { x: c.tipX, y: c.tipY } : undefined);
+    return p && p.note === 'THE PORT\'S TIP' ? { ...p, note: 'LAST WORD OF HIM' } : p;
+  }
   if (c.kind === 'hunt' || c.kind === 'alive') return shipPin(no, c.targetId, i.sightings, c.tipX !== undefined && c.tipY !== undefined ? { x: c.tipX, y: c.tipY } : undefined);
   if (c.kind === 'epicBeak') {
     const k = i.world.legends?.kraken;

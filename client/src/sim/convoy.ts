@@ -444,7 +444,7 @@ export function stepConvoys(world: World, islands: readonly Island[], p: ConvoyP
   }
 
   // FIX-1: only ships with a helmsman of ours: a captain (a person) in a taken caravel is no caravan trader. He was counted as one, and the step failed once a second.
-  const traders = world.ships.filter((s) => isTrader(s) && alive(s) && s.nation !== 'pirates' && inCaravans(world, s) && botOf(world, s.id) !== undefined);
+  const traders = world.ships.filter((s) => isTrader(s) && alive(s) && s.nation !== 'pirates' && inCaravans(world, s) && botOf(world, s.id) !== undefined && botOf(world, s.id)!.ward === undefined); // CR-3b: not one in the care of a captain
   const warships = world.ships.filter((s) => !isTrader(s) && alive(s));
   const isLeader = (s: ShipState): boolean => botOf(world, s.id)?.caravanOf === undefined;
   const followersOf = (id: number): BotState[] => world.bots.filter((b) => b.caravanOf === id && alive(shipOf(world, b.shipId)));

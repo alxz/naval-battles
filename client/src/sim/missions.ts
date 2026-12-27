@@ -27,7 +27,7 @@ const minutes = (metres: number, factor: number): number => Math.max(8, Math.cei
 const captainNear = (world: World, at: { x: number; y: number }, m: number): boolean =>
   humanIds(world).some((id) => world.ships.some((s) => s.id === id && !s.sunk && Math.hypot(s.x - at.x, s.y - at.y) < m));
 
-const inJob = (world: World, shipId: number): boolean => (world.contracts ?? []).some((c) => c.targetId === shipId || !!c.guards?.includes(shipId));
+export const inJob = (world: World, shipId: number): boolean => (world.contracts ?? []).some((c) => c.targetId === shipId || c.wardId === shipId || !!c.guards?.includes(shipId));
 
 /** A warship that can be sent away unseen: sound, with nothing on her hands, no captain near her. */
 export function sendable(world: World, ship: ShipState): boolean {
@@ -144,21 +144,27 @@ export function nextOnBeat(beat: NonNullable<BotState['beat']>): { x: number; y:
 }
 
 /** Send her there: placed at a point of her beat, her old business forgotten. False when there is no open water. */
-function send(world: World, ship: ShipState, at: { x: number; y: number }, minM: number, maxM: number, turn: number): boolean {
+export function send(world: World, ship: ShipState, at: { x: number; y: number }, minM: number, maxM: number, turn: number): boolean {
   const bot = world.bots.find((b) => b.shipId === ship.id);
   const beat = beatRound(world, at, ship, minM, maxM);
   if (!bot || beat.length < 2) return false;
   const first = beat[Math.floor((turn * beat.length) / 2) % beat.length]!;
+  resetAt(world, ship, first, Math.atan2(at.y - first.y, at.x - first.x) + Math.PI / 2);
+  bot.beat = { points: beat, i: beat.indexOf(first) };
+  return true;
+}
+
+/** A ship is put at a place, her old business forgotten; nobody has seen her there. */
+export function resetAt(world: World, ship: ShipState, at: { x: number; y: number }, headingRad: number): void {
+  const bot = world.bots.find((b) => b.shipId === ship.id)!;
   const gold = ship.gold;
-  applyCommand(world, { type: 'placeShip', shipId: ship.id, x: first.x, y: first.y, headingRad: Math.atan2(at.y - first.y, at.x - first.x) + Math.PI / 2 });
+  applyCommand(world, { type: 'placeShip', shipId: ship.id, x: at.x, y: at.y, headingRad });
   if (gold !== undefined) ship.gold = gold;
   delete ship.falseFlag; // she shows whose watch it is
   bot.enemyId = -1;
   bot.mode = 'trade';
   for (const k of ['route', 'tradeTo', 'plan', 'planIndex', 'collectId', 'postId', 'hitBy', 'foes'] as const) delete bot[k];
-  bot.beat = { points: beat, i: beat.indexOf(first) };
   for (const s of world.sight ?? []) s.contacts = s.contacts.filter((c) => c.id !== ship.id); // nobody has seen her there yet
-  return true;
 }
 
 /** The job is taken: its ships put to sea (or, when a rival has the same job, they are there already). False: it cannot be done now. */

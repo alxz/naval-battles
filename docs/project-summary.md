@@ -27,10 +27,10 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (27 Dec 2026, version `CR-3a`, 2360 tests, last decision D181)
+## Status (27 Dec 2026, version `CR-3b`, 2377 tests, last decision D182)
 - **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
-- **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180), CR-3a the governor (D181).
-- **Next:** CR-3b hunting and escort for the governor and the Dutch guild, then CR-4 squadron (`next-stages-plan-en.md`).
+- **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180), CR-3a the governor (D181), CR-3b hunt and guard (D182): CR-3 is complete.
+- **Next:** CR-4 squadron (`next-stages-plan-en.md`).
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
 - **Start of a new chat:** `next-chat-start-2026-12-26.md`. Each step has its own section at the end of this file.
 
@@ -402,6 +402,9 @@ D176. Host: `visitor.ts` (here / home / internet), `invite.ts`, `files.ts` (cach
 ## VB-2e (26 Dec 2026)
 
 D177. `sim/siege.ts`: `reliefFor`, `moveRelief` (real men leave and come home: the count of people stays right), `besiege`, `stepSieges` (called in `simulation.ts`), `sortieBy`, `chestAfter`. In a storm `Assault.relief` runs inside `assaultRound` (`stepRelief`, `meetRelief`, `mayBlock`, order `block`), so the brain knows it. `Landing.siege / helped`; `spiritOf`, `isAwake` in `sim/villageAssault.ts`; `Belief.relief / dSpirit`. Commands `villageSiege`, `villageBlock`, `villageSortie`; event `villageSiege`. Views `view/siegeView.ts`, layouts `relief`, `siege`, `sortie`; `scenes/SiegeCard.ts` over the sea. `VillageScreen.waits()` lets the Solo sea run while the siege page is open. Numbers `relief`, `siege`, `brain.siege` in `data/assault.json`. See `docs/dev-log-vb-2e.md`.
+
+## CR-3b (27 Dec 2026)
+D182. `sim/governorJobs.ts` (`governorJob` from the slot of the day, `startGuard`, `stepGuard`, `stepWarrant`, `inCare`), contract kinds `warrant`, `guard` (`isOrder`), `Contract.payer / wardId / farTicks`, `acceptGovernorJob`; `BotState.ward` (no caravan, no escort; `canBoard` refuses while `inCare`); command `governor` deal `job`, event `jobNews`; numbers `jobs` in `data/career.json`. The ward is a friend on the target card.
 
 ## CR-3a (27 Dec 2026)
 D181. `sim/governor.ts` (`hostsOf`, `letterFoes`, `speaksFor`, `pardonPrice`, `governorProblem`, `governorDeal`, `rewardFor`), numbers `governor` in `data/career.json`; `CareerState.letter / pardons / caught`, `ShipState.patron` (`relationOf` = own); command `governor` (host only: a career is Solo), events `letter`, `peaceBought`. Window: `scenes/LevelsWindow.ts` with `tabs` and `speech`, words `view/governor.ts`, `data/governors.json`. Portraits: `view/portraitBrush.ts` (a modelled head, curls, eyes), `view/governorPicture.ts`.

@@ -36,7 +36,7 @@ export interface TavernState {
   seq: number;
 }
 
-export type ContractKind = 'valuables' | 'spy' | 'vip' | 'agent' | 'scout' | 'hunt' | 'epicMap' | 'epicBeak' | 'blockade' | 'alive' | 'relief'; // MIS-1: sim/missions.ts; QB-3: hunt a named outlaw ship; QB-4: epics (the pirates' map, the kraken's beak); QB-2: 'agent' = a spy planted at the centre of a foreign port (some only at night), 'scout' = a spy to a pirate village
+export type ContractKind = 'valuables' | 'spy' | 'vip' | 'agent' | 'scout' | 'hunt' | 'epicMap' | 'epicBeak' | 'blockade' | 'alive' | 'relief' | 'warrant' | 'guard'; // CR-3b: from a governor's house (sim/governorJobs.ts); // MIS-1: sim/missions.ts; QB-3: hunt a named outlaw ship; QB-4: epics (the pirates' map, the kraken's beak); QB-2: 'agent' = a spy planted at the centre of a foreign port (some only at night), 'scout' = a spy to a pirate village
 
 /** LS-6: an offer on a port's board (drawn from the slot, not stored). */
 export interface ContractOffer {
@@ -81,6 +81,10 @@ export interface Contract {
   /** MIS-1: the hour at which the raider storms the village; the captain has been there. */
   raidTick?: number;
   there?: boolean;
+  /** CR-3b: who pays (a nation's Crown or the Dutch guild; none = the port), the merchant in his care, how long he has been too far from her (steps). */
+  payer?: string;
+  wardId?: number;
+  farTicks?: number;
   /** QB-4: the kraken was called for this job (once it dives away it may be called again). */
   summoned?: boolean;
 }

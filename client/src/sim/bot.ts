@@ -38,6 +38,7 @@ import { berthWaitSpot, berthsTaken, inHarbour, inletWayOut, nearestPort, portWa
 import type { Port } from './port';
 import { paramsOfCharacter } from './character';
 import { degToRad, normalizeAngle, twaDeg } from './angles';
+import { inCare } from './governorJobs';
 import { CONVOY, escortSpares, recallEscort, escortNear as hasEscortNear, inCaravan, guideOf, onDuty, stationPoint, stragglerM } from './convoy';
 import { BOTS, DAMAGE, ORDERS, FRIEND_FIRE, GUNS, polarOf, SHIP_CLASSES, SKILLS, SURRENDER, BOARDING, PRIZE, WORLD } from './data';
 import { sternMove } from './manoeuvre';
@@ -1008,7 +1009,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     delete bot.siege;
     const full = params.hullPoints;
     const port = nearestPortBySea(world, bot, ship, params, islands, portsForBot(bot, portsOf(islands), params, p, canUseHaven(ship, p)), p);
-    if (port && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && paysAt(world, ship, port.port) && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
+    if (port && !(bot.ward !== undefined && inCare(world, bot, ship)) && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && paysAt(world, ship, port.port) && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
     // M4b step 2: nobody in view and none remembered: a sound ship goes on its way (a search), a hurt one lies still and mends.
     const sound = ship.hull >= full * DAMAGE.repair.seaMaxShare - 1e-6;
     if (world.sight && !world.arena?.peace && sound && !ship.offender) return cruise(world, bot, ship, params, islands, p);
@@ -1071,6 +1072,8 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
     bot.mode = 'finish';
   } else if (ramming) {
     // keep ramming
+  } else if (bot.ward !== undefined && inCare(world, bot, ship)) {
+    bot.mode = 'trade'; // CR-3b: her guardian is at hand: she holds her course for the port, hurt or not, and leaves the enemy to him
   } else if (bot.mode === 'port') {
     // In port (or on the way): stay until the port has done all it can, then hunt again.
     if (!port || hullShare >= DAMAGE.port.maxShare - 1e-6 || !paysAt(world, ship, port.port)) startChase(bot, distance); // E1-1: no gold, no repair: no use waiting

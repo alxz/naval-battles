@@ -13,6 +13,7 @@
  *
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
+import { inCare } from './governorJobs';
 import { BOARD_CRIES, BOARDING, crewCap, NET, SHIP_CLASSES, WAVE } from './data';
 import { captainOf, inPlunderWindow } from './captains';
 import { hullGap } from './collide';
@@ -81,6 +82,8 @@ export function canBoard(world: World, a: ShipState, b: ShipState, p: BoardingPa
   if ((a.boardCooldown ?? 0) > 0 || crewOf(a) <= 0) return false;
   if (boardingOf(world, a.id) || boardingOf(world, b.id)) return false;
   if (protectedByPort(a) || protectedByPort(b)) return false;
+  // CR-3b: with her guardian at hand nobody grapples a merchant in his care (your guns have the time to answer); he may shoot her down
+  if (!b.struck && world.bots.some((q) => q.shipId === b.id && q.ward !== undefined && inCare(world, q, b))) return false;
   const pa = SHIP_CLASSES[a.shipClass];
   const pb = SHIP_CLASSES[b.shipClass];
   if (!pa || !pb) return false;
