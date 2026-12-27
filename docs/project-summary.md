@@ -27,7 +27,13 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (19 Dec 2026, version `GN-1`, 1580 tests)
+## Status (26 Dec 2026, version `MOB-5`, commit `3576fc3`, 2289 tests, last decision D176)
+- **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
+- **Next by the plan:** VB-2e relief and siege (`vb-2-plan-ru.md`), then VB-2f.
+- **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
+- **Start of a new chat:** `next-chat-start-2026-12-26.md`. Each step has its own section at the end of this file.
+
+## Status before (19 Dec 2026, version `GN-1`, 1580 tests)
 - **Title (D104, 5 Dec):** **Cane, Salt & Gunpowder**, by **AZap** (lexdev101@gmail.com), in `client/src/data/about.json`.
 - **Now:** M4e "The face of the game" is done (M4e-1 .. M4e-5c); **M3c and M4 are closed** (4 h arenas 6 Dec), so release R2 "Skirmish" is reached. **Next, in the developer's order:** (responsive windows done in M4f-3; M4c-1 sides done) → M4g-1 helmsman done (D106) → rest of M4c: more goals (D99), enemies fight your friends (D101 first version and friends-help done) → Squadrons → M5+.
 - **Done:** M0-M3, M2b, M4b, M3b; M3c built (8 ports, haven, lighthouses, villages); M4 built (M4-1 … M4-12: surrender D92, boarding D93, after capture D94, lifeboats D84, auction D100).
