@@ -4,10 +4,12 @@ import { ASSAULT, defendersLeft, splitMen } from '../sim/assault';
 import { captainOf } from '../sim/captains';
 import { landOf } from '../sim/villageLand';
 import type { AssaultKind, LandKind, SmokeWay, VillageLand, VillageTrick, World } from '../sim/types';
-import { gateGun, bonfireAt, defenderNow, isNight, kindOf, smokeNow, toArmsLeft, tricksOpen, watchOf } from '../sim/villageAssault';
+import { gateGun, bonfireAt, defenderNow, isNight, kindOf, smokeNow, spiritOf, toArmsLeft, tricksOpen, watchOf } from '../sim/villageAssault';
 import { menToLand, sideKey } from '../sim/villages';
 import type { AssaultResult, FieldState, WoodParty } from './assaultView';
 import { assaultLayout, coatOf, fieldState, gunAtGate, gunRoad, woodParty } from './assaultView';
+import { reliefView, siegeView } from './siegeView';
+import type { ReliefView, SiegeView } from './siegeView';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 import type { ArmsChoice } from './defenceView';
@@ -39,6 +41,9 @@ export interface WallsView {
   grape: boolean; // VB-2d
   gun: number;
   field: FieldState;
+  relief: ReliefView | null; // VB-2e
+  siege: SiegeView | null;
+  sortie: number; // men of a sortie (0: too few)
   torches: boolean;
   wood: WoodParty;
   youSpirit: number; // 0..1
@@ -93,9 +98,12 @@ export function wallsView(world: World, myId: number): WallsView | null {
     grape: gunAtGate(s, gateGun(world, l, v, kind)),
     gun: gunRoad(s),
     field: fieldState(world, v, s),
+    relief: s?.relief || l.siege?.relief ? reliefView(s, null, l, 0) : null,
+    siege: s ? null : siegeView(world, l, undefined),
+    sortie: Math.floor(v.men * ASSAULT.siege.sortieShare) >= ASSAULT.siege.sortieLeast ? Math.floor(v.men * ASSAULT.siege.sortieShare) : 0,
     torches: !!s?.torches,
     wood: { ...party, walking: -1 }, // nobody tells you of a party in the forest
-    youSpirit: Math.min(1, (s?.dSpirit ?? ASSAULT.kinds[kind].spirit) / Math.max(1, ASSAULT.kinds[kind].spirit)),
+    youSpirit: Math.min(1, (s?.dSpirit ?? spiritOf(l, kind)) / Math.max(1, ASSAULT.kinds[kind].spirit)),
     themSpirit: Math.min(1, (s?.aSpirit ?? ASSAULT.attackerSpirit) / 100),
     arms: s?.arms ?? v.arms ?? 'auto',
     toArms: s ? 0 : toArmsLeft(world, l, v),
@@ -134,6 +142,8 @@ export interface WallsLayout {
   leave: Rect;
   help: Rect; // men of your ship to the walls
   note: Rect;
+  relief: Rect; // VB-2e
+  sortie: Rect;
 }
 
 export function wallsLayout(width: number, height: number): WallsLayout {
@@ -155,6 +165,8 @@ export function wallsLayout(width: number, height: number): WallsLayout {
     leave: { ...a.leave, w: a.leave.w + 20 },
     help: { ...a.leave, x: a.header.w - 5 - 176, w: 176 },
     note: a.line,
+    relief: a.relief,
+    sortie: { ...a.leave, w: a.leave.w + 20, y: a.leave.y - 28 - 4, h: 28 },
   };
 }
 

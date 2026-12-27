@@ -1,6 +1,7 @@
 // VIL-2: what the screen says about the villages: the LAND hint near a pier, the village screen's numbers, the chart marks,
 // the messages. Pure: no Phaser (scenes/VillageScreen.ts, scenes/VillageMarks.ts and scenes/Chart.ts draw them). Reads the world only.
 
+import { siegeNews } from './siegeView';
 import { captainOf } from '../sim/captains';
 import { seawardRad, villageGunCount, villageGunSpots, villageHostile } from '../sim/villageGuns';
 import { boardStock } from '../sim/boarding';
@@ -216,6 +217,15 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
     const at = name(e.villageId).toUpperCase();
     if (e.state === 'accepted') return { title: `${at}: TERMS ACCEPTED`, line: `${e.men > 0 ? `${e.men} men walk to your next village` : 'Your men walk free'}, ${e.gold} gold kept`, good: true };
     return { title: `${at}: ${e.state === 'silent' ? 'NO ANSWER' : 'NO TERMS'}`, line: 'They storm the strong house', good: false };
+  }
+  if (e.type === 'villageSiege') {
+    // VB-2e
+    const me = world.ships.find((s) => s.id === myId);
+    const v = world.villages?.find((x) => x.id === e.villageId);
+    const mine = e.shipId === myId;
+    if (!me || !v || (!mine && v.owner !== sideKey(world, me))) return null;
+    const n = e.news.what === 'flag' || (mine && e.news.what === 'begun') ? null : siegeNews(e.news, mine);
+    return n ? { title: `SIEGE OF ${v.name.toUpperCase()}`, line: n.text.charAt(0) + n.text.slice(1).toLowerCase(), good: n.good } : null;
   }
   if (e.type === 'villageAlarm') {
     // VIL-3: boats ashore at a village of your side

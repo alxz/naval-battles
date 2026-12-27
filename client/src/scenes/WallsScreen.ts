@@ -19,12 +19,14 @@ import type { AssaultField } from './AssaultField';
 import { BoardPainter, INK } from './BoardPainter';
 import { drawCliff, drawGateGun, drawLand } from './landSigns';
 import { LAND_GUARD } from '../view/villageScenery';
+import { foodWords, reliefNews, reliefWords } from '../view/siegeView';
 import type { SoundKey } from './Sounds';
 
 export interface WallsScreenHost {
   onCommand(villageId: number, on: boolean): void;
   onPosts(villageId: number, men: number[]): void;
   onHelp(villageId: number, men: number): void;
+  onSortie(villageId: number): void; // VB-2e
   onDefend(villageId: number, style: WaveStyle): void;
   onArms(villageId: number, arms: ArmsChoice): void;
   onAnswer(villageId: number, accept: boolean): void;
@@ -200,6 +202,7 @@ export class WallsScreen {
       grape: before.grape && !e.guns?.some((g) => g.what === 'salvo') && (e.a[1] ?? 0) > 0,
     });
     this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : e.ambush ? `YOUR AMBUSH WORKED: ${e.ambush.lost} OF THEM FELL` : gunNews(e.guns, false);
+    if (e.relief) this.news = reliefNews(e.relief, false);
   }
 
   key(k: string): void {
@@ -250,8 +253,9 @@ export class WallsScreen {
   private button(r: Rect, words: string, sub: string, fill: number, act: (() => void) | null, colour = '#ffffff'): void {
     const u = this.ui;
     u.plate(r, act ? fill : INK.dim, INK.light);
-    u.text('main', words, r.x + r.w / 2, r.y + r.h / 2 - (sub ? 9 : 4), colour, 0.5, r.w - 4);
-    if (sub) u.text('small', sub, r.x + r.w / 2, r.y + r.h / 2 + 3, colour, 0.5, r.w - 4);
+    const low = r.h < 30 ? 2 : 0;
+    u.text('main', words, r.x + r.w / 2, r.y + r.h / 2 - (sub ? 9 + low / 2 : 4), colour, 0.5, r.w - 4);
+    if (sub) u.text('small', sub, r.x + r.w / 2, r.y + r.h / 2 + 3 - low, colour, 0.5, r.w - 4);
     if (act) this.buttons.push({ r, act });
   }
 
@@ -300,9 +304,17 @@ export class WallsScreen {
     if (!posts) v.theirs.forEach((n, i) => n !== 0 && this.tag(at.yours[i]!, n === null ? '?' : String(n), INK.blue));
     if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD, v.fireAt);
     if (posts && v.grape) drawGateGun(u, (p) => this.field.toScreen(p));
-    if (!posts && this.news !== '' && v.phase === 'roads') {
+    if (!posts && this.news !== '' && (v.phase === 'roads' || v.phase === 'square')) {
       u.plate(l.note, INK.panel, INK.gold, 0.92);
       u.text('main', this.news, l.note.x + 6, l.note.y + l.note.h / 2 - 4, '#ffe066', 0, l.note.w - 10);
+    }
+    if (v.relief && v.stage !== 'terms') {
+      const [head, sub] = reliefWords(v.relief, false, v.siege !== null);
+      if (posts) {
+        const r = { x: l.tricksPlate.x, y: l.tricksPlate.y + (v.tricks.length > 1 ? l.tricksPlate.h + 3 : 0), w: l.tricksPlate.w, h: 14 };
+        u.plate(r, INK.green, INK.light);
+        u.text('small', head, r.x + r.w / 2, r.y + 3, '#ffffff', 0.5, r.w - 6);
+      } else this.button({ ...l.relief, y: this.news !== '' ? l.relief.y : l.note.y }, head, sub, INK.green, () => undefined);
     }
     if (posts) this.drawPosts(v);
     else if (v.stage === 'terms') this.drawTerms(v);
@@ -328,12 +340,19 @@ export class WallsScreen {
       u.text('small', `MEN ${ROADS[i]}`, r.count.x + r.count.w / 2, r.count.y + 5, '#ffffff', 0.5, r.count.w - 4);
       u.text('big', String(this.split[i]), r.count.x + r.count.w / 2, r.count.y + r.count.h / 2 - 4, '#ffffff', 0.5, r.count.w - 4);
     });
+    if (v.siege) {
+      const wait = v.siege.sortieIn;
+      this.button(l.sortie, wait > 0 ? `SORTIE IN ${wait}` : 'SORTIE!', wait > 0 ? 'WATCHES' : `${v.sortie} MEN STRIKE`, INK.red, wait > 0 || v.sortie <= 0 ? null : () => this.host.onSortie(v.villageId));
+    }
     if (v.canHelp > 0) this.button(l.help, `+${Math.min(HELP_STEP, v.canHelp)} MEN FROM SHIP (${v.canHelp})`, '', INK.green, () => this.host.onHelp(v.villageId, HELP_STEP));
     u.plate(l.state, INK.plate, INK.gold);
     const cx = l.state.x + l.state.w / 2;
     const cy = l.state.y + l.state.h / 2;
-    u.text('main', v.toArms > 0 ? `${v.toArms} S` : 'STAND BY', cx, cy - 12, '#ffe066', 0.5, l.state.w - 6);
-    u.text('small', v.toArms > 0 ? ['TILL THEY MAY COME', 'TO PREPARE'] : ['THEY MAY COME NOW', 'ANY MOMENT'], cx, cy + 3, '#ffffff', 0.5, l.state.w - 6);
+    if (v.siege) {
+      u.text('main', 'BESIEGED', cx, cy - 12, '#ff9a8a', 0.5, l.state.w - 6);
+      u.text('small', [foodWords(v.siege), foodWords(v.siege).replace('FOOD: ', '')], cx, cy + 3, '#ffffff', 0.5, l.state.w - 6);
+    } else u.text('main', v.toArms > 0 ? `${v.toArms} S` : 'STAND BY', cx, cy - 12, '#ffe066', 0.5, l.state.w - 6);
+    if (!v.siege) u.text('small', v.toArms > 0 ? ['TILL THEY MAY COME', 'TO PREPARE'] : ['THEY MAY COME NOW', 'ANY MOMENT'], cx, cy + 3, '#ffffff', 0.5, l.state.w - 6);
     u.plate(l.armsPlate, INK.panel, INK.edge, 0.9);
     u.text('small', `ARMS: ${ARMS_HELP[v.arms]}`, l.armsPlate.x + l.armsPlate.w / 2, l.armsPlate.y + 4, '#ffffff', 0.5, l.armsPlate.w - 8);
     ARMS_ORDER.forEach((a, i) => {

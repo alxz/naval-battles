@@ -9,6 +9,7 @@
 import mapPicture from '../data/mapPicture.json';
 import villagesJson from '../data/villages.json';
 import { refillAmmo } from './ammo';
+import { moveRelief, stopSiege } from './siege';
 import { boardingOf, boardStock, goldOf } from './boarding';
 import { sideOfCaptain, humanIds, isHuman } from './captains';
 import { crewOf, wholeCrew } from './condition';
@@ -235,7 +236,9 @@ export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' 
     const ship = world.ships.find((x) => x.id === l.shipId);
     if (ship) ship.crew = crewOf(ship) + l.storm.men;
   }
+  if (l.siege) stopSiege(world, l); // VB-2e: a relief on the road goes home
   if (l.assault) {
+    if (l.assault.relief) moveRelief(world, l.assault.relief, l.assault.relief.men, 1);
     // VB-1a: a battle cut short: the men ashore and in the boats come back, the bribed guards return to their watch.
     const ship = world.ships.find((x) => x.id === l.shipId);
     if (ship && reason !== 'lost') ship.crew = crewOf(ship) + attackersAshore(l.assault) + l.assault.inBoats;

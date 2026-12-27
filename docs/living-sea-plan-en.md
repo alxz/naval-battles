@@ -226,5 +226,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | MOB-3b | Touch screen: port squares, short battle buttons, closer look | Done 26 Dec, `dev-log-mob-3b.md` |
 | MOB-4 | Phone: sleep and return, an icon on the Home Screen | Done 26 Dec, `dev-log-mob-4.md` |
 | MOB-5 | Network: tunnel, safety, a chain for each player, signs | Done 26 Dec, `dev-log-mob-5.md` |
+| VB-2e | Relief and siege | Done 26 Dec, `dev-log-vb-2e.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

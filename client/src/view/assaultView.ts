@@ -9,7 +9,9 @@ import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
 import { LAND, fitMen, isBurnt, landOf, type Stealth } from '../sim/villageLand';
 import type { Assault, AssaultKind, AssaultMeans, GunNews, LandKind, SmokeWay, Village, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
-import { battleAt, defenderNow, holderOf, isNight, kindOf, stealthAt, toArmsLeft } from '../sim/villageAssault';
+import { battleAt, defenderNow, holderOf, isNight, kindOf, stealthAt, toArmsLeft, isAwake, spiritOf } from '../sim/villageAssault';
+import { reliefView, siegeOffer, siegeView } from './siegeView';
+import type { ReliefView, SiegeView } from './siegeView';
 import type { Belief } from '../sim/assaultBrain';
 import { beliefOf, defendersSeen, sentriesSeen } from '../sim/villageBelief';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
@@ -78,6 +80,9 @@ export interface AssaultView {
   torches: boolean; // VB-2c: your men carry lights
   grape: boolean; // VB-2d: a gun of the village at the gate
   gun: number; // VB-2d: the road where your field gun stands (-1: none)
+  relief: ReliefView | null; // VB-2e: help on its way (before the storm: who could come)
+  siege: SiegeView | null; // VB-2e: your men stand round the village
+  offer: string | null; // VB-2e: the button SIEGE: '' open, else why not, null none
   belief: Belief; // AI-1: the same knowledge as numbers for the bosun
 }
 
@@ -241,7 +246,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     you: s ? attackersAshore(s) : canLand,
     youSpirit: Math.min(1, (s?.aSpirit ?? ASSAULT.attackerSpirit + vet) / 100),
     them: s ? (spied ? defendersLeft(s) : l.estimate) : spied ? theirs.reduce<number>((n, x) => n + (x ?? 0), 0) : l.estimate,
-    themSpirit: Math.min(1, (s?.dSpirit ?? full + (l.deeds?.alarmed ? ASSAULT.alarmSpirit : 0)) / Math.max(1, full)),
+    themSpirit: Math.min(1, (s?.dSpirit ?? spiritOf(l, kind)) / Math.max(1, full)),
     canLand,
     items: boardStock(me).items,
     fee: Math.min(VILLAGES.withdrawFee, me.gold ?? VILLAGES.withdrawFee),
@@ -265,7 +270,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     gateOpen: !!l.deeds?.gateOpen,
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
     land,
-    stealth: stealthAt(world, v, !!l.deeds?.alarmed),
+    stealth: stealthAt(world, v, isAwake(l)),
     sentries: sentriesSeen({ sides: land.sides, seen: theirs, men: l.estimate }),
     wood: woodParty(s),
     fireAt: belief.fireAt,
@@ -274,6 +279,9 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     torches: !!s?.torches,
     grape: gunAtGate(s, !!belief.gateGun),
     gun: gunRoad(s),
+    relief: reliefView(s, belief.relief ?? null, l, canLand),
+    siege: siegeView(world, l, me),
+    offer: siegeOffer(world, me, l),
     belief,
   };
 }
@@ -300,6 +308,8 @@ export interface AssaultLayout {
   helps: Rect[]; // over the field, for the thrown back groups
   leave: Rect;
   tricks: Rect[]; // VB-2c: over the START button: the lights, the field
+  relief: Rect; // VB-2e: under the last line of news: the help that comes
+  siege: { food: Rect; spirit: Rect; block: Rect; sea: Rect; stop: Rect }; // VB-2e: the panel while the ring stands
   salvo: Rect; // VB-2d: over LEAVE: the guns of the ship
   short: Rect[]; // MOB-3b, a touch screen: QUICK, PLAN, TRICKS, back to the ship
   odds: Rect; // ... and what the bosun would take, over the field
@@ -356,7 +366,17 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
   const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
-  return { big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, short, odds, quick, bosun, cry, line };
+  const relief = { x: gap, y: line.y + line.h + gap, w: big ? 200 : 182, h: trickH };
+  const col = Math.floor((ready.x - 4 * gap) / 4);
+  const half = Math.floor((bh - gap) / 2);
+  const siege = {
+    food: { x: gap, y: by, w: col * 2, h: half },
+    spirit: { x: gap, y: by + half + gap, w: col * 2, h: half },
+    block: { x: 2 * gap + col * 2, y: by, w: col, h: bh },
+    sea: { x: 3 * gap + col * 3, y: by, w: ready.x - 4 * gap - col * 3, h: bh },
+    stop: leave,
+  };
+  return { relief, siege, big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, short, odds, quick, bosun, cry, line };
 }
 
 /** In the strong house the three styles make room for OFFER TERMS. */
@@ -397,8 +417,9 @@ export interface AssaultResult {
   good: boolean;
 }
 
-export function assaultResult(name: string, e: { won: boolean; lostAttackers: number; lostDefenders: number; gold: number; men: number }, terms: boolean): AssaultResult {
+export function assaultResult(name: string, e: { siege?: boolean; won: boolean; lostAttackers: number; lostDefenders: number; gold: number; men: number }, terms: boolean): AssaultResult {
   const gold = e.gold > 0 ? [`PLUNDER ${e.gold} GOLD`] : [];
+  if (e.won && e.siege) return { title: 'THE WHITE FLAG', lines: [`${name} GIVES UP: HUNGER HAS WON`, ...gold], good: true }; // VB-2e
   if (e.won && e.men === 0) return { title: `${name} IS YOURS`, lines: ['BOUGHT WITHOUT A SHOT', ...gold], good: true };
   if (e.won) return { title: terms ? 'THEY ACCEPT THE TERMS' : `${name} TAKEN`, lines: [`LOST ${e.lostAttackers} OF ${e.men}, THEY LOST ${e.lostDefenders}`, ...gold], good: true };
   return { title: `REPELLED AT ${name}`, lines: [`LOST ${e.lostAttackers} OF ${e.men}, THE REST ROW BACK`], good: false };

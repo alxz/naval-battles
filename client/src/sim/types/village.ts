@@ -129,6 +129,8 @@ export interface Landing {
   helpers?: number; // MIS-1: men of his ship whom he took to the walls: the survivors go back aboard
   posts?: number[]; // LAN-4: ... and how he posted his men on the three roads (shares)
   trick?: VillageTrick; // VB-2c: what the captain on the walls has prepared (a LAN host tells the others of a bonfire only)
+  siege?: Siege; // VB-2e
+  helped?: boolean; // VB-2e: a relief has already been sent for this landing
   deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
 }
 
@@ -180,6 +182,48 @@ export type VillageTrick = 'none' | 'ambush' | 'fire' | 'burn' | 'grape'; // VB-
 export interface GunNews {
   what: 'salvo' | 'gate' | 'grape' | 'silent' | 'lost';
   fell: number; // defenders
+}
+
+/** VB-2e: who runs to help a village: from a neighbour of the same holder or from his ship; `rounds` of the storm (or watches of a siege) till they are there. */
+export interface ReliefForce {
+  from: 'village' | 'ship';
+  id: number;
+  men: number;
+  rounds: number;
+}
+
+/** VB-2e: what became of it: they are in, held up on the road (the rest comes a round later), or driven home. */
+export interface ReliefNews {
+  what: 'came' | 'held' | 'beaten';
+  men: number; // who came in, or are left
+  fell: number;
+  lostA: number;
+}
+
+/** VB-2e: a village surrounded. A watch is some seconds long. */
+export interface Siege {
+  on: boolean; // false: the ring is open again, but what they suffered stays
+  watches: number;
+  nextTick: number;
+  food: number; // watches
+  foodStart: number;
+  worn: number; // courage lost
+  fled: number;
+  sorties: number;
+  sortieAt?: number; // the watch of the last one
+  relief?: ReliefForce;
+  block?: number; // men of the ring who lie in wait on the road
+}
+
+export interface SiegeNews {
+  what: 'begun' | 'watch' | 'sortie' | 'relief' | 'beaten' | 'flag' | 'over';
+  men: number;
+  food: number;
+  gone?: number; // slipped away in this watch
+  good?: boolean; // a sortie: for the village
+  lostA?: number;
+  lostD?: number;
+  came?: number;
 }
 
 /** VB-2c: what a fire in the field does in round 1. */
@@ -260,6 +304,7 @@ export interface Assault {
   grape?: boolean; // VB-2d: a gun of the village points at the road to the gate
   gun?: { road: number; ready: boolean }; // VB-2d: the field gun of the attackers; ready from round 2 on
   breach?: boolean; // VB-2d: it has shot the gate down
+  relief?: ReliefForce & { block?: number }; // VB-2e: help on its way; `block`: your men who wait for it on the road
   sides?: LandKind[]; // VB-2b: the land beside the three roads
   trail?: { men: number; road: number; rounds: number }; // VB-2b: a party in the forest on this side: rounds it still walks
   behind?: { road: number; men: number }; // VB-2b: the coming round: on this road the guard is struck in the back
@@ -277,7 +322,7 @@ export interface Assault {
   offered: boolean; // terms were offered once
   arms?: ArmsKind; // VB-1f: a living captain's village only
   dOrder?: WaveStyle; // LAN-4: the style the defending captain has ordered for the coming round (stays on a LAN host)
-  waiting?: { untilTick: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice }; // LAN-4: the attacker is ready, the defending captain still chooses
+  waiting?: { untilTick: number; style: WaveStyle; block?: boolean; help?: boolean[]; citadel?: CitadelChoice }; // LAN-4: the attacker is ready, the defending captain still chooses
   believed?: boolean; // AI-1: the attacker answered their last shout: they lie more now
   asked?: { untilTick: number; style: WaveStyle }; // VB-1d: a living holder thinks about the terms; no answer = the storm, in this style
   lostA: number;
@@ -312,6 +357,7 @@ export interface BrainParams {
   spyHidden: number; // so many hidden roads make a spy worth his price
   elderLook: number;
   elderSkill: number; // the battle skill he expects of those who come
+  siege: { fearM: number; surer: number; hope: number }; // VB-2e: a sail this near ends a bot's siege; ...; the courage he thinks hunger will take
   natures: Record<Nature, NatureParams>;
 }
 
@@ -354,6 +400,8 @@ export interface AssaultParams {
   ambush: { share: number; kill: number; least: number; habit: number; rush: number; volley: number; hold: number; dark: number; cover: number; spirit: number; wary: number }; // VB-2c
   burn: Record<SmokeWay, BurnEffect> & { minWind: number; minutes: number; cost: number; homeCost: number; water: number }; // VB-2c
   guns: { full: number; gate: number; kill: number; spirit: number; earth: number; silence: number; crew: number; grape: number; cost: number }; // VB-2d
+  relief: { villageM: number; shipM: number; share: number; keep: number; least: number; most: number; shipRounds: number; nearM: number; nearRounds: number; farRounds: number; night: number; spirit: number; blockShare: number; blockLeast: number; kill: number; back: number; flee: number }; // VB-2e
+  siege: { watchSeconds: number; base: number; perRich: number; most: number; fed: number; hungry: number; wornMost: number; flee: number; flag: number; chest: number; leastMen: number; leastShare: number; picket: number; reliefLater: number; sortie: number; sortieNight: number; sortieShare: number; sortieLeast: number; sortieFactor: number; sortieFood: number; sortieSpirit: number; sortieRest: number }; // VB-2e
   lieShift: number; // AI-1: when the attacker has just believed a shout, the next one is so much less often true
   bosun: { good: number; even: number; readySeconds: number; speed: number }; // VB-2a: the quick storm; AI-1: his words for the odds
   bot: { feintMen: number };

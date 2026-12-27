@@ -1043,8 +1043,17 @@ export class SeaScene extends Phaser.Scene {
         this.sim.queueCommand({ type: 'villageAttack', shipId: this.myId, men, means, mind, ...how });
         this.decisionPending = true;
       },
-      onRound: (style, help, citadel, mind) => {
-        this.sim.queueCommand({ type: 'villageRound', shipId: this.myId, style, help, citadel, mind });
+      onSiege: (on) => {
+        this.sim.queueCommand({ type: 'villageSiege', shipId: this.myId, on });
+        this.decisionPending = true;
+      },
+      onBlock: (on) => {
+        this.sim.queueCommand({ type: 'villageBlock', shipId: this.myId, on });
+        this.decisionPending = true;
+      },
+      onSortie: (villageId) => this.sim.queueCommand({ type: 'villageSortie', shipId: this.myId, villageId }),
+      onRound: (style, help, citadel, mind, block) => {
+        this.sim.queueCommand({ type: 'villageRound', shipId: this.myId, style, help, citadel, mind, ...(block ? { block } : {}) });
         this.decisionPending = true;
       },
       onDeed: (deed, road) => {
@@ -1530,7 +1539,7 @@ export class SeaScene extends Phaser.Scene {
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && (e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
+      if (vt && ((e.type === 'villageSiege' && !this.villageScreen.isOpen()) || e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
       if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) {
         // SO-1: the ship's bell: three strokes for the alarm, one for bearing away
         const mine = this.ship(this.myId);

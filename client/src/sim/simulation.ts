@@ -1,5 +1,6 @@
 import { stepArena } from './arena';
 import { stepCredit } from './credit';
+import { stepSieges } from './siege';
 import { stepVillageAlarm, stepPostOrders } from './villageBots';
 import { stepCareer } from './career';
 import { stepTerms } from './villageAssault';
@@ -89,6 +90,7 @@ export class Simulation implements SimulationLike {
       stepWorld(this.world, STEP_SECONDS, this.tuning, ISLANDS, this.world.events); // AUD-1b: the step hears what the commands did, and keeps it at the head of its list
       stepCredit(this.world); // MP-12: the damage ledger and the shares of a sinking
       stepTerms(this.world); // VB-1d: a holder who does not answer the terms is stormed
+      stepSieges(this.world); // VB-2e
       stepVillages(this.world); // VIL-1: landings, treasuries, garrisons, flags seen
       stepVillageAlarm(this.world); // VIL-3: the owner's ships answer a landing
       stepPostOrders(this.world); // VIL-8: a side sends a warship to take a passage village

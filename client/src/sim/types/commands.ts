@@ -53,7 +53,10 @@ export type Command =
   | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
   // VB-1a: the battle for three roads (sim/villageAssault.ts). `men` and `means` are [left, centre, right].
   | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style?: WaveStyle; torches?: boolean; burn?: boolean; salvo?: boolean; mind?: Mind } // VB-2c: torches at night, the field set alight; LOG-1: mind: why a bot or the bosun chose it (only for the report)
-  | { type: 'villageRound'; shipId: number; style: WaveStyle; help?: boolean[]; citadel?: CitadelChoice; mind?: Mind } // the next round
+  | { type: 'villageSiege'; shipId: number; on: boolean } // VB-2e: stand round the village, or open the ring
+  | { type: 'villageBlock'; shipId: number; on: boolean } // VB-2e: in a siege: a party waits for the relief on its road
+  | { type: 'villageSortie'; shipId: number; villageId: number } // VB-2e: on the walls: a blow at the ring
+  | { type: 'villageRound'; shipId: number; style: WaveStyle; block?: boolean; help?: boolean[]; citadel?: CitadelChoice; mind?: Mind } // the next round
   | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy
   | { type: 'villageWatch'; shipId: number; villageId: number; watch: WatchKind | 'auto' } // VB-1d: your village: how the guard is posted (auto: the elder decides)
   | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first

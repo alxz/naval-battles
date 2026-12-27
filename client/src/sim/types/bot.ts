@@ -99,6 +99,7 @@ export interface BotState {
   jettisonWait?: number; // M4-3: seconds until this trader may throw cargo again
   villageId?: number; // VIL-3: the village it sails to raid (its stop is the pier)
   postId?: number; // VIL-8: ordered to take this passage village for its side (the order stands while villageId is the same)
+  siegeWatch?: number; // VB-2e: the last watch of its siege it has thought about
   stormed?: boolean; // VIL-4: its storm has begun (the raid ends when the landing does)
   beat?: { points: { x: number; y: number }[]; i: number }; // MIS-1: she sails this round while a job needs her watch
   tells?: { x: number; y: number }; // CR-1: she saw the free captain at work and runs home with the news

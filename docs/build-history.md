@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- VB-2e: VB-2e: relief and siege. In a storm men of the next village or of a ship run to help, both sides see when: be faster, or send a party to block the road. Or besiege: food and courage sink, men slip away, a white flag may go up, but the chest melts, guns fire, ships come. A captain on his walls strikes back with a sortie. LAN and bots
 - MOB-5: MOB-5: friends from the internet through a tunnel: an invite code, a secret key behind every name, no admin page for guests. Every player has a snapshot line of his own: ten times less traffic through a tunnel, and a narrow line no longer falls seconds behind. Three signs for captains of one side: HIT HER, HELP, FOLLOW ME
 - MOB-4: MOB-4: a phone may sleep. In a LAN game the crew takes the helm 5 s after the screen goes dark, and the phone comes back to its own ship by itself, without loading the page again; a dead line is noticed after 4 s. Solo waits in the pause. The game starts from the Home Screen with an icon of its own
 - MOB-3b: MOB-3b: ports and battles on a touch screen. A port begins with eight big squares in place of the tabs. A storm has four buttons: QUICK, PLAN, TRICKS and back to the ship; the roads show a sign and a number, a tap tells more. An order shows the sign of the order it beats. Two fingers look closer at the field of a village and at the painting of a port

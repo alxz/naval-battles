@@ -12,6 +12,7 @@ import { boardingOf, goldOf } from './boarding';
 import { hashUnit } from './renegade';
 import { beliefOf } from './villageBelief';
 import { holderOf, isNight, kindOf } from './villageAssault';
+import { siegeProblem } from './siege';
 import { wholeCrew } from './condition';
 import { SHIP_CLASSES } from './data';
 import { contactOf, sightOf } from './perception';
@@ -122,7 +123,7 @@ function nextRound(world: World, bot: BotState, ship: ShipState, s: Assault): Co
     return [{ type: 'villageWithdraw', shipId: ship.id, mind }];
   }
   if (order.citadel) return [{ type: 'villageRound', shipId: ship.id, style: order.style, citadel: order.citadel, mind }];
-  return [{ type: 'villageRound', shipId: ship.id, style: order.style, help: s.roads.map((r) => r.repelled), mind }];
+  return [{ type: 'villageRound', shipId: ship.id, style: order.style, help: s.roads.map((r) => r.repelled), ...(order.block ? { block: true } : {}), mind }];
 }
 
 /**
@@ -159,9 +160,10 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
     if (landing.assault?.asked || landing.assault?.waiting) return sails(ship, 0); // VB-1d: the holder thinks about the terms
     // VB-1d: a living captain's village: the bot takes longer, so that he can post his guard.
     const wait = !landing.assault && holderOf(world, v, ship.id) ? ASSAULT.alarmSeconds : p.botDecideSeconds;
-    if (waited < Math.round(wait * 30)) return sails(ship, 0);
+    if (!landing.siege?.on && waited < Math.round(wait * 30)) return sails(ship, 0);
     const most = menToLand(ship);
     if (landing.assault) return nextRound(world, bot, ship, landing.assault);
+    if (landing.siege?.on && bot.siegeWatch === landing.siege.watches) return sails(ship, 0); // VB-2e: he thinks once a watch
     const nature = natureOf(bot);
     const belief = beliefOf(world, ship, p);
     if (most > 0 && belief) {
@@ -169,7 +171,23 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
       // VIL-8: a post is to be held: leave a garrison. MIS-1: he came for this village and does not count his men.
       const floor = bot.sworn ? Math.min(most, Math.max(8, Math.ceil(landing.estimate * MISSIONS.relief.stormFactor))) : bot.postId === v.id ? Math.min(most, p.toll.garrisonMen) : 1;
       const plan = planStorm(belief, nature, seed, { floor, ...(bot.sworn ? { items: 1 } : {}) });
-      if (bot.sworn || plan.win >= ASSAULT.brain.natures[nature].dare) {
+      const n = ASSAULT.brain.natures[nature];
+      const g = landing.siege;
+      // VB-2e: the ring stands: he waits till hunger has done enough, storms when it has, and does not let himself be caught at the pier.
+      if (g?.on) {
+        bot.siegeWatch = g.watches;
+        const caught = sailNear(world, ship, ASSAULT.brain.siege.fearM);
+        const ripe = plan.win >= (caught || g.watches >= ASSAULT.siege.most - 1 ? n.dare : Math.max(n.dare + ASSAULT.brain.siege.surer, n.wish));
+        if (!ripe && !caught && g.watches < ASSAULT.siege.most - 1) return [...(g.relief && !g.block && g.relief.rounds <= 1 ? [{ type: 'villageBlock' as const, shipId: ship.id, on: true }] : []), ...sails(ship, 0)];
+      } else if (!bot.sworn && !g && plan.win < n.dare && siegeProblem(world, ship) === null && !sailNear(world, ship, ASSAULT.brain.siege.fearM)) {
+        // Too strong for a storm: would they be weak enough when they are hungry?
+        const later: Belief = { ...belief, men: Math.round(belief.men * 0.85), surprise: false, dSpirit: Math.max(5, (belief.dSpirit ?? 80) - ASSAULT.brain.siege.hope) };
+        if (planStorm(later, nature, seed, { floor }).win >= n.dare + ASSAULT.brain.siege.surer) {
+          bot.siegeWatch = 0;
+          return [{ type: 'villageSiege', shipId: ship.id, on: true }];
+        }
+      }
+      if (bot.sworn || plan.win >= n.dare) {
         const deed = bot.sworn ? null : deedFor(world, ship, v, belief, plan, nature, seed);
         if (deed) return [deed];
         bot.stormed = true;
@@ -196,6 +214,16 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
   }
   const wantSails = Math.abs(ship.speed) > p.maxLandSpeedMps * 0.6 ? 0 : d > p.landRadiusM * 0.8 ? 0.15 : 0;
   return sails(ship, wantSails);
+}
+
+/** VB-2e: a ship that would fight us, in sight and this near. */
+function sailNear(world: World, ship: ShipState, m: number): boolean {
+  const c = sightOf(world, ship.id)?.contacts ?? [];
+  return c.some((x) => {
+    if (!x.visible || Math.hypot(x.x - ship.x, x.y - ship.y) > m) return false;
+    const o = world.ships.find((s) => s.id === x.id);
+    return !!o && !o.sunk && !o.struck && !o.prizeOf && o.team !== ship.team && !sameFlag(o, ship) && !SHIP_CLASSES[o.shipClass]?.trader;
+  });
 }
 
 /** VIL-8: is this bot under an order to take a passage village now? */

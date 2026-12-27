@@ -53,6 +53,9 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   villageDefend: { type: 'villageDefend', shipId: 1, villageId: 2, style: 'hold' },
   villageWithdraw: { type: 'villageWithdraw', shipId: 1 },
   villageCrew: { type: 'villageCrew', shipId: 1, ashore: -5 },
+  villageSiege: { type: 'villageSiege', shipId: 1, on: true },
+  villageBlock: { type: 'villageBlock', shipId: 1, on: false },
+  villageSortie: { type: 'villageSortie', shipId: 1, villageId: 3 },
   villageLeave: { type: 'villageLeave', shipId: 1 },
 };
 const good = Object.values(GOOD) as (Command & { shipId: number })[];

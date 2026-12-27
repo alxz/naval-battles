@@ -680,6 +680,12 @@ export class ArenaLog {
         this.add(now, `VILLAGE: round ${e.round} at ${v?.name ?? 'village ' + e.villageId} by ${who(world, e.shipId)} (${e.phase}): ${e.aStyle} v ${e.dStyle} (cry ${e.cry}), left/centre/right/square ${e.a.join('/')} v ${e.d.join('/')}, lost ${e.lostA} v ${e.lostD} -> ${e.end}`);
       } else if (e.type === 'battleReport') {
         this.addFight(world, now, e.report);
+      } else if (e.type === 'villageSiege') {
+        // VB-2e
+        const n = e.news;
+        const at = world.villages?.find((x) => x.id === e.villageId)?.name ?? 'village ' + e.villageId;
+        const what = { begun: 'the ring closes', watch: `a watch${n.gone ? `, ${n.gone} slip away` : ''}`, sortie: `a SORTIE, ${n.good ? 'they bring food in' : 'driven back'} (lost ${n.lostA ?? 0} v ${n.lostD ?? 0})`, relief: `a RELIEF gets in: ${n.came ?? 0} men`, beaten: `the relief is driven home (lost ${n.lostA ?? 0} v ${n.lostD ?? 0})`, flag: 'the WHITE FLAG', over: 'the ring opens' }[n.what];
+        this.add(now, `VILLAGE: siege of ${at} by ${who(world, e.shipId)}: ${what}; ${n.men} men, food ${n.food}`);
       } else if (e.type === 'villageDeed') {
         const v = world.villages?.find((x) => x.id === e.villageId);
         this.add(now, `VILLAGE: ${who(world, e.shipId)} tries ${e.deed} at ${v?.name ?? 'village ' + e.villageId} for ${e.gold} gold: ${e.ok ? 'done' : 'failed, the village is up'}`);

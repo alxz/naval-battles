@@ -2,6 +2,7 @@
 // The rules of a round are in sim/assault.ts. Commands: villageDeed, villageAttack, villageRound (sim/commands.ts).
 import { ASSAULT, ambushRoad, salvoOf, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, setStage, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
 import { boardStock, goldOf } from './boarding';
+import { chestAfter, moveRelief, reliefFor, stopSiege } from './siege';
 import { cryTruth, planGuard } from './assaultBrain';
 import { counterStyle, gainVeterancy } from './boarding2';
 import { humanIds, isHuman } from './captains';
@@ -17,7 +18,7 @@ import { fitMen, fitWatch, hasField, landOf, richGold, trailRounds, type Stealth
 import { counterOf, defenderChoice } from './villageWaves';
 import { addRound, closeReport, noteMind } from './battleRecord';
 import { VILLAGES, helpersBack, commanderOf, setCaptain, defenderWorth, gunsWorking, landingOf, learn, menToLand, sideKey, endLanding } from './villages';
-import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, GunNews, Landing, Mind, OpenReport, ShipState, SmokeWay, TrailEnd, Village, VillageDeed, VillageTrick, VillageParams, WatchKind, WaveStyle, World } from './types';
+import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, GunNews, Landing, ReliefNews, Mind, OpenReport, ShipState, SmokeWay, TrailEnd, Village, VillageDeed, VillageTrick, VillageParams, WatchKind, WaveStyle, World } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -63,7 +64,7 @@ export function postsSeen(world: World, l: Landing): number[] | undefined {
   return seen.some((n) => n < 0) ? seen : l.posts;
 }
 
-const keysOf = (world: World): Set<string> => new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
+export const keysOf = (world: World): Set<string> => new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
 
 /** The landing, when this ship may still open a battle at its village. */
 function openLanding(world: World, ship: ShipState): { l: Landing; v: Village } | undefined {
@@ -80,7 +81,7 @@ function decideTicks(world: World, ship: ShipState, p: VillageParams): number {
 }
 
 /** The village changes hands: the flag, the chest (less what burnt or left with the defenders), the new garrison. */
-function takeVillage(world: World, ship: ShipState, l: Landing, v: Village, men: number, share: number, p: VillageParams): number {
+export function takeVillage(world: World, ship: ShipState, l: Landing, v: Village, men: number, share: number, p: VillageParams): number {
   const gold = Math.floor((v.treasury + (v.owner === 'locals' ? richGold(v, world.tick) : 0)) * Math.max(0, share)); // VB-2b: the chest, and what stands in the pens and barns
   v.treasury = 0;
   v.look = l.assault?.kind ?? v.look ?? kindOf(v, keysOf(world)); // before the flag changes
@@ -93,6 +94,8 @@ function takeVillage(world: World, ship: ShipState, l: Landing, v: Village, men:
   setCaptain(world, v, ship);
   delete l.defender;
   delete l.posts;
+  if (l.siege) stopSiege(world, l);
+  delete l.siege;
   v.men = Math.min(v.room, men);
   ship.crew = crewOf(ship) + (men - v.men);
   v.growSeconds = 0;
@@ -110,6 +113,7 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
   const open = openLanding(world, ship);
   if (!open) return false;
   const { l, v } = open;
+  if (l.siege?.on) return false; // VB-2e: nobody goes in or out
   const deeds = l.deeds ?? { done: [], alarmed: false, spied: false, gateOpen: false };
   if (deeds.alarmed || deeds.done.length >= p.maxDeeds || deeds.done.includes(deed)) return false;
   const keys = keysOf(world);
@@ -231,14 +235,20 @@ export function broadsideAt(ship: ShipState, v: Village, vp: VillageParams = VIL
   return salvoOf(gunsManned(ship, params));
 }
 
+/** VB-2e: nobody in the village sleeps: a deed failed, or they are surrounded. */
+export const isAwake = (l: Pick<Landing, 'deeds' | 'siege'>): boolean => !!l.deeds?.alarmed || !!l.siege;
+
+/** VB-2e: their courage as the storm begins: by who they are, the alarm, and what a siege has taken. */
+export const spiritOf = (l: Pick<Landing, 'deeds' | 'siege'>, kind: AssaultKind, p: AssaultParams = ASSAULT): number => Math.max(5, p.kinds[kind].spirit + (l.deeds?.alarmed ? p.alarmSpirit : 0) - (l.siege?.worn ?? 0));
+
 function settingOf(world: World, ship: ShipState, v: Village, l: Landing, vp: VillageParams): AssaultSetting {
   return {
     worth: defenderWorth(v, keysOf(world), vp) * vp.defenderBonus, // home ground
     skillA: ship.battleSkill ?? 0,
     skillD: vp.defenderSkill,
-    surprise: isNight(world) && !l.deeds?.alarmed,
+    surprise: isNight(world) && !isAwake(l),
     gateOpen: !!l.deeds?.gateOpen,
-    stealth: stealthAt(world, v, !!l.deeds?.alarmed),
+    stealth: stealthAt(world, v, isAwake(l)),
   };
 }
 
@@ -311,7 +321,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     sent,
     defStart: v.men - away,
     aSpirit: p.attackerSpirit + ((ship.veterancy ?? 0) > 0.2 ? p.veteranSpirit : 0),
-    dSpirit: p.kinds[kind].spirit + (l.deeds?.alarmed ? p.alarmSpirit : 0),
+    dSpirit: spiritOf(l, kind, p),
     nextD: 'hold',
     cry: 'hold',
     away,
@@ -327,7 +337,16 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   const trick = l.trick ?? (l.defender !== undefined ? 'none' : (elder?.trick ?? (nextRandom(world) < p.ambush.habit ? 'ambush' : 'none')));
   const smoke = smokeNow(world, v, p);
   const burn = smoke && (o.burn || trick === 'burn') ? { smoke, by: o.burn ? ('a' as const) : ('d' as const) } : undefined;
-  setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), salvo, grape: gateGun(world, { trick }, v, kind, vp), ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
+  // VB-2e: real men leave a neighbour village or a ship; those who were on the way to a siege come on.
+  const help = l.siege?.relief ?? reliefFor(world, l, v, p, vp);
+  if (help && !l.siege?.relief) moveRelief(world, help, help.men, -1);
+  if (l.siege) {
+    delete l.siege.relief;
+    delete l.siege.block;
+    l.siege.on = false;
+  }
+  l.helped = true;
+  setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), salvo, grape: gateGun(world, { trick }, v, kind, vp), relief: help, unseen: night && !isAwake(l), ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
   if (burn) {
     v.burntUntil = world.tick + p.burn.minutes * 60 * 30;
     if (burn.by === 'a') s.fires++; // a part of the plunder goes up in smoke
@@ -356,7 +375,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   if (s.asked && orders.answer === undefined) return false; // the holder is still thinking
   if (defenderNow(world, l, v) && s.dOrder === undefined && orders.answer === undefined && !(s.phase === 'citadel' && orders.citadel === 'terms' && !s.offered)) {
     if (!s.waiting) {
-      s.waiting = { untilTick: world.tick + Math.round(p.orderSeconds * 30), style: orders.style, ...(orders.help ? { help: orders.help } : {}), ...(orders.citadel ? { citadel: orders.citadel } : {}) };
+      s.waiting = { untilTick: world.tick + Math.round(p.orderSeconds * 30), style: orders.style, ...(orders.block ? { block: true } : {}), ...(orders.help ? { help: orders.help } : {}), ...(orders.citadel ? { citadel: orders.citadel } : {}) };
       l.untilTick = Math.max(l.untilTick, s.waiting.untilTick + 150);
     }
     return true;
@@ -383,8 +402,11 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   const news: TrailEnd[] = [];
   const ambushed: { road: number; lost: number }[] = [];
   const guns: GunNews[] = [];
-  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice, news, ambushed, guns }, orders, () => nextRandom(world), p);
+  const relief: ReliefNews[] = [];
+  const helpers = s.relief;
+  const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice, news, ambushed, guns, relief }, orders, () => nextRandom(world), p);
   v.men = defendersLeft(s);
+  if (helpers && relief[0]?.what === 'beaten') moveRelief(world, helpers, relief[0].men, 1);
   world.events.push({
     type: 'villageRound',
     shipId: ship.id,
@@ -402,6 +424,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     ...(news[0] ? { trail: news[0] } : {}),
     ...(ambushed[0] ? { ambush: ambushed[0] } : {}),
     ...(guns.length > 0 ? { guns } : {}),
+    ...(relief[0] ? { relief: relief[0] } : {}),
   });
   const mind = s.rec?.mind;
   // (Terms that are taken end it without a blow: no round to report.)
@@ -420,6 +443,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     ...(news[0] ? { trail: news[0] } : {}),
     ...(ambushed[0] ? { ambush: ambushed[0] } : {}),
     ...(guns.length > 0 ? { guns } : {}),
+    ...(relief[0] ? { relief: relief[0] } : {}),
   });
   const key = sideKey(world, ship);
   if (end === 'next') {
@@ -431,6 +455,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     return true;
   }
   const won = end !== 'lost';
+  if (s.relief) moveRelief(world, s.relief, s.relief.men, 1); // too late: they go home
   const ownerBefore = v.owner;
   const back = attackersAshore(s) + s.inBoats;
   // Veterans die in step with the men.
@@ -440,7 +465,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   delete l.deeds;
   let gold = 0;
   if (won) {
-    const share = 1 - p.fireLootLoss * (s.fires + (s.salvo ? 1 : 0)) - (end === 'terms' ? p.termsShare : 0);
+    const share = 1 - p.fireLootLoss * (s.fires + (s.salvo ? 1 : 0)) - (end === 'terms' ? p.termsShare : 0) - (1 - chestAfter(l, p));
     gold = takeVillage(world, ship, l, v, back, share, vp);
     delete l.assault;
     learn(world, key, v, v.men);
@@ -490,6 +515,8 @@ function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: As
       ...(s.salvo ? { salvo: s.salvo } : {}),
       ...(s.grape ? { grape: true } : {}),
       ...(s.ambush ? { ambush: { ...s.ambush } } : {}),
+      ...(l.siege ? { siege: { watches: l.siege.watches, worn: l.siege.worn, fled: l.siege.fled, sorties: l.siege.sorties } } : {}),
+      ...(s.relief ? { relief: { from: s.relief.from, men: s.relief.men, rounds: s.relief.rounds } } : {}),
       deeds: done.map((deed, i) => ({ deed, ok: !(l.deeds?.alarmed && i === done.length - 1) })), // a failure is always the last one
       spied: !!l.deeds?.spied,
       watch: [...watch],
@@ -715,7 +742,7 @@ function resume(world: World, l: Landing, s: Assault, p: AssaultParams = ASSAULT
   delete s.waiting;
   if (s.dOrder === undefined && s.rec) s.rec.late = true;
   s.dOrder ??= s.nextD ?? 'hold';
-  fightRound(world, attacker, { style: w.style, ...(w.help ? { help: w.help } : {}), ...(w.citadel ? { citadel: w.citadel } : {}) }, p, vp);
+  fightRound(world, attacker, { style: w.style, ...(w.block ? { block: true } : {}), ...(w.help ? { help: w.help } : {}), ...(w.citadel ? { citadel: w.citadel } : {}) }, p, vp);
 }
 
 /** One step: no answer in time means the storm. Who has to wait for another's battle keeps his time. */

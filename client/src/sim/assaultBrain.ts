@@ -5,11 +5,11 @@
 // It does not cheat: it gets a Belief (sim/villageBelief.ts), that is what a captain sees on his screen. What it does not know it
 // imagines anew for each battle in its head: where the hidden men stand, which style comes, how the dice fall.
 // Pure: numbers and a random state in, a plan out. The world and its random numbers are not touched.
-import { ASSAULT, ambushRoad, attackersAshore, assaultRound, newRoad, setStage, splitMen, type AssaultEnd, type AssaultSetting } from './assault';
+import { ASSAULT, mayBlock, ambushRoad, attackersAshore, assaultRound, newRoad, setStage, splitMen, type AssaultEnd, type AssaultSetting } from './assault';
 import { counterStyle, styleBeats } from './boarding2';
 import { nextRandom } from './random';
 import { fitMen, fitWatch, trailParty, trailRounds, type Stealth } from './villageLand';
-import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, CitadelChoice, LandKind, Mind, MindPlan, MindWhy, Nature, SmokeWay, VillageTrick, WatchKind, WaveStyle } from './types';
+import type { ArmsKind, Assault, AssaultKind, AssaultMeans, AssaultParams, CitadelChoice, LandKind, Mind, MindPlan, MindWhy, Nature, ReliefForce, SmokeWay, VillageTrick, WatchKind, WaveStyle } from './types';
 
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
 
@@ -36,6 +36,8 @@ export interface Belief {
   broadside?: number; // VB-2d: 0..1: what the guns of the ship are worth here (0: she cannot fire)
   canGrape?: boolean; // VB-2d: the elder may turn a gun to the gate
   gateGun?: boolean; // VB-2d: a gun of the village points at the gate
+  dSpirit?: number; // VB-2e: their courage when it is not the usual one (a siege has worn them down)
+  relief?: ReliefForce | null; // VB-2e: who will run to help
   trap?: boolean; // VB-2c: an ambush may wait in the bushes
   fight?: Assault; // the battle as the attacker sees it (no secret of the defenders in it)
 }
@@ -117,11 +119,11 @@ function begin(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn' 
     roads: [0, 1, 2].map((i) => newRoad(i === path ? 0 : men[i]!, guard[i]!, plan.means[i])),
     square: { a: 0, d: 0 }, coming: [], sides: b.sides,
     ...(path !== undefined ? { trail: { men: men[path]!, road: path, rounds: trailRounds(guard[path]!, all) } } : {}),
-    sent, defStart: all, aSpirit: b.spirit, dSpirit: p.kinds[b.kind].spirit + (b.stealth.alarm ? p.alarmSpirit : 0),
+    sent, defStart: all, aSpirit: b.spirit, dSpirit: b.dSpirit ?? p.kinds[b.kind].spirit + (b.stealth.alarm ? p.alarmSpirit : 0),
     cry: 'hold', away: 0, inBoats: 0, fires: 0, offered: false, lostA: sent - sum(men), lostD: 0,
   };
   const burn = b.smoke && (plan.burn || trick === 'burn') ? { smoke: b.smoke, by: plan.burn ? ('a' as const) : ('d' as const) } : undefined;
-  setStage(s, { night: b.stealth.night, torches: !!plan.torches, fireAt: b.fireAt, ...(burn ? { burn } : {}), ...(trick === 'ambush' ? { ambushAt: ambushRoad(b.sides, guard, p) } : {}), salvo: plan.salvo ? (b.broadside ?? 0) : 0, grape: !!b.gateGun || trick === 'grape' }, p);
+  setStage(s, { night: b.stealth.night, torches: !!plan.torches, fireAt: b.fireAt, ...(burn ? { burn } : {}), ...(trick === 'ambush' ? { ambushAt: ambushRoad(b.sides, guard, p) } : {}), salvo: plan.salvo ? (b.broadside ?? 0) : 0, grape: !!b.gateGun || trick === 'grape', relief: b.relief ?? null, unseen: b.surprise }, p);
   return s;
 }
 
@@ -150,7 +152,7 @@ export const waryOf = (s: Pick<Assault, 'round' | 'sides' | 'roads'>): boolean =
 const liar = (s: WaveStyle, roll: () => number): WaveStyle => STYLES.filter((x) => x !== s)[roll() < 0.5 ? 0 : 1]!;
 
 /** Fight it to the end in the head. */
-function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Nature, roll: () => number, p: AssaultParams): AssaultEnd {
+function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Nature, roll: () => number, p: AssaultParams, block = false): AssaultEnd {
   let shout = cry;
   for (let i = 0; i < 12; i++) {
     const truth = cryTruth(s.kind, s.believed, p);
@@ -160,7 +162,7 @@ function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Na
     } else s.nextD = roll() < truth ? shout : liar(shout, roll);
     const style = pickStyle(s.kind, shout, s.believed, nature, roll, p, waryOf(s)).style;
     s.believed = style === counterStyle(shout);
-    const end = assaultRound(s, set, { style, help: [true, true, true], citadel: s.offered ? 'storm' : 'terms' }, roll, p);
+    const end = assaultRound(s, set, { style, help: [true, true, true], citadel: s.offered ? 'storm' : 'terms', block: block && i === 0 }, roll, p);
     if (end !== 'next') return end;
     shout = null;
   }
@@ -168,7 +170,7 @@ function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Na
 }
 
 /** `looks` battles in the head with this plan (or, without a plan, with the battle that goes on). The same seed gives every plan the same luck. */
-export function forecast(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn' | 'salvo'> | null, looks: number, seed: number, nature: Nature = 'steady', p: AssaultParams = ASSAULT): Forecast {
+export function forecast(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn' | 'salvo'> | null, looks: number, seed: number, nature: Nature = 'steady', p: AssaultParams = ASSAULT, block = false): Forecast {
   let won = 0;
   let lost = 0;
   const set = settingOf(b);
@@ -179,7 +181,7 @@ export function forecast(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches'
     if (!s) break;
     const before = plan ? 0 : s.lostA;
     const men = plan ? s.sent : Math.max(1, attackersAshore(s));
-    if (play(s, set, plan ? null : b.cry, nature, roll, p) !== 'lost') won++;
+    if (play(s, set, plan ? null : b.cry, nature, roll, p, block) !== 'lost') won++;
     lost += Math.min(1, (s.lostA - before) / Math.max(1, men));
   }
   return { win: won / Math.max(1, looks), loss: lost / Math.max(1, looks) };
@@ -282,17 +284,24 @@ export function planStorm(b0: Belief, nature: Nature, seed: number, o: StormOpti
   return { ...out!, win: round2(out!.win), loss: round2(out!.loss), score: round2(out!.score), plans };
 }
 
-export type RoundOrder = { do: 'round'; style: WaveStyle; citadel?: CitadelChoice; mind: Omit<Mind, 'by'> } | { do: 'back'; mind: Omit<Mind, 'by'> };
+export type RoundOrder = { do: 'round'; style: WaveStyle; block?: boolean; citadel?: CitadelChoice; mind: Omit<Mind, 'by'> } | { do: 'back'; mind: Omit<Mind, 'by'> };
 
 /** The coming round: go on or back to the boats, and in which style. */
 export function orderRound(b: Belief, nature: Nature, seed: number, p: AssaultParams = ASSAULT): RoundOrder {
   const s = b.fight!;
   const rng: Rng = { rngState: seed | 0 };
-  const { win } = forecast(b, null, p.brain.secondLook, seed, nature, p);
+  let { win } = forecast(b, null, p.brain.secondLook, seed, nature, p);
+  // VB-2e: help is coming: is it worth a party on the road?
+  let block = false;
+  if (mayBlock(s, p) > 0) {
+    const other = forecast(b, null, p.brain.secondLook, seed, nature, p, true).win;
+    block = other > win + 0.02;
+    win = Math.max(win, other);
+  }
   const score = round2(win);
   if (win < p.brain.natures[nature].quit && !(s.phase === 'citadel' && !s.offered)) return { do: 'back', mind: { why: 'few', score, nature } };
   const { style, why } = pickStyle(b.kind, b.cry, s.believed, nature, () => nextRandom(rng), p, waryOf(s));
-  return { do: 'round', style, mind: { why, score, nature }, ...(s.phase === 'citadel' ? { citadel: s.offered ? ('storm' as const) : ('terms' as const) } : {}) };
+  return { do: 'round', style, mind: { why, score, nature }, ...(block ? { block: true } : {}), ...(s.phase === 'citadel' ? { citadel: s.offered ? ('storm' as const) : ('terms' as const) } : {}) };
 }
 
 /** Is opening the gate by a peasant (or a spy) worth its gold now? The gain of the chance, less the harm of an alarm. */

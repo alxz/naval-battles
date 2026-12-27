@@ -1,3 +1,4 @@
+import { besiege, blockRoad, sortieBy } from './siege';
 import { learnSkill } from './captain';
 import { newLife } from './career';
 import { callForHelp } from './friends';
@@ -246,7 +247,16 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageRound':
       noteMind(landingOf(world, ship.id)?.assault?.rec, command.mind);
-      fightRound(world, ship, { style: command.style, help: command.help, citadel: command.citadel });
+      fightRound(world, ship, { style: command.style, help: command.help, block: command.block, citadel: command.citadel });
+      break;
+    case 'villageSiege':
+      besiege(world, ship, command.on);
+      break;
+    case 'villageBlock':
+      blockRoad(world, ship, command.on);
+      break;
+    case 'villageSortie':
+      sortieBy(world, ship, command.villageId);
       break;
     case 'villageDeed':
       doDeed(world, ship, command.deed, command.road);

@@ -4,8 +4,9 @@ import { ASSAULT } from './assault';
 import type { Belief } from './assaultBrain';
 import { boardStock } from './boarding';
 import { hashUnit } from './renegade';
+import { reliefFor } from './siege';
 import { landOf } from './villageLand';
-import { broadsideAt, gateGun, bonfireAt, defenderNow, guardSeen, holderOf, isNight, kindOf, smokeNow, stealthAt } from './villageAssault';
+import { broadsideAt, gateGun, bonfireAt, defenderNow, guardSeen, holderOf, isAwake, isNight, kindOf, smokeNow, spiritOf, stealthAt } from './villageAssault';
 import { VILLAGES, gunsWorking, landingOf, menToLand, sideKey } from './villages';
 import type { Assault, AssaultKind, Landing, ShipState, Village, VillageParams, World } from './types';
 
@@ -58,12 +59,14 @@ export function beliefOf(world: World, ship: ShipState, p: VillageParams = VILLA
     worth: worthSeen(kind, l.shown, p),
     skillA: ship.battleSkill ?? 0,
     skillD: p.defenderSkill,
-    surprise: isNight(world) && !l.deeds?.alarmed,
+    surprise: isNight(world) && !isAwake(l),
     gateOpen: !!l.deeds?.gateOpen,
-    stealth: stealthAt(world, v, !!l.deeds?.alarmed),
+    stealth: stealthAt(world, v, isAwake(l)),
     fireAt,
     smoke: s ? null : smokeNow(world, v),
     trap: !spied && !s?.round,
+    dSpirit: spiritOf(l, kind),
+    relief: s ? null : (l.siege?.relief ?? reliefFor(world, l, v)),
     broadside: s ? 0 : broadsideAt(ship, v, p),
     gateGun: s ? !!s.grape : gateGun(world, l, v, kind, p),
     guns: s ? 0 : gunsWorking(v, world.tick, p),

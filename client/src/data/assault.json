@@ -52,6 +52,8 @@
     "right": { "defence": [1, 0.95, 0.65], "aSpirit": 0, "dSpirit": 0 }
   },
   "guns": { "full": 6, "gate": 0.5, "kill": 1, "spirit": 5, "earth": 0.5, "silence": 0.5, "crew": 4, "grape": 0.4, "cost": 0.05 },
+  "relief": { "villageM": 2000, "shipM": 900, "share": 0.25, "keep": 10, "least": 4, "most": 8, "shipRounds": 2, "nearM": 1000, "nearRounds": 2, "farRounds": 3, "night": 1, "spirit": 5, "blockShare": 0.34, "blockLeast": 3, "kill": 0.5, "back": 0.25, "flee": 3 },
+  "siege": { "watchSeconds": 15, "base": 3, "perRich": 1, "most": 12, "fed": 3, "hungry": 6, "wornMost": 40, "flee": 0.05, "flag": 0.15, "chest": 0.04, "leastMen": 8, "leastShare": 0.8, "picket": 0.4, "reliefLater": 1, "sortie": 0.2, "sortieNight": 1.5, "sortieShare": 0.33, "sortieLeast": 4, "sortieFactor": 1.15, "sortieFood": 1, "sortieSpirit": 8, "sortieRest": 3 },
   "lieShift": 0.15,
   "bosun": { "good": 0.75, "even": 0.45, "readySeconds": 2.5, "speed": 1.5 },
   "bot": { "feintMen": 3 },
@@ -66,6 +68,7 @@
     "spyHidden": 2,
     "elderLook": 14,
     "elderSkill": 4,
+    "siege": { "fearM": 900, "surer": 0.1, "hope": 35 },
     "natures": {
       "brave": { "loss": 0.1, "dare": 0.4, "wish": 0.65, "quit": 0.12, "whim": 0.5, "deeds": 0.5, "likes": { "gate": 0.08, "even": 0.03 }, "rush": 0.3, "volley": 0, "hold": -0.15 },
       "cunning": { "loss": 0.25, "dare": 0.5, "wish": 0.75, "quit": 0.22, "whim": 0.3, "deeds": 1.5, "likes": { "path": 0.1, "sides": 0.04, "gate": -0.05 }, "rush": 0, "volley": 0.1, "hold": 0 },

@@ -69,6 +69,7 @@ function roundLines(r: ReportRound): string[] {
     `     ${edge(r.a.style, r.d.style)}${dice}; lost ${r.lostA} v ${r.lostD}${r.ropes !== undefined ? `, ${r.ropes} ropes hold` : ''}`,
     ...(r.ambush ? [`     the AMBUSH breaks out: ${r.ambush.lost} of the attackers fall`] : []),
     ...(r.guns ?? []).map((g) => `     ${GUNS[g.what]}${g.fell > 0 ? `: ${g.fell} of the defenders fall` : ''}`),
+    ...(r.relief ? [`     ${r.relief.what === 'came' ? `the RELIEF is in: ${r.relief.men} men` : `the RELIEF runs into men on the road: ${r.relief.fell} fall (they kill ${r.relief.lostA}), ${r.relief.men} ${r.relief.what === 'held' ? 'come a round later' : 'run home'}`}`] : []),
     ...(r.trail ? [`     ${TRAIL[r.trail]}`] : []),
   ];
 }
@@ -109,6 +110,8 @@ export function fightText(r: BattleReport, no: number, names: FightNames): strin
     if (v.burn) out.push(`  the field BURNS (set alight by the ${v.burn.by === 'a' ? 'attackers' : 'defenders'}): smoke over ${v.burn.smoke === 'village' ? 'the village' : v.burn.smoke === 'beach' ? 'the beach' : `the ${v.burn.smoke} road`}`);
     if (v.salvo) out.push(`  the SHIP fires first (${Math.round(v.salvo * 100)}% of a full broadside): the village is awake`);
     if (v.grape) out.push('  a GUN of the village points at the gate');
+    if (v.siege) out.push(`  before: a SIEGE of ${v.siege.watches} watches: courage -${v.siege.worn}, ${v.siege.fled} slipped away${v.siege.sorties > 0 ? `, ${v.siege.sorties} sorties` : ''}`);
+    if (v.relief) out.push(`  RELIEF on the way: ${v.relief.men} men from ${v.relief.from === 'ship' ? 'a ship' : 'the next village'}, in ${v.relief.rounds} rounds`);
     if (v.ambush) out.push(`  AMBUSH: ${v.ambush.men} men hide in the bushes by the ${SIDE[v.ambush.road]} road`);
     out.push(`  land: left ${v.land[0]}, gate ${v.land[1]}, right ${v.land[2]}`);
     if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);

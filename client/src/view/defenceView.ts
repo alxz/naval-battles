@@ -3,6 +3,7 @@ import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assaul
 import { atTheWalls, attackAt, holderOf, kindOf, watchOf } from '../sim/villageAssault';
 import type { ArmsKind, WatchKind, World } from '../sim/types';
 import { sideKey } from '../sim/villages';
+import { foodWords } from './siegeView';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
 
@@ -53,7 +54,7 @@ export function defenceView(world: World, myId: number): DefenceView | null {
       attackerId: foe.id,
       stage,
       name: v.name.toUpperCase(),
-      line: s ? (s.asked ? `${s.square.d} OF YOUR MEN IN THE STRONG HOUSE, ${s.square.a} AROUND IT` : `${place}: YOURS ${defendersLeft(s)}, THEIRS ${attackersAshore(s) - (s.trail?.men ?? 0)}`) : `${foe.shipClass.toUpperCase()} ${foe.id} PUTS MEN ASHORE. GUARD: ${v.men} MEN`,
+      line: s ? (s.asked ? `${s.square.d} OF YOUR MEN IN THE STRONG HOUSE, ${s.square.a} AROUND IT` : `${place}: YOURS ${defendersLeft(s)}, THEIRS ${attackersAshore(s) - (s.trail?.men ?? 0)}`)  : l.siege?.on ? `BESIEGED BY ${foe.shipClass.toUpperCase()} ${foe.id}. ${foodWords({ food: l.siege.food, hungry: l.siege.food <= 0 })}, ${v.men} MEN` : `${foe.shipClass.toUpperCase()} ${foe.id} PUTS MEN ASHORE. GUARD: ${v.men} MEN`,
       secondsLeft: s?.asked ? Math.max(0, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
       watch: v.watch ?? 'auto',
       arms: s?.arms ?? v.arms ?? 'auto',

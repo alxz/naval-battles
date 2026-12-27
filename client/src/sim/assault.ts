@@ -9,7 +9,7 @@ import { linePower, styleFactor } from './boarding2';
 import { BOARDING, WAVE } from './data';
 import { clamp } from './math';
 import { LAND, trailChance, type Stealth } from './villageLand';
-import type { Assault, AssaultMeans, AssaultParams, AssaultRoad, CitadelChoice, GunNews, LandKind, TrailEnd, WaveStyle } from './types';
+import type { Assault, AssaultMeans, AssaultParams, AssaultRoad, CitadelChoice, GunNews, ReliefForce, ReliefNews, LandKind, TrailEnd, WaveStyle } from './types';
 
 export const ASSAULT = assaultJson as AssaultParams;
 
@@ -25,6 +25,7 @@ export interface AssaultSetting {
   gateOpen: boolean;
   stealth?: Stealth; // VB-2b: what hides a party in the forest
   ambushed?: { road: number; lost: number }[]; // VB-2c: when given, what an ambush did is noted here
+  relief?: ReliefNews[]; // VB-2e: when given, what became of the relief is noted here
   guns?: GunNews[]; // VB-2d: when given, what the guns did is noted here
   news?: TrailEnd[]; // VB-2b: when given, how the walk of the forest party went is noted here
   dice?: number[][]; // LOG-1: when given, the rolls of every fight of the round are noted here [attacker, defender]
@@ -33,6 +34,7 @@ export interface AssaultSetting {
 export interface AssaultOrders {
   style: WaveStyle;
   help?: boolean[]; // by road: a thrown back group goes to help its neighbours (else to the boats)
+  block?: boolean; // VB-2e: a party goes to wait for the relief on its road
   citadel?: CitadelChoice;
   answer?: boolean; // VB-1d: a living holder answered the terms himself (else the dice)
 }
@@ -116,7 +118,7 @@ export function smokeOn(s: Pick<Assault, 'burn' | 'arms'>, road: number, p: Assa
 export const ambushKills = (hidden: number, a: number, styleA: WaveStyle, dark: boolean, p: AssaultParams = ASSAULT): number => Math.min(a, Math.round(hidden * p.ambush.kill * p.ambush[styleA] * (dark ? p.ambush.dark : 1)));
 
 /** VB-2c: what is true as the boats touch the beach, the same in the world and in the head of a computer. */
-export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number; salvo?: number; grape?: boolean }, p: AssaultParams = ASSAULT): void {
+export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number; salvo?: number; grape?: boolean; relief?: ReliefForce | null; unseen?: boolean }, p: AssaultParams = ASSAULT): void {
   if (o.night) {
     if (o.torches) {
       s.torches = true;
@@ -146,6 +148,8 @@ export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fir
   }
   const g = s.roads.findIndex((r) => r.means === 'gun' && r.a > p.guns.crew);
   if (g >= 0) s.gun = { road: g, ready: false };
+  // VB-2e: at the first shot somebody runs for help. By night, when nobody has seen the boats, a round later.
+  if (o.relief) s.relief = { ...o.relief, rounds: o.relief.rounds + (o.unseen && !s.salvo && !s.torches ? p.relief.night : 0) };
   const road = o.ambushAt;
   if (road !== undefined && road >= 0 && sideOf(s, road) === 'bush' && s.roads[road]!.d >= p.ambush.least) s.ambush = { road, men: Math.floor(s.roads[road]!.d * p.ambush.share) };
 }
@@ -306,10 +310,71 @@ function spirits(s: Assault, lostA: number, lostD: number, menA: number, menD: n
   s.dSpirit = clamp(Math.round(s.dSpirit - move), 0, 130);
 }
 
-export const attackersAshore = (s: Assault): number => s.square.a + s.roads.reduce((n, r) => n + r.a, 0) + s.coming.reduce((n, g) => n + g.men, 0) + (s.trail?.men ?? 0);
+export const attackersAshore = (s: Assault): number => s.square.a + s.roads.reduce((n, r) => n + r.a, 0) + s.coming.reduce((n, g) => n + g.men, 0) + (s.trail?.men ?? 0) + (s.relief?.block ?? 0);
 /** The men on each road as their captain counts them: with the party in the forest on that side. */
 export const roadMen = (s: Assault): number[] => s.roads.map((r, i) => r.a + (s.trail?.road === i ? s.trail.men : 0));
 export const defendersLeft = (s: Assault): number => s.square.d + s.roads.reduce((n, r) => n + r.d, 0);
+
+/** VB-2e: a relief runs into those who wait for it: some of it fall, the rest breaks through or (when few are left) runs home. */
+export function meetRelief(men: number, block: number, roll: () => number, p: AssaultParams = ASSAULT): { left: number; fell: number; lostA: number; beaten: boolean } {
+  if (block <= 0) return { left: men, fell: 0, lostA: 0, beaten: false };
+  const fell = Math.min(men, Math.round(block * p.relief.kill * (0.7 + 0.6 * roll())));
+  const left = men - fell;
+  return { left, fell, lostA: Math.min(block, Math.round(left * p.relief.back)), beaten: left <= p.relief.flee };
+}
+
+/** VB-2e: who may be sent to the road now: as many as come, a third of all at most, from the biggest group (0: nobody to spare). */
+export function mayBlock(s: Assault, p: AssaultParams = ASSAULT): number {
+  if (!s.relief || s.relief.block || s.phase === 'citadel') return 0;
+  const n = Math.min(s.relief.men, Math.floor(attackersAshore(s) * p.relief.blockShare));
+  const most = Math.max(s.square.a, ...s.roads.map((r) => (r.repelled ? 0 : r.a)));
+  return n >= p.relief.blockLeast && most > n ? n : 0;
+}
+
+function sendBlock(s: Assault, p: AssaultParams): void {
+  const n = mayBlock(s, p);
+  if (n <= 0) return;
+  const road = s.roads.filter((r) => !r.repelled).sort((x, y) => y.a - x.a)[0];
+  if (road && road.a >= s.square.a) {
+    road.a -= n;
+    road.aStart -= n; // (they were not thrown back)
+  } else s.square.a -= n;
+  s.relief!.block = n;
+}
+
+/** The clock of the relief after a round. */
+function stepRelief(s: Assault, set: AssaultSetting, roll: () => number, p: AssaultParams): void {
+  const f = s.relief;
+  if (!f || s.phase === 'citadel') return;
+  f.rounds--;
+  if (f.rounds > 0) return;
+  const m = meetRelief(f.men, f.block ?? 0, roll, p);
+  const met = (f.block ?? 0) > 0;
+  s.lostD += m.fell;
+  s.lostA += m.lostA;
+  const hot = [0, 1, 2].filter((i) => s.roads[i]!.a > 0 && !s.roads[i]!.repelled).sort((x, y) => s.roads[y]!.a - s.roads[x]!.a)[0];
+  const to = s.phase === 'roads' && hot !== undefined ? hot : TO_SQUARE;
+  if (met) s.coming.push({ men: f.block! - m.lostA, to });
+  delete f.block;
+  f.men = m.left;
+  set.relief?.push({ what: m.beaten ? 'beaten' : met ? 'held' : 'came', men: m.left, fell: m.fell, lostA: m.lostA });
+  if (m.beaten) {
+    delete s.relief; // (the world sends the rest home)
+    return;
+  }
+  if (met) {
+    f.rounds = 1;
+    return;
+  }
+  delete s.relief;
+  s.defStart += f.men;
+  s.dSpirit = clamp(s.dSpirit + p.relief.spirit, 0, 130);
+  if (to === TO_SQUARE) s.square.d += f.men;
+  else {
+    s.roads[to]!.d += f.men;
+    s.roads[to]!.dStart += f.men;
+  }
+}
 
 /** The strong house: offer terms (once; the chance by who they are) or one round of storm against x1.4. */
 function citadel(s: Assault, set: AssaultSetting, orders: AssaultOrders, roll: () => number, p: AssaultParams): AssaultEnd {
@@ -341,6 +406,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
   if (s.phase === 'citadel') return citadel(s, set, orders, roll, p);
   const kind = p.kinds[s.kind];
   orderRepelled(s, orders.help ?? []);
+  if (orders.block) sendBlock(s, p);
   s.round++;
   s.lastA = orders.style;
   const first = s.round === 1;
@@ -437,6 +503,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
     }
     if (s.round > 1) delete s.ambush;
   }
+  stepRelief(s, set, roll, p);
   return judge(s, p);
 }
 
