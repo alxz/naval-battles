@@ -41,7 +41,7 @@ export class TouchMenu {
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH);
     this.blocker.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e.stopPropagation());
     this.version = text(8, DEPTH + 0.5).setText(VERSION).setAlpha(0.6).setOrigin(1, 1);
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < 14; i++) {
       const cell = {
         icon: scene.add.image(0, 0, 'bi-goal').setScrollFactor(0).setDepth(DEPTH + 0.5).setVisible(false),
         word: text(16, DEPTH + 0.5),
@@ -146,7 +146,7 @@ export class TouchMenu {
       if (t.on) press(i, t.id, r);
     });
     l.foot.forEach((b, i) => {
-      const c = this.cells[8 + i]!;
+      const c = this.cells[l.tiles.length + i]!;
       const main = b.id === 'resume';
       const end = b.id === 'end';
       g.fillStyle(main ? 0xffe066 : end ? 0xbe2d23 : 0x2c5a80, 1).fillRect(b.r.x, b.r.y, b.r.w, b.r.h).lineStyle(1, 0xffffff, 0.9).strokeRect(b.r.x + 0.5, b.r.y + 0.5, b.r.w - 1, b.r.h - 1);

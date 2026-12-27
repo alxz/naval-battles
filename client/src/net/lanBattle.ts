@@ -16,6 +16,7 @@ import { startDaylight } from '../sim/daylight';
 import { startWeather } from '../sim/weather';
 import { isChristmasNow } from '../view/season';
 import { touchesLand } from '../sim/land';
+import { hideDice } from '../sim/dice';
 import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
 import { stepGoals } from '../sim/captainGoals';
 import { PORTS } from '../sim/port';
@@ -148,6 +149,7 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
   }));
   // VB-1b: the same for the defenders of a village.
   if (world.landings) slim.landings = world.landings.map(hideSpies).map((l) => (l.assault ? { ...l, trick: undefined, assault: { ...l.assault, nextD: undefined, rec: undefined, ambush: undefined, ...(l.assault.dOrder ? { dOrder: 'hold' as const } : {}), ...(l.assault.waiting ? { waiting: { untilTick: l.assault.waiting.untilTick, style: 'hold' as const } } : {}) } } : { ...l, ...(l.posts && !l.deeds?.spied ? { posts: postsSeen(world, l) } : {}), ...(l.trick ? { trick: l.trick === 'fire' || l.trick === 'grape' || l.trick === 'dummies' ? l.trick : ('none' as const) } : {}) })); // VB-2c: a bonfire (and VB-2d a gun at the gate) all can see, the other tricks nobody; LAN-4: that an order was given is known, which one is not
+  if (world.dice) slim.dice = world.dice.map(hideDice); // FUN-1: what the sailors hold stays on the host
   if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
   if (world.treasure && !arena) slim.treasure = { ...world.treasure, maps: world.treasure.maps.filter((m) => humans.has(m.shipId)), known: world.treasure.known.filter(([id]) => humans.has(id)), salvaged: world.treasure.salvaged.filter(([id]) => humans.has(id)), coveReady: {}, diggers: [] }; // LS-4: what the bots hold stays on the host
   if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy, unpaidOffers(world)); // UI-6: the money is the host's to show

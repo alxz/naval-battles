@@ -1,0 +1,32 @@
+{
+  "everyTicks": 30,
+  "foeM": 800,
+  "firstSeconds": [300, 420],
+  "gapSeconds": [540, 780],
+  "againSeconds": 2400,
+  "retrySeconds": 20,
+  "openSeconds": 60,
+  "cheerReload": 0.9,
+  "cheerMend": 1.3,
+  "boyGold": [10, 30],
+  "freshFoodGold": 20,
+  "ratFindSeconds": [180, 420],
+  "ratFindGold": [8, 25],
+  "answers": {
+    "stowaway": {
+      "stay": { "men": 1, "rumour": true },
+      "ashore": { "guest": true },
+      "cook": { "guns": 480, "mend": 480 }
+    },
+    "rat": {
+      "laugh": { "guns": 180, "mend": 180 },
+      "food": { "costs": true, "guns": 600, "mend": 600 },
+      "keep": { "rat": true }
+    },
+    "parrot": {
+      "tom": { "guns": 480 },
+      "pierre": { "mend": 480 },
+      "ship": { "guns": 180, "mend": 180 }
+    }
+  }
+}

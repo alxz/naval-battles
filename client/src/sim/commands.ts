@@ -27,6 +27,8 @@ import { orderAimedFire } from './aim';
 import { abandonContract, acceptContract } from './contracts';
 import { buyRefit } from './shipyard';
 import { mendName } from './goodName';
+import { answerIncident } from './aboard';
+import { captainSays, leaveDice, nextRound, startDice } from './dice';
 import { buyRumour, dropRumour } from './tavern';
 import { clamp } from './math';
 import { cleanOrders } from './orders';
@@ -331,6 +333,24 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'mendName':
       mendName(world, ship, command.side);
+      break;
+    case 'incident':
+      answerIncident(world, ship, command.answer);
+      break;
+    case 'diceStart':
+      startDice(world, ship);
+      break;
+    case 'diceBid':
+      captainSays(world, ship, { count: command.count, face: command.face });
+      break;
+    case 'diceCall':
+      captainSays(world, ship, null);
+      break;
+    case 'diceNext':
+      nextRound(world, ship);
+      break;
+    case 'diceLeave':
+      leaveDice(world, ship);
       break;
     case 'buyRumour':
       buyRumour(world, ship, command.seller, undefined, command.turn);

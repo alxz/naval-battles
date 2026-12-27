@@ -1,4 +1,5 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
+import type { IncidentAnswer, IncidentKind } from './aboard';
 import type { RefitPlace, ReputeWhy, WoundKind } from './ship';
 import type { CaptainSkill } from './world';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
@@ -67,6 +68,10 @@ export type SimEvent =
   | { type: 'reliefHour'; villageId: number; byShipId: number } // MIS-1: the raider makes for the pier
   | { type: 'letter'; shipId: number; state: 'given' | 'returned' | 'lost' | 'paid'; from: string; against: string; gold: number; victimId?: number } // CR-3a: the letter of marque; paid: for the ship victimId
   | { type: 'peaceBought'; shipId: number; faction: string; gold: number; port: number } // CR-3a: a side forgave the free captain
+  | { type: 'incident'; shipId: number; kind: IncidentKind } // FUN-1: something happens on board
+  | { type: 'incidentDone'; shipId: number; kind: IncidentKind; answer: IncidentAnswer; men?: number; gold?: number; guns?: number; mend?: number } // FUN-1: his answer; guns, mend: minutes of good cheer
+  | { type: 'aboardNews'; shipId: number; what: 'boyAshore' | 'ratFound' | 'cheerOver'; port?: number; gold?: number }
+  | { type: 'dice'; shipId: number; what: 'start' | 'sail' | 'left' | 'late' | 'won' | 'lost'; gold: number } // FUN-1: the gold that goes to him (or that he staked)
   | { type: 'repute'; shipId: number; side: string; by: number; now: number; why: ReputeWhy } // REP-1: a side thinks better or worse of a captain
   | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' | 'seen' | 'unseen'; ships?: number; boat?: boolean; seconds?: number } // CR-0: how a side thinks of the free captain now
   | { type: 'contractAccepted'; shipId: number; kind: ContractKind; fromPort: number; toPort: number; pay: number; toName?: string; nightOnly?: boolean } // LS-6; QB-2: toName for a village goal
@@ -102,7 +107,7 @@ export type SimEvent =
   | { type: 'happeningSeen'; id: number; kind: HappeningKind; shipId: number; x: number; y: number } // LS-1: a ship's lookout saw it first
   | { type: 'happeningTaken'; id: number; kind: HappeningKind; shipId: number; gold: number; men: number; item?: string; vets?: number } // LS-1: a ship took it
   | { type: 'happeningLost'; id: number; kind: HappeningKind } // LS-1: nobody came in time
-  | { type: 'rumour'; shipId: number; fromId: number; targetId: number; kind: HappeningKind; x: number; y: number } // LS-1: a letter in a bottle told of another find
+  | { type: 'rumour'; shipId: number; fromId: number; boy?: boolean; targetId: number; kind: HappeningKind; x: number; y: number } // LS-1: a letter in a bottle told of another find
   | { type: 'lifeboatLost'; shipId: number; men: number; x: number; y: number } // M4e-3: nobody took the boat in time
   | { type: 'treasureMap'; shipId: number; spot: number; cx: number; cy: number; source: 'captured' | 'village' | 'bottle' | 'clue' | 'goal' | 'tavern' } // LS-4: a ship got a treasure map (the X lies within `fuzzM` of the centre)
   | { type: 'treasureX'; shipId: number; spot: number; x: number; y: number } // LS-4: the lookout sees the mark of the map

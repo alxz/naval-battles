@@ -1,4 +1,5 @@
 // AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
+import type { IncidentAnswer } from './aboard';
 import type { RefitPlace, WoundKind } from './ship';
 import type { CaptainSkill } from './world';
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
@@ -67,6 +68,12 @@ export type Command =
   | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first
   | { type: 'villageArms'; shipId: number; villageId: number; arms: ArmsKind | 'auto' } // VB-1f
   | { type: 'villageAnswer'; shipId: number; villageId: number; accept: boolean } // VB-1d: your village: the answer to the terms
+  | { type: 'incident'; shipId: number; answer: IncidentAnswer } // FUN-1: his answer to what happens on board
+  | { type: 'diceStart'; shipId: number } // FUN-1: a game of Liar with the crew
+  | { type: 'diceBid'; shipId: number; count: number; face: number }
+  | { type: 'diceCall'; shipId: number } // LIAR!
+  | { type: 'diceNext'; shipId: number }
+  | { type: 'diceLeave'; shipId: number }
   | { type: 'mendName'; shipId: number; side: string } // REP-1: in a port: gold for one point of a bad name
   | { type: 'learnSkill'; shipId: number; skill: CaptainSkill } // CR-2: the free captain spends a point
   | { type: 'governor'; shipId: number; deal: GovernorDeal; faction: string } // CR-3a: in a port: buy a letter against this side, give it back, or pay for peace with this side

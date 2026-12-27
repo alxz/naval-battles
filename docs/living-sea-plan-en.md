@@ -233,5 +233,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | CR-3a | The governor | Done 27 Dec, `dev-log-cr-3a.md` |
 | CR-3b | Hunt and guard | Done 27 Dec, `dev-log-cr-3b.md` |
 | REP-1 | Reputation | Done 27 Dec, `dev-log-rep-1.md` |
+| FUN-1 | Life on board | Done 27 Dec, `dev-log-fun-1.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

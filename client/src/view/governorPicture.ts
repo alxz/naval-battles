@@ -31,7 +31,7 @@ const SILVER: Ramp = ['#39373b', '#66636a', '#97949a', '#cbc8c8'];
 const GREY: Ramp = ['#2c2523', '#564b45', '#857870', '#b8aca0'];
 
 /** The bumps every old face has; the rest is his own. */
-function oldFace(nose: number, more: readonly Bump[]): Bump[] {
+export function oldFace(nose: number, more: readonly Bump[]): Bump[] {
   const both = (b: Bump): Bump[] => [b, { ...b, u: -b.u, ...(b.lean ? { lean: -b.lean } : {}) }];
   return [
     ...both({ u: 0.4, v: -0.2, su: 0.32, sv: 0.075, high: 3.4 }),
@@ -54,7 +54,7 @@ function oldFace(nose: number, more: readonly Bump[]): Bump[] {
 }
 
 /** The mouth: the dark line, a red lower lip. `bend` > 0: the corners hang. */
-function mouth(p: PixelPaint, s: HeadShape, wide: number, bend: number, lips = '#a5574a'): void {
+export function mouth(p: PixelPaint, s: HeadShape, wide: number, bend: number, lips = '#a5574a'): void {
   const l = onFace(s, -wide, 0.525);
   const r = onFace(s, wide, 0.525);
   const m = onFace(s, 0, 0.52);
@@ -65,14 +65,14 @@ function mouth(p: PixelPaint, s: HeadShape, wide: number, bend: number, lips = '
   p.box(s.skin[1]!, r.x, r.y + bend);
 }
 
-function nostrils(p: PixelPaint, s: HeadShape, nose: number): void {
+export function nostrils(p: PixelPaint, s: HeadShape, nose: number): void {
   for (const u of [-0.1, 0.11]) {
     const n = onFace(s, u * nose, 0.325);
     p.line('#3a1713', 1.3, [[n.x - 1.6, n.y], [n.x + 1.6, n.y + (u < 0 ? -0.4 : -0.6)]]);
   }
 }
 
-function eyes(p: PixelPaint, s: HeadShape, iris: string, lid: number, half: number): void {
+export function eyes(p: PixelPaint, s: HeadShape, iris: string, lid: number, half: number): void {
   const left = onFace(s, -0.41, -0.045);
   const right = onFace(s, 0.41, -0.045);
   const g = Math.sign(s.turn || 1);
@@ -81,7 +81,7 @@ function eyes(p: PixelPaint, s: HeadShape, iris: string, lid: number, half: numb
 }
 
 /** Bushy brows: `raise` lifts the inner ends (a sad look), below 0 they come down (stern). */
-function brows(p: PixelPaint, s: HeadShape, hair: Ramp, raise: number, thick = 1.5): void {
+export function brows(p: PixelPaint, s: HeadShape, hair: Ramp, raise: number, thick = 1.5): void {
   for (const side of [-1, 1] as const) {
     const a = onFace(s, side * 0.16, -0.17);
     const b = onFace(s, side * 0.4, -0.26);
@@ -98,7 +98,7 @@ function brows(p: PixelPaint, s: HeadShape, hair: Ramp, raise: number, thick = 1
 }
 
 /** A roll of fat (a second chin) or a thick neck: a lit barrel. */
-function roll(p: PixelPaint, x: number, y: number, rx: number, ry: number, ramp: Ramp, dark = 0): void {
+export function roll(p: PixelPaint, x: number, y: number, rx: number, ry: number, ramp: Ramp, dark = 0): void {
   const o: Stop[] = [[x - rx, y], [x - rx, y - ry * 1.3, x + rx, y - ry * 1.3, x + rx, y], [x + rx, y + ry * 1.3, x - rx, y + ry * 1.3, x - rx, y]];
   shaded(p, o, ramp, (px, py) => 0.62 - dark - 0.36 * ((px - x) / rx) - 0.3 * ((py - y) / ry) ** 2, [Math.floor(x - rx), Math.floor(y - ry * 1.3), Math.ceil(x + rx), Math.ceil(y + ry * 1.3)]);
 }

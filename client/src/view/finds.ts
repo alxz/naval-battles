@@ -37,6 +37,7 @@ export function findMessage(e: SimEvent, me: ShipState | undefined): { title: st
   }
   if (e.type === 'rumour' && e.shipId === me.id) {
     const what = e.kind === 'castaways' ? 'SMOKE SEEN ON A BEACH' : 'A WRECK DRIFTING';
+    if (e.boy) return { title: 'THE BOY TALKS', line: `${what}, HE SAYS. MARKED ON YOUR CHART, ${relativeWords(me, e)}`, good: true }; // FUN-1
     return { title: 'A LETTER IN A BOTTLE', line: `"...${what}..." MARKED ON YOUR CHART, ${relativeWords(me, e)}`, good: true };
   }
   return null;

@@ -953,7 +953,7 @@ export class ArenaLog {
         else if (!e.on) this.darkBots++;
       } else if (e.type === 'rumour') {
         this.rumours++;
-        this.add(now, `SEA EVENT: the letter of bottle #${e.fromId} tells ${who(world, e.shipId)} of ${e.kind === 'castaways' ? 'castaways' : 'wreckage'} #${e.targetId} at (${Math.round(e.x)}, ${Math.round(e.y)})`);
+        this.add(now, `SEA EVENT: ${e.boy ? 'the stowaway' : `the letter of bottle #${e.fromId}`} tells ${who(world, e.shipId)} of ${e.kind === 'castaways' ? 'castaways' : 'wreckage'} #${e.targetId} at (${Math.round(e.x)}, ${Math.round(e.y)})`);
       } else if (e.type === 'rescued') {
         this.rescued += e.men;
         this.add(now, `RESCUED: ${who(world, e.byShipId)} takes ${e.men} men of ${who(world, e.shipId)} aboard`);

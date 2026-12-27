@@ -11,7 +11,7 @@ import { REFIT_PLACES } from '../sim/refit';
 import { FACTIONS } from '../sim/career';
 import { MIND_WHYS } from '../sim/types';
 import { MANOEUVRES } from '../sim/manoeuvre';
-import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
+import type { IncidentAnswer, AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
 
 /** The host's own commands: a client may never send them. */
 type HostOnly = 'setWind' | 'setNet' | 'placeShip' | 'addCaptain' | 'removeCaptain' | 'setBot' | 'grantMap' | 'newLife' | 'learnSkill' | 'governor';
@@ -115,6 +115,12 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   acceptContract: whole('offer'),
   abandonContract: nothing,
   buyRefit: word('place', REFIT_PLACES),
+  incident: word('answer', ['stay', 'ashore', 'cook', 'laugh', 'food', 'keep', 'tom', 'pierre', 'ship', 'none'] satisfies IncidentAnswer[]),
+  diceStart: nothing,
+  diceBid: all(whole('count'), whole('face')),
+  diceCall: nothing,
+  diceNext: nothing,
+  diceLeave: nothing,
   mendName: word('side', FACTIONS),
   buyRumour: all(whole('seller'), maybe('turn', number('turn'))),
   dropRumour: whole('rumourId'),

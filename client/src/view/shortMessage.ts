@@ -12,6 +12,9 @@ export interface ShortMessage {
 
 /** Titles that say too little, too much, or need a picture of their own. The rest keep their title. */
 const TABLE: Record<string, readonly [IconKey, string]> = {
+  'SAIL!': ['eye', 'SAIL! DICE OFF'], // FUN-1
+  'THE BOY IS ASHORE': ['check', 'BOY ASHORE'],
+  'THE SHIP\'S RAT': ['coin', 'THE RAT FOUND'],
   'NIGHT FALLS': ['eye', 'NIGHT'],
   DAWN: ['eye', 'DAWN'],
   SQUALL: ['sail', 'SQUALL: LESS SAIL'],

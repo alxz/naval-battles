@@ -1,5 +1,7 @@
 import { stepContracts } from './contracts';
 import { stepGoodName } from './goodName';
+import { stepAboard } from './aboard';
+import { stepDice } from './dice';
 import { stepTavern } from './tavern';
 import { stepPayouts } from './payouts';
 import { stepTowFree } from './towFree';
@@ -251,6 +253,8 @@ export function stepWorld(
   if (tuning.seaEvents !== false) stepLegends(world, islands); // LS-5 (D110): whirlpool, the Flying Dutchman, the kraken
   stepContracts(world); // LS-6: the quest board's carry jobs
   stepGoodName(world); // REP-1: deeds at sea that a side likes
+  stepAboard(world); // FUN-1: small incidents on a captain's ship, the good cheer of the crew
+  stepDice(world); // FUN-1: the dice game of the crew
   stepTavern(world); // TAV-1: rumours that are used up or old
   stepLamps(world); // LS-3b: harbour lamps and lighthouses, once a second
   stepWeather(world, dt); // LS-3 (D110): rain, squalls, snow, waterspouts

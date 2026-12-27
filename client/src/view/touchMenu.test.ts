@@ -19,8 +19,8 @@ describe('MOB-1: the menu of a touch screen', () => {
         }
         all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
       });
-  it('the tiles: eight, the captain in every mode (REP-1)', () => {
-    expect(menuTiles(facts)).toHaveLength(8);
+  it('the tiles: nine, the captain in every mode (REP-1)', () => {
+    expect(menuTiles(facts)).toHaveLength(9);
     expect(menuTiles({ ...facts, career: false }).find((t) => t.id === 'captain')?.on).toBe(true);
     expect(menuTiles({ ...facts, points: 2 }).find((t) => t.id === 'captain')?.badge).toBe('2');
   });

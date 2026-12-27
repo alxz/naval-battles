@@ -241,6 +241,11 @@ import { captainMessage, captainView } from '../view/captain';
 import { CAPTAIN_SKILLS, freePoints, learningPlace } from '../sim/captain';
 import { REFIT_PLACES } from '../sim/refit';
 import { LevelsWindow } from './LevelsWindow';
+import { IncidentCard } from './IncidentCard';
+import { DiceWindow } from './DiceWindow';
+import { aboardMessage, incidentView } from '../view/aboard';
+import { NO_DICE, diceMessage } from '../view/dice';
+import { diceProblem, gameOf } from '../sim/dice';
 import { dropWords, nameMessage } from '../view/goodName';
 import { dealOf, governorMessage, governorView, peaceHere } from '../view/governor';
 import { hostsOf } from '../sim/governor';
@@ -397,6 +402,8 @@ export class SeaScene extends Phaser.Scene {
   private tavern!: TavernWindow; // TAV-1: the room over the whole screen
   private governor!: LevelsWindow; // CR-3a: the governor of the port, the Dutch agent, the chief of the Brotherhood
   private governorHost = ''; // who of them
+  private incident!: IncidentCard; // FUN-1: something small happens on board
+  private dice!: DiceWindow; // FUN-1: the dice game of the crew
   private captainWindow!: LevelsWindow; // CR-2: the free captain's skills
   private captainFrom = -1; // UI-10: the port card he came from
   private captainStar!: CaptainStar;
@@ -721,6 +728,37 @@ export class SeaScene extends Phaser.Scene {
       },
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.captainWindow.destroy());
+    this.incident = new IncidentCard({
+      answer: (answer) => {
+        this.sim.queueCommand({ type: 'incident', shipId: this.myId, answer });
+        this.tavernStep = true;
+      },
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.incident.destroy());
+    this.dice = new DiceWindow({
+      game: () => gameOf(this.sim.world, this.myId),
+      problem: () => {
+        const me = this.ship(this.myId);
+        const p = me ? diceProblem(this.sim.world, me) : 'busy';
+        return p ? NO_DICE[p] : '';
+      },
+      start: () => {
+        this.sim.queueCommand({ type: 'diceStart', shipId: this.myId });
+        this.tavernStep = true;
+      },
+      bid: (b) => this.sim.queueCommand({ type: 'diceBid', shipId: this.myId, ...b }),
+      call: () => this.sim.queueCommand({ type: 'diceCall', shipId: this.myId }),
+      next: () => this.sim.queueCommand({ type: 'diceNext', shipId: this.myId }),
+      leave: () => {
+        this.sim.queueCommand({ type: 'diceLeave', shipId: this.myId });
+        this.tavernStep = true;
+      },
+      knock: (loud) => {
+        const me = this.ship(this.myId);
+        if (me) this.sounds.play('hit_wood', me.x, me.y, me, 400, loud ? 0.5 : 0.3, 0);
+      },
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dice.destroy());
     this.captainStar = new CaptainStar(this, () => this.openCaptain());
     this.tavern = new TavernWindow({
       view: (i, sitting) => this.tavernFor(i, sitting),
@@ -1168,6 +1206,7 @@ export class SeaScene extends Phaser.Scene {
         this.setPaused(false); // MOB-1: the settings panel, from MORE in the menu of a touch screen
         this.panel.openFromButton();
       },
+      () => this.openDice(), // FUN-1
     );
 
     // Integer pixel scaling: measure the screen now and after every resize.
@@ -1331,7 +1370,7 @@ export class SeaScene extends Phaser.Scene {
     // 1. Let the simulation catch up with real time (the arena can run faster).
     const simStart = performance.now();
     const soloSunk = !!this.ship(this.myId)?.sunk;
-    this.soloRun = this.arena || this.lanOn() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk);
+    this.soloRun = this.arena || this.lanOn() || this.dice.isOpen() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk);
     // UI 2: the clock (rows of watches) shows the time speed in Solo and in the arena, on a phone and on a computer.
     const shownSpeed = this.arena ? this.timeScale : this.lanOn() ? 1 : this.soloSpeed;
     const heldBack = !this.arena && this.soloRun < this.soloSpeed;
@@ -1359,7 +1398,7 @@ export class SeaScene extends Phaser.Scene {
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
     const paidStep = this.tavernStep;
     this.tavernStep = false;
-    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.touchMenu?.isOpen() || this.houseOpen() || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun * this.stickSlow()));
+    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.touchMenu?.isOpen() || (this.houseOpen() && !this.dice.playing()) || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun * this.stickSlow()));
     this.perf.note(delta, performance.now() - simStart);
     this.consoleClock += seconds;
     if (this.shipConsole.isShown() && this.consoleClock >= 0.4) {
@@ -1618,6 +1657,13 @@ export class SeaScene extends Phaser.Scene {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAPTAIN: ${m.title} ${m.line}`);
         if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
+      }
+      const am = aboardMessage(e, this.myId) ?? diceMessage(e, this.myId); // FUN-1
+      if (am) {
+        const { toast, ...m } = am;
+        if (e.type !== 'dice' || toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `ON BOARD: ${m.title} ${m.line}`);
+        if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
       }
       const nm = nameMessage(e, this.myId); // REP-1
       if (nm) {
@@ -4514,6 +4560,7 @@ export class SeaScene extends Phaser.Scene {
     if (id === 'goals') this.toggleGoals();
     else if (id === 'log') this.toggleMessages();
     else if (id === 'captain') this.openCaptain();
+    else if (id === 'dice') this.openDice(); // FUN-1
     else if (id === 'ship') this.toggleConsole();
     else if (id === 'orders') {
       this.chart.setOpen(true);
@@ -4654,7 +4701,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** A window covers the screen and Solo stands still: the tavern, the shipyard, the captain's skills. */
   private houseOpen(): boolean {
-    return this.tavern.isOpen() || this.shipyard.isOpen() || this.governor.isOpen() || this.captainWindow.isOpen();
+    return this.tavern.isOpen() || this.shipyard.isOpen() || this.governor.isOpen() || this.captainWindow.isOpen() || this.dice.isOpen() || this.incident.isOpen();
   }
 
   /** CR-2: the window of the captain: his skills (a career), REP-1: his name with the five sides (every mode): the star, the pause window, the port card; the key J in a career. */
@@ -4665,6 +4712,28 @@ export class SeaScene extends Phaser.Scene {
     this.captainFrom = -1;
     this.captainPage = 'skills';
     this.captainWindow.open(0);
+  }
+
+  /** FUN-1: DICE in the pause window or in the menu of a touch screen: sit down with the crew. */
+  private openDice(): void {
+    if (this.arena || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+    this.setPaused(false);
+    const me = this.ship(this.myId);
+    const problem = me ? diceProblem(this.sim.world, me) : 'busy';
+    if (problem === 'busy' || problem === 'foe') return void this.say(NO_DICE[problem], false, 3000);
+    this.portCard.close();
+    this.dice.open();
+  }
+
+  /** FUN-1: every frame: the card of an incident on board, and the dice. */
+  private stepCrew(): void {
+    const me = this.arena || !this.started ? undefined : this.ship(this.myId);
+    const card = me && this.sim.world.aboard?.[me.id]?.card;
+    const covered = this.paused || this.dice.isOpen() || !!this.touchMenu?.isOpen() || this.targetWindow.isOpen() || this.anyCardOpen() || (!this.incident.isOpen() && this.screenTaken());
+    if (this.paused || this.ended) this.incident.close();
+    this.incident.update(me && card && !this.ended ? incidentView(this.sim.world, me) : null, covered, this.lanOn() && card ? Math.max(0, (card.untilTick - this.sim.world.tick) / 30) : null);
+    if (this.paused || this.ended || !me || me.sunk) this.dice.close();
+    this.dice.update(this.game.loop.delta / 1000, this.lanOn());
   }
 
   /** You came out of a house: the card of the port again, while you still lie there. */
@@ -4751,6 +4820,7 @@ export class SeaScene extends Phaser.Scene {
       this.governor.close();
       this.captainWindow.close();
     }
+    this.stepCrew(); // FUN-1
     this.captainWindow.update(this.game.loop.delta / 1000, this.lanOn());
     this.governor.update(this.game.loop.delta / 1000, false);
     this.shipyard.update(this.game.loop.delta / 1000, this.lanOn());
@@ -4806,6 +4876,7 @@ export class SeaScene extends Phaser.Scene {
     this.pauseMenu.show({
       ...this.pauseLines(),
       ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT' } : {}),
+      diceLabel: this.arena || this.touch !== null ? '' : 'DICE', // FUN-1
       captainLabel: this.arena || this.touch !== null ? '' : 'CAPTAIN', // (MOB-1: a touch screen has him in the menu)
       settingsLabel: this.touch !== null && !this.arena ? 'SETTINGS' : '',
       touch: this.touch !== null,

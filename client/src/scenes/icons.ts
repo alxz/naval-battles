@@ -38,6 +38,7 @@ export function makeHudIcons(scene: Phaser.Scene): void {
   drawLantern(scene, 'icon-lantern-off', false);
   drawShipCard(scene, 'icon-ship');
   drawCall(scene, 'icon-call');
+  drawDice(scene, 'icon-dice');
   drawCannons(scene);
   drawSideGuns(scene);
   drawAutoZoom(scene, 'icon-autozoom-on', true);
@@ -181,6 +182,30 @@ function drawShipCard(scene: Phaser.Scene, key: string): void {
     '................',
   ];
   pixelIcon(scene, key, rows, { M: 0x7a4a22, S: 0xf4f0e0, B: 0xd89a4a });
+}
+
+/** FUN-1: two dice (the game with the crew). */
+function drawDice(scene: Phaser.Scene, key: string): void {
+  if (scene.textures.exists(key)) return;
+  const rows = [
+    '................',
+    '.WWWWWWWW.......',
+    '.WKWWWWKW.......',
+    '.WWWWWWWG.......',
+    '.WWWKKWWG.......',
+    '.WWWKKWWG.......',
+    '.WWWWWWWG.......',
+    '.WKWWWWKGWWWWWW.',
+    '.WGGGGGGGWWWWWG.',
+    '.......WWWWWWWG.',
+    '.......WWWRRWWG.',
+    '.......WWWRRWWG.',
+    '.......WWWWWWWG.',
+    '.......WWWWWWWG.',
+    '.......WGGGGGGG.',
+    '................',
+  ];
+  pixelIcon(scene, key, rows, { W: 0xf4ecd2, G: 0xb9a878, K: 0x22160d, R: 0xc03024 });
 }
 
 /** 13c: a signal flag on a staff (call the friends). */

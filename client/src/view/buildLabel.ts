@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'REP-1 your name. England, Spain, France, the Dutch guild and the Brotherhood each think of you from -10 to +10: prices, pay, the best work of the yard. A dropped job costs your name and a day without work there; the price is told before. Gold mends a bad name. A letter of marque costs more, and the Crown takes 10-15% of a prize by the port of the sale. Solo, career, LAN';
+export const BUILD_NOTE = 'FUN-1 life on board. On a quiet sea something small happens now and then: a stowaway, a rat in the soup, a quarrel about a parrot; each answer tells what it brings. A cheerful crew loads or mends faster for some minutes. Dice: play Liar with three men of the crew for 10 gold while the ship sails on; an enemy in sight ends the game and the stake comes back. Solo, career, LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -1,0 +1,15 @@
+{
+  "stake": 10,
+  "dice": 5,
+  "foeM": 800,
+  "wildShare": 0.3333333,
+  "thinkSeconds": [1.4, 2.6],
+  "showSeconds": 12,
+  "showLeastSeconds": 0.7,
+  "captainSeconds": 45,
+  "sailors": {
+    "tom": { "doubt": 0.3, "bluff": 0.04, "boast": 0, "trust": 0 },
+    "pierre": { "doubt": 0.24, "bluff": 0.35, "boast": 1, "trust": 0 },
+    "jack": { "doubt": 0.16, "bluff": 0.08, "boast": 0, "trust": 1 }
+  }
+}

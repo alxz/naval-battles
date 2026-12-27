@@ -5,6 +5,7 @@
 // An offender against a port's law does not repair until it is pardoned.
 
 import { sailShare, sailsOf } from './condition';
+import { cheerMend } from './aboard';
 import { DAMAGE, SHIP_CLASSES } from './data';
 import type { DamageParams, ShipState, World } from './types';
 
@@ -33,9 +34,9 @@ export function stepRepair(world: World, dt: number, d: DamageParams = DAMAGE): 
     const params = SHIP_CLASSES[ship.shipClass];
     if (!params) continue;
     const full = params.hullPoints;
-    if (ship.hull < full * d.repair.seaMaxShare) ship.hull = Math.min(full * d.repair.seaMaxShare, ship.hull + full * d.repair.sharePerSecond * dt);
+    if (ship.hull < full * d.repair.seaMaxShare) ship.hull = Math.min(full * d.repair.seaMaxShare, ship.hull + full * d.repair.sharePerSecond * cheerMend(ship) * dt);
     const sails = sailsOf(ship);
     const sailsCap = params.sailPoints * d.repair.sailsMaxShare;
-    if (sails < sailsCap) ship.sails = Math.min(sailsCap, sails + params.sailPoints * d.repair.sailsPerSecond * dt);
+    if (sails < sailsCap) ship.sails = Math.min(sailsCap, sails + params.sailPoints * d.repair.sailsPerSecond * cheerMend(ship) * dt);
   }
 }

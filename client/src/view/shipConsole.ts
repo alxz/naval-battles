@@ -1,6 +1,7 @@
 // M4f-2 (your note 6 Dec) / M4c-3 (your note 7 Dec): the ship card (key I, a click or a long press on your ship panel).
 // In Solo it shows what is aboard as a compact table: a picture, a name and a number for every kind of thing. Pure: it makes the
 // cells; scenes/ShipConsole.ts draws them in as many columns as the screen holds.
+import { cheerWords } from './aboard';
 import { REFIT_PLACES, refitLevel } from '../sim/refit';
 import { PLACE_NAMES, roman } from './shipyard';
 import { careerSection } from './careerView';
@@ -74,7 +75,7 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
         cell('sight', 'SNIPERS', `<=${send}`, send <= 0),
         cell('shield', 'RESERVE', Math.max(0, crew - send)),
       ],
-      note: `BOARDERS + SNIPERS: ${send} MEN AT MOST`,
+      note: cheerWords(world, ship) ?? `BOARDERS + SNIPERS: ${send} MEN AT MOST`,
     },
     {
       title: 'BOARDING STORES',

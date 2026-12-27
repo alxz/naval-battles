@@ -1,9 +1,9 @@
-// MOB-1 (your wish 26 Dec): one button on a touch screen opens the menu: eight big squares and a row at the bottom. Pure: no Phaser
+// MOB-1 (your wish 26 Dec): one button on a touch screen opens the menu: big squares (FUN-1: nine, five over four) and a row at the bottom. Pure: no Phaser
 // (scenes/TouchMenu.ts draws it). It took the place of the sliding top panel, the column of icons at the left, the sky dial and the lantern button.
 import type { IconKey } from './boardingIcons';
 import type { Rect } from './hudLayout';
 
-export type MenuId = 'goals' | 'log' | 'captain' | 'ship' | 'orders' | 'friends' | 'lamp' | 'sound' | 'resume' | 'lan' | 'text' | 'setup' | 'end';
+export type MenuId = 'goals' | 'log' | 'captain' | 'dice' | 'ship' | 'orders' | 'friends' | 'lamp' | 'sound' | 'resume' | 'lan' | 'text' | 'setup' | 'end';
 
 export interface MenuFacts {
   career: boolean;
@@ -36,6 +36,7 @@ export function menuTiles(f: MenuFacts): MenuTile[] {
     tile('goals', 'goal', 'GOALS', f.goalNews ? '!' : ''),
     tile('log', 'paper', 'LOG', f.unread > 0 ? String(Math.min(99, f.unread)) : ''),
     tile('captain', 'veteran', 'CAPTAIN', f.career && f.points > 0 ? String(f.points) : ''), // REP-1: his name with the sides is there in every mode
+    tile('dice', 'icon-dice', 'DICE'), // FUN-1: with the crew
     tile('ship', 'icon-ship', 'SHIP'),
     tile('orders', 'icon-chart', 'ORDERS'),
     tile('friends', 'icon-call', 'FRIENDS'),
@@ -68,9 +69,12 @@ export function menuLayout(width: number, height: number, lan: boolean, career =
   const y0 = Math.round((height - h) / 2);
   const gap = 6;
   const footH = Math.round(h * 0.2);
-  const tw = Math.floor((w - 3 * gap) / 4);
   const th = Math.floor((h - footH - 2 * gap) / 2);
-  const tiles = Array.from({ length: 8 }, (_, i) => ({ x: x0 + (i % 4) * (tw + gap), y: y0 + Math.floor(i / 4) * (th + gap), w: tw, h: th }));
+  const line = (n: number, row: number): Rect[] => {
+    const tw = Math.floor((w - (n - 1) * gap) / n);
+    return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (tw + gap), y: y0 + row * (th + gap), w: tw, h: th }));
+  };
+  const tiles = [...line(5, 0), ...line(4, 1)];
   const y = y0 + 2 * (th + gap);
   const small = Math.floor((w - 4 * gap) / 5);
   const right: [MenuId, string][] = [...(lan ? [['lan', 'LAN'] as [MenuId, string]] : []), ...(text ? [['text', text] as [MenuId, string]] : []), ['setup', 'MORE'], ['end', career ? 'QUIT' : 'END']]; // (a career is saved: it does not end)
