@@ -24,7 +24,8 @@ export class LanTools {
 
   private readonly handlers: LanToolsHandlers;
 
-  constructor(handlers: LanToolsHandlers) {
+  /** `home`: false for a guest from the internet: the logs of all and a new sea are not for him (MOB-5). */
+  constructor(home: boolean, handlers: LanToolsHandlers) {
     this.handlers = handlers;
     const root = document.createElement('div');
     root.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column-reverse;align-items:center;gap:4px';
@@ -42,7 +43,7 @@ export class LanTools {
     this.newSea = button('NEW SEA');
     this.note = document.createElement('div');
     this.note.style.cssText = `font:8px ${FONT};color:#ffd36b;text-shadow:1px 1px #000;min-height:10px`;
-    this.menu.append(logs, send, this.newSea);
+    this.menu.append(...(home ? [logs, send, this.newSea] : [send]));
     root.append(this.toggle, this.menu, this.note); // column-reverse: the button is at the bottom, the menu opens upward
     document.body.appendChild(root);
     this.root = root;

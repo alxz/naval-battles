@@ -6,6 +6,7 @@ import { createWorld } from '../sim/world';
 import { parseHostMessage } from './protocol';
 import { LINE } from './lineWatch';
 import type { SideChoice } from './sideChoice';
+import type { SeenSign, Sign } from './signs';
 import { RemoteSimulation } from './remoteSimulation';
 
 export type LanStatus = 'idle' | 'connecting' | 'lobby' | 'joined' | 'rejected' | 'closed';
@@ -30,6 +31,11 @@ export class LanClient {
   shipId = -1;
   name = '';
   reason = '';
+  /** MOB-5: my secret key, the invite code, and what the host says: a code is needed; I am a guest from the internet. */
+  key = '';
+  invite = '';
+  needInvite = false;
+  guest = false;
   side = 'pirate';
   navyNation = 'england';
   /** E1-5b: the host runs a bots-only arena and this page only watches. */
@@ -47,6 +53,8 @@ export class LanClient {
   /** MOB-4: when the host last said anything, and when the last try to connect began (ms, performance.now). */
   private heardAt = 0;
   private triedAt = 0;
+  private gotTick = -1;
+  private gotTimer: ReturnType<typeof setTimeout> | undefined;
   /** MOB-4: tries since the host was last on the line. */
   tries = 0;
   private socket: WebSocket | null = null;
@@ -56,6 +64,8 @@ export class LanClient {
   private worstReset = 0;
   /** Called on a status change (joined, rejected, closed) and on a "players" change. */
   onChange: () => void = () => undefined;
+  /** MOB-5: a sign of a captain of my side (my own comes back too). */
+  onSign: (s: SeenSign) => void = () => undefined;
 
   constructor() {
     this.sim = new RemoteSimulation(createWorld(), (text) => this.sendText(text));
@@ -73,6 +83,11 @@ export class LanClient {
   /** MP-4: ask the host to start the game (only the leader's request counts). */
   start(): void {
     this.sendText(JSON.stringify({ t: 'start' }));
+  }
+
+  /** MOB-5: give a sign to the captains of my side. */
+  giveSign(sign: Sign, targetId?: number): void {
+    this.sendText(JSON.stringify({ t: 'sign', sign, ...(targetId === undefined ? {} : { targetId }) }));
   }
 
   /** LAN-3: my own side. */
@@ -109,6 +124,8 @@ export class LanClient {
     const oldSocket = this.socket;
     this.socket = null;
     oldSocket?.close();
+    clearTimeout(this.gotTimer);
+    this.gotTimer = undefined;
     this.sim.reset();
     this.sim.onResync = (): void => this.sendText(JSON.stringify({ t: 'resync' })); // MP-8: a patch did not fit: ask for a whole world
     this.pings.clear();
@@ -121,7 +138,7 @@ export class LanClient {
     const socket = new WebSocket(url);
     this.socket = socket;
     socket.onopen = (): void => {
-      socket.send(JSON.stringify({ t: 'hello', name: wantedName, ...(pick ? { pick } : {}), ...(choice ? { choice } : {}) }));
+      socket.send(JSON.stringify({ t: 'hello', name: wantedName, key: this.key, ...(this.invite ? { invite: this.invite } : {}), ...(pick ? { pick } : {}), ...(choice ? { choice } : {}) }));
       this.pingTimer = setInterval(() => this.ping(), 2000);
     };
     socket.onmessage = (e: MessageEvent): void => {
@@ -131,11 +148,17 @@ export class LanClient {
       this.heardAt = performance.now();
       const m = parseHostMessage(e.data);
       if (!m) return;
-      if (m.t === 'snap') this.sim.receive(m);
+      if (m.t === 'snap') {
+        this.sim.receive(m);
+        this.gotTick = m.tick;
+        this.gotTimer ??= setTimeout(() => this.tellGot(), LINE.ackMs); // MOB-5: at the END of the quarter second: the last snapshot of a bunch counts, or the host waits for ever
+      }
       else if (m.t === 'lobby') {
         this.name = m.you;
         this.side = m.side;
         this.seed = m.seed;
+        this.guest = m.guest === true;
+        this.needInvite = false;
         this.lobby = { players: m.players, leader: m.leader, max: m.max, choice: m.choice, people: m.people ?? [], running: m.running === true };
         this.reason = '';
         this.tries = 0;
@@ -148,15 +171,20 @@ export class LanClient {
         this.side = m.side;
         this.navyNation = m.navyNation;
         this.arena = m.arena === true;
+        this.guest = m.guest === true;
+        this.needInvite = false;
         this.seed = m.seed;
         this.tries = 0;
         this.status = 'joined';
         this.onChange();
+      } else if (m.t === 'sign') {
+        this.onSign(m);
       } else if (m.t === 'clock') {
         this.sim.setRate(m.rate); // E2-1b
         this.onChange();
       } else if (m.t === 'reject') {
         this.reason = m.reason;
+        if (m.need === 'invite') this.needInvite = true;
         if (this.status === 'connecting') {
           this.status = 'rejected';
           this.onChange();
@@ -196,13 +224,19 @@ export class LanClient {
       // 13d: a log is text and shrinks about 10 times in gzip; `gz=1` tells the host (content type stays text/plain: no CORS preflight)
       const gz = await gzipText(text);
       const q = `name=${encodeURIComponent(this.name)}${gz ? '&gz=1' : ''}`;
-      const r = await fetch(`${this.httpBase}/clientlog?${q}`, { method: 'POST', body: gz ?? text, headers: { 'content-type': gz ? 'text/plain' : 'text/plain; charset=utf-8' } });
+      const r = await fetch(`${this.httpBase}/clientlog?${q}`, { method: 'POST', body: gz ?? text, headers: { 'content-type': gz ? 'text/plain' : 'text/plain; charset=utf-8', ...(this.guest ? { 'x-player-key': this.key } : {}) } }); // MOB-5: a guest shows his key
       this.logSendNote = r.ok ? 'LOG SENT' : `LOG REFUSED (${r.status})`;
       return r.ok;
     } catch {
       this.logSendNote = 'LOG NOT SENT (no line)';
       return false;
     }
+  }
+
+  /** MOB-5: tell the host the newest snapshot that has arrived. */
+  private tellGot(): void {
+    this.gotTimer = undefined;
+    this.sendText(JSON.stringify({ t: 'got', tick: this.gotTick }));
   }
 
   private ping(): void {

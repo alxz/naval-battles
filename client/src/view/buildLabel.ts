@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'MOB-4: a phone may sleep. In a LAN game the crew takes the helm 5 s after the screen goes dark, and the phone comes back to its own ship by itself, without loading the page again; a dead line is noticed after 4 s. Solo waits in the pause. The game starts from the Home Screen with an icon of its own';
+export const BUILD_NOTE = 'MOB-5: friends from the internet through a tunnel: an invite code, a secret key behind every name, no admin page for guests. Every player has a snapshot line of his own: ten times less traffic through a tunnel, and a narrow line no longer falls seconds behind. Three signs for captains of one side: HIT HER, HELP, FOLLOW ME';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

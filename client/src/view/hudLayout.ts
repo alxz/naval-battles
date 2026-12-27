@@ -257,6 +257,16 @@ export function cornerTools(width: number, height: number): { clock: Rect; spygl
   return { clock: { x, y, w: d, h: d }, spyglass: { x, y: y - d - 6, w: d, h: d } };
 }
 
+/** MOB-5: the button of the captains' signs (under the menu button; on a computer at the right edge) and the three signs beside it. */
+export function signRects(width: number, height: number, touch: boolean): { button: Rect; cells: Rect[] } {
+  const menu = menuButton(width, height);
+  const button = touch ? { ...menu, y: menu.y + menu.h + 6 } : { x: width - HUD_MARGIN - 30, y: 34, w: 30, h: 27 };
+  const w = touch ? Math.max(76, Math.min(96, Math.round(width * 0.17))) : 88;
+  const h = touch ? Math.max(44, Math.round(height * 0.2)) : 46;
+  const right = button.x - 6;
+  return { button, cells: [2, 1, 0].map((back) => ({ x: right - (back + 1) * w - back * 4, y: button.y, w, h })) };
+}
+
 /** MOB-1: the big round button for the one thing to do here (PORT, LAND, BOARD): in the corner on a quiet sea, left of the fire cross in a fight. */
 export function actionButton(width: number, height: number, fight: boolean): Rect {
   const want = Math.round(Math.min(84, height * 0.31));

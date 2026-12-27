@@ -19,16 +19,21 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { gunzipSync } from 'node:zlib';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { collectLogs, pruneLogs, type ClientLogs, type LogPage } from './clientLogs';
 import { adminAllowed, loadSettings, parseSettings, saveSettings, type HostSettings } from './adminSettings';
 import { adminHtml } from './adminPage';
 import { decodedPath, requestUrl, sameSite } from './httpGuard';
+import { GameFiles } from './files';
+import { InviteGate, isInvite, newInvite } from './invite';
+import { visitorOf, whoIs } from './visitor';
+import { Bucket } from '../src/net/bucket';
+import { cleanKey, NameKeys } from '../src/net/nameKeys';
 import { hostOptions } from './hostOptions';
 import { makeGame } from './hostGame';
 import { randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { join, normalize, resolve } from 'node:path';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
 import { warmUpHost } from '../src/net/lanBattle';
@@ -38,7 +43,7 @@ import { sideOfChoice } from '../src/net/sideChoice';
 import type { SideChoice } from '../src/net/sideChoice';
 import { LINE } from '../src/net/lineWatch';
 import { NET } from '../src/sim/data';
-import { MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
+import { cleanName, MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
 import type { HostMessage } from '../src/net/protocol';
 import { STEP_SECONDS } from '../src/sim/step';
 import { BUILD_LABEL } from '../src/view/buildLabel';
@@ -71,6 +76,14 @@ const tokenFile = join(opt.dir, 'admin-token.txt');
 const adminToken = opt.adminToken ?? (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
 const token = adminToken.length >= 8 ? adminToken : randomBytes(8).toString('hex');
 if (token !== adminToken && opt.adminToken === null) writeFileSync(tokenFile, token + '\n');
+
+// MOB-5: the invite code for guests from the internet, kept in a file; the admin page shows it and makes a new one.
+const inviteFile = join(opt.dir, 'invite-code.txt');
+const keptInvite = existsSync(inviteFile) ? readFileSync(inviteFile, 'utf8').trim() : '';
+let invite = isInvite(keptInvite) ? keptInvite : newInvite();
+if (invite !== keptInvite) writeFileSync(inviteFile, invite + '\n');
+const gate = new InviteGate();
+const nameKeys = new NameKeys();
 
 function clock(): string {
   const t = Math.floor(core.world.tick * STEP_SECONDS);
@@ -115,7 +128,7 @@ lines.push('');
 
 // --- http: the built game, the log, the status --------------------------------------------------------------------------------
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
+const files = new GameFiles(opt.dist);
 
 const CLIENT_LOG_MAX = 4 * 1024 * 1024;
 // MP-9: the newest log text of every captain's browser; each post is also written to <dir>/<stamp>/client-NAME.txt.
@@ -154,6 +167,24 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
     res.writeHead(400, { 'content-type': 'text/plain' });
     res.end('bad address');
     return;
+  }
+  const visitor = visitorOf(req.socket.remoteAddress, req.headers);
+  if (visitor === 'internet') {
+    // MOB-5: a guest through a tunnel gets the game and may send his log; the admin page, the logs, a restart and a new sea are not for him
+    if (url.pathname === '/status') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby' }));
+      return;
+    }
+    const key = req.headers['x-player-key'];
+    const ownLog = url.pathname === '/clientlog' && req.method === 'POST' && sameSite(req.headers.origin, req.headers.host) && nameKeys.owns(cleanName(url.searchParams.get('name')), cleanKey(key));
+    const closed = ['/admin', '/log', '/logs', '/restart', '/new', '/clientlog'].some((q) => url.pathname === q || url.pathname.startsWith(`${q}/`));
+    if ((closed && !ownLog) || (req.method !== 'GET' && req.method !== 'HEAD' && !ownLog)) {
+      log(`REFUSED: ${String(req.method)} ${url.pathname.slice(0, 80)} from the internet (${whoIs(req.socket.remoteAddress, req.headers)})`);
+      res.writeHead(403, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+      res.end('only at home');
+      return;
+    }
   }
   // AUD-1a: another site open in a browser may not stop or restart the host (the captains' logs, /clientlog, come from anywhere)
   if (req.method === 'POST' && url.pathname !== '/clientlog' && !sameSite(req.headers.origin, req.headers.host)) {
@@ -216,7 +247,7 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
       return;
     }
     if (url.pathname === '/admin/state' && req.method === 'GET') {
-      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), mode: settings.mode, rate: core.rate, phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, log: lines.slice(-30) });
+      reply(200, { build: BUILD_LABEL.slice(0, 40), port: opt.port, uptimeMin: Math.round((Date.now() - startedAt.getTime()) / 60000), mode: settings.mode, rate: core.rate, phase: core.arenaMode ? 'arena' : begun ? 'running' : 'lobby', players: core.players(), lobby: lobby.names(), seed, tick: core.world.tick, ships: core.world.ships.length, settings, invite, lines: core.lineNotes(), log: lines.slice(-30) });
       return;
     }
     if (req.method !== 'POST') {
@@ -254,6 +285,11 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
         if (core.setRate(settings.rate)) tellRate('admin'); // E2-1b: the time speed works at once
         core.setFinance(settings.finance); // UI-6: so does the money on the port card
         reply(200, settings);
+      } else if (url.pathname === '/admin/invite') {
+        invite = newInvite();
+        writeFileSync(inviteFile, invite + '\n');
+        log('ADMIN: a new invite code; the old links do not work any more');
+        reply(200, { invite });
       } else if (url.pathname === '/admin/new') {
         log('ADMIN: a new sea');
         newSea();
@@ -296,34 +332,33 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
     return;
   }
   const rel = normalize(decoded).replace(/^([/\\])+/, '');
-  const file = resolve(opt.dist, rel);
-  if (!file.startsWith(opt.dist + sep) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404, { 'content-type': 'text/plain' });
-    res.end('not found');
-    return;
-  }
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-  res.end(readFileSync(file));
+  const pick = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v.join(',') : v);
+  const a = files.answer(rel, pick(req.headers['if-none-match']), pick(req.headers['accept-encoding']));
+  res.writeHead(a.code, a.headers);
+  res.end(req.method === 'HEAD' ? '' : a.body);
 }
 
 // --- WebSocket ------------------------------------------------------------------------------------------------------------------
 
-// D108: permessage-deflate shrinks a snapshot about 5 times (14 KB -> 3 KB) for 0.2 ms of CPU, but in the measurement (12 s, 13 ships, localhost)
-// the gaps between snapshots got a little more uneven (sd 29 against 20 ms) and the first one came late. A LAN has bandwidth to spare, so it is
-// OFF; `--deflate` turns it on for a slow link (the internet later). Light settings: level 1, a new window for every message (no memory kept per
-// client), small messages as they are. The browsers ask for it by themselves when the host offers it.
+// D108: at home the snapshots go as they are: packing made their pace a little uneven and a home network has room to spare. MOB-5: for a guest from the
+// internet they are packed (permessage-deflate, the browsers do it by themselves) with one window for the whole line: a patch looks like the patch
+// before it, so 75 KB a second become about 10. `--deflate` packs for everybody.
 const wss = new WebSocketServer({
   server,
   maxPayload: MAX_MESSAGE_BYTES,
-  perMessageDeflate: opt.deflate ? { zlibDeflateOptions: { level: 1 }, serverNoContextTakeover: true, clientNoContextTakeover: true, threshold: 512, concurrencyLimit: 4 } : false,
+  perMessageDeflate: { zlibDeflateOptions: { level: 3 }, serverNoContextTakeover: false, clientNoContextTakeover: true, threshold: 200, concurrencyLimit: 4 },
 });
 let nextConn = 1;
 const sockets = new Map<number, WebSocket>();
-const SLOW_BYTES = 2_000_000; // a client that has this much waiting is skipped for a snapshot (a slow phone must not slow the host)
-let slowSkips = 0;
+const guests = new Set<WebSocket>(); // MOB-5: the lines from the internet (packed, with an invite and a key)
+let strangers = 0; // lines from the internet that have not said who they are
+
+function sendText(ws: WebSocket, text: string): void {
+  ws.send(text, { compress: opt.deflate || guests.has(ws) });
+}
 
 function sendTo(ws: WebSocket, message: HostMessage): void {
-  ws.send(JSON.stringify(message));
+  sendText(ws, JSON.stringify(message));
 }
 
 const waiting = new Map<number, WebSocket>(); // connections in the lobby (not yet on a ship)
@@ -338,9 +373,10 @@ function joinGame(id: number, ws: WebSocket, name: string, wanted?: SideChoice):
     return;
   }
   sockets.set(id, ws);
-  sendTo(ws, core.welcome(r.shipId, r.name));
+  sendTo(ws, { ...core.welcome(r.shipId, r.name), ...(guests.has(ws) ? { guest: true as const } : {}) });
   if (core.arenaMode) sendTo(ws, { t: 'clock', rate: core.rate }); // E2-1b
-  ws.send(core.fullSnapshot()); // the whole world now, so the screen does not wait for the next snapshot
+  const first = core.firstSnapshot(id); // the whole world now, so the screen does not wait for the next snapshot
+  if (first !== null) sendText(ws, first);
 }
 
 /** Drop a person's connection from the game (his ship goes on as a friendly bot) and close its socket. */
@@ -358,7 +394,7 @@ function tellLobby(): void {
   const people = [...(begun ? core.peopleAboard().map((p) => ({ ...p, aboard: true as const })) : []), ...lobby.people()];
   for (const [id, ws] of waiting) {
     const mine = lobby.choiceOf(id) ?? choice;
-    sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: sideOfChoice(mine).side, choice: mine, people, ...(begun ? { running: true as const } : {}) });
+    sendTo(ws, { t: 'lobby', players: lobby.names(), leader, you: lobby.nameOf(id) ?? '', max: NET.maxHumans, seed, side: sideOfChoice(mine).side, choice: mine, people, ...(begun ? { running: true as const } : {}), ...(guests.has(ws) ? { guest: true as const } : {}) });
   }
 }
 
@@ -397,9 +433,35 @@ function wireBytes(): number {
 
 wss.on('connection', (ws, req) => {
   const id = nextConn++;
-  const from = req.socket.remoteAddress ?? '?';
-  log(`CONNECT: #${id} from ${from}`);
+  const from = whoIs(req.socket.remoteAddress, req.headers);
+  // MOB-5: a page of another site that opens a line here is a stranger too, whatever computer it runs on
+  const internet = visitorOf(req.socket.remoteAddress, req.headers) === 'internet' || !sameSite(req.headers.origin, req.headers.host);
+  let known = false; // he has said who he is, and may be here
+  log(`CONNECT: #${id} from ${from}${internet ? ' (internet)' : ''}`);
+  if (internet) {
+    guests.add(ws);
+    strangers += 1;
+    if (strangers > LINE.maxStrangers) {
+      log(`REFUSED: #${id}: too many strangers at the door`);
+      ws.close();
+    }
+  }
+  const settle = (): void => {
+    if (!known && internet) strangers -= 1;
+    known = true;
+  };
+  const impatience = setTimeout(() => !known && ws.close(), LINE.helloSeconds * 1000);
+  const bucket = new Bucket(LINE.messagesPerSecond, LINE.messageBurst, performance.now());
+  let resyncAt = -1e9;
   ws.on('message', (data) => {
+    if (!bucket.take(performance.now())) {
+      if (bucket.refused === 1) log(`FLOOD: #${id}: more than ${LINE.messagesPerSecond} messages a second; the rest is not read`);
+      if (bucket.refused > LINE.floodStrikes) {
+        log(`FLOOD: #${id}: cut off`);
+        ws.terminate();
+      }
+      return;
+    }
     try {
       onMessage(data);
     } catch (e) {
@@ -416,7 +478,23 @@ wss.on('connection', (ws, req) => {
     }
     const m = parsed.message;
     if (m.t === 'hello') {
-      if (core.hasConnection(id) || lobby.has(id)) return; // one hello per connection
+      if (known) return; // one hello per connection
+      if (internet) {
+        const answer = gate.check(from, m.invite, invite, Date.now());
+        if (answer !== 'ok') {
+          log(`NO INVITE: #${id} ${m.name} from ${from}: ${answer}`);
+          sendTo(ws, { t: 'reject', need: 'invite', reason: answer === 'none' ? 'type the invite code' : answer === 'wrong' ? 'wrong invite code' : 'too many tries: wait a minute' });
+          ws.close();
+          return;
+        }
+      }
+      if (!nameKeys.take(m.name, m.key ?? '', !internet)) {
+        log(`NAME REFUSED: #${id} from ${from}: ${m.name} belongs to somebody else`);
+        sendTo(ws, { t: 'reject', reason: `${m.name} is another captain` });
+        ws.close();
+        return;
+      }
+      settle();
       // MP-5: the same name on a new connection is the same person (a reloaded page, a phone that woke up): the old connection, which
       // may be a dead one the host has not noticed yet, is dropped and the newcomer takes its place (and its ship, in a running game).
       const oldBoard = core.idByName(m.name);
@@ -475,7 +553,9 @@ wss.on('connection', (ws, req) => {
       tellLobby();
     } else if (m.t === 'resync') {
       if (core.hasConnection(id)) {
-        core.requestKey(); // MP-8: the next snapshot is a whole world for everybody
+        if (performance.now() - resyncAt < 1000) return; // (a whole world is big: once a second is enough)
+        resyncAt = performance.now();
+        core.resync(id); // MP-8: the next snapshot is a whole world; MOB-5: only for him
         log(`RESYNC: #${id} ${core.connectionName(id) ?? ''} missed a patch; a whole world goes next`);
       }
     } else if (m.t === 'away') {
@@ -487,6 +567,16 @@ wss.on('connection', (ws, req) => {
       if (!core.arenaMode) sendTo(ws, { t: 'reject', reason: 'the time speed is for the arena only' });
       else if (core.people > 1) sendTo(ws, { t: 'reject', reason: 'more than one watcher: the time speed is set on the admin page' });
       else if (core.setRate(m.rate)) tellRate(core.connectionName(id) ?? 'a watcher');
+    } else if (m.t === 'sign') {
+      const r = core.sign(id, m.sign, m.targetId);
+      if (typeof r === 'string') return; // (too soon, nobody there: no word about it)
+      for (const to of r.to) {
+        const line = sockets.get(to);
+        if (line) sendTo(line, { t: 'sign', ...r.sign });
+      }
+      log(`SIGN: ${r.sign.name}: ${m.sign}${r.sign.targetId === undefined ? '' : ` ship ${r.sign.targetId}`}`);
+    } else if (m.t === 'got') {
+      core.got(id, m.tick);
     } else if (m.t === 'ping') {
       sendTo(ws, { t: 'pong', n: m.n });
     } else if (m.t === 'cmd') {
@@ -496,8 +586,13 @@ wss.on('connection', (ws, req) => {
   };
   ws.on('close', () => {
     clearTimeout(sleeper);
+    clearTimeout(impatience);
+    settle();
+    guests.delete(ws);
     sockets.delete(id);
+    const left = lobby.nameOf(id);
     if (lobby.remove(id)) {
+      if (left !== undefined && core.choiceByName(left) === undefined) nameKeys.release(left); // (he has no ship: the name is free)
       waiting.delete(id);
       log(`LOBBY: #${id} left; waiting: ${lobby.names().join(', ') || 'nobody'}`);
       tellLobby();
@@ -547,12 +642,9 @@ setInterval(() => {
       break;
     }
     steps += 1;
-    if (core.snapshotDue()) {
-      const text = core.snapshot();
-      for (const ws of sockets.values()) {
-        if (ws.bufferedAmount > SLOW_BYTES) slowSkips += 1;
-        else ws.send(text);
-      }
+    for (const [id, ws] of sockets) {
+      const text = core.snapshotFor(id);
+      if (text !== null) sendText(ws, text);
     }
   }
   maxCatchUp = Math.max(maxCatchUp, steps);
@@ -562,7 +654,7 @@ setInterval(() => {
     // E1-5c: with nobody on board and no new steps the line would only repeat itself every minute
     const quiet = core.players().length === 0 && s.steps === lastReportSteps;
     lastReportSteps = s.steps;
-    if (!quiet) log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots, ${s.keySnapshots} whole (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, slow clients skipped ${slowSkips}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
+    if (!quiet) log(`STATUS: ${core.players().join(', ') || 'nobody'}; ${s.steps} steps, ${s.snapshots} snapshots, ${s.keySnapshots} whole (${s.snapshots ? Math.round(s.snapshotBytes / s.snapshots) : 0} bytes each), ${s.commands} commands, ${s.rejected} refused; slowest loop ${Math.round(lagWorstMs)} ms, most steps in one turn ${maxCatchUp}, lines: ${core.lineNotes()}; wire ${Math.round(wireBytes() / 1024)} KB, ${begun ? 'running' : 'lobby'}`);
     lagWorstMs = 0;
     maxCatchUp = 0;
     writeFileSync(logFile, lines.join('\n') + '\n');
@@ -578,6 +670,7 @@ server.listen(opt.port, '0.0.0.0', () => {
     for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) console.log(`  open  http://${a.address}:${opt.port}/?join`);
   }
   console.log(`  admin http://localhost:${opt.port}/admin   (from another computer: add  ?token=${token} )`);
+  console.log(`  friends from the internet (a tunnel, see docs/tailscale-funnel-ru.md): https://<your public name>/?join#invite=${invite}`);
   console.log(`  log   http://localhost:${opt.port}/log   (also written to ${logFile} every minute and on exit)`);
 });
 

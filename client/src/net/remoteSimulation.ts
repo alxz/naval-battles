@@ -162,6 +162,7 @@ export class RemoteSimulation implements SimulationLike {
       this.stale += 1;
       return;
     }
+    if (message.gap !== undefined) this.setGap(message.gap); // MOB-5: the host sends less often down a narrow line
     const tickGap = this.lastTick < 0 ? 0 : message.tick - this.lastTick;
     // MP-8: a whole world (key snapshot) or a patch on the world of the snapshot before. The base is ours alone; the screen gets a copy.
     let freshFog: World['fog'];
@@ -171,6 +172,7 @@ export class RemoteSimulation implements SimulationLike {
       delete this.base.fog; // the fog is kept apart (below): the patches never mention it
       this.waitingKey = false;
     } else {
+      freshFog = message.fog; // MOB-5: the fog comes with a patch now and then
       if (!this.base || message.from !== this.lastTick || message.delta === undefined) {
         // A patch that does not follow what we have (a snapshot was missed, or the first one was lost): ask for a whole world, skip until it comes.
         if (!this.waitingKey) {

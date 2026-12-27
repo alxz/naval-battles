@@ -9,7 +9,7 @@ import type { LobbyView } from '../view/lobbyView';
 
 export interface LobbyHandlers {
   /** The action button: `name` is what is in the name box. */
-  onAction: (action: 'join' | 'start' | 'retry', name: string) => void;
+  onAction: (action: 'join' | 'start' | 'retry', name: string, code: string) => void;
   /** LAN-3: I press one of the sides. */
   onSide: (choice: SideChoice) => void;
   /** NEW SEA (asked twice by the panel). */
@@ -24,6 +24,7 @@ export class LobbyPanel {
   private readonly lines: HTMLDivElement;
   private readonly roster: HTMLPreElement;
   private readonly input: HTMLInputElement;
+  private readonly code: HTMLInputElement; // MOB-5: the invite code
   private readonly action: HTMLButtonElement;
   private readonly newSea: HTMLButtonElement;
   private readonly side: HTMLDivElement; // LAN-3: a button for every side, and who is with me or against me
@@ -59,6 +60,16 @@ export class LobbyPanel {
     this.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.press();
     });
+    this.code = this.input.cloneNode() as HTMLInputElement;
+    this.code.maxLength = 6;
+    this.code.value = '';
+    this.code.placeholder = 'CODE';
+    this.code.setAttribute('aria-label', 'INVITE CODE');
+    this.code.style.background = '#6b4a12';
+    for (const type of ['keydown', 'keyup', 'keypress']) this.code.addEventListener(type, (e) => e.stopPropagation());
+    this.code.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.press();
+    });
     this.action = document.createElement('button');
     this.action.style.cssText = `display:block;box-sizing:border-box;width:100%;min-height:52px;margin:8px 0;font:14px ${FONT};background:#ffd24a;color:#10161c;border:0;border-radius:0;cursor:pointer`;
     this.action.addEventListener('click', () => this.press());
@@ -72,7 +83,7 @@ export class LobbyPanel {
     this.newSea.style.cssText = `display:block;margin:14px auto 0;padding:8px 10px;font:8px ${FONT};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer`;
     this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
     this.newSea.addEventListener('click', () => this.askNewSea());
-    root.append(this.heading, this.lines, this.roster, this.chosen, this.side, this.relation, this.input, this.action, this.newSea);
+    root.append(this.heading, this.lines, this.roster, this.chosen, this.side, this.relation, this.input, this.code, this.action, this.newSea);
     document.body.appendChild(root);
     this.root = root;
   }
@@ -99,6 +110,8 @@ export class LobbyPanel {
     this.lines.style.lineHeight = low ? '1.5' : '1.8';
     this.input.style.margin = low ? '4px 0' : '8px 0';
     this.input.style.padding = low ? '6px' : '10px';
+    this.code.style.margin = this.input.style.margin;
+    this.code.style.padding = this.input.style.padding;
     this.action.style.margin = low ? '4px 0' : '8px 0';
     this.action.style.minHeight = low ? '36px' : '52px';
     this.side.style.margin = low ? '4px 0' : '8px 0';
@@ -123,7 +136,7 @@ export class LobbyPanel {
   }
 
   private press(): void {
-    if (this.current) this.handlers.onAction(this.current, this.input.value);
+    if (this.current) this.handlers.onAction(this.current, this.input.value, this.shown?.askInvite ? this.code.value : '');
   }
 
   /** NEW SEA throws everybody out of the running game: the first press only asks. */
@@ -158,6 +171,8 @@ export class LobbyPanel {
     this.roster.textContent = view.roster.join('\n');
     this.roster.style.display = view.roster.length > 0 ? 'block' : 'none';
     this.input.style.display = view.askName ? 'block' : 'none';
+    this.code.style.display = view.askInvite ? 'block' : 'none';
+    this.newSea.style.display = view.newSea ? 'block' : 'none';
     this.action.style.display = view.action ? 'block' : 'none';
     this.side.style.display = view.sides.length > 0 ? 'flex' : 'none';
     this.chosen.textContent = view.chosen;

@@ -4,5 +4,22 @@
   "wakeSeconds": 1.5,
   "trySeconds": 5,
   "retrySeconds": [0, 1, 2, 3],
-  "returnMinutes": 30
+  "returnMinutes": 30,
+  "ackMs": 250,
+  "fogEverySeconds": 5,
+  "nearM": 1500,
+  "farEverySteps": 15,
+  "holdSeconds": 1,
+  "releaseSeconds": 0.3,
+  "calmSeconds": 10,
+  "againSeconds": 15,
+  "slowestEvery": 4,
+  "messagesPerSecond": 60,
+  "messageBurst": 180,
+  "floodStrikes": 600,
+  "helloSeconds": 10,
+  "maxStrangers": 20,
+  "wrongInvitesPerMinute": 10,
+  "signGapSeconds": 2,
+  "signShowSeconds": 6
 }

@@ -6,7 +6,7 @@
   "snapshotEverySteps": 1,
   "maxHumans": 4,
   "speedScale": 1.5,
-  "keyEverySeconds": 5,
+  "keyEverySeconds": 60,
   "extrapolateMaxSteps": 4,
   "interpolationExtraSteps": 1,
   "interpolationMaxExtraSteps": 9

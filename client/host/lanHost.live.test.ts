@@ -171,4 +171,30 @@ describe('AUD-1a: serve.mjs', () => {
     expect(r.stdout.match(/RUN/g)).toHaveLength(1);
     rmSync(cwd, { recursive: true, force: true });
   });
+
+  it('MOB-5: a guest through a tunnel: no admin page, an invite code, a name of his own', async () => {
+    const tunnel = { 'x-forwarded-for': '8.8.8.8' };
+    for (const path of ['/admin', '/admin/state', '/log', '/logs', '/logs/all']) expect((await fetch(`${base}${path}`, { headers: tunnel })).status).toBe(403);
+    for (const path of ['/admin/stop', '/admin/invite', '/restart', '/new', '/clientlog?name=ANNA']) expect((await fetch(`${base}${path}`, { method: 'POST', headers: tunnel, body: '{}' })).status).toBe(403);
+    expect(Object.keys((await (await fetch(`${base}/status`, { headers: tunnel })).json()) as object)).toEqual(['phase']);
+    const { invite } = (await (await fetch(`${base}/admin/state`)).json()) as { invite: string };
+    const key = 'a'.repeat(32);
+    /** Say hello and give the first answer of the host. */
+    const hello = (m: object): Promise<{ ws: WebSocket; first: { t: string; need?: string; reason?: string; guest?: boolean } }> =>
+      new Promise((done) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}`, { headers: tunnel });
+        ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', ...m })));
+        ws.once('message', (d) => done({ ws, first: JSON.parse(String(d)) as { t: string } }));
+      });
+    expect((await hello({ name: 'GUS', pick: true, key })).first).toMatchObject({ t: 'reject', need: 'invite' });
+    expect((await hello({ name: 'GUS', pick: true, key, invite: 'WRONG2' })).first).toMatchObject({ t: 'reject', need: 'invite', reason: 'wrong invite code' });
+    expect((await hello({ name: 'GUS', pick: true, invite })).first).toMatchObject({ t: 'reject' }); // no key
+    const gus = await hello({ name: 'GUS', pick: true, key, invite });
+    expect(gus.first).toMatchObject({ t: 'lobby', guest: true });
+    expect((await hello({ name: 'GUS', pick: true, key: 'b'.repeat(32), invite })).first).toMatchObject({ t: 'reject', reason: 'GUS is another captain' });
+    const post = (k: string): Promise<Response> => fetch(`${base}/clientlog?name=GUS`, { method: 'POST', headers: { ...tunnel, 'x-player-key': k }, body: 'my log' });
+    expect((await post(key)).status).toBe(200);
+    expect((await post('b'.repeat(32))).status).toBe(403);
+    gus.ws.close();
+  });
 });

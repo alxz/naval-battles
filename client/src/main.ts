@@ -4,7 +4,15 @@ import { SeaScene } from './scenes/SeaScene';
 import { TitleScene } from './scenes/TitleScene';
 import { loadFonts } from './scenes/text';
 import { BUILD_INFO, TEST_BUILD } from './assets';
-import { hasSession } from './view/sessionSave';
+import { hasSession, lastingStorage } from './view/sessionSave';
+import { inviteIn, keepInvite } from './view/playerKey';
+
+// MOB-5: a friend opened the link with the invite code: keep it, and take it out of the address (a screenshot must not show it).
+const invite = inviteIn(window.location.hash);
+if (invite !== '') {
+  keepInvite(lastingStorage(), invite);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
 
 function start(): void {
   // The size here is only a first guess. SeaScene measures the screen and picks

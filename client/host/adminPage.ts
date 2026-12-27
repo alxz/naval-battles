@@ -32,6 +32,12 @@ table{border-collapse:collapse} td{padding:2px 14px 2px 0}
 <button id="save">SAVE</button><button id="new" class="warn">SAVE + NEW SEA</button>
 <div class="note">NEW SEA sends everybody back to the lobby. The settings are kept in host-settings.json: the next start needs no options.</div>
 </fieldset>
+<fieldset><legend>Friends from the internet</legend>
+<div><label>Invite code</label><b id="invite" style="font-size:20px;letter-spacing:3px"></b> <button id="newinvite">NEW CODE</button></div>
+<div><label for="pub">Your public address</label><input id="pub" style="width:320px" placeholder="https://my-pc.tail1234.ts.net"></div>
+<div><label>Link for friends</label><code id="link"></code> <button id="copy">COPY</button></div>
+<div class="note">At home nobody needs the code. NEW CODE: the old links stop working; who is aboard stays. This page never opens from the internet.</div>
+</fieldset>
 <fieldset><legend>Process</legend>
 <button id="restart" class="warn">RESTART HOST</button><button id="stop" class="warn">STOP HOST</button>
 <div class="note">RESTART ends the program with the code 42: <code>npm run serve</code> starts it again (new code is picked up with <code>--rebuild</code>). STOP ends it for good.</div>
@@ -55,11 +61,17 @@ async function refresh(){
   try {
     const s = await call('/admin/state');
     $('head').textContent = s.build + ' | up ' + s.uptimeMin + ' min | port ' + s.port;
-    $('now').innerHTML = [['Mode', s.mode], ['Time', 'x' + (s.rate ?? 1)], ['Phase', s.phase], [s.mode === 'arena' ? 'Watching' : 'Captains', s.players.join(', ') || 'nobody'], ['Waiting in the lobby', s.lobby.join(', ') || 'nobody'], ['Seed of this sea', s.seed], ['Ships', s.ships], ['Game time', Math.floor(s.tick / 1800) + ' min']].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
+    $('now').innerHTML = [['Mode', s.mode], ['Time', 'x' + (s.rate ?? 1)], ['Phase', s.phase], [s.mode === 'arena' ? 'Watching' : 'Captains', s.players.join(', ') || 'nobody'], ['Waiting in the lobby', s.lobby.join(', ') || 'nobody'], ['Lines (snapshots a second)', s.lines || '-'], ['Seed of this sea', s.seed], ['Ships', s.ships], ['Game time', Math.floor(s.tick / 1800) + ' min']].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
     if (!filled) { $('bots').value = s.settings.bots; $('speed').value = s.settings.speed ?? ''; $('snap').value = s.settings.snap ?? ''; $('seed').value = s.settings.seed ?? ''; $('choice').value = s.settings.choice; $('mode').value = s.settings.mode; $('rate').value = String(s.settings.rate ?? 1); $('finance').checked = !!s.settings.finance; filled = true; }
+    $('invite').textContent = s.invite; $('link').textContent = link();
     $('log').textContent = s.log.join('\\n');
   } catch (e) { $('head').textContent = 'no answer: ' + e.message; }
 }
+function link(){ const p = $('pub').value.trim().replace(/\/+$/, ''); return p ? p + '/?join#invite=' + $('invite').textContent : ''; }
+try { $('pub').value = localStorage.getItem('pub') || ''; } catch { }
+$('pub').oninput = () => { try { localStorage.setItem('pub', $('pub').value); } catch { } $('link').textContent = link(); };
+$('copy').onclick = () => { const t = link(); if (!t) return say('type your public address first'); navigator.clipboard ? navigator.clipboard.writeText(t).then(() => say('copied')) : say('mark the link and copy it'); };
+$('newinvite').onclick = () => { if (confirm('The old links stop working. Make a new code?')) act('/admin/invite', {}, 'a new code'); };
 async function act(path, body, ok){ try { await call(path, body); say(ok); } catch (e) { say('REFUSED: ' + e.message); } refresh(); }
 $('save').onclick = () => act('/admin/settings', form(), 'saved');
 $('new').onclick = async () => { if (!confirm('Everybody goes back to the lobby. Make a new sea?')) return; try { await call('/admin/settings', form()); await call('/admin/new', {}); say('a new sea'); } catch (e) { say('REFUSED: ' + e.message); } refresh(); };

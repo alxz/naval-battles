@@ -387,3 +387,7 @@ D174, touch screens only. `view/portTiles.ts` (`portTiles`, `portHead`), `view/c
 ## MOB-4 (26 Dec 2026)
 
 D175. `net/lineWatch.ts` (`lineStep`, `sameBerth`, `backWords`, the mark of a sleeping page), numbers in `data/lanLine.json`. A touch page tells the host `away` when it is hidden; after `awaySeconds` the host drops the connection and the ship gets a bot. `SeaScene.keepLine` runs every frame: silence or a closed socket means `LanClient.connect` again under the same name; `lanBack` goes on in the same sea, else `lanReload`. `liftFingers` frees held buttons. `public/manifest.webmanifest`, `public/assets/icon/` (`tools/make_icon.py`). Next: MOB-5.
+
+## MOB-5 (26 Dec 2026)
+
+D176. Host: `visitor.ts` (here / home / internet), `invite.ts`, `files.ts` (cache, gzip); guests get 403 for admin, logs, restart, new. `HostCore.snapshotFor(connId)`: a `SnapStream` and a `LineRate` per connection (`got` messages from the page); `snapshot()` is the common chain for tests. `Bucket`, `NameKeys`, `signs.ts`, `SignButton`. Numbers in `data/lanLine.json`. Setup of the tunnel: `tailscale-funnel-ru.md`. Next: a trial, then MOB-6 (prediction of the own ship).

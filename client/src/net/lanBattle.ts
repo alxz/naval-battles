@@ -15,7 +15,6 @@ import { makeFog } from '../sim/fog';
 import { startDaylight } from '../sim/daylight';
 import { startWeather } from '../sim/weather';
 import { isChristmasNow } from '../view/season';
-import { makePatch } from './delta';
 import { touchesLand } from '../sim/land';
 import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
 import { stepGoals } from '../sim/captainGoals';
@@ -31,6 +30,11 @@ import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';
 import { captainTeam, launchFleet } from '../sim/fleet';
 import { easternmostPort, respawnSpot, rivalSpot, seaHeading } from '../view/respawn';
 import { commandProblem } from './protocol';
+import { LineRate } from './lineRate';
+import { matesOf, signProblem } from './signs';
+import type { SeenSign, Sign } from './signs';
+import { SnapStream } from './snapStream';
+import type { Frame } from './snapStream';
 import { sideOfChoice } from './sideChoice';
 import type { SideChoice } from './sideChoice';
 import type { HostMessage } from './protocol';
@@ -163,12 +167,13 @@ export class HostCore {
   /** Ships that a person has had: his name -> the ship (he gets it back when he comes again). */
   private readonly claimed = new Map<string, number>();
   private readonly respawnAt = new Map<number, number>();
-  private events: SimEvent[] = [];
   /** Counters for the host log. */
-  private snapshotsMade = 0;
-  private lastBase: Record<string, unknown> | null = null; // MP-8: the world of the last snapshot, as sent (rounded, no fog)
-  private lastTick = -1;
-  private keyNext = true;
+  /** MOB-5: every person has a chain of snapshots of his own and a rate that his line can take. */
+  private readonly lines = new Map<number, { stream: SnapStream; rate: LineRate; got: number }>();
+  private readonly common: SnapStream; // one chain for all (the tests)
+  private made: Frame | null = null;
+  private stale = false;
+  private readonly signAt = new Map<number, number>();
   private failedSteps = 0; // steps in a row that threw an error
   /** MP-8: steps between two snapshots (data/net.json, host option --snap). */
   readonly snapEvery: number;
@@ -195,6 +200,7 @@ export class HostCore {
       this.navyNation = made.navyNation;
     }
     this.snapEvery = Math.max(1, Math.round(opts.snapEverySteps ?? NET.snapshotEverySteps));
+    this.common = new SnapStream(null, this.snapEvery);
     this.seed = opts.seed;
     this.side = opts.side;
     if (this.arenaMode) this.navyNation = 'spain';
@@ -240,7 +246,8 @@ export class HostCore {
       if (this.connections.size >= NET.maxHumans) return { ok: false, reason: `the host is full (${NET.maxHumans} watchers)` };
       for (const c of this.connections.values()) if (c.name === name) return { ok: false, reason: `the name ${name} is in use` };
       this.connections.set(connId, { shipId: -1, name });
-      this.keyNext = true;
+      this.openLine(connId, -1);
+      this.common.needWhole();
       this.log(`WATCH: ${name} watches the arena; ${this.connections.size} watching`);
       return { ok: true, shipId: -1, name, reclaimed: false };
     }
@@ -271,10 +278,11 @@ export class HostCore {
     }
     this.claimed.set(name, shipId);
     this.connections.set(connId, { shipId, name });
+    this.openLine(connId, shipId);
     const serves = this.serving.get(shipId)!;
     addCaptain(world, shipId, name, true, { side: serves.side, ...(serves.side === 'navy' && serves.nation ? { navy: serves.nation } : {}) }); // LAN-3: each captain has his own side
     this.enlist(world.ships.find((s) => s.id === shipId)!);
-    this.keyNext = true; // the next snapshot is a whole world: the newcomer starts a chain of patches with everybody else
+    this.common.needWhole(); // the next snapshot is a whole world: the newcomer starts a chain of patches with everybody else
     this.log(`JOIN: ${name} on ship ${shipId}${reclaimed ? ' (back on his own ship)' : ''}, for ${serves.side === 'navy' ? serves.nation : serves.side}; ${this.connections.size} on board`);
     return { ok: true, shipId, name, reclaimed };
   }
@@ -284,6 +292,7 @@ export class HostCore {
     const c = this.connections.get(connId);
     if (!c) return;
     this.connections.delete(connId);
+    this.lines.delete(connId);
     if (c.shipId < 0) {
       this.log(`LEAVE: ${c.name} stops watching; ${this.connections.size} watching`);
       return;
@@ -308,6 +317,17 @@ export class HostCore {
     return null;
   }
 
+  private openLine(connId: number, shipId: number): void {
+    this.lines.set(connId, { stream: new SnapStream(shipId < 0 ? null : shipId, this.snapEvery), rate: new LineRate(this.snapEvery), got: -1 });
+  }
+
+  private tell(news: readonly SimEvent[]): void {
+    if (news.length === 0) return;
+    const events = JSON.parse(JSON.stringify(news, roundNumbers)) as SimEvent[];
+    this.common.tell(events);
+    for (const l of this.lines.values()) l.stream.tell(events);
+  }
+
   /** One simulation step plus the host's duties. False when the world stands still (nobody on board). */
   step(): boolean {
     if (!this.running) return false;
@@ -324,11 +344,11 @@ export class HostCore {
     }
     this.stats.steps += 1;
     const stepEvents = this.sim.takeEvents();
-    this.events.push(...stepEvents);
+    this.tell(stepEvents);
     if (this.arenaMode) return true; // E1-5b: no captains: no goals, no new sloops, no duties
     const told = stepGoals(this.world, stepEvents); // MP-13: goals of the captains; a goal reached is told to everybody
     for (const e of told) {
-      this.events.push(e);
+      this.tell([e]);
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.log(`GOAL: ${e.name}: ${e.text}`);
     }
     this.respawns();
@@ -340,7 +360,7 @@ export class HostCore {
   setFinance(on: boolean): boolean {
     if (on === this.showFinance) return false;
     this.showFinance = on;
-    this.keyNext = true;
+    this.common.needWhole();
     return true;
   }
 
@@ -348,7 +368,7 @@ export class HostCore {
   setRate(rate: number): boolean {
     if (!this.arenaMode || !Number.isFinite(rate) || rate < 1 || rate > 8 || rate === this.rate) return false;
     this.rate = Math.round(rate);
-    this.keyNext = true;
+    this.common.needWhole();
     return true;
   }
 
@@ -367,39 +387,86 @@ export class HostCore {
    * what only the host needs is left out (the bots' route and progress memory, the sight lists of ships that nobody steers),
    * and numbers are rounded to 3 decimals.
    *
+   * MOB-5: this one is for the tests; the host asks `snapshotFor` each person.
+   *
    * MP-8: most snapshots are PATCHES: only what changed since the snapshot before (`net/delta.ts`), about a fifth of the text. A whole
    * world (a "key snapshot", with the fog banks) goes first, then every `keyEverySeconds` seconds, and whenever somebody asks for it
    * (a new captain, a browser that missed a patch): then everybody gets the same whole world and the chain of patches begins again.
    */
   snapshot(): string {
-    const key = this.keyNext || this.lastBase === null || this.snapshotsMade % Math.max(1, Math.round((NET.keyEverySeconds / STEP_SECONDS) / this.snapEvery)) === 0;
-    this.snapshotsMade += 1;
-    this.keyNext = false;
-    const events = this.events;
-    this.events = [];
-    const slim = slimWorld(this.world, key, this.showFinance);
-    slim.events = []; // the screen plays the events of the message, not the list inside the world
-    const rounded = JSON.parse(JSON.stringify(slim, roundNumbers)) as Record<string, unknown>;
-    const base = { ...rounded }; // what the next patch is made against: the world without the fog (the browser moves the fog itself)
-    delete base.fog;
+    return this.send(this.common, this.snapEvery);
+  }
+
+  /** The next snapshot will be a whole world (a captain came, or a browser lost the thread). */
+  requestKey(): void {
+    this.common.needWhole();
+  }
+
+  /** MOB-5: the world of this step for the wire, made once and used for every player. */
+  private frame(): Frame {
     const tick = this.world.tick;
-    let text: string;
-    if (key) {
-      text = JSON.stringify({ t: 'snap', tick, world: rounded, events }, roundNumbers);
-      this.stats.keySnapshots += 1;
-    } else {
-      text = JSON.stringify({ t: 'snap', tick, from: this.lastTick, delta: makePatch(this.lastBase, base) ?? {}, events }, roundNumbers);
-    }
-    this.lastBase = base;
-    this.lastTick = tick;
+    if (this.made?.tick === tick && !this.stale) return this.made;
+    const slim = slimWorld(this.world, true, this.showFinance);
+    slim.events = []; // the screen plays the events of the message, not the list inside the world
+    const base = JSON.parse(JSON.stringify(slim, roundNumbers)) as Record<string, unknown>;
+    const fog = base.fog; // what the patches are made against is the world without the fog (the browser moves the fog itself)
+    delete base.fog;
+    this.stale = false;
+    this.made = { tick, base, fog };
+    return this.made;
+  }
+
+  private send(stream: SnapStream, every: number): string {
+    const { text, whole } = stream.next(this.frame(), every);
+    if (whole) this.stats.keySnapshots += 1;
     this.stats.snapshots += 1;
     this.stats.snapshotBytes += text.length;
     return text;
   }
 
-  /** The next snapshot will be a whole world (a captain came, or a browser lost the thread). */
-  requestKey(): void {
-    this.keyNext = true;
+  /** MOB-5: the first snapshot of a person who has just come aboard: a whole world. */
+  firstSnapshot(connId: number): string | null {
+    const line = this.lines.get(connId);
+    if (!line) return null;
+    this.stale = true; // (he changed the world in this very step)
+    line.stream.needWhole();
+    return this.send(line.stream, line.rate.every);
+  }
+
+  /** MOB-5: after a step: the snapshot for this person, or null (not his turn, or his line is full). */
+  snapshotFor(connId: number): string | null {
+    const line = this.lines.get(connId);
+    if (!line || this.world.tick % (line.rate.every * this.rate) !== 0) return null;
+    line.rate.look(line.got < 0 ? 0 : ((line.stream.sentTick - line.got) * STEP_SECONDS) / this.rate, line.rate.every * STEP_SECONDS);
+    return line.rate.holding ? null : this.send(line.stream, line.rate.every);
+  }
+
+  /** MOB-5: the page of this person has got the snapshot of this tick. */
+  got(connId: number, tick: number): void {
+    const line = this.lines.get(connId);
+    if (line && tick > line.got && tick <= line.stream.sentTick) line.got = tick;
+  }
+
+  /** MOB-5: his page missed a patch: his next snapshot is a whole world (the others do not notice). */
+  resync(connId: number): void {
+    this.lines.get(connId)?.stream.needWhole();
+  }
+
+  /** MOB-5: a captain gives a sign: who gets it (his friends first, then himself: so he sees it went out), or why not. */
+  sign(connId: number, sign: Sign, targetId?: number): { to: number[]; sign: SeenSign } | string {
+    const me = this.connections.get(connId);
+    if (!me || me.shipId < 0) return 'not aboard';
+    const why = signProblem(this.world, me.shipId, sign, targetId, this.signAt.get(me.shipId) ?? -1e9);
+    if (why) return why;
+    this.signAt.set(me.shipId, this.world.tick);
+    const mates = new Set(matesOf(this.world, me.shipId));
+    const to = [...this.connections].filter(([, c]) => mates.has(c.shipId)).map(([id]) => id);
+    return { to: [...to, connId], sign: { from: me.shipId, name: me.name, sign, ...(sign === 'hit' && targetId !== undefined ? { targetId } : {}) } };
+  }
+
+  /** MOB-5: how the lines are, for the log: ANNA 30/s, BOB 15/s (held 3). */
+  lineNotes(): string {
+    return [...this.lines].map(([id, l]) => `${this.connectionName(id) ?? '?'} ${Math.round(30 / l.rate.every)}/s${l.rate.holds > 0 ? ` (held ${l.rate.holds})` : ''}`).join(', ');
   }
 
   /** The world as text for a person who has just joined: no events (he has not seen the old ones), fog included. */

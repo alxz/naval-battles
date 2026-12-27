@@ -102,7 +102,7 @@ import { respawnSpot, soloStartSpot, seaHeading } from '../view/respawn';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
 import { LanClient } from '../net/lanClient';
-import { backWords, clearAway, lineStep, markAway, sameBerth, takeAway } from '../net/lineWatch';
+import { backWords, clearAway, LINE, lineStep, markAway, sameBerth, takeAway } from '../net/lineWatch';
 import type { Berth } from '../net/lineWatch';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
@@ -122,6 +122,9 @@ import { dayKey } from '../view/arenaCode';
 import { LanTools } from './LanTools';
 import { ActionButton } from './ActionButton';
 import { ShortLine } from './ShortLine';
+import { SignButton } from './SignButton';
+import { matesOf, SIGN_WORDS, signShip } from '../net/signs';
+import type { SeenSign } from '../net/signs';
 import { TouchMenu } from './TouchMenu';
 import { PORT_ACTION, actionWord } from '../view/actionWord';
 import type { ActionWord } from '../view/actionWord';
@@ -144,6 +147,7 @@ import type { ShipParams, ShipState, Side, SimEvent, World } from '../sim/types'
 import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../sim/world';
 import { FLEET, launchFleet } from '../sim/fleet';
 import { shipCard } from '../view/shipConsole';
+import { keepInvite, keptInvite, playerKey } from '../view/playerKey';
 import { SAVE_EVERY_SECONDS, clearSession, lastBattleStore, lastingStorage, loadLast, loadSession, saveSession } from '../view/sessionSave';
 import type { SessionSnapshot } from '../view/sessionSave';
 import { ShipConsole } from './ShipConsole';
@@ -160,7 +164,7 @@ import { falseFlagFor } from '../sim/nation';
 import { flagSeen, knownShips, observerSeesAll, shotSeen } from '../view/knownShips';
 import { makeFog } from '../sim/fog';
 import { speedScaleFor, wreckAlpha, wreckGone } from '../view/wreck';
-import { GEAR_CSS_H, actionButton, cornerTools, crossRects, hudLayout, isCompact, menuButton, messageStrip, stickRects, touchButtonRects } from '../view/hudLayout';
+import { GEAR_CSS_H, actionButton, cornerTools, crossRects, hudLayout, isCompact, menuButton, messageStrip, signRects, stickRects, touchButtonRects } from '../view/hudLayout';
 import type { Rect } from '../view/hudLayout';
 import type { ChartState } from '../view/chart';
 import { leadOffset, nearest, smoothToward } from '../view/combatCamera';
@@ -259,7 +263,7 @@ const TARGET_ID = 2;
 const SAIL_STEP = 0.25; // W / S change the sails by 25% per key press
 const MAX_FRAME_SECONDS = 0.25; // ignore longer pauses (e.g. after a tab switch)
 
-type KeyMap = Record<'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'CTRL' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'J' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'K' | 'SPACE', Phaser.Input.Keyboard.Key>;
+type KeyMap = Record<'N' | 'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'CTRL' | 'Q' | 'E' | 'R' | 'F' | 'G' | 'H' | 'I' | 'J' | 'M' | 'O' | 'Y' | 'V' | 'T' | 'L' | 'B' | 'C' | 'U' | 'P' | 'K' | 'SPACE', Phaser.Input.Keyboard.Key>;
 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
@@ -572,6 +576,8 @@ export class SeaScene extends Phaser.Scene {
       const query = new URLSearchParams(window.location.search);
       this.lanHost = join !== '' ? join : window.location.host;
       this.lanClient = new LanClient();
+      this.lanClient.key = playerKey(lastingStorage());
+      this.lanClient.invite = keptInvite(lastingStorage());
       this.sim = this.lanClient.sim;
       let remembered = '';
       try {
@@ -582,7 +588,7 @@ export class SeaScene extends Phaser.Scene {
       const asked = query.get('name') ?? remembered;
       this.lanPanel = new LobbyPanel(
         {
-          onAction: (action, name) => (action === 'start' ? this.lanClient?.start() : this.lanConnect(name, true)),
+          onAction: (action, name, code) => (action === 'start' ? this.lanClient?.start() : this.lanConnect(name, true, code)),
           onSide: (choice) => {
             this.lanClient?.chooseSide(choice); // LAN-3: my own side; the page remembers it for the next time
             try {
@@ -730,7 +736,7 @@ export class SeaScene extends Phaser.Scene {
       window.removeEventListener('keydown', modSync);
       window.removeEventListener('keyup', modSync);
     });
-    this.keys = keyboard.addKeys('W,A,S,D,Z,X,SHIFT,CTRL,Q,E,R,F,G,H,I,J,M,O,Y,V,T,L,B,C,U,P,K,SPACE') as KeyMap;
+    this.keys = keyboard.addKeys('N,W,A,S,D,Z,X,SHIFT,CTRL,Q,E,R,F,G,H,I,J,M,O,Y,V,T,L,B,C,U,P,K,SPACE') as KeyMap;
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
@@ -1816,6 +1822,7 @@ export class SeaScene extends Phaser.Scene {
     this.chart.setLegends(legendMarks(this.sim.world, this.ship(this.myId), this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-5b
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
     this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip }).concat(witnessPins(this.sim.world, this.chartState.sightings)); // JOB-1; CR-1: the witnesses
+    this.pinsNow = this.pinsNow.concat(this.signPins()); // MOB-5
     this.chart.setPins(this.pinsNow);
     this.minimap.setPins(this.pinsNow);
     this.chart.setVillages(this.arena ? spectatorVillages(this.sim.world) : chartVillages(this.sim.world, myShip)); // VIL-2
@@ -1852,6 +1859,8 @@ export class SeaScene extends Phaser.Scene {
     const chaseId = this.chase?.id ?? null;
     const picked = pickTarget(this.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team }])), chaseId, aimId);
     const target = picked === null ? undefined : this.ship(picked);
+    this.signTarget = target && !target.sunk && target.team !== myShip.team ? target.id : null;
+    this.signButton?.update(this.started && !this.paused && !myShip.sunk && !this.ended && !this.chart.isOpen() && !this.touchMenu?.isOpen() && !this.screenTaken() && this.hasMates(), this.signTarget !== null, cam.width, cam.height, this.touch !== null);
     this.cardTargetId = picked;
     const facts = target ? this.targetFacts(myShip, target, known[this.sim.world.ships.indexOf(target)]?.detail ?? 0, flag(this.sim.world.ships.indexOf(target))) : null;
     const rangeM = params ? gunRange(myShip, params) : 0;
@@ -2238,6 +2247,7 @@ export class SeaScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.P) && this.sim.world.economy?.hidden !== true) this.economyWindow.toggle(this.time.now); // E1-4: the economy window, 30 s
     if (Phaser.Input.Keyboard.JustDown(this.keys.O)) this.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.keys.T)) this.cycleSoloSpeed();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.N) && this.hasMates()) this.signButton?.toggle(); // MOB-5
     if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.callHelp(); // 13c: call the friends you see
     if (Phaser.Input.Keyboard.JustDown(this.keys.M)) this.chart.setOpen(!this.chart.isOpen());
     // M4-10 (your wish 4 Dec): no N any more: M opens and closes the chart, a click on it sets the route (D73).
@@ -2412,11 +2422,15 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** MP-4: the name is chosen: connect to the host (it answers with the lobby, or with the world of a game already running). */
-  private lanConnect(name: string, pick = false): void {
+  private lanConnect(name: string, pick = false, code = ''): void {
     const c = this.lanClient;
     if (!c || c.status === 'connecting' || c.status === 'lobby' || c.status === 'joined') return;
     const clean = name.trim().toUpperCase();
     if (clean === '') return;
+    if (code.trim() !== '') {
+      keepInvite(lastingStorage(), code);
+      c.invite = keptInvite(lastingStorage()) || code.trim().toUpperCase();
+    }
     try {
       window.localStorage.setItem('naval.lanName', clean);
     } catch {
@@ -2436,7 +2450,7 @@ export class SeaScene extends Phaser.Scene {
       this.joinLan(c);
       return;
     }
-    this.lanPanel?.render(lobbyView({ status: c.status, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost, choice: c.lobby?.choice ?? '', people: c.lobby?.people ?? [], running: c.lobby?.running ?? false }));
+    this.lanPanel?.render(lobbyView({ status: c.status, needInvite: c.needInvite, guest: c.guest, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost, choice: c.lobby?.choice ?? '', people: c.lobby?.people ?? [], running: c.lobby?.running ?? false }));
     void seconds;
   }
 
@@ -2455,6 +2469,10 @@ export class SeaScene extends Phaser.Scene {
   private keepLine(): void {
     const c = this.lanClient;
     if (!c || c.name === '' || document.visibilityState === 'hidden') return; // (asleep: nobody is here to take the ship back; never answered yet: the lobby panel asks for the name and has its own button)
+    if (c.needInvite) {
+      if (this.lanReady) this.lanReload(); // MOB-5: the owner has changed the code: the lobby asks for the new one
+      return;
+    }
     const step = lineStep({ status: c.status, silent: c.silentSeconds, sinceTry: c.sinceTrySeconds, tries: c.tries });
     if (step === 'fine') {
       if (this.lanLost && this.lanReady && c.status === 'joined' && c.sim.hasWorld) this.lanBack(c);
@@ -2552,8 +2570,10 @@ export class SeaScene extends Phaser.Scene {
   /** MP-3: the host has welcomed us and sent the world: start the battle on this screen as "you" = our ship. */
   private joinLan(c: LanClient): void {
     this.lanReady = true;
+    this.signButton ??= new SignButton(this, (sign) => c.giveSign(sign, sign === 'hit' ? (this.signTarget ?? undefined) : undefined));
+    c.onSign = (s) => this.seeSign(s);
     this.lanTools?.destroy();
-    this.lanTools = new LanTools({
+    this.lanTools = new LanTools(!c.guest, {
       onLogs: () => window.open(`${c.httpBase}/logs`, '_blank'),
       onSendLog: () => void this.sendLanLog(),
       onNewSea: () => void fetch(`${c.httpBase}/new`, { method: 'POST' }).catch(() => undefined),
@@ -4132,13 +4152,42 @@ export class SeaScene extends Phaser.Scene {
 
   private toastRead = false;
 
+  // ---- MOB-5: the signs of the captains of one side in a LAN game (net/signs.ts, scenes/SignButton.ts).
+  private signButton: SignButton | null = null;
+  private signTarget: number | null = null;
+  private signsNow: { s: SeenSign; untilMs: number }[] = [];
+
+  private hasMates(): boolean {
+    return this.lanClient !== null && !this.arena && matesOf(this.sim.world, this.myId).length > 0;
+  }
+
+  private seeSign(s: SeenSign): void {
+    const words = SIGN_WORDS[s.sign];
+    const mine = s.from === this.myId;
+    this.signsNow = this.signsNow.filter((o) => o.s.from !== s.from);
+    if (!mine || s.sign === 'hit') this.signsNow.push({ s, untilMs: this.time.now + LINE.signShowSeconds * 1000 });
+    this.say(mine ? `SENT: ${words}` : `${s.name}: ${words}!`, s.sign !== 'help' || mine, 4000);
+    if (mine) return;
+    this.sounds.playUi('bell', 0.6);
+    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: s.name, line: `${words}!`, good: s.sign !== 'help' });
+  }
+
+  /** A gold pin on the ship a sign points at (an arrow at the edge when she is off the screen), on the chart too, for some seconds. */
+  private signPins(): TaskPin[] {
+    this.signsNow = this.signsNow.filter((o) => o.untilMs > this.time.now);
+    return this.signsNow.flatMap(({ s }) => {
+      const ship = this.ship(signShip(s));
+      return ship && !ship.sunk ? [{ no: 0, mark: '!', x: ship.x, y: ship.y, note: s.sign === 'hit' ? SIGN_WORDS.hit : `${s.name}: ${SIGN_WORDS[s.sign]}` }] : [];
+    });
+  }
+
   /** MOB-1: what the edge arrows and pins keep clear of on a touch screen now. */
   private touchRects(w: number, h: number): Rect[] {
     if (this.arena) return Object.values(touchButtonRects(w, h));
     const b = touchButtonRects(w, h);
     const { move, fire } = crossRects(w, h);
     const tools = cornerTools(w, h);
-    return [move, menuButton(w, h), ...(this.look.guns ? (this.helpOn() ? Object.values(stickRects(w, h)) : [fire, b.gunsUp, b.gunsDown]) : []), ...(this.look.tools ? [tools.clock, tools.spyglass] : []), ...(this.actionNow ? [actionButton(w, h, this.look.guns)] : [])];
+    return [move, menuButton(w, h), ...(this.hasMates() ? [signRects(w, h, true).button] : []), ...(this.look.guns ? (this.helpOn() ? Object.values(stickRects(w, h)) : [fire, b.gunsUp, b.gunsDown]) : []), ...(this.look.tools ? [tools.clock, tools.spyglass] : []), ...(this.actionNow ? [actionButton(w, h, this.look.guns)] : [])];
   }
 
   /** MOB-3: does this point lie on the pad or the guns? */
