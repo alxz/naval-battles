@@ -30,9 +30,9 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Status (27 Dec 2026, version `CR-3b`, 2377 tests, last decision D182)
 - **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
 - **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180), CR-3a the governor (D181), CR-3b hunt and guard (D182): CR-3 is complete.
-- **Next:** CR-4 squadron (`next-stages-plan-en.md`).
+- **Next:** milestone "Reputation and myths" (`rep-myths-plan-ru.md`, agreed in talk 27 Dec): REP-1 reputation, dropped jobs, shipyard prices; FUN-1 incidents aboard and dice; FUN-2 sirens, St Elmo's fire, requests; HYD-1 hydra. Then CR-4 squadron (`next-stages-plan-en.md`).
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
-- **Start of a new chat:** `next-chat-start-2026-12-26.md`. Each step has its own section at the end of this file.
+- **Start of a new chat:** `next-chat-start-2026-12-27.md`. Each step has its own section at the end of this file.
 
 ## Status before (19 Dec 2026, version `GN-1`, 1580 tests)
 - **Title (D104, 5 Dec):** **Cane, Salt & Gunpowder**, by **AZap** (lexdev101@gmail.com), in `client/src/data/about.json`.
