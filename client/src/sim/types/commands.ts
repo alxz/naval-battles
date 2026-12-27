@@ -7,6 +7,9 @@ import type { AmmoType, Side } from './guns';
 import type { Mind } from './report';
 import type { Manoeuvre, StandingOrders } from './orders';
 
+/** CR-3a: what a governor can be asked for. */
+export type GovernorDeal = 'letter' | 'return' | 'pardon';
+
 /** Everything the player or a bot may do goes through a command. */
 export type Command =
   | { type: 'setRudder'; shipId: number; value: number; auto?: boolean } // auto: from the autopilot; a rudder input without it switches the autopilot off (D73)
@@ -65,6 +68,7 @@ export type Command =
   | { type: 'villageArms'; shipId: number; villageId: number; arms: ArmsKind | 'auto' } // VB-1f
   | { type: 'villageAnswer'; shipId: number; villageId: number; accept: boolean } // VB-1d: your village: the answer to the terms
   | { type: 'learnSkill'; shipId: number; skill: CaptainSkill } // CR-2: the free captain spends a point
+  | { type: 'governor'; shipId: number; deal: GovernorDeal; faction: string } // CR-3a: in a port: buy a letter against this side, give it back, or pay for peace with this side
   | { type: 'newLife'; shipId: number; headingRad: number } // CR-0: the career goes on after a lost ship
   | { type: 'villageCommand'; shipId: number; villageId: number; on: boolean } // LAN-4: you are at your village when they come: command the defence yourself
   | { type: 'villagePosts'; shipId: number; villageId: number; men: number[] } // LAN-4: ... your men on the three roads

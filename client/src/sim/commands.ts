@@ -2,6 +2,7 @@ import { watchSpies } from './spies';
 import { startManoeuvre } from './manoeuvre';
 import { besiege, blockRoad, sortieBy } from './siege';
 import { learnSkill } from './captain';
+import { governorDeal } from './governor';
 import { newLife } from './career';
 import { callForHelp } from './friends';
 import { callBoats } from './towFree';
@@ -277,6 +278,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'learnSkill':
       learnSkill(world, ship, command.skill);
+      break;
+    case 'governor':
+      governorDeal(world, ship, command.deal, command.faction);
       break;
     case 'newLife':
       newLife(world, ship, command.headingRad);

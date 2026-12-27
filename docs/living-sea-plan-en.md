@@ -230,5 +230,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | VB-2f | Spies and people | Done 26 Dec, `dev-log-vb-2f.md` |
 | ST-3 | Manoeuvres | Done 26 Dec, `dev-log-st-3.md` |
 | UI-11 | One letter size | Done 26 Dec, `dev-log-ui-11.md` |
+| CR-3a | The governor | Done 27 Dec, `dev-log-cr-3a.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

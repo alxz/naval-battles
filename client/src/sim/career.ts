@@ -10,6 +10,7 @@
 import careerJson from '../data/career.json';
 import { applySkills, stepCaptain } from './captain';
 import { applyCommand } from './commands';
+import { loseLetter, noteCaught, rewardFor } from './governor';
 import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
 import { setAgainst } from './missions';
@@ -72,6 +73,7 @@ function makeEnemy(world: World, me: ShipState, c: CareerState, faction: Faction
   me.foes = [...(me.foes ?? []), faction];
   delete c.strikes[faction];
   forgetWitnesses(world, c, (w) => w.faction === faction); // the news is out
+  if (c.letter?.from === faction) loseLetter(world, me, c, 'lost'); // CR-3a: he bit the hand that signed it
   world.events.push({ type: 'standing', shipId: me.id, faction, state: 'enemy' });
 }
 
@@ -86,6 +88,8 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   const c = world.career;
   const me = c && world.ships.find((s) => s.id === c.shipId);
   if (!c || !me) return;
+  if (c.letter) me.patron = c.letter.from;
+  else delete me.patron;
   if (!me.sunk) c.bestGold = Math.max(c.bestGold, Math.floor(me.gold ?? 0));
   const offend = (target: ShipState | undefined, how: 'hit' | 'boarding'): void => {
     if (!target || target.id === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id)) return;
@@ -118,13 +122,19 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
     } else if (e.type === 'villageStormed' && e.shipId === me.id) {
       if (isFaction(e.ownerBefore) && e.men > 0) makeEnemy(world, me, c, e.ownerBefore);
       if (e.won) c.villages += 1;
+    } else if (e.type === 'captured') {
+      if (e.byShipId === me.id && !e.retaken) noteCaught(world, c, ship(e.shipId)); // CR-3a
     } else if (e.type === 'sunk') {
+      if (e.byShipId === me.id && e.shipId !== me.id) rewardFor(world, me, c, e.shipId, true);
       if (e.byShipId === me.id && e.shipId !== me.id) c.sunk += 1;
       if (e.shipId === me.id) {
         c.lost += 1;
         c.purse = Math.floor((me.gold ?? 0) * p.lossGoldShare);
       }
-    } else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice !== 'release') {
+    } else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice === 'release') {
+      delete c.caught?.[e.shipId]; // let go: no reward
+    } else if (e.type === 'prizeChoice' && e.byShipId === me.id) {
+      rewardFor(world, me, c, e.shipId, false);
       c.taken += 1;
       if (e.choice === 'take') changeShip(world, me, ship(e.shipId), p);
     } else if (e.type === 'auction' && e.byShipId === me.id) {
@@ -142,6 +152,7 @@ function changeShip(world: World, me: ShipState, old: ShipState | undefined, p: 
   if (old) {
     delete old.foes;
     delete old.haggle;
+    delete old.patron;
   }
   const near = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
   const still = before.filter(near);
@@ -177,6 +188,7 @@ export function newLife(world: World, ship: ShipState, headingRad = 0, p: Career
   delete ship.cargo;
   delete c.purse;
   delete c.hurt;
+  delete c.caught;
   c.strikes = {};
   c.struckBy = [];
   forgetWitnesses(world, c, () => true);
@@ -185,10 +197,11 @@ export function newLife(world: World, ship: ShipState, headingRad = 0, p: Career
 }
 
 /** CR-1: what the ports call him: it follows from who is his enemy. */
-export function reputation(me: Pick<ShipState, 'foes'>): string {
+export function reputation(me: Pick<ShipState, 'foes' | 'patron'>): string {
   const pirates = !!me.foes?.includes('pirates');
   const nations = (me.foes ?? []).filter((f) => f !== 'pirates').length;
   if (pirates) return nations > 0 ? 'OUTCAST' : 'PIRATE HUNTER';
+  if (me.patron && nations <= 1) return 'PRIVATEER'; // CR-3a
   return nations === 0 ? 'FREE CAPTAIN' : nations === 1 ? 'RAIDER' : 'PIRATE';
 }
 

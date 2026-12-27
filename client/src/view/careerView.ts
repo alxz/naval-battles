@@ -91,7 +91,7 @@ export function standingMessage(e: SimEvent, myId: number): { title: string; lin
   const n = factionName(e.faction);
   const plural = e.faction === 'netherlands';
   if (e.state === 'warned') return { title: 'CAREFUL, CAPTAIN!', line: `YOU HIT A SHIP OF ${n}. ${CAREER.strikes - 1} MORE HITS AND ${n} WILL HUNT YOU`, good: false };
-  if (e.state === 'enemy') return { title: `${n} ${plural ? 'ARE' : 'IS'} YOUR ENEMY`, line: 'THEIR SHIPS, PORTS AND VILLAGES FIGHT YOU NOW. ANOTHER SHIP CLEARS YOUR NAME, IF THEY DO NOT SEE YOU CHANGE', good: false };
+  if (e.state === 'enemy') return { title: `${n} ${plural ? 'ARE' : 'IS'} YOUR ENEMY`, line: 'THEIR SHIPS, PORTS AND VILLAGES FIGHT YOU NOW. A GOVERNOR MAKES PEACE FOR GOLD; ANOTHER SHIP, TAKEN UNSEEN, CLEARS YOUR NAME TOO', good: false };
   if (e.state === 'seen') {
     const ships = e.ships ?? 0;
     const who = [ships > 0 ? `${ships} ${ships === 1 ? 'SHIP' : 'SHIPS'}` : '', e.boat ? 'A BOAT WITH SURVIVORS' : ''].filter((x) => x !== '').join(' AND ');
@@ -107,7 +107,7 @@ export function careerSection(world: World, me: ShipState): CardSection | null {
   if (!c || c.shipId !== me.id) return null;
   return {
     title: `${reputation(me)}, LEVEL ${levelOf(c.xp ?? 0)}, DAY ${careerDay(world)}`,
-    cells: standings(me).map((s) => ({ icon: s.enemy ? 'swords' : 'flag', label: s.faction === 'pirates' ? 'PIRATES' : s.faction === 'netherlands' ? 'DUTCH' : factionName(s.faction), value: s.enemy ? 'ENEMY' : c.witnesses?.some((w) => w.faction === s.faction) ? 'WITNESS' : 'PEACE', dim: false })),
+    cells: standings(me).map((s) => ({ icon: s.enemy ? 'swords' : 'flag', label: s.faction === 'pirates' ? 'PIRATES' : s.faction === 'netherlands' ? 'DUTCH' : factionName(s.faction), value: s.enemy ? 'ENEMY' : c.letter?.from === s.faction ? 'PATRON' : c.witnesses?.some((w) => w.faction === s.faction) ? 'WITNESS' : 'PEACE', dim: false })),
     note: newsLine(world) || `${world.jobBook?.done[me.id] ?? 0} JOBS   ${c.sunk} SUNK   ${c.taken} TAKEN   ${c.lost} SHIPS LOST   MOST GOLD ${c.bestGold}`,
   };
 }

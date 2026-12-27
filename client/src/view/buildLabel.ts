@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'ST-3 the helm obeys: 80, 140 or 250 metres off her with the broadside on, HER STERN, RUN, STOP (keys 5 to 9 and 0, a square HELM on a touch screen). Two bots against one: the farther goes for her stern. UI-11 one letter size for the whole game, SMALL, NORMAL, LARGE: windows, boarding, village fight; the switch a:A is on every fight screen.';
+export const BUILD_NOTE = 'CR-3a the governor, in a career: a new door in every port. A letter of marque pays for every enemy ship you sink or take and halves the prices of your patron. Peace for gold with a side that hunts you, also through the governor of another nation. The Dutch agent speaks for his guild, the chief for the Brotherhood. Five new portraits.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

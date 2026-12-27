@@ -71,6 +71,10 @@ export interface CardView {
   tavern?: boolean;
   /** SH-1: ... and a SHIPYARD button. */
   shipyard?: boolean;
+  /** CR-3a: ... and a GOVERNOR button (a career); `sign`: somebody there can make peace for you. */
+  governor?: { sign: boolean };
+  /** CR-3a: you hold this nation's letter of marque. */
+  patron?: boolean;
   /** UI-10: ... and a CAPTAIN button (a career); `star`: he has a point to spend. */
   captain?: { star: boolean };
   title: string;
@@ -183,7 +187,7 @@ export function portCardView(input: CardInput): CardView {
     { label: 'Flag', value: nationName(owner) },
     { label: 'Kind', value: port.haven ? 'Pirate haven' : cap(town?.size ?? 'small') + ' colonial port' },
   ];
-  if (relation) overview.push({ label: 'To you', value: cap(RELATION_WORDS[relation]), tone: relation === 'enemy' ? 'bad' : relation === 'own' ? 'good' : undefined });
+  if (relation) overview.push({ label: 'To you', value: cap(relation === 'own' && viewer?.patron && viewer.patron === port.owner ? 'your patron' : RELATION_WORDS[relation]), tone: relation === 'enemy' ? 'bad' : relation === 'own' ? 'good' : undefined });
   if (viewer?.offender?.port === index) overview.push({ label: 'Your standing', value: 'OFFENDER: the shore guns fire at you', tone: 'bad' });
   if (poor === true) overview.push({ label: 'Purse', value: 'Poor: slow guns, no repair for its fleet', tone: 'bad' });
   overview.push({ label: 'Safe water', value: `${DAMAGE.port.safeRange} m: no fighting` });

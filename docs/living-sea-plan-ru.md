@@ -230,5 +230,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | VB-2f | Шпионы и жители | Сделано 26 дек, `dev-log-vb-2f-ru.md` |
 | ST-3 | Манёвры | Сделано 26 дек, `dev-log-st-3-ru.md` |
 | UI-11 | Один размер букв | Сделано 26 дек, `dev-log-ui-11-ru.md` |
+| CR-3a | Губернатор | Сделано 27 дек, `dev-log-cr-3a-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

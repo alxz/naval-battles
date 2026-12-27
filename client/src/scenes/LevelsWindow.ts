@@ -15,6 +15,8 @@ export interface LevelsHooks {
   view: (id: number) => LevelsView | null;
   /** YES was pressed for this row. */
   buy: (row: string) => void;
+  /** CR-3a: another man was chosen. */
+  tab?: (key: string) => void;
   /** You went out yourself. */
   left: (id: number) => void;
 }
@@ -131,6 +133,21 @@ export class LevelsWindow {
     if (key === this.key) return;
     this.key = key;
     this.head.replaceChildren(el('h1', 'sy-name', view.title), el('div', 'sy-purse', view.line));
+    if (view.tabs) {
+      const tabs = el('div', 'sy-tabs');
+      for (const t of view.tabs) {
+        const b = el('button', t.on ? 'sy-tab on' : 'sy-tab', t.alert ? `${t.label} !` : t.label);
+        b.addEventListener('click', () => {
+          this.hooks.tab?.(t.key);
+          this.lastMade = 0;
+          this.rows.scrollTop = 0;
+        });
+        tabs.append(b);
+      }
+      this.head.append(tabs);
+    }
+    this.root.classList.toggle('sy-talk', view.speech !== undefined);
+    if (view.speech) this.head.append(el('div', 'sy-speech', `"${view.speech}"`));
     const at = this.rows.scrollTop;
     this.rows.replaceChildren(...view.rows.map((r) => this.rowEl(r)));
     this.rows.scrollTop = at;
@@ -214,8 +231,11 @@ const CSS = `
 .sy-right{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:12px 16px;background:linear-gradient(#f0e2b6,#e2cd92);border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;}
 .sy-name{margin:0 130px 4px 0;font:bold 1.05em/1.35 "Press Start 2P",monospace;color:#8a2a1a;}
 .sy-purse{white-space:pre-wrap;margin:0 130px 8px 0;color:#5a3a10;}
+.sy-tabs{display:flex;gap:8px;margin:0 0 8px;}.sy-tab{font:bold .9em Silkscreen,monospace;min-height:40px;padding:4px 14px;color:#5a3a10;background:#d3bf8c;border:2px solid #8a6a34;border-radius:3px;cursor:pointer;}.sy-tab.on{color:#2a190c;background:linear-gradient(#e6c35c,#b8902f);border-color:#160b04;}
+.sy-speech{margin:0 0 10px;color:#6a2a1a;}
 .sy-rows{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;-webkit-overflow-scrolling:touch;}
 .sy-row{flex:1 0 auto;display:flex;align-items:center;gap:12px;padding:8px 12px;border:2px solid #8a6a34;background:#f8ecc8;}
+.sy-talk .sy-row{flex:0 0 auto;}
 .sy-text{flex:1 1 auto;min-width:0;}
 .sy-title{display:flex;align-items:center;gap:12px;font-size:1.1em;}
 .sy-pips{display:flex;gap:5px;}.sy-pips i{width:14px;height:14px;border:2px solid #2a190c;background:#cdb98a;box-sizing:border-box;}.sy-pips i.on{background:#e0a020;}
@@ -233,5 +253,5 @@ const CSS = `
 .sy-box{max-width:min(27em,92vw);box-sizing:border-box;padding:16px;background:#f0e2b6;border:3px solid #c9a24a;box-shadow:0 0 0 3px #160b04;text-align:center;}
 .sy-q{color:#8a2a1a;font-weight:bold;margin-bottom:6px;}.sy-box p{margin:10px 0;font-size:.8em;color:#5a3a10;}
 .sy-buttons{display:flex;gap:16px;justify-content:center;}
-@media (max-height:520px){.sy-root{--fr:12px;--fs:14px;gap:10px;}.sy-root.sy-s0{--fs:12px;}.sy-root.sy-s2{--fs:18px;}.sy-left{flex-basis:30%;}.sy-right{padding:6px 10px;}.sy-rows{gap:4px;}.sy-row{padding:2px 10px;}.sy-purse{margin-bottom:4px;}.sy-title{font-size:1em;line-height:1.15;}.sy-fx{margin-top:0;line-height:1.12;}.sy-pips i{width:11px;height:11px;}}
+@media (max-height:520px){.sy-root{--fr:12px;--fs:14px;gap:10px;}.sy-root.sy-s0{--fs:12px;}.sy-root.sy-s2{--fs:18px;}.sy-left{flex-basis:30%;}.sy-right{padding:6px 10px;}.sy-rows{gap:4px;}.sy-tabs{margin-bottom:3px;}.sy-tab{min-height:34px;padding:2px 10px;}.sy-speech{margin-bottom:4px;line-height:1.15;}.sy-row{padding:2px 10px;}.sy-purse{margin-bottom:4px;}.sy-title{font-size:1em;line-height:1.15;}.sy-fx{margin-top:0;line-height:1.12;}.sy-pips i{width:11px;height:11px;}}
 `;

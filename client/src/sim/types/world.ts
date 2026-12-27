@@ -73,6 +73,9 @@ export interface CareerState {
   hurt?: { men: number; tick: number }; // CR-2: men lost in the fights since the surgeon last worked, and when the last one fell
   witnesses?: Witness[]; // CR-1: who saw him and has not told yet
   purse?: number; // the gold saved from a lost ship, for the new life
+  letter?: { from: string; against: string; paid: number; ships: number }; // CR-3a: his letter of marque: whose, against whom, what it brought so far
+  pardons?: Record<string, number>; // CR-3a: how often each side forgave him (the next time costs more)
+  caught?: Record<number, { faction: string; shipClass: string }>; // CR-3a: ships he holds and has not decided about: the reward waits for that
   sunk: number;
   taken: number;
   villages: number;

@@ -237,6 +237,8 @@ import { captainMessage, captainView } from '../view/captain';
 import { CAPTAIN_SKILLS, freePoints, learningPlace } from '../sim/captain';
 import { REFIT_PLACES } from '../sim/refit';
 import { LevelsWindow } from './LevelsWindow';
+import { dealOf, governorMessage, governorView, peaceHere } from '../view/governor';
+import { hostsOf } from '../sim/governor';
 import { CaptainStar } from './CaptainStar';
 import { TavernWindow } from './TavernWindow';
 import { rumourText, tavernView } from '../view/tavern';
@@ -388,6 +390,8 @@ export class SeaScene extends Phaser.Scene {
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
   private tavern!: TavernWindow; // TAV-1: the room over the whole screen
+  private governor!: LevelsWindow; // CR-3a: the governor of the port, the Dutch agent, the chief of the Brotherhood
+  private governorHost = ''; // who of them
   private captainWindow!: LevelsWindow; // CR-2: the free captain's skills
   private captainFrom = -1; // UI-10: the port card he came from
   private captainStar!: CaptainStar;
@@ -666,6 +670,7 @@ export class SeaScene extends Phaser.Scene {
       act: (id) => this.boardAct(id), // LS-6: the quest board's buttons
       tavern: (index) => this.openTavern(index), // TAV-1
       shipyard: (index) => this.openShipyard(index), // SH-1
+      governor: (index) => this.openGovernor(index), // CR-3a
       captain: (index) => { // UI-10
         this.openCaptain();
         this.captainFrom = this.captainWindow.isOpen() ? index : -1;
@@ -681,6 +686,17 @@ export class SeaScene extends Phaser.Scene {
       left: (port) => this.backToPort(port),
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shipyard.destroy());
+    this.governor = new LevelsWindow({
+      view: (i) => this.governorFor(i),
+      tab: (key) => (this.governorHost = key),
+      buy: (row) => {
+        const d = dealOf(row);
+        if (d) this.sim.queueCommand({ type: 'governor', shipId: this.myId, ...d });
+        this.tavernStep = true;
+      },
+      left: (port) => this.backToPort(port),
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.governor.destroy());
     this.captainWindow = new LevelsWindow({
       view: () => {
         const me = this.ship(this.myId);
@@ -1518,7 +1534,7 @@ export class SeaScene extends Phaser.Scene {
           this.boardToast = { toast: nm, until: this.time.now + toastMs(6000) };
         }
       }
-      const sm = standingMessage(e, this.myId); // CR-0: a side thinks otherwise of the free captain
+      const sm = standingMessage(e, this.myId) ?? governorMessage(e, this.myId); // CR-0: a side thinks otherwise of the free captain
       if (sm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...sm });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAREER: ${sm.title}. ${sm.line}`);
@@ -4116,6 +4132,7 @@ export class SeaScene extends Phaser.Scene {
     else if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
     else if (this.boardToast && this.boardToast.until > this.time.now) this.closeToast(); // HC-5: ... and a game message
     else if (this.captainWindow.isOpen()) this.captainWindow.back(); // CR-2
+    else if (this.governor.isOpen()) this.governor.back(); // CR-3a
     else if (this.shipyard.isOpen()) this.shipyard.back(); // SH-1
     else if (this.tavern.isOpen()) this.tavern.back(); // TAV-1
     else if (this.portCard.isOpen()) this.portCard.close();
@@ -4591,12 +4608,12 @@ export class SeaScene extends Phaser.Scene {
     const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
     const card = portCardView({ world: this.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.arena || this.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
     const career = this.arena ? undefined : this.sim.world.career;
-    return { ...card, tavern: !this.arena, shipyard: !this.arena, ...(career ? { captain: { star: freePoints(career) > 0 } } : {}) };
+    return { ...card, tavern: !this.arena, shipyard: !this.arena, ...(career ? { captain: { star: freePoints(career) > 0 } } : {}), ...(career && hostsOf(port).length > 0 ? { governor: { sign: !!me && peaceHere(me, port) } } : {}), ...(me?.patron !== undefined && me.patron === port.owner ? { patron: true } : {}) };
   }
 
   /** A window covers the screen and Solo stands still: the tavern, the shipyard, the captain's skills. */
   private houseOpen(): boolean {
-    return this.tavern.isOpen() || this.shipyard.isOpen() || this.captainWindow.isOpen();
+    return this.tavern.isOpen() || this.shipyard.isOpen() || this.governor.isOpen() || this.captainWindow.isOpen();
   }
 
   /** CR-2: the window of the captain's skills (a career only): the star, the key J, the pause window. */
@@ -4621,6 +4638,22 @@ export class SeaScene extends Phaser.Scene {
     if (safePortIndex(me.x, me.y) !== index) return this.portCard.hint('COME INTO THE PORT TO USE THE SHIPYARD');
     this.portCard.close();
     this.shipyard.open(index);
+  }
+
+  /** CR-3a: ask to be received in the port you lie in (a career only). */
+  private openGovernor(index: number): void {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk || !this.started || !this.sim.world.career) return;
+    if (safePortIndex(me.x, me.y) !== index) return this.portCard.hint('COME INTO THE PORT TO BE RECEIVED');
+    this.portCard.close();
+    this.governorHost = '';
+    this.governor.open(index);
+  }
+
+  private governorFor(index: number): LevelsView | null {
+    const me = this.ship(this.myId);
+    if (!me || me.sunk || safePortIndex(me.x, me.y) !== index) return null;
+    return governorView(this.sim.world, me, index, this.governorHost, PORTS);
   }
 
   private shipyardFor(index: number): LevelsView | null {
@@ -4673,9 +4706,11 @@ export class SeaScene extends Phaser.Scene {
     if (this.paused || this.ended) {
       this.tavern.close();
       this.shipyard.close();
+      this.governor.close();
       this.captainWindow.close();
     }
     this.captainWindow.update(this.game.loop.delta / 1000, false);
+    this.governor.update(this.game.loop.delta / 1000, false);
     this.shipyard.update(this.game.loop.delta / 1000, this.lanOn());
     this.tavern.update(this.game.loop.delta / 1000, this.lanOn());
     const me = this.arena ? undefined : this.ship(this.myId);

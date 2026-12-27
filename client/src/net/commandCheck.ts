@@ -13,7 +13,7 @@ import { MANOEUVRES } from '../sim/manoeuvre';
 import type { AttackPlan, Command, DefencePlan, PrizeChoice, Side, AssaultMeans, WaveStyle } from '../sim/types';
 
 /** The host's own commands: a client may never send them. */
-type HostOnly = 'setWind' | 'setNet' | 'placeShip' | 'addCaptain' | 'removeCaptain' | 'setBot' | 'grantMap' | 'newLife' | 'learnSkill';
+type HostOnly = 'setWind' | 'setNet' | 'placeShip' | 'addCaptain' | 'removeCaptain' | 'setBot' | 'grantMap' | 'newLife' | 'learnSkill' | 'governor';
 export type ClientCommandType = Exclude<Command['type'], HostOnly>;
 
 /** The fields of a message, nothing known about them yet. */

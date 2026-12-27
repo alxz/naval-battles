@@ -2,7 +2,7 @@
 import type { IconKey } from './boardingIcons';
 import type { CardTab, CardView } from './portCard';
 
-export type TileId = 'tavern' | 'yard' | 'trade' | 'repair' | 'jobs' | 'news' | 'captain' | 'leave';
+export type TileId = 'tavern' | 'yard' | 'trade' | 'repair' | 'jobs' | 'news' | 'captain' | 'governor' | 'leave';
 
 export interface PortTile {
   id: TileId;
@@ -32,6 +32,7 @@ export function portTiles(v: CardView): PortTile[] {
     tile('jobs', 'paper', 'JOBS', page('board') && (jobs > 0 || mine), { page: 'board', badge: mine ? '!' : jobs > 0 ? String(jobs) : '', why: 'NO JOBS TODAY' }),
     tile('news', 'news', 'NEWS', page('news'), { page: 'news', why: 'NO NEWS YET' }),
     tile('captain', 'veteran', 'CAPTAIN', v.captain !== undefined, { badge: v.captain?.star ? '!' : '', why: 'ONLY IN A CAREER' }),
+    ...(v.governor ? [tile('governor', 'shield', v.nation === 'pirates' ? 'CHIEF' : 'GOVERNOR', true, { badge: v.governor.sign ? '!' : '' })] : []), // CR-3a
     tile('leave', 'exit', 'LEAVE', true),
   ];
 }
@@ -42,9 +43,10 @@ export interface PortHead {
 }
 
 /** The line over the squares: what this port is to you, in two words. */
-export function portHead(v: Pick<CardView, 'relation' | 'wanted'>): PortHead {
+export function portHead(v: Pick<CardView, 'relation' | 'wanted' | 'patron'>): PortHead {
   if (v.wanted) return { words: 'YOU ARE WANTED', tone: 'bad' };
   if (v.relation === 'enemy') return { words: 'ENEMY PORT', tone: 'bad' };
+  if (v.patron) return { words: 'YOUR PATRON', tone: 'good' }; // CR-3a
   if (v.relation === 'own') return { words: 'YOUR FLAG', tone: 'good' };
   if (v.relation === 'friend') return { words: 'FRIENDS', tone: 'good' };
   return { words: v.relation === 'neutral' ? 'NEUTRAL PORT' : 'THE PORT', tone: '' };

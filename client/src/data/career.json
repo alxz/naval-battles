@@ -38,5 +38,12 @@
       "sharePerPoint": 0.1,
       "calmSeconds": 45
     }
+  },
+  "governor": {
+    "letterGold": 250,
+    "rewardShare": 0.06,
+    "pardonGold": 200,
+    "pardonMore": 0.5,
+    "brokerShare": 0.5
   }
 }

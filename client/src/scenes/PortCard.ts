@@ -41,6 +41,8 @@ export interface PortCardHooks {
   tavern?: (index: number) => void;
   /** SH-1: the SHIPYARD button was pressed. */
   shipyard?: (index: number) => void;
+  /** CR-3a: the GOVERNOR button was pressed. */
+  governor?: (index: number) => void;
   /** UI-10: the CAPTAIN button was pressed. */
   captain?: (index: number) => void;
 }
@@ -270,7 +272,7 @@ export class PortCard {
     }
     this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.home, view.relation, view.wanted, view.guns, view.tabs.find((t) => t.id === 'board')?.rows.length, this.tab, view.tavern, view.shipyard, view.captain, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
+    const key = JSON.stringify([this.home, view.relation, view.wanted, view.guns, view.tabs.find((t) => t.id === 'board')?.rows.length, this.tab, view.tavern, view.shipyard, view.captain, view.governor, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     this.card.classList.toggle('pc-home', this.home);
@@ -294,6 +296,7 @@ export class PortCard {
     const doors: HTMLButtonElement[] = [];
     if (view.tavern) doors.push(this.doorEl('Tavern', this.hooks.tavern));
     if (view.shipyard) doors.push(this.doorEl('Shipyard', this.hooks.shipyard));
+    if (view.governor) doors.push(this.doorEl(`${view.nation === 'pirates' ? 'The chief' : 'Governor'}${view.governor.sign ? ' *' : ''}`, this.hooks.governor)); // CR-3a
     if (view.captain) doors.push(this.doorEl(view.captain.star ? 'Captain *' : 'Captain', this.hooks.captain));
     this.tabs.children[0]?.after(...doors);
     if (this.hooks.touch) this.tabs.replaceChildren(...this.pageHead(view)); // MOB-3b
@@ -351,7 +354,7 @@ export class PortCard {
     this.tabs.replaceChildren(line);
     this.setActions([]);
     const grid = document.createElement('div');
-    grid.className = 'pc-tiles';
+    grid.className = view.governor ? 'pc-tiles nine' : 'pc-tiles';
     grid.append(...portTiles(view).map((t) => this.tileEl(t)));
     this.body.classList.remove('pc-board');
     this.body.replaceChildren(grid);
@@ -381,6 +384,7 @@ export class PortCard {
       else if (t.page) this.goTo(t.page);
       else if (t.id === 'tavern') this.hooks.tavern?.(this.index);
       else if (t.id === 'yard') this.hooks.shipyard?.(this.index);
+      else if (t.id === 'governor') this.hooks.governor?.(this.index);
       else if (t.id === 'captain') this.hooks.captain?.(this.index);
     });
     return b;
@@ -712,6 +716,7 @@ const CSS = `
 .pc-line b{margin-left:auto;width:32px;height:32px;line-height:28px;text-align:center;border:2px solid #2a190c;border-radius:50%;font:bold 16px/28px "Press Start 2P",monospace;color:#2a190c;background:linear-gradient(#f0d070,#c19a38);}
 .pc-home .pc-body{overflow:hidden;padding:8px;display:flex;}
 .pc-tiles{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;}
+.pc-tiles.nine{grid-template-columns:repeat(5,minmax(0,1fr));}.pc-tiles.nine .pc-tile:nth-child(8){grid-column:span 2;}
 .pc-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;min-width:0;min-height:0;padding:4px 0;font:clamp(14px,2.35vw,26px) Silkscreen,monospace;color:#ffe9b0;background:#4a2e18;border:3px solid #c9a24a;cursor:pointer;}
 .pc-iconbox{height:84px;display:flex;align-items:center;}.pc-small .pc-iconbox{height:48px;}
 .pc-tile:active{background:#6b4526;}

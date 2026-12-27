@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- CR-3a: CR-3a the governor, in a career: a new door in every port. A letter of marque pays for every enemy ship you sink or take and halves the prices of your patron. Peace for gold with a side that hunts you, also through the governor of another nation. The Dutch agent speaks for his guild, the chief for the Brotherhood. Five new portraits.
 - ST-3: ST-3 the helm obeys: 80, 140 or 250 metres off her with the broadside on, HER STERN, RUN, STOP (keys 5 to 9 and 0, a square HELM on a touch screen). Two bots against one: the farther goes for her stern. UI-11 one letter size for the whole game, SMALL, NORMAL, LARGE: windows, boarding, village fight; the switch a:A is on every fight screen.
 - VB-2f: VB-2f: spies and people. Your spy stays in the village and whispers their style before each round: right two times out of three, unless the captain on the walls has bought him. Men of straw make a weak road look strong. A tavern sells an informer in a village. The people of a taken or starving village may rise against the guard. LAN and bots
 - VB-2e: VB-2e: relief and siege. In a storm men of the next village or of a ship run to help, both sides see when: be faster, or send a party to block the road. Or besiege: food and courage sink, men slip away, a white flag may go up, but the chest melts, guns fire, ships come. A captain on his walls strikes back with a sortie. LAN and bots
