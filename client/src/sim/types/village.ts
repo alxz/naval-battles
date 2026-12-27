@@ -130,6 +130,7 @@ export interface Landing {
   posts?: number[]; // LAN-4: ... and how he posted his men on the three roads (shares)
   trick?: VillageTrick; // VB-2c: what the captain on the walls has prepared (a LAN host tells the others of a bonfire only)
   siege?: Siege; // VB-2e
+  counter?: boolean; // VB-2f: the captain on the walls pays people who watch for spies (stays on a LAN host)
   helped?: boolean; // VB-2e: a relief has already been sent for this landing
   deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
 }
@@ -169,14 +170,14 @@ export type ArmsKind = 'pikes' | 'muskets' | 'water';
 
 export type AssaultKind = 'hamlet' | 'stockade' | 'garrison';
 export type AssaultMeans = 'axes' | 'fire' | 'smoke' | 'grenades' | 'powder' | 'gun';
-export type VillageDeed = 'spy' | 'bribe' | 'gate' | 'buy';
+export type VillageDeed = 'spy' | 'bribe' | 'gate' | 'buy' | 'revolt'; // VB-2f: revolt: the villagers rise against those who took their village
 export type CitadelChoice = 'terms' | 'storm';
 
 /** VB-2c: where the smoke of a burning field goes: over the village, into the eyes of those on the beach, over the left or the right road. */
 export type SmokeWay = 'village' | 'beach' | 'left' | 'right';
 
 /** VB-2c: what the captain on the walls prepares, one thing at most: men hidden in the bushes, a bonfire (at night), his own field set alight. */
-export type VillageTrick = 'none' | 'ambush' | 'fire' | 'burn' | 'grape'; // VB-2d: grape: a gun of the village turned to the gate
+export type VillageTrick = 'none' | 'ambush' | 'fire' | 'burn' | 'grape' | 'dummies'; // VB-2d: grape: a gun of the village turned to the gate; VB-2f: dummies: men of straw on the weakest road
 
 /** VB-2d: what the guns did in a round: the broadside of the ship, the field gun (the gate down, grape, no shot because they rushed it, lost). */
 export interface GunNews {
@@ -239,6 +240,11 @@ export interface VillageDeeds {
   spied: boolean; // the split of the watch is known
   bribedRoad?: number; // half of this road's watch has gone
   gateOpen: boolean; // a peasant opens the gate at night
+  // VB-2f
+  insider?: boolean; // a man of yours is in the village: before each round he whispers their style
+  informer?: boolean; // ... he lives there (hired in a tavern): he knows the men of straw, and the villagers trust him
+  turned?: boolean; // the captain on the walls has bought him: he lies (stays on a LAN host)
+  revolt?: boolean; // the villagers will rise
 }
 
 /** VB-2b: the land beside a road (sim/villageLand.ts). */
@@ -315,6 +321,10 @@ export interface Assault {
   dSpirit: number;
   nextD?: WaveStyle; // the defenders' style (stays on a LAN host);  of the coming round, chosen before the attacker plans
   cry: WaveStyle; // what their captain shouts (true or a lie)
+  whisper?: WaveStyle; // VB-2f: the style the man inside whispers for the coming round
+  misheard?: number; // VB-2f: rounds in which he was wrong
+  straw?: { road: number; men: number }; // VB-2f: men of straw on this road: they are seen till round 1 is over
+  revolt?: number; // VB-2f: so many of the guard hold the angry villagers on the square
   lastA?: WaveStyle;
   away: number; // defenders who left the watch (bribed): they are back if the village holds
   inBoats: number; // attackers who went back to the boats
@@ -395,17 +405,35 @@ export interface AssaultParams {
   orderSeconds: number; // LAN-4: a captain on the walls has this long for his order when the attacker is ready
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard
   kinds: Record<AssaultKind, { spirit: number; cryTruth: number; gate: boolean; citadel: 'none' | 'house' | 'church'; pikes: boolean; cannon: boolean; bell: [number, number]; maxRounds: number; terms: number; buy: number }>;
-  deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; buy: { goldPerMan: number; slope: number } };
+  deeds: { spy: DeedChance; bribe: DeedChance; gate: DeedChance; revolt: DeedChance; buy: { goldPerMan: number; slope: number } };
   night: { lost: number; torchSpirit: number; fireLight: number; bonfire: number }; // VB-2c: without lights this share comes a round late; ...; the light of a fire against a hidden party; how often a village keeps a bonfire
   ambush: { share: number; kill: number; least: number; habit: number; rush: number; volley: number; hold: number; dark: number; cover: number; spirit: number; wary: number }; // VB-2c
   burn: Record<SmokeWay, BurnEffect> & { minWind: number; minutes: number; cost: number; homeCost: number; water: number }; // VB-2c
   guns: { full: number; gate: number; kill: number; spirit: number; earth: number; silence: number; crew: number; grape: number; cost: number }; // VB-2d
   relief: { villageM: number; shipM: number; share: number; keep: number; least: number; most: number; shipRounds: number; nearM: number; nearRounds: number; farRounds: number; night: number; spirit: number; blockShare: number; blockLeast: number; kill: number; back: number; flee: number }; // VB-2e
   siege: { watchSeconds: number; base: number; perRich: number; most: number; fed: number; hungry: number; wornMost: number; flee: number; flag: number; chest: number; leastMen: number; leastShare: number; picket: number; reliefLater: number; sortie: number; sortieNight: number; sortieShare: number; sortieLeast: number; sortieFactor: number; sortieFood: number; sortieSpirit: number; sortieRest: number }; // VB-2e
+  spies: SpyParams; // VB-2f
   lieShift: number; // AI-1: when the attacker has just believed a shout, the next one is so much less often true
   bosun: { good: number; even: number; readySeconds: number; speed: number }; // VB-2a: the quick storm; AI-1: his words for the odds
   bot: { feintMen: number };
   brain: BrainParams;
+}
+
+/** VB-2f: the man inside, the men of straw, the villagers who rise. */
+export interface SpyParams {
+  truth: number; // how often the man inside is right
+  counterGold: number; // what it costs to have spies watched for
+  strawShare: number; // of the garrison: so many men of straw ...
+  strawLeast: number; // ... and never fewer
+  strawHabit: number; // a village left to itself puts them up on this share of the days
+  revoltShare: number; // of the guard: must hold the square against the villagers
+  revoltSpirit: number;
+  revoltWorn: number; // a village that was not stormed rises only when a siege has taken this much courage
+  revoltHungry: number; // hunger adds up to this to the chance
+  informer: number; // ... an informer this
+  doubt: number; // wrong so many times: a computer no longer listens to him
+  walls: number; // ... and a captain on the spot leaves this share of it
+  most: number;
 }
 
 export interface DeedChance {

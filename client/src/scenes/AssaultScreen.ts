@@ -5,8 +5,9 @@
 import Phaser from 'phaser';
 import type { GunNews, AssaultMeans, CitadelChoice, Mind, SimEvent, TrailEnd, VillageDeed, WaveStyle } from '../sim/types';
 import {
-  MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces, trailOdds,
+  MEANS_WORDS, READY_SECONDS, ROAD_WORDS, assaultLayout, assaultResult, deedRow, defaultParty, defaultSplit, movedMen, nextMeans, stylesWithTerms, tagPlaces, trailOdds,
 } from '../view/assaultView';
+import { peopleNews, whisperWords } from '../view/spyView';
 import type { AssaultLayout, AssaultResult, AssaultView, FieldShot } from '../view/assaultView';
 import { FIGHT_T } from '../view/assaultFight';
 import { asShares, rememberedPlan } from '../view/settings';
@@ -48,9 +49,11 @@ const NOTE_SECONDS = 6;
 const MAX_SOUNDS = 5;
 const CRIES = boardingData.cries as Record<WaveStyle, string[]>;
 const STYLE_ICONS: Record<WaveStyle, IconKey> = { rush: 'swords', volley: 'volley', hold: 'shield' }; // the same signs as in a boarding
-const DEED_SHORT: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE GUARD', gate: 'PAY PEASANT', buy: 'BUY THEM' };
-const DEED_ICONS: Record<VillageDeed, IconKey> = { spy: 'eye', bribe: 'coin', gate: 'man', buy: 'flag' };
+const DEED_SHORT: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE GUARD', gate: 'PAY PEASANT', buy: 'BUY THEM', revolt: 'REVOLT' };
+const DEED_TINY: Record<VillageDeed, string> = { spy: 'SPY', bribe: 'BRIBE', gate: 'PEASANT', buy: 'BUY', revolt: 'REVOLT' }; // VB-2f: five cards on a phone
+const DEED_ICONS: Record<VillageDeed, IconKey> = { spy: 'eye', bribe: 'coin', gate: 'man', buy: 'flag', revolt: 'axe' };
 type RoundEvent = Extract<SimEvent, { type: 'villageRound' }>;
+const WHY_SHORT: Record<string, string> = { 'NO MORE TONIGHT': 'NO MORE', 'THE VILLAGE IS UP': 'ALL AWAKE', 'TOO LITTLE GOLD': 'NO GOLD', 'YOUR MAN IS IN': 'HE IS IN', 'ASK ITS CAPTAIN': 'NOT HERE', 'ONLY AT NIGHT': 'AT NIGHT', 'NO GATE HERE': 'NO GATE' };
 const HOLD_DELAY = 0.4;
 const HOLD_EVERY = 0.1;
 const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
@@ -167,7 +170,7 @@ export class AssaultScreen {
     this.help = [true, true, true];
     this.count = READY_SECONDS;
     this.waiting = 0;
-    this.note = null;
+    this.note = view.insider === 'informer' && view.stage === 'landed' ? { text: 'YOUR MAN MEETS YOU: YOU SEE THEIR TRUE WATCH', colour: '#9be89a', left: NOTE_SECONDS + 3 } : null; // VB-2f
     this.fought = null;
     this.showing = null;
     this.placed = '';
@@ -214,7 +217,7 @@ export class AssaultScreen {
       this.waiting = 0;
       this.tried = 0;
       this.bribing = false;
-      const words: Record<VillageDeed, string> = { spy: 'THE SPY IS BACK: YOU SEE THEIR WATCH', bribe: 'HALF THAT WATCH SLIPS AWAY', gate: 'THE GATE WILL STAND OPEN', buy: 'THEY TAKE YOUR GOLD AND LEAVE' };
+      const words: Record<VillageDeed, string> = { spy: 'YOU SEE THEIR WATCH. YOUR SPY STAYS INSIDE', revolt: 'THE VILLAGERS WILL RISE WITH YOUR FIRST SHOT', bribe: 'HALF THAT WATCH SLIPS AWAY', gate: 'THE GATE WILL STAND OPEN', buy: 'THEY TAKE YOUR GOLD AND LEAVE' };
       this.note = { text: e.ok ? words[e.deed] : 'CAUGHT! THE VILLAGE IS UP', colour: e.ok ? '#9be89a' : '#ff8a7a', left: NOTE_SECONDS };
     } else if (e.type === 'villageSiege') {
       this.waiting = 0;
@@ -335,6 +338,8 @@ export class AssaultScreen {
       grape: before.stage === 'fight' && before.grape && !e.guns?.some((g) => g.what === 'salvo') && (before.yours[1] ?? 0) > 0,
     });
     this.block = false;
+    const people = next ? peopleNews(e, true) : null; // VB-2f
+    if (people) this.told = people;
     if (e.relief && next) this.told = { text: reliefNews(e.relief, true), good: e.relief.what !== 'came' };
     this.news = e.ambush && next ? `AMBUSH IN THE BUSHES! ${e.ambush.lost} MEN FELL` : null;
     this.gunWord = next ? (e.guns ?? []) : [];
@@ -585,13 +590,14 @@ export class AssaultScreen {
     const tag = (p: { x: number; y: number }, words: string, fill: number): void => {
       const c = this.field.toScreen(p);
       if (this.field.close.look.zoom > 1 && (c.x < 0 || c.x > l.field.w || c.y < l.field.y || c.y > l.field.y + l.field.h)) return; // (MOB-3b: out of the closer look)
-      this.tag({ x: Math.max(16, Math.min(l.field.w - 16, c.x)), y: Math.max(l.field.y + 3, Math.min(l.field.y + l.field.h - 20, c.y)) }, words, fill, l.big);
+      const over = c.y < l.salvo.y + l.salvo.h && c.y + 15 > l.salvo.y && this.tab === 'plan' && !fighting && !!v.belief.broadside; // (not under the button of the ship's guns)
+      this.tag({ x: Math.max(over ? l.salvo.x + l.salvo.w + 16 : 16, Math.min(l.field.w - 16, c.x)), y: Math.max(l.field.y + 3, Math.min(l.field.y + l.field.h - 20, c.y)) }, words, fill, l.big);
     };
     (fighting ? v.yours : [...this.split, 0]).forEach((n, i) => {
       if (n > 0 && (fighting || this.tab === 'plan')) tag(at.yours[i]!, String(n), INK.red);
     });
     v.theirs.forEach((n, i) => {
-      if (n === 0 || (i === 3 && n === null) || (this.touch && !fighting && i < 3)) return; // (MOB-3b: there the sign tells it)
+      if (n === 0 || (i === 3 && (n === null || v.phase === 'roads')) || (this.touch && !fighting && i < 3)) return; // (MOB-3b: there the sign tells it)
       tag(at.theirs[i]!, n === null ? '?' : `${v.exact ? '' : '~'}${n}`, INK.blue);
     });
     // Their captain's shout with the sign of the style he shouts of.
@@ -610,6 +616,14 @@ export class AssaultScreen {
     } else if (v.captain && !fighting) {
       u.plate(l.cry, INK.plate, INK.edge, 0.92);
       u.text('main', [`VILLAGE OF CAPTAIN ${v.captain}`, `OF ${v.captain}`], l.cry.x + l.cry.w / 2, l.cry.y + l.cry.h / 2 - 4, '#ffe066', 0.5, l.cry.w - 8);
+    }
+    if (fighting && v.insider !== '') {
+      // VB-2f: the man inside: a small plate under the shout, with the sign of the style
+      const w = l.whisper;
+      u.plate(w, 0x2f2440, v.whisper ? INK.gold : INK.edge, 0.95);
+      if (v.whisper) u.icon(STYLE_ICONS[v.whisper], w.x + 12, w.y + w.h / 2, 1);
+      const x = v.whisper ? 22 : 4;
+      u.text('main', whisperWords(v.whisper, v.onWalls, v.misheard), w.x + x + (w.w - x - 4) / 2, w.y + w.h / 2 - 4, v.whisper ? '#ffe066' : '#c5d2de', 0.5, w.w - x - 6);
     }
     if (this.note) {
       u.plate(l.line, INK.panel, INK.edge, 0.9);
@@ -710,7 +724,7 @@ export class AssaultScreen {
   }
 
   /** A secret deed: its name, the price, the chance. */
-  private deedCard(r: Rect, icon: IconKey, title: readonly string[], left: string, right: string, act: (() => void) | null): void {
+  private deedCard(r: Rect, icon: IconKey, title: string[], left: string[], right: string, act: (() => void) | null): void {
     const u = this.ui;
     u.plate(r, act ? INK.plate : INK.dim, act ? INK.light : INK.edge);
     const strip = { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: Math.floor(r.h * 0.5) };
@@ -770,8 +784,9 @@ export class AssaultScreen {
       ROAD_WORDS.forEach((w, i) => this.button(l.cards[i]!, `BRIBE ${w}`, 'HALF LEAVE', INK.post, () => this.send('bribe', i)));
       if (!this.touch) this.button(l.cards[3]!, 'BACK', '', INK.plate, () => (this.bribing = false));
     } else {
+      const row = deedRow(l, v.deeds.length);
       v.deeds.forEach((d, i) =>
-        this.deedCard(l.cards[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed]], d.open ? d.price : d.why, d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
+        this.deedCard(row[i]!, DEED_ICONS[d.deed], [d.title, DEED_SHORT[d.deed], DEED_TINY[d.deed]], d.open ? [d.price, d.price.replace(' GOLD', ' G')] : [d.why, WHY_SHORT[d.why] ?? d.why], d.open ? d.chance : '', d.open ? () => (d.deed === 'bribe' ? (this.bribing = true) : this.send(d.deed)) : null),
       );
     }
     if (this.touch) return this.button(l.onward, '< BACK', '', INK.plate, () => {

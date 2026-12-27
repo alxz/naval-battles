@@ -65,6 +65,7 @@ const TEASER: Record<string, string> = {
   merchant: '"There is a fat merchantman about, and I know her road."',
   village: '"A village up the coast has not sent its chest away."',
   outlaw: '"There is a price on a certain captain. I saw her."',
+  informer: '"My cousin lives in a village with a garrison. He hates them."',
 };
 
 const WHEN: Record<string, string> = {
@@ -168,6 +169,13 @@ export function rumourText(world: World, r: Rumour, ports: readonly Port[]): Rum
       title: 'A PRICE ON A HEAD',
       line: `OUTLAW ${name.toUpperCase()}: ${r.gold ?? 0} GOLD`,
       paragraphs: [open, `"${name} has robbed one merchant too many. The Crown pays ${r.gold ?? 0} gold for her, sunk or taken, to a captain under a nation's flag."`, `"She was last seen ${where(here, r.x, r.y)}."`],
+    };
+  }
+  if (r.kind === 'informer') {
+    return {
+      title: 'A MAN INSIDE',
+      line: `YOUR MAN IN ${(r.place ?? 'A VILLAGE').toUpperCase()}`,
+      paragraphs: [open, `"My cousin bakes the bread in ${r.place ?? 'the village'}, ${where(here, r.x, r.y)}. The garrison owes him for a year. When your boats come, he is your man."`, `He will show you where the guard stands (some ${r.men ?? 0} men) and which of them are straw. In the fight he whispers what their captain orders: he hears it right two times out of three. The villagers trust him, should you want them to rise.`],
     };
   }
   return {

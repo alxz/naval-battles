@@ -1052,6 +1052,7 @@ export class SeaScene extends Phaser.Scene {
         this.decisionPending = true;
       },
       onSortie: (villageId) => this.sim.queueCommand({ type: 'villageSortie', shipId: this.myId, villageId }),
+      onSpies: (villageId) => this.sim.queueCommand({ type: 'villageCounter', shipId: this.myId, villageId }),
       onRound: (style, help, citadel, mind, block) => {
         this.sim.queueCommand({ type: 'villageRound', shipId: this.myId, style, help, citadel, mind, ...(block ? { block } : {}) });
         this.decisionPending = true;
@@ -1592,7 +1593,7 @@ export class SeaScene extends Phaser.Scene {
       }
       if (e.type === 'rumourOver' && e.shipId === this.myId) {
         const t = this.sim.world.tick / 30;
-        const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW' }[e.kind];
+        const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW', informer: 'YOUR MAN IN THE VILLAGE' }[e.kind];
         const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : e.why === 'dropped' ? `YOU GIVE UP ${what}` : e.why === 'taken' ? `${what}: ${this.captainName(e.byShipId)} WAS FASTER` : `${what} IS NO MORE TO BE HAD`;
         this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: false });
         this.battleLog.add(t, `TAVERN: ${line}`);

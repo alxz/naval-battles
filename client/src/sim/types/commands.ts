@@ -57,7 +57,8 @@ export type Command =
   | { type: 'villageBlock'; shipId: number; on: boolean } // VB-2e: in a siege: a party waits for the relief on its road
   | { type: 'villageSortie'; shipId: number; villageId: number } // VB-2e: on the walls: a blow at the ring
   | { type: 'villageRound'; shipId: number; style: WaveStyle; block?: boolean; help?: boolean[]; citadel?: CitadelChoice; mind?: Mind } // the next round
-  | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy
+  | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy, revolt
+  | { type: 'villageCounter'; shipId: number; villageId: number } // VB-2f: on the walls, before the fight: watch for spies
   | { type: 'villageWatch'; shipId: number; villageId: number; watch: WatchKind | 'auto' } // VB-1d: your village: how the guard is posted (auto: the elder decides)
   | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first
   | { type: 'villageArms'; shipId: number; villageId: number; arms: ArmsKind | 'auto' } // VB-1f

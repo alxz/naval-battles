@@ -1,6 +1,6 @@
 // AUD-3: the town: jobs of the board and rumours of the tavern. Plain data types (see ../types.ts).
 
-export type RumourKind = 'treasure' | 'merchant' | 'village' | 'outlaw';
+export type RumourKind = 'treasure' | 'merchant' | 'village' | 'outlaw' | 'informer'; // VB-2f: a man of yours in a village
 
 /** TAV-1: a rumour you paid for: the facts as they were when you heard it. */
 export interface Rumour {

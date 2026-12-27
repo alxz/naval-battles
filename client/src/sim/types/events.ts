@@ -38,9 +38,10 @@ export type SimEvent =
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number; terms?: boolean; siege?: boolean }
   | { type: 'villageSiege'; shipId: number; villageId: number; news: SiegeNews } // VB-2e
   | { type: 'villageWithdraw'; shipId: number; villageId: number; fee: number }
-  | { type: 'villageRound'; shipId: number; villageId: number; round: number; phase: 'roads' | 'square' | 'citadel'; aStyle: WaveStyle; dStyle: WaveStyle; cry: WaveStyle; a: number[]; d: number[]; lostA: number; lostD: number; end: 'next' | 'won' | 'terms' | 'lost'; trail?: TrailEnd; ambush?: { road: number; lost: number }; guns?: GunNews[]; relief?: ReliefNews } // VB-1a: a, d = [left, centre, right, square]
+  | { type: 'villageRound'; shipId: number; villageId: number; round: number; phase: 'roads' | 'square' | 'citadel'; aStyle: WaveStyle; dStyle: WaveStyle; cry: WaveStyle; a: number[]; d: number[]; lostA: number; lostD: number; end: 'next' | 'won' | 'terms' | 'lost'; trail?: TrailEnd; ambush?: { road: number; lost: number }; guns?: GunNews[]; relief?: ReliefNews; straw?: { road: number; men: number }; revolt?: number } // VB-1a: a, d = [left, centre, right, square]
   | { type: 'battleReport'; shipId: number; report: BattleReport } // LOG-1: a fight for a village or a deck is over: all about it, for the log
   | { type: 'villageDeed'; shipId: number; villageId: number; deed: VillageDeed; ok: boolean; gold: number } // VB-1a
+  | { type: 'villageCounter'; shipId: number; villageId: number; found: boolean } // VB-2f: shipId = the captain on the walls: a spy was found (and bought), or none yet
   | { type: 'villageTerms'; shipId: number; villageId: number; state: 'asked' | 'accepted' | 'refused' | 'silent'; ownerId: number; men: number; gold: number } // VB-1d: shipId attacks; what the holder kept
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
   | { type: 'villageLeft'; shipId: number; villageId: number; reason: 'done' | 'timeout' | 'moved' | 'lost' }

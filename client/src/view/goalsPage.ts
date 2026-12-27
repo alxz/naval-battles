@@ -125,7 +125,7 @@ export function goalsPage(i: GoalsInput): GoalsPage {
   if (n.goal !== null && i.goal) add(n.goal, 'GOAL OF THE VOYAGE', goalTask(i.goal, i), i.goal.status === 'open' && (i.goal.goal.kind === 'sinkPirate' || i.goal.goal.kind === 'sinkBiggest'));
   if (n.job !== null && i.job) add(n.job, 'JOB FROM THE QUEST BOARD', jobTask(i.job, i), false, 'job');
   (i.rumours ?? []).forEach((r, k) => {
-    const HOW = { treasure: 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)', merchant: 'CATCH HER BEFORE SHE COMES IN', village: 'LAND AT HER PIER AND STORM THE VILLAGE', outlaw: 'SINK OR TAKE HER FOR THE PRICE' }[r.kind];
+    const HOW = { treasure: 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)', merchant: 'CATCH HER BEFORE SHE COMES IN', village: 'LAND AT HER PIER AND STORM THE VILLAGE', outlaw: 'SINK OR TAKE HER FOR THE PRICE', informer: 'LAND THERE: HE SHOWS YOU THE GUARD AND WHISPERS' }[r.kind];
     const rows: [string, string][] = [['HOW', HOW], ['HEARD AT', r.heardAt]];
     if (r.kind !== 'treasure') rows.push(['GOOD FOR', mmss(r.left)]);
     add((n.job ?? n.goal ?? 0) + 1 + k, 'RUMOUR FROM A TAVERN', { text: r.line, rows }, false, `rumour:${r.id}`);

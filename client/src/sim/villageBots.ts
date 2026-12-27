@@ -7,6 +7,7 @@
 // Pure and deterministic (the world's seeded random numbers only).
 import { MISSIONS } from './missions';
 import { ASSAULT } from './assault';
+import { mayRevolt, revoltChance } from './spies';
 import { deedGain, orderRound, pickStyle, planStorm, type Belief, type Choice } from './assaultBrain';
 import { boardingOf, goldOf } from './boarding';
 import { hashUnit } from './renegade';
@@ -102,11 +103,27 @@ function deedFor(world: World, ship: ShipState, v: Village, b: Belief, plan: Cho
   const d = ASSAULT.deeds;
   const night = isNight(world);
   const purse = goldOf(world, ship);
-  if (landingOf(world, ship.id)?.deeds || !night) return null;
+  const l = landingOf(world, ship.id);
+  if (!l || l.deeds) return null;
+  // VB-2f: those who were taken by force are glad to see him, by day too.
+  if (mayRevolt(l, v) && purse >= d.revolt.gold * 2 && deedGain(b, plan, revoltChance(world, l, v), nature, seed, ASSAULT, { revolt: true }) > 0) return { type: 'villageDeed', shipId: ship.id, deed: 'revolt' };
+  if (!night) return null;
   const gate = ASSAULT.kinds[kindOf(v, captainKeys(world))].gate;
   if (gate && purse >= d.gate.gold * 2 && deedGain(b, plan, d.gate.night, nature, seed) > 0) return { type: 'villageDeed', shipId: ship.id, deed: 'gate' };
   const hidden = b.seen.filter((n) => n === null).length;
   if (nature === 'cunning' && hidden >= ASSAULT.brain.spyHidden && purse >= d.spy.gold * 4 && plan.win < ASSAULT.brain.natures[nature].wish) return { type: 'villageDeed', shipId: ship.id, deed: 'spy' };
+  return null;
+}
+
+/** VB-2f: too strong for a storm as it is: would the villagers, or a man inside, make it worth the risk? */
+function deedOfNeed(world: World, ship: ShipState, v: Village, b: Belief, nature: Nature, seed: number, floor: number): Command | null {
+  const l = landingOf(world, ship.id);
+  if (!l || l.deeds) return null;
+  const d = ASSAULT.deeds;
+  const purse = goldOf(world, ship);
+  const dares = (does: Partial<Belief>): boolean => planStorm({ ...b, ...does }, nature, seed, { floor }).win >= ASSAULT.brain.natures[nature].dare;
+  if (mayRevolt(l, v) && purse >= d.revolt.gold * 2 && dares({ revolt: true })) return { type: 'villageDeed', shipId: ship.id, deed: 'revolt' };
+  if (nature !== 'brave' && purse >= d.spy.gold * 2 && dares({ insider: true })) return { type: 'villageDeed', shipId: ship.id, deed: 'spy' };
   return null;
 }
 
@@ -179,7 +196,11 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
         const caught = sailNear(world, ship, ASSAULT.brain.siege.fearM);
         const ripe = plan.win >= (caught || g.watches >= ASSAULT.siege.most - 1 ? n.dare : Math.max(n.dare + ASSAULT.brain.siege.surer, n.wish));
         if (!ripe && !caught && g.watches < ASSAULT.siege.most - 1) return [...(g.relief && !g.block && g.relief.rounds <= 1 ? [{ type: 'villageBlock' as const, shipId: ship.id, on: true }] : []), ...sails(ship, 0)];
-      } else if (!bot.sworn && !g && plan.win < n.dare && siegeProblem(world, ship) === null && !sailNear(world, ship, ASSAULT.brain.siege.fearM)) {
+      } else if (!bot.sworn && !g && plan.win < n.dare) {
+        const need = deedOfNeed(world, ship, v, belief, nature, seed, floor); // VB-2f
+        if (need) return [need];
+      }
+      if (!g && !bot.sworn && plan.win < n.dare && siegeProblem(world, ship) === null && !sailNear(world, ship, ASSAULT.brain.siege.fearM)) {
         // Too strong for a storm: would they be weak enough when they are hungry?
         const later: Belief = { ...belief, men: Math.round(belief.men * 0.85), surprise: false, dSpirit: Math.max(5, (belief.dSpirit ?? 80) - ASSAULT.brain.siege.hope) };
         if (planStorm(later, nature, seed, { floor }).win >= n.dare + ASSAULT.brain.siege.surer) {

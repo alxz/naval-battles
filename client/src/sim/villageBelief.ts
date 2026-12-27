@@ -5,6 +5,7 @@ import type { Belief } from './assaultBrain';
 import { boardStock } from './boarding';
 import { hashUnit } from './renegade';
 import { reliefFor } from './siege';
+import { strawSeen } from './spies';
 import { landOf } from './villageLand';
 import { broadsideAt, gateGun, bonfireAt, defenderNow, guardSeen, holderOf, isAwake, isNight, kindOf, smokeNow, spiritOf, stealthAt } from './villageAssault';
 import { VILLAGES, gunsWorking, landingOf, menToLand, sideKey } from './villages';
@@ -14,7 +15,12 @@ import type { Assault, AssaultKind, Landing, ShipState, Village, VillageParams, 
 export const GUESS_SENTRIES = 0.2;
 
 /** The defenders on the three roads and the square as the attacker sees them: about 15% off; null where the land hides them; exact for a spy before the fight. */
-export function defendersSeen(l: Landing, v: Village, fireAt = -1): (number | null)[] {
+export function defendersSeen(l: Landing, v: Village, fireAt = -1, straw: { road: number; men: number } | null = null): (number | null)[] {
+  const all = menSeen(l, v, fireAt);
+  return straw ? all.map((n, i) => (i === straw.road && n !== null ? n + straw.men : n)) : all; // VB-2f: from the beach straw looks like men
+}
+
+function menSeen(l: Landing, v: Village, fireAt: number): (number | null)[] {
   const s = l.assault;
   const sides = landOf(v).sides;
   const spied = !!l.deeds?.spied;
@@ -47,9 +53,10 @@ export function beliefOf(world: World, ship: ShipState, p: VillageParams = VILLA
   const s = l.assault;
   const kind = s?.kind ?? kindOf(v, new Set(holder ? [key, v.owner] : [key]));
   const fireAt = s ? (s.fireAt ?? -1) : bonfireAt(world, l, v);
-  const seen = defendersSeen(l, v, fireAt);
+  const straw = strawSeen(world, l, v);
+  const seen = defendersSeen(l, v, fireAt, straw);
   const spied = !!l.deeds?.spied && !s;
-  const men = spied ? seen.reduce<number>((n, x) => n + (x ?? 0), 0) : l.estimate;
+  const men = spied ? seen.reduce<number>((n, x) => n + (x ?? 0), 0) : l.estimate + (straw?.men ?? 0);
   return {
     kind,
     sides: [...landOf(v).sides],
@@ -74,6 +81,9 @@ export function beliefOf(world: World, ship: ShipState, p: VillageParams = VILLA
     can: menToLand(ship, p),
     spirit: s?.aSpirit ?? ASSAULT.attackerSpirit + ((ship.veterancy ?? 0) > 0.2 ? ASSAULT.veteranSpirit : 0),
     cry: s && defenderNow(world, l, v) === undefined ? s.cry : null,
+    insider: !!l.deeds?.insider && (s?.misheard ?? 0) < ASSAULT.spies.doubt,
+    whisper: (s?.misheard ?? 0) < ASSAULT.spies.doubt ? (s?.whisper ?? null) : null,
+    revolt: !s && !!l.deeds?.revolt,
     ...(s ? { fight: publicFight(s, l.estimate) } : {}),
   };
 }

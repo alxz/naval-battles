@@ -6,7 +6,7 @@ import type { ArmsKind, AssaultKind, AssaultMeans, GunNews, ReliefNews, LandKind
 export type Commander = 'human' | 'bosun' | 'bot' | 'elder' | 'village';
 
 /** Why a computer chose what it chose, one word each (view/battleReport.ts puts it in a sentence). */
-export const MIND_WHYS = ['cry', 'counter', 'strength', 'habit', 'guess', 'small', 'split', 'weak', 'plain', 'sworn', 'few', 'odds', 'path', 'gate', 'even', 'sides', 'left', 'right', 'deed'] as const;
+export const MIND_WHYS = ['cry', 'whisper', 'counter', 'strength', 'habit', 'guess', 'small', 'split', 'weak', 'plain', 'sworn', 'few', 'odds', 'path', 'gate', 'even', 'sides', 'left', 'right', 'deed'] as const;
 export type MindWhy = (typeof MIND_WHYS)[number];
 
 /** What a computer says about its own order. It changes nothing in the fight. */
@@ -46,6 +46,7 @@ export interface ReportRound {
   lostD: number;
   spiritA: number; // 0..~110, before the round
   spiritD: number;
+  whisper?: WaveStyle; // VB-2f: what the man inside told the attacker
   dice?: number[][]; // each fight of the round: [attacker's roll, defender's roll]; 1 is the middle
   trail?: TrailEnd; // VB-2b: the party in the forest after this round
   ambush?: { road: number; lost: number }; // VB-2c: it broke out of the bushes
@@ -92,6 +93,9 @@ export interface BattleReport {
     ambush?: { road: number; men: number };
     deeds: { deed: VillageDeed; ok: boolean }[];
     spied: boolean; // the attacker saw the watch
+    insider?: 'spy' | 'informer' | 'turned'; // VB-2f
+    straw?: { road: number; men: number };
+    revolt?: number;
     watch: number[]; // the truth: men on the three roads
     watchBy: 'human' | 'order' | 'elder saw' | 'habit';
     arms?: ArmsKind;

@@ -15,6 +15,7 @@ import type { Port } from './port';
 import { giveMap, mapsOf, SECRETS, spotsOf, treasureOf } from './treasure';
 import { SLOT_SECONDS, slotOf } from './contracts';
 import { isHuman } from './captains';
+import { sideKey } from './villages';
 import type { Rumour, RumourKind, ShipState, World } from './types';
 
 export interface TavernParams {
@@ -39,7 +40,7 @@ export const TABLES = 3;
 /** The number of the passing guest among the sellers. */
 export const STRANGER = 2;
 const TICKS = 30;
-const ORDER: readonly RumourKind[] = ['treasure', 'merchant', 'village', 'outlaw'];
+const ORDER: readonly RumourKind[] = ['treasure', 'merchant', 'village', 'outlaw', 'informer'];
 
 function hash(a: number, b: number): number {
   let h = (Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35)) >>> 0;
@@ -70,7 +71,15 @@ function chests(world: World, me: ShipState): NonNullable<World['villages']> {
   return (world.villages ?? []).filter((v) => v.treasury >= TAVERN.minChestGold && v.owner !== mine && v.owner !== `ship:${me.id}`).sort((a, b) => b.treasury - a.treasury || a.id - b.id);
 }
 
-function canSell(world: World, me: ShipState, kind: RumourKind): boolean {
+/** VB-2f: garrisons near this port where a man could be hired: not yours, nor of your flag, the nearest first. */
+const NEAR_HOUSES = 5;
+function garrisons(world: World, me: ShipState, at: Pick<Port, 'x' | 'y'>): NonNullable<World['villages']> {
+  const mine = sideKey(world, me);
+  const far = (v: { x: number; y: number }): number => Math.hypot(v.x - at.x, v.y - at.y);
+  return (world.villages ?? []).filter((v) => v.owner !== 'locals' && v.owner !== mine && v.owner !== me.nation && v.men > 0).sort((a, b) => far(a) - far(b) || a.id - b.id).slice(0, NEAR_HOUSES);
+}
+
+function canSell(world: World, me: ShipState, kind: RumourKind, at: Pick<Port, 'x' | 'y'>): boolean {
   if (kind === 'treasure') {
     const mine = mapsOf(world, me.id);
     if (mine.length >= SECRETS.maxMapsPerShip) return false;
@@ -82,7 +91,8 @@ function canSell(world: World, me: ShipState, kind: RumourKind): boolean {
   // E2-4: the price is paid to a captain under a nation's flag, so nobody tells a pirate about it
   if (kind === 'outlaw' && (!me.nation || me.nation === 'pirates' || isOutlaw(world, me))) return false;
   if (kind === 'outlaw') return outlaws(world, me).some((s) => !held.some((r) => r.targetId === s.id));
-  return chests(world, me).some((v) => !held.some((r) => r.villageId === v.id));
+  if (kind === 'informer') return garrisons(world, me, at).some((v) => !held.some((r) => r.kind === 'informer' && r.villageId === v.id));
+  return chests(world, me).some((v) => !held.some((r) => r.kind === 'village' && r.villageId === v.id));
 }
 
 export interface SellerOffer {
@@ -129,7 +139,7 @@ export function tavernOffers(world: World, port: number, me: ShipState, ports: r
     let kind: RumourKind | null = null;
     for (let i = 0; i < ORDER.length && !heard; i++) {
       const q = ORDER[(start + i) % ORDER.length]!;
-      if (!taken.includes(q) && canSell(world, me, q)) {
+      if (!taken.includes(q) && canSell(world, me, q, at)) {
         kind = q;
         break;
       }
@@ -157,7 +167,7 @@ export function strangerOffer(world: World, port: number, me: ShipState, turn: n
   const roll = hash(port * 97 + 11, day * 1009 + turn);
   let kind: RumourKind | null = null;
   if (roll % 3 !== 0) {
-    const free = ORDER.filter((q) => !taken.includes(q) && canSell(world, me, q));
+    const free = ORDER.filter((q) => !taken.includes(q) && canSell(world, me, q, ports[port]!));
     kind = free.length > 0 ? free[(roll >>> 3) % free.length]! : null;
   }
   return { ...base, kind, price: kind ? priceNow(world, kind) : 0, heard: false };
@@ -223,8 +233,12 @@ export function buyRumour(world: World, me: ShipState, seller: number, ports: re
     const list = outlaws(world, me).filter((q) => !held.some((h) => h.targetId === q.id));
     const s = list.find((q) => q.id === told?.targetId) ?? list[0]!;
     Object.assign(r, { x: Math.round(s.x), y: Math.round(s.y), targetId: s.id, gold: s.bounty ?? 0 });
+  } else if (kind === 'informer') {
+    const list = garrisons(world, me, ports[port]!).filter((q) => !held.some((h) => h.kind === 'informer' && h.villageId === q.id));
+    const v = list.find((q) => q.id === told?.villageId) ?? list[pick % list.length]!;
+    Object.assign(r, { x: Math.round(v.pierX), y: Math.round(v.pierY), villageId: v.id, place: v.name, men: v.men, owner: v.owner });
   } else {
-    const list = chests(world, me).filter((q) => !held.some((h) => h.villageId === q.id));
+    const list = chests(world, me).filter((q) => !held.some((h) => h.kind === 'village' && h.villageId === q.id));
     const v = list.find((q) => q.id === told?.villageId) ?? list[0]!;
     Object.assign(r, { x: Math.round(v.pierX), y: Math.round(v.pierY), villageId: v.id, place: v.name, gold: Math.floor(v.treasury), men: v.men, owner: v.owner });
   }

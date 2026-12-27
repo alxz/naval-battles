@@ -118,7 +118,7 @@ export function smokeOn(s: Pick<Assault, 'burn' | 'arms'>, road: number, p: Assa
 export const ambushKills = (hidden: number, a: number, styleA: WaveStyle, dark: boolean, p: AssaultParams = ASSAULT): number => Math.min(a, Math.round(hidden * p.ambush.kill * p.ambush[styleA] * (dark ? p.ambush.dark : 1)));
 
 /** VB-2c: what is true as the boats touch the beach, the same in the world and in the head of a computer. */
-export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number; salvo?: number; grape?: boolean; relief?: ReliefForce | null; unseen?: boolean }, p: AssaultParams = ASSAULT): void {
+export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fireAt?: number; burn?: Assault['burn']; ambushAt?: number; salvo?: number; grape?: boolean; relief?: ReliefForce | null; unseen?: boolean; straw?: { road: number; men: number }; revolt?: boolean }, p: AssaultParams = ASSAULT): void {
   if (o.night) {
     if (o.torches) {
       s.torches = true;
@@ -142,6 +142,19 @@ export function setStage(s: Assault, o: { night: boolean; torches?: boolean; fir
   }
   // VB-2d: the guns. The broadside breaks the gate, a few men and their courage; the gun of the village waits at the gate; the field gun comes along.
   s.grape = !!o.grape;
+  if (o.straw) s.straw = o.straw;
+  // VB-2f: the villagers rise as the first shot falls: a part of the guard runs back to hold the square.
+  if (o.revolt) {
+    s.revolt = 0;
+    for (const r of s.roads) {
+      const n = Math.floor(r.d * p.spies.revoltShare);
+      r.d -= n;
+      r.dStart -= n;
+      s.revolt += n;
+    }
+    s.square.d += s.revolt;
+    s.dSpirit = Math.max(1, s.dSpirit - p.spies.revoltSpirit);
+  }
   if (o.salvo) {
     s.salvo = o.salvo;
     s.dSpirit = Math.max(1, Math.round(s.dSpirit - p.guns.spirit * o.salvo));
@@ -503,6 +516,7 @@ export function assaultRound(s: Assault, set: AssaultSetting, orders: AssaultOrd
     }
     if (s.round > 1) delete s.ambush;
   }
+  delete s.straw; // VB-2f: now all have seen what they are
   stepRelief(s, set, roll, p);
   return judge(s, p);
 }

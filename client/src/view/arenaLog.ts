@@ -689,6 +689,8 @@ export class ArenaLog {
       } else if (e.type === 'villageDeed') {
         const v = world.villages?.find((x) => x.id === e.villageId);
         this.add(now, `VILLAGE: ${who(world, e.shipId)} tries ${e.deed} at ${v?.name ?? 'village ' + e.villageId} for ${e.gold} gold: ${e.ok ? 'done' : 'failed, the village is up'}`);
+      } else if (e.type === 'villageCounter') {
+        this.add(now, `VILLAGE: ${who(world, e.shipId)} has people watching for spies at ${world.villages?.find((x) => x.id === e.villageId)?.name ?? 'village ' + e.villageId}: ${e.found ? 'a SPY is found and bought' : 'none yet'}`);
       } else if (e.type === 'villageTerms') {
         // VB-1d
         const v = world.villages?.find((x) => x.id === e.villageId);

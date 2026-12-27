@@ -26,6 +26,7 @@ const WHY: Record<MindWhy, string> = {
   left: 'most men by the left',
   right: 'most men by the right',
   deed: 'first a secret deed',
+  whisper: 'as the man inside whispers',
 };
 
 const BY: Record<Commander, string> = { human: 'a person', bosun: 'the bosun', bot: 'a bot', elder: 'the elder', village: 'the village' };
@@ -66,6 +67,7 @@ function roundLines(r: ReportRound): string[] {
     `  ${r.n}. ${place}: ${r.menA.join('/')} men v ${r.menD.join('/')}, spirit ${r.spiritA} v ${r.spiritD}`,
     `     attack  ${orderText(r.a)}`,
     `     defence ${orderText(r.d)}`,
+    ...(r.whisper ? [`     the man inside whispers: ${r.whisper} (${r.whisper === r.d.style ? 'true' : 'wrong'})`] : []),
     `     ${edge(r.a.style, r.d.style)}${dice}; lost ${r.lostA} v ${r.lostD}${r.ropes !== undefined ? `, ${r.ropes} ropes hold` : ''}`,
     ...(r.ambush ? [`     the AMBUSH breaks out: ${r.ambush.lost} of the attackers fall`] : []),
     ...(r.guns ?? []).map((g) => `     ${GUNS[g.what]}${g.fell > 0 ? `: ${g.fell} of the defenders fall` : ''}`),
@@ -115,6 +117,9 @@ export function fightText(r: BattleReport, no: number, names: FightNames): strin
     if (v.ambush) out.push(`  AMBUSH: ${v.ambush.men} men hide in the bushes by the ${SIDE[v.ambush.road]} road`);
     out.push(`  land: left ${v.land[0]}, gate ${v.land[1]}, right ${v.land[2]}`);
     if (v.deeds.length > 0) out.push(`  before: ${v.deeds.map((d) => `${d.deed} ${d.ok ? 'done' : 'FAILED'}`).join(', ')}`);
+    if (v.insider) out.push(`  a man INSIDE the village: ${v.insider === 'spy' ? 'the spy stayed' : v.insider === 'informer' ? 'an informer from a tavern' : 'but he was BOUGHT and lies'}`);
+    if (v.straw) out.push(`  MEN OF STRAW: ${v.straw.men} on the ${SIDE[v.straw.road]} road`);
+    if (v.revolt !== undefined) out.push(`  REVOLT: the villagers rise, ${v.revolt} of the guard must hold the square`);
     if (v.men.length > 0) out.push(`  plan: ${v.men.join('/')} men with ${v.means.join('/')}${v.why ? `: ${WHY[v.why]}${scored(v.score)}` : ''}`);
     for (const p of v.plans ?? []) out.push(`    it weighed: ${WHY[p.why]}, ${p.men} men: wins ${Math.round(p.win * 100)}%, loses ${Math.round(p.loss * 100)}% of them`);
   } else out.push(`  defender: ${r.defMen} men`);

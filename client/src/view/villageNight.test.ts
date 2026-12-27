@@ -38,7 +38,7 @@ describe('VB-2c: the screens', () => {
   });
 
   it('says from the wall whom the smoke will blind', () => {
-    expect(Object.values(TRICK_WORDS)).toHaveLength(5);
+    expect(Object.values(TRICK_WORDS)).toHaveLength(6);
     expect(trickHelp('burn', 'village')).toContain('BAD');
     expect(trickHelp('burn', 'beach')).toContain('GOOD');
     expect(trickHelp('ambush', null)).toContain('BUSHES');

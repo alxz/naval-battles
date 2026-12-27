@@ -4,6 +4,7 @@ import { ASSAULT, ambushRoad, salvoOf, assaultRound, attackersAshore, defendersL
 import { boardStock, goldOf } from './boarding';
 import { chestAfter, moveRelief, reliefFor, stopSiege } from './siege';
 import { cryTruth, planGuard } from './assaultBrain';
+import { listen, mayRevolt, revoltChance, strawAt } from './spies';
 import { counterStyle, gainVeterancy } from './boarding2';
 import { humanIds, isHuman } from './captains';
 import { crewOf, gunsManned } from './condition';
@@ -129,7 +130,9 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
   } else {
     const d = p.deeds[deed];
     price = d.gold;
-    chance = night ? d.night : d.day;
+    chance = deed === 'revolt' ? revoltChance(world, l, v, p) : night ? d.night : d.day;
+    if (deed === 'revolt' && !mayRevolt(l, v, p)) return false;
+    if (deed === 'spy' && deeds.insider) return false; // VB-2f: the informer has told all
     if (deed === 'gate' && (!kind.gate || chance <= 0)) return false; // no gate, or no peasant dares by day
     if (deed === 'bribe' && (road < 0 || road > 2 || !Number.isInteger(road))) return false;
   }
@@ -140,7 +143,14 @@ export function doDeed(world: World, ship: ShipState, deed: VillageDeed, road = 
   deeds.done.push(deed);
   const ok = nextRandom(world) < chance;
   if (!ok) deeds.alarmed = true;
-  else if (deed === 'spy') deeds.spied = true;
+  else if (deed === 'spy') {
+    deeds.spied = true;
+    deeds.insider = true; // VB-2f: he stays
+    if (l.counter) {
+      deeds.turned = true;
+      if (l.defender !== undefined) world.events.push({ type: 'villageCounter', shipId: l.defender, villageId: v.id, found: true });
+    }
+  } else if (deed === 'revolt') deeds.revolt = true;
   else if (deed === 'bribe') deeds.bribedRoad = road;
   else if (deed === 'gate') deeds.gateOpen = true;
   l.untilTick = world.tick + decideTicks(world, ship, vp);
@@ -214,7 +224,7 @@ export function prepareTrick(world: World, ship: ShipState, villageId: number, t
 
 /** VB-2c: what may be prepared in this village now. */
 export function tricksOpen(world: World, v: Village): VillageTrick[] {
-  return ['none', ...(landOf(v).sides.includes('bush') ? ['ambush' as const] : []), ...(isNight(world) ? ['fire' as const] : []), ...(smokeNow(world, v) ? ['burn' as const] : []), ...(mayGrape(world, v) ? ['grape' as const] : [])];
+  return ['none', ...(landOf(v).sides.includes('bush') ? ['ambush' as const] : []), ...(isNight(world) ? ['fire' as const] : []), ...(smokeNow(world, v) ? ['burn' as const] : []), ...(mayGrape(world, v) ? ['grape' as const] : []), ...(v.men > 0 ? ['dummies' as const] : [])];
 }
 
 /** VB-2d: a gun of this village may be turned to the gate: she has a gate and a gun that works. A garrison of a nation always does it. */
@@ -346,7 +356,8 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
     l.siege.on = false;
   }
   l.helped = true;
-  setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), salvo, grape: gateGun(world, { trick }, v, kind, vp), relief: help, unseen: night && !isAwake(l), ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
+  const straw = strawAt(world, l, v, p); // VB-2f: seen till the first round is over
+  setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), salvo, grape: gateGun(world, { trick }, v, kind, vp), relief: help, unseen: night && !isAwake(l), ...(straw ? { straw } : {}), revolt: !!l.deeds?.revolt, ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
   if (burn) {
     v.burntUntil = world.tick + p.burn.minutes * 60 * 30;
     if (burn.by === 'a') s.fires++; // a part of the plunder goes up in smoke
@@ -355,6 +366,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   if (mind && style) noteMind(s.rec, { by: mind.by, why: 'guess', ...(mind.nature ? { nature: mind.nature } : {}) }); // its first style is a throw of the dice
   l.assault = s;
   shout(world, v, s, p, vp);
+  listen(world, l, v, s, p);
   if (style) return fightRound(world, ship, { style }, p, vp);
   l.untilTick = world.tick + decideTicks(world, ship, vp);
   return true;
@@ -397,14 +409,16 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   }
   delete s.asked;
   const phase = s.phase;
-  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry, a: [...roadMen(s), s.square.a], d: [...s.roads.map((r) => r.d), s.square.d], spiritA: s.aSpirit, spiritD: s.dSpirit };
+  const before = { lostA: s.lostA, lostD: s.lostD, nextD: s.nextD ?? 'hold', cry: s.cry, whisper: s.whisper, a: [...roadMen(s), s.square.a], d: [...s.roads.map((r) => r.d), s.square.d], spiritA: s.aSpirit, spiritD: s.dSpirit };
   const dice: number[][] = [];
   const news: TrailEnd[] = [];
   const ambushed: { road: number; lost: number }[] = [];
   const guns: GunNews[] = [];
   const relief: ReliefNews[] = [];
   const helpers = s.relief;
+  const straw = s.straw;
   const end: AssaultEnd = assaultRound(s, { ...settingOf(world, ship, v, l, vp), dice, news, ambushed, guns, relief }, orders, () => nextRandom(world), p);
+  if (before.whisper && end !== 'terms' && before.whisper !== before.nextD) s.misheard = (s.misheard ?? 0) + 1;
   v.men = defendersLeft(s);
   if (helpers && relief[0]?.what === 'beaten') moveRelief(world, helpers, relief[0].men, 1);
   world.events.push({
@@ -421,6 +435,8 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     lostA: s.lostA - before.lostA,
     lostD: s.lostD - before.lostD,
     end,
+    ...(straw ? { straw } : {}),
+    ...(s.round === 1 && s.revolt ? { revolt: s.revolt } : {}),
     ...(news[0] ? { trail: news[0] } : {}),
     ...(ambushed[0] ? { ambush: ambushed[0] } : {}),
     ...(guns.length > 0 ? { guns } : {}),
@@ -433,6 +449,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     phase,
     a: { by: mind?.by ?? (isHuman(world, ship.id) ? 'human' : 'bot'), style: orders.style, ...(mind ? { why: mind.why } : {}), ...(mind?.score !== undefined ? { score: mind.score } : {}) },
     d: { by: walls ? 'human' : s.rec?.defId !== undefined ? 'elder' : 'village', style: before.nextD, ...(quiet ? {} : { cry: before.cry }), ...(!walls && s.rec?.whyD ? { why: s.rec.whyD } : {}) },
+    ...(before.whisper ? { whisper: before.whisper } : {}),
     menA: before.a,
     menD: before.d,
     lostA: s.lostA - before.lostA,
@@ -448,6 +465,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   const key = sideKey(world, ship);
   if (end === 'next') {
     shout(world, v, s, p, vp);
+    listen(world, l, v, s, p);
     const err = vp.estimateError * (2 * nextRandom(world) - 1);
     l.estimate = Math.max(0, Math.round(v.men * (1 + err)));
     l.untilTick = world.tick + decideTicks(world, ship, vp);
@@ -519,6 +537,9 @@ function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: As
       ...(s.relief ? { relief: { from: s.relief.from, men: s.relief.men, rounds: s.relief.rounds } } : {}),
       deeds: done.map((deed, i) => ({ deed, ok: !(l.deeds?.alarmed && i === done.length - 1) })), // a failure is always the last one
       spied: !!l.deeds?.spied,
+      ...(l.deeds?.insider ? { insider: l.deeds.turned ? ('turned' as const) : l.deeds.informer ? ('informer' as const) : ('spy' as const) } : {}),
+      ...(s.straw ? { straw: s.straw } : {}),
+      ...(s.revolt ? { revolt: s.revolt } : {}),
       watch: [...watch],
       watchBy: l.posts ? 'human' : v.watch ? 'order' : elder?.saw ? 'elder saw' : 'habit',
       ...(s.arms ? { arms: s.arms } : {}),
@@ -729,7 +750,9 @@ export function defendRound(world: World, ship: ShipState, villageId: number, st
   const l = v && attackAt(world, v);
   const s = l?.assault;
   if (!v || !l || !s || defenderNow(world, l, v)?.id !== ship.id) return false;
+  const first = s.dOrder === undefined;
   s.dOrder = style;
+  if (first) listen(world, l, v, s, p); // VB-2f: he hears the first word, and not when you change your mind
   if (s.waiting) resume(world, l, s, p, vp);
   return true;
 }

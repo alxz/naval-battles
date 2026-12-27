@@ -24,7 +24,7 @@ import { applySide, navyNationFor, playerNationFor } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation } from '../sim/nation';
 import { STEP_SECONDS } from '../sim/step';
-import type { Command, ShipState, SimEvent, World } from '../sim/types';
+import type { Command, Landing, ShipState, SimEvent, World } from '../sim/types';
 import { postsSeen } from '../sim/villageAssault';
 import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';
 import { captainTeam, launchFleet } from '../sim/fleet';
@@ -122,6 +122,11 @@ export function unpaidOffers(world: World): number[][] {
   });
 }
 
+/** VB-2f: whether the captain on the walls has people watching for spies, and whether they found one, is told to him alone (by an event). */
+function hideSpies(l: Landing): Landing {
+  return l.counter || l.deeds?.turned ? { ...l, counter: undefined, ...(l.deeds ? { deeds: { ...l.deeds, turned: undefined } } : {}) } : l;
+}
+
 /** A copy of the world for the wire: the same shape, less in it. The host's own world is not touched. */
 export function slimWorld(world: World, withFog: boolean, showFinance = false): World {
   const humans = new Set(humanIds(world));
@@ -142,7 +147,7 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
     ...(defPlan ? { defPlan: {} as typeof defPlan } : {}),
   }));
   // VB-1b: the same for the defenders of a village.
-  if (world.landings) slim.landings = world.landings.map((l) => (l.assault ? { ...l, trick: undefined, assault: { ...l.assault, nextD: undefined, rec: undefined, ambush: undefined, ...(l.assault.dOrder ? { dOrder: 'hold' as const } : {}), ...(l.assault.waiting ? { waiting: { untilTick: l.assault.waiting.untilTick, style: 'hold' as const } } : {}) } } : { ...l, ...(l.posts && !l.deeds?.spied ? { posts: postsSeen(world, l) } : {}), ...(l.trick ? { trick: l.trick === 'fire' || l.trick === 'grape' ? l.trick : ('none' as const) } : {}) })); // VB-2c: a bonfire (and VB-2d a gun at the gate) all can see, the other tricks nobody; LAN-4: that an order was given is known, which one is not
+  if (world.landings) slim.landings = world.landings.map(hideSpies).map((l) => (l.assault ? { ...l, trick: undefined, assault: { ...l.assault, nextD: undefined, rec: undefined, ambush: undefined, ...(l.assault.dOrder ? { dOrder: 'hold' as const } : {}), ...(l.assault.waiting ? { waiting: { untilTick: l.assault.waiting.untilTick, style: 'hold' as const } } : {}) } } : { ...l, ...(l.posts && !l.deeds?.spied ? { posts: postsSeen(world, l) } : {}), ...(l.trick ? { trick: l.trick === 'fire' || l.trick === 'grape' || l.trick === 'dummies' ? l.trick : ('none' as const) } : {}) })); // VB-2c: a bonfire (and VB-2d a gun at the gate) all can see, the other tricks nobody; LAN-4: that an order was given is known, which one is not
   if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
   if (world.treasure && !arena) slim.treasure = { ...world.treasure, maps: world.treasure.maps.filter((m) => humans.has(m.shipId)), known: world.treasure.known.filter(([id]) => humans.has(id)), salvaged: world.treasure.salvaged.filter(([id]) => humans.has(id)), coveReady: {}, diggers: [] }; // LS-4: what the bots hold stays on the host
   if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy, unpaidOffers(world)); // UI-6: the money is the host's to show

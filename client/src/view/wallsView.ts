@@ -5,6 +5,7 @@ import { captainOf } from '../sim/captains';
 import { landOf } from '../sim/villageLand';
 import type { AssaultKind, LandKind, SmokeWay, VillageLand, VillageTrick, World } from '../sim/types';
 import { gateGun, bonfireAt, defenderNow, isNight, kindOf, smokeNow, spiritOf, toArmsLeft, tricksOpen, watchOf } from '../sim/villageAssault';
+import { strawAt } from '../sim/spies';
 import { menToLand, sideKey } from '../sim/villages';
 import type { AssaultResult, FieldState, WoodParty } from './assaultView';
 import { assaultLayout, coatOf, fieldState, gunAtGate, gunRoad, woodParty } from './assaultView';
@@ -43,6 +44,8 @@ export interface WallsView {
   field: FieldState;
   relief: ReliefView | null; // VB-2e
   siege: SiegeView | null;
+  straw: { road: number; men: number } | null; // VB-2f: your men of straw, till round 1 is over
+  spyGold: number; // VB-2f: what it costs to watch for spies (0: your purse is too light)
   sortie: number; // men of a sortie (0: too few)
   torches: boolean;
   wood: WoodParty;
@@ -100,6 +103,8 @@ export function wallsView(world: World, myId: number): WallsView | null {
     field: fieldState(world, v, s),
     relief: s?.relief || l.siege?.relief ? reliefView(s, null, l, 0) : null,
     siege: s ? null : siegeView(world, l, undefined),
+    straw: s ? (s.straw ?? null) : strawAt(world, l, v),
+    spyGold: (me.gold ?? 0) >= ASSAULT.spies.counterGold ? ASSAULT.spies.counterGold : 0,
     sortie: Math.floor(v.men * ASSAULT.siege.sortieShare) >= ASSAULT.siege.sortieLeast ? Math.floor(v.men * ASSAULT.siege.sortieShare) : 0,
     torches: !!s?.torches,
     wood: { ...party, walking: -1 }, // nobody tells you of a party in the forest
@@ -144,6 +149,7 @@ export interface WallsLayout {
   note: Rect;
   relief: Rect; // VB-2e
   sortie: Rect;
+  spies: Rect; // VB-2f: over the button of the ship's men
 }
 
 export function wallsLayout(width: number, height: number): WallsLayout {
@@ -167,6 +173,7 @@ export function wallsLayout(width: number, height: number): WallsLayout {
     note: a.line,
     relief: a.relief,
     sortie: { ...a.leave, w: a.leave.w + 20, y: a.leave.y - 28 - 4, h: 28 },
+    spies: { x: a.header.w - 5 - 150, y: a.leave.y - 28 - 4, w: 150, h: 28 },
   };
 }
 
@@ -194,9 +201,10 @@ export function wallsResult(name: string, e: { won: boolean; lostAttackers: numb
 }
 
 /** VB-2c: what the captain may prepare: one word for the button, a line for the plate. */
-export const TRICK_WORDS: Record<VillageTrick, string> = { none: 'NONE', ambush: 'AMBUSH', fire: 'BONFIRE', burn: 'BURN', grape: 'GUN' };
+export const TRICK_WORDS: Record<VillageTrick, string> = { none: 'NONE', ambush: 'AMBUSH', fire: 'BONFIRE', burn: 'BURN', grape: 'GUN', dummies: 'STRAW' };
 export function trickHelp(t: VillageTrick, smoke: SmokeWay | null): string {
   if (t === 'ambush') return 'HALF A POST HIDES IN THE BUSHES';
+  if (t === 'dummies') return 'STRAW MEN STAND ON THE WEAK ROAD'; // VB-2f
   if (t === 'fire') return 'LIGHTS ONE ROAD: NO SURPRISE';
   if (t === 'grape') return 'ONE GUN AIMS AT THE GATE: GRAPE';
   if (t === 'burn') return { village: 'SMOKE BLINDS US: BAD', beach: 'SMOKE BLINDS THEM: GOOD', left: 'SMOKE HIDES THEIR LEFT ROAD', right: 'SMOKE HIDES THEIR RIGHT ROAD' }[smoke ?? 'village'];

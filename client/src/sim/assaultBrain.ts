@@ -39,6 +39,9 @@ export interface Belief {
   dSpirit?: number; // VB-2e: their courage when it is not the usual one (a siege has worn them down)
   relief?: ReliefForce | null; // VB-2e: who will run to help
   trap?: boolean; // VB-2c: an ambush may wait in the bushes
+  insider?: boolean; // VB-2f: a man of his is in the village ...
+  whisper?: WaveStyle | null; // ... and this is what he whispered for the coming round
+  revolt?: boolean; // VB-2f: the villagers will rise
   fight?: Assault; // the battle as the attacker sees it (no secret of the defenders in it)
 }
 
@@ -81,16 +84,24 @@ export function imagineGuard(b: Pick<Belief, 'sides' | 'men' | 'error' | 'seen'>
 /** How likely their shout is true: a little less when the attacker has just believed one. */
 export const cryTruth = (kind: AssaultKind, believed: boolean | undefined, p: AssaultParams = ASSAULT): number => p.kinds[kind].cryTruth - (believed ? p.lieShift : 0);
 
-/** The style that promises most against this shout: for each style of theirs its chance x (I beat it +1, it beats me -1), my nature and a whim. */
-export function pickStyle(kind: AssaultKind, cry: WaveStyle | null, believed: boolean | undefined, nature: Nature, roll: () => number, p: AssaultParams = ASSAULT, wary = false): { style: WaveStyle; why: MindWhy } {
-  const n = p.brain.natures[nature];
+/** How likely each of their styles is, by the shout of their captain and the whisper of a man inside (VB-2f): two witnesses, weighed together. */
+export function styleOdds(kind: AssaultKind, cry: WaveStyle | null, believed: boolean | undefined, whisper: WaveStyle | null = null, p: AssaultParams = ASSAULT): Record<WaveStyle, number> {
   const truth = cryTruth(kind, believed, p);
-  const chance = (s: WaveStyle): number => (cry === null ? 1 / 3 : s === cry ? truth : (1 - truth) / 2);
+  const says = (told: WaveStyle | null, t: number, s: WaveStyle): number => (told === null ? 1 / 3 : s === told ? t : (1 - t) / 2);
+  const w = (s: WaveStyle): number => says(cry, truth, s) * (whisper === null ? 1 : says(whisper, p.spies.truth, s));
+  const all = whisper === null ? 1 : w('rush') + w('volley') + w('hold');
+  return { rush: w('rush') / all, volley: w('volley') / all, hold: w('hold') / all };
+}
+
+/** The style that promises most against this shout: for each style of theirs its chance x (I beat it +1, it beats me -1), my nature and a whim. */
+export function pickStyle(kind: AssaultKind, cry: WaveStyle | null, believed: boolean | undefined, nature: Nature, roll: () => number, p: AssaultParams = ASSAULT, wary = false, whisper: WaveStyle | null = null): { style: WaveStyle; why: MindWhy } {
+  const n = p.brain.natures[nature];
+  const odds = styleOdds(kind, cry, believed, whisper, p);
   let best: WaveStyle = 'rush';
   let top = -Infinity;
   for (const s of STYLES) {
     let score = n[s] + n.whim * (2 * roll() - 1);
-    for (const o of STYLES) score += chance(o) * (styleBeats(s, o) ? 1 : styleBeats(o, s) ? -1 : 0);
+    for (const o of STYLES) score += odds[o] * (styleBeats(s, o) ? 1 : styleBeats(o, s) ? -1 : 0);
     if (s === 'rush' && p.kinds[kind].pikes) score -= p.brain.pikes;
     if (wary) score += s === 'hold' ? p.ambush.wary : s === 'rush' ? -p.ambush.wary : 0; // VB-2c: an ambush may wait
     if (score > top) {
@@ -98,7 +109,7 @@ export function pickStyle(kind: AssaultKind, cry: WaveStyle | null, believed: bo
       best = s;
     }
   }
-  return { style: best, why: cry !== null && best === counterStyle(cry) ? 'cry' : 'guess' };
+  return { style: best, why: whisper !== null && best === counterStyle(whisper) ? 'whisper' : cry !== null && best === counterStyle(cry) ? 'cry' : 'guess' };
 }
 
 const settingOf = (b: Belief): AssaultSetting => ({ worth: b.worth, skillA: b.skillA, skillD: b.skillD, surprise: b.surprise, gateOpen: b.gateOpen, stealth: b.stealth });
@@ -123,7 +134,7 @@ function begin(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches' | 'burn' 
     cry: 'hold', away: 0, inBoats: 0, fires: 0, offered: false, lostA: sent - sum(men), lostD: 0,
   };
   const burn = b.smoke && (plan.burn || trick === 'burn') ? { smoke: b.smoke, by: plan.burn ? ('a' as const) : ('d' as const) } : undefined;
-  setStage(s, { night: b.stealth.night, torches: !!plan.torches, fireAt: b.fireAt, ...(burn ? { burn } : {}), ...(trick === 'ambush' ? { ambushAt: ambushRoad(b.sides, guard, p) } : {}), salvo: plan.salvo ? (b.broadside ?? 0) : 0, grape: !!b.gateGun || trick === 'grape', relief: b.relief ?? null, unseen: b.surprise }, p);
+  setStage(s, { revolt: !!b.revolt, night: b.stealth.night, torches: !!plan.torches, fireAt: b.fireAt, ...(burn ? { burn } : {}), ...(trick === 'ambush' ? { ambushAt: ambushRoad(b.sides, guard, p) } : {}), salvo: plan.salvo ? (b.broadside ?? 0) : 0, grape: !!b.gateGun || trick === 'grape', relief: b.relief ?? null, unseen: b.surprise }, p);
   return s;
 }
 
@@ -152,19 +163,26 @@ export const waryOf = (s: Pick<Assault, 'round' | 'sides' | 'roads'>): boolean =
 const liar = (s: WaveStyle, roll: () => number): WaveStyle => STYLES.filter((x) => x !== s)[roll() < 0.5 ? 0 : 1]!;
 
 /** Fight it to the end in the head. */
-function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Nature, roll: () => number, p: AssaultParams, block = false): AssaultEnd {
+function play(s: Assault, set: AssaultSetting, cry: WaveStyle | null, nature: Nature, roll: () => number, p: AssaultParams, block = false, spy: { inside: boolean; whisper: WaveStyle | null } = { inside: false, whisper: null }): AssaultEnd {
   let shout = cry;
+  let hint = spy.whisper;
   for (let i = 0; i < 12; i++) {
     const truth = cryTruth(s.kind, s.believed, p);
     if (shout === null) {
       s.nextD = STYLES[Math.floor(roll() * 3)]!;
       shout = roll() < truth ? s.nextD : liar(s.nextD, roll);
+      hint = spy.inside ? (roll() < p.spies.truth ? s.nextD : liar(s.nextD, roll)) : null;
+    } else if (hint !== null) {
+      const o = styleOdds(s.kind, shout, s.believed, hint, p);
+      const r = roll();
+      s.nextD = r < o.rush ? 'rush' : r < o.rush + o.volley ? 'volley' : 'hold';
     } else s.nextD = roll() < truth ? shout : liar(shout, roll);
-    const style = pickStyle(s.kind, shout, s.believed, nature, roll, p, waryOf(s)).style;
+    const style = pickStyle(s.kind, shout, s.believed, nature, roll, p, waryOf(s), hint).style;
     s.believed = style === counterStyle(shout);
     const end = assaultRound(s, set, { style, help: [true, true, true], citadel: s.offered ? 'storm' : 'terms', block: block && i === 0 }, roll, p);
     if (end !== 'next') return end;
     shout = null;
+    hint = null;
   }
   return 'lost';
 }
@@ -181,7 +199,7 @@ export function forecast(b: Belief, plan: Pick<Plan, 'men' | 'means' | 'torches'
     if (!s) break;
     const before = plan ? 0 : s.lostA;
     const men = plan ? s.sent : Math.max(1, attackersAshore(s));
-    if (play(s, set, plan ? null : b.cry, nature, roll, p, block) !== 'lost') won++;
+    if (play(s, set, plan ? null : b.cry, nature, roll, p, block, { inside: !!b.insider, whisper: plan ? null : (b.whisper ?? null) }) !== 'lost') won++;
     lost += Math.min(1, (s.lostA - before) / Math.max(1, men));
   }
   return { win: won / Math.max(1, looks), loss: lost / Math.max(1, looks) };
@@ -300,15 +318,15 @@ export function orderRound(b: Belief, nature: Nature, seed: number, p: AssaultPa
   }
   const score = round2(win);
   if (win < p.brain.natures[nature].quit && !(s.phase === 'citadel' && !s.offered)) return { do: 'back', mind: { why: 'few', score, nature } };
-  const { style, why } = pickStyle(b.kind, b.cry, s.believed, nature, () => nextRandom(rng), p, waryOf(s));
+  const { style, why } = pickStyle(b.kind, b.cry, s.believed, nature, () => nextRandom(rng), p, waryOf(s), b.whisper ?? null);
   return { do: 'round', style, mind: { why, score, nature }, ...(block ? { block: true } : {}), ...(s.phase === 'citadel' ? { citadel: s.offered ? ('storm' as const) : ('terms' as const) } : {}) };
 }
 
-/** Is opening the gate by a peasant (or a spy) worth its gold now? The gain of the chance, less the harm of an alarm. */
-export function deedGain(b: Belief, plan: Plan, chance: number, nature: Nature, seed: number, p: AssaultParams = ASSAULT): number {
+/** Is a secret deed (the gate, a revolt, a man inside) worth its gold now? The gain of the chance, less the harm of an alarm. */
+export function deedGain(b: Belief, plan: Plan, chance: number, nature: Nature, seed: number, p: AssaultParams = ASSAULT, does: Partial<Belief> = { gateOpen: true }): number {
   const looks = p.brain.secondLook;
   const now = forecast(b, plan, looks, seed, nature, p).win;
-  const open = forecast({ ...b, gateOpen: true }, plan, looks, seed, nature, p).win;
+  const open = forecast({ ...b, ...does }, plan, looks, seed, nature, p).win;
   return p.brain.natures[nature].deeds * chance * (open - now) - (1 - chance) * p.brain.alarmCost;
 }
 

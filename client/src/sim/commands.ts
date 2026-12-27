@@ -1,3 +1,4 @@
+import { watchSpies } from './spies';
 import { besiege, blockRoad, sortieBy } from './siege';
 import { learnSkill } from './captain';
 import { newLife } from './career';
@@ -254,6 +255,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageBlock':
       blockRoad(world, ship, command.on);
+      break;
+    case 'villageCounter':
+      watchSpies(world, ship, command.villageId);
       break;
     case 'villageSortie':
       sortieBy(world, ship, command.villageId);

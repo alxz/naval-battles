@@ -86,7 +86,7 @@ function rumourPin(no: number, r: Rumour, i: PinInput): TaskPin | null {
     const p = shipPin(no, r.targetId, i.sightings, r);
     return p && p.note === 'THE PORT\'S TIP' ? { ...p, note: 'THE RUMOUR' } : p;
   }
-  if (r.kind === 'village') return { no, x: r.x, y: r.y, radiusM: VILLAGES.landRadiusM };
+  if (r.kind === 'village' || r.kind === 'informer') return { no, x: r.x, y: r.y, radiusM: VILLAGES.landRadiusM };
   return { no, x: r.x, y: r.y, note: 'THE CHART' };
 }
 

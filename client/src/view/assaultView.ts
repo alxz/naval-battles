@@ -14,6 +14,7 @@ import { reliefView, siegeOffer, siegeView } from './siegeView';
 import type { ReliefView, SiegeView } from './siegeView';
 import type { Belief } from '../sim/assaultBrain';
 import { beliefOf, defendersSeen, sentriesSeen } from '../sim/villageBelief';
+import { mayRevolt, revoltChance, strawSeen } from '../sim/spies';
 import { VILLAGES, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { Rect } from './boardingLayout';
 import { boxes } from './boardLayout';
@@ -82,6 +83,9 @@ export interface AssaultView {
   gun: number; // VB-2d: the road where your field gun stands (-1: none)
   relief: ReliefView | null; // VB-2e: help on its way (before the storm: who could come)
   siege: SiegeView | null; // VB-2e: your men stand round the village
+  insider: '' | 'spy' | 'informer'; // VB-2f: your man in the village
+  whisper: WaveStyle | null; // ... and the style he whispers for the coming round
+  misheard: number; // ... and how often he was wrong in this fight
   offer: string | null; // VB-2e: the button SIEGE: '' open, else why not, null none
   belief: Belief; // AI-1: the same knowledge as numbers for the bosun
 }
@@ -177,7 +181,7 @@ export function nextMeans(means: readonly AssaultMeans[], road: number, items: n
   return out;
 }
 
-function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: number, canLand: number, held: boolean): DeedCard[] {
+function deedCards(world: World, shipId: number, v: Village, kind: AssaultKind, estimate: number, canLand: number, held: boolean): DeedCard[] {
   const me = world.ships.find((s) => s.id === shipId)!;
   const l = landingOf(world, shipId)!;
   const d = l.deeds;
@@ -186,6 +190,7 @@ function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: nu
   const card = (deed: VillageDeed, title: string, price: number, about: boolean, chance: number): DeedCard => {
     let why = '';
     if (d?.done.includes(deed)) why = 'TRIED';
+    else if (deed === 'spy' && d?.informer) why = 'YOUR MAN IS IN';
     else if (d?.alarmed) why = 'THE VILLAGE IS UP';
     else if ((d?.done.length ?? 0) >= ASSAULT.maxDeeds) why = 'NO MORE TONIGHT';
     else if (deed === 'gate' && !ASSAULT.kinds[kind].gate) why = 'NO GATE HERE';
@@ -202,6 +207,7 @@ function deedCards(world: World, shipId: number, kind: AssaultKind, estimate: nu
     card('bribe', 'BRIBE A GUARD', p.bribe.gold, false, when(p.bribe)),
     card('gate', 'PAY A PEASANT', p.gate.gold, false, when(p.gate)),
     card('buy', 'BUY SURRENDER', p.buy.goldPerMan * estimate, true, buy),
+    ...(mayRevolt(l, v) ? [card('revolt', 'CALL A REVOLT', p.revolt.gold, false, revoltChance(world, l, v))] : []), // VB-2f
   ];
 }
 
@@ -227,7 +233,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   const yours = s ? [...roadMen(s), s.square.a] : [0, 0, 0, 0];
   const belief = beliefOf(world, me);
   if (!belief) return null;
-  const theirs = defendersSeen(l, v, belief.fireAt); // AI-1: the brain of a computer thinks with the same numbers
+  const theirs = defendersSeen(l, v, belief.fireAt, strawSeen(world, l, v)); // AI-1: the brain of a computer thinks with the same numbers
   const captain = holder ? (captainOf(world, holder.id)?.name ?? '').toUpperCase() : '';
   const onWalls = defenderNow(world, l, v) !== undefined;
   const full = ASSAULT.kinds[kind].spirit;
@@ -245,7 +251,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     round: (s?.round ?? 0) + 1,
     you: s ? attackersAshore(s) : canLand,
     youSpirit: Math.min(1, (s?.aSpirit ?? ASSAULT.attackerSpirit + vet) / 100),
-    them: s ? (spied ? defendersLeft(s) : l.estimate) : spied ? theirs.reduce<number>((n, x) => n + (x ?? 0), 0) : l.estimate,
+    them: s ? (spied ? defendersLeft(s) : l.estimate) + (strawSeen(world, l, v)?.men ?? 0) : belief.men,
     themSpirit: Math.min(1, (s?.dSpirit ?? spiritOf(l, kind)) / Math.max(1, full)),
     canLand,
     items: boardStock(me).items,
@@ -266,7 +272,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     onWalls,
     thinking: !!s?.waiting,
     alarmed: !!l.deeds?.alarmed,
-    deeds: s ? [] : deedCards(world, myId, kind, l.estimate, canLand, holderOf(world, v, myId) !== undefined),
+    deeds: s ? [] : deedCards(world, myId, v, kind, l.estimate, canLand, holderOf(world, v, myId) !== undefined),
     gateOpen: !!l.deeds?.gateOpen,
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
     land,
@@ -281,6 +287,9 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     gun: gunRoad(s),
     relief: reliefView(s, belief.relief ?? null, l, canLand),
     siege: siegeView(world, l, me),
+    insider: l.deeds?.informer ? 'informer' : l.deeds?.insider ? 'spy' : '',
+    whisper: s?.whisper ?? null,
+    misheard: s?.misheard ?? 0,
     offer: siegeOffer(world, me, l),
     belief,
   };
@@ -303,6 +312,7 @@ export interface AssaultLayout {
   ready: Rect;
   terms: Rect; // OFFER TERMS (the strong house)
   cards: Rect[]; // the four secret deeds
+  whisper: Rect; // VB-2f: under the shout: the man inside
   onward: Rect; // PLAN THE STORM / START / CONTINUE
   roads: { minus: Rect; count: Rect; plus: Rect; means: Rect }[];
   helps: Rect[]; // over the field, for the thrown back groups
@@ -365,6 +375,7 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
   const odds = { x: Math.round(w / 2) - 66, y: field.y + field.h - 27 - gap, w: 132, h: 27 };
   const cryW = Math.min(230, Math.floor(w * 0.36));
   const cry = { x: w - gap - cryW, y: field.y + gap, w: cryW, h: big ? 30 : 22 };
+  const whisper = { x: cry.x, y: cry.y + cry.h + gap, w: cryW, h: big ? 22 : 17 };
   const line = { x: gap, y: field.y + gap, w: w - cryW - 3 * gap, h: big ? 30 : 22 };
   const relief = { x: gap, y: line.y + line.h + gap, w: big ? 200 : 182, h: trickH };
   const col = Math.floor((ready.x - 4 * gap) / 4);
@@ -376,8 +387,11 @@ export function assaultLayout(width: number, height: number): AssaultLayout {
     sea: { x: 3 * gap + col * 3, y: by, w: ready.x - 4 * gap - col * 3, h: bh },
     stop: leave,
   };
-  return { relief, siege, big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, short, odds, quick, bosun, cry, line };
+  return { relief, siege, big, header, field, panel, styles, ready, terms: four[3]!, cards: four, onward, roads, helps, leave, tricks, salvo, short, odds, quick, bosun, cry, whisper, line };
 }
+
+/** VB-2f: the secret deeds: four of them, or five when the villagers may be called to rise. */
+export const deedRow = (l: AssaultLayout, n: number): Rect[] => (n <= 4 ? l.cards : boxes(n, l.cards[0]!.x, l.cards[0]!.y, l.cards[3]!.x + l.cards[3]!.w - l.cards[0]!.x, l.cards[0]!.h, 3));
 
 /** In the strong house the three styles make room for OFFER TERMS. */
 export function stylesWithTerms(l: AssaultLayout): Rect[] {

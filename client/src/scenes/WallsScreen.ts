@@ -13,6 +13,8 @@ import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS } from '../view/defenceView';
 import type { ArmsChoice } from '../view/defenceView';
 import { styleVerdict } from '../view/villageUi';
 import { drawOrderCard } from './orderCard';
+import { ASSAULT } from '../sim/assault';
+import { peopleNews, spyWatchWords, trickButtons, type SpyWatch } from '../view/spyView';
 import { TRICK_WORDS, movedPost, trickHelp, trickRow, wallsLayout, wallsResult } from '../view/wallsView';
 import type { WallsLayout, WallsView } from '../view/wallsView';
 import type { AssaultField } from './AssaultField';
@@ -27,6 +29,7 @@ export interface WallsScreenHost {
   onPosts(villageId: number, men: number[]): void;
   onHelp(villageId: number, men: number): void;
   onSortie(villageId: number): void; // VB-2e
+  onSpies(villageId: number): void; // VB-2f
   onDefend(villageId: number, style: WaveStyle): void;
   onArms(villageId: number, arms: ArmsChoice): void;
   onAnswer(villageId: number, accept: boolean): void;
@@ -65,6 +68,8 @@ export class WallsScreen {
   private placed = '';
   private buttons: { r: Rect; act: () => void; repeat?: boolean }[] = [];
   private trick: VillageTrick = 'none'; // VB-2c: what you prepared
+  private spies: SpyWatch = 'off'; // VB-2f: told by an event, to you alone
+  private spiesAt = '';
   private news = ''; // VB-2b: what came out of the forest
   private held: { act: () => void; wait: number } | null = null;
 
@@ -113,6 +118,9 @@ export class WallsScreen {
     this.answered = false;
     this.news = '';
     this.trick = 'none';
+    const at = `${v.villageId}|${v.attackerId}`;
+    if (at !== this.spiesAt) this.spies = 'off';
+    this.spiesAt = at;
     this.placed = '';
     this.held = null;
     this.field.fight.reset(v.kind, v.villageId);
@@ -132,6 +140,7 @@ export class WallsScreen {
 
   onEvent(e: SimEvent): void {
     const v = this.view;
+    if (this.shown && v && e.type === 'villageCounter' && e.villageId === v.villageId) this.spies = e.found ? 'found' : 'watch';
     if (!this.shown || !v || !('villageId' in e) || e.villageId !== v.villageId || !('shipId' in e) || e.shipId !== v.attackerId) return;
     if (e.type === 'villageRound') this.fought = e;
     else if (e.type === 'villageStormed') this.result = wallsResult(v.name, e);
@@ -202,6 +211,8 @@ export class WallsScreen {
       grape: before.grape && !e.guns?.some((g) => g.what === 'salvo') && (e.a[1] ?? 0) > 0,
     });
     this.news = e.trail === 'passed' ? 'THEY CAME OUT OF THE FOREST BEHIND YOU!' : e.trail === 'noticed' ? 'YOUR SENTRIES MET MEN IN THE FOREST' : e.ambush ? `YOUR AMBUSH WORKED: ${e.ambush.lost} OF THEM FELL` : gunNews(e.guns, false);
+    const people = peopleNews(e, false); // VB-2f
+    if (people) this.news = people.text;
     if (e.relief) this.news = reliefNews(e.relief, false);
   }
 
@@ -300,7 +311,7 @@ export class WallsScreen {
     if (this.acting) return this.drawVerdict();
     if (this.result) return this.drawResult(this.result);
     const at = tagPlaces(shot, v.kind, v.phase === 'citadel');
-    (posts ? [...this.split, 0] : v.yours).forEach((n, i) => n > 0 && this.tag(at.theirs[i]!, String(n), INK.red));
+    (posts ? [...this.split, 0] : v.yours).forEach((n, i) => n > 0 && (i < 3 || v.phase !== 'roads') && this.tag(at.theirs[i]!, v.straw?.road === i ? `${n}+${v.straw.men} STRAW` : String(n), INK.red));
     if (!posts) v.theirs.forEach((n, i) => n !== 0 && this.tag(at.yours[i]!, n === null ? '?' : String(n), INK.blue));
     if (posts) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD, v.fireAt);
     if (posts && v.grape) drawGateGun(u, (p) => this.field.toScreen(p));
@@ -344,6 +355,8 @@ export class WallsScreen {
       const wait = v.siege.sortieIn;
       this.button(l.sortie, wait > 0 ? `SORTIE IN ${wait}` : 'SORTIE!', wait > 0 ? 'WATCHES' : `${v.sortie} MEN STRIKE`, INK.red, wait > 0 || v.sortie <= 0 ? null : () => this.host.onSortie(v.villageId));
     }
+    const [spy, spySub] = spyWatchWords(this.spies, ASSAULT.spies.counterGold);
+    this.button(l.spies, spy, spySub, INK.post, this.spies === 'off' && v.spyGold > 0 ? () => this.host.onSpies(v.villageId) : null, '#ffffff');
     if (v.canHelp > 0) this.button(l.help, `+${Math.min(HELP_STEP, v.canHelp)} MEN FROM SHIP (${v.canHelp})`, '', INK.green, () => this.host.onHelp(v.villageId, HELP_STEP));
     u.plate(l.state, INK.plate, INK.gold);
     const cx = l.state.x + l.state.w / 2;
@@ -367,13 +380,14 @@ export class WallsScreen {
     if (v.tricks.length < 2) return;
     u.plate(l.tricksPlate, INK.panel, INK.edge, 0.9);
     u.text('small', trickHelp(this.trick, v.smoke), l.tricksPlate.x + l.tricksPlate.w / 2, l.tricksPlate.y + 4, '#ffffff', 0.5, l.tricksPlate.w - 8);
-    const at = trickRow(l, v.tricks);
-    v.tricks.forEach((t, i) => {
+    const shown = trickButtons(v.tricks);
+    const at = trickRow(l, shown);
+    shown.forEach((t, i) => {
       const r = at[i]!;
       const on = this.trick === t;
       u.plate(r, on ? 0xffffff : INK.gold, on ? INK.green : INK.light, 1, on ? 3 : 1);
       u.text('main', TRICK_WORDS[t], r.x + r.w / 2, r.y + r.h / 2 - 4, INK.dark, 0.5, r.w - 4);
-      this.buttons.push({ r, act: () => { this.trick = t; this.host.onTrick(v.villageId, t); } });
+      this.buttons.push({ r, act: () => { this.trick = on ? 'none' : t; this.host.onTrick(v.villageId, this.trick); } });
     });
   }
 

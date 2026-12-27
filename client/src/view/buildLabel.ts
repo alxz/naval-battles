@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'VB-2e: relief and siege. In a storm men of the next village or of a ship run to help, both sides see when: be faster, or send a party to block the road. Or besiege: food and courage sink, men slip away, a white flag may go up, but the chest melts, guns fire, ships come. A captain on his walls strikes back with a sortie. LAN and bots';
+export const BUILD_NOTE = 'VB-2f: spies and people. Your spy stays in the village and whispers their style before each round: right two times out of three, unless the captain on the walls has bought him. Men of straw make a weak road look strong. A tavern sells an informer in a village. The people of a taken or starving village may rise against the guard. LAN and bots';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;
