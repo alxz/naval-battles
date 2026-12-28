@@ -1,6 +1,6 @@
 # AU2-2 .. AU2-13: tools, and big files into small ones
 
-Night of 27 to 28 December 2026, decision D190. The second half of the second audit (`audit-2-aud-0-2026-12-27-en.md`, section 8). One step is one commit. **The game does not change:** both arenas give the same fingerprints after every step (5150 `68f9c9b947eeee26`, 777 `fa4aceb993e1fb14`).
+Night of 27 to 28 December 2026, decision D190. The second half of the second audit (`audit-2-aud-0-2026-12-27-en.md`, section 8). One step is one commit. **The game does not change:** both arenas give the same fingerprints after every step that touches the rules (AU2-3, 10, 11, 12) and at the very end (5150 `68f9c9b947eeee26`, 777 `fa4aceb993e1fb14`).
 
 ## AU2-2: three tools
 | Command | What it does |
@@ -65,7 +65,7 @@ The words have no Phaser in them, so tests can read them. New news: one function
 | `TestTarget.ts` | the practice ship of the settings panel |
 | (AU2-4 .. AU2-8) | `WindowManager`, `EventFeed`, `BattleSession`, `GoalKeeper`, `LanSession`, `AimControl`, `StickControl`, `CourseControl` |
 
-**One more check:** `tools/chat/pictures.py` gives the page a clock and random numbers of its own, so the same game gives the same pictures to the last pixel. 45 pictures (15 on a PC, a phone, an iPad) of the code of AU2-3 and of AU2-9: 0 different.
+**One more check:** `tools/chat/pictures.py` gives the page a clock and random numbers of its own, so the same game gives the same pictures to the last pixel. 45 pictures (15 on a PC, a phone, an iPad) of the code of AU2-3 and of AU2-9, and at the end of AU2-13: 0 different.
 
 **Found by it and mended:** closing the chart could throw an error when a ship stood beyond the edge of the chart (a zoomed chart): the words of the other ships then stayed on the screen. One question mark in `Chart.ts`.
 
@@ -99,7 +99,7 @@ The skills stand beside them: `steering`, `land`, `flee`, `ports`, `trade`, `boa
 | `host/clock.ts` | the steps of the world, the heartbeat, the line of every minute |
 | `host/hostLog.ts` | the log |
 
-The messages between host and browser are the same: an old page can play with the new host and the other way round.
+The messages between host and browser are the same: an old page (AU2-3) plays with the new host, checked.
 
 ## At the end: everything together
 | Check | Result |
