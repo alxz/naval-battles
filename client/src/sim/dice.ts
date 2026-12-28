@@ -6,7 +6,7 @@
 // An enemy in sight, a hit, a boarding: SAIL! The game is off and the stake goes back. The game has its own dice (`DiceGame.rngState`).
 // For living captains only. Pure: no Phaser, no Math.random.
 import diceJson from '../data/dice.json';
-import { busy, diceAt, foeInSight } from './aboard';
+import { allHands, busy, diceAt, foeInSight } from './aboard';
 import { goldOf } from './boarding';
 import { isHuman } from './captains';
 import { safePortIndex } from './law';
@@ -92,7 +92,7 @@ export function diceProblem(world: World, me: ShipState): NoDice | null {
 
 /** An enemy in sight (in the safe water of a port nobody fights). */
 function disturbed(world: World, me: ShipState): boolean {
-  return safePortIndex(me.x, me.y) < 0 && foeInSight(world, me, DICE.foeM);
+  return safePortIndex(me.x, me.y) < 0 && (foeInSight(world, me, DICE.foeM) || allHands(world, me)); // FUN-2: and no song, no bad sign
 }
 
 const seconds = (g: DiceGame, [min, max]: readonly number[]): number => min! + nextRandom(g) * (max! - min!);

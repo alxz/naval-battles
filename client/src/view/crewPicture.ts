@@ -8,7 +8,7 @@ import { eye, hairs, onFace, sculptHead, shaded } from './portraitBrush';
 import type { Bump, HeadShape, Ramp } from './portraitBrush';
 
 export const FACE_SIZE = 104;
-export type FaceKey = 'tom' | 'pierre' | 'jack' | 'stowaway' | 'rat' | 'parrot';
+export type FaceKey = 'tom' | 'pierre' | 'jack' | 'stowaway' | 'rat' | 'parrot' | 'water' | 'letter' | 'brother';
 
 const INK = '#150f10';
 const TANNED: Ramp = ['#3f2017', '#5f3020', '#83482e', '#a4633f', '#bf7f55', '#d59b6e', '#e6b78c', '#f2d0a9'];
@@ -315,6 +315,112 @@ function parrot(p: PixelPaint): void {
   p.lay(m);
 }
 
+/** FUN-2: the deck of another ship: sky, sea, her rail and a shroud. */
+function deck(p: PixelPaint, sky: Ramp, sea: Ramp): void {
+  for (let y = 0; y < 62; y++) for (let x = 0; x < p.w; x++) p.box(dithered(sky, 4 * (y / 62), x, y), x, y);
+  for (let y = 62; y < p.h; y++) for (let x = 0; x < p.w; x++) p.box(dithered(sea, 3.4 - 3 * ((y - 62) / 42) + 0.5 * Math.sin(x / 5 + y), x, y), x, y);
+  for (const [x, y, w] of [[8, 14, 26], [14, 11, 14], [70, 24, 28], [78, 21, 12]] as const) p.box('#dfe8ea', x, y, w, 3);
+  for (const d of [0, 7]) p.line(WOOD[1]!, 1.6, [[92 + d, 0], [78 + d * 1.6, 88]]);
+  for (let y = 10; y < 88; y += 11) p.line(WOOD[2]!, 1, [[91 - y * 0.16, y], [99 - y * 0.08, y]]);
+}
+const DAY: Ramp = ['#5f93b8', '#78a8c6', '#93bdd2', '#b2d0da', '#cfe0dc'];
+const DUSK: Ramp = ['#4b6590', '#7383a4', '#a898a8', '#d2ab98', '#ecc79a'];
+const SEA: Ramp = ['#173f5c', '#1f5474', '#2c6b8c', '#4687a4'];
+
+/** The master of a merchant ship in a round hat. `grey`: an old one. */
+function skipper(p: PixelPaint, grey: boolean): void {
+  const m = new PixelPaint(p.w, p.h);
+  const hair = grey ? SILVER : BROWN;
+  const s = head(grey ? RUDDY : TANNED, RUDDY, grey ? 3 : -3, oldFace(grey ? 1.1 : 0.95, []), { ruddy: 0.8, x: 50 });
+  shoulders(m, grey ? WOOL_BLUE : GREEN, 50, 80, 45, 2);
+  openCollar(m, grey ? RUDDY : TANNED, 50, 82);
+  m.fill(hair[1]!, [[25, 40], [22, 60, 24, 70, 30, 74], [70, 74], [76, 68, 78, 58, 76, 40]]);
+  sculptHead(m, s);
+  nostrils(m, s, 1);
+  eyes(m, s, grey ? '#5a86a0' : '#5a4a2a', 1.4, 5);
+  brows(m, s, hair, grey ? 1.6 : 0.3, 1.5);
+  mouth(m, s, 0.22, grey ? 1.2 : -1.2, '#a05246');
+  const lip = onFace(s, 0, 0.42);
+  for (const d of [-1, 1]) m.line(hair[2]!, 3, [[lip.x, lip.y], [lip.x + d * 5, lip.y - 1, lip.x + d * 9, lip.y, lip.x + d * 13, lip.y + (grey ? 6 : -2)]]);
+  if (grey) {
+    const beard: Stop[] = [[30, 62], [36, 72, 42, 74, 50, 73], [58, 74, 66, 72, 72, 60], [74, 76, 62, 92, 51, 92], [38, 92, 28, 78, 30, 62]];
+    shaded(m, beard, SILVER, (x, y) => 0.9 - 0.5 * ((x - 32) / 40) + 0.2 * Math.sin(x / 2.2 + y / 8), [24, 58, 78, 94]);
+  }
+  const crown: Stop[] = [[29, 30], [29, 12, 36, 6, 50, 6], [66, 6, 73, 12, 73, 30], [60, 25, 42, 25, 29, 30]];
+  shaded(m, crown, WOOD, (x, y) => 0.95 - 0.6 * ((x - 28) / 46) - 0.15 * ((y - 6) / 24), [22, 2, 80, 32]);
+  const brim: Stop[] = [[8, 34], [26, 22, 76, 22, 94, 34], [76, 32, 28, 32, 8, 34], [8, 38], [28, 36, 76, 36, 94, 38], [94, 34], [76, 40, 28, 40, 8, 38]];
+  shaded(m, brim, WOOD, (x) => 0.8 - 0.4 * ((x - 10) / 84), [6, 20, 96, 42]);
+  m.line(GOLD[3]!, 2, [[29, 27], [42, 22, 60, 22, 73, 27]]);
+  m.outline(INK);
+  p.lay(m);
+}
+
+function fingers(m: PixelPaint, x: number, y: number, skin: Ramp): void {
+  for (const k of [0, 1, 2, 3]) m.line(skin[k === 3 ? 4 : 6]!, 3.6, [[x, y + k * 4.2], [x + 10 - (k === 3 ? 2 : 0), y + 0.6 + k * 4]]);
+  for (const k of [0, 1, 2]) m.line(skin[2]!, 1, [[x, y + 2.2 + k * 4.2], [x + 9, y + 2.6 + k * 4]]);
+}
+
+/** Green water in a glass, and a frog who likes it. */
+function water(p: PixelPaint): void {
+  deck(p, DAY, SEA);
+  skipper(p, true);
+  const m = new PixelPaint(p.w, p.h);
+  m.fill('#bcd8c8', [[66, 62], [94, 62], [91, 100], [69, 100]]);
+  m.fill('#5f8f3e', [[67, 72], [93, 72], [91, 98], [69, 98]]);
+  m.fill('#86b354', [[67, 72], [93, 72], [93, 75], [67, 75]]);
+  m.line('#e9f6ec', 1.6, [[70, 65], [72, 96]]);
+  m.oval('#3d7a34', 80, 71, 7, 4.6);
+  for (const x of [76, 84]) {
+    m.oval('#4e9440', x, 66, 3);
+    m.oval('#f2e9a4', x, 65.6, 1.9);
+    m.box('#0f0c0c', x - 0.5, 65, 1, 2);
+  }
+  m.line('#22481e', 1, [[75, 72], [78, 74, 82, 74, 85, 72]]);
+  fingers(m, 62, 80, RUDDY);
+  m.outline(INK);
+  p.lay(m);
+}
+
+/** A sealed letter in the hand of a master who misses his wife. */
+function letter(p: PixelPaint): void {
+  deck(p, DUSK, SEA);
+  skipper(p, false);
+  const m = new PixelPaint(p.w, p.h);
+  m.fill(LINEN[4]!, [[52, 68], [96, 62], [100, 90], [56, 97]]);
+  m.fill(LINEN[5]!, [[52, 68], [96, 62], [77, 81]]);
+  m.line(LINEN[1]!, 1, [[52, 68], [77, 81], [96, 62]]);
+  m.line(LINEN[2]!, 1, [[56, 97], [72, 79]]);
+  m.line(LINEN[2]!, 1, [[100, 90], [82, 78]]);
+  m.oval('#7c1a1b', 77, 81, 5.4);
+  m.oval('#c5352c', 76.4, 80.4, 4);
+  m.oval('#ee7a5a', 75, 79, 1.4);
+  fingers(m, 48, 78, TANNED);
+  m.outline(INK);
+  p.lay(m);
+}
+
+/** The sister: a red shawl over dark hair, wet eyes. */
+function brother(p: PixelPaint): void {
+  deck(p, DUSK, SEA);
+  const back = new PixelPaint(p.w, p.h);
+  const hood: Stop[] = [[20, 108], [14, 70, 14, 40, 24, 26], [34, 8, 68, 6, 80, 24], [92, 42, 92, 74, 88, 108]];
+  shaded(back, hood, WOOL_RED, (x, y) => 0.7 - 0.5 * ((x - 18) / 72) + 0.13 * Math.sin((x + y) / 6), [10, 4, 96, 104]);
+  back.outline(INK);
+  p.lay(back);
+  youth(p, { hair: RAVEN, iris: '#4a6a5a', turn: 2, shirt: LINEN, sad: true, dirt: false });
+  const m = new PixelPaint(p.w, p.h);
+  // the edge of the shawl over the hair, and its ends on her shoulders
+  const edge: Stop[] = [[22, 58], [20, 26, 36, 9, 53, 9], [72, 9, 86, 26, 83, 58], [79, 34, 70, 19, 53, 19], [36, 19, 27, 34, 22, 58]];
+  shaded(m, edge, WOOL_RED, (x, y) => 0.95 - 0.5 * ((x - 22) / 62) + 0.12 * Math.sin((x - y) / 4), [16, 6, 90, 60]);
+  for (const d of [-1, 1] as const) {
+    const o: Stop[] = [[52 + d * 31, 56], [52 + d * 34, 76, 52 + d * 30, 88, 52 + d * 8, 106], [52 + d * 42, 108], [52 + d * 44, 88, 52 + d * 40, 70, 52 + d * 31, 56]];
+    shaded(m, o, WOOL_RED, (x, y) => 0.75 - 0.4 * ((x - 14) / 76) + 0.18 * Math.sin((x * 1.4 + y) / 5), [4, 52, 100, 104]);
+  }
+  m.outline(INK);
+  p.lay(m);
+  p.box('#dff1fa', 41, 60, 2, 4); // a tear
+}
+
 const made = new Map<FaceKey, PixelPaint>();
 /** The picture, painted once: FACE_SIZE x FACE_SIZE. */
 export function facePicture(key: FaceKey): PixelPaint {
@@ -324,7 +430,7 @@ export function facePicture(key: FaceKey): PixelPaint {
   if (key === 'jack') {
     hold(p, 24, 60, 0.95);
     youth(p, { hair: FAIR, iris: '#4f86ab', turn: 2, shirt: GREEN, sad: false, dirt: false });
-  } else ({ tom, pierre, stowaway, rat, parrot })[key](p);
+  } else ({ tom, pierre, stowaway, rat, parrot, water, letter, brother })[key](p);
   made.set(key, p);
   return p;
 }

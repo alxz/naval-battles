@@ -885,7 +885,9 @@ export class ArenaLog {
           this.spoutHits++;
           this.add(now, `WEATHER: waterspout #${e.spoutId} strikes ${who(world, e.shipId)}: -${e.sails} sails, -${e.hull} hull, ${e.men} men lost`);
         } else this.add(now, `WEATHER: waterspout #${e.spoutId} falls apart`);
-      } else if (e.type === 'whirlpoolBorn' || e.type === 'whirlpoolHit' || e.type === 'whirlpoolGone' || e.type === 'ghostBorn' || e.type === 'ghostCry' || e.type === 'ghostSalvo' || e.type === 'ghostLeap' || e.type === 'ghostFaded' || e.type === 'ghostDestroyed' || e.type === 'ghostGone' || e.type === 'dutchmanBorn' || e.type === 'dutchmanMet' || e.type === 'dutchmanSunk' || e.type === 'dutchmanGone' || e.type === 'dutchmanCurse' || e.type === 'curseEnded' || e.type === 'krakenBorn' || e.type === 'krakenGrab' || e.type === 'krakenHit' || e.type === 'krakenSlain' || e.type === 'krakenGone') {
+      } else if (e.type === 'elmo') this.add(now, `ELMO: ${e.lights === 2 ? 'two lights' : 'one light'} on the masts of ${who(world, e.shipId)}`); // FUN-2
+      else if (e.type === 'lightning') this.add(now, `ELMO: lightning ${e.hit === 'sea' ? 'strikes the sea beside' : e.hit === 'gone' ? 'misses' : `strikes (${e.hit})`} ${who(world, e.shipId)}`);
+      else if (e.type === 'whirlpoolBorn' || e.type === 'whirlpoolHit' || e.type === 'whirlpoolGone' || e.type === 'ghostBorn' || e.type === 'ghostCry' || e.type === 'ghostSalvo' || e.type === 'ghostLeap' || e.type === 'ghostFaded' || e.type === 'ghostDestroyed' || e.type === 'ghostGone' || e.type === 'dutchmanBorn' || e.type === 'dutchmanMet' || e.type === 'dutchmanSunk' || e.type === 'dutchmanGone' || e.type === 'dutchmanCurse' || e.type === 'curseEnded' || e.type === 'krakenBorn' || e.type === 'krakenGrab' || e.type === 'krakenHit' || e.type === 'krakenSlain' || e.type === 'krakenGone') {
         // LS-5: whirlpool, the Flying Dutchman, the kraken
         const L = this.legend;
         if (e.type === 'whirlpoolBorn') {

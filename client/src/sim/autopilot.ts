@@ -10,6 +10,7 @@ import { stepManoeuvre } from './manoeuvre';
 import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
 import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
+import { lureOf } from './sirens';
 import { STEP_SECONDS } from './step';
 import type { AutopilotParams, AutoRoute, BotParams, Command, Island, World } from './types';
 
@@ -48,6 +49,13 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     }
     // HC-1: a course by a click: hold the heading, beat to windward along it when it lies in the wind's eye; aground ends it
     // ST-3: a manoeuvre against one enemy goes before everything else; when it ends, the route goes on
+    // FUN-2: the sirens sing: he steers for their rock and hears nobody
+    const lure = world.sirens?.now ? lureOf(world, ship) : null;
+    if (lure !== null) {
+      commands.push({ type: 'setRudder', shipId: ship.id, value: ship.aground ? 0 : rudderFor(ship, params, lure, world.wind, bp), auto: true });
+      keep.push(route);
+      continue;
+    }
     const ended = route.man !== undefined;
     const man = route.man ? stepManoeuvre(world, route, ship, islands, thinkSeconds) : null;
     if (!man && route.course !== undefined) {

@@ -115,7 +115,7 @@ export function changeBid(g: DiceGame, b: DiceBid, what: 'less' | 'more' | 'face
   return b;
 }
 
-export const NO_DICE: Record<NoDice, string> = { busy: 'NOT NOW: THE CREW HAS OTHER WORK', foe: 'NOT WITH AN ENEMY IN SIGHT', gold: `YOU NEED ${DICE.stake} GOLD FOR THE STAKE`, playing: '' };
+export const NO_DICE: Record<NoDice, string> = { busy: 'NOT NOW: THE CREW HAS OTHER WORK', foe: 'NOT WITH DANGER IN SIGHT', gold: `YOU NEED ${DICE.stake} GOLD FOR THE STAKE`, playing: '' };
 
 export function diceMessage(e: SimEvent, myId: number): AboardMessage | null {
   if (e.type !== 'dice' || e.shipId !== myId || e.what === 'start') return null;

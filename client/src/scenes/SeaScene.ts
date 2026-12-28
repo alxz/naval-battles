@@ -202,6 +202,10 @@ import { enterMessage, weatherMessage } from '../view/weather';
 import { DUTCHMAN_LEGEND, legendMarks, legendMessage } from '../view/legendUi';
 import { LEGENDS } from '../sim/legends';
 import { LegendView, loadDutchmanSheets } from './LegendView';
+import { MythView } from './MythView';
+import { songAt } from '../sim/sirens';
+import { allHands } from '../sim/aboard';
+import { mythMessage, mythNear } from '../view/myths';
 import { NeonFx } from './NeonFx';
 import { InfoCard } from './InfoCard';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
@@ -243,7 +247,7 @@ import { REFIT_PLACES } from '../sim/refit';
 import { LevelsWindow } from './LevelsWindow';
 import { IncidentCard } from './IncidentCard';
 import { DiceWindow } from './DiceWindow';
-import { aboardMessage, incidentView } from '../view/aboard';
+import { aboardMessage, errandPins, incidentView } from '../view/aboard';
 import { NO_DICE, diceMessage } from '../view/dice';
 import { diceProblem, gameOf } from '../sim/dice';
 import { dropWords, nameMessage } from '../view/goodName';
@@ -373,6 +377,8 @@ export class SeaScene extends Phaser.Scene {
   private night!: NightView; // LS-2: the night on the screen
   private weatherView!: WeatherView; // LS-3
   private legendView!: LegendView; // LS-5
+  private songAgainAt = 0;
+  private mythView!: MythView; // FUN-2: the sirens, St Elmo's fire
   private legendCard!: InfoCard; // LS-7: the Dutchman's picture with the lookout's and the bosun's words
   private legendStory!: InfoCard; // LS-7: the legend of the Flying Dutchman, over the card (a tap on her name)
   private lastWeather: string | null = null; // LS-3: the cell your ship was in last frame
@@ -790,6 +796,7 @@ export class SeaScene extends Phaser.Scene {
     this.night = new NightView(this, () => this.tellTime()); // LS-2; LS-3b: a tap on the sky dial tells the time
     this.weatherView = new WeatherView(this); // LS-3
     this.legendView = new LegendView(this); // LS-5
+    this.mythView = new MythView(this); // FUN-2
     this.legendCard = new InfoCard(this, 150);
     this.legendStory = new InfoCard(this, 170);
     this.jobCard = new InfoCard(this, 155);
@@ -1370,7 +1377,7 @@ export class SeaScene extends Phaser.Scene {
     // 1. Let the simulation catch up with real time (the arena can run faster).
     const simStart = performance.now();
     const soloSunk = !!this.ship(this.myId)?.sunk;
-    this.soloRun = this.arena || this.lanOn() || this.dice.isOpen() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk);
+    this.soloRun = this.arena || this.lanOn() || this.dice.isOpen() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk || mythNear(this.sim.world, this.ship(this.myId)));
     // UI 2: the clock (rows of watches) shows the time speed in Solo and in the arena, on a phone and on a computer.
     const shownSpeed = this.arena ? this.timeScale : this.lanOn() ? 1 : this.soloSpeed;
     const heldBack = !this.arena && this.soloRun < this.soloSpeed;
@@ -1605,6 +1612,13 @@ export class SeaScene extends Phaser.Scene {
           this.openCard(this.mysticCard, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
         } else this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
       }
+      this.mythView.note(e);
+      const myth = this.arena ? null : mythMessage(e, this.myId, this.ship(this.myId)); // FUN-2
+      if (myth) {
+        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...myth });
+        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `MYTH: ${myth.title} ${myth.line}`);
+        this.boardToast = { toast: myth, until: this.time.now + toastMs(e.type === 'elmo' ? 6000 : 9000) };
+      }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
@@ -1663,7 +1677,8 @@ export class SeaScene extends Phaser.Scene {
         const { toast, ...m } = am;
         if (e.type !== 'dice' || toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `ON BOARD: ${m.title} ${m.line}`);
-        if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
+        const mine = this.ship(this.myId);
+        if (toast && !(mine && allHands(this.sim.world, mine))) this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
       }
       const nm = nameMessage(e, this.myId); // REP-1
       if (nm) {
@@ -1831,6 +1846,12 @@ export class SeaScene extends Phaser.Scene {
       this.jobCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
       this.mysticCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
       this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
+      this.mythView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.arena ? undefined : this.ship(this.myId), (i) => seeAll || !!known[i]?.shown || this.sim.world.ships[i]?.id === this.myId, this.turn); // FUN-2
+      const listener = this.arena ? undefined : this.ship(this.myId);
+      if (listener && !listener.sunk && this.time.now >= this.songAgainAt && songAt(this.sim.world, listener)) {
+        this.songAgainAt = this.time.now + 7200; // the song goes on as long as you are in it
+        this.sounds.play('siren-song', centre.x, centre.y, centre, 400, 0.8, 0);
+      }
       this.night.update(this.sim.world, this.sim.world.ships, (i) => seeAll || !!known[i]?.shown || !!known[i]?.dot || this.sim.world.ships[i]?.id === this.myId, this.arena ? undefined : this.ship(this.myId), s, seconds, { w: this.scale.width, h: this.scale.height }, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.touch !== null && !this.arena ? null : mb ? { x: mb.x - 34, y: mb.y + 2 } : { x: this.scale.width - 220, y: 6 });
     }
     this.boardScreen.update(this.sim.world, seconds);
@@ -1938,7 +1959,7 @@ export class SeaScene extends Phaser.Scene {
     this.chart.setTreasure(treasureMarks(this.sim.world, this.arena ? (this.sim.world.ships[this.focusIndex]?.id ?? -1) : this.myId, this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-4
     this.chart.setLegends(legendMarks(this.sim.world, this.ship(this.myId), this.arena && observerSeesAll(this.arena, v.botEyes))); // LS-5b
     this.chart.setWeather(this.arena ? (this.sim.world.weather?.cells ?? []) : [], this.arena ? (this.sim.world.weather?.spouts ?? []) : []);
-    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip, ward: this.wardShip() }).concat(witnessPins(this.sim.world, this.chartState.sightings)); // JOB-1; CR-1: the witnesses
+    this.pinsNow = this.arena || !this.started ? [] : taskPins({ world: this.sim.world, goal: this.shownGoal(), job: contractOf(this.sim.world, this.myId), rumours: rumoursOf(this.sim.world, this.myId), ports: PORTS, sightings: this.chartState.sightings, me: myShip, ward: this.wardShip() }).concat(witnessPins(this.sim.world, this.chartState.sightings), errandPins(this.sim.world, this.myId)); // JOB-1; CR-1: the witnesses
     this.pinsNow = this.pinsNow.concat(this.signPins()); // MOB-5
     this.chart.setPins(this.pinsNow);
     this.minimap.setPins(this.pinsNow);
@@ -3705,6 +3726,13 @@ export class SeaScene extends Phaser.Scene {
         // LS-5c: the legend sounds (your choice 18 Dec: Bell 2, Roar 2, Whirl 3).
         case 'whirlpoolBorn':
           this.sounds.play('whirlpool', e.x, e.y, ear, halfWidthM, 0.9, 0);
+          break;
+        case 'sirensBorn': // FUN-2: far away, then in your ear
+          if (!this.arena) this.sounds.play('siren-song', e.x, e.y, ear, halfWidthM, 1, 0);
+          break;
+        case 'lightning':
+          if (e.hit !== 'gone') this.sounds.play('thunder', e.x, e.y, ear, halfWidthM, 1, 60);
+          if (e.shipId === myId && e.hit !== 'gone') shake(SHAKE_SINK);
           break;
         case 'ghostBorn':
           this.sounds.play('ghost-bell', e.x, e.y, ear, halfWidthM, 0.9, 0);

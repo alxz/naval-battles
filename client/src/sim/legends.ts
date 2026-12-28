@@ -12,6 +12,7 @@
 // Own seeded dice (`world.legends.rngState`), so no other dice move. Numbers in data/legends.json. No `Math.random`, no `Date`.
 import { BY_GHOST_SHIP, BY_KRAKEN, BY_WHIRLPOOL } from './causes';
 import legendsJson from '../data/legends.json';
+import mythsJson from '../data/myths.json';
 import { humanIds } from './captains';
 import { crewOf } from './condition';
 import { ISLANDS, SHIP_CLASSES, WORLD } from './data';
@@ -99,7 +100,8 @@ export function whirlpoolAt(world: World, x: number, y: number, p: LegendParams 
 /** The nearest whirlpool (active or warned) of a ship within this distance, for the bots' helm. */
 export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGENDS): { x: number; y: number; r: number } | null {
   const lg = world.legends;
-  if (!lg) return null;
+  const sirens = world.sirens?.now;
+  if (!lg && !sirens) return null;
   let best: { x: number; y: number; r: number } | null = null;
   let bestD = Infinity;
   const consider = (x: number, y: number, r: number): void => {
@@ -109,6 +111,8 @@ export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGE
       best = { x, y, r };
     }
   };
+  if (sirens) consider(sirens.x, sirens.y, mythsJson.sirens.avoidM); // FUN-2
+  if (!lg) return best;
   for (const w of lg.whirlpools) consider(w.x, w.y, p.whirlpool.avoidM);
   if (lg.ghost && lg.ghost.kind === 'cursed') consider(lg.ghost.x, lg.ghost.y, p.ghost.avoidM);
   if (lg.kraken) consider(lg.kraken.x, lg.kraken.y, p.kraken.avoidM);

@@ -69,8 +69,13 @@ export type SimEvent =
   | { type: 'letter'; shipId: number; state: 'given' | 'returned' | 'lost' | 'paid'; from: string; against: string; gold: number; victimId?: number } // CR-3a: the letter of marque; paid: for the ship victimId
   | { type: 'peaceBought'; shipId: number; faction: string; gold: number; port: number } // CR-3a: a side forgave the free captain
   | { type: 'incident'; shipId: number; kind: IncidentKind } // FUN-1: something happens on board
-  | { type: 'incidentDone'; shipId: number; kind: IncidentKind; answer: IncidentAnswer; men?: number; gold?: number; guns?: number; mend?: number } // FUN-1: his answer; guns, mend: minutes of good cheer
-  | { type: 'aboardNews'; shipId: number; what: 'boyAshore' | 'ratFound' | 'cheerOver'; port?: number; gold?: number }
+  | { type: 'incidentDone'; shipId: number; kind: IncidentKind; answer: IncidentAnswer; port?: number; men?: number; gold?: number; guns?: number; mend?: number } // FUN-1: his answer; guns, mend: minutes of good cheer
+  | { type: 'aboardNews'; shipId: number; what: 'boyAshore' | 'ratFound' | 'cheerOver' | 'letterDone' | 'letterLate' | 'brotherFound' | 'brotherLost'; port?: number; gold?: number }
+  | { type: 'sirensBorn'; id: number; x: number; y: number } // FUN-2: singing by an island
+  | { type: 'sirensSong'; id: number; shipId: number } // the song has reached this captain's ship
+  | { type: 'sirensGone'; id: number; x: number; y: number; why: 'gun' | 'held' | 'rocks' | 'dawn'; shipId?: number } // shipId: the captain who ended it
+  | { type: 'elmo'; shipId: number; lights: 1 | 2 } // FUN-2: blue fire on her masts
+  | { type: 'lightning'; shipId: number; x: number; y: number; hit: 'sea' | 'gone' | 'fire' | 'mast' } // gone: she had left the squall
   | { type: 'dice'; shipId: number; what: 'start' | 'sail' | 'left' | 'late' | 'won' | 'lost'; gold: number } // FUN-1: the gold that goes to him (or that he staked)
   | { type: 'repute'; shipId: number; side: string; by: number; now: number; why: ReputeWhy } // REP-1: a side thinks better or worse of a captain
   | { type: 'standing'; shipId: number; faction: string; state: 'warned' | 'enemy' | 'peace' | 'seen' | 'unseen'; ships?: number; boat?: boolean; seconds?: number } // CR-0: how a side thinks of the free captain now

@@ -22,6 +22,8 @@ import { stepTreasure } from './treasure';
 import { phaseChange } from './daylight';
 import { stepWeather, weatherSpeedFactor, windAt } from './weather';
 import { stepLegends } from './legends';
+import { stepElmo } from './elmo';
+import { songSpeed, songTurn, stepSirens } from './sirens';
 import { stepStruck } from './surrender';
 import { stepFog } from './fog';
 import { pushShip } from './storm';
@@ -130,7 +132,7 @@ export function steerShare(ship: ShipState, params: ShipParams, tuning: Tuning =
  *     `minSteerShare` of the turn rate is left; from half of top speed it steers fully.
  *  3. The ship moves along its heading.
  */
-export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt: number, tuning: Tuning = DEFAULT_TUNING, towMps = 0, speedMul = 1): void {
+export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt: number, tuning: Tuning = DEFAULT_TUNING, towMps = 0, speedMul = 1, song: Pick<World, 'sirens'> = {}): void {
   // In a harbour (M3 step 6c) the harbour boats tow a ship that has any sail set: never slower than towMps.
   const sailing = targetSpeed(ship, params, wind, tuning) * speedMul; // LS-5b: wet sails, ice
   const target = ship.sailLevel > 0.05 ? Math.max(sailing, towMps) : sailing;
@@ -140,7 +142,7 @@ export function stepShip(ship: ShipState, params: ShipParams, wind: WindNow, dt:
   // Aground, the crew warps the ship round with boats and anchors: it turns at the full rate.
   // A short-handed ship turns slower (M3 step 4b), aground or not.
   const steer = (ship.aground ? 1 : steerShare(ship, params, tuning)) * crewTurnFactor(ship) * seamanshipTurn(ship) * rudderFactor(ship) * refitTurn(ship);
-  ship.headingRad = normalizeAngle(ship.headingRad + params.turnRate * ship.rudder * steer * dt);
+  ship.headingRad = normalizeAngle(ship.headingRad + (params.turnRate * ship.rudder * steer + (song.sirens?.now ? songTurn(song, ship, params, steer) : 0)) * dt); // FUN-2: the sirens pull the wheel
 
   ship.x += Math.cos(ship.headingRad) * ship.speed * dt;
   ship.y += Math.sin(ship.headingRad) * ship.speed * dt;
@@ -201,7 +203,7 @@ export function stepWorld(
     if (!params || ship.sunk) continue; // a wreck does not sail
     const before = { x: ship.x, y: ship.y, headingRad: ship.headingRad };
     const tow = inHarbour(ship.x, ship.y, portsCached(islands)) ? DAMAGE.port.towMps : 0;
-    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow, (world.weather ? weatherSpeedFactor(world, ship.x, ship.y) : 1) * darkSpeedFactor(world, ship)); // LS-3: a squall's gusts
+    stepShip(ship, params, world.weather ? windAt(world, ship.x, ship.y) : world.wind, dt, tuning, tow, (world.weather ? weatherSpeedFactor(world, ship.x, ship.y) : 1) * darkSpeedFactor(world, ship) * songSpeed(world, ship), world); // LS-3: a squall's gusts
     pushShip(ship, dt); // M3b: the current of the storm band at the edge of the open area (sim/storm.ts)
     if (touchesLand(ship, params, islands)) {
       ship.x = before.x;
@@ -251,6 +253,7 @@ export function stepWorld(
   if (tuning.seaEvents !== false) stepHappenings(world, islands); // LS-1 (D110): flotsam, bottles, castaways
   if (tuning.seaEvents !== false) stepTreasure(world, islands); // LS-4 (D110): treasure maps, digging, secret places
   if (tuning.seaEvents !== false) stepLegends(world, islands); // LS-5 (D110): whirlpool, the Flying Dutchman, the kraken
+  if (tuning.seaEvents !== false) stepSirens(world, islands); // FUN-2: before the finds of the next step
   stepContracts(world); // LS-6: the quest board's carry jobs
   stepGoodName(world); // REP-1: deeds at sea that a side likes
   stepAboard(world); // FUN-1: small incidents on a captain's ship, the good cheer of the crew
@@ -258,6 +261,7 @@ export function stepWorld(
   stepTavern(world); // TAV-1: rumours that are used up or old
   stepLamps(world); // LS-3b: harbour lamps and lighthouses, once a second
   stepWeather(world, dt); // LS-3 (D110): rain, squalls, snow, waterspouts
+  if (tuning.seaEvents !== false) stepElmo(world); // FUN-2: St Elmo's fire in a squall
   const phase = phaseChange(world); // LS-2: night falls, dawn breaks (for the log and the screen)
   if (phase) world.events.push({ type: 'daylight', phase });
   world.tick += 1;

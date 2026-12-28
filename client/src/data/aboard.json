@@ -1,6 +1,7 @@
 {
   "everyTicks": 30,
   "foeM": 800,
+  "sirensM": 600,
   "firstSeconds": [300, 420],
   "gapSeconds": [540, 780],
   "againSeconds": 2400,
@@ -12,7 +13,31 @@
   "freshFoodGold": 20,
   "ratFindSeconds": [180, 420],
   "ratFindGold": [8, 25],
+  "askFirstSeconds": [240, 420],
+  "askGapSeconds": [600, 900],
+  "askM": 900,
+  "apartSeconds": 150,
+  "askAgainSeconds": 1500,
+  "letterMinM": 1200,
+  "letterMaxM": 7000,
+  "letterSeconds": 1500,
+  "letterGold": 25,
+  "brotherGold": 40,
+  "waterGold": 15,
   "answers": {
+    "water": {
+      "give": { "thanks": true },
+      "sell": { "pays": true },
+      "no": {}
+    },
+    "letter": {
+      "take": { "errand": true },
+      "no": {}
+    },
+    "brother": {
+      "look": { "errand": true },
+      "no": {}
+    },
     "stowaway": {
       "stay": { "men": 1, "rumour": true },
       "ashore": { "guest": true },

@@ -1,6 +1,7 @@
 // AUD-3: the world: everything above together; the arena, the captains, LAN. Plain data types (see ../types.ts).
 import type { CaptainGoal } from '../captainGoals';
 import type { Aboard, DiceGame } from './aboard';
+import type { ElmoState, SirenState } from './myths';
 import type { Boarding, Lifeboat } from './boarding';
 import type { BotState } from './bot';
 import type { ConvoyDue, ConvoyStat, Economy } from './economy';
@@ -156,6 +157,9 @@ export interface World {
   /** FUN-1: life on board of every captain's ship, by ship id (sim/aboard.ts), and the games of dice going on (sim/dice.ts). */
   aboard?: Record<number, Aboard>;
   dice?: DiceGame[];
+  /** FUN-2: the sirens (sim/sirens.ts) and St Elmo's fire (sim/elmo.ts). */
+  sirens?: SirenState;
+  elmo?: ElmoState;
   career?: CareerState; // CR-0: the free captain of a career (sim/career.ts)
   /** MP-13: the goals of the captains of a LAN game, by name (sim/captainGoals.ts); absent in Solo and the arena. */
   goals?: Record<string, CaptainGoal>;

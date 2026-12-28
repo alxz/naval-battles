@@ -20,13 +20,15 @@ import type { Port } from './port';
 import { nextRandom } from './random';
 import { relationOf } from './relations';
 import { addStanding } from './standing';
-import type { Aboard, IncidentAnswer, IncidentKind, ShipState, World } from './types';
+import type { Aboard, AskKind, IncidentAnswer, IncidentKind, ShipState, World } from './types';
 import { landingOf } from './villages';
 import { inSquall } from './weather';
 
 const TPS = 30;
 export const ABOARD = aboardJson;
 export const INCIDENT_KINDS: readonly IncidentKind[] = ['stowaway', 'rat', 'parrot'];
+/** FUN-2: what a peaceful ship may ask when she meets him. A refusal costs nothing. */
+export const ASK_KINDS: readonly AskKind[] = ['water', 'letter', 'brother'];
 
 /** What an answer does (data/aboard.json). */
 export interface AnswerDoes {
@@ -37,6 +39,9 @@ export interface AnswerDoes {
   rat?: boolean;
   guns?: number; // seconds of good cheer
   mend?: number;
+  thanks?: boolean; // FUN-2: +1 with the side of the ship that asked
+  pays?: boolean; // `waterGold`
+  errand?: boolean; // a promise: the letter, the brother
 }
 const ANSWERS: Record<IncidentKind, Partial<Record<IncidentAnswer, AnswerDoes>>> = aboardJson.answers;
 export const answersOf = (kind: IncidentKind): IncidentAnswer[] => Object.keys(ANSWERS[kind]) as IncidentAnswer[];
@@ -72,9 +77,22 @@ function legendClose(world: World, me: ShipState, m: number): boolean {
   return [l?.dutchman, l?.ghost, ...(l?.kraken?.tentacles ?? [])].some((q) => q && Math.hypot(q.x - me.x, q.y - me.y) <= m);
 }
 
+/** FUN-2: all hands on deck: the sirens are near, or one light burns on the masts. */
+export function allHands(world: World, me: ShipState): boolean {
+  const s = world.sirens?.now;
+  return (!!s && Math.hypot(s.x - me.x, s.y - me.y) <= ABOARD.sirensM) || !!world.elmo?.fires.some((f) => f.shipId === me.id && f.lights === 1);
+}
+
 /** Has the crew time for small things? */
 export function quietAboard(world: World, me: ShipState): boolean {
-  return !busy(world, me) && !me.aground && safePortIndex(me.x, me.y) < 0 && !inSquall(world, me) && !foeInSight(world, me, ABOARD.foeM) && !legendClose(world, me, ABOARD.foeM);
+  return !busy(world, me) && !allHands(world, me) && !me.aground && safePortIndex(me.x, me.y) < 0 && !inSquall(world, me) && !foeInSight(world, me, ABOARD.foeM) && !legendClose(world, me, ABOARD.foeM);
+}
+
+/** FUN-2: good cheer from elsewhere (a good sign on the masts): the gunners, for so many seconds. */
+export function cheerCrew(world: World, me: ShipState, seconds: number): void {
+  const a = ((world.aboard ??= {})[me.id] ??= newAboard(world, me.id));
+  cheer(world, a, 'guns', seconds);
+  markCheer(world, me, a);
 }
 
 function newAboard(world: World, shipId: number): Aboard {
@@ -115,11 +133,91 @@ export function canAnswer(world: World, me: ShipState, kind: IncidentKind, answe
   return !!does && !(does.costs && goldOf(world, me) < ABOARD.freshFoodGold);
 }
 
+/** Is she a peaceful ship to him: a merchant of his own side, a Dutch one (at war with nobody; but no pirate hears a word from her), or one a free captain is at peace with? */
+function peaceful(world: World, me: ShipState, o: ShipState): boolean {
+  if (o.id === me.id || o.sunk || o.struck || o.prizeOf || o.abandoned || o.aground || !o.nation || o.nation === 'pirates' || !SHIP_CLASSES[o.shipClass]?.trader) return false;
+  const bot = world.bots.find((b) => b.shipId === o.id);
+  if (!bot || bot.enemyId === me.id || boardingOf(world, o.id) || me.foes?.includes(o.nation)) return false;
+  return o.team === me.team || neutralTo(world, me, o) || (o.nation === 'netherlands' && me.nation !== 'pirates');
+}
+
+/** The merchant close by who may ask him something. */
+export function askerNear(world: World, me: ShipState): ShipState | undefined {
+  return world.ships
+    .filter((o) => Math.hypot(o.x - me.x, o.y - me.y) <= ABOARD.askM && peaceful(world, me, o) && (!world.sight || contactOf(world, me.id, o.id)?.visible === true))
+    .sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y))[0];
+}
+
+/** Where a letter of this side goes: one of its ports (for the Dutch any port of a nation) not too near and not too far, where he is no enemy. */
+function letterPort(world: World, me: ShipState, side: string, ports: readonly Port[]): number | undefined {
+  const good = ports.map((q, i) => ({ q, i })).filter(({ q }) => {
+    const d = Math.hypot(q.x - me.x, q.y - me.y);
+    return d >= ABOARD.letterMinM && d <= ABOARD.letterMaxM && hostsOf(q).some((h) => h === side) && relationOf(me, q) !== 'enemy';
+  });
+  return good[Math.floor(nextRandom(diceAt(world, me.id, 7)) * good.length)]?.i;
+}
+
+/** A ship hails him. */
+function ask(world: World, me: ShipState, a: Aboard, ports: readonly Port[]): void {
+  const from = askerNear(world, me);
+  const side = from?.nation;
+  if (!from || !side) return;
+  const port = letterPort(world, me, side, ports);
+  const free = ASK_KINDS.filter((k) => {
+    if (a.last[k] !== undefined && world.tick - a.last[k] < ABOARD.askAgainSeconds * TPS) return false;
+    return k === 'water' || (!a.errand && (k === 'letter' ? port !== undefined : roomFor(me) > 0));
+  });
+  let kind: AskKind | undefined = free[Math.floor(nextRandom(diceAt(world, me.id, 8)) * free.length)];
+  const beach = kind === 'brother' ? placeFor(world, 'castaways', { x: me.x, y: me.y }) : null;
+  if (kind === 'brother' && !beach) kind = free.find((k) => k !== 'brother'); // no beach for him near here: she wants something else
+  a.askTick = world.tick + Math.round(kind ? between(diceAt(world, me.id, 9), ABOARD.askGapSeconds) * TPS : ABOARD.retrySeconds * TPS);
+  if (!kind) return;
+  a.card = { kind, untilTick: world.tick + ABOARD.openSeconds * TPS, from: from.id, side, ...(kind === 'letter' ? { port: port! } : {}), ...(beach ?? {}) };
+  a.last[kind] = world.tick;
+  a.nextTick = Math.max(a.nextTick, world.tick + ABOARD.apartSeconds * TPS); // one thing at a time
+  world.events.push({ type: 'incident', shipId: me.id, kind });
+}
+
+/** He promised something: the letter goes on board, or the beach is marked on his chart. */
+function promise(world: World, me: ShipState, a: Aboard, card: NonNullable<Aboard['card']>, ports: readonly Port[]): void {
+  const untilTick = world.tick + ABOARD.letterSeconds * TPS;
+  const side = card.side ?? '';
+  if (card.kind === 'letter') {
+    const p = ports[card.port ?? -1];
+    if (p) a.errand = { kind: 'letter', side, untilTick, port: card.port!, x: p.x, y: p.y };
+    return;
+  }
+  const h = makeHappening(world, 'castaways', { x: card.x ?? me.x, y: card.y ?? me.y });
+  h.seenBy.push(me.id);
+  (world.happenings ??= []).push(h);
+  world.events.push({ type: 'happeningBorn', id: h.id, kind: h.kind, x: h.x, y: h.y });
+  a.errand = { kind: 'brother', side, untilTick: h.untilTick, findId: h.id, x: h.x, y: h.y };
+}
+
+/** Has he kept the promise, or is it too late? (Too late costs nothing.) */
+function stepErrand(world: World, me: ShipState, a: Aboard, ports: readonly Port[]): void {
+  const e = a.errand;
+  if (!e) return;
+  const news = (what: 'letterDone' | 'letterLate' | 'brotherFound' | 'brotherLost', gold = 0): void => {
+    delete a.errand;
+    if (gold > 0) me.gold = goldOf(world, me) + gold;
+    world.events.push({ type: 'aboardNews', shipId: me.id, what, ...(e.port !== undefined ? { port: e.port } : {}), ...(gold > 0 ? { gold } : {}) });
+    if (gold > 0) addStanding(world, me, e.side, 1, 'helped');
+  };
+  if (e.kind === 'brother') {
+    if (world.happenings?.some((h) => h.id === e.findId)) return;
+    return e.taken ? news('brotherFound', ABOARD.brotherGold) : news('brotherLost');
+  }
+  if (!me.offender && safePortIndex(me.x, me.y, ports) === e.port && relationOf(me, ports[e.port!]!) !== 'enemy') news('letterDone', ABOARD.letterGold);
+  else if (world.tick >= e.untilTick) news('letterLate');
+}
+
 /** The command `incident`. */
 export function answerIncident(world: World, me: ShipState, answer: IncidentAnswer): boolean {
   const a = world.aboard?.[me.id];
-  const kind = a?.card?.kind;
-  if (!a || !kind || !canAnswer(world, me, kind, answer)) return false;
+  const card = a?.card;
+  const kind = card?.kind;
+  if (!a || !card || !kind || !canAnswer(world, me, kind, answer)) return false;
   delete a.card;
   const does = answerDoes(kind, answer) ?? {};
   let men = 0;
@@ -130,13 +228,17 @@ export function answerIncident(world: World, me: ShipState, answer: IncidentAnsw
   }
   if (does.rumour && !tellOfWreck(world, me)) gold = Math.round(between(diceAt(world, me.id, 3), ABOARD.boyGold)); // no wreck near: he gives what is in his pocket
   if (does.costs) gold = -ABOARD.freshFoodGold;
+  if (does.pays) gold = ABOARD.waterGold;
+  if (does.errand) promise(world, me, a, card, PORTS);
+  const port = does.errand ? card.port : undefined;
   if (gold !== 0) me.gold = goldOf(world, me) + gold;
   if (does.guest) a.guest = true;
   if (does.rat) a.ratTick = world.tick + Math.round(between(diceAt(world, me.id, 4), ABOARD.ratFindSeconds) * TPS);
   cheer(world, a, 'guns', does.guns);
   cheer(world, a, 'mend', does.mend);
   markCheer(world, me, a);
-  world.events.push({ type: 'incidentDone', shipId: me.id, kind, answer, ...(men > 0 ? { men } : {}), ...(gold !== 0 ? { gold } : {}), ...(does.guns ? { guns: does.guns / 60 } : {}), ...(does.mend ? { mend: does.mend / 60 } : {}) });
+  world.events.push({ type: 'incidentDone', shipId: me.id, kind, answer, ...(port !== undefined ? { port } : {}), ...(men > 0 ? { men } : {}), ...(gold !== 0 ? { gold } : {}), ...(does.guns ? { guns: does.guns / 60 } : {}), ...(does.mend ? { mend: does.mend / 60 } : {}) });
+  if (does.thanks) addStanding(world, me, card.side, 1, 'helped');
   return true;
 }
 
@@ -153,9 +255,15 @@ export const cheerReload = (ship: Pick<ShipState, 'cheer'>): number => (ship.che
 /** Carpenters in good cheer mend faster. */
 export const cheerMend = (ship: Pick<ShipState, 'cheer'>): number => (ship.cheer?.mend ? ABOARD.cheerMend : 1);
 
-/** Once a second. */
+/** Every step, but its rules once a second. */
 export function stepAboard(world: World, ports: readonly Port[] = PORTS): void {
-  if (world.arena || world.tick % ABOARD.everyTicks !== 0) return;
+  if (world.arena) return;
+  // (the men of the brother's beach are taken in one step: note it when it happens)
+  for (const e of world.events) {
+    const errand = e.type === 'happeningTaken' && e.men > 0 ? world.aboard?.[e.shipId]?.errand : undefined;
+    if (errand && e.type === 'happeningTaken' && errand.findId === e.id) errand.taken = true;
+  }
+  if (world.tick % ABOARD.everyTicks !== 0) return;
   const mine = humanIds(world);
   // (a ship that another man took over, or a captain who left: the good cheer went with the crew)
   for (const s of world.ships) if (s.cheer && !mine.includes(s.id)) delete s.cheer;
@@ -190,10 +298,16 @@ export function stepAboard(world: World, ports: readonly Port[] = PORTS): void {
       world.events.push({ type: 'aboardNews', shipId: id, what: 'boyAshore', port });
       addStanding(world, me, side, 1, 'boy');
     }
+    stepErrand(world, me, a, ports);
     // the card: it waits, and goes away when there are other things to do
     if (a.card) {
       if (world.tick >= a.card.untilTick || !quietAboard(world, me)) delete a.card;
       continue;
+    }
+    a.askTick ??= world.tick + Math.round(between(diceAt(world, id, 10), ABOARD.askFirstSeconds) * TPS);
+    if (world.tick >= a.askTick && !world.dice?.some((g) => g.shipId === id) && quietAboard(world, me)) {
+      ask(world, me, a, ports);
+      if (a.card) continue;
     }
     if (world.tick < a.nextTick) continue;
     const kind = !world.dice?.some((g) => g.shipId === id) && quietAboard(world, me) ? pickKind(world, a, id) : undefined;
@@ -204,6 +318,7 @@ export function stepAboard(world: World, ports: readonly Port[] = PORTS): void {
     a.card = { kind, untilTick: world.tick + ABOARD.openSeconds * TPS };
     a.last[kind] = world.tick;
     a.nextTick = world.tick + Math.round(between(diceAt(world, id, 6), ABOARD.gapSeconds) * TPS);
+    a.askTick = Math.max(a.askTick, world.tick + ABOARD.apartSeconds * TPS);
     world.events.push({ type: 'incident', shipId: id, kind });
   }
 }

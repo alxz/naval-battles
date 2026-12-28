@@ -600,6 +600,14 @@ export class Chart {
         g.fillStyle(0xf2e8a0, 1);
         g.fillRect(x - 2, y - 1, 1, 1);
         g.fillRect(x + 1, y - 1, 1, 1);
+      } else if (m.kind === 'sirens') {
+        // FUN-2: a note of a song
+        g.fillStyle(0x123048, 0.8);
+        g.fillCircle(x, y, 9);
+        g.fillStyle(0xf2d878, 1);
+        g.fillRect(x + 1, y - 6, 2, 10);
+        g.fillRect(x + 1, y - 6, 5, 2);
+        g.fillRect(x - 3, y + 1, 5, 4);
       } else if (m.kind === 'dutchman') {
         g.fillStyle(0x59ffc4, 0.3);
         g.fillCircle(x, y, 9);

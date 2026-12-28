@@ -115,7 +115,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   acceptContract: whole('offer'),
   abandonContract: nothing,
   buyRefit: word('place', REFIT_PLACES),
-  incident: word('answer', ['stay', 'ashore', 'cook', 'laugh', 'food', 'keep', 'tom', 'pierre', 'ship', 'none'] satisfies IncidentAnswer[]),
+  incident: word('answer', ['stay', 'ashore', 'cook', 'laugh', 'food', 'keep', 'tom', 'pierre', 'ship', 'give', 'sell', 'take', 'look', 'no', 'none'] satisfies IncidentAnswer[]),
   diceStart: nothing,
   diceBid: all(whole('count'), whole('face')),
   diceCall: nothing,

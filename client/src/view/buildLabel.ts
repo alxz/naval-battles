@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'FUN-1 life on board. On a quiet sea something small happens now and then: a stowaway, a rat in the soup, a quarrel about a parrot; each answer tells what it brings. A cheerful crew loads or mends faster for some minutes. Dice: play Liar with three men of the crew for 10 gold while the ship sails on; an enemy in sight ends the game and the stake comes back. Solo, career, LAN';
+export const BUILD_NOTE = 'FUN-2 legends to meet. Sirens sing by a small island at night: the helmsman steers for the rocks, take the wheel or fire a gun and find something by the shore. St Elmo fire in a squall: two lights are a good sign, one means lightning in 30 seconds, furl the sails. Peaceful ships hail you and ask for water, a letter carried or a lost brother found. Solo, career, LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

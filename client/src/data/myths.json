@@ -1,0 +1,42 @@
+{
+  "sirens": {
+    "everyTicks": 30,
+    "chance": 0.04,
+    "firstSeconds": 420,
+    "gapSeconds": 1500,
+    "nearMinM": 650,
+    "nearMaxM": 1600,
+    "aheadDeg": 75,
+    "islandMaxM": 1500,
+    "portM": 1400,
+    "villageM": 900,
+    "foeM": 1000,
+    "lifeSeconds": 360,
+    "hearM": 2600,
+    "songM": 450,
+    "songSpeed": 0.75,
+    "pull": 0.4,
+    "pullHeld": 0.2,
+    "holdSeconds": 12,
+    "rocksM": 30,
+    "leak": 0.6,
+    "avoidM": 520,
+    "findOutM": [70, 100, 130, 160],
+    "findLandM": 50
+  },
+  "elmo": {
+    "everyTicks": 30,
+    "depth": 0.5,
+    "chance": 0.8,
+    "chanceBots": 0.2,
+    "gapSeconds": 480,
+    "twoShare": 0.5,
+    "twoSeconds": 25,
+    "stormLeavesSeconds": 60,
+    "cheerSeconds": 300,
+    "oneSeconds": 30,
+    "furledBelow": 0.1,
+    "fireShare": 0.5,
+    "botFurlSeconds": 8
+  }
+}

@@ -24,6 +24,7 @@ import { SECRETS, treasureToSeek } from './treasure';
 import { botLanternCommand } from './lanterns';
 import { legendNear } from './legends';
 import { WEATHER, inSquall, spoutNear } from './weather';
+import { botFurls } from './elmo';
 import { boatToRescue } from './lifeboat';
 import { crewOf, crewShare, gunsManned, menPerGun, sailShare } from './condition';
 import { havenAccess, isPirate } from './nation';
@@ -2200,6 +2201,7 @@ export function weatherSeamanship(world: World, commands: Command[], p = WEATHER
   const steered = new Set<number>();
   for (const c of commands) {
     if (c.type === 'setSails') {
+      if (botFurls(world, c.shipId)) continue; // FUN-2: one light on the masts: she furls (below)
       const ship = world.ships.find((s) => s.id === c.shipId);
       if (ship && inSquall(world, ship, p) && c.value > p.botSquallSails) {
         out.push({ ...c, value: p.botSquallSails });
@@ -2225,7 +2227,9 @@ export function weatherSeamanship(world: World, commands: Command[], p = WEATHER
   for (const bot of world.bots) {
     const ship = world.ships.find((s) => s.id === bot.shipId);
     if (!ship || ship.sunk) continue;
-    if (ship.sailLevel > p.botSquallSails && inSquall(world, ship, p) && !commands.some((c) => c.type === 'setSails' && c.shipId === bot.shipId)) out.push({ type: 'setSails', shipId: ship.id, value: p.botSquallSails });
+    if (botFurls(world, ship.id)) {
+      if (ship.sailLevel > 0) out.push({ type: 'setSails', shipId: ship.id, value: 0 });
+    } else if (ship.sailLevel > p.botSquallSails && inSquall(world, ship, p) && !commands.some((c) => c.type === 'setSails' && c.shipId === bot.shipId)) out.push({ type: 'setSails', shipId: ship.id, value: p.botSquallSails });
     if (steered.has(bot.shipId) || commands.some((c) => c.type === 'setRudder' && c.shipId === bot.shipId)) continue;
     const spout = hazardNear(world, ship, p);
     if (!spout) continue;

@@ -50,7 +50,7 @@ export interface Polar {
 export type RefitPlace = 'hull' | 'guns' | 'sails';
 
 /** REP-1: why a side thinks better or worse of him. */
-export type ReputeWhy = 'job' | 'service' | 'dropped' | 'theft' | 'cheat' | 'attack' | 'hunt' | 'huntOff' | 'warship' | 'havenSale' | 'ransom' | 'dutchSaved' | 'peace' | 'gold' | 'boy'; // FUN-1: boy: a stowaway put ashore
+export type ReputeWhy = 'job' | 'service' | 'dropped' | 'theft' | 'cheat' | 'attack' | 'hunt' | 'huntOff' | 'warship' | 'havenSale' | 'ransom' | 'dutchSaved' | 'peace' | 'gold' | 'boy' | 'helped'; // FUN-1: boy: a stowaway put ashore
 
 /** REP-1: a captain's name with the five sides (sim/standing.ts). It goes with the man, not with the ship. */
 export interface Repute {

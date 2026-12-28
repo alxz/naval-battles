@@ -1,6 +1,7 @@
 // LS-5 (D110): what the screen says of the light legends. Pure: no Phaser.
 import { GHOST_CRIES } from '../sim/legends';
 import { LEGENDS } from '../sim/legends';
+import { SIRENS } from '../sim/sirens';
 import type { ShipState, SimEvent, World } from '../sim/types';
 import { whereWords } from './placeWords';
 
@@ -52,7 +53,7 @@ export function legendMessage(e: SimEvent, myId: number, me?: ShipState): Legend
 }
 
 export interface LegendMark {
-  kind: 'whirlpool' | 'ghost' | 'kraken' | 'dutchman';
+  kind: 'whirlpool' | 'ghost' | 'kraken' | 'dutchman' | 'sirens';
   x: number;
   y: number;
   /** false while it is only a warning (a dashed sign). */
@@ -65,8 +66,10 @@ export interface LegendMark {
  */
 export function legendMarks(world: World, viewer: { x: number; y: number } | undefined, seeAll: boolean): LegendMark[] {
   const lg = world.legends;
-  if (!lg) return [];
   const out: LegendMark[] = [];
+  const sirens = world.sirens?.now; // FUN-2: for those who heard them
+  if (sirens && (seeAll || (viewer && Math.hypot(viewer.x - sirens.x, viewer.y - sirens.y) <= SIRENS.hearM))) out.push({ kind: 'sirens', x: sirens.x, y: sirens.y, active: true });
+  if (!lg) return out;
   for (const w of lg.whirlpools) out.push({ kind: 'whirlpool', x: w.x, y: w.y, active: world.tick >= w.activeTick });
   if (lg.kraken) out.push({ kind: 'kraken', x: lg.kraken.x, y: lg.kraken.y, active: world.tick >= lg.kraken.activeTick });
   const g = lg.ghost;

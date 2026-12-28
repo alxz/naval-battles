@@ -12,6 +12,7 @@ export * from './types/sea'; // the sea: wind, islands, weather, finds
 export * from './types/treasure'; // treasure maps and secret places
 export * from './types/legends'; // light legends: the whirlpool, the kraken, the ghost and the Dutchman
 export * from './types/aboard'; // FUN-1: incidents on board, the dice of the crew
+export * from './types/myths'; // FUN-2: the sirens, St Elmo's fire
 export * from './types/economy'; // the money of the ports, caravans' pay
 export * from './types/town'; // the town: jobs of the board and rumours of the tavern
 export * from './types/village'; // villages: their guns, tolls, landings and storms
