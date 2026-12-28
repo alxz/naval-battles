@@ -95,6 +95,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **AU2-1a** (done 27 Dec, D187, `dev-log-au2-1a.md`) | Repairs after the second audit | |
 | **AU2-1b** (done 27 Dec, D188, `dev-log-au2-1b.md`) | The shore and the purse | |
 | **AU2-1c** (done 27 Dec, D189, `dev-log-au2-1c.md`) | A bot digs lying still | |
+| **AU2-2 .. AU2-13** (done 28 Dec, D190, `dev-log-au2-split.md`) | Tools; the big files in parts | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

@@ -100,3 +100,15 @@ The skills stand beside them: `steering`, `land`, `flee`, `ports`, `trade`, `boa
 | `host/hostLog.ts` | the log |
 
 The messages between host and browser are the same: an old page can play with the new host and the other way round.
+
+## At the end: everything together
+| Check | Result |
+|---|---|
+| tests | 2490 green |
+| two arenas of 90 minutes | the same play as AU2-1c, warnings 0 |
+| a scripted game in Chrome | 157 states, 0 different from the code before the splitting |
+| pictures under a fixed clock | 45 (PC, phone, iPad), 0 different |
+| two captains on one host | both sail, each only his own ship; an old page plays with the new host |
+| fuzz, 12 minutes, seeds 1 and 2 | one trouble, the same in the old code (below) |
+
+**Found by the fuzz, not mended:** LAN: a captain storms a village, his line drops, and he comes back with another side. The host gives him a fresh ship with a full crew, and when the storm is cut short the landed men come back on top: 98 men on a sloop for 63. It changes the game, so it waits for a yes.

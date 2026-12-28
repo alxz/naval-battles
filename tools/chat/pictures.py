@@ -33,11 +33,11 @@ def go(b,tag,size,touch):
     def shot(what): p.screenshot(path=f'{OUT}/{NAME}_{tag}_{n[0]:02d}_{what}.png'); n[0]+=1
     p.evaluate("()=>{STEP(20);SETT(500000);SEED();CALL('restart');STEP(5);S().boardToast=null;S().pendingToast=null;SETT(500000);SEED();CALL('restart');S().sim.world.tick;STEP(300)}"); shot('start')
     p.evaluate("()=>{"+FOE%(150,40)+"STEP(120)}"); shot('foe')
-    p.evaluate("()=>{const s=S(),w=s.sim.world,m=w.ships.find(q=>q.id===G('myId'));m.gold=300;w.daylight&&0;CALL('fireAimed',600,300,true);STEP(40)}"); shot('volley'); p.evaluate("()=>STEP(60)"); shot('smoke')
+    p.evaluate("()=>{const s=S(),w=s.sim.world,m=w.ships.find(q=>q.id===G('myId'));m.gold=300;w.daylight&&0;for(const side of ['port','starboard'])s.sim.queueCommand({type:'fire',shipId:m.id,side});STEP(40)}"); shot('volley'); p.evaluate("()=>STEP(60)"); shot('smoke')
     p.evaluate("()=>{G('chart').setOpen(true);STEP(30)}"); shot('chart'); p.evaluate("()=>{G('chart').setOpen(false);CALL('toggleGoals');STEP(30)}"); shot('goals'); p.evaluate("()=>{CALL('toggleGoals');CALL('toggleMessages');STEP(30)}"); shot('messages')
     p.evaluate("()=>{CALL('toggleMessages');CALL('toggleConsole');STEP(30)}"); shot('ship'); p.evaluate("()=>{CALL('toggleConsole');CALL('setPaused',true);STEP(10)}"); shot('pause'); p.evaluate("()=>{CALL('setPaused',false);STEP(10)}")
     p.evaluate("()=>{"+FOE%(0,16)+"m.speed=1;S().sim.queueCommand({type:'board',shipId:m.id,targetId:f.id});STEP(200)}"); shot('board')
-    p.evaluate("()=>{S().sim.queueCommand({type:'boardLeave',shipId:G('myId')});SET('decisionPending',true);STEP(300)}"); shot('after')
+    p.evaluate("()=>{S().sim.queueCommand({type:'boardLeave',shipId:G('myId')});SET('decisionPending',true);STEP(300);G('boardScreen').close();STEP(300)}"); shot('after')
     p.evaluate("()=>{S().panel.values.debugText=true;STEP(200)}"); shot('help'); p.evaluate("()=>{S().panel.values.debugText=false;CALL('endGame');STEP(100)}"); shot('end')
     p.evaluate("()=>{SETT(9000000);SEED();CALL('enterArena');STEP(600)}"); shot('arena'); p.evaluate("()=>{CALL('endGame');STEP(60)}"); shot('results')
     print(tag,n[0],p.evaluate("()=>[S().sim.world.tick,G('frameErrors'),S().sim.world.seed]")); c.close()
