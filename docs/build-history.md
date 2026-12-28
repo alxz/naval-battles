@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AU2-8: AU2-8: the guns, the fire joystick and the course by a click have files of their own. The game plays as before.
 - AU2-7: AU2-7: the LAN game of the page (lobby, line, return) has a file of its own. The protocol and the game are as before.
 - AU2-6: AU2-6: the battle (start, save, load, log, end) and its goal have files of their own. The game plays as before.
 - AU2-5: AU2-5: the words about the events of the sea live in one table with tests; the scene only shows them. The game plays as before.

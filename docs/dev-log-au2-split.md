@@ -39,3 +39,12 @@ The words have no Phaser in them, so tests can read them. New news: one function
 
 ## AU2-7: the LAN game of a page
 `scenes/sea/LanSession.ts`: the lobby, the line to the host (lost and found again), our ship there, a new sloop after a loss, the log for the host, the watcher of the arena of the host. The LAN protocol (`net/`) is not touched. The scripted game joins a real host, loses the line and comes back.
+
+## AU2-8: the guns, the joystick, the course
+| File | What |
+|---|---|
+| `scenes/sea/AimControl.ts` | the aim by mouse and by tap, the double tap, the fire buttons, the settling of the gunners |
+| `scenes/sea/StickControl.ts` | the fire joystick of a touch screen and the bosun who fires by himself |
+| `scenes/sea/CourseControl.ts` | a click on the sea: what lies under it, a course, a chase, the long press |
+
+`gunRange` moved to `view/gunRange.ts` and got a test.

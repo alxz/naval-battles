@@ -64,7 +64,7 @@ type Sea = Pick<
   SeaScene,
   'sim' | 'counters' | 'arena' | 'ended' | 'ship' | 'myId' | 'banner' | 'cameraCentre' | 'elevationDeg' | 'wake' | 'rebuildShipImages' | 'messageLog' |
   'boardToast' | 'time' | 'lan' | 'startArena' | 'panel' | 'started' | 'pendingToast' | 'rosterMemory' | 'captainsRead' | 'bosun' | 'navyNation' |
-  'startCareerNow' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'targetCircle' | 'setPaused' | 'hitFlash' | 'chartState' | 'stick' | 'input' |
+  'startCareerNow' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'targetCircle' | 'setPaused' | 'hitFlash' | 'chartState' | 'joystick' | 'input' |
   'settings' | 'touch' | 'paused' | 'boardScreen' | 'scale' | 'showArenaResults' | 'arenaLog' | 'arenaStartedAt'
 >;
 
@@ -267,7 +267,7 @@ export class BattleSession {
 
   /** MOB-4: a phone that locks may swallow the lifting of a finger: no button may stay pressed. */
   private liftFingers(): void {
-    this.sea.stick?.release();
+    this.sea.joystick.stick?.release();
     for (const p of this.sea.input.manager.pointers) {
       if (!p.wasTouch) continue;
       p.buttons = 0;
