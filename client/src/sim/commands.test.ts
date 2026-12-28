@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
+import type { Command } from './types';
 import { createWorld } from './world';
 
 describe('applyCommand', () => {
@@ -102,5 +103,22 @@ describe('placeShip never puts a ship on land', () => {
     expect(ship.sunk).toBe(false);
     applyCommand(w, { type: 'setRudder', shipId: 1, value: 1 });
     expect(ship.rudder).toBe(1);
+  });
+});
+
+describe('the table of the orders (AU2-10)', () => {
+  it('an order nobody knows changes nothing, whatever its name (a LAN client may send anything)', () => {
+    for (const type of ['noSuchOrder', 'toString', 'constructor']) {
+      const w = createWorld();
+      const before = JSON.stringify(w);
+      applyCommand(w, { type, shipId: 1 } as unknown as Command);
+      expect(JSON.stringify(w)).toBe(before);
+    }
+  });
+
+  it('an order for the whole sea needs no ship', () => {
+    const w = createWorld();
+    applyCommand(w, { type: 'setWind', fromRad: 1, strength: 2 });
+    expect(w.wind).toMatchObject({ fromRad: 1, baseFromRad: 1, strength: 1 });
   });
 });

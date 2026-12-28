@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-9: the sea scene is cut into parts, 1200 lines instead of 5400. Mended: closing a zoomed chart could leave the words of ships on the screen.';
+export const BUILD_NOTE = 'AU2-10: the orders to a ship stand in a table by subject instead of one long switch. The game plays as before.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

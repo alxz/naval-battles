@@ -68,3 +68,6 @@ The words have no Phaser in them, so tests can read them. New news: one function
 **One more check:** `tools/chat/pictures.py` gives the page a clock and random numbers of its own, so the same game gives the same pictures to the last pixel. 45 pictures (15 on a PC, a phone, an iPad) of the code of AU2-3 and of AU2-9: 0 different.
 
 **Found by it and mended:** closing the chart could throw an error when a ship stood beyond the edge of the chart (a zoomed chart): the words of the other ships then stayed on the screen. One question mark in `Chart.ts`.
+
+## AU2-10: a table of the orders
+`sim/commands.ts` was one `switch` with 60 branches. Now each order is a small function in a table, by subject: `sim/commands/helm.ts`, `guns.ts`, `boarding.ts`, `villages.ts`, `life.ts`. The type of the table asks for every order, so a new command without its function does not compile (a `switch` says nothing about a missing branch).

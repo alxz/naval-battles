@@ -1,0 +1,32 @@
+import { learnSkill } from '../captain';
+import { governorDeal } from '../governor';
+import { giveMap, startDig } from '../treasure';
+import { abandonContract, acceptContract } from '../contracts';
+import { buyRefit } from '../shipyard';
+import { mendName } from '../goodName';
+import { answerIncident } from '../aboard';
+import { captainSays, leaveDice, nextRound, startDice } from '../dice';
+import { buyRumour, dropRumour } from '../tavern';
+import type { CommandHandlers } from './handlers';
+
+/** The life of a captain: jobs, rumours, the shipyard, skills, his name, the crew, treasure. */
+export const lifeCommands = {
+  learnSkill: (world, ship, command) => learnSkill(world, ship, command.skill),
+  governor: (world, ship, command) => governorDeal(world, ship, command.deal, command.faction),
+  acceptContract: (world, ship, command) => acceptContract(world, ship, command.offer),
+  abandonContract: (world, ship) => abandonContract(world, ship.id),
+  buyRumour: (world, ship, command) => buyRumour(world, ship, command.seller, undefined, command.turn),
+  dropRumour: (world, ship, command) => dropRumour(world, ship.id, command.rumourId),
+  buyRefit: (world, ship, command) => buyRefit(world, ship, command.place),
+  mendName: (world, ship, command) => mendName(world, ship, command.side),
+  incident: (world, ship, command) => answerIncident(world, ship, command.answer),
+  diceStart: (world, ship) => startDice(world, ship),
+  diceBid: (world, ship, command) => captainSays(world, ship, { count: command.count, face: command.face }),
+  diceCall: (world, ship) => captainSays(world, ship, null),
+  diceNext: (world, ship) => nextRound(world, ship),
+  diceLeave: (world, ship) => leaveDice(world, ship),
+  /** LS-4: the party goes ashore to dig the map at hand, or the divers go down */
+  dig: (world, ship) => startDig(world, ship),
+  /** LS-4: the goal "find the treasure" starts with a map in your hands */
+  grantMap: (world, ship) => giveMap(world, ship.id, 'goal'),
+} satisfies Partial<CommandHandlers>;
