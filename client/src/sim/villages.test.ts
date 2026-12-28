@@ -10,7 +10,7 @@ const MAP_PORTS = mapJson.ports as unknown as Port[]; // Vitest runs the old tes
 import { isOpenWater } from './spawn';
 import type { World } from './types';
 import type { Port } from './port';
-import { VILLAGES, VILLAGE_SITES, landAt, makeVillages, menToLand, nearestPortIsHaven, minAboard, moveCrew, stepVillages, stormChance, stormVillage, villageRoom, withdrawFrom } from './villages';
+import { VILLAGES, VILLAGE_SITES, landAt, makeVillages, nearestPortIsHaven, minAboard, moveCrew, stepVillages, villageRoom, withdrawFrom } from './villages';
 import { createWorld } from './world';
 
 /** Solo world, your sloop (id 1, Spanish navy) lying still at the pier of village 1, which has `owner` and `men`. */
@@ -68,15 +68,6 @@ describe('VIL-1: villages at the start', () => {
   });
 });
 
-describe('VIL-1: storm chance', () => {
-  it('more men win more; defenders count x1.15; items help', () => {
-    expect(stormChance(30, 0, 30, 1)).toBeCloseTo(1 / 2.15, 9);
-    expect(stormChance(60, 0, 30, 1)).toBeGreaterThan(stormChance(30, 0, 30, 1));
-    expect(stormChance(30, 3, 30, 1)).toBeGreaterThan(stormChance(30, 0, 30, 1));
-    expect(stormChance(0, 3, 30, 1)).toBe(0);
-  });
-});
-
 describe('VIL-1: landing', () => {
   it('needs the pier near and a slow ship', () => {
     const w = atVillage('locals', 5);
@@ -97,67 +88,6 @@ describe('VIL-1: landing', () => {
     expect(l.shown).toBe('none');
     expect(Math.abs(l.estimate - 24)).toBeLessThanOrEqual(Math.ceil(24 * VILLAGES.estimateError));
   });
-  it('a won storm makes the village yours (flag up, survivors ashore, a point, the treasury); a lost one sends survivors back', () => {
-    const w = atVillage('locals', 2);
-    const me = w.ships[0]!;
-    w.villages![0]!.treasury = 0;
-    landAt(w, me, 1);
-    const before = menToLand(me);
-    expect(stormVillage(w, me, before, 0)).toBe(true);
-    const ev = w.events.find((e) => e.type === 'villageStormed');
-    const v = w.villages![0]!;
-    if (ev && ev.type === 'villageStormed' && ev.won) {
-      expect(v.owner).toBe('spain');
-      expect(v.flagUp).toBe(true);
-      expect(v.men).toBe(before - ev.lostAttackers);
-      expect(w.credit!.points[1]).toBe(VILLAGES.capturePoints);
-      expect(w.landings!.length).toBe(1); // time to set the garrison
-    } else throw new Error('a full crew against two locals should win this seed');
-  });
-  it('a lost storm: survivors back aboard, defenders fewer, the landing over', () => {
-    const w = atVillage('england', 170);
-    const me = w.ships[0]!;
-    landAt(w, me, 1);
-    const crew = me.crew ?? SHIP_CLASSES['sloop']!.crew;
-    stormVillage(w, me, 5, 0);
-    const ev = w.events.find((e) => e.type === 'villageStormed');
-    expect(ev && ev.type === 'villageStormed' && !ev.won).toBe(true);
-    if (ev && ev.type === 'villageStormed') expect(me.crew).toBeCloseTo(crew - ev.lostAttackers, 6);
-    expect(w.landings!.length).toBe(0);
-    expect(w.villages![0]!.owner).toBe('england');
-  });
-  it('VIL-4: a big garrison is fought in waves: the landing stays, men ashore carry over, the clock restarts, styles are on the events', () => {
-    const w = atVillage('england', 60);
-    const me = w.ships[0]!;
-    landAt(w, me, 1);
-    const crew0 = me.crew ?? SHIP_CLASSES['sloop']!.crew;
-    const send = menToLand(me);
-    expect(stormVillage(w, me, send, 0, 'rush')).toBe(true);
-    const l = w.landings![0]!;
-    expect(l.storm).toBeDefined();
-    expect(l.storm!.wave).toBe(1);
-    expect(l.storm!.men + l.storm!.lostA).toBe(send);
-    expect((me.crew ?? 0)).toBeCloseTo(crew0 - send, 6);
-    const wave = w.events.find((e) => e.type === 'villageWave');
-    expect(wave && wave.type === 'villageWave' && wave.end).toBe('next');
-    expect(w.events.some((e) => e.type === 'villageStormed')).toBe(false);
-    expect(l.untilTick).toBeGreaterThan(w.tick);
-    // Second wave without more men: the same party fights on.
-    expect(stormVillage(w, me, 0, 0, 'hold')).toBe(true);
-    expect(w.events.filter((e) => e.type === 'villageWave').length).toBe(2);
-  });
-  it('VIL-4b: veterans go ashore in the crew share, some fall, the ship loses that much veterancy; a village taken adds some', () => {
-    const w = atVillage('england', 60);
-    const me = w.ships[0]!;
-    me.veterancy = 0.5;
-    landAt(w, me, 1);
-    stormVillage(w, me, menToLand(me), 0, 'rush');
-    const wave = w.events.find((e) => e.type === 'villageWave');
-    expect(wave && wave.type === 'villageWave' && wave.vetsLost).toBeGreaterThan(0);
-    const l = w.landings?.[0];
-    if (l?.storm) expect(l.storm.vets).toBeGreaterThan(0);
-    expect(me.veterancy!).toBeLessThan(0.5 + 0.0001 + (w.events.some((e) => e.type === 'villageStormed' && e.won) ? 0.1 : 0));
-  });
   it('VIL-4b: your own village window lasts ownWindowSeconds and any APPLY restarts the clock', () => {
     const w = atVillage('spain', 20);
     const me = w.ships[0]!;
@@ -168,22 +98,6 @@ describe('VIL-1: landing', () => {
     w.tick += 900;
     expect(moveCrew(w, me, 3)).toBe(true);
     expect(l.untilTick - w.tick).toBe(Math.round(VILLAGES.ownWindowSeconds * 30));
-  });
-  it('VIL-4: withdrawing mid-storm rows the survivors back (the fee still paid); a storm cannot begin with zero men', () => {
-    const w = atVillage('england', 60);
-    const me = w.ships[0]!;
-    me.gold = 100;
-    landAt(w, me, 1);
-    expect(stormVillage(w, me, 0, 0)).toBe(false); // nobody sent
-    const crew0 = me.crew ?? SHIP_CLASSES['sloop']!.crew;
-    stormVillage(w, me, menToLand(me), 0, 'rush');
-    const left = w.landings![0]!.storm!.men;
-    withdrawFrom(w, me);
-    const dead = w.events.reduce((n, e) => n + (e.type === 'villageWave' ? e.lostA : 0), 0);
-    expect(me.crew).toBeCloseTo(crew0 - dead, 6); // the survivors are aboard again
-    expect(left).toBeGreaterThan(0);
-    expect(w.landings!.length).toBe(0);
-    expect(me.gold).toBe(100 - VILLAGES.withdrawFee);
   });
   it('withdraw from a village not yours costs the fee; at your own village it is free and gives the treasury', () => {
     const w = atVillage('england', 30);

@@ -92,15 +92,6 @@ describe('VB-1a: the battle in the world', () => {
     expect(crewOf(w.ships[0]!)).toBe(living);
   });
 
-  it('the old one-crowd storm and the new battle do not mix', () => {
-    const w = ashore(40, 'pirates');
-    applyCommand(w, attack([8, 10, 8]));
-    const crew = crewOf(w.ships[0]!);
-    applyCommand(w, { type: 'villageAssault', shipId: 1, men: 10, items: 0 });
-    applyCommand(w, attack([8, 10, 8]));
-    expect(crewOf(w.ships[0]!)).toBe(crew);
-  });
-
   it('time up in a battle: the boats come back by themselves', () => {
     const w = ashore(40, 'pirates');
     applyCommand(w, attack([8, 10, 8]));

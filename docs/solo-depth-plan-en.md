@@ -92,6 +92,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **FUN-1** (done 27 Dec, D184, `dev-log-fun-1.md`) | Life on board | |
 | **FUN-2** (done 27 Dec, D185, `dev-log-fun-2.md`) | Sirens, St Elmo's fire, requests | |
 | **HYD-1** (done 27 Dec, D186, `dev-log-hyd-1.md`) | The hydra | |
+| **AU2-1a** (done 27 Dec, D187, `dev-log-au2-1a.md`) | Repairs after the second audit | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

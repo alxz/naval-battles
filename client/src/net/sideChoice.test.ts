@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHOICE_WORDS, choiceLabel, choicesFight, isSideChoice, SIDE_CHOICES, sideOfChoice } from './sideChoice';
+import { CHOICE_WORDS, choicesFight, isSideChoice, SIDE_CHOICES, sideOfChoice } from './sideChoice';
 import { HostCore } from './lanBattle';
 
 describe('side choice (MP-6)', () => {
@@ -14,7 +14,6 @@ describe('side choice (MP-6)', () => {
     expect(isSideChoice(3)).toBe(false);
     expect(sideOfChoice('pirate')).toEqual({ side: 'pirate', nation: undefined });
     expect(sideOfChoice('france')).toEqual({ side: 'navy', nation: 'france' });
-    expect(choiceLabel('spain')).toBe('SPANISH NAVY');
   });
 
   it('a navy of the chosen nation: the humans fly its flag and start in its ports', () => {
@@ -33,7 +32,6 @@ describe('side choice (MP-6)', () => {
 
   it('LAN-2: each for himself: every captain has a team of his own; in a navy all share one', () => {
     expect(isSideChoice('renegade')).toBe(true);
-    expect(choiceLabel('renegade')).toBe('RENEGADE');
     const teams = (choice: 'renegade' | 'spain'): number[] => {
       const { side, nation } = sideOfChoice(choice);
       const core = new HostCore({ seed: 5150, side, bots: 6, nation });

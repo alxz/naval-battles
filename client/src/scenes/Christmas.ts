@@ -14,8 +14,6 @@ const HAT = [
 ];
 const HAT_COLOURS: Record<string, number> = { R: 0xd8232a, W: 0xffffff };
 export const HAT_KEY = 'xmas-hat';
-export const HAT_ROWS = HAT;
-export const HAT_PALETTE = HAT_COLOURS;
 
 
 export function makeHatTexture(scene: Phaser.Scene): void {

@@ -7,7 +7,7 @@ import { newLife } from './career';
 import { callForHelp } from './friends';
 import { callBoats } from './towFree';
 import { giveMap, startDig } from './treasure';
-import { landAt, landingOf, leaveVillage, moveCrew, stormVillage, withdrawFrom } from './villages';
+import { landAt, landingOf, leaveVillage, moveCrew, withdrawFrom } from './villages';
 import { answerTerms, attackVillage, bringMen, defendRound, doDeed, fightRound, giveArms, noteWithdraw, postMen, prepareTrick, postWatch, takeCommand } from './villageAssault';
 import { noteMind } from './battleRecord';
 import { onBroadsideFired } from './law';
@@ -305,9 +305,6 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'villageAnswer':
       answerTerms(world, ship, command.villageId, command.accept);
-      break;
-    case 'villageAssault':
-      stormVillage(world, ship, command.men, command.items, command.style);
       break;
     case 'villageWithdraw':
       noteWithdraw(world, ship, command.mind);

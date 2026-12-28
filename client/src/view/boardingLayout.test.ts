@@ -1,9 +1,8 @@
 // M4e-3: rows, sliders and the rules of the boarding controls (the layout: boardLayout.test.ts).
 import { describe, expect, it } from 'vitest';
 import { committedMax, itemsUsed } from '../sim/boarding2';
-import { WAVE } from '../sim/data';
 import { inside, row, sliderKnobX, sliderValueAt } from './boardingLayout';
-import { autoPlan, enemyBand, menPerFigure, nextRansomShare, nextStyle, presetPlan, reportLines, setSlider, sliderMax, toggleItem, waveResultCard } from './boardingPlan';
+import { enemyBand, presetPlan, reportLines, setSlider, sliderMax, toggleItem } from './boardingPlan';
 import type { PlanContext } from './boardingPlan';
 
 describe('rows and sliders', () => {
@@ -50,10 +49,6 @@ describe('M4e-3 plan controls', () => {
   it('presets: RUSH sends more boarders than CAREFUL; the style beats the enemy last one', () => {
     expect(presetPlan('rush', c, undefined).boarders).toBeGreaterThan(presetPlan('careful', c, undefined).boarders);
     expect(presetPlan('balanced', c, 'hold').style).toBe('volley');
-    expect(nextStyle('hold')).toBe('rush');
-  });
-  it('AUTO: a strong crew rushes, a weak one is careful', () => {
-    expect(autoPlan(c, 20, 0.75, undefined).boarders).toBeGreaterThan(autoPlan(c, 80, 0.75, undefined).boarders);
   });
   it('the enemy band holds the real number and is the same for the whole wave', () => {
     const band = enemyBand(40, 2);
@@ -62,19 +57,14 @@ describe('M4e-3 plan controls', () => {
     expect(lo!).toBeLessThanOrEqual(40);
     expect(hi!).toBeGreaterThanOrEqual(40);
   });
-  it('ransom shares in order, then none', () => {
-    expect(nextRansomShare(0)).toBe(WAVE.parleyShares[0]);
-    expect(nextRansomShare(WAVE.maxParleys)).toBeNull();
-  });
   it('report lines fit a phone line (at most 32 letters) and say what happened', () => {
     const lines = reportLines({ wave: 2, lostA: 12, lostD: 30, ropesCut: 2, ropesLeft: 4, crossed: 24, broke: true, decks: true, officerA: true, officerD: true, styleA: 'volley', styleD: 'hold', styleWinner: 'attacker' });
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(32);
     expect(lines.join(' ')).toContain('DECKS');
-    expect(menPerFigure(180)).toBe(7);
   });
 });
 
-import { CUTTERS_BEFORE, autoAnswer, autoDefence, defSliderMax, presetDefencePlan, ransomGold, setDefSlider, toggleDefItem } from './boardingPlan';
+import { CUTTERS_BEFORE, autoAnswer, defSliderMax, presetDefencePlan, ransomGold, setDefSlider, toggleDefItem } from './boardingPlan';
 import type { DefContext } from './boardingPlan';
 
 describe('M4e-4 defence controls', () => {
@@ -94,8 +84,7 @@ describe('M4e-4 defence controls', () => {
     const p = toggleDefItem({ ...presetDefencePlan('careful', { ...c, items: 0 }, undefined) }, { ...c, items: 0 }, 'nets');
     expect(p.nets).toBe(false);
   });
-  it('AUTO: a strong crew puts more men in the first line; AUTO pays only when it must', () => {
-    expect(autoDefence(c, 20, 0.75, undefined).line1).toBeGreaterThanOrEqual(autoDefence(c, 120, 0.75, undefined).line1);
+  it('AUTO pays only when it must', () => {
     expect(autoAnswer(50, 30, 0.8, 0.5)).toBe('refuse');
     expect(autoAnswer(20, 60, 0.8, 0.5)).toBe('accept');
     expect(ransomGold(401, 0.5)).toBe(201);
@@ -106,21 +95,5 @@ describe('M4e-4 defence controls', () => {
     expect(lines[0]).toBe('WAVE 1: LOST 4, KILLED 9');
     expect(lines.join(' ')).toContain('YOU CUT 2 ROPES');
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(32);
-  });
-});
-
-describe('wave result card (M4f-2)', () => {
-  const r = { wave: 2, lostA: 12, lostD: 30, ropesCut: 2, ropesLeft: 4, crossed: 24, broke: false, decks: false, officerA: false, officerD: false, styleA: 'rush' as const, styleD: 'hold' as const, styleWinner: null };
-  it('names the killed, the lost, the men and the stock for the attacker', () => {
-    const c = waveResultCard(r, 'attacker', { myMen: 40, foeMen: 18, ropeStock: 6, items: 3 });
-    expect(c.title).toBe('WAVE 2 RESULT');
-    expect(c.lines[0]).toBe('YOU KILLED 30, YOU LOST 12');
-    expect(c.lines[1]).toBe('MEN LEFT: YOU 40, THEM 18');
-    expect(c.lines.join(' ')).toContain('STOCK: 6 ROPES, 3 ITEMS');
-  });
-  it('swaps killed and lost for the defender', () => {
-    const c = waveResultCard(r, 'defender', { myMen: 10, foeMen: 20, ropeStock: 0, items: 2 });
-    expect(c.lines[0]).toBe('YOU KILLED 12, YOU LOST 30');
-    expect(c.lines.join(' ')).toContain('CUTTERS CUT 2');
   });
 });

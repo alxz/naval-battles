@@ -29,9 +29,3 @@ export function somebodyInView(world: World, myId: number, rangeM: number): bool
 export function effectiveSoloSpeed(chosen: number, inView: boolean): number {
   return inView ? 1 : chosen;
 }
-
-/** The words next to the ship panel: '' at x1 chosen; "TIME x4" when running; "TIME x4 - SLOW: SHIP NEAR" when held back. */
-export function soloSpeedNote(chosen: number, inView: boolean): string {
-  if (chosen <= 1) return '';
-  return inView ? `TIME x${chosen} - SLOW: SHIP NEAR` : `TIME x${chosen}`;
-}

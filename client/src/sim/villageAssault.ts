@@ -71,7 +71,7 @@ export const keysOf = (world: World): Set<string> => new Set(humanIds(world).map
 function openLanding(world: World, ship: ShipState): { l: Landing; v: Village } | undefined {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
-  if (!l || !v || l.assault || l.storm || v.owner === sideKey(world, ship)) return undefined;
+  if (!l || !v || l.assault || v.owner === sideKey(world, ship)) return undefined;
   if (battleAt(world, v.id, ship.id)) return undefined; // one battle at a time
   return { l, v };
 }
@@ -557,7 +557,7 @@ function openReport(world: World, ship: ShipState, l: Landing, v: Village, s: As
 export function noteWithdraw(world: World, ship: ShipState, mind: Mind | undefined, vp: VillageParams = VILLAGES): void {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
-  if (!l || !v || l.storm) return;
+  if (!l || !v) return;
   if (l.assault) {
     noteMind(l.assault.rec, mind);
     return;
@@ -618,7 +618,7 @@ function commanded(world: World, ship: ShipState, villageId: number): Village | 
   const v = world.villages?.find((x) => x.id === villageId);
   if (!v || ship.sunk || commanderOf(world, v)?.id !== ship.id) return undefined;
   const here = (world.landings ?? []).filter((l) => l.villageId === v.id);
-  return here.length === 0 || here.some((l) => l.assault || l.storm) ? undefined : v;
+  return here.length === 0 || here.some((l) => l.assault) ? undefined : v;
 }
 
 export interface ElderPlan {
@@ -657,7 +657,7 @@ export function elderPlan(v: Pick<Village, 'id' | 'men' | 'watch' | 'arms'> & { 
 
 /** The ship that fights for this village now (not `except`), if there is one. */
 export function battleAt(world: World, villageId: number, except: number): number | undefined {
-  return world.landings?.find((o) => o.shipId !== except && o.villageId === villageId && (o.assault || o.storm))?.shipId;
+  return world.landings?.find((o) => o.shipId !== except && o.villageId === villageId && o.assault)?.shipId;
 }
 
 /**
@@ -709,7 +709,7 @@ export function attackAt(world: World, v: Village): Landing | undefined {
 export function takeCommand(world: World, ship: ShipState, villageId: number, on: boolean): boolean {
   const v = world.villages?.find((x) => x.id === villageId);
   const l = v && attackAt(world, v);
-  if (!v || !l || l.storm || holderOf(world, v, l.shipId)?.id !== ship.id) return false;
+  if (!v || !l || holderOf(world, v, l.shipId)?.id !== ship.id) return false;
   if (!on) {
     delete l.defender;
     return true;
@@ -770,7 +770,7 @@ function resume(world: World, l: Landing, s: Assault, p: AssaultParams = ASSAULT
 
 /** One step: no answer in time means the storm. Who has to wait for another's battle keeps his time. */
 export function stepTerms(world: World): void {
-  for (const l of world.landings ?? []) if (!l.assault && !l.storm && isHuman(world, l.shipId) && battleAt(world, l.villageId, l.shipId) !== undefined) l.untilTick = Math.max(l.untilTick, world.tick + 30 * 20);
+  for (const l of world.landings ?? []) if (!l.assault && isHuman(world, l.shipId) && battleAt(world, l.villageId, l.shipId) !== undefined) l.untilTick = Math.max(l.untilTick, world.tick + 30 * 20);
   for (const l of [...(world.landings ?? [])]) {
     const s = l.assault;
     const at = s?.waiting && world.villages?.find((x) => x.id === l.villageId);

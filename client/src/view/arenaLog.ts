@@ -696,11 +696,6 @@ export class ArenaLog {
         const v = world.villages?.find((x) => x.id === e.villageId);
         const said = e.state === 'asked' ? 'has to answer the terms' : e.state === 'accepted' ? `accepts the terms: ${e.men} men walk home, ${e.gold} gold kept` : e.state === 'silent' ? 'gives no answer: the storm' : 'refuses the terms: the storm';
         this.add(now, `VILLAGE: terms at ${v?.name ?? 'village ' + e.villageId} from ${who(world, e.shipId)}: ${who(world, e.ownerId)} ${said}`);
-      } else if (e.type === 'villageWave') {
-        // VIL-4: one wave of a storm
-        const v = world.villages?.find((x) => x.id === e.villageId);
-        this.villageWaves++;
-        this.add(now, `VILLAGE: wave ${e.wave} at ${v?.name ?? 'village ' + e.villageId} by ${who(world, e.shipId)}: ${e.aStyle} v ${e.dStyle}, lost ${e.lostA} (${e.attackersLeft} left, veterans lost ${e.vetsLost}, ${e.vetsLeft} left), defenders lost ${e.lostD} (${e.defendersLeft} left) -> ${e.end}`);
       } else if (e.type === 'helpCalled') {
         // 13c: a call for help
         this.add(now, `CALL: ${who(world, e.shipId)} calls for help: ${e.refused ? 'refused (' + e.refused + (e.wait ? ', ' + e.wait + ' s' : '') + ')' : e.called + ' friend' + (e.called === 1 ? '' : 's') + ' sent'}`);

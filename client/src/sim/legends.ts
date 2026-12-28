@@ -88,16 +88,6 @@ export function ghostWeather(world: World, p: LegendParams = LEGENDS): boolean {
 
 // ---------- whirlpool ----------
 
-/** The pull of whirlpools on this ship's position: strength 0..1 inside the pull radius (1 in the core). Null outside. */
-export function whirlpoolAt(world: World, x: number, y: number, p: LegendParams = LEGENDS): { pool: Whirlpool; dist: number } | null {
-  for (const w of world.legends?.whirlpools ?? []) {
-    if (world.tick < w.activeTick) continue;
-    const d = Math.hypot(w.x - x, w.y - y);
-    if (d <= p.whirlpool.pullRadiusM) return { pool: w, dist: d };
-  }
-  return null;
-}
-
 /** The nearest whirlpool (active or warned) of a ship within this distance, for the bots' helm. */
 export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGENDS): { x: number; y: number; r: number } | null {
   const lg = world.legends;

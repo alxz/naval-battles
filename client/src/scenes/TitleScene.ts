@@ -11,9 +11,9 @@ import { MOTION, SPLASH_LABELS, TITLE_LINES, artSize, patrol, randomSide, scroll
 import type { SplashLayout } from '../view/splash';
 import { howLayout, inside, sideLayout, wrapText } from '../view/titleLayout';
 import type { PlayerSide } from '../sim/sides';
-import { CAREER_INTRO, CAREER_LABELS, careerFileName, careerPanel, careerStore, careerWords, loadCareer, readCareerFile } from '../view/careerView';
+import { CAREER_INTRO, CAREER_LABELS, careerFileName, CAREER_NOTES, careerPanel, careerStore, careerUnread, careerWords, loadCareer, readCareerFile } from '../view/careerView';
 import type { CareerPanel } from '../view/careerView';
-import { saveSession } from '../view/sessionSave';
+import { battleText, keepLasting } from '../view/sessionSave';
 import type { SessionSnapshot } from '../view/sessionSave';
 import { FilePick } from './FilePick';
 import type { Rect } from '../view/titleLayout';
@@ -399,7 +399,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** NEW CAREER; an old one is lost only after a second press. */
   private newCareer(): void {
-    if (this.kept && !this.careerSure) {
+    if ((this.kept || careerUnread()) && !this.careerSure) {
       this.careerSure = true;
       this.redraw();
       return;
@@ -427,9 +427,9 @@ export class TitleScene extends Phaser.Scene {
 
   private careerFile(text: string): void {
     const s = readCareerFile(text);
-    const ok = s !== null && saveSession(s, careerStore());
+    const ok = s !== null && keepLasting(battleText(s), careerStore);
     if (ok) this.kept = s;
-    this.careerNote = ok ? 'THE CAREER IS LOADED: CONTINUE' : 'THIS FILE IS NO CAREER OF THIS GAME';
+    this.careerNote = ok ? CAREER_NOTES.loaded : s ? CAREER_NOTES.noRoom : CAREER_NOTES.noCareer;
     this.careerSure = false;
     this.redraw();
   }
@@ -523,7 +523,10 @@ export class TitleScene extends Phaser.Scene {
     // the way back draws the water back; HOW TO PLAY splashes; the arena's code rolls in like surf
     this.sfx(s === 'how' ? 'wave-splash' : s === 'code' ? 'wave-surf' : s === 'menu' && this.state !== 'tap' ? 'wave-back' : 'title-wave');
     this.state = s;
-    if (s === 'career') this.kept = loadCareer();
+    if (s === 'career') {
+      this.kept = loadCareer();
+      if (!this.kept && careerUnread()) this.careerNote = CAREER_NOTES.unread;
+    }
     this.layoutTexts();
     this.redraw();
   }

@@ -15,6 +15,13 @@ export const SESSION_VERSION = 2; // LIFE-1: a battle kept before the fleet (9 b
 export const SAVE_EVERY_SECONDS = 4;
 /** A save larger than this many characters is not written (the browser's limit is about 5 million). */
 export const MAX_SAVE_CHARS = 3_500_000;
+/** AU2-1a: a save takes the last so many lines of the log and the last so many reports of fights. */
+export const KEPT_LOG_LINES = 2000;
+export const KEPT_FIGHTS = 40;
+/** The text logs that the game leaves in the lasting storage (the last arena, the last battle). They may go when a save needs the room. */
+export const ARENA_LOG_KEY = 'naval-arena-log';
+export const BATTLE_LOG_KEY = 'naval-battle-log';
+export const OLD_LOG_KEYS = [ARENA_LOG_KEY, BATTLE_LOG_KEY] as const;
 /** A save older than this is thrown away at the start (a forgotten tab). */
 export const MAX_AGE_MS = 12 * 3600 * 1000;
 
@@ -80,13 +87,18 @@ export function lastBattleWords(s: SessionSnapshot, now: number = Date.now()): s
   return `${min} MIN AT SEA, LEFT ${when}`;
 }
 
-/** Write the battle. The version is written HERE and nowhere else (AUD-1a: the scene wrote 1, the reader wanted 2, and no battle ever came back). Returns false when it could not be kept (no storage, too big, the browser said no). */
-export function saveSession(battle: Omit<SessionSnapshot, 'v'>, store: StorageLike | null = browserStorage()): boolean {
-  if (!store) return false;
+/** The battle as text. The version is written HERE and nowhere else (AUD-1a: the scene wrote 1, the reader wanted 2, and no battle ever came back). AU2-1a: only the end of the log goes with it: the log was 19 parts of 20 of a long career. */
+export function battleText(battle: Omit<SessionSnapshot, 'v'>): string {
+  const { log, fights } = battle.scene;
+  const scene = { ...battle.scene, log: log.slice(-KEPT_LOG_LINES), ...(fights ? { fights: fights.slice(-KEPT_FIGHTS) } : {}) };
+  const snapshot: SessionSnapshot = { ...battle, scene, v: SESSION_VERSION };
+  return JSON.stringify(snapshot);
+}
+
+/** Put the text away. False when it could not be kept (no storage, too big, the browser said no: what was there before stays). */
+export function keepText(text: string, store: StorageLike | null): boolean {
+  if (!store || text.length > MAX_SAVE_CHARS) return false;
   try {
-    const snapshot: SessionSnapshot = { ...battle, v: SESSION_VERSION };
-    const text = JSON.stringify(snapshot);
-    if (text.length > MAX_SAVE_CHARS) return false;
     store.setItem(SESSION_KEY, text);
     return true;
   } catch {
@@ -94,11 +106,30 @@ export function saveSession(battle: Omit<SessionSnapshot, 'v'>, store: StorageLi
   }
 }
 
+/** AU2-1a: put the text into the lasting storage under `place` (the career, the last battle). No room: the old logs kept there go, and once more. */
+export function keepLasting(text: string, place: (store: StorageLike | null) => StorageLike | null, store: StorageLike | null = lastingStorage()): boolean {
+  if (!store) return false;
+  if (keepText(text, place(store))) return true;
+  for (const key of OLD_LOG_KEYS) {
+    try {
+      store.removeItem(key);
+    } catch {
+      // nothing to free
+    }
+  }
+  return keepText(text, place(store));
+}
+
+/** Write the battle; false when it could not be kept. */
+export function saveSession(battle: Omit<SessionSnapshot, 'v'>, store: StorageLike | null = browserStorage()): boolean {
+  return keepText(battleText(battle), store);
+}
+
 /** Is this parsed thing a battle we can go on with? */
 export function validSnapshot(x: unknown, now: number, maxAge: number = MAX_AGE_MS): x is SessionSnapshot {
   if (typeof x !== 'object' || x === null) return false;
   const s = x as Partial<SessionSnapshot>;
-  if (s.v !== SESSION_VERSION || typeof s.savedAt !== 'number' || now - s.savedAt > maxAge || now < s.savedAt - 60_000) return false;
+  if (s.v !== SESSION_VERSION || typeof s.savedAt !== 'number' || now - s.savedAt > maxAge) return false; // (AU2-1a: a time to come is no fault: the clock of the device was set back)
   const w = s.world as Partial<World> | undefined;
   if (!w || !Array.isArray(w.ships) || w.ships.length === 0 || typeof w.tick !== 'number' || typeof w.rngState !== 'number') return false;
   if (w.arena !== undefined) return false; // the arena is not kept (it needs its code and runs for hours)
@@ -106,8 +137,8 @@ export function validSnapshot(x: unknown, now: number, maxAge: number = MAX_AGE_
   return !!sc && typeof sc.seed === 'number' && Array.isArray(sc.log) && typeof sc.counts === 'object' && sc.counts !== null;
 }
 
-/** The kept battle, or null (nothing kept, damaged, old, or an arena). A bad one is removed. */
-export function loadSession(store: StorageLike | null = browserStorage(), now: number = Date.now(), maxAge: number = MAX_AGE_MS): SessionSnapshot | null {
+/** The kept battle, or null (nothing kept, damaged, old, or an arena). A bad one is removed, unless `keepBad`. */
+export function loadSession(store: StorageLike | null = browserStorage(), now: number = Date.now(), maxAge: number = MAX_AGE_MS, keepBad = false): SessionSnapshot | null {
   if (!store) return null;
   try {
     const text = store.getItem(SESSION_KEY);
@@ -118,8 +149,9 @@ export function loadSession(store: StorageLike | null = browserStorage(), now: n
       addNewVillages(parsed.world, parsed.scene.seed); // LOG-1
       return parsed;
     }
-    store.removeItem(SESSION_KEY);
+    if (!keepBad) store.removeItem(SESSION_KEY);
   } catch {
+    if (keepBad) return null;
     try {
       store.removeItem(SESSION_KEY);
     } catch {

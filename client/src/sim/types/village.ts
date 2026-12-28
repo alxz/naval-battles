@@ -47,9 +47,7 @@ export interface VillageParams {
   navy: [number, number];
   strength: { locals: number; pirates: number; navy: number; held: number }; // a defender's worth by who holds the village ('held': a captain's men)
   defenderBonus: number; // defenders fight this much better (your rule: +15%)
-  itemBonus: number; // each boarding item taken ashore (grenades, ...) makes the landing party this much stronger
   maxItems: number;
-  lossShare: number; // the loser's men lost = its men x the other side's share of strength x this (the winner's in the same way)
   estimateError: number; // the defenders are shown within +- this share (like the boarding screen's guess)
   minAboardShare: number; // at least this share of the full crew (and never fewer than the sailing crew) stays aboard
   incomePerMinute: number; // the treasury of a held village (not locals) grows by this ...
@@ -70,7 +68,6 @@ export interface VillageParams {
   // --- VIL-4: the storm in waves, the boarding's rock-paper-scissors ---
   defenderSkill: number; // the garrison's battle skill (the boarding formula)
   habitShare: number; // a garrison fights in its village's habit style this share of the time
-  vetBonus: number; // VIL-4b: a veteran in the landing party counts as 1 + vetBonus men; veterans fall like the others
   ownWindowSeconds: number; // VIL-4b: how long your own / just taken village window stays open (any action restarts it)
   counterShare: { locals: number; pirates: number; navy: number; held: number }; // ... else it answers your last style with the style that beats it this share of the rest
   toll: TollParams; // VIL-8: the passage posts
@@ -122,7 +119,6 @@ export interface Landing {
   estimate: number; // the defenders as the landing party guesses them (exact at your own village)
   shown: string; // the owner as seen: the flag, or 'none' (locals and hidden pirates look the same)
   alarmed?: boolean; // VIL-3: the owner's ships were called (the 'villageAlarm' event came out)
-  storm?: Storm; // VIL-4: the storm is on: waves done, men ashore, what the defenders did
   assault?: Assault; // VB-1a: the battle for three roads (sim/assault.ts)
   since?: number; // LAN-4: the tick the boats came in (a captain's village has time to stand to arms)
   defender?: number; // LAN-4: the ship of the captain who commands the defence himself, on the spot
@@ -133,24 +129,6 @@ export interface Landing {
   counter?: boolean; // VB-2f: the captain on the walls pays people who watch for spies (stays on a LAN host)
   helped?: boolean; // VB-2e: a relief has already been sent for this landing
   deeds?: VillageDeeds; // VB-1a: what the secret deeds before it achieved
-}
-
-/** VIL-4: a storm in progress. Waves like the boarding's; between waves the captain may add men, change style, or withdraw. */
-export interface Storm {
-  wave: number; // waves fought
-  men: number; // attackers alive ashore
-  sent: number; // all men put ashore so far
-  items: number; // boarding items committed so far (they count in every wave)
-  lostA: number; // attackers lost so far
-  lostD: number; // defenders lost so far
-  vets: number; // veterans among the men ashore (VIL-4b)
-  vetsLost: number;
-  defStart: number; // the garrison when the storm began
-  estimate: number; // the defenders left as the landing party guesses them
-  aMorale: number;
-  dMorale: number;
-  lastA?: WaveStyle; // the styles of the last wave
-  lastD?: WaveStyle;
 }
 
 /** VIL-1: what one side (a nation, the pirates, one renegade) last learned about a village: shown owner, men if landed, when. */

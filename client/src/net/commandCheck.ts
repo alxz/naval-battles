@@ -125,7 +125,6 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   buyRumour: all(whole('seller'), maybe('turn', number('turn'))),
   dropRumour: whole('rumourId'),
   villageLand: whole('villageId'),
-  villageAssault: all(count('men'), count('items'), maybe('style', word('style', STYLES)), maybe('mind', mind)),
   villageWithdraw: maybe('mind', mind),
   villageAttack: all(three('men', isCount), three('means', (v) => MEANS.some((m) => m === v)), maybe('style', word('style', STYLES)), maybe('torches', flag('torches')), maybe('burn', flag('burn')), maybe('salvo', flag('salvo')), maybe('mind', mind)),
   villageSiege: flag('on'),

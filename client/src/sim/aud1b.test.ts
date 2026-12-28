@@ -58,6 +58,17 @@ describe('A5: the rules of a step hear what the commands of the step did', () =>
     expect(second.some((e) => e.type === 'contractFailed')).toBe(false);
   });
 
+  it('AU2-1a: ... and so does one you send to port as a prize, or keep as your new ship', () => {
+    for (const choice of ['prize', 'take'] as const) {
+      const { sim, me, foe, run } = beaten();
+      me.crew = SHIP_CLASSES[me.shipClass]!.crew;
+      sim.world.contracts = [{ shipId: me.id, kind: 'hunt', fromPort: 0, toPort: 0, targetId: foe.id, pay: 500, escrow: true, toName: 'X' } as unknown as Contract];
+      run({ type: 'board', shipId: me.id, targetId: foe.id });
+      const events = run({ type: 'prizeDecision', shipId: me.id, prizeId: foe.id, choice });
+      expect(events.some((e) => e.type === 'contractDone'), choice).toBe(true);
+    }
+  });
+
   it('the price on the head of an outlaw who struck before you boarded him is paid', () => {
     const { me, foe, run } = beaten();
     const events = run({ type: 'board', shipId: me.id, targetId: foe.id });
@@ -79,9 +90,15 @@ describe('A5: the rules of a step hear what the commands of the step did', () =>
       sim.queueCommand({ type: 'villageLand', shipId: me.id, villageId: 900 });
       sim.update(STEP);
       const before = w.treasure?.maps.length ?? 0;
-      sim.queueCommand({ type: 'villageAssault', shipId: me.id, men: 30, items: 0 });
+      sim.queueCommand({ type: 'villageAttack', shipId: me.id, men: [9, 9, 9], means: ['fire', 'fire', 'fire'], style: 'rush' });
       sim.update(STEP);
-      if (sim.takeEvents().some((e) => e.type === 'villageStormed' && e.won)) {
+      const seen = sim.takeEvents();
+      for (let i = 0; i < 12 && w.landings?.some((l) => l.assault); i++) {
+        sim.queueCommand({ type: 'villageRound', shipId: me.id, style: 'rush', help: [true, true, true], citadel: 'storm' });
+        sim.update(STEP);
+        seen.push(...sim.takeEvents());
+      }
+      if (seen.some((e) => e.type === 'villageStormed' && e.won)) {
         won++;
         maps += (w.treasure?.maps.length ?? 0) - before;
       }

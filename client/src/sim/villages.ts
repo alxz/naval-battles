@@ -11,21 +11,18 @@ import villagesJson from '../data/villages.json';
 import { refillAmmo } from './ammo';
 import { moveRelief, stopSiege } from './siege';
 import { hiredFor } from './spies';
-import { boardingOf, boardStock, goldOf } from './boarding';
+import { boardingOf, goldOf } from './boarding';
 import { sideOfCaptain, humanIds, isHuman } from './captains';
 import { crewOf, wholeCrew } from './condition';
-import { nightStormFactor } from './daylight';
-import { SHIP_CLASSES, WAVE, crewCap } from './data';
+import { SHIP_CLASSES, crewCap } from './data';
 import { relieverOf } from './missions';
 import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';
-import { gainVeterancy } from './boarding2';
 import { attackersAshore, defendersLeft } from './assault';
 import { incomeFactor } from './villageLand';
 import { closeReport, noteMind } from './battleRecord';
-import { counterOf, defenderStyle, resolveStormWave, stormEnd } from './villageWaves';
-import type { Landing, ShipState, Storm, Village, VillageParams, WaveStyle, World } from './types';
+import type { Landing, ShipState, Village, VillageParams, World } from './types';
 
 export const VILLAGES: VillageParams = villagesJson as VillageParams;
 
@@ -131,14 +128,6 @@ export function menToLand(ship: ShipState, p: VillageParams = VILLAGES): number 
   return Math.max(0, wholeCrew(ship) - minAboard(ship, p));
 }
 
-/** The chance that a landing party of `men` with `items` boarding items takes a village held by `defenders` of this worth. */
-export function stormChance(men: number, items: number, defenders: number, worth: number, p: VillageParams = VILLAGES): number {
-  const a = men * (1 + p.itemBonus * items);
-  const d = defenders * worth * p.defenderBonus;
-  if (a <= 0) return 0;
-  return a / (a + d);
-}
-
 /** How many guns the village has mounted: none without a flag or with too few men. */
 export function villageGunCount(v: Village, p: VillageParams = VILLAGES): number {
   if (!v.flagUp || v.owner === 'locals' || v.men < p.guns.minMen) return 0;
@@ -232,11 +221,6 @@ export function helpersBack(world: World, l: Landing, v: Village, left: number, 
 }
 
 export function endLanding(world: World, l: Landing, reason: 'done' | 'timeout' | 'moved' | 'lost'): void {
-  if (l.storm && l.storm.men > 0 && reason !== 'lost') {
-    // A storm cut short (withdraw, time up, the ship moved off): the men ashore row back.
-    const ship = world.ships.find((x) => x.id === l.shipId);
-    if (ship) ship.crew = crewOf(ship) + l.storm.men;
-  }
   if (l.siege) stopSiege(world, l); // VB-2e: a relief on the road goes home
   if (l.assault) {
     if (l.assault.relief) moveRelief(world, l.assault.relief, l.assault.relief.men, 1);
@@ -290,95 +274,6 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
   learn(world, key, v, estimate);
   const relation = own ? 'own' : shown === 'none' ? 'unknown' : 'foe';
   world.events.push({ type: 'villageLanded', shipId: ship.id, villageId: v.id, relation, shown, estimate, gold, ammo });
-  return true;
-}
-
-/**
- * The command `villageAssault`: one WAVE of the storm (VIL-4). The first wave puts `menAsked` men ashore; a later wave may add more
- * men and items from the ship. Both sides pick a style (rush > volley > hold > rush, the boarding's rule); the wave is resolved
- * at once (`sim/villageWaves.ts`). The village falls, the storm fails, or the captain is asked again (another wave, or withdraw).
- */
-export function stormVillage(world: World, ship: ShipState, menAsked: number, itemsAsked: number, style: WaveStyle = 'rush', p: VillageParams = VILLAGES): boolean {
-  const l = landingOf(world, ship.id);
-  const v = l && world.villages?.find((x) => x.id === l.villageId);
-  if (!l || !v || l.assault) return false;
-  const key = sideKey(world, ship);
-  if (v.owner === key) return false;
-  const more = Math.max(0, Math.min(Math.floor(menAsked), menToLand(ship, p)));
-  if (!l.storm && more <= 0) return false;
-  const storm: Storm = l.storm ?? { wave: 0, men: 0, sent: 0, items: 0, lostA: 0, lostD: 0, vets: 0, vetsLost: 0, defStart: v.men, estimate: v.men, aMorale: WAVE.moraleStart, dMorale: WAVE.moraleStart };
-  if (storm.men + more <= 0) return false;
-  l.storm = storm;
-  const stock = boardStock(ship);
-  const items = Math.max(0, Math.min(Math.floor(itemsAsked), p.maxItems - storm.items, stock.items));
-  ship.boardItems = stock.items - items;
-  ship.crew = Math.max(0, crewOf(ship) - more);
-  const crewBefore = crewOf(ship) + more + storm.men; // everybody, aboard and ashore
-  storm.vets += Math.min(more, Math.round(more * Math.max(0, Math.min(1, ship.veterancy ?? 0)))); // the veterans go in the same share as the men
-  storm.men += more;
-  storm.sent += more;
-  storm.items += items;
-  const keys = new Set(humanIds(world).map((id) => sideKey(world, world.ships.find((s) => s.id === id)!)));
-  const worth = defenderWorth(v, keys, p) * gunDefence(gunsWorking(v, world.tick, p), p) * nightStormFactor(world); // VIL-7; LS-3b: a garrison at night is not at its posts
-  const roll = (): number => nextRandom(world);
-  const dStyle = defenderStyle(v, storm.lastA, counterOf(v, keys, p), roll, p);
-  const res = resolveStormWave(
-    { men: storm.men, items: storm.items, style, skill: ship.battleSkill ?? 0, vets: storm.vets, aMorale: storm.aMorale, defenders: v.men, worth, dStyle, dMorale: storm.dMorale },
-    roll,
-    p,
-  );
-  storm.wave += 1;
-  storm.men = res.menLeft;
-  storm.vets = res.vetsLeft;
-  storm.vetsLost += res.vetsLost;
-  if (res.vetsLost > 0 && ship.veterancy) ship.veterancy = Math.max(0, Math.round((ship.veterancy - res.vetsLost / Math.max(1, crewBefore)) * 100) / 100); // the dead veterans thin the crew's experience
-  v.men = res.defendersLeft;
-  storm.lostA += res.lostA;
-  storm.lostD += res.lostD;
-  storm.aMorale = res.aMorale;
-  storm.dMorale = res.dMorale;
-  storm.lastA = style;
-  storm.lastD = dStyle;
-  const end = stormEnd(res.menLeft, res.defendersLeft, storm.sent, storm.defStart, storm.wave);
-  world.events.push({ type: 'villageWave', shipId: ship.id, villageId: v.id, wave: storm.wave, aStyle: style, dStyle, men: res.menLeft + res.lostA, lostA: res.lostA, lostD: res.lostD, attackersLeft: res.menLeft, defendersLeft: res.defendersLeft, vetsLost: res.vetsLost, vetsLeft: res.vetsLeft, end });
-  if (end === 'next') {
-    const err = p.estimateError * (2 * nextRandom(world) - 1);
-    storm.estimate = Math.max(0, Math.round(v.men * (1 + err)));
-    l.estimate = storm.estimate;
-    l.untilTick = world.tick + Math.round(p.decideSeconds * 30); // the next decision: the clock starts again
-    learn(world, key, v, storm.estimate);
-    return true;
-  }
-  const won = end === 'won';
-  const ownerBefore = v.owner;
-  let gold = 0;
-  if (won) {
-    gold = Math.floor(v.treasury);
-    v.treasury -= gold;
-    ship.gold = goldOf(world, ship) + gold;
-    v.owner = key;
-    v.flagUp = true;
-    v.held = true; // VIL-8: its new garrison grows
-    setCaptain(world, v, ship);
-    v.men = Math.min(v.room, storm.men);
-    ship.crew = crewOf(ship) + (storm.men - v.men); // VIL-9: those who do not fit in the village row back
-    v.growSeconds = 0;
-    const c = (world.credit ??= { damage: {}, points: {}, sinks: {} });
-    c.points[ship.id] = (c.points[ship.id] ?? 0) + p.capturePoints;
-    gainVeterancy(ship); // a village taken is a fight won: the veterans' lore grows
-  } else {
-    ship.crew = crewOf(ship) + storm.men; // the survivors row back
-  }
-  // The fight shows who holds it (pirates too): the side learns the truth.
-  learn(world, key, v, v.men);
-  const chance = stormChance(storm.sent, storm.items, storm.defStart, worth, p);
-  world.events.push({ type: 'villageStormed', shipId: ship.id, villageId: v.id, men: storm.sent, items: storm.items, chance, won, lostAttackers: storm.lostA, lostDefenders: storm.lostD, ownerBefore, gold });
-  delete l.storm;
-  if (won) {
-    l.shown = v.owner;
-    l.estimate = v.men;
-    l.untilTick = world.tick + Math.round(p.ownWindowSeconds * 30); // now it is yours: time to set the garrison (and to look)
-  } else endLanding(world, l, 'done');
   return true;
 }
 

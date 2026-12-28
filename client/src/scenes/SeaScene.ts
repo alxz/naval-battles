@@ -77,7 +77,7 @@ import { isOrder } from '../sim/governorJobs';
 import type { ContractKind } from '../sim/types';
 import { missionDone, missionTaken, jobNews, orderLost } from '../view/missionWords';
 import { neutralTo, newLifePort, startCareer } from '../sim/career';
-import { careerStore, loadCareer, standingMessage, witnessPins } from '../view/careerView';
+import { CAREER_IN_FILE, CAREER_NOT_SAVED, careerFileName, careerStore, loadCareer, standingMessage, witnessPins } from '../view/careerView';
 import type { Nation as SimNation } from '../sim/nation';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -156,7 +156,7 @@ import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../sim/world';
 import { FLEET, launchFleet } from '../sim/fleet';
 import { shipCard } from '../view/shipConsole';
 import { keepInvite, keptInvite, playerKey } from '../view/playerKey';
-import { SAVE_EVERY_SECONDS, clearSession, lastBattleStore, lastingStorage, loadLast, loadSession, saveSession } from '../view/sessionSave';
+import { ARENA_LOG_KEY, BATTLE_LOG_KEY, SAVE_EVERY_SECONDS, battleText, browserStorage, clearSession, keepLasting, keepText, lastBattleStore, lastingStorage, loadLast, loadSession } from '../view/sessionSave';
 import type { SessionSnapshot } from '../view/sessionSave';
 import { ShipConsole } from './ShipConsole';
 
@@ -291,8 +291,6 @@ type KeyMap = Record<'N' | 'W' | 'A' | 'S' | 'D' | 'Z' | 'X' | 'SHIFT' | 'CTRL' 
 /** The auto-bot arena (M3 step 2): time speeds, how fast the free view moves (screen px per second), where the log is kept. */
 const ARENA_SPEEDS = [1, 2, 4, 8];
 const FREE_VIEW_PX_PER_SECOND = 500;
-const ARENA_LOG_KEY = 'naval-arena-log';
-const BATTLE_LOG_KEY = 'naval-battle-log';
 /** The arena: the pointer must move this far (logical px) before the view leaves the ships. */
 const DRAG_START_PX = 8;
 // HC-1: the course cursor: a small ship's wheel (SVG), its hot spot in the middle
@@ -304,6 +302,10 @@ const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
 const TOWN_INFO = new Map<string, { size: string; fort: boolean; tower: boolean; houses: number }>(
   (mapPicture.towns ?? []).filter((t) => !t.village).map((t) => [t.port, { size: t.size, fort: !!(t as { fort?: unknown }).fort, tower: !!(t as { tower?: unknown }).tower, houses: t.houses.length }]),
 );
+
+/** AU2-1a: no room for the career: how often it is said, and how long a file just given counts as saved (steps). */
+const NO_ROOM_EVERY_MS = 180000;
+const FILED_TICKS = 60 * 30;
 
 /** Juice (M2 step 6): how long a hit ship flashes white, and how the view shakes (ms, share of the view). */
 const HIT_FLASH_SECONDS = 0.1;
@@ -1364,7 +1366,7 @@ export class SeaScene extends Phaser.Scene {
     }
     // M3 step 7c: ESC closes the chart, else pauses (and resumes).
     if (Phaser.Input.Keyboard.JustDown(this.escKey)) {
-      if (this.villageScreen.isOpen()) this.villageScreen.key('esc'); // VIL-2: Esc = WITHDRAW / DONE
+      if (this.villageScreen.isOpen() && !this.paused) this.villageScreen.key('esc'); // VIL-2: Esc = WITHDRAW / DONE
       else this.onPauseKey();
     }
     if (this.paused) {
@@ -1375,7 +1377,7 @@ export class SeaScene extends Phaser.Scene {
       this.steerTarget();
     }
 
-    this.saveClock += seconds;
+    if (!this.paused) this.saveClock += seconds; // AU2-1a: nothing changes in the pause
     if (this.saveClock >= SAVE_EVERY_SECONDS) this.saveNow();
 
     // 1. Let the simulation catch up with real time (the arena can run faster).
@@ -1639,7 +1641,7 @@ export class SeaScene extends Phaser.Scene {
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
       if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && ((e.type === 'villageSiege' && !this.villageScreen.isOpen()) || e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || ((e.type === 'villageStormed' || e.type === 'villageWave') && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
+      if (vt && ((e.type === 'villageSiege' && !this.villageScreen.isOpen()) || e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || (e.type === 'villageStormed' && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
       if (e.type === 'manoeuvre' && e.shipId === this.myId) {
         const news = manoeuvreNews(e); // ST-3
         this.say(news.words, news.good, 2500);
@@ -1865,7 +1867,8 @@ export class SeaScene extends Phaser.Scene {
     this.announce.update(seconds);
     if (!this.arena) {
       const away = this.boardScreen.isOpen();
-      this.villageScreen.update(away ? null : homeView(this.sim.world, this.myId), away ? null : assaultView(this.sim.world, this.myId), away ? null : wallsView(this.sim.world, this.myId), seconds, this.lanOn());
+      const gone = away || this.ended; // AU2-1a: END GAME in the pause over a siege: the verdict must not lie under the village
+      this.villageScreen.update(gone ? null : homeView(this.sim.world, this.myId), gone ? null : assaultView(this.sim.world, this.myId), gone ? null : wallsView(this.sim.world, this.myId), seconds, this.lanOn());
       const danger = this.lanOn() && !away ? defenceView(this.sim.world, this.myId) : null;
       if (danger?.canCommand && homeView(this.sim.world, this.myId)?.villageId === danger.villageId && this.wallsAsked !== `${danger.villageId}-${danger.attackerId}`) {
         // LAN-4: you stand in your village when their boats come: the garrison window turns into the defence (once for each attacker)
@@ -1877,7 +1880,13 @@ export class SeaScene extends Phaser.Scene {
       this.stepHelmPad(myShip, covered);
       this.defenceCard.update(covered ? null : defenceView(this.sim.world, this.myId), this.scale.width, this.scale.height);
     }
-    this.screenFit.setFight(this.boardScreen.isOpen() || this.villageScreen.isOpen()); // UI-11
+    const fight = this.fightWindow();
+    this.screenFit.setFight(fight); // UI-11
+    if (fight !== this.pauseOverFight) {
+      this.pauseOverFight = fight;
+      this.pauseMenu.raise(fight); // AU2-1a
+      if (this.paused) this.showPauseMenu();
+    }
     this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
     this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen(), this.touch === null || !!this.arena);
     this.rings.update(me.x, me.y, me.headingRad, s);
@@ -4123,6 +4132,11 @@ export class SeaScene extends Phaser.Scene {
   private hiddenAtMs = 0; // MOB-4: when the page was hidden the last time, and when it came back (Date.now)
   private shownAtMs = 0; // (a line that died in the sleep is noticed a moment after it: the absence is counted from the sleep)
   private leaving = false;
+  private pauseOverFight = false; // AU2-1a: the pause window lies over a fight's window
+  private unkeptCareer = ''; // AU2-1a: the career that found no room in the browser
+  private noRoomToldAt = -Infinity;
+  private careerFiledTick = -Infinity;
+  private pauseNote: readonly string[] = []; // AU2-1a: words over the statistics of the pause
 
   /** The page is left by hand (another address, a reload): that is no sleep, so no mark to come straight back. */
   private readonly onLeaving = (): void => {
@@ -4161,8 +4175,8 @@ export class SeaScene extends Phaser.Scene {
       if (!this.leaving) markAway(lastingStorage(), this.lanHost, Date.now());
     }
     if (!this.started || this.arena || this.lanClient) return; // a LAN game cannot be kept or stopped: the sea goes on
-    if (!this.paused && !this.ended && !this.banner.isShown() && !this.boardScreen.isOpen()) this.setPaused(true);
-    this.saveNow();
+    if (!this.paused && !this.ended && !this.banner.isShown() && !this.boardScreen.isOpen()) this.setPaused(true); // (it saves)
+    else this.saveNow();
   };
 
   /** SET-1: a village just taken gets the guard and the arms you like (HOME screen; AUTO needs no order). */
@@ -4174,23 +4188,49 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** Keep the battle in the session storage; forget it when the battle is over. */
-  private saveNow(): void {
+  private saveNow(): boolean {
     this.saveClock = 0;
-    if (!this.started || this.arena || this.lanClient) return;
+    if (!this.started || this.arena || this.lanClient) return true;
     const career = this.sim.world.career !== undefined;
     if (!career && (this.ended || this.banner.isShown())) {
       clearSession();
       clearSession(lastBattleStore());
-      return;
+      return true;
     }
     const c = { ballsFired: this.ballsFired, hullHits: this.hullHits, enemyBalls: this.enemyBalls, enemyHullHits: this.enemyHullHits, myDuelHullHits: this.myDuelHullHits, sunkBy: this.sunkBy, capturedBy: this.capturedBy };
-    const battle = {
+    const text = battleText({
       savedAt: Date.now(),
       world: this.sim.world,
       scene: { seed: this.battleSeed, side: this.side, navyNation: this.navyNation, goal: this.goal, battleStartedAt: this.battleStartedAt, charted: [...this.chartState.known], log: this.battleLog.exportLines(), fights: this.battleLog.exportFights(), counts: c },
-    };
-    saveSession(battle);
-    saveSession(battle, career ? careerStore() : lastBattleStore()); // CR-0: a career has a place of its own; VB-1f: this one outlives the browser (iPad asleep)
+    }); // AU2-1a: one text for both places
+    keepText(text, browserStorage());
+    const kept = keepLasting(text, career ? careerStore : lastBattleStore); // CR-0: a career has a place of its own; VB-1f: this one outlives the browser (iPad asleep)
+    if (career && !kept) this.careerHasNoRoom(text);
+    return kept;
+  }
+
+  /** AU2-1a: the browser has no room for the career: say it, now and every few minutes. */
+  private careerHasNoRoom(text: string): void {
+    this.unkeptCareer = text;
+    if (this.time.now < this.noRoomToldAt + NO_ROOM_EVERY_MS) return;
+    this.noRoomToldAt = this.time.now;
+    this.tellCaptain(CAREER_NOT_SAVED);
+  }
+
+  private tellCaptain(m: ShipToast): void {
+    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+    this.boardToast = { toast: m, until: this.time.now + toastMs(12000) };
+    this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `${m.title}: ${m.line}`);
+  }
+
+  /** A text as a file for the player. */
+  private giveFile(text: string, name: string, type: string): void {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
   /** Go on with a kept battle: the same world, paused, so you can look round before the sea moves again. */
@@ -4916,25 +4956,38 @@ export class SeaScene extends Phaser.Scene {
     return i < 0 ? -1 : PORTS.findIndex((p) => p.name === spots[i]?.name);
   }
 
+  /** The window of a boarding or of a village is open: it covers the whole screen. */
+  private fightWindow(): boolean {
+    return this.boardScreen.isOpen() || this.villageScreen.isOpen();
+  }
+
   private showPauseMenu(): void {
+    const fight = this.fightWindow(); // AU2-1a: over a fight only RESUME, SAVE LOG and the end: the other windows would lie under it
+    const lines = this.pauseLines();
     this.pauseMenu.show({
-      ...this.pauseLines(),
+      ...lines,
+      head: [...this.pauseNote, ...lines.head],
       ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT' } : {}),
-      diceLabel: this.arena || this.touch !== null ? '' : 'DICE', // FUN-1
-      captainLabel: this.arena || this.touch !== null ? '' : 'CAPTAIN', // (MOB-1: a touch screen has him in the menu)
-      settingsLabel: this.touch !== null && !this.arena ? 'SETTINGS' : '',
+      diceLabel: fight || this.arena || this.touch !== null ? '' : 'DICE', // FUN-1
+      captainLabel: fight || this.arena || this.touch !== null ? '' : 'CAPTAIN', // (MOB-1: a touch screen has him in the menu)
+      settingsLabel: !fight && this.touch !== null && !this.arena ? 'SETTINGS' : '',
       touch: this.touch !== null,
-      textLabel: LETTER_WORDS[letters()],
-      fireLabel: this.arena ? '' : this.touch !== null ? 'CONTROLS' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
-      clickLabel: this.arena || this.touch !== null || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
+      textLabel: fight ? '' : LETTER_WORDS[letters()],
+      fireLabel: fight || this.arena ? '' : this.touch !== null ? 'CONTROLS' : this.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
+      clickLabel: fight || this.arena || this.touch !== null || this.fireMode !== 'aimed' ? '' : this.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
     });
   }
 
   private setPaused(on: boolean): void {
+    const begins = on && !this.paused;
     this.paused = on;
-    if (on) this.showPauseMenu();
+    if (on) {
+      this.showPauseMenu();
+      if (begins) this.saveNow(); // AU2-1a: once; while the sea stands still there is nothing new to keep
+    }
     else {
       this.pauseMenu.hide();
+      this.pauseNote = [];
       this.controls?.hide();
     }
   }
@@ -4983,7 +5036,15 @@ export class SeaScene extends Phaser.Scene {
     const world = this.sim.world;
     if (world.career) {
       // CR-0: a career does not end: it is saved, and the title screen comes
-      this.saveNow();
+      const filed = world.tick - this.careerFiledTick < FILED_TICKS;
+      if (!this.saveNow() && !filed) {
+        // AU2-1a: nothing is lost without a word: the career goes into a file, and a second press leaves
+        this.giveFile(this.unkeptCareer, careerFileName(), 'application/json');
+        this.careerFiledTick = world.tick;
+        this.pauseNote = CAREER_IN_FILE;
+        this.setPaused(true);
+        return;
+      }
       clearSession();
       this.storeBattleLog();
       this.started = false; // (the page goes: nothing more is written)

@@ -23,9 +23,30 @@ export function careerStore(store: StorageLike | null = lastingStorage()): Stora
 const isCareer = (s: SessionSnapshot | null): s is SessionSnapshot => !!s?.world.career;
 
 export function loadCareer(store: StorageLike | null = lastingStorage(), now: number = Date.now()): SessionSnapshot | null {
-  const s = loadSession(careerStore(store), now, CAREER_MAX_AGE_MS);
+  const s = loadSession(careerStore(store), now, CAREER_MAX_AGE_MS, true); // AU2-1a: reading never throws a career away
   return isCareer(s) ? s : null;
 }
+
+/** AU2-1a: something lies in the place of the career, but this version cannot read it (NEW CAREER asks before it writes over it). */
+export function careerUnread(store: StorageLike | null = lastingStorage()): boolean {
+  try {
+    return !!careerStore(store)?.getItem('') && loadCareer(store) === null;
+  } catch {
+    return false;
+  }
+}
+
+export const CAREER_NOTES = {
+  unread: 'A CAREER IS KEPT HERE, BUT THIS VERSION CANNOT READ IT',
+  loaded: 'THE CAREER IS LOADED: CONTINUE',
+  noCareer: 'THIS FILE IS NO CAREER OF THIS GAME',
+  noRoom: 'NO ROOM IN THIS BROWSER FOR THE CAREER',
+} as const;
+
+/** The message when the browser has no room for the career. */
+export const CAREER_NOT_SAVED = { title: 'CAREER NOT SAVED', line: 'NO ROOM IN THIS BROWSER. SAVE + QUIT IN THE PAUSE PUTS IT INTO A FILE', good: false };
+/** ... and the lines in the pause after it went into a file. */
+export const CAREER_IN_FILE: readonly string[] = ['NO ROOM: YOUR CAREER IS IN A FILE NOW', 'SAVE + QUIT AGAIN LEAVES THE GAME'];
 
 export function forgetCareer(store: StorageLike | null = lastingStorage()): void {
   clearSession(careerStore(store));

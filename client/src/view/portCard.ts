@@ -6,7 +6,7 @@ import type { Gazette } from './gazette';
 import { boardShut, dropWords, fencePercent, nameRow, promiseWords, sideName, signed } from './goodName';
 import { mendPrice, mendProblem } from '../sim/goodName';
 import { crownShareAt } from '../sim/prize';
-import { dropPrice, houseKey, jobBonus, standingKey, standingOf } from '../sim/standing';
+import { dropPrice, houseKey, jobBonus, standingOf } from '../sim/standing';
 import { DAMAGE, SHIP_CLASSES } from '../sim/data';
 import { styleOf } from './portPicture';
 import { ECONOMY, crownNationOf, crownOf } from '../sim/economy';
@@ -14,7 +14,7 @@ import { lawRange } from '../sim/law';
 import { RELATIONS, feeFor, priceFactor, relationOf, serves } from '../sim/relations';
 import { goodsOf } from '../sim/trade';
 import { captainOf } from '../sim/captains';
-import { contractOf, dropCost, isCostly, jobsDone, offersAt, portSide, rivalsFor } from '../sim/contracts';
+import { contractOf, dropCost, isCostly, jobsDone, offersFor, portSide, rivalsFor } from '../sim/contracts';
 import { isOffenderOf, safePortIndex } from '../sim/law';
 import type { Relation } from '../sim/relations';
 import type { Port } from '../sim/port';
@@ -253,7 +253,7 @@ export function portCardView(input: CardInput): CardView {
       boardActions = [{ id: 'abandon', label: 'ABANDON', enabled: true, ask: { q: 'GIVE UP THE JOB?', what: dropWords(cost) } }];
     } else {
       const shut = boardShut(world, viewer, side, houseKey(index)); // REP-1
-      const offers = shut ? [] : offersAt(world, index, ports, jobsDone(world, viewer.id), standingKey(viewer, side) === 'hero');
+      const offers = shut ? [] : offersFor(world, viewer, index, ports);
       const word = dropPrice(viewer, side, false);
       board.push({ label: here ? 'On the board' : 'On the board (sail into the port to take a job)', value: '', head: true });
       if (shut) board.push({ label: shut, value: '', tone: 'bad' });

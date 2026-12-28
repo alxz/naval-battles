@@ -267,6 +267,10 @@ export function stepFleet(world: World, dt: number, islands: readonly Island[] =
     const ship = world.ships.find((s) => s.id === e.shipId);
     if (ship) fleet.due.push({ shipId: ship.id, tick: world.tick + Math.round(p.respawnSeconds / dt), x: ship.x, y: ship.y });
   }
+  if (world.tick % 30 === 0) {
+    // AU2-1a: a captain sank and left before his new sloop came: his ship is a bot's now and comes back like any other
+    for (const ship of world.ships) if (ship.sunk && !isHuman(world, ship.id) && !fleet.due.some((d) => d.shipId === ship.id)) fleet.due.push({ shipId: ship.id, tick: world.tick + Math.round(p.respawnSeconds / dt), x: ship.x, y: ship.y });
+  }
   if (fleet.due.some((d) => d.tick <= world.tick) && world.tick % 30 === 0) {
     const later: typeof fleet.due = [];
     for (const d of fleet.due) {

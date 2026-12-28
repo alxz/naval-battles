@@ -1,24 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cameraCircleRadius, circleCamera, nearest, smoothToward, leadOffset } from './combatCamera';
+import { nearest, smoothToward, leadOffset } from './combatCamera';
 
-
-describe('circleCamera (D43)', () => {
-  it('stays still while the ship is inside the circle', () => {
-    expect(circleCamera({ x: 0, y: 0 }, { x: 30, y: 40 }, 60)).toEqual({ x: 0, y: 0 });
-  });
-  it('is pulled along so the ship stays on the edge', () => {
-    const c = circleCamera({ x: 0, y: 0 }, { x: 0, y: 100 }, 60);
-    expect(c.x).toBeCloseTo(0, 9);
-    expect(c.y).toBeCloseTo(40, 9);
-  });
-  it('radius 0: right on the ship', () => {
-    expect(circleCamera({ x: 5, y: 5 }, { x: 50, y: -20 }, 0)).toEqual({ x: 50, y: -20 });
-  });
-  it('the radius: 2.5 hull lengths, but never more than the given share of the shorter half-view', () => {
-    expect(cameraCircleRadius(36, 300, 200, 2.5, 0.4)).toBeCloseTo(80, 9);
-    expect(cameraCircleRadius(84, 300, 200, 2.5, 0.4)).toBeCloseTo(80, 9); // 210 m would not fit: 40% of 200
-  });
-});
 
 describe('nearest', () => {
   it('finds the closest point', () => {

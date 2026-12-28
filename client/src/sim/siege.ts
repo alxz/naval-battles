@@ -68,7 +68,7 @@ export const canRing = (men: number, estimate: number, p: AssaultParams = ASSAUL
 export function siegeProblem(world: World, ship: ShipState, p: AssaultParams = ASSAULT): string | null {
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
-  if (!l || !v || l.assault || l.storm || l.siege || v.owner === sideKey(world, ship)) return 'no village to besiege';
+  if (!l || !v || l.assault || l.siege || v.owner === sideKey(world, ship)) return 'no village to besiege';
   if (battleAt(world, v.id, ship.id) !== undefined || world.landings?.some((o) => o !== l && o.villageId === v.id && o.siege)) return 'another ship is here';
   if (v.men <= 0) return 'nobody is there';
   return canRing(menToLand(ship), l.estimate, p) ? null : 'too few men to surround it';

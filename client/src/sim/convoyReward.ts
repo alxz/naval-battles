@@ -4,7 +4,6 @@
 // home, of them fought for, and the gold.
 import type { BotState, ConvoyStat, ShipState, World } from './types';
 import { CONVOY, type ConvoyParams } from './convoy';
-import { SHIP_CLASSES } from './data';
 import { purseAt } from './economy';
 import { STEP_SECONDS } from './step';
 
@@ -93,5 +92,3 @@ export function stepVoyagePay(world: World, p: ConvoyParams = CONVOY): void {
   world.convoyDue = due.filter((d) => d.untilTick > world.tick && d.members.some((m) => !m.paid));
   if (world.convoyDue.length === 0) delete world.convoyDue;
 }
-
-export const isTraderShip = (s: ShipState): boolean => !!SHIP_CLASSES[s.shipClass]?.trader;

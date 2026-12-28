@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../sim/simulation';
 import { createWorld, enemiesFor } from '../sim/world';
-import { clearSession, hasSession, lastBattleStore, lastBattleWords, loadLast, loadSession, MAX_AGE_MS, saveSession, SESSION_KEY, SESSION_VERSION } from './sessionSave';
+import { CAREER_KEY, careerStore, careerUnread, loadCareer } from './careerView';
+import { ARENA_LOG_KEY, BATTLE_LOG_KEY, KEPT_FIGHTS, KEPT_LOG_LINES, LAST_KEY, battleText, clearSession, hasSession, keepLasting, lastBattleStore, lastBattleWords, loadLast, loadSession, MAX_AGE_MS, saveSession, SESSION_KEY, SESSION_VERSION } from './sessionSave';
 import type { SessionSnapshot, StorageLike } from './sessionSave';
 
 function memory(): StorageLike & { map: Map<string, string> } {
   const map = new Map<string, string>();
   return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v), removeItem: (k) => void map.delete(k) };
+}
+
+/** A browser that holds so many characters in all and refuses more, like the real one. */
+function small(chars: number): ReturnType<typeof memory> {
+  const m = memory();
+  return { ...m, setItem: (k, v) => {
+    const others = [...m.map].reduce((n, [key, text]) => n + (key === k ? 0 : text.length), 0);
+    if (others + v.length > chars) throw new Error('QuotaExceededError');
+    m.map.set(k, v);
+  } };
 }
 
 function snapshot(now: number): SessionSnapshot {
@@ -103,5 +114,65 @@ describe('session save (M4f-2)', () => {
     expect(lastBattleWords(snap, now + 30 * 60000)).toBe('0 MIN AT SEA, LEFT 30 MIN AGO');
     clearSession(lastBattleStore(lasting));
     expect(loadLast(lasting, now)).toBeNull();
+  });
+});
+
+describe('AU2-1a: a career is not lost without a word', () => {
+  const now = 1_800_000_000_000;
+  const career = (): SessionSnapshot => {
+    const s = snapshot(now);
+    s.world.career = { shipId: 1 } as unknown as NonNullable<typeof s.world.career>;
+    return s;
+  };
+
+  it('A1: only the end of the log and the last fights go into the save', () => {
+    const s = career();
+    s.scene.log = Array.from({ length: 12000 }, (_, i) => `line ${i}`);
+    s.scene.fights = Array.from({ length: 150 }, (_, i) => `fight ${i}`);
+    const back = JSON.parse(battleText(s)) as SessionSnapshot;
+    expect(back.scene.log).toHaveLength(KEPT_LOG_LINES);
+    expect(back.scene.log.at(-1)).toBe('line 11999');
+    expect(back.scene.fights).toHaveLength(KEPT_FIGHTS);
+    expect(back.scene.fights!.at(-1)).toBe('fight 149');
+    expect(s.scene.log).toHaveLength(12000); // the game itself keeps all of it
+  });
+
+  it('A1: no room: the old text logs go, the last battle stays, the career is kept', () => {
+    const text = battleText(career());
+    const store = small(text.length + 60_000);
+    store.setItem(ARENA_LOG_KEY, 'x'.repeat(30_000));
+    store.setItem(BATTLE_LOG_KEY, 'x'.repeat(20_000));
+    store.setItem(LAST_KEY, 'a battle'.repeat(2000));
+    expect(keepLasting(text, careerStore, store)).toBe(true);
+    expect([...store.map.keys()].sort()).toEqual([CAREER_KEY, LAST_KEY].sort());
+    expect(loadCareer(store, now)).not.toBeNull();
+  });
+
+  it('A1: still no room: it says so, and the older save is untouched', () => {
+    const store = small(5000);
+    store.setItem(CAREER_KEY, 'the older one');
+    expect(keepLasting(battleText(career()), careerStore, store)).toBe(false);
+    expect(store.map.get(CAREER_KEY)).toBe('the older one');
+    expect(keepLasting('x', careerStore, null)).toBe(false);
+  });
+
+  it('B3: a clock set back does not spoil a save', () => {
+    const store = memory();
+    keepLasting(battleText(career()), careerStore, store);
+    keepLasting(battleText(snapshot(now)), lastBattleStore, store);
+    expect(loadCareer(store, now - 3 * 24 * 3600 * 1000)).not.toBeNull();
+    expect(loadLast(store, now - 3600 * 1000)).not.toBeNull();
+  });
+
+  it('B3: a career this version cannot read is never thrown away by reading', () => {
+    const store = memory();
+    expect(careerUnread(store)).toBe(false);
+    const other = JSON.stringify({ ...career(), v: SESSION_VERSION + 1 });
+    for (const text of [other, '{damaged']) {
+      store.setItem(CAREER_KEY, text);
+      expect(loadCareer(store, now)).toBeNull();
+      expect(store.map.get(CAREER_KEY)).toBe(text);
+      expect(careerUnread(store)).toBe(true);
+    }
   });
 });

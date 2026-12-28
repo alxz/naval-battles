@@ -46,7 +46,6 @@ const GOOD: { [K in ClientCommandType]: Extract<Command, { type: K }> } = {
   buyRumour: { type: 'buyRumour', shipId: 1, seller: 2, turn: 1 },
   dropRumour: { type: 'dropRumour', shipId: 1, rumourId: 3 },
   villageLand: { type: 'villageLand', shipId: 1, villageId: 0 },
-  villageAssault: { type: 'villageAssault', shipId: 1, men: 20, items: 1, style: 'volley' },
   villageAttack: { type: 'villageAttack', shipId: 1, men: [4, 6, 4], means: ['axes', 'powder', 'fire'], style: 'rush' },
   villageRound: { type: 'villageRound', shipId: 1, style: 'hold', help: [true, false, false], citadel: 'terms' },
   villageCounter: { type: 'villageCounter', shipId: 1, villageId: 3 },
@@ -135,6 +134,21 @@ describe('AUD-1a: an error inside a step', () => {
     expect(core.step()).toBe(true);
     for (let i = 0; i < 30; i++) core.step();
     expect(core.world.tick).toBeGreaterThanOrEqual(tick + 29);
+    expect(log.filter((l) => l.startsWith('STEP ERROR'))).toHaveLength(1);
+  });
+
+  it('AU2-1a: an error in the goals or the new sloops ends the game no more than one in the sea', () => {
+    const log: string[] = [];
+    const core = new HostCore({ seed: 5, side: 'navy', bots: 4 }, (l) => log.push(l));
+    core.join(1, 'ANNA');
+    core.step();
+    const whole = core.world.goals;
+    core.world.goals = new Proxy({}, { get: () => { throw new Error('goals'); } }) as typeof whole;
+    const tick = core.world.tick;
+    for (let i = 0; i < 10; i++) expect(core.step()).toBe(true);
+    core.world.goals = whole;
+    for (let i = 0; i < 10; i++) core.step();
+    expect(core.world.tick).toBe(tick + 20);
     expect(log.filter((l) => l.startsWith('STEP ERROR'))).toHaveLength(1);
   });
 

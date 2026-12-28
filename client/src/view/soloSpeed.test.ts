@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView, soloSpeedNote } from './soloSpeed';
+import { effectiveSoloSpeed, nextSoloSpeed, somebodyInView } from './soloSpeed';
 import { createWorld } from '../sim/world';
 
 describe('Solo time speed (M4b step 5b-2)', () => {
@@ -11,12 +11,6 @@ describe('Solo time speed (M4b step 5b-2)', () => {
     expect(effectiveSoloSpeed(4, true)).toBe(1);
     expect(effectiveSoloSpeed(4, false)).toBe(4);
     expect(effectiveSoloSpeed(1, false)).toBe(1);
-  });
-  it('the note says what runs and why it is held back', () => {
-    expect(soloSpeedNote(1, false)).toBe('');
-    expect(soloSpeedNote(1, true)).toBe('');
-    expect(soloSpeedNote(2, false)).toBe('TIME x2');
-    expect(soloSpeedNote(4, true)).toBe('TIME x4 - SLOW: SHIP NEAR');
   });
 
   it('only a ship within the range holds the speed back', () => {

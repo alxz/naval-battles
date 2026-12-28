@@ -445,9 +445,3 @@ export function digHintLine(h: DigHint, touch: boolean): string {
   if (h.reason === 'busy') return 'THE PARTY IS AT WORK: HOLD STILL';
   return '';
 }
-
-/** Used by the goal and the bots' help: does this ship hold a map for a spot not yet dug? */
-export function holdsMap(world: World, shipId: number): boolean {
-  const t = world.treasure;
-  return !!t && t.maps.some((m) => m.shipId === shipId && !t.dug.includes(m.spot));
-}

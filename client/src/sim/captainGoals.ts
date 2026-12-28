@@ -23,6 +23,7 @@ export interface CaptainGoal {
   goal: GoalState;
   number: number; // 0 for the first goal of this captain, then 1, 2 ...
   startTick: number;
+  leftTick?: number; // AU2-1a: he left the game at this step (absent: he is here)
   endTick?: number; // set when the goal is done or failed
   done: number; // goals reached so far
   failed: number;
@@ -37,6 +38,12 @@ export function goalKey(name: string): string {
 /** The goal record of this captain, or undefined. */
 export function goalOf(world: World, name: string): CaptainGoal | undefined {
   return world.goals?.[goalKey(name)];
+}
+
+/** AU2-1a: this captain leaves the game: the clock of his goal stands still until he comes back. */
+export function goalPauses(world: World, name: string): void {
+  const cg = goalOf(world, name);
+  if (cg) cg.leftTick = world.tick;
 }
 
 /** How a ship is called in a line of text: "SLOOP MAD HERRING", or "SLOOP 5" without a name. */
@@ -78,6 +85,10 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
       if (!made) continue;
       cg = made;
       board[goalKey(c.name)] = cg;
+    }
+    if (cg.leftTick !== undefined) {
+      cg.startTick += tick - cg.leftTick; // AU2-1a: the time he was away does not count for "survive"
+      delete cg.leftTick;
     }
     if (!cg.shipIds.includes(c.shipId)) cg.shipIds.push(c.shipId);
     const st = cg.goal;

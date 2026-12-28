@@ -62,7 +62,8 @@ export function sailorWord(g: Pick<DiceGame, 'bid' | 'seats'>, dice: readonly nu
   const words = leastBids(g);
   if (!g.bid) {
     // the first word: what he has and a careful share of the rest
-    const faces = words.map((w) => w.face).sort((a, b) => matching(dice, b) - matching(dice, a) || nextRandom(r) - 0.5);
+    // (AU2-1a: the lots are drawn before the sorting: inside it every browser would draw another number of them)
+    const faces = words.map((w) => ({ face: w.face, have: matching(dice, w.face), lot: nextRandom(r) })).sort((a, b) => b.have - a.have || a.lot - b.lot).map((w) => w.face);
     const face = nextRandom(r) < n.bluff ? faces[faces.length - 1]! : faces[0]!;
     return { face, count: Math.max(1, Math.min(diceLeft(g), Math.floor(unknown / 3) - 2 + (nextRandom(r) < 0.5 ? 0 : 1) + n.boast + Math.min(2, matching(dice, face)))) };
   }

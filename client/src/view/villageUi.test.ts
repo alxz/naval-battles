@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addCaptain } from '../sim/captains';
-import { landAt, stormVillage, VILLAGES } from '../sim/villages';
+import { landAt } from '../sim/villages';
 import { createWorld } from '../sim/world';
-import type { World } from '../sim/types';
-import { chartVillages, guessedChance, hintVillageId, villageHint, villageToast, villageView, styleVerdict, waveLine } from './villageUi';
+import type { SimEvent, World } from '../sim/types';
+import { chartVillages, hintVillageId, villageHint, villageToast, styleVerdict } from './villageUi';
 
 function atVillage(owner: string, men: number, flagUp: boolean): World {
   const w = createWorld(9, 1);
@@ -58,41 +58,22 @@ describe('VIL-2: village screen numbers', () => {
     me.x += 1000;
     expect(villageHint(w, me, true)).toBeNull();
   });
-  it('the view of a flagless village: NO FLAG, a range around the guess, the fee; the odds come from the guess', () => {
-    const w = atVillage('pirates', 20, false);
-    landAt(w, w.ships[0]!, 1);
-    const v = villageView(w, 1)!;
-    expect(v.own).toBe(false);
-    expect(v.shown).toBe('none');
-    expect(v.flag).toBeNull();
-    expect(v.low).toBeLessThanOrEqual(20);
-    expect(v.high).toBeGreaterThanOrEqual(20);
-    expect(v.fee).toBe(Math.min(VILLAGES.withdrawFee, 50));
-    expect(guessedChance(v, 40, 0)).toBeGreaterThan(guessedChance(v, 10, 0));
-  });
-  it('after a won storm the view turns to your village; the chart shows it green with its garrison; a message', () => {
+  it('after a won storm the chart shows the village green with its garrison; a message', () => {
     const w = atVillage('locals', 1, false);
     const me = w.ships[0]!;
-    landAt(w, me, 1);
-    w.events = [];
-    stormVillage(w, me, 30, 0);
-    const e = w.events.find((x) => x.type === 'villageStormed')!;
+    Object.assign(w.villages![0]!, { owner: 'spain', men: 17, flagUp: true });
+    const e: SimEvent = { type: 'villageStormed', shipId: 1, villageId: 1, men: 20, items: 0, chance: 0.9, won: true, lostAttackers: 3, lostDefenders: 1, ownerBefore: 'locals', gold: 0 };
     expect(villageToast(w, e, 1)?.title).toContain('TAKEN');
-    const v = villageView(w, 1)!;
-    expect(v.own).toBe(true);
-    expect(v.flag).toBe('spain');
     const c = chartVillages(w, me).find((x) => x.id === 1)!;
     expect(c.own).toBe(true);
-    expect(c.men).toBe(v.garrison);
+    expect(c.men).toBe(17);
     expect(chartVillages(w, me).some((x) => x.id === 2 && w.villages![1]!.owner !== 'spain')).toBe(false); // never seen and not ours: not on the chart
   });
 });
 
-describe('VIL-4: wave lines', () => {
-  it('shows the styles (yours first), the losses and who won the styles', () => {
-    expect(waveLine({ aStyle: 'rush', dStyle: 'volley', lostA: 4, lostD: 9 })).toBe('RUSH v VOLLEY +: LOST 4, KILLED 9');
-    expect(waveLine({ aStyle: 'rush', dStyle: 'hold', lostA: 7, lostD: 2 })).toBe('RUSH v HOLD -: LOST 7, KILLED 2');
-    expect(waveLine({ aStyle: 'hold', dStyle: 'hold', lostA: 1, lostD: 1 })).toBe('HOLD v HOLD: LOST 1, KILLED 1');
+describe('VIL-4: the styles', () => {
+  it('says who won them', () => {
     expect(styleVerdict('rush', 'volley')).toBe('YOUR STYLE WON');
+    expect(styleVerdict('rush', 'hold')).toBe('THEIR STYLE WON');
   });
 });

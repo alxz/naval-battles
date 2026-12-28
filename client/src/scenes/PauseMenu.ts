@@ -17,6 +17,8 @@ export interface PauseContent {
   endLabel?: string; // CR-0: END GAME, or SAVE + QUIT in a career
 }
 
+const DEPTH = 140;
+const RAISED_DEPTH = 240;
 const COLOURS = [0xffe066, 0xcfe6f7, 0xff9d8a, 0xb8e0b0, 0xe8d5a8, 0xbfe8ff, 0xffd08a, 0xd8c8ff, 0xf0dca0] as const;
 
 /**
@@ -32,6 +34,7 @@ export class PauseMenu {
   private readonly body: Phaser.GameObjects.Text;
   private readonly buttons: { text: Phaser.GameObjects.Text; hit: Phaser.GameObjects.Zone }[] = [];
   private shown = false;
+  private raised = false;
   private panelRect: { x: number; y: number; w: number; h: number } | null = null;
   private width = 640;
   private height = 360;
@@ -43,11 +46,11 @@ export class PauseMenu {
 
   constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onFireMode: () => void = () => undefined, onClickMode: () => void = () => undefined, onCaptain: () => void = () => undefined, onSettings: () => void = () => undefined, onDice: () => void = () => undefined) {
     // Above the HUD and the banner; the texts after the plate (see the note about Text after Graphics in RangeRings.ts).
-    this.g = scene.add.graphics().setScrollFactor(0).setDepth(140);
-    this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(140);
+    this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
+    this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH);
     this.blocker.on('pointerdown', (p: Phaser.Input.Pointer) => (this.dragY = p.y));
-    this.title = scene.add.text(0, 0, 'PAUSED', textStyle('big', '#ffe066')).setScrollFactor(0).setDepth(141);
-    const lines = (colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', { ...textStyle('main', colour), lineSpacing: 3 }).setScrollFactor(0).setDepth(141);
+    this.title = scene.add.text(0, 0, 'PAUSED', textStyle('big', '#ffe066')).setScrollFactor(0).setDepth(DEPTH + 1);
+    const lines = (colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', { ...textStyle('main', colour), lineSpacing: 3 }).setScrollFactor(0).setDepth(DEPTH + 1);
     this.head = lines('#ffe9a8');
     this.body = lines('#cfe6f7');
     for (const [label, action] of [
@@ -61,8 +64,8 @@ export class PauseMenu {
       ['SETTINGS', onSettings],
       ['DICE', onDice],
     ] as const) {
-      const text = scene.add.text(0, 0, label, textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(142);
-      const hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(142);
+      const text = scene.add.text(0, 0, label, textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH + 2);
+      const hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(DEPTH + 2);
       onTap(scene, hit, () => {
         if (this.shown) action();
       });
@@ -85,6 +88,16 @@ export class PauseMenu {
   /** The window's plate (for the Christmas garland), null while closed. */
   bounds(): { x: number; y: number; w: number; h: number } | null {
     return this.panelRect;
+  }
+
+  /** AU2-1a: over a fight's own window (a boarding, a village: depth 200 and more) the pause must still be seen. */
+  raise(over: boolean): void {
+    if (over === this.raised) return;
+    this.raised = over;
+    const d = over ? RAISED_DEPTH : DEPTH;
+    for (const o of [this.g, this.blocker]) o.setDepth(d);
+    for (const o of [this.title, this.head, this.body]) o.setDepth(d + 1);
+    for (const b of this.buttons) for (const o of [b.text, b.hit]) o.setDepth(d + 2);
   }
 
   isShown(): boolean {

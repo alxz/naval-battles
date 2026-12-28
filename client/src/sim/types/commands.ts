@@ -55,7 +55,6 @@ export type Command =
   | { type: 'villageLand'; shipId: number; villageId: number }
   | { type: 'dig'; shipId: number } // LS-4: dig up the chest of the map at hand (or dive on the wreck at hand)
   | { type: 'grantMap'; shipId: number } // LS-4: Solo / goal: the captain is handed a treasure map (the goal "find the treasure")
-  | { type: 'villageAssault'; shipId: number; men: number; items: number; style?: WaveStyle } // VIL-4: one wave of the storm: put these men more ashore, these items more, in this style (rush when missing)
   // VB-1a: the battle for three roads (sim/villageAssault.ts). `men` and `means` are [left, centre, right].
   | { type: 'villageAttack'; shipId: number; men: number[]; means: AssaultMeans[]; style?: WaveStyle; torches?: boolean; burn?: boolean; salvo?: boolean; mind?: Mind } // VB-2c: torches at night, the field set alight; LOG-1: mind: why a bot or the bosun chose it (only for the report)
   | { type: 'villageSiege'; shipId: number; on: boolean } // VB-2e: stand round the village, or open the ring

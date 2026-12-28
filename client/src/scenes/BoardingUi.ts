@@ -407,7 +407,7 @@ export class BoardingUi {
       this.toastZone.input?.hitArea.setTo(0, 0, box.w, box.h);
       const tx = x + Math.round(box.w / 2);
       if (this.toastTitlePx !== box.titlePx) this.toastTitle.setFontFamily(FONT_MAIN).setFontSize(box.titlePx), (this.toastTitlePx = box.titlePx);
-      if (this.toastPx !== box.linePx) this.toastLine.setFontFamily(box.linePx === 16 ? FONT_SMALL : FONT_SMALL).setFontSize(box.linePx), (this.toastPx = box.linePx);
+      if (this.toastPx !== box.linePx) this.toastLine.setFontFamily(FONT_SMALL).setFontSize(box.linePx), (this.toastPx = box.linePx);
       paint(this.toastTitle, toast.title, toast.good ? INK.good : INK.bad).setPosition(tx, y + box.titleY).setVisible(true);
       paint(this.toastLine.setLineSpacing(box.lineSpacing).setAlign('center'), box.lines.join('\n'), INK.plain).setPosition(tx, y + box.lineY).setVisible(true);
       const large = messageSize() === 'large';

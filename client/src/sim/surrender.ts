@@ -49,11 +49,6 @@ export function surrenderChance(s: SurrenderSituation, p: SurrenderParams = SURR
   return Math.min(1, surrenderBase(s.crew, p) * f);
 }
 
-/** Has this ship struck its colours? */
-export function isStruck(ship: { struck?: unknown } | undefined): boolean {
-  return !!ship?.struck;
-}
-
 /** May this ship strike now? A bot's ship, afloat, not struck already, not in a port's safe water. */
 export function canStrike(world: World, ship: ShipState): boolean {
   if (ship.sunk || ship.struck) return false;

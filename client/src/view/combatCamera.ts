@@ -5,26 +5,6 @@ export interface Point {
   y: number;
 }
 
-/**
- * The camera circle (D43, M3 step 6b): the camera stays where it is while your ship sails inside a
- * circle of `radiusM` metres round the middle of the screen; when the ship would leave the circle,
- * the camera is pulled along so the ship stays on its edge. (Until v0.7 the camera slid toward the
- * nearest enemy, which pulled your own ship away from the middle.) Radius 0: exactly on the ship.
- */
-export function circleCamera(centre: Point, ship: Point, radiusM: number): Point {
-  const dx = ship.x - centre.x;
-  const dy = ship.y - centre.y;
-  const d = Math.hypot(dx, dy);
-  if (d <= radiusM) return { x: centre.x, y: centre.y };
-  const k = (d - radiusM) / d;
-  return { x: centre.x + dx * k, y: centre.y + dy * k };
-}
-
-/** The circle's radius: `hulls` ship lengths, but at most `maxShare` of the shorter half of the view (a phone). */
-export function cameraCircleRadius(lengthM: number, halfWidthM: number, halfHeightM: number, hulls: number, maxShare: number): number {
-  return Math.max(0, Math.min(lengthM * hulls, Math.min(halfWidthM, halfHeightM) * maxShare));
-}
-
 /** The closest point from a list, or null if the list is empty. */
 export function nearest(from: Point, others: readonly Point[]): Point | null {
   let best: Point | null = null;

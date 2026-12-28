@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cleanName, collectLogs, dateStamp, pruneLogs, startedOf } from './clientLogs';
+import { MAX_LOG_NAMES, cleanName, collectLogs, dateStamp, pruneLogs, startedOf } from './clientLogs';
 
 describe('MP-9: the logs that browsers post to the host', () => {
   it('cleans a name and refuses a bad one', () => {
@@ -35,6 +35,14 @@ describe('MP-9: the logs that browsers post to the host', () => {
     expect(list).toContain('/logs/client/ANNA');
     expect(list).toContain('download all');
     expect(logs.page('/nothing', 'h', 0)).toBeNull();
+  });
+
+  it('AU2-1a: there is an end to the names; who is known is still heard', () => {
+    const logs = collectLogs(mkdtempSync(join(tmpdir(), 'logs-')));
+    for (let i = 0; i < MAX_LOG_NAMES; i++) expect(logs.put(`N${i}`, 'x', i)).toBe(true);
+    expect(logs.put('ONE MORE', 'x', 99)).toBe(false);
+    expect(logs.put('N3', 'newer', 100)).toBe(true);
+    expect(logs.names()).toHaveLength(MAX_LOG_NAMES);
   });
 
   it('a name with markup is cleaned before it reaches the list page', () => {

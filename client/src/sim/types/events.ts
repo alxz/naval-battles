@@ -33,7 +33,6 @@ export type SimEvent =
   | { type: 'tollRefused'; shipId: number; villageId: number; port: number } // VIL-8: her port could not pay: the guns fire
   | { type: 'postOrder'; shipId: number; villageId: number } // VIL-8: a warship is sent to take a passage village
   | { type: 'villageLanded'; shipId: number; villageId: number; relation: 'own' | 'foe' | 'unknown'; shown: string; estimate: number; gold: number; ammo: boolean }
-  | { type: 'villageWave'; shipId: number; villageId: number; wave: number; aStyle: WaveStyle; dStyle: WaveStyle; men: number; lostA: number; lostD: number; attackersLeft: number; defendersLeft: number; vetsLost: number; vetsLeft: number; end: 'next' | 'won' | 'lost' }
   | { type: 'goalDone'; shipId: number; name: string; text: string; done: number } // MP-13: a captain reached his goal (told to everybody)
   | { type: 'goalFailed'; shipId: number; name: string; text: string } // MP-13: a captain's goal is lost
   | { type: 'villageStormed'; shipId: number; villageId: number; men: number; items: number; chance: number; won: boolean; lostAttackers: number; lostDefenders: number; ownerBefore: string; gold: number; terms?: boolean; siege?: boolean }

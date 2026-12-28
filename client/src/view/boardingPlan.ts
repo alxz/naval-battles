@@ -2,7 +2,7 @@
 // inside what the ship can do (the same fitAttack the sim uses), make the presets and the AUTO plan, and write the report lines.
 import { committedMax, counterStyle, fitAttack, fitDefence, itemsUsed, ropeRange, scoutBand } from '../sim/boarding2';
 import type { Preset } from '../sim/boarding2';
-import { botAnswersRansom, presetAttack, presetDefence, presetFor } from '../sim/boardingBot';
+import { botAnswersRansom, presetAttack, presetDefence } from '../sim/boardingBot';
 import { WAVE } from '../sim/data';
 import type { AttackPlan, DefencePlan, WaveReport, WaveStyle } from '../sim/types';
 
@@ -11,7 +11,6 @@ export const SLIDERS: readonly SliderKey[] = ['ropes', 'boarders', 'snipers', 'h
 export type ItemKey = 'grape' | 'grenades' | 'armour' | 'rum';
 export const ITEMS: readonly ItemKey[] = ['grape', 'grenades', 'armour', 'rum'];
 export const STYLES: readonly WaveStyle[] = ['rush', 'volley', 'hold'];
-export const PRESETS: readonly Preset[] = ['rush', 'balanced', 'careful'];
 
 /** What the attacker has to plan with now. */
 export interface PlanContext {
@@ -62,32 +61,16 @@ export function toggleItem(plan: AttackPlan, c: PlanContext, key: ItemKey): Atta
   return next;
 }
 
-/** The next style when the STYLE button is pressed. */
-export function nextStyle(style: WaveStyle): WaveStyle {
-  return STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]!;
-}
-
 /** A preset's plan, with the style that beats the enemy's last one (or the preset's own at the first wave). */
 export function presetPlan(preset: Preset, c: PlanContext, lastEnemy: WaveStyle | undefined): AttackPlan {
   const style = lastEnemy ? counterStyle(lastEnemy) : preset === 'careful' ? 'hold' : preset === 'balanced' ? 'volley' : 'rush';
   return presetAttack(preset, c.crew, c.ropeStock, c.items, c.ropesNow, c.thrown, style, WAVE, c.nests);
 }
 
-/** AUTO: the bosun's plan, by the strength ratio and the morale (the bots' own preset rule). */
-export function autoPlan(c: PlanContext, enemyMen: number, morale: number, lastEnemy: WaveStyle | undefined): AttackPlan {
-  return presetPlan(presetFor(c.crew / Math.max(1, enemyMen), morale), c, lastEnemy);
-}
-
 /** What the screen shows of the enemy's men: a band, the same for the whole wave (the roll comes from the wave number). */
 export function enemyBand(real: number, wave: number): string {
   const b = scoutBand(Math.round(real), ((wave * 0.618) % 1 + 1) % 1);
   return b.lo === b.hi ? `${b.lo}` : `~${b.lo}-${b.hi}`;
-}
-
-/** The ransom share the next RANSOM button asks (null: no more offers). */
-export function nextRansomShare(parleys: number): number | null {
-  if (parleys >= WAVE.maxParleys) return null;
-  return WAVE.parleyShares[Math.min(parleys, WAVE.parleyShares.length - 1)] ?? null;
 }
 
 const STYLE_WORD: Record<WaveStyle, string> = { rush: 'RUSH', volley: 'VOLLEY', hold: 'HOLD' };
@@ -108,26 +91,6 @@ export function reportLines(r: WaveReport, side: 'attacker' | 'defender' = 'atta
   if (r.officerD) lines.push('YOUR SNIPERS DROP THEIR OFFICER!');
   if (r.officerA) lines.push('YOUR OFFICER IS SHOT!');
   return lines;
-}
-
-/**
- * M4f-2 (your test 6 Dec): the card in the middle of the screen after a wave: who was killed, who was lost, the men and the
- * stock left. `side` is whose screen it is; `now` is what is aboard after the wave.
- */
-export function waveResultCard(r: WaveReport, side: 'attacker' | 'defender', now: { myMen: number; foeMen: number; ropeStock: number; items: number }): { title: string; lines: string[] } {
-  const att = side === 'attacker';
-  const mine = att ? r.lostA : r.lostD;
-  const theirs = att ? r.lostD : r.lostA;
-  const lines = [`YOU KILLED ${Math.round(theirs)}, YOU LOST ${Math.round(mine)}`, `MEN LEFT: YOU ${now.myMen}, THEM ${now.foeMen}`];
-  if (att) lines.push(`ROPES HOLDING ${r.ropesLeft}${r.ropesCut > 0 ? ` (${r.ropesCut} CUT)` : ''}`);
-  else lines.push(r.ropesCut > 0 ? `YOUR CUTTERS CUT ${r.ropesCut}, ${r.ropesLeft} HOLD` : `${r.ropesLeft} ROPES HOLD`);
-  lines.push(att ? `STOCK: ${now.ropeStock} ROPES, ${now.items} ITEMS` : `STOCK: ${now.items} ITEMS`);
-  return { title: `WAVE ${r.wave} RESULT`, lines };
-}
-
-/** Men per figure on the screen: about `figures` figures for the bigger crew at most. */
-export function menPerFigure(maxMen: number, figures = 28): number {
-  return Math.max(1, Math.ceil(maxMen / figures));
 }
 
 // --- M4e-4: the defender's controls ---------------------------------------------------------------------------------
@@ -175,11 +138,6 @@ export function presetDefencePlan(preset: Preset, c: DefContext, lastEnemy: Wave
   // BS-1a: before the first wave no rope is out yet: expect ropesGuess of them (0 meant ONE cutter, and it was carried on).
   const p = presetDefence(preset, c.crew, c.thrown ? c.ropes : WAVE.ropesGuess, c.items, style, c.nests);
   return setDefSlider(p, c, 'cutters', p.cutters);
-}
-
-/** AUTO for the defender: the bots' preset rule by the strength ratio and the morale. */
-export function autoDefence(c: DefContext, enemyMen: number, morale: number, lastEnemy: WaveStyle | undefined): DefencePlan {
-  return presetDefencePlan(presetFor(c.crew / Math.max(1, enemyMen), morale), c, lastEnemy);
 }
 
 /** AUTO's answer to a ransom demand: the bots' own rule (pay when losing badly or the morale is gone). */

@@ -25,9 +25,7 @@
     "held": 1.0
   },
   "defenderBonus": 1.15,
-  "itemBonus": 0.1,
   "maxItems": 3,
-  "lossShare": 0.6,
   "estimateError": 0.25,
   "minAboardShare": 0.25,
   "incomePerMinute": 10,
@@ -47,7 +45,6 @@
   "botKeepOn": 0.9,
   "defenderSkill": 0.3,
   "habitShare": 0.45,
-  "vetBonus": 0.5,
   "guns": {
     "minMen": 6,
     "bigMen": 25,

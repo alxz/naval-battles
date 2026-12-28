@@ -25,15 +25,6 @@ export function sideOfChoice(choice: SideChoice): { side: PlayerSide; nation: Na
   return { side: 'navy', nation: choice };
 }
 
-export function choiceLabel(choice: string): string {
-  if (choice === 'pirate') return 'PIRATES';
-  if (choice === 'renegade') return 'RENEGADE';
-  if (choice === 'spain') return 'SPANISH NAVY';
-  if (choice === 'france') return 'FRENCH NAVY';
-  if (choice === 'england') return 'ENGLISH NAVY';
-  return choice.toUpperCase();
-}
-
 /** LAN-3: the short word on a button. */
 export const CHOICE_WORDS: Record<SideChoice, string> = { spain: 'SPAIN', france: 'FRANCE', england: 'ENGLAND', pirate: 'PIRATES', renegade: 'RENEGADE' };
 

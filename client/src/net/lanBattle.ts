@@ -18,7 +18,7 @@ import { isChristmasNow } from '../view/season';
 import { touchesLand } from '../sim/land';
 import { hideDice } from '../sim/dice';
 import { addCaptain, humanIds, removeCaptain } from '../sim/captains';
-import { stepGoals } from '../sim/captainGoals';
+import { goalPauses, stepGoals } from '../sim/captainGoals';
 import { PORTS } from '../sim/port';
 import { Simulation } from '../sim/simulation';
 import { applySide, navyNationFor, playerNationFor } from '../sim/sides';
@@ -304,6 +304,7 @@ export class HostCore {
       this.log(`LEAVE: ${c.name} stops watching; ${this.connections.size} watching`);
       return;
     }
+    goalPauses(this.world, c.name);
     removeCaptain(this.world, c.shipId);
     this.log(`LEAVE: ${c.name} (ship ${c.shipId}); ${this.connections.size} on board`);
   }
@@ -338,28 +339,41 @@ export class HostCore {
   /** One simulation step plus the host's duties. False when the world stands still (nobody on board). */
   step(): boolean {
     if (!this.running) return false;
-    try {
-      this.sim.update(STEP_SECONDS);
-      this.failedSteps = 0;
-    } catch (e) {
-      // AUD-1a: one error must not end the game of everybody. The orders that waited are dropped and the sea goes on; only when nothing
-      // helps for a while does the error go up (the host writes its log and ends, `npm run serve` starts it again).
-      this.failedSteps += 1;
-      if (this.failedSteps === 1) this.log(`STEP ERROR at tick ${this.world.tick}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-      if (this.failedSteps > MAX_FAILED_STEPS) throw e;
-      this.sim.recover();
-    }
+    let error: unknown;
+    let broken = false;
+    // AUD-1a: one error must not end the game of everybody. AU2-1a: the same guard for the goals and the new sloops.
+    const guarded = (work: () => void): void => {
+      try {
+        work();
+      } catch (e) {
+        if (!broken) error = e;
+        broken = true;
+      }
+    };
+    guarded(() => void this.sim.update(STEP_SECONDS));
+    if (broken) this.sim.recover();
     this.stats.steps += 1;
-    const stepEvents = this.sim.takeEvents();
-    this.tell(stepEvents);
-    if (this.arenaMode) return true; // E1-5b: no captains: no goals, no new sloops, no duties
-    const told = stepGoals(this.world, stepEvents); // MP-13: goals of the captains; a goal reached is told to everybody
-    for (const e of told) {
-      this.tell([e]);
-      if (e.type === 'goalDone' || e.type === 'goalFailed') this.log(`GOAL: ${e.name}: ${e.text}`);
-    }
-    this.respawns();
+    guarded(() => {
+      const stepEvents = this.sim.takeEvents();
+      this.tell(stepEvents);
+      if (this.arenaMode) return; // E1-5b: no captains: no goals, no new sloops, no duties
+      const told = stepGoals(this.world, stepEvents); // MP-13: goals of the captains; a goal reached is told to everybody
+      for (const e of told) {
+        this.tell([e]);
+        if (e.type === 'goalDone' || e.type === 'goalFailed') this.log(`GOAL: ${e.name}: ${e.text}`);
+      }
+    });
+    if (!this.arenaMode) guarded(() => this.respawns());
+    if (!broken) this.failedSteps = 0;
+    else this.stepFailed(error);
     return true;
+  }
+
+  /** The orders that waited are dropped and the sea goes on; only when nothing helps for a while does the error go up (the host writes its log and ends, `npm run serve` starts it again). */
+  private stepFailed(e: unknown): void {
+    this.failedSteps += 1;
+    if (this.failedSteps === 1) this.log(`STEP ERROR at tick ${this.world.tick}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    if (this.failedSteps > MAX_FAILED_STEPS) throw e;
   }
 
   /** Is it time to send the world? */

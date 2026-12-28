@@ -1,11 +1,6 @@
 // LS-3 (D110): what the screen says of the weather. Pure: no Phaser.
 import type { SimEvent, WeatherKind } from '../sim/types';
 
-/** The word near the wind arrow while your ship is in a cell ('' outside). */
-export function weatherWord(kind: WeatherKind | null): string {
-  return kind === 'squall' ? 'SQUALL' : kind === 'rain' ? 'RAIN' : kind === 'snow' ? 'SNOW' : '';
-}
-
 /** The message when your ship comes into a cell (or out of it: null). */
 export function enterMessage(kind: WeatherKind): { title: string; line: string; good: boolean } {
   if (kind === 'squall') return { title: 'SQUALL', line: 'GUSTS AND RAIN: SHORTEN SAIL BELOW 75% OR THE CANVAS SPLITS; WET SAILS AND POWDER: SLOWER SHIP, SLOWER GUNS', good: false };

@@ -35,8 +35,6 @@ export interface TavernParams {
 
 export const TAVERN = tavernJson as unknown as TavernParams;
 export const SELLERS = 2;
-/** TAV-3: the three tables of the room (0 far, 1 right, 2 near). Two hold the sellers, one a passing guest. */
-export const TABLES = 3;
 /** The number of the passing guest among the sellers. */
 export const STRANGER = 2;
 const TICKS = 30;

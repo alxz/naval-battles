@@ -30,6 +30,9 @@ interface Entry {
   firstAt: number;
 }
 
+/** AU2-1a: the host keeps the logs of so many names in one run; anybody in the home network may post, so there must be an end. */
+export const MAX_LOG_NAMES = 40;
+
 /** A name safe for a file name and an address: letters, digits, space, dot, dash and underscore only (the game itself makes names upper case). */
 export function cleanName(raw: string): string {
   const name = raw.replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
@@ -83,7 +86,7 @@ export function collectLogs(dir: string, hostStarted = ''): ClientLogs {
   return {
     put(rawName, text, nowMs) {
       const name = cleanName(rawName);
-      if (name === '') return false;
+      if (name === '' || (!entries.has(name) && entries.size >= MAX_LOG_NAMES)) return false;
       entries.set(name, { text, at: nowMs, firstAt: entries.get(name)?.firstAt ?? nowMs });
       try {
         if (!existsSync(dir)) mkdirSync(dir, { recursive: true });

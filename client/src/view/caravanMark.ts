@@ -12,11 +12,6 @@ export function markColour(mark: CaravanMark): number {
   return 'wait' in mark ? WAIT_COLOUR : CARAVAN_COLOURS[(mark.no - 1) % CARAVAN_COLOURS.length]!;
 }
 
-/** The same colour as '#rrggbb' (for Text). */
-export function markCss(mark: CaravanMark): string {
-  return `#${markColour(mark).toString(16).padStart(6, '0')}`;
-}
-
 /** The words of a mark: "3" or "?" (the badge) . */
 export function markLabel(mark: CaravanMark): string {
   return 'wait' in mark ? '?' : String(mark.no);

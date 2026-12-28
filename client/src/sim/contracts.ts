@@ -187,6 +187,18 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
   return out;
 }
 
+/** AU2-1a: is the ship this job is about on his own side? He may not be paid for his friends: they are in his team already. */
+export function ownTarget(world: World, viewer: ShipState, offer: Pick<Contract, 'targetId'>): boolean {
+  if (offer.targetId === undefined) return false;
+  return world.ships.find((s) => s.id === offer.targetId)?.team === viewer.team;
+}
+
+/** AU2-1a: the board of port `index` as this captain reads it: how many jobs he has done, what his name is worth, and no ship of his own side to hunt or to take. */
+export function offersFor(world: World, viewer: ShipState, index: number, ports: readonly Port[] = PORTS): ContractOffer[] {
+  const hero = standingKey(viewer, portSide(ports[index])) === 'hero';
+  return offersAt(world, index, ports, jobsDone(world, viewer.id), hero).filter((o) => !ownTarget(world, viewer, o));
+}
+
 /** QB-3: the name of a hunted ship: her class and number, and what she is. */
 export function huntName(s: ShipState): string {
   return `${(SHIP_CLASSES[s.shipClass]?.name ?? s.shipClass).toString().toUpperCase()} ${s.name?.toUpperCase() ?? `NO. ${s.id}`}`;
@@ -206,7 +218,7 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   const side = portSide(ports[at]);
   const why = noWork(world, ship, side, houseKey(at));
   if (why) return why; // REP-1
-  const offer = offersAt(world, at, ports, jobsDone(world, ship.id), standingKey(ship, side) === 'hero').find((o) => o.index === offerIndex);
+  const offer = offersFor(world, ship, at, ports).find((o) => o.index === offerIndex);
   if (!offer) return 'gone';
   const purse = purseAt(world, at);
   const more = Math.max(0, offer.pay - potOf(world, jobKey(at, offer.kind, goalKeyOf(offer)))); // LAN-1: what is held back for a rival serves for both
@@ -402,8 +414,7 @@ function progress(world: World, c: Contract, ship: ShipState, ports: readonly Po
     const target = world.ships.find((s) => s.id === c.targetId);
     if (!target) return 'gone';
     if (target.sunk || target.team === ship.team) {
-      if (target.team === ship.team && !target.sunk) return 'done'; // taken as a prize
-      const byId = beatenBy(world, target);
+      const byId = beatenBy(world, target); // AU2-1a: only the deed counts: a ship that is on his side by a change of flag is no prey any more
       const by = byId === undefined ? undefined : world.ships.find((s) => s.id === byId);
       return by && by.team === ship.team ? 'done' : 'gone';
     }

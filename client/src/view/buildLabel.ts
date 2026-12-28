@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'HYD-1 the hydra. In the warm south dark patches boil ahead of you, and 20 seconds later nine dragon heads come up and spit fire: a red ring shows where it falls, keep moving and it falls astern. Chain shot cuts a neck at one blow, round shot needs two. A cut neck grows a new head once, in 75 seconds: get all nine down and share 1200 gold, or sail away. Solo, career, LAN';
+export const BUILD_NOTE = 'AU2-1a repairs after the second audit. A career is not lost when the browser is full: old logs make room, else you get it as a file. A save survives a clock set back. The pause shows over a siege after the phone slept. A pirate is no longer paid for hunting his friends. A sold ship starts whole. LAN: the goal to survive counts only time on board, the old village storm order is gone.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -339,6 +339,7 @@ describe('QB-3: hunt a named outlaw ship', () => {
     const { w, foe } = outlawWorld();
     takeAny(w, 'hunt');
     foe.team = w.ships[0]!.team;
+    foe.prizeOf = { captorId: w.ships[0]!.id, seconds: 0, valueGold: 100, team: 1 }; // AU2-1a: the deed counts, not the side
     stepContracts(w, MAP);
     expect(jobsDone(w, w.ships[0]!.id)).toBe(1);
   });

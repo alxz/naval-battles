@@ -90,7 +90,7 @@ export function oldShipPlan(captor: ShipState, prize: ShipState, p: PrizeParams 
 }
 
 /** AUD-1b: what a captain takes with him to another ship, besides his gold, skills and flag. */
-const CAPTAINS_OWN = ['debt', 'debtSeen', 'bounty', 'repairOwed'] as const;
+const CAPTAINS_OWN = ['debt', 'debtSeen', 'bounty', 'repairOwed', 'offences'] as const;
 
 function setHome(ship: ShipState, home: Pick<ShipState, 'homeNation' | 'homeClass'>): void {
   delete ship.homeNation;
@@ -130,7 +130,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   if (mine.seamanship !== undefined) captor.seamanship = mine.seamanship;
   if (mine.veterancy !== undefined) captor.veterancy = mine.veterancy; // M4e-5c: the veterans are your men, they go over with you
   else delete captor.veterancy;
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'abandoned'] as const) delete captor[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'abandoned', 'consign', 'home'] as const) delete captor[key]; // AU2-1a: a merchant's papers and home port do not come over
   for (const key of CAPTAINS_OWN) {
     if (oldBody[key] === undefined) delete captor[key];
     else captor[key] = oldBody[key];
@@ -149,7 +149,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   }
   prize.sailLevel = 0;
   prize.rudder = 0;
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', 'offences', ...CAPTAINS_OWN] as const) delete prize[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'consign', 'home', ...CAPTAINS_OWN] as const) delete prize[key];
   if (newBody.repute) prize.repute = newBody.repute;
   else delete prize.repute; // REP-1: a man's name stays with his number (a person of the LAN, also while he is away)
   setHome(prize, homes.prize); // the berth in the fleet belongs to the number: lost, she comes back under the flag she was launched with, not yours
@@ -264,7 +264,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
   const owner = PORTS[port]?.owner;
   ship.team = 1;
   ship.nation = soldFlag(world, owner, !!params?.trader);
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences', 'refit'] as const) delete ship[key];
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences', 'refit', 'sails', 'wounds', 'mendFirst', 'woundedBy', 'bounty', 'debt', 'debtSeen', 'repairOwed'] as const) delete ship[key]; // AU2-1a: her wounds and the price on her head stay behind
   if (world.fleet) christen(world, ship); // LIFE-1: a new owner, a new name
   if (params) {
     ship.hull = params.hullPoints;
