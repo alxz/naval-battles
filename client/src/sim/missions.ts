@@ -5,6 +5,7 @@
 //             the walls and command the defence (LAN-4).
 // The ships of a job are real ones of the sea: warships that nobody has near him are sent there (no ship appears before your eyes) and go
 // back to their own life when the job is over. The jobs themselves live in sim/contracts.ts. Pure and seeded: no Phaser, no Math.random.
+import { STEPS_PER_MINUTE } from './time';
 import missionsJson from '../data/missions.json';
 import { boardingOf } from './boarding';
 import { humanIds, isHuman } from './captains';
@@ -239,7 +240,7 @@ export function missionProgress(world: World, c: Contract, me: ShipState): Missi
     return 'going';
   }
   if (landingOf(world, raider.id)) return 'going';
-  const late = world.tick > (c.raidTick ?? 0) + MISSIONS.relief.stormWithinMinutes * 60 * 30;
+  const late = world.tick > (c.raidTick ?? 0) + MISSIONS.relief.stormWithinMinutes * STEPS_PER_MINUTE;
   if (late) delete bot.villageId; // wind, land or your guns kept him off
   return bot.villageId === undefined ? won() : 'going';
 }

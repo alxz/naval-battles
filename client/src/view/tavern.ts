@@ -1,4 +1,5 @@
 // TAV-1: the words of the tavern window and of the rumour scroll. Pure: no Phaser, no DOM (scenes/TavernWindow.ts draws them).
+import { worldSeconds } from '../sim/time';
 import { STRANGER, TAVERN, buyProblem, houseOf, rumoursOf, strangerName, strangerOffer, tableOffers, tavernNight, tavernOffers } from '../sim/tavern';
 import type { BuyRefusal, SellerOffer } from '../sim/tavern';
 import type { Port } from '../sim/port';
@@ -111,7 +112,7 @@ export function tavernView(input: TavernInput): TavernView {
     const why = buyProblem(world, me, index, o, ports);
     return { ...base, state: why ? 'no' : 'buy', note: why ? WHY[why] : '' };
   };
-  const turn = Math.floor((world.tick / 30 + (input.sitting ?? 0)) / TAVERN.gossipSeconds);
+  const turn = Math.floor((worldSeconds(world) + (input.sitting ?? 0)) / TAVERN.gossipSeconds);
   const sellers = tavernOffers(world, index, me, ports).map(row);
   // what you bought from the passing guest stands with the others, marked as heard
   const guest = strangerOffer(world, index, me, turn, ports);

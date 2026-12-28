@@ -3,6 +3,7 @@
 // village's chest. A port with no gold cannot pay: the guns fire at her (sim/villageGuns.ts). Pure rules, no random numbers;
 // numbers in data/villages.json `toll`.
 
+import { onTheSecond } from './time';
 import { isHuman } from './captains';
 import { SHIP_CLASSES } from './data';
 import { payerOf, purseAt } from './economy';
@@ -37,7 +38,7 @@ function give(v: Village, gold: number, p: VillageParams): void {
 /** Once a second: every merchant that has come under a foreign village's guns pays, or is marked to be fired at. */
 export function stepTolls(world: World, p: VillageParams = VILLAGES): void {
   const eco = world.economy;
-  if (!world.villages || !eco || world.tick % 30 !== 0) return;
+  if (!world.villages || !eco || !onTheSecond(world)) return;
   const armed = world.villages.filter((v) => villageGunCount(v, p) > 0);
   for (const ship of world.ships) {
     for (const v of armed) {

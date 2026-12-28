@@ -2,6 +2,7 @@
 // merchant on her way, a village whose chest is full, an outlaw with a price on his head. A rumour is taken from what is true in the world at
 // the moment you pay; you keep it as a task until it is used up or goes stale. The sim keeps the facts; the words are view/tavern.ts.
 // Numbers, houses and people: data/tavern.json. Pure: no random numbers of its own (the choice is a hash of the port and the day).
+import { STEPS_PER_SECOND } from './time';
 import tavernJson from '../data/tavern.json';
 import { goldOf } from './purse';
 import { DAYLIGHT, lightNow } from './daylight';
@@ -37,7 +38,6 @@ export const TAVERN = tavernJson as unknown as TavernParams;
 export const SELLERS = 2;
 /** The number of the passing guest among the sellers. */
 export const STRANGER = 2;
-const TICKS = 30;
 const ORDER: readonly RumourKind[] = ['treasure', 'merchant', 'village', 'outlaw', 'informer'];
 
 function hash(a: number, b: number): number {
@@ -200,7 +200,7 @@ export function buyProblem(world: World, me: ShipState, port: number, offer: Sel
 /** LAN-1 (your wish 23 Dec): what this man told another captain today, if it still holds. He tells the next one who pays the same story. */
 function toldToday(world: World, port: number, seller: number, kind: RumourKind, me: number): Rumour | undefined {
   const day = slotOf(world);
-  return (world.tavern?.rumours ?? []).find((r) => r.shipId !== me && r.port === port && r.seller === seller && r.kind === kind && Math.floor(r.boughtTick / TICKS / SLOT_SECONDS) === day && !spent(world, r));
+  return (world.tavern?.rumours ?? []).find((r) => r.shipId !== me && r.port === port && r.seller === seller && r.kind === kind && Math.floor(r.boughtTick / STEPS_PER_SECOND / SLOT_SECONDS) === day && !spent(world, r));
 }
 
 /** Pay a seller of the port you lie in and hear what he knows. */
@@ -214,7 +214,7 @@ export function buyRumour(world: World, me: ShipState, seller: number, ports: re
   if (goldOf(world, me) < offer.price) return 'gold';
   const kind = offer.kind!;
   const t = (world.tavern ??= { rumours: [], bought: [], seq: 0 });
-  const r: Rumour = { id: t.seq + 1, shipId: me.id, kind, port, seller, price: offer.price, x: 0, y: 0, boughtTick: world.tick, expireTick: world.tick + TAVERN.lifeSeconds * TICKS };
+  const r: Rumour = { id: t.seq + 1, shipId: me.id, kind, port, seller, price: offer.price, x: 0, y: 0, boughtTick: world.tick, expireTick: world.tick + TAVERN.lifeSeconds * STEPS_PER_SECOND };
   const held = rumoursOf(world, me.id);
   const pick = hash(port * 13 + seller, slotOf(world));
   const told = toldToday(world, port, seller, kind, me.id);
@@ -299,7 +299,7 @@ export function stepTavern(world: World): void {
   const t = world.tavern;
   if (!t || t.rumours.length === 0) return;
   noteDeeds(world, t.rumours);
-  if (world.tick % TICKS !== 0) return;
+  if (world.tick % STEPS_PER_SECOND !== 0) return;
   t.rumours = t.rumours.filter((r) => {
     const why = spent(world, r);
     if (!why) return true;

@@ -2,6 +2,7 @@
 // thrown out of memory; when you come back it loads again and the battle was gone. Now the Solo battle is kept in the
 // browser's session storage (it lives as long as the tab; it is gone when the tab is closed) every few seconds and when the
 // page is hidden, and the page picks it up again at its start. Pure helpers: the storage is passed in, so the tests need no browser.
+import { STEPS_PER_MINUTE } from '../sim/time';
 import { migrateLegacyPlayer } from '../sim/captains';
 import { addNewVillages } from '../sim/villages';
 import type { World } from '../sim/types';
@@ -81,7 +82,7 @@ export function loadLast(store: StorageLike | null = lastingStorage(), now: numb
 
 /** The words under the button CONTINUE: how long the battle has run, and when it was left. */
 export function lastBattleWords(s: SessionSnapshot, now: number = Date.now()): string {
-  const min = Math.floor(s.world.tick / 1800);
+  const min = Math.floor(s.world.tick / STEPS_PER_MINUTE);
   const ago = Math.max(0, Math.round((now - s.savedAt) / 60000));
   const when = ago < 2 ? 'JUST NOW' : ago < 90 ? `${ago} MIN AGO` : ago < 48 * 60 ? `${Math.round(ago / 60)} H AGO` : `${Math.round(ago / 1440)} DAYS AGO`;
   return `${min} MIN AT SEA, LEFT ${when}`;

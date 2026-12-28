@@ -7,7 +7,8 @@ import { nearMiss } from './morale';
 import { isPirate, nationFor, NATIONS } from './nation';
 import { contactOf, levelAt, levelForMasts, mastScale, SIGHT } from './perception';
 import { seamanshipSpeed } from './skills';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { terrainFor } from './terrain';
 import type { ShipState, World } from './types';
 

@@ -7,6 +7,7 @@
 //     nation nearest to the place of the loss, with a new name (data/shipNames.json).
 // Friends of the captains are team 0 as before; the other teams are numbers of nations. The arena keeps its own rules (sim/arena.ts).
 // Pure and seeded: no Phaser, no Math.random. The numbers are in data/fleet.json.
+import { onTheSecond } from './time';
 import fleetJson from '../data/fleet.json';
 import namesJson from '../data/shipNames.json';
 import { chooseTargets, noteHits, portSpot } from './arena';
@@ -267,11 +268,11 @@ export function stepFleet(world: World, dt: number, islands: readonly Island[] =
     const ship = world.ships.find((s) => s.id === e.shipId);
     if (ship) fleet.due.push({ shipId: ship.id, tick: world.tick + Math.round(p.respawnSeconds / dt), x: ship.x, y: ship.y });
   }
-  if (world.tick % 30 === 0) {
+  if (onTheSecond(world)) {
     // AU2-1a: a captain sank and left before his new sloop came: his ship is a bot's now and comes back like any other
     for (const ship of world.ships) if (ship.sunk && !isHuman(world, ship.id) && !fleet.due.some((d) => d.shipId === ship.id)) fleet.due.push({ shipId: ship.id, tick: world.tick + Math.round(p.respawnSeconds / dt), x: ship.x, y: ship.y });
   }
-  if (fleet.due.some((d) => d.tick <= world.tick) && world.tick % 30 === 0) {
+  if (fleet.due.some((d) => d.tick <= world.tick) && onTheSecond(world)) {
     const later: typeof fleet.due = [];
     for (const d of fleet.due) {
       const ship = world.ships.find((s) => s.id === d.shipId);
@@ -280,7 +281,7 @@ export function stepFleet(world: World, dt: number, islands: readonly Island[] =
     }
     fleet.due = later;
   }
-  if (world.tick % 30 === 0) {
+  if (onTheSecond(world)) {
     // flags change (a pirate turn, a sale): the side follows; a prize sails with her captor
     for (const ship of world.ships) if (!ship.prizeOf && !isHuman(world, ship.id)) ship.team = teamOf(world, ship);
     for (const ship of world.ships) if (!ship.sunk && !isHuman(world, ship.id) && !world.bots.some((b) => b.shipId === ship.id)) addBot(world, ship); // (a captain left: his ship sails on)

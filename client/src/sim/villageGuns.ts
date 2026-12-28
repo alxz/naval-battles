@@ -5,6 +5,7 @@
 // VIL-7: round shot wrecks a gun (a few balls close to it); it is back after some minutes; live guns help in a storm.
 // Pure rules: numbers in data/villages.json `guns`; random draws only from the world's seeded RNG.
 
+import { STEPS_PER_SECOND } from './time';
 import { relieverOf } from './missions';
 import { atPeace, isFree } from './career';
 import { gunSigmaDeg } from './accuracy';
@@ -205,7 +206,7 @@ export function strikeGun(world: World, v: Village, gun: number, shipId: number,
   const silenced = n >= p.guns.hitsToSilence;
   if (silenced) {
     hits[gun] = 0;
-    down[gun] = world.tick + Math.round(p.guns.restoreSeconds * 30);
+    down[gun] = world.tick + Math.round(p.guns.restoreSeconds * STEPS_PER_SECOND);
   }
   const spot = villageGunSpots(v, p)[gun]!;
   world.events.push({ type: 'villageGunHit', villageId: v.id, gun, shipId, x: spot.x, y: spot.y, hits: n, silenced, left: gunsWorking(v, world.tick, p) });
@@ -237,12 +238,12 @@ export function stepVillageGuns(world: World, dt: number, p: VillageParams = VIL
       ball.crewFactor = gp.crewFactor;
       ball.id = world.nextBallId++;
       world.balls.push(ball);
-      const first = battery.targetId !== target.id || world.tick - battery.lastTick > gp.quietSeconds * 30;
+      const first = battery.targetId !== target.id || world.tick - battery.lastTick > gp.quietSeconds * STEPS_PER_SECOND;
       world.events.push({ type: 'villageFired', villageId: v.id, targetId: target.id, x: spot.x, y: spot.y, first });
       battery.targetId = target.id;
       battery.lastTick = world.tick;
-      battery.ready[i] = world.tick + Math.round(gp.reloadSeconds * 30);
-      battery.gapTick = world.tick + Math.round((gp.reloadSeconds / Math.max(1, gunsWorking(v, world.tick, p))) * 30);
+      battery.ready[i] = world.tick + Math.round(gp.reloadSeconds * STEPS_PER_SECOND);
+      battery.gapTick = world.tick + Math.round((gp.reloadSeconds / Math.max(1, gunsWorking(v, world.tick, p))) * STEPS_PER_SECOND);
       battery.aimErrorDeg = nextGaussian(world) * gp.aimErrorSigmaDeg;
       break;
     }

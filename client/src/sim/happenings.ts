@@ -5,6 +5,7 @@
 //   bottle     a letter: tells of another find (the reader "has seen" it: a chart mark), else a few old coins
 //   castaways  men on the beach of a small island: they join the crew (up to the full crew + the surplus), some old hands
 // Own seeded random numbers (`world.happeningRng`), so the rest of the dice stay as they were. Numbers: data/seaEvents.json.
+import { STEPS_PER_SECOND } from './time';
 import { addGold } from './purse';
 import seaJson from '../data/seaEvents.json';
 import { humanIds } from './captains';
@@ -23,7 +24,6 @@ import ammoJson from '../data/ammo.json';
 export const SEA_EVENTS: SeaEventParams = seaJson as SeaEventParams;
 export const HAPPENING_KINDS: readonly HappeningKind[] = ['flotsam', 'bottle', 'castaways'];
 
-const TICKS_PER_SECOND = 30;
 
 function rng(world: World): { rngState: number } {
   return (world.happeningRng ??= { rngState: (world.rngState ^ 0x2c1b3c6d) | 0 });
@@ -141,7 +141,7 @@ export function makeHappening(world: World, kind: HappeningKind, at: { x: number
   const k = p.kinds[kind];
   const r = rng(world);
   world.happeningSeq = (world.happeningSeq ?? 0) + 1;
-  const h: Happening = { id: world.happeningSeq, kind, x: at.x, y: at.y, radiusM: k.radiusM, bornTick: world.tick, untilTick: world.tick + Math.round(k.lifeSeconds * TICKS_PER_SECOND), seenBy: [] };
+  const h: Happening = { id: world.happeningSeq, kind, x: at.x, y: at.y, radiusM: k.radiusM, bornTick: world.tick, untilTick: world.tick + Math.round(k.lifeSeconds * STEPS_PER_SECOND), seenBy: [] };
   if (k.goldMax !== undefined) h.gold = Math.round(between(r, k.goldMin ?? 0, k.goldMax));
   if (k.itemChance && nextRandom(r) < k.itemChance) h.item = nextRandom(r) < 0.5 ? 'chain' : 'grape';
   if (k.menMax !== undefined) {
@@ -237,7 +237,7 @@ export function stepHappenings(world: World, islands: readonly Island[] = ISLAND
   }
   // births: each kind rolls its rate once a second
   const r = rng(world);
-  const seconds = p.everyTicks / TICKS_PER_SECOND;
+  const seconds = p.everyTicks / STEPS_PER_SECOND;
   for (const kind of HAPPENING_KINDS) {
     const k = p.kinds[kind];
     if (list.filter((h) => h.kind === kind).length >= k.maxAlive) continue;

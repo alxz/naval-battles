@@ -6,6 +6,7 @@
 //    (up to `unpaidCrewShare` of a full crew).
 // Merchants' earnings: sim/trade.ts (E1-2). What the ports and the Dutch guilds pay out: below and sim/payouts.ts (E1-3).
 
+import { STEPS_PER_SECOND } from './time';
 import economyJson from '../data/economy.json';
 import { goldOf } from './purse';
 import { DAMAGE } from './data';
@@ -17,7 +18,6 @@ import type { Economy, EconomyParams, PortCall, ShipState, PortMoney, World } fr
 
 export const ECONOMY: EconomyParams = economyJson;
 
-const STEP_HZ = 30; // the fixed step (sim/step.ts; not imported: step.ts imports this file)
 
 export function newMoney(treasury: number): PortMoney {
   return { treasury, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, duties: 0, insurance: 0, prizeMoney: 0 };
@@ -56,7 +56,7 @@ function portAt(ship: ShipState, ports: readonly Port[], was: number, p: Economy
 export function stepEconomy(world: World, ports: readonly Port[], p: EconomyParams = ECONOMY): void {
   if (ports.length === 0) return;
   const eco = (world.economy ??= newEconomy(ports.length, p));
-  const free = Math.round(p.freeSeconds * STEP_HZ);
+  const free = Math.round(p.freeSeconds * STEPS_PER_SECOND);
   for (const ship of world.ships) {
     if (ship.sunk) {
       delete eco.calls[ship.id]; // a new life starts afresh
@@ -135,7 +135,7 @@ export function isPoor(world: World, port: number, p: EconomyParams = ECONOMY): 
   return !!money && money.treasury < (p.poorBelow ?? 0);
 }
 
-const MINUTE_STEPS = 60 * STEP_HZ;
+const MINUTE_STEPS = 60 * STEPS_PER_SECOND;
 
 /**
  * E2-1 (your answers of 16 Dec): once a minute every port earns from its own production (the only gold that is made) and pays

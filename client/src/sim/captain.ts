@@ -6,6 +6,7 @@
 //   - trade: the yard and the repairs cost him less, a port pays more for his prizes and jobs (out of its own treasury);
 //   - the surgeon: when a fight at sea is over, a part of the men lost in it comes back (they were only hurt).
 // Pure: no Phaser, no Math.random.
+import { STEPS_PER_SECOND } from './time';
 import { addGold } from './purse';
 import careerJson from '../data/career.json';
 import { crewOf } from './condition';
@@ -128,7 +129,7 @@ export function stepCaptain(world: World, c: CareerState, me: ShipState, p: Capt
   const fighting = (world.boardings ?? []).some((b) => b.attackerId === me.id || b.defenderId === me.id) || world.events.some((e) => e.type === 'hit' && e.shipId === me.id);
   if (lost > 0) c.hurt = { men: (c.hurt?.men ?? 0) + lost, tick: world.tick };
   else if (c.hurt && fighting) c.hurt.tick = world.tick;
-  if (!c.hurt || world.tick - c.hurt.tick < p.surgeon.calmSeconds * 30) return;
+  if (!c.hurt || world.tick - c.hurt.tick < p.surgeon.calmSeconds * STEPS_PER_SECOND) return;
   const room = Math.floor((SHIP_CLASSES[me.shipClass]?.crew ?? 0) - crewOf(me));
   const back = Math.min(room, Math.round(c.hurt.men * p.surgeon.sharePerPoint * skillPoints(c, 'surgeon')));
   delete c.hurt;

@@ -3,6 +3,7 @@
  * the shooter's own team that stands on that line and nearer than the target would take the ball. Pure rules, no random draw: the
  * "fire all the same" roll is a stable hash of the ship, the friend and the time (like `isBoldPair`), so a replay repeats.
  */
+import { STEP_SECONDS } from './time';
 import { SHIP_CLASSES } from './data';
 import { isHuman } from './captains';
 import { sameFlag } from './nation';
@@ -61,7 +62,7 @@ export function recklessness(bot: BotState, ship: ShipState, p: FriendFireParams
 
 /** Does this bot fire through the friend? A fresh roll every `rollSeconds`; a human friend counts double (half the chance). */
 export function firesThrough(world: World, bot: BotState, ship: ShipState, friend: ShipState, p: FriendFireParams): boolean {
-  const window = Math.floor((world.tick * (1 / 30)) / p.rollSeconds);
+  const window = Math.floor((world.tick * STEP_SECONDS) / p.rollSeconds);
   const risk = recklessness(bot, ship, p) * (isHuman(world, friend.id) ? p.humanFactor : 1);
   return hash01(ship.id, friend.id, window) < risk;
 }

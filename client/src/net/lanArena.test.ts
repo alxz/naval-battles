@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import { HostCore } from './lanBattle';
 import { parseHostMessage } from './protocol';
 import { RemoteSimulation } from './remoteSimulation';

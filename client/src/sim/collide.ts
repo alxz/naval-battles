@@ -25,7 +25,7 @@ import { DAMAGE, SHIP_CLASSES } from './data';
 import { damageHull } from './damage';
 import { touchesLand } from './land';
 import { inTruce } from './truce';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { DamageParams, Island, ShipParams, ShipState, World } from './types';
 
 /** Push direction (a unit vector from ship a toward ship b) and how deep the hulls overlap, or null. */

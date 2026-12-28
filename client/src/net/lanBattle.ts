@@ -24,7 +24,7 @@ import { Simulation } from '../sim/simulation';
 import { applySide, navyNationFor, playerNationFor } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation } from '../sim/nation';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import type { Command, Landing, ShipState, SimEvent, World } from '../sim/types';
 import { postsSeen } from '../sim/villageAssault';
 import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';

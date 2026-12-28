@@ -5,6 +5,7 @@
 //     sinks; when the food is gone men slip away, and one day a white flag goes up. Against it work the clock (the alarm calls the
 //     holder's ships, a relief comes in), a sortie, the guns of the village, and the chest that melts away.
 // Commands: villageSiege, villageBlock, villageSortie (sim/commands.ts). Numbers: data/assault.json `relief`, `siege`.
+import { STEPS_PER_SECOND } from './time';
 import { ASSAULT, fight, meetRelief } from './assault';
 import { humanIds, isHuman } from './captains';
 import { crewOf } from './condition';
@@ -87,13 +88,13 @@ export function besiege(world: World, ship: ShipState, on: boolean, p: AssaultPa
     if (!l.siege?.on || l.assault) return false;
     stopSiege(world, l);
     tell(world, l, v, { what: 'over' });
-    l.untilTick = world.tick + Math.round((isHuman(world, ship.id) ? VILLAGES.ownWindowSeconds : VILLAGES.decideSeconds) * 30);
+    l.untilTick = world.tick + Math.round((isHuman(world, ship.id) ? VILLAGES.ownWindowSeconds : VILLAGES.decideSeconds) * STEPS_PER_SECOND);
     return true;
   }
   if (siegeProblem(world, ship, p) !== null) return false;
   const food = foodOf(world, v, p);
   const help = reliefFor(world, l, v, p);
-  l.siege = { on: true, watches: 0, nextTick: world.tick + p.siege.watchSeconds * 30, food, foodStart: food, worn: 0, fled: 0, sorties: 0 };
+  l.siege = { on: true, watches: 0, nextTick: world.tick + p.siege.watchSeconds * STEPS_PER_SECOND, food, foodStart: food, worn: 0, fled: 0, sorties: 0 };
   if (help) {
     l.siege.relief = { ...help, rounds: help.rounds + p.siege.reliefLater };
     moveRelief(world, help, help.men, -1);
@@ -196,7 +197,7 @@ export function stepSieges(world: World, p: AssaultParams = ASSAULT, vp: Village
     }
     const s = p.siege;
     g.watches++;
-    g.nextTick = world.tick + s.watchSeconds * 30;
+    g.nextTick = world.tick + s.watchSeconds * STEPS_PER_SECOND;
     g.food = Math.max(0, g.food - 1);
     const hungry = g.food <= 0;
     g.worn = Math.min(s.wornMost, g.worn + (hungry ? s.hungry : s.fed));

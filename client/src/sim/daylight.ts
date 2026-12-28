@@ -3,6 +3,7 @@
 // what it does to the sight (visibility 1 by day, nightVisibility at night). A ship with lanterns lit is seen far at night (as a
 // light, not a flag); within a port's safe water and near a lighthouse the night is almost day. A world without
 // `world.daylight` (the old tests) is always day. Numbers: data/daylight.json.
+import { STEPS_PER_SECOND, onTheSecond, worldSeconds } from './time';
 import dayJson from '../data/daylight.json';
 import mapPicture from '../data/mapPicture.json';
 import { DAMAGE } from './data';
@@ -57,13 +58,13 @@ export function startDaylight(world: World, seed: number, p: DaylightParams = DA
 /** Seconds into the day now (0 = the first light of the morning). */
 export function dayClockS(world: World, p: DaylightParams = DAYLIGHT): number {
   if (!world.daylight) return p.dayLengthS * (p.morningShare + p.dayShare / 2); // no daylight: always noon
-  const s = world.daylight.startS + world.tick / 30;
+  const s = world.daylight.startS + worldSeconds(world);
   return ((s % p.dayLengthS) + p.dayLengthS) % p.dayLengthS;
 }
 
 /** GN-2d: which day it is (0 = the day the game began), for the town gazette. */
 export function dayNumber(world: World, p: DaylightParams = DAYLIGHT): number {
-  const s = (world.daylight?.startS ?? 0) + world.tick / 30;
+  const s = (world.daylight?.startS ?? 0) + worldSeconds(world);
   return Math.max(0, Math.floor(s / p.dayLengthS));
 }
 
@@ -157,7 +158,7 @@ export function computeLamps(world: World, p: DaylightParams = DAYLIGHT): Lamps 
 /** Once a second (and the first step): the lamps of the coast into the world. */
 export function stepLamps(world: World, p: DaylightParams = DAYLIGHT): void {
   if (!world.daylight) return;
-  if (world.tick % 30 === 0 || !world.lamps) world.lamps = computeLamps(world, p);
+  if (onTheSecond(world) || !world.lamps) world.lamps = computeLamps(world, p);
 }
 
 /** The lamps now: the world's own (stepLamps), else computed. */
@@ -265,7 +266,7 @@ export function lanternLevel(distanceM: number, light: number, fog: number, coun
 export function phaseChange(world: World, p: DaylightParams = DAYLIGHT): DayPhase | null {
   if (!world.daylight || world.tick === 0) return null;
   const now = phaseAt(dayClockS(world, p), p);
-  const before = phaseAt(((world.daylight.startS + (world.tick - 1) / 30) % p.dayLengthS + p.dayLengthS) % p.dayLengthS, p);
+  const before = phaseAt(((world.daylight.startS + (world.tick - 1) / STEPS_PER_SECOND) % p.dayLengthS + p.dayLengthS) % p.dayLengthS, p);
   return now !== before ? now : null;
 }
 

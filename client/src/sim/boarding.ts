@@ -13,6 +13,7 @@
  *
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
+import { onTheSecond } from './time';
 import { inCare } from './governorJobs';
 import { goldOf } from './purse';
 import { touchesLand } from './land';
@@ -462,7 +463,7 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
     }
   }
   // Ropes and items are refilled free in port (until the M5 market).
-  if (world.tick % 30 === 0) {
+  if (onTheSecond(world)) {
     for (const s of world.ships) {
       if (s.boardRopes !== undefined || s.boardItems !== undefined || s.boardPikes !== undefined) {
         const full = WAVE.stock[s.shipClass];

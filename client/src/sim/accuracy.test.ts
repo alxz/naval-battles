@@ -3,7 +3,8 @@ import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
 import type { AccuracyInputs } from './accuracy';
 import { GUNS, SHIP_CLASSES } from './data';
 import { landingSpread, orderBroadside, predictLanding } from './guns';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import type { ShipState, World } from './types';
 
 const sloop = SHIP_CLASSES['sloop']!;

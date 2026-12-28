@@ -4,7 +4,8 @@ import { aimElevation, aimPoint, avoidLand, avoidShips, broadsideHeading, fleeHe
 import { applyCommand } from './commands';
 import { BOTS, DAMAGE, SHIP_CLASSES } from './data';
 import { predictLanding } from './guns';
-import { STEP_SECONDS, stepWorld, targetSpeed } from './step';
+import { stepWorld, targetSpeed } from './step';
+import { STEP_SECONDS } from './time';
 import type { Island, ShipState, SimEvent, World } from './types';
 
 const sloop = SHIP_CLASSES['sloop']!;

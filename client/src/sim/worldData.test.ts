@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ISLANDS, SHIP_CLASSES, WORLD, reefs } from './data';
 import { bounds, pointInPolygon } from './geometry';
 import { touchesLand } from './land';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 
 const sloop = SHIP_CLASSES['sloop']!;

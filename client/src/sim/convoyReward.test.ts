@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
 import { CONVOY } from './convoy';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import { noteFights, noteJoins, openVoyage, statOf, stepVoyagePay } from './convoyReward';
 
 describe('UI 5: a caravan brought home is paid', () => {

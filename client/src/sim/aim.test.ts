@@ -3,7 +3,8 @@ import { applyCommand } from './commands';
 import { aimBearingRel, aimSpread, arcDegOf, elevationFor, settleStep, flightTable, gunReloadLeft, leadShareOf, maxRangeM, orderAimedFire, planAimedFire, readyGuns , scatterMulOf, settleSecondsOf } from './aim';
 import { ammoLeftOf } from './ammo';
 import { GUNS, SHIP_CLASSES } from './data';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { withPerfectGuns } from './testing';
 import type { ShipState, SimEvent, World } from './types';
 

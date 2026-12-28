@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bearingDegToHeadingRad, radToDeg, normalizeAngle } from './angles';
 import { WIND } from './data';
-import { STEP_SECONDS, WIND_DRIFT_TICKS, stepWorld } from './step';
+import { WIND_DRIFT_TICKS, stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { driftWind, intoTradeSector } from './wind';
 import { createWorld } from './world';
 

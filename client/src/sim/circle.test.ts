@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { circleHeadingRad, circleRudder, circleSteerRad } from './circle';
 import type { Circle } from './circle';
 import { SHIP_CLASSES } from './data';
-import { STEP_SECONDS, stepShip } from './step';
+import { stepShip } from './step';
+import { STEP_SECONDS } from './time';
 import type { ShipState } from './types';
 
 const sloop = SHIP_CLASSES['sloop']!;

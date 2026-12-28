@@ -6,6 +6,7 @@
 //     them up; if he takes them up himself they are silent;
 //   - a port or a village of the side within `placeM` (less in the dark) sees it with its own eyes: no witness is needed.
 // Pure: no Phaser, no Math.random.
+import { STEPS_PER_SECOND } from './time';
 import type careerJson from '../data/career.json';
 import { lightNow, visibilityForLight } from './daylight';
 import { LIFEBOAT } from './data';
@@ -50,7 +51,7 @@ function giveNews(world: World, s: ShipState, faction: string, p: WitnessParams,
 }
 
 /** Survivors in a boat: they tell when a ship takes them up or the boat comes ashore. */
-const boatNews = (world: World, sunkId: number, faction: string): Witness => ({ shipId: sunkId, boat: true, faction, tellTick: world.tick + Math.round(LIFEBOAT.seconds * 30) });
+const boatNews = (world: World, sunkId: number, faction: string): Witness => ({ shipId: sunkId, boat: true, faction, tellTick: world.tick + Math.round(LIFEBOAT.seconds * STEPS_PER_SECOND) });
 
 /** The free captain attacked `target`: who saw it. True: the shore saw it, the side knows at once. */
 export function saw(world: World, c: CareerState, me: ShipState, target: ShipState, faction: string, p: WitnessParams): boolean {
@@ -77,7 +78,7 @@ export function saw(world: World, c: CareerState, me: ShipState, target: ShipSta
 
 /** Ticks till the news is home from this far. */
 export function tellTicks(metres: number, p: WitnessParams): number {
-  return Math.round(Math.max(p.minSeconds, Math.min(p.maxSeconds, metres / p.tellMps)) * 30);
+  return Math.round(Math.max(p.minSeconds, Math.min(p.maxSeconds, metres / p.tellMps)) * STEPS_PER_SECOND);
 }
 
 function news(world: World, myId: number, faction: string, list: readonly Witness[]): World['events'][number] {
@@ -87,7 +88,7 @@ function news(world: World, myId: number, faction: string, list: readonly Witnes
 
 /** Whole seconds till the first of these is home. */
 export function secondsLeft(world: Pick<World, 'tick'>, list: readonly Witness[]): number {
-  return Math.max(0, Math.ceil((Math.min(...list.map((w) => w.tellTick)) - world.tick) / 30));
+  return Math.max(0, Math.ceil((Math.min(...list.map((w) => w.tellTick)) - world.tick) / STEPS_PER_SECOND));
 }
 
 /** Drop the witnesses for whom `gone` holds; their ships go back to their own business. */
@@ -126,7 +127,7 @@ export function stepWitnesses(world: World, c: CareerState, me: ShipState, p: Wi
       if ([...PORTS, ...(world.villages ?? [])].some((q) => dist(q, e) <= p.boatShoreM)) told.add(w.faction);
     } else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice === 'release') {
       const w = list.find((q) => !q.boat && q.shipId === e.shipId);
-      if (w) w.tellTick = Math.max(w.tellTick, world.tick + p.minSeconds * 30);
+      if (w) w.tellTick = Math.max(w.tellTick, world.tick + p.minSeconds * STEPS_PER_SECOND);
     }
   }
   forgetWitnesses(world, c, (w) => {

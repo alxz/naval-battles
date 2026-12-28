@@ -5,7 +5,8 @@ import { thinkAutopilot } from './autopilot';
 import { AUTOPILOT, BOTS } from './data';
 import { enemyNear, helmGrids, helmStep, knownIslands, lookout, maskedGrid } from './helm';
 import { buildWaterGrid, lineIsOpen } from './path';
-import { stepWorld, STEP_SECONDS } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 import type { AutoRoute, Island, World } from './types';
 

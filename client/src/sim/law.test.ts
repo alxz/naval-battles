@@ -8,7 +8,8 @@ import { ballDamage, isOffenderOf, lawRange, makeOffender, offenderNear, onBroad
 import { canRepair } from './repair';
 import { PORTS, isDocked, stepPortRepair } from './port';
 import type { Port } from './port';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 
 const port: Port = { name: 'Test port', x: 1000, y: 1000, berths: 3 };

@@ -2,6 +2,7 @@
 // their own: the same slot gives the same offers). A contract is a carry job from the port you lie in to another port of the same owner:
 // valuables, a spy, or a VIP (14 minutes). Pay comes from the treasury of the port that gave the job, when you land the load; a poor port
 // offers less. One contract a ship. Pure sim: no Phaser, seeded (the slot, the port), no Math.random.
+import { STEPS_PER_MINUTE, STEPS_PER_SECOND, worldSeconds } from './time';
 import { lightNow } from './daylight';
 import { SHIP_CLASSES } from './data';
 import { inKrakenWater, startCurse, summonKraken } from './legends';
@@ -89,7 +90,7 @@ export function hash(a: number, b: number): number {
 }
 
 export function slotOf(world: World): number {
-  return Math.floor(world.tick / 30 / SLOT_SECONDS);
+  return Math.floor(worldSeconds(world) / SLOT_SECONDS);
 }
 
 /** The gold of a job between two ports. */
@@ -224,7 +225,7 @@ export function acceptContract(world: World, ship: ShipState, offerIndex: number
   const more = Math.max(0, offer.pay - potOf(world, jobKey(at, offer.kind, goalKeyOf(offer)))); // LAN-1: what is held back for a rival serves for both
   if (purse && purse.treasury < more) return 'poor'; // QB-1: the pay is held back, the port must have it
   const prey = offer.targetId !== undefined ? world.ships.find((s) => s.id === offer.targetId) : undefined;
-  const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, toName: offer.toName, ...(offer.toVillage !== undefined ? { toVillage: offer.toVillage } : {}), ...(offer.targetId !== undefined ? { targetId: offer.targetId } : {}), ...(prey ? { tipX: Math.round(prey.x), tipY: Math.round(prey.y) } : {}), ...(offer.kind === 'epicMap' || offer.kind === 'epicBeak' ? { stage: 'fetch' as const } : {}), ...(offer.nightOnly ? { nightOnly: true } : {}), ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * 60 * 30 } : {}) };
+  const c: Contract = { shipId: ship.id, kind: offer.kind, fromPort: at, toPort: offer.toPort, pay: offer.pay, acceptedTick: world.tick, toName: offer.toName, ...(offer.toVillage !== undefined ? { toVillage: offer.toVillage } : {}), ...(offer.targetId !== undefined ? { targetId: offer.targetId } : {}), ...(prey ? { tipX: Math.round(prey.x), tipY: Math.round(prey.y) } : {}), ...(offer.kind === 'epicMap' || offer.kind === 'epicBeak' ? { stage: 'fetch' as const } : {}), ...(offer.nightOnly ? { nightOnly: true } : {}), ...(purse ? { escrow: true } : {}), ...(offer.limitMin ? { deadlineTick: world.tick + offer.limitMin * STEPS_PER_MINUTE } : {}) };
   if (isMission(c.kind) && !startMission(world, c, ports)) return 'gone'; // MIS-1: its ships put to sea
   if (purse) purse.treasury -= more; // ... (escrow)
   (world.contracts ??= []).push(c);
@@ -289,7 +290,7 @@ export interface DropCost {
 /** REP-1: what it costs to give up his job now. The words of the screen and the rule both come from here. */
 export function dropCost(world: World, ship: ShipState, c: Contract, ports: readonly Port[] = PORTS): DropCost {
   const side = sideOf(c, ports);
-  if (world.tick - c.acceptedTick <= STANDING.graceSeconds * 30) return { side, free: true, by: 0, cheat: false, gold: 0, theft: false };
+  if (world.tick - c.acceptedTick <= STANDING.graceSeconds * STEPS_PER_SECOND) return { side, free: true, by: 0, cheat: false, gold: 0, theft: false };
   const worth = isCostly(c.kind) && safePortIndex(ship.x, ship.y, ports) !== c.fromPort ? Math.round(c.pay * STANDING.cargoShare) : 0;
   const theft = worth > 0 && goldOf(world, ship) < worth;
   return { side, free: false, ...dropPrice(ship, side, theft), gold: worth, theft };

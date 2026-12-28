@@ -1,3 +1,4 @@
+import { STEPS_PER_SECOND } from '../sim/time';
 import Phaser from 'phaser';
 import type { Happening, World } from '../sim/types';
 
@@ -22,7 +23,7 @@ export class FindsView {
     const k = Math.max(1.5, s * 1.5); // a little bigger than life, so a find is not lost at zoom 1
     const down = world.wind.fromRad + Math.PI;
     for (const h of finds) {
-      const left = (h.untilTick - world.tick) / 30;
+      const left = (h.untilTick - world.tick) / STEPS_PER_SECOND;
       if (left < 20 && Math.floor(this.clock * 4) % 2 === 0) continue;
       const x = h.x * s;
       const y = h.y * s;

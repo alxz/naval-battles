@@ -9,6 +9,7 @@
 //   attack SO-2: he lies broadside on and the bosun fires (sim/attack.ts); below attackHullShare of your hull he breaks off and
 //          evades; a struck or beaten ship he brings alongside, the boarding is yours. A village: he silences its guns.
 // Pure rules: no Phaser, no randomness.
+import { STEPS_PER_SECOND } from './time';
 import { nearestHead } from './hydra';
 import { sideOfCaptain } from './captains';
 import { isFree, neutralTo } from './career';
@@ -245,13 +246,13 @@ export function orderStep(world: World, route: AutoRoute, me: ShipState, islands
   const armed = ships.find((s) => s.kind !== 'merchant' && s.distance <= p.meetM);
   let callFriends = false;
   if (!ships.some((s) => s.kind !== 'merchant')) delete route.calledTick;
-  if (armed && o.friends && (route.calledTick === undefined || world.tick - route.calledTick >= Math.round(p.callAgainSeconds * 30)) && helpWouldCome(world, me)) {
+  if (armed && o.friends && (route.calledTick === undefined || world.tick - route.calledTick >= Math.round(p.callAgainSeconds * STEPS_PER_SECOND)) && helpWouldCome(world, me)) {
     route.calledTick = world.tick;
     callFriends = true;
   }
 
   const finish = (ignoreId?: number): void => {
-    if (ignoreId !== undefined) route.ignore = { id: ignoreId, untilTick: world.tick + Math.round(p.ignoreSeconds * 30) };
+    if (ignoreId !== undefined) route.ignore = { id: ignoreId, untilTick: world.tick + Math.round(p.ignoreSeconds * STEPS_PER_SECOND) };
     endMeeting(route);
     meet = undefined;
   };

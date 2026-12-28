@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from './arena';
 import { Simulation } from './simulation';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 
 describe('E1-4b: a caravan keeps together (your arena 15 Dec: the traders ran off one by one)', () => {
   it('in ten minutes a follower that is not fleeing is seldom more than 2500 m from her leader', () => {

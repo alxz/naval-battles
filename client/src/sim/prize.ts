@@ -1,3 +1,4 @@
+import { STEP_SECONDS } from './time';
 import { addGold, goldOf } from './purse';
 import { nextRandom } from './random';
 import { touchesLand } from './land';
@@ -425,10 +426,9 @@ export function prizeSecondsLeft(world: World, captain: Captain | undefined): nu
   const w = captain?.prizeWindow;
   if (!world.net || !w) return undefined;
   const opened = w.openedTick ?? world.tick;
-  return Math.max(0, Math.ceil(NET.prizeWindowSeconds - (world.tick - opened) * STEP_SECONDS_PRIZE));
+  return Math.max(0, Math.ceil(NET.prizeWindowSeconds - (world.tick - opened) * STEP_SECONDS));
 }
 
-const STEP_SECONDS_PRIZE = 1 / 30; // the fixed step (sim/step.ts STEP_SECONDS; not imported: step.ts imports this file)
 
 /** MP-2 (LAN): a plunder window that was not answered in time: the bot rule decides for the captain. */
 function prizeTimeouts(world: World, p: PrizeParams): void {
@@ -436,7 +436,7 @@ function prizeTimeouts(world: World, p: PrizeParams): void {
     const w = c.prizeWindow;
     if (!w) continue;
     if (w.openedTick === undefined) w.openedTick = world.tick; // a window from a world saved before MP-2
-    if ((world.tick - w.openedTick) * STEP_SECONDS_PRIZE < NET.prizeWindowSeconds) continue;
+    if ((world.tick - w.openedTick) * STEP_SECONDS < NET.prizeWindowSeconds) continue;
     const captor = world.ships.find((s) => s.id === c.shipId);
     const prize = world.ships.find((s) => s.id === w.prizeId);
     delete c.prizeWindow;

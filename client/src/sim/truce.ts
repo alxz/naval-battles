@@ -5,7 +5,7 @@
  */
 import { DAMAGE, WAVE } from './data';
 import { PORTS } from './port';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { World } from './types';
 
 /** Start (or renew) the pause between two ships. */

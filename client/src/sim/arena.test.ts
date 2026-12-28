@@ -4,7 +4,7 @@ import { ARENA, arenaLineup, chooseTargets, noteHits, createArenaWorld, stepAren
 import { AMMO, ISLANDS, reefs, SHIP_CLASSES, WORLD } from './data';
 import { touchesLand } from './land';
 import { Simulation } from './simulation';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 
 describe('createArenaWorld', () => {
   it('six bots of mixed classes, each on its own side (but an escort with its trader), named and numbered, in open water and apart', () => {

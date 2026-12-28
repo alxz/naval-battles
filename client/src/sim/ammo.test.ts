@@ -5,7 +5,7 @@ import { chooseAmmo } from './bot';
 import { applyCommand } from './commands';
 import { AMMO, BOTS, GUNS, SHIP_CLASSES } from './data';
 import { predictLanding } from './guns';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 
 const sloop = SHIP_CLASSES['sloop']!;

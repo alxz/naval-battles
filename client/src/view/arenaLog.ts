@@ -1,6 +1,7 @@
 // The auto-bot arena log (M3 step 2): plain lines a person can read, kept to a fixed size.
 // Pure: no Phaser and no browser here; the scene stores it and offers it as a download.
 
+import { STEPS_PER_MINUTE, STEP_SECONDS, onTheSecond, worldSeconds } from '../sim/time';
 import { dayNumber } from '../sim/daylight';
 import { lightNow } from '../sim/daylight';
 import { isPirate } from '../sim/nation';
@@ -400,7 +401,7 @@ export class ArenaLog {
     const afloat = world.ships.filter((x) => !x.sunk && !x.prizeOf);
     const pirates = afloat.filter((x) => isPirate(x)).length;
     const renegades = afloat.filter((x) => !isPirate(x) && world.bots.some((b) => b.shipId === x.id && b.renegade)).length;
-    this.census.push({ min: Math.round(world.tick / 1800), pirates, renegades, all: afloat.length });
+    this.census.push({ min: Math.round(world.tick / STEPS_PER_MINUTE), pirates, renegades, all: afloat.length });
     this.add(now, `CENSUS: ${pirates} pirates and ${renegades} renegades of ${afloat.length} ships afloat`);
   }
 
@@ -444,7 +445,7 @@ export class ArenaLog {
       if (e.type === 'sunk') this.portStats.addNews(`${cap(calledShip(world, e.shipId))} went down${e.byShipId >= 0 && e.byShipId !== e.shipId ? `, sunk by ${calledShip(world, e.byShipId)}` : ''}.`);
       else if (e.type === 'captured' && !e.retaken) this.portStats.addNews(`${cap(calledShip(world, e.shipId))} was taken by boarding by ${calledShip(world, e.byShipId)}.`);
     }
-    const now = world.tick * (1 / 30);
+    const now = world.tick * STEP_SECONDS;
     const arena = world.arena;
     if (world.sight && world.tick % 10 === 0) {
       for (const s of world.sight) {
@@ -452,7 +453,7 @@ export class ArenaLog {
         this.sightVisible += s.contacts.filter((c) => c.visible).length;
       }
     }
-    if (world.tick % 30 === 0) {
+    if (onTheSecond(world)) {
       for (const sh of world.ships) {
         if (!SHIP_CLASSES[sh.shipClass]?.trader || sh.sunk || sh.prizeOf || sh.struck) {
           this.guardState.delete(sh.id);
@@ -463,7 +464,7 @@ export class ArenaLog {
         this.guardSeconds[guarded ? 'guarded' : 'alone']++;
       }
     }
-    if (world.tick % 30 === 0) this.sampleCaravans(world, now);
+    if (onTheSecond(world)) this.sampleCaravans(world, now);
     if (world.tick % 18000 === 0 && world.tick > 0) this.censusPirates(world, now); // LS-5b: every 10 minutes
     for (const e of events) {
       if ((e.type === 'sunk' || e.type === 'captured') && this.guardState.has(e.shipId)) {
@@ -1137,7 +1138,7 @@ export class ArenaLog {
 
   /** Bot modes: a line when they change (M4b 5c: all of them, so that a bot that circles can be explained). */
   modeChanged(world: World, shipId: number, mode: string): void {
-    const now = world.tick * (1 / 30);
+    const now = world.tick * STEP_SECONDS;
     const ship = world.ships.find((s) => s.id === shipId);
     const state = ship ? ` [${conditionText(ship)}]` : '';
     if (mode === 'flee') this.add(now, `${who(world, shipId)} flees${state}`);
@@ -1248,7 +1249,7 @@ export class ArenaLog {
     const head = [
       arena ? `${ABOUT.title} — auto-bot arena log` : `${ABOUT.title} — battle log (you against bots)`,
       creditLine(),
-      `started ${startedAt}, game time now ${clock(world.tick / 30)}`,
+      `started ${startedAt}, game time now ${clock(worldSeconds(world))}`,
       this.dropped > 0 ? `(the oldest ${this.dropped} lines were dropped: the log keeps the last ${this.max})` : '',
       '',
     ].filter((l, i) => l !== '' || i === 4);

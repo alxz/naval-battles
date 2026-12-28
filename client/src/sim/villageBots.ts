@@ -5,6 +5,7 @@
 //   - the ALARM: while boats lie ashore at a village that has an owner, the owner's warships near enough turn on the ship at the
 //     pier (the village's smoke and drums, as a friend is called to your fight, sim/friends.ts). Humans' villages are guarded too.
 // Pure and deterministic (the world's seeded random numbers only).
+import { STEPS_PER_SECOND } from './time';
 import { MISSIONS } from './missions';
 import { ASSAULT } from './assault';
 import { mayRevolt, revoltChance } from './spies';
@@ -174,11 +175,11 @@ export function raidStep(world: World, bot: BotState, ship: ShipState, p = VILLA
       delete bot.stormed;
       return [{ type: 'villageLeave', shipId: ship.id }];
     }
-    const waited = world.tick - (landing.untilTick - Math.round(p.decideSeconds * 30));
+    const waited = world.tick - (landing.untilTick - Math.round(p.decideSeconds * STEPS_PER_SECOND));
     if (landing.assault?.asked || landing.assault?.waiting) return sails(ship, 0); // VB-1d: the holder thinks about the terms
     // VB-1d: a living captain's village: the bot takes longer, so that he can post his guard.
     const wait = !landing.assault && holderOf(world, v, ship.id) ? ASSAULT.alarmSeconds : p.botDecideSeconds;
-    if (!landing.siege?.on && waited < Math.round(wait * 30)) return sails(ship, 0);
+    if (!landing.siege?.on && waited < Math.round(wait * STEPS_PER_SECOND)) return sails(ship, 0);
     const most = menToLand(ship);
     if (landing.assault) return nextRound(world, bot, ship, landing.assault);
     if (landing.siege?.on && bot.siegeWatch === landing.siege.watches) return sails(ship, 0); // VB-2e: he thinks once a watch
@@ -280,7 +281,7 @@ export function stepPostOrders(world: World, p: VillageParams = VILLAGES): void 
   const posts = world.villages.filter((v) => p.toll.posts.includes(v.name));
   for (const [key, free] of crews) {
     const last = world.postOrders?.[key];
-    if (busy.has(key) || (last && world.tick - last.tick < p.toll.orderEverySeconds * 30)) continue;
+    if (busy.has(key) || (last && world.tick - last.tick < p.toll.orderEverySeconds * STEPS_PER_SECOND)) continue;
     let best: { ship: ShipState; bot: BotState; v: Village } | undefined;
     let bestD = p.toll.orderRangeM;
     for (const { ship, bot } of free) {
@@ -319,7 +320,7 @@ function canAnswer(world: World, f: ShipState, lander: ShipState): boolean {
  * alarmRangeM that are not fighting somebody in view are told where the landing ship lies, and take it for their target.
  */
 export function stepVillageAlarm(world: World, p = VILLAGES): void {
-  if (!world.villages || !world.landings?.length || world.tick % Math.round(p.alarmEverySeconds * 30) !== 0 || !world.sight) return;
+  if (!world.villages || !world.landings?.length || world.tick % Math.round(p.alarmEverySeconds * STEPS_PER_SECOND) !== 0 || !world.sight) return;
   for (const l of world.landings) {
     const v = world.villages.find((x) => x.id === l.villageId);
     const lander = world.ships.find((s) => s.id === l.shipId);

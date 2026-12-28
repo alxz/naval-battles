@@ -6,6 +6,7 @@
 //   - a dropped job shuts that house for a game day; three in a row make a cheat.
 // Bots have none. Not to be mixed up with `reputation()` of sim/career.ts (one word that follows from who is his enemy), nor with the flag.
 // Pure: no Phaser, no Math.random.
+import { STEPS_PER_SECOND } from './time';
 import standingJson from '../data/standing.json';
 import type { ReputeWhy, ShipState, World } from './types';
 
@@ -69,7 +70,7 @@ export const houseKey = (port: number, payer?: string): string => `${payer ?? 'p
 
 /** Seconds until this house gives him work again (0: now). */
 export function shutFor(world: Pick<World, 'tick'>, ship: Known, house: string): number {
-  return Math.max(0, Math.ceil(((ship.repute?.shut?.[house] ?? 0) - world.tick) / 30));
+  return Math.max(0, Math.ceil(((ship.repute?.shut?.[house] ?? 0) - world.tick) / STEPS_PER_SECOND));
 }
 
 export type NoWork = 'cheat' | 'shut';
@@ -103,7 +104,7 @@ export function brokeWord(world: World, ship: ShipState, side: string | undefine
   const price = dropPrice(ship, side, theft, p);
   const n = (ship.repute?.drops?.[side] ?? 0) + 1;
   const shut = Object.fromEntries(Object.entries(ship.repute?.shut ?? {}).filter(([, until]) => until > world.tick));
-  shut[house] = world.tick + p.closedSeconds * 30;
+  shut[house] = world.tick + p.closedSeconds * STEPS_PER_SECOND;
   ship.repute = { points: {}, ...ship.repute, shut, drops: { ...ship.repute?.drops, [side]: price.cheat ? 0 : n } };
   addStanding(world, ship, side, price.by, price.cheat ? 'cheat' : theft ? 'theft' : 'dropped', p);
 }

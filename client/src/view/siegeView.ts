@@ -1,4 +1,5 @@
 // VB-2e: the siege and the relief on the screens: numbers and words. Pure (scenes/AssaultScreen.ts, WallsScreen.ts, SiegeCard.ts draw them).
+import { STEPS_PER_SECOND } from '../sim/time';
 import { mayBlock } from '../sim/assault';
 import { SHIP_CLASSES } from '../sim/data';
 import { sameFlag } from '../sim/nation';
@@ -55,7 +56,7 @@ export function siegeView(world: World, l: Landing, me: ShipState | undefined): 
     foodShare: Math.min(1, g.food / Math.max(1, g.foodStart)),
     hungry: g.food <= 0,
     watches: g.watches,
-    next: Math.max(1, Math.ceil((g.nextTick - world.tick) / 30)),
+    next: Math.max(1, Math.ceil((g.nextTick - world.tick) / STEPS_PER_SECOND)),
     gold: Math.round(chestAfter(l) * 100),
     fled: g.fled,
     sortieIn: sortieWait(l),

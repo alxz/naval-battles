@@ -45,7 +45,7 @@ import { LINE } from '../src/net/lineWatch';
 import { NET } from '../src/sim/data';
 import { cleanName, MAX_MESSAGE_BYTES, parseClientMessage } from '../src/net/protocol';
 import type { HostMessage } from '../src/net/protocol';
-import { STEP_SECONDS } from '../src/sim/step';
+import { STEP_SECONDS } from '../src/sim/time';
 import { BUILD_LABEL } from '../src/view/buildLabel';
 
 const typed = hostOptions(process.argv.slice(2));

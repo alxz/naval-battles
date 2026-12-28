@@ -19,7 +19,7 @@ import { makeFog } from '../src/sim/fog';
 import { startDaylight } from '../src/sim/daylight';
 import { startWeather } from '../src/sim/weather';
 import { Simulation } from '../src/sim/simulation';
-import { STEP_SECONDS } from '../src/sim/step';
+import { STEP_SECONDS } from '../src/sim/time';
 import { ArenaLog, headerLines } from '../src/view/arenaLog';
 import { BUILD_LABEL } from '../src/view/buildLabel';
 

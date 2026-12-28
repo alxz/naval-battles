@@ -4,7 +4,7 @@ import { arcDegOf, maxRangeM } from '../sim/aim';
 import { GUNS } from '../sim/data';
 import { gunsOn, landingSpread, predictLanding, reloadLeft, sideAngleRad } from '../sim/guns';
 import { turnAbout } from '../view/chaserAim';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import type { RakeEnd, ShipParams, ShipState, Side } from '../sim/types';
 import { rakeCones } from '../view/rakeView';
 

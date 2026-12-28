@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DAMAGE, SHIP_CLASSES, UPWIND } from './data';
-import { STEP_SECONDS, damageSpeedFactor, damagedSpeed, sailingInfo, stepShip, stepWorld, targetSpeed, windFactor } from './step';
+import { damageSpeedFactor, damagedSpeed, sailingInfo, stepShip, stepWorld, targetSpeed, windFactor } from './step';
+import { STEP_SECONDS } from './time';
 import type { ShipState, WindNow } from './types';
 import { createWorld } from './world';
 

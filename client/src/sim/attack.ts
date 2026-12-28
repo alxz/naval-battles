@@ -10,7 +10,7 @@ import { BOARDING, BOTS, FRIEND_FIRE, SHIP_CLASSES } from './data';
 import { friendOnLine } from './fireLine';
 import { gunsOn, predictLanding } from './guns';
 import { protectedByPort } from './law';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { AutoRoute, BotParams, Command, Island, OrderParams, ShipState, World } from './types';
 
 type Meet = NonNullable<AutoRoute['meet']>;

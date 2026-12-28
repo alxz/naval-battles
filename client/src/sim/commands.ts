@@ -33,7 +33,7 @@ import { buyRumour, dropRumour } from './tavern';
 import { clamp } from './math';
 import { cleanOrders } from './orders';
 import { nearestOpenWater } from './spawn';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { Command, World } from './types';
 
 /** Change the world according to one command. Unknown ships are ignored. */

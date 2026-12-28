@@ -1,3 +1,4 @@
+import { worldSeconds } from '../sim/time';
 import Phaser from 'phaser';
 import { cellDepth } from '../sim/weather';
 import { lightNow } from '../sim/daylight';
@@ -71,7 +72,7 @@ export class WeatherView {
   private lightning(g: Phaser.GameObjects.Graphics, world: World, s: number, k: number, view: { x: number; y: number; half: number }): void {
     const w = world.weather;
     if (!w) return;
-    const t = world.tick / 30;
+    const t = worldSeconds(world);
     const day = lightNow(world) >= 0.6;
     let screen = 0;
     for (const c of w.cells) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { captainOf, humanIds } from '../sim/captains';
 import { NET } from '../sim/data';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import { createWorld } from '../sim/world';
 import type { World } from '../sim/types';
 import { HostCore } from './lanBattle';

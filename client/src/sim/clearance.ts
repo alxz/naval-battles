@@ -6,7 +6,8 @@ import { degToRad, normalizeAngle, twaDeg } from './angles';
 import { landAhead } from './bot';
 import { hullGap } from './collide';
 import { AUTOPILOT, polarOf, SHIP_CLASSES } from './data';
-import { STEP_SECONDS, steerShare } from './step';
+import { steerShare } from './step';
+import { STEP_SECONDS } from './time';
 import type { ClearParams, Dodge, Island, ShipParams, ShipState, World } from './types';
 
 /** How a heading does: the least room (m) it leaves beyond what is asked; 0 or more is clear. */

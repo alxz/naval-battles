@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-2 three tools for the developer, the game is the same: npm run baseline tells whether a change altered the play, npm run fuzz lets a program give random orders and looks whether the world stays whole, and TypeScript now asks what happens when a place in a list is empty';
+export const BUILD_NOTE = 'AU2-3 the clock of the world has one place in the code: 30 steps a second stood as a bare number in many files and in 11 of them under six different names. The game is the same';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

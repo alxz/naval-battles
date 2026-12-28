@@ -6,6 +6,7 @@
 // A taken village flies its captor's flag, gathers gold in its treasury and (a captain's) grows a man every few minutes.
 // Pure rules: no Phaser; random draws only from the world's seeded RNG. VIL-3: bots raid villages too (sim/villageBots.ts).
 
+import { STEPS_PER_SECOND, onTheSecond } from './time';
 import mapPicture from '../data/mapPicture.json';
 import villagesJson from '../data/villages.json';
 import { refillAmmo } from './ammo';
@@ -271,7 +272,7 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
     ship.gold = goldOf(world, ship) + gold;
     ammo = refillAmmo(ship);
   }
-  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, since: world.tick, untilTick: world.tick + Math.round((own || isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * 30), estimate, shown, ...(!own && hiredFor(world, ship.id, v.id) ? { deeds: { done: [], alarmed: false, spied: true, gateOpen: false, insider: true, informer: true } } : {}) }); // VB-2f: your man lives here
+  (world.landings ??= []).push({ shipId: ship.id, villageId: v.id, since: world.tick, untilTick: world.tick + Math.round((own || isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * STEPS_PER_SECOND), estimate, shown, ...(!own && hiredFor(world, ship.id, v.id) ? { deeds: { done: [], alarmed: false, spied: true, gateOpen: false, insider: true, informer: true } } : {}) }); // VB-2f: your man lives here
   learn(world, key, v, estimate);
   const relation = own ? 'own' : shown === 'none' ? 'unknown' : 'foe';
   world.events.push({ type: 'villageLanded', shipId: ship.id, villageId: v.id, relation, shown, estimate, gold, ammo });
@@ -309,7 +310,7 @@ export function moveCrew(world: World, ship: ShipState, ashore: number, p: Villa
   ship.crew = crewOf(ship) - n;
   learn(world, sideKey(world, ship), v, v.men);
   world.events.push({ type: 'villageCrew', shipId: ship.id, villageId: v.id, ashore: n, garrison: v.men });
-  l.untilTick = world.tick + Math.round(p.ownWindowSeconds * 30); // any action restarts the clock
+  l.untilTick = world.tick + Math.round(p.ownWindowSeconds * STEPS_PER_SECOND); // any action restarts the clock
   return true;
 }
 
@@ -339,7 +340,7 @@ export function stepVillages(world: World, p: VillageParams = VILLAGES): void {
       else withdrawFrom(world, ship, p, 'timeout');
     }
   }
-  if (world.tick % 30 !== 0) return;
+  if (!onTheSecond(world)) return;
   const captains = humanIds(world)
     .map((id) => world.ships.find((s) => s.id === id))
     .filter((s): s is ShipState => !!s && !s.sunk);

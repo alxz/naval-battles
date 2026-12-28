@@ -3,6 +3,7 @@
 // (direction and elevation); `orderAimedFire` in guns.ts turns that plan into shots. The screen uses the same plan to
 // show "OUT OF ARC" and the scatter ellipse, so the picture and the shot always agree.
 
+import { STEP_SECONDS } from './time';
 import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
 import { ammoGuns, loadableAmmo, spendAmmo } from './ammo';
 import { nextGaussian, nextRandom } from './random';
@@ -15,7 +16,6 @@ import type { GunParams, PendingShot, ShipParams, ShipState, Side, World } from 
 
 const SIDES: readonly Side[] = ['port', 'starboard', 'bow', 'stern'];
 /** The step used to fly the test ball of the range table (the same as the simulation's). */
-const TABLE_DT = 1 / 30;
 const TABLE_STEPS = 200;
 
 /** How a point may fail to be served: no gun bears on it, it is too far, every gun that bears is still loading, or nobody can man them. */
@@ -64,7 +64,7 @@ export function flightTable(g: GunParams): FlightTable {
     for (let i = 0; i <= TABLE_STEPS; i++) {
       const elev = degToRad((i / TABLE_STEPS) * g.maxElevationDeg);
       const ball = { id: 0, shipId: 0, x: 0, y: 0, z: g.gunHeight, vx: Math.cos(elev) * g.muzzleSpeed, vy: 0, vz: Math.sin(elev) * g.muzzleSpeed, ageSeconds: 0 };
-      while (ball.z > 0 && ball.ageSeconds < g.maxBallSeconds) stepBall(ball, TABLE_DT, g);
+      while (ball.z > 0 && ball.ageSeconds < g.maxBallSeconds) stepBall(ball, STEP_SECONDS, g);
       t.range[i] = ball.x;
       t.time[i] = ball.ageSeconds;
     }
@@ -250,7 +250,7 @@ export function orderAimedFire(
   x: number,
   y: number,
   opts: { targetId?: number; volley?: boolean; settle?: number; single?: boolean } = {},
-  stepSeconds = 1 / 30,
+  stepSeconds = STEP_SECONDS,
   g: GunParams = GUNS,
 ): AimPlan {
   const params = SHIP_CLASSES[ship.shipClass];

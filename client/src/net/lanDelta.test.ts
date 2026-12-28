@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NET } from '../sim/data';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import { createWorld } from '../sim/world';
 import { HostCore, roundNumbers, slimWorld, warmUpHost } from './lanBattle';
 import type { HostMessage } from './protocol';

@@ -4,13 +4,13 @@
 // AG-1 (your log 24 Dec: 113 s and 145 s aground): a captain gets the same help, but he has to call for it: after
 // `offerSeconds` aground the command `callBoats` sets his boats to pull, and `towSeconds` later the ship is in open water.
 
+import { STEPS_PER_SECOND } from './time';
 import { boardingOf } from './boarding';
 import { isHuman } from './captains';
 import { BOTS, DAMAGE, ISLANDS, SHIP_CLASSES, WORLD } from './data';
 import { nearestOpenWater } from './spawn';
 import type { BotParams, DamageParams, ShipState, World } from './types';
 
-const STEP_HZ = 30;
 const TOW_RADIUS_M = 1600;
 const TOW_MARGIN_M = 60; // E1-4c: the boats tow her well clear of the quay (arena 1526: towed to 49 m from a quay ship, a fluyt stuck again)
 
@@ -24,20 +24,20 @@ function partyAshore(world: World, shipId: number): boolean {
 /** May this captain call his boats now? */
 export function boatsOffered(world: World, ship: ShipState, p: AgroundParams = DAMAGE.aground): boolean {
   if (!isHuman(world, ship.id) || ship.sunk || ship.struck || ship.towSteps !== undefined) return false;
-  if ((ship.groundedSteps ?? 0) < Math.round(p.offerSeconds * STEP_HZ)) return false;
+  if ((ship.groundedSteps ?? 0) < Math.round(p.offerSeconds * STEPS_PER_SECOND)) return false;
   return !boardingOf(world, ship.id) && !partyAshore(world, ship.id);
 }
 
 export function callBoats(world: World, ship: ShipState, p: AgroundParams = DAMAGE.aground): boolean {
   if (!boatsOffered(world, ship, p)) return false;
   ship.towSteps = 0;
-  world.events.push({ type: 'boatsCalled', shipId: ship.id, seconds: Math.round((ship.groundedSteps ?? 0) / STEP_HZ) });
+  world.events.push({ type: 'boatsCalled', shipId: ship.id, seconds: Math.round((ship.groundedSteps ?? 0) / STEPS_PER_SECOND) });
   return true;
 }
 
 /** Whole seconds until the boats have her off, or null when they are not pulling. */
 export function boatsLeftSeconds(ship: ShipState, p: AgroundParams = DAMAGE.aground): number | null {
-  return ship.towSteps === undefined ? null : Math.max(0, Math.ceil(p.towSeconds - ship.towSteps / STEP_HZ));
+  return ship.towSteps === undefined ? null : Math.max(0, Math.ceil(p.towSeconds - ship.towSteps / STEPS_PER_SECOND));
 }
 
 function forget(ship: ShipState): void {
@@ -64,7 +64,7 @@ function stepCaptain(world: World, ship: ShipState, p: AgroundParams): void {
   if (!ship.aground) {
     if (ship.groundedSteps === undefined) return;
     ship.clearSteps = (ship.clearSteps ?? 0) + 1;
-    if (ship.clearSteps >= Math.round(p.clearSeconds * STEP_HZ)) forget(ship);
+    if (ship.clearSteps >= Math.round(p.clearSeconds * STEPS_PER_SECOND)) forget(ship);
     return;
   }
   delete ship.clearSteps;
@@ -75,8 +75,8 @@ function stepCaptain(world: World, ship: ShipState, p: AgroundParams): void {
     return;
   }
   ship.towSteps++;
-  if (ship.towSteps < Math.round(p.towSeconds * STEP_HZ)) return;
-  const aground = Math.round(ship.groundedSteps / STEP_HZ);
+  if (ship.towSteps < Math.round(p.towSeconds * STEPS_PER_SECOND)) return;
+  const aground = Math.round(ship.groundedSteps / STEPS_PER_SECOND);
   forget(ship);
   if (!towToOpenWater(world, ship, aground)) return;
   // She lies still with her sails in, and no old course drives her back onto the same shore.
@@ -85,7 +85,7 @@ function stepCaptain(world: World, ship: ShipState, p: AgroundParams): void {
 }
 
 export function stepTowFree(world: World, p: BotParams = BOTS, a: AgroundParams = DAMAGE.aground): void {
-  const limit = Math.round(p.towFreeSeconds * STEP_HZ);
+  const limit = Math.round(p.towFreeSeconds * STEPS_PER_SECOND);
   for (const ship of world.ships) {
     if (isHuman(world, ship.id)) {
       stepCaptain(world, ship, a);

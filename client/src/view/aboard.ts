@@ -1,5 +1,6 @@
 // FUN-1: the words of the small incidents on board (sim/aboard.ts): the card, what each answer brings, the messages. What is written on a button
 // comes from the numbers of data/aboard.json, so it is always what happens. Pure: no Phaser, no page.
+import { STEPS_PER_MINUTE } from '../sim/time';
 import { sideName } from './goodName';
 import { huntName } from '../sim/contracts';
 import { ABOARD, answerDoes, answersOf, canAnswer } from '../sim/aboard';
@@ -122,7 +123,7 @@ export function aboardMessage(e: SimEvent, myId: number): AboardMessage | null {
 export function errandPins(world: Pick<World, 'aboard' | 'tick'>, myId: number): TaskPin[] {
   const e = world.aboard?.[myId]?.errand;
   if (!e) return [];
-  const min = Math.max(1, Math.ceil((e.untilTick - world.tick) / 1800));
+  const min = Math.max(1, Math.ceil((e.untilTick - world.tick) / STEPS_PER_MINUTE));
   return [{ no: 0, mark: '?', x: e.x, y: e.y, note: `${e.kind === 'letter' ? 'THE LETTER' : 'THE BROTHER'} ${min} MIN` }];
 }
 
@@ -130,6 +131,6 @@ export function errandPins(world: Pick<World, 'aboard' | 'tick'>, myId: number):
 export function cheerWords(world: World, me: ShipState): string | null {
   const a = world.aboard?.[me.id];
   if (!a || !me.cheer) return null;
-  const left = (until: number | undefined): string => `${Math.max(1, Math.ceil(((until ?? 0) - world.tick) / 1800))} MIN`;
+  const left = (until: number | undefined): string => `${Math.max(1, Math.ceil(((until ?? 0) - world.tick) / STEPS_PER_MINUTE))} MIN`;
   return `GOOD CHEER: ${[me.cheer.guns ? `${FASTER.guns} (${left(a.guns)})` : '', me.cheer.mend ? `${FASTER.mend} (${left(a.mend)})` : ''].filter((x) => x !== '').join(', ')}`;
 }

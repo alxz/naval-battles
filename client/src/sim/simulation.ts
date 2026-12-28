@@ -1,3 +1,4 @@
+import { STEP_SECONDS, onTheSecond } from './time';
 import { stepArena } from './arena';
 import { stepCredit } from './credit';
 import { stepSieges } from './siege';
@@ -12,7 +13,7 @@ import { thinkAutopilot } from './autopilot';
 import { applyCommand } from './commands';
 import { ISLANDS } from './data';
 import { lerp, lerpAngle } from './interpolate';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
 import type { Command, SimEvent, Tuning, World } from './types';
 
 /** Never run more than this many steps in one frame (protects after a long pause). */
@@ -97,7 +98,7 @@ export class Simulation implements SimulationLike {
       stepFleet(this.world, STEP_SECONDS); // LIFE-1: Solo and LAN: nations at war, lost ships replaced
       stepCareer(this.world); // CR-0: who holds it against the free captain
       stepArena(this.world, STEP_SECONDS); // the auto-bot arena only (it reads this step's events)
-      if (!this.world.arena && this.world.tick % 30 === 0) stepConvoys(this.world, ISLANDS); // Squadrons 3: caravans in Solo (the arena does it in stepArena)
+      if (!this.world.arena && onTheSecond(this.world)) stepConvoys(this.world, ISLANDS); // Squadrons 3: caravans in Solo (the arena does it in stepArena)
       this.events.push(...this.world.events);
       this.accumulator -= STEP_SECONDS;
       steps += 1;

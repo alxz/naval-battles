@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HostCore } from '../net/lanBattle';
 import { GOALS, goalKey, goalOf, pointsTable, stepGoals } from './captainGoals';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { SimEvent } from './types';
 
 const OPTS = { seed: 4242, side: 'pirate' as const, bots: 6 };

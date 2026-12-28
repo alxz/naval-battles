@@ -1,6 +1,7 @@
 // M4b (D41), step 1: what a ship can see. Every ship keeps a list of the ships it has seen; the list is
 // updated 3 times a second. Here are only the rules and the lists: the bots and the screen start to use them
 // in the next steps. No random numbers: the same world gives the same lists.
+import { STEP_SECONDS } from './time';
 import { shownNation } from './nation';
 import { RENEGADE } from './renegade';
 import sightJson from '../data/sight.json';
@@ -29,7 +30,6 @@ export interface SightParams {
 
 export const SIGHT: SightParams = sightJson;
 
-const STEP_SECONDS = 1 / 30; // (the world step; step.ts imports this module, so it is not imported back)
 
 /** A tall ship is seen from further away (and sees further): range x (mast / reference mast)^exponent, kept within limits. */
 export function mastScale(mastHeightM: number, p: SightParams = SIGHT): number {

@@ -1,3 +1,4 @@
+import { STEPS_PER_MINUTE, STEPS_PER_SECOND, STEP_SECONDS, onTheSecond, worldSeconds } from '../sim/time';
 import { loadableAmmo } from '../sim/ammo';
 import { ABANDONED, seaCause } from '../sim/causes';
 import { villageGunSpots, villageOfOwner } from '../sim/villageGuns';
@@ -147,7 +148,7 @@ import { lobbyView } from '../view/lobbyView';
 import type { RemoteSimulation } from '../net/remoteSimulation';
 import { circleRudder } from '../sim/circle';
 import type { Circle } from '../sim/circle';
-import { STEP_SECONDS, sailingInfo } from '../sim/step';
+import { sailingInfo } from '../sim/step';
 import { GUNS } from '../sim/data';
 import { batteryReloadSeconds, gunPosition, gunsOn, predictLanding, reloadLeft } from '../sim/guns';
 import { foeInChaserArc, turnAbout } from '../view/chaserAim';
@@ -305,7 +306,7 @@ const TOWN_INFO = new Map<string, { size: string; fort: boolean; tower: boolean;
 
 /** AU2-1a: no room for the career: how often it is said, and how long a file just given counts as saved (steps). */
 const NO_ROOM_EVERY_MS = 180000;
-const FILED_TICKS = 60 * 30;
+const FILED_TICKS = STEPS_PER_MINUTE;
 
 /** Juice (M2 step 6): how long a hit ship flashes white, and how the view shakes (ms, share of the view). */
 const HIT_FLASH_SECONDS = 0.1;
@@ -1283,7 +1284,7 @@ export class SeaScene extends Phaser.Scene {
         onWindDrift: (on) => (this.sim.tuning.windDrift = on),
         onHuntPlayer: (on) => {
           this.sim.tuning.huntPlayer = on;
-          this.battleLog?.add(this.sim.world.tick / 30, on ? 'TEST: "bots hunt me" is ON: warships and pirates are told where you are every 20 s' : 'TEST: "bots hunt me" is off');
+          this.battleLog?.add(worldSeconds(this.sim.world), on ? 'TEST: "bots hunt me" is ON: warships and pirates are told where you are every 20 s' : 'TEST: "bots hunt me" is off');
         },
         onHidePirates: (on) => this.hidePirates(on),
         onLanRules: (on) => this.setLanRules(on),
@@ -1540,20 +1541,20 @@ export class SeaScene extends Phaser.Scene {
       this.shipBars.update(ships, onScreen, s, v.shipBars, (i) => !this.arena && i === this.focusIndex, wanted, flag, detail, (i) => known[i]?.dot ?? false, xmasShip, (i) => (ships[i] ? caravanMarkOf(this.sim.world, ships[i]!.id) : null));
     };
     this.islands.update(s, cam, turned);
-    this.portTowns.update(s, this.sim.world.tick / 30, v.shipArt, v.detailAtZoom, this.turn);
-    this.lighthouses.update(s, this.sim.world.tick / 30, this.sim.world);
+    this.portTowns.update(s, worldSeconds(this.sim.world), v.shipArt, v.detailAtZoom, this.turn);
+    this.lighthouses.update(s, worldSeconds(this.sim.world), this.sim.world);
     if (v.economyWindow) {
       v.economyWindow = false; // E1-4: the gears item is a button: it shows the window for 30 s
       this.economyWindow.show(this.time.now);
     }
     this.economyWindow.update(this.time.now, this.sim.world.tick, () => {
-      const t = Math.floor(this.sim.world.tick / 30);
+      const t = Math.floor(worldSeconds(this.sim.world));
       return economyReport(this.sim.world, PORTS, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
     });
     const portNotes = v.portStats;
     this.updatePortCard();
-    if (this.sim.world.tick % 30 === 0) this.portTowns.setPoor(new Set(PORTS.filter((_p, k) => portPoor(this.sim.world, k) === true).map((p) => p.name)));
-    if (this.sim.world.tick % 30 === 0 || this.portNotesOn !== portNotes) {
+    if (onTheSecond(this.sim.world)) this.portTowns.setPoor(new Set(PORTS.filter((_p, k) => portPoor(this.sim.world, k) === true).map((p) => p.name)));
+    if (onTheSecond(this.sim.world) || this.portNotesOn !== portNotes) {
       this.portNotesOn = portNotes;
       const stats = (this.arena ? this.arenaLog : this.battleLog).portStats;
       this.portTowns.setNotes(portNotes ? new Map(PORTS.map((p, k) => [p.name, stats.label(k, this.sim.world.economy?.ports[k])])) : null);
@@ -1581,7 +1582,7 @@ export class SeaScene extends Phaser.Scene {
       if (e.type === 'gunFired' && e.shipId !== this.myId) this.enemyBalls++;
       if (e.type === 'hit' && e.byShipId !== this.myId && e.shipId === this.myId && e.zone === 'hull') this.enemyHullHits++;
       if (e.type === 'sunk' && e.shipId === this.myId) this.sunkBy = e.byShipId;
-      if ((e.type === 'hit' && e.shipId === this.myId && e.byShipId !== this.myId) || (e.type === 'villageFired' && e.targetId === this.myId)) this.dangerUntil = this.sim.world.tick / 30 + viewJson.screenMode.quietSeconds; // MOB-1: the guns come up
+      if ((e.type === 'hit' && e.shipId === this.myId && e.byShipId !== this.myId) || (e.type === 'villageFired' && e.targetId === this.myId)) this.dangerUntil = worldSeconds(this.sim.world) + viewJson.screenMode.quietSeconds; // MOB-1: the guns come up
       this.boardScreen.onEvent(e, this.myId);
       this.villageScreen.onEvent(e, this.myId);
       if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
@@ -1590,24 +1591,24 @@ export class SeaScene extends Phaser.Scene {
         const me = this.ship(this.myId);
         const nm = e.type === 'daylight' ? phaseMessage(e.phase, me && !this.arena ? lanternsLit(me) : null) : { title: 'LANTERNS', line: e.on ? 'LIT: YOU ARE SEEN FAR OFF AT NIGHT' : `PUT OUT: YOU SAIL DARK, AT NIGHT ${Math.round((1 - DAYLIGHT.darkSpeedFactor) * 100)}% SLOWER`, good: true };
         if (nm) {
-          this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...nm });
+          this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...nm });
           this.boardToast = { toast: nm, until: this.time.now + toastMs(6000) };
         }
       }
       const sm = standingMessage(e, this.myId) ?? governorMessage(e, this.myId); // CR-0: a side thinks otherwise of the free captain
       if (sm) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...sm });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...sm });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAREER: ${sm.title}. ${sm.line}`);
         this.boardToast = { toast: sm, until: this.time.now + toastMs(9000) };
       }
       const wm = weatherMessage(e, this.myId); // LS-3: a split sail, a waterspout
       if (wm) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...wm });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...wm });
         this.boardToast = { toast: wm, until: this.time.now + toastMs(7000) };
       }
       const lm = legendMessage(e, this.myId, this.ship(this.myId)); // LS-5: whirlpool, the Dutchman, the kraken
       if (lm) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...lm });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...lm });
         if ((e.type === 'dutchmanBorn' || e.type === 'dutchmanMet') && !this.arena && this.textures.exists('dutchman_32_1x')) {
           // LS-7: the lookout's call and the bosun's cry come on a card with her picture (the frame points her as she sails)
           const d = this.sim.world.legends?.dutchman;
@@ -1623,23 +1624,23 @@ export class SeaScene extends Phaser.Scene {
       this.hydraView.note(e);
       const myth = this.arena ? null : mythMessage(e, this.myId, this.ship(this.myId)); // FUN-2
       if (myth) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...myth });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...myth });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `MYTH: ${myth.title} ${myth.line}`);
         this.boardToast = { toast: myth, until: this.time.now + toastMs(e.type === 'elmo' ? 6000 : 9000) };
       }
       const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
       if (fm) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...fm });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...fm });
         this.boardToast = { toast: fm, until: this.time.now + toastMs(8000) };
       }
       const tm = treasureMessage(e, this.ship(this.myId)); // LS-4 (D110): treasure maps, digging, secret places
       if (tm) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...tm });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...tm });
         this.boardToast = { toast: tm, until: this.time.now + toastMs(8000) };
       }
-      if (e.type === 'treasureDug' && e.shipId === this.myId && this.goal && noteDug(this.goal, e.empty ? 0 : e.gold)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // LS-4: "find the treasure"
+      if (e.type === 'treasureDug' && e.shipId === this.myId && this.goal && noteDug(this.goal, e.empty ? 0 : e.gold)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // LS-4: "find the treasure"
       const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
-      if (vt) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...vt });
+      if (vt) this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...vt });
       // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
       if (vt && ((e.type === 'villageSiege' && !this.villageScreen.isOpen()) || e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || (e.type === 'villageStormed' && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
       if (e.type === 'manoeuvre' && e.shipId === this.myId) {
@@ -1652,7 +1653,7 @@ export class SeaScene extends Phaser.Scene {
         if (mine) for (let i = 0; i < (e.what === 'alarm' ? 3 : 1); i++) this.time.delayedCall(i * 500, () => this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 0));
       }
       const toast = boardingToast(e, this.myId);
-      if (toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: toast.title, line: toast.line, good: toast.good });
+      if (toast) this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), title: toast.title, line: toast.line, good: toast.good });
       if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
       else if (toast) this.boardToast = { toast, until: this.time.now + 10000 };
       if (e.type === 'captured') {
@@ -1664,26 +1665,26 @@ export class SeaScene extends Phaser.Scene {
         const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && sh.id !== e.shipId && !sh.sunk && sh.team !== (this.ship(this.myId)?.team ?? 0)).length;
         // M4c-1: a ship of your own side that you took (not likely) is no goal; "take a prize" is done by any enemy prize.
         const wasFriend = this.sim.world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === (this.ship(this.myId)?.team ?? 0);
-        if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, this.myId, this.myId, afloat))) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
+        if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, this.myId, this.myId, afloat))) this.goalFlashUntil = worldSeconds(this.sim.world) + 8;
       }
       if (e.type === 'sunk' && e.shipId !== this.myId && e.byShipId !== ABANDONED && this.goal) {
         const myTeam = this.ship(this.myId)?.team ?? 0;
         const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.side === 'renegade' || sh.team !== myTeam)).length;
         const wasFriend = this.side !== 'renegade' && this.ship(e.shipId)?.team === myTeam; // M4c-1: a friend that went down is no kill
-        if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = this.sim.world.tick / 30 + 8;
+        if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8;
       }
-      if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive" lost
+      if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // M4g-6: "survive" lost
       const cm = captainMessage(e, this.myId); // CR-2
       if (cm) {
         const { toast, ...m } = cm;
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAPTAIN: ${m.title} ${m.line}`);
         if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
       }
       const am = aboardMessage(e, this.myId) ?? diceMessage(e, this.myId); // FUN-1
       if (am) {
         const { toast, ...m } = am;
-        if (e.type !== 'dice' || toast) this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        if (e.type !== 'dice' || toast) this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `ON BOARD: ${m.title} ${m.line}`);
         const mine = this.ship(this.myId);
         if (toast && !(mine && allHands(this.sim.world, mine))) this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
@@ -1691,20 +1692,20 @@ export class SeaScene extends Phaser.Scene {
       const nm = nameMessage(e, this.myId); // REP-1
       if (nm) {
         const { toast, ...m } = nm;
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `NAME: ${m.title}: ${m.line}`);
         if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
       }
       const rm = refitMessage(e, this.myId, (i) => PORTS[i]?.name ?? '?'); // SH-1
       if (rm) {
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...rm });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...rm });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `SHIPYARD: ${rm.line}`);
       }
       if (e.type === 'rumourBought' && e.shipId === this.myId) { // TAV-1: the scroll, the message, the task
         const r = rumoursOf(this.sim.world, this.myId).find((q) => q.id === e.rumourId);
         if (r) {
           const text = rumourText(this.sim.world, r, PORTS);
-          const t = this.sim.world.tick / 30;
+          const t = worldSeconds(this.sim.world);
           const line = `${text.line} (PAID ${e.gold} GOLD)`;
           this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: true });
           this.battleLog.add(t, `TAVERN: ${line}`);
@@ -1712,7 +1713,7 @@ export class SeaScene extends Phaser.Scene {
         }
       }
       if (e.type === 'rumourOver' && e.shipId === this.myId) {
-        const t = this.sim.world.tick / 30;
+        const t = worldSeconds(this.sim.world);
         const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW', informer: 'YOUR MAN IN THE VILLAGE' }[e.kind];
         const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : e.why === 'dropped' ? `YOU GIVE UP ${what}` : e.why === 'taken' ? `${what}: ${this.captainName(e.byShipId)} WAS FASTER` : `${what} IS NO MORE TO BE HAD`;
         this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: false });
@@ -1724,7 +1725,7 @@ export class SeaScene extends Phaser.Scene {
         // LS-6: the quest board's jobs
         const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', blockade: 'THE CARGO', alive: 'THE CAPTAIN', relief: 'THE VILLAGE', warrant: 'THE HUNT', guard: 'THE MERCHANT', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
         const goalName = (e.type === 'contractAccepted' || e.type === 'contractDone' ? e.toName ?? PORTS[e.toPort]?.name ?? '?' : '?').toUpperCase();
-        const t = this.sim.world.tick / 30;
+        const t = worldSeconds(this.sim.world);
         let title = 'JOB';
         let line = '';
         let good = true;
@@ -1760,27 +1761,27 @@ export class SeaScene extends Phaser.Scene {
         const mine = this.ship(this.myId);
         const about = e.what === 'far' ? this.ship(contractOf(this.sim.world, this.myId)?.wardId ?? -1) : e.otherId !== undefined ? this.ship(e.otherId) : undefined;
         const m = jobNews(e, mine && about ? whereWords(mine, about).toUpperCase() : '');
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `JOB: ${m.title} ${m.line}`);
         this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
       }
       if (e.type === 'reliefHour' && contractOf(this.sim.world, this.myId)?.toVillage === e.villageId) {
         const at = this.sim.world.villages?.find((q) => q.id === e.villageId)?.name.toUpperCase() ?? 'THE VILLAGE';
         const m = { title: `THEY GO FOR ${at}!`, line: 'THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS', good: false };
-        this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
         this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `MISSION: ${m.title}`);
         this.boardToast = { toast: m, until: this.time.now + toastMs(10000) };
       }
       if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
       if (e.type === 'villageStormed' && e.won && e.shipId === this.myId) this.postAsUsual(e.villageId);
-      if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // MP-13: "take villages"
-      if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === this.myId && this.goal && noteRescue(this.goal)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // LS-1: "rescue castaways"
-      if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-3 (D99): "earn gold"
+      if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // MP-13: "take villages"
+      if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === this.myId && this.goal && noteRescue(this.goal)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // LS-1: "rescue castaways"
+      if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // M4g-3 (D99): "earn gold"
     }
-    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, this.sim.world.tick / 30)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // M4g-6: "survive N minutes"
+    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, worldSeconds(this.sim.world))) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // M4g-6: "survive N minutes"
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'carry') {
       // LS-5c: valuables / spy / VIP: aboard in the first port, landed in the second.
-      const clockS = this.sim.world.tick / 30;
+      const clockS = worldSeconds(this.sim.world);
       this.goal.clockS = clockS;
       const g = this.goal.goal;
       const r = noteCarry(this.goal, this.ship(this.myId), clockS, PORTS);
@@ -1791,11 +1792,11 @@ export class SeaScene extends Phaser.Scene {
         this.goalFlashUntil = clockS + 8;
       } else if (r === 'done' || r === 'failed') this.goalFlashUntil = clockS + 8;
     }
-    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(this.myId), PORTS)) this.goalFlashUntil = this.sim.world.tick / 30 + 8; // "reach a port"
-    if (this.goal && this.goal.status !== 'open' && this.goalEndS >= 0 && this.sim.world.tick / 30 >= this.goalEndS + FLEET.nextGoalSeconds && !this.ship(this.myId)?.sunk && !this.lanOn()) this.nextGoal();
+    if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'reachPort' && noteArrived(this.goal, this.ship(this.myId), PORTS)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // "reach a port"
+    if (this.goal && this.goal.status !== 'open' && this.goalEndS >= 0 && worldSeconds(this.sim.world) >= this.goalEndS + FLEET.nextGoalSeconds && !this.ship(this.myId)?.sunk && !this.lanOn()) this.nextGoal();
     if (this.goal && this.goal.status !== 'open' && !this.goalLogged) {
       this.goalLogged = true;
-      this.goalEndS = this.sim.world.tick / 30;
+      this.goalEndS = worldSeconds(this.sim.world);
       const done = this.goal.status === 'done';
       this.messageLog.add({ atSeconds: this.goalEndS, title: done ? 'GOAL DONE' : 'GOAL LOST', line: `${goalLine(this.goal, (id) => this.goalNameOf(id)).replace(/^GOAL (DONE|LOST): /, '')}. A NEW GOAL SOON`, good: done });
       this.battleLog.add(this.sim.world.tick * STEP_SECONDS, goalLine(this.goal, (id) => who(this.sim.world, id)));
@@ -1845,7 +1846,7 @@ export class SeaScene extends Phaser.Scene {
       try {
         this.weatherView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }); // LS-3
       } catch (e) {
-        if (!this.weatherFailed) this.battleLog.add(this.sim.world.tick / 30, `WEATHER VIEW ERROR: ${String(e).slice(0, 200)}`); // HC-5: a broken picture of the weather must not stop the frame (the camera, the keys)
+        if (!this.weatherFailed) this.battleLog.add(worldSeconds(this.sim.world), `WEATHER VIEW ERROR: ${String(e).slice(0, 200)}`); // HC-5: a broken picture of the weather must not stop the frame (the camera, the keys)
         this.weatherFailed = true;
       }
       this.noteWeather();
@@ -2146,7 +2147,7 @@ export class SeaScene extends Phaser.Scene {
     // A phone: a shorter line (it must stay clear of the top buttons).
     const goalText = this.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
     // M4g-5 (your note 9 Dec): GOALS and MESSAGES are two icons in a column, GOALS on top. JOB-1: each opens one parchment page.
-    this.roster.update(this.started, this.touch !== null ? goalsButton(this.scale.width, this.scale.height) : goalsIconPc(), this.sim.world.tick / 30 < this.goalFlashUntil, () =>
+    this.roster.update(this.started, this.touch !== null ? goalsButton(this.scale.width, this.scale.height) : goalsIconPc(), worldSeconds(this.sim.world) < this.goalFlashUntil, () =>
       goalsPage({
         goal: this.shownGoal(),
         job: contractOf(this.sim.world, this.myId),
@@ -2155,7 +2156,7 @@ export class SeaScene extends Phaser.Scene {
         tick: this.sim.world.tick,
         nameOf: (id) => this.goalNameOf(id), // the goal names her from the start, met or not
         portName: (i) => PORTS[i]?.name ?? '?',
-        rumours: rumoursOf(this.sim.world, this.myId).map((r) => ({ id: r.id, kind: r.kind, line: rumourText(this.sim.world, r, PORTS).line, heardAt: `${houseOf(PORTS[r.port]!).name.toUpperCase()}, ${(PORTS[r.port]?.name ?? '?').toUpperCase()}`, left: (r.expireTick - this.sim.world.tick) / 30 })),
+        rumours: rumoursOf(this.sim.world, this.myId).map((r) => ({ id: r.id, kind: r.kind, line: rumourText(this.sim.world, r, PORTS).line, heardAt: `${houseOf(PORTS[r.port]!).name.toUpperCase()}, ${(PORTS[r.port]?.name ?? '?').toUpperCase()}`, left: (r.expireTick - this.sim.world.tick) / STEPS_PER_SECOND })),
         where: (no) => {
           const pin = this.pinsNow.find((p) => p.no === no);
           return pin ? `${pin.note !== undefined ? `${pin.note}: ` : ''}${whereWords(myShip, pin)}` : '';
@@ -2185,10 +2186,10 @@ export class SeaScene extends Phaser.Scene {
     // D73 AUTO / HEADWIND - TACKING, and the bosun's word below half the hull (24 Nov).
     const route = routeOf(this.sim.world, this.myId);
     const full = SHIP_CLASSES[myShip.shipClass]?.hullPoints ?? myShip.hull;
-    const bosun = myShip.sunk ? '' : bosunNote(this.bosun, myShip.hull / full, myShip.repairing, this.sim.world.tick / 30, viewJson.bosunBelowHull, viewJson.bosunSeconds);
+    const bosun = myShip.sunk ? '' : bosunNote(this.bosun, myShip.hull / full, myShip.repairing, worldSeconds(this.sim.world), viewJson.bosunBelowHull, viewJson.bosunSeconds);
     this.helmNotes.update(
       autoNote(!!route && !myShip.sunk, routeTacking(route), route?.course),
-      this.sim.world.tick / 30 < this.goalFlashUntil ? goalText : this.touch !== null ? bosun.replace(', OR ', '\nOR ') : bosun, // the goal's result for 8 s, else the bosun; a phone: two short lines between the buttons
+      worldSeconds(this.sim.world) < this.goalFlashUntil ? goalText : this.touch !== null ? bosun.replace(', OR ', '\nOR ') : bosun, // the goal's result for 8 s, else the bosun; a phone: two short lines between the buttons
       this.touch !== null ? { x: shipBox.x + 2, y: shipBox.y + shipBox.h + 17 } : { x: shipBox.x, y: shipBox.y - 12 }, // MOB-1: under the status word (the short message stands beside the panel)
       this.touch !== null ? { x: this.scale.width / 2, y: this.scale.height - 40 } : undefined, // a phone: bottom middle, clear of the buttons
       '', // Squadrons 3: no words for the time speed any more: the clock icon shows it (gold: running, orange: held at x1)
@@ -2540,12 +2541,12 @@ export class SeaScene extends Phaser.Scene {
     const world = this.sim.world;
     const mine = e.shipId === this.myId;
     if (!this.lanClient) this.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`); // 13d: in a LAN game the host writes the line once (not on every screen)
-    if (mine) this.goalFlashUntil = world.tick / 30 + 8;
+    if (mine) this.goalFlashUntil = worldSeconds(world) + 8;
     if (e.type === 'goalDone') {
       const me = captainOf(world, this.myId)?.name ?? '';
       this.announce.show('GOAL REACHED!', `${e.name}: ${e.text.replace('GOAL DONE: ', '')}`, pointsTable(world), me);
-      this.messageLog.add({ atSeconds: world.tick / 30, title: mine ? 'GOAL DONE' : `${e.name} REACHED A GOAL`, line: e.text.replace('GOAL DONE: ', ''), good: mine });
-    } else if (mine) this.messageLog.add({ atSeconds: world.tick / 30, title: 'GOAL LOST', line: e.text.replace('GOAL LOST: ', ''), good: false });
+      this.messageLog.add({ atSeconds: worldSeconds(world), title: mine ? 'GOAL DONE' : `${e.name} REACHED A GOAL`, line: e.text.replace('GOAL DONE: ', ''), good: mine });
+    } else if (mine) this.messageLog.add({ atSeconds: worldSeconds(world), title: 'GOAL LOST', line: e.text.replace('GOAL LOST: ', ''), good: false });
   }
 
   /** LAN-1: another captain by his name, for a message. */
@@ -2576,7 +2577,7 @@ export class SeaScene extends Phaser.Scene {
     if (this.arena) return;
     this.sim.queueCommand({ type: 'setNet', on });
     if (on && this.paused) this.setPaused(false);
-    this.battleLog?.add(this.sim.world.tick / 30, on ? 'TEST: LAN rules ON (the sea never stops, windows close by timers, x1 only, a new sloop after a loss)' : 'TEST: LAN rules off');
+    this.battleLog?.add(worldSeconds(this.sim.world), on ? 'TEST: LAN rules ON (the sea never stops, windows close by timers, x1 only, a new sloop after a loss)' : 'TEST: LAN rules off');
   }
 
   /** MP-4: the name is chosen: connect to the host (it answers with the lobby, or with the world of a game already running). */
@@ -2655,7 +2656,7 @@ export class SeaScene extends Phaser.Scene {
     this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `LINE: back aboard after ${away.toFixed(1)} s; hull ${lost.hull}% -> ${this.hullPercent()}%`);
     if (this.arena) return;
     const { short, ...m } = backWords(away, lost.hull, this.hullPercent(), !!routeOf(this.sim.world, this.myId));
-    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+    this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
     this.say(short, m.good, 5000);
   }
 
@@ -2856,7 +2857,7 @@ export class SeaScene extends Phaser.Scene {
         // MP-3: the host has given us a new sloop.
         this.sunkBy = 0;
         this.capturedBy = 0;
-        this.messageLog.add({ atSeconds: world.tick / 30, title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
+        this.messageLog.add({ atSeconds: worldSeconds(world), title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
         this.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
       }
       this.respawnTick = -1;
@@ -2864,7 +2865,7 @@ export class SeaScene extends Phaser.Scene {
     }
     if (this.respawnTick < 0) {
       this.respawnTick = world.tick + Math.round(NET.respawnSeconds / STEP_SECONDS);
-      this.messageLog.add({ atSeconds: world.tick / 30, title: 'YOUR SHIP IS LOST', line: `Your gold went down with her. A new sloop waits in port: ${NET.respawnSeconds} s`, good: false });
+      this.messageLog.add({ atSeconds: worldSeconds(world), title: 'YOUR SHIP IS LOST', line: `Your gold went down with her. A new sloop waits in port: ${NET.respawnSeconds} s`, good: false });
       this.battleLog.add(world.tick * STEP_SECONDS, `LAN: your ship is lost; a new sloop in ${NET.respawnSeconds} s`);
       return;
     }
@@ -2876,7 +2877,7 @@ export class SeaScene extends Phaser.Scene {
     this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
     this.sunkBy = 0;
     this.capturedBy = 0;
-    this.messageLog.add({ atSeconds: world.tick / 30, title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
+    this.messageLog.add({ atSeconds: worldSeconds(world), title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
     this.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
     this.rebuildShipImages();
   }
@@ -3968,7 +3969,7 @@ export class SeaScene extends Phaser.Scene {
     this.rebuildShipImages();
     const at = PORTS.find((p) => Math.hypot(p.x - port.x, p.y - port.y) < 5)?.name ?? 'PORT';
     const m = { title: 'A NEW SHIP', line: `A SLOOP AT ${at.toUpperCase()}, ${Math.floor(this.ship(this.myId)?.gold ?? 0)} GOLD LEFT. NOBODY KNOWS HER`, good: true };
-    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+    this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
     this.boardToast = { toast: m, until: this.time.now + toastMs(9000) };
     this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAREER: ${m.line}`);
     this.saveNow();
@@ -3987,7 +3988,7 @@ export class SeaScene extends Phaser.Scene {
       if (n > 0 && was && g.kind === was.kind) continue;
       break;
     }
-    if (made?.goal.kind === 'survive') made.fromS = world.tick / 30;
+    if (made?.goal.kind === 'survive') made.fromS = worldSeconds(world);
     if (made?.goal.kind === 'findTreasure') this.sim.queueCommand({ type: 'grantMap', shipId: this.myId }); // LS-4: the goal comes with a map
     return made;
   }
@@ -4008,7 +4009,7 @@ export class SeaScene extends Phaser.Scene {
     if (!next) return;
     this.goal = next;
     this.goalLogged = false;
-    const now = this.sim.world.tick / 30;
+    const now = worldSeconds(this.sim.world);
     this.goalFlashUntil = now + 8;
     this.messageLog.add({ atSeconds: now, title: 'A NEW GOAL', line: goalLine(next, (id) => this.goalNameOf(id)).replace(/^GOAL: /, ''), good: true });
     this.battleLog.add(now, goalLine(next, (id) => who(this.sim.world, id)) + ` (goal ${this.goalNumber + 1})`);
@@ -4218,7 +4219,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   private tellCaptain(m: ShipToast): void {
-    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...m });
+    this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
     this.boardToast = { toast: m, until: this.time.now + toastMs(12000) };
     this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `${m.title}: ${m.line}`);
   }
@@ -4244,7 +4245,7 @@ export class SeaScene extends Phaser.Scene {
     this.navyNation = (snap.scene.navyNation as SimNation | undefined) ?? 'england';
     this.goal = snap.scene.goal as GoalState | null;
     this.goalLogged = this.goal !== null && this.goal.status !== 'open';
-    this.goalEndS = this.goalLogged ? this.sim.world.tick / 30 : -1;
+    this.goalEndS = this.goalLogged ? worldSeconds(this.sim.world) : -1;
     this.goalNumber = 0;
     this.battleSeed = snap.scene.seed;
     this.battleStartedAt = snap.scene.battleStartedAt;
@@ -4317,7 +4318,7 @@ export class SeaScene extends Phaser.Scene {
     if (!this.touch) return;
     const world = this.sim.world;
     if (this.arena) return this.touch.setLook({ guns: true, tools: true, corner: false, stick: false, padAlpha: 1 });
-    const nowS = world.tick / 30;
+    const nowS = worldSeconds(world);
     let foeM = Infinity;
     const foes: { id: number; m: number }[] = [];
     for (const sh of world.ships) {
@@ -4410,7 +4411,7 @@ export class SeaScene extends Phaser.Scene {
     this.say(mine ? `SENT: ${words}` : `${s.name}: ${words}!`, s.sign !== 'help' || mine, 4000);
     if (mine) return;
     this.sounds.playUi('bell', 0.6);
-    this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: s.name, line: `${words}!`, good: s.sign !== 'help' });
+    this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), title: s.name, line: `${words}!`, good: s.sign !== 'help' });
   }
 
   /** A gold pin on the ship a sign points at (an arrow at the edge when she is off the screen), on the chart too, for some seconds. */
@@ -4589,7 +4590,7 @@ export class SeaScene extends Phaser.Scene {
       if (second) return this.fireStick(true);
       if (t.kind === 'foe') this.picked = { kind: 'ship', id: t.id, until: this.time.now + 12000 };
       else this.picked = { kind: 'place', x: t.x, y: t.y };
-      this.dangerUntil = Math.max(this.dangerUntil, this.sim.world.tick / 30 + 6);
+      this.dangerUntil = Math.max(this.dangerUntil, worldSeconds(this.sim.world) + 6);
       this.shift = { x: 0, y: 0 };
       return;
     }
@@ -4697,7 +4698,7 @@ export class SeaScene extends Phaser.Scene {
     const kind = at && at.depth > 0.3 ? at.cell.kind : null;
     if (kind && kind !== this.lastWeather) {
       const m = enterMessage(kind);
-      this.messageLog.add({ atSeconds: world.tick / 30, ...m });
+      this.messageLog.add({ atSeconds: worldSeconds(world), ...m });
       this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
     }
     this.lastWeather = kind;
@@ -4705,7 +4706,7 @@ export class SeaScene extends Phaser.Scene {
     if (spout && !this.spoutsTold.has(spout.id)) {
       this.spoutsTold.add(spout.id);
       const m = { title: 'LOOKOUT', line: `A WATERSPOUT, ${relativeWords(me, spout)}, ${Math.round(Math.hypot(spout.x - me.x, spout.y - me.y) / 10) * 10} M! KEEP CLEAR`, good: false };
-      this.messageLog.add({ atSeconds: world.tick / 30, ...m });
+      this.messageLog.add({ atSeconds: worldSeconds(world), ...m });
       this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
     }
   }
@@ -4815,7 +4816,7 @@ export class SeaScene extends Phaser.Scene {
     const card = me && this.sim.world.aboard?.[me.id]?.card;
     const covered = this.paused || this.dice.isOpen() || !!this.touchMenu?.isOpen() || this.targetWindow.isOpen() || this.anyCardOpen() || (!this.incident.isOpen() && this.screenTaken());
     if (this.paused || this.ended) this.incident.close();
-    this.incident.update(me && card && !this.ended ? incidentView(this.sim.world, me) : null, covered, this.lanOn() && card ? Math.max(0, (card.untilTick - this.sim.world.tick) / 30) : null);
+    this.incident.update(me && card && !this.ended ? incidentView(this.sim.world, me) : null, covered, this.lanOn() && card ? Math.max(0, (card.untilTick - this.sim.world.tick) / STEPS_PER_SECOND) : null);
     if (this.paused || this.ended || !me || me.sunk) this.dice.close();
     this.dice.update(this.game.loop.delta / 1000, this.lanOn());
   }
@@ -5077,7 +5078,7 @@ export class SeaScene extends Phaser.Scene {
       if (on) ship.falseFlag = falseFlagFor(7, ship.id);
       else delete ship.falseFlag;
     }
-    this.battleLog?.add(world.tick / 30, on ? 'TEST: "pirates hide" is ON: bot pirates show a false flag beyond 300 m' : 'TEST: "pirates hide" is off');
+    this.battleLog?.add(worldSeconds(world), on ? 'TEST: "pirates hide" is ON: bot pirates show a false flag beyond 300 m' : 'TEST: "pirates hide" is off');
   }
 
   /** M3 step 7d: a new battle log (you against bots), like the arena's. */
@@ -5195,7 +5196,7 @@ export class SeaScene extends Phaser.Scene {
       // no storage: the new tab asks for the code
     }
     const tab = window.open(soloAddress(window.location.href, arena), '_blank');
-    this.battleLog?.add(this.sim.world.tick / 30, `LAN: ${arena ? 'the arena' : 'a Solo battle'} ${tab ? 'opened in a new tab' : 'could not open a new tab (the browser blocked it)'}; this page stays in the LAN game`);
+    this.battleLog?.add(worldSeconds(this.sim.world), `LAN: ${arena ? 'the arena' : 'a Solo battle'} ${tab ? 'opened in a new tab' : 'could not open a new tab (the browser blocked it)'}; this page stays in the LAN game`);
   }
 
   /** Into the arena: a fresh sea with ARENA.bots bots; you watch. */
@@ -5337,7 +5338,7 @@ export class SeaScene extends Phaser.Scene {
   private cycleSoloSpeed(): void {
     if (this.arena) return;
     if (this.lanOn()) {
-      this.messageLog.add({ atSeconds: this.sim.world.tick / 30, title: 'LAN RULES', line: 'Time runs at x1 for everybody', good: true });
+      this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), title: 'LAN RULES', line: 'Time runs at x1 for everybody', good: true });
       return;
     }
     this.soloSpeed = nextSoloSpeed(this.soloSpeed);

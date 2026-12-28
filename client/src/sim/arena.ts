@@ -3,6 +3,7 @@
 // After winsToPeace wins it turns to peace: nobody attacks, hurt bots sail to a port.
 // Pure rules, no Phaser: the screen (SeaScene, view/arenaLog.ts) only shows and logs it.
 
+import { onTheSecond } from './time';
 import { distanceToLand } from './land';
 import { CREDIT } from './credit';
 import { crewShare, forgetCaptain, refitShip, rollCargo, sailShare } from './condition';
@@ -425,7 +426,7 @@ export function stepArena(world: World, dt: number, islands: readonly Island[] =
     }
   }
   for (const pilot of arena.pilots) pilot.sinceSeconds += dt;
-  if (world.tick % 30 === 0) stepConvoys(world, islands); // Squadrons: caravans, once a second
+  if (onTheSecond(world)) stepConvoys(world, islands); // Squadrons: caravans, once a second
   if (!arena.peace) stepEscapes(world, dt, p);
 
   // Sunk ships come back: a fresh ship of the same class at a random place.

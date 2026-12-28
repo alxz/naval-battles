@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createArenaWorld, stepArena } from './arena';
 import { CREDIT, hitWeight, sinkShares, stepCredit } from './credit';
 import { SHIP_CLASSES } from './data';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 
 const sum = (a: { share: number }[]): number => a.reduce((t, x) => t + x.share, 0);
 

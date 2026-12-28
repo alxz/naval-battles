@@ -5,7 +5,8 @@ import { newBot, thinkBots } from './bot';
 import { applyCommand } from './commands';
 import { SHIP_CLASSES } from './data';
 import { believedShip, contactOf } from './perception';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import type { Island, ShipState, SimEvent, World } from './types';
 
 const sloop = SHIP_CLASSES['sloop']!;

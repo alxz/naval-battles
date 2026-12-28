@@ -2,6 +2,7 @@
 // (overview, traffic, services, defence, trade and, where it may be seen, finance); scenes/PortCard.ts shows them in a window.
 // The counters that used to hang under every port name on the field now live here.
 
+import { STEPS_PER_SECOND } from '../sim/time';
 import type { Gazette } from './gazette';
 import { boardShut, dropWords, fencePercent, nameRow, promiseWords, sideName, signed } from './goodName';
 import { mendPrice, mendProblem } from '../sim/goodName';
@@ -245,7 +246,7 @@ export function portCardView(input: CardInput): CardView {
       board.push({ label: 'Pay', value: `${mine.pay}${mine.bonus ? ` +${mine.bonus}` : ''} gold` });
       const until = mine.deadlineTick ?? mine.raidTick;
       if (until !== undefined) {
-        const left = Math.max(0, Math.ceil((until - world.tick) / 30));
+        const left = Math.max(0, Math.ceil((until - world.tick) / STEPS_PER_SECOND));
         board.push({ label: mine.raidTick !== undefined ? 'They storm in' : 'Time left', value: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, tone: left < 120 ? 'bad' : undefined });
       }
       const cost = dropCost(world, viewer, mine, ports); // REP-1: the price of a broken word

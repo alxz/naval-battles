@@ -10,3 +10,6 @@ Night of 27 to 28 December 2026, decision D190. The second half of the second au
 | `noUncheckedIndexedAccess` | a switch of TypeScript: `list[5]` may be empty, so it asks what then. No error in the code today; it is there for tomorrow |
 
 **A fingerprint** is a hash of the log without the lines that differ every time. One other letter in 9000 lines gives another number, so "the same number" means "the same battle". No new packages. A new LAN command needs a line in `fuzz/orders.ts`.
+
+## AU2-3: one clock
+`sim/time.ts`: `STEPS_PER_SECOND`, `STEP_SECONDS`, `STEPS_PER_MINUTE`, `worldSeconds(world)`, `onTheSecond(world)`. The number 30 stood bare in the rules and on the screen, and 11 files had a constant of their own under six names, because `sim/step.ts` imports them and they could not import it back. The new file imports nothing but a type, so everybody may ask it.

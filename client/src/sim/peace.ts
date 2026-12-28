@@ -4,7 +4,7 @@
 
 import { BOTS, SHIP_CLASSES } from './data';
 import { isPirate } from './nation';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { BotParams, BotState, ShipState, World } from './types';
 
 /** A shot at this trader: she remembers who fired. Friends (the same team) are forgiven; a shore gun is no ship. */

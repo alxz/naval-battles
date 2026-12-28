@@ -6,7 +6,7 @@ import { addGold } from './purse';
 import type { BotState, ConvoyStat, ShipState, World } from './types';
 import { CONVOY, type ConvoyParams } from './convoy';
 import { purseAt } from './economy';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 
 export function statOf(world: World, shipId: number): ConvoyStat {
   const all = (world.convoyStats ??= {});

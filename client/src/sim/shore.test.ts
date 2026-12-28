@@ -5,7 +5,8 @@ import { lawRange, makeOffender } from './law';
 import { PORTS } from './port';
 import type { Port } from './port';
 import { launchShoreBall, shoreAim, shoreElevation, shoreFlight, shoreOwnerId, shorePortOf, shoreTarget, stepShore } from './shore';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 
 const port: Port = { name: 'Test port', x: 1000, y: 1000, berths: 3, guns: [{ x: 1000, y: 900 }, { x: 950, y: 900 }, { x: 1050, y: 900 }] };

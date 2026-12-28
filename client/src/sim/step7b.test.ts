@@ -7,7 +7,7 @@ import { BOTS, ISLANDS, SHIP_CLASSES } from './data';
 import { gunPosition, gunsOn, orderBroadside, predictLanding, sideAngleRad, stepGunsAndBalls } from './guns';
 import { courageOf, frighten, hitFear, nextTradeStop, odds, tradeStops } from './morale';
 import { portsOf } from './port';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import { ballBlocked, buildTerrain, landHeight } from './terrain';
 import { battleClasses, createWorld } from './world';
 import { withPerfectGuns } from './testing';

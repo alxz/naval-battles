@@ -5,7 +5,8 @@ import { BOTS, DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
 import { damageHull } from './damage';
 import { PORTS, inSafeWater, isDocked, nearestPort, portWaypoint, portsOf, stepPortRepair } from './port';
 import type { Port } from './port';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 
 const port: Port = { name: 'Test port', x: 1000, y: 1000, berths: 3 };

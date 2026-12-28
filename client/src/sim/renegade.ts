@@ -4,6 +4,7 @@
 // flag, that comes down only at about 300 m. A renegade hides no more: the black flag stays up and it patrols wider.
 // Your answers of 24 Nov (world-ideas §15). Pure rules; the numbers are in data/renegade.json.
 
+import { STEP_SECONDS } from './time';
 import renegadeJson from '../data/renegade.json';
 import { humanIds } from './captains';
 import { SHIP_CLASSES } from './data';
@@ -14,7 +15,6 @@ import type { BotState, RenegadeParams, ShipState, SimEvent, World } from './typ
 
 export const RENEGADE: RenegadeParams = renegadeJson;
 
-const STEP_SECONDS = 1 / 30;
 
 /**
  * The bots that rammed in a collision: a ship whose bot was ramming on purpose (mode 'ram') when the hulls met, and only

@@ -3,6 +3,7 @@
 // the wind blows harder and swings in gusts, and a ship under too much sail may split her canvas in a gust. A strong squall may
 // raise a waterspout that wanders and mauls a ship it touches. Cells are born upwind of a captain so they drift onto him.
 // Own seeded dice (`world.weather.rngState`). Pure: no Phaser. Numbers: data/weather.json.
+import { STEPS_PER_SECOND } from './time';
 import weatherJson from '../data/weather.json';
 import { humanIds } from './captains';
 import { BY_WATERSPOUT } from './causes';
@@ -72,7 +73,6 @@ export interface WeatherParams {
 }
 
 export const WEATHER: WeatherParams = weatherJson;
-const TICKS = 30;
 
 /** Turn the weather on for a new world (`snow`: the Christmas season: cells in the north fall as snow). */
 export function startWeather(world: World, seed: number, snow = false): void {
@@ -112,7 +112,7 @@ export function weatherVisibility(world: World, x: number, y: number, p: Weather
 
 /** The gust of a squall now, in radians (a smooth swing, the same for everybody in it): offset of the wind's direction. */
 export function gustRad(cell: WeatherCell, tick: number, p: WeatherParams = WEATHER): number {
-  const t = tick / TICKS / p.gustPeriodS;
+  const t = tick / STEPS_PER_SECOND / p.gustPeriodS;
   return ((p.gustDeg * Math.PI) / 180) * (0.7 * Math.sin(t * 2 * Math.PI + cell.id * 1.7) + 0.3 * Math.sin(t * 5.3 + cell.id));
 }
 
@@ -170,7 +170,7 @@ export function makeCell(world: World, near: { x: number; y: number }, p: Weathe
     radiusM: between(w, p.radiusMinM, p.radiusMaxM),
     strength: squall || snow ? between(w, 0.5, 1) : between(w, 0.3, 0.6),
     bornTick: world.tick,
-    untilTick: world.tick + Math.round(between(w, p.lifeMinS, p.lifeMaxS) * TICKS),
+    untilTick: world.tick + Math.round(between(w, p.lifeMinS, p.lifeMaxS) * STEPS_PER_SECOND),
     speed: between(w, 0.7, 1.3),
   };
 }
@@ -220,7 +220,7 @@ export function stepWeather(world: World, dt: number, p: WeatherParams = WEATHER
     }
   }
   if (world.tick % p.everyTicks !== 0) return;
-  const seconds = p.everyTicks / TICKS;
+  const seconds = p.everyTicks / STEPS_PER_SECOND;
   // spouts change course a little
   for (const s of w.spouts) {
     const a = Math.atan2(s.vy, s.vx) + (nextRandom(w) - 0.5) * 0.6;
@@ -241,7 +241,7 @@ export function stepWeather(world: World, dt: number, p: WeatherParams = WEATHER
     }
   }
   // gusts split sails of ships under too much canvas in a squall
-  if (world.tick % Math.round(p.splitEverySeconds * TICKS) === 0) {
+  if (world.tick % Math.round(p.splitEverySeconds * STEPS_PER_SECOND) === 0) {
     for (const ship of world.ships) {
       if (ship.sunk || ship.sailLevel <= p.splitSailsAbove || !inSquall(world, ship, p)) continue;
       const params = SHIP_CLASSES[ship.shipClass];
@@ -266,7 +266,7 @@ export function stepWeather(world: World, dt: number, p: WeatherParams = WEATHER
         const a = nextRandom(w) * Math.PI * 2;
         const v = between(w, p.spoutSpeedMin, p.spoutSpeedMax);
         w.seq += 1;
-        const s: Waterspout = { id: w.seq, x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, radiusM: p.spoutRadiusM, untilTick: world.tick + Math.round(between(w, p.spoutLifeMinS, p.spoutLifeMaxS) * TICKS), touched: [] };
+        const s: Waterspout = { id: w.seq, x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, radiusM: p.spoutRadiusM, untilTick: world.tick + Math.round(between(w, p.spoutLifeMinS, p.spoutLifeMaxS) * STEPS_PER_SECOND), touched: [] };
         w.spouts.push(s);
         world.events.push({ type: 'spoutBorn', spoutId: s.id, x: Math.round(s.x), y: Math.round(s.y) });
       }

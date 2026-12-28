@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ISLANDS, SHIP_CLASSES, WORLD } from './data';
 import { distanceToLand, hullPoints, touchesLand } from './land';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import type { Island, ShipState, World } from './types';
 import { createWorld } from './world';
 

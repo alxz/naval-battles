@@ -17,7 +17,7 @@
 import { lerp, lerpAngle } from '../sim/interpolate';
 import { stepFog } from '../sim/fog';
 import type { Pose, SimulationLike } from '../sim/simulation';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import { NET } from '../sim/data';
 import type { Command, SimEvent, Tuning, World } from '../sim/types';
 import { applyPatch } from './delta';

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { cappedDamage, collideShips, collisionDamage, hullOverlap, impactPlace, strikesWithBow } from './collide';
 import type { ImpactSide } from './collide';
 import { DAMAGE, SHIP_CLASSES } from './data';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import type { Island, ShipState, World } from './types';
 
 const sloop = SHIP_CLASSES['sloop']!;

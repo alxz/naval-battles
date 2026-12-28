@@ -2,7 +2,7 @@
 // them without slowing the others, and the ships far from a captain (he does not see them, only the chart moves) go twice a second, not thirty times.
 // A chain: a whole world first, then patches (net/delta.ts), each laid on the snapshot before it.
 import { NET } from '../sim/data';
-import { STEP_SECONDS } from '../sim/step';
+import { STEP_SECONDS } from '../sim/time';
 import type { SimEvent } from '../sim/types';
 import { makePatch } from './delta';
 import { LINE } from './lineWatch';

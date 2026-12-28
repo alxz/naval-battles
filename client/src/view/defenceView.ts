@@ -1,4 +1,5 @@
 // VB-1d: your village is attacked while you sail: the small card over the sea. Pure (scenes/DefenceCard.ts draws it).
+import { STEPS_PER_SECOND } from '../sim/time';
 import { ASSAULT, attackersAshore, defendersLeft, splitMen } from '../sim/assault';
 import { atTheWalls, attackAt, holderOf, kindOf, watchOf } from '../sim/villageAssault';
 import type { ArmsKind, WatchKind, World } from '../sim/types';
@@ -55,7 +56,7 @@ export function defenceView(world: World, myId: number): DefenceView | null {
       stage,
       name: v.name.toUpperCase(),
       line: s ? (s.asked ? `${s.square.d} OF YOUR MEN IN THE STRONG HOUSE, ${s.square.a} AROUND IT` : `${place}: YOURS ${defendersLeft(s)}, THEIRS ${attackersAshore(s) - (s.trail?.men ?? 0)}`)  : l.siege?.on ? `BESIEGED BY ${foe.shipClass.toUpperCase()} ${foe.id}. ${foodWords({ food: l.siege.food, hungry: l.siege.food <= 0 })}, ${v.men} MEN` : `${foe.shipClass.toUpperCase()} ${foe.id} PUTS MEN ASHORE. GUARD: ${v.men} MEN`,
-      secondsLeft: s?.asked ? Math.max(0, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
+      secondsLeft: s?.asked ? Math.max(0, Math.ceil((s.asked.untilTick - world.tick) / STEPS_PER_SECOND)) : 0,
       watch: v.watch ?? 'auto',
       arms: s?.arms ?? v.arms ?? 'auto',
       posts: s ? [...s.roads.map((r) => r.d), s.square.d] : [...splitMen(v.men, watchOf(v)), 0],

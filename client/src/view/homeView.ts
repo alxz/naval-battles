@@ -1,4 +1,5 @@
 // VB-1e: your own village on the whole screen: the men on their posts, the garrison, the guard. Pure (scenes/HomeScreen.ts draws it).
+import { STEPS_PER_SECOND } from '../sim/time';
 import { ASSAULT, splitMen } from '../sim/assault';
 import { crewCap } from '../sim/data';
 import { wholeCrew } from '../sim/condition';
@@ -71,7 +72,7 @@ export function homeView(world: World, myId: number): HomeView | null {
     income: Math.round(VILLAGES.incomePerMinute * incomeFactor(v, world.tick) * 10) / 10,
     land: landOf(v),
     field: fieldState(world, v, undefined),
-    secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
+    secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / STEPS_PER_SECOND)),
   };
 }
 

@@ -11,7 +11,7 @@ import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
 import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
 import { lureOf } from './sirens';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { AutopilotParams, AutoRoute, BotParams, Command, Island, World } from './types';
 
 /** The route of this ship, if it has one. */

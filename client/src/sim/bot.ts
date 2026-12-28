@@ -10,6 +10,7 @@
 // only through commands, like the player. Its shots get the same random errors as the player's.
 // Its memory (BotState) lives in the world state, so a save or a test repeats exactly.
 
+import { STEP_SECONDS, onTheSecond } from './time';
 import { clearHeading } from './clearance';
 import { canPayPort, ECONOMY } from './economy';
 import { feeFor } from './relations';
@@ -49,7 +50,7 @@ import { aimBearingRel, batteryOrigin, planAimedFire, settleStep } from './aim';
 import { touchesLand } from './land';
 import { clamp } from './math';
 import { nextGaussian } from './random';
-import { STEP_SECONDS, targetSpeed } from './step';
+import { targetSpeed } from './step';
 import { nextRandom } from './random';
 import { stormDepth } from './storm';
 import { nextOnBeat } from './missions';
@@ -2184,7 +2185,7 @@ export function thinkBots(world: World, islands: readonly Island[], p: BotParams
   let out = world.bots.flatMap((bot) => thinkBot(world, bot, islands, p));
   if (world.weather || world.legends) out = weatherSeamanship(world, out); // LS-3: shorten sail in a squall, keep clear of a waterspout
   // LS-2: lanterns lit or dark at night, once a second (sim/lanterns.ts)
-  if (world.daylight && world.tick % 30 === 0) {
+  if (world.daylight && onTheSecond(world)) {
     for (const bot of world.bots) {
       const ship = world.ships.find((s) => s.id === bot.shipId);
       const c = ship ? botLanternCommand(world, bot, ship) : null;

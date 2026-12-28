@@ -7,7 +7,7 @@ import { boardingOf } from './boarding';
 import { FRIENDS, SHIP_CLASSES } from './data';
 import type { FriendParams } from './data';
 import { contactOf, sightOf } from './perception';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import type { ShipState, SimEvent, World } from './types';
 
 /** The enemy that is your fight now: the nearest enemy you see within `fightRangeM` (null when none). */

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
 import { GUNS, SHIP_CLASSES } from './data';
 import { ballHit, segmentBoxEntry, toShipLocal } from './hits';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import { withPerfectGuns } from './testing';
 import type { ShipState, SimEvent, World } from './types';
 

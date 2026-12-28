@@ -1,6 +1,7 @@
 // VB-1b: what the village battle screen shows and where. Pure: no Phaser (scenes/AssaultScreen.ts draws it). Reads the world only.
 // The captain sees what a man at the pier would: a guess of the garrison, his own men, the shout of their captain. The exact
 // watch of each road is told only by a spy.
+import { STEPS_PER_SECOND } from '../sim/time';
 import boardingData from '../data/boarding.json';
 import { ASSAULT, attackersAshore, defendersLeft, roadMen, splitMen, trailOf } from '../sim/assault';
 import { boardStock } from '../sim/boarding';
@@ -267,7 +268,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     cry: s && !onWalls ? cryLine(s.cry, s.defStart, v.id, s.round) : null,
     cryStyle: s && !onWalls ? s.cry : null,
     offered: !!s?.offered,
-    asked: s?.asked ? Math.max(1, Math.ceil((s.asked.untilTick - world.tick) / 30)) : 0,
+    asked: s?.asked ? Math.max(1, Math.ceil((s.asked.untilTick - world.tick) / STEPS_PER_SECOND)) : 0,
     blockedBy: s || fighter === undefined ? '' : `${(world.ships.find((x) => x.id === fighter)?.shipClass ?? 'ship').toUpperCase()} ${fighter}`,
     toArms: s ? 0 : toArmsLeft(world, l, v),
     captain,
@@ -276,7 +277,7 @@ export function assaultView(world: World, myId: number): AssaultView | null {
     alarmed: !!l.deeds?.alarmed,
     deeds: s ? [] : deedCards(world, myId, v, kind, l.estimate, canLand, holderOf(world, v, myId) !== undefined),
     gateOpen: !!l.deeds?.gateOpen,
-    secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / 30)),
+    secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / STEPS_PER_SECOND)),
     land,
     stealth: stealthAt(world, v, isAwake(l)),
     sentries: sentriesSeen({ sides: land.sides, seen: theirs, men: l.estimate }),

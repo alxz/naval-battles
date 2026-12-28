@@ -4,7 +4,8 @@ import { newBot, thinkBots } from './bot';
 import { applyCommand } from './commands';
 import { FRIEND_FIRE, SHIP_CLASSES } from './data';
 import { allied, firesThrough, friendOnLine, hash01, recklessness } from './fireLine';
-import { STEP_SECONDS, stepWorld } from './step';
+import { stepWorld } from './step';
+import { STEP_SECONDS } from './time';
 import type { ShipState, SimEvent, World } from './types';
 
 const sloop = SHIP_CLASSES['sloop']!;

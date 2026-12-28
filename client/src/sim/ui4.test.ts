@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createWorld } from './world';
 import { PORTS } from './port';
 import { DAMAGE, WAVE } from './data';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import { inReborn, inTruce, startReborn, stepReborn } from './truce';
 import { canBoard } from './boarding';
 

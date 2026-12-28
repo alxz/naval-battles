@@ -1,5 +1,6 @@
 // JOB-1 (your test 22 Dec: the goals card was poor and hard to read): the page of the GOALS scroll. On top only the current tasks, numbered,
 // one short line each; under them the details of every task as a small table. Pure: no Phaser (scenes/GoalsScroll.ts draws it).
+import { STEPS_PER_SECOND } from '../sim/time';
 import { SHIP_CLASSES } from '../sim/data';
 import type { GoalState } from '../sim/goals';
 import type { Contract, Rumour } from '../sim/types';
@@ -103,7 +104,7 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
     rows.push(['COUNTS', 'BOARD AND TAKE HER YOURSELF'], ['BEWARE', 'IF SHE SINKS, THE JOB IS LOST: CHAIN AND GRAPE']);
   } else if (c.kind === 'relief') {
     text = `RELIEVE ${to}`;
-    rows.push(c.raidTick !== undefined && i.tick < c.raidTick ? ['THEY STORM IN', mmss((c.raidTick - i.tick) / 30)] : ['NOW', 'THE RAIDER GOES FOR THE PIER'], ['HOW', 'SINK HIM, TAKE HIM, OR LIE AT THE PIER AND COMMAND THE WALLS']);
+    rows.push(c.raidTick !== undefined && i.tick < c.raidTick ? ['THEY STORM IN', mmss((c.raidTick - i.tick) / STEPS_PER_SECOND)] : ['NOW', 'THE RAIDER GOES FOR THE PIER'], ['HOW', 'SINK HIM, TAKE HIM, OR LIE AT THE PIER AND COMMAND THE WALLS']);
   } else if (c.kind === 'epicMap') {
     text = c.stage === 'deliver' ? `BRING THE PIRATES MAP TO ${from}` : `FETCH THE PIRATES MAP AT ${to}`;
     rows.push(c.stage === 'deliver' ? ['BEWARE', 'EVERY PIRATE HUNTS YOU'] : ['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
@@ -121,7 +122,7 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
     rows.push(['HOW', 'INTO THE SAFE WATER OF THE PORT']);
   }
   rows.push(['PAY', `${c.pay}${c.bonus ? `+${c.bonus}` : ''} GOLD FROM ${c.kind === 'guard' ? 'THE GUILD' : c.kind === 'warrant' ? 'THE CROWN' : from}`]);
-  if (c.deadlineTick !== undefined) rows.push(['TIME LEFT', mmss((c.deadlineTick - i.tick) / 30)]);
+  if (c.deadlineTick !== undefined) rows.push(['TIME LEFT', mmss((c.deadlineTick - i.tick) / STEPS_PER_SECOND)]);
   if (i.drop) rows.push(['IF YOU DROP IT', i.drop]);
   return { text, rows };
 }

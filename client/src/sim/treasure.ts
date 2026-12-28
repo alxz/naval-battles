@@ -10,6 +10,7 @@
 //              once per captain after 60 s of diving (command `dig` too); the Ice Cove of Acklins holds "Santa's lost cargo" (a rich spot).
 // Own dice (`world.treasure.rngState`), so nothing else changes. Bots are honest: a pirate holding a map sails to the circle, then to the
 // beach once its lookout has seen the X; at most `maxBotDiggers` bots go digging. Numbers: data/secrets.json.
+import { STEPS_PER_SECOND, STEP_SECONDS } from './time';
 import { addGold } from './purse';
 import secretsJson from '../data/secrets.json';
 import { humanIds, isHuman } from './captains';
@@ -22,7 +23,6 @@ import type { Island, SecretPlace, SecretsParams, ShipState, TreasureMap, Treasu
 import ammoJson from '../data/ammo.json';
 
 export const SECRETS: SecretsParams = secretsJson as unknown as SecretsParams;
-const DT = 1 / 30;
 
 function between(r: { rngState: number }, min: number, max: number): number {
   return min + nextRandom(r) * (max - min);
@@ -343,7 +343,7 @@ export function stepTreasure(world: World, islands: readonly Island[] = ISLANDS,
       stop('enemy');
       continue;
     }
-    d.leftS -= DT;
+    d.leftS -= STEP_SECONDS;
     if (d.leftS > 0) continue;
     t.digs.splice(i, 1);
     t.diggers = t.diggers.filter((id) => id !== ship.id);
@@ -404,7 +404,7 @@ export function stepTreasure(world: World, islands: readonly Island[] = ISLANDS,
       s.hull = Math.min(goal, s.hull + full * p.cove.perSecond);
       if (s.hull >= goal) {
         t.coveBusy = t.coveBusy.filter((id) => id !== s.id);
-        t.coveReady[s.id] = world.tick + p.cove.cooldownS * 30;
+        t.coveReady[s.id] = world.tick + p.cove.cooldownS * STEPS_PER_SECOND;
       }
     }
   });

@@ -1,5 +1,6 @@
 // VB-1a: the battle for a village in the world: who is where, the secret deeds before it, the flag and the chest after it.
 // The rules of a round are in sim/assault.ts. Commands: villageDeed, villageAttack, villageRound (sim/commands.ts).
+import { STEPS_PER_MINUTE, STEPS_PER_SECOND } from './time';
 import { ASSAULT, ambushRoad, salvoOf, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, setStage, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
 import { boardStock } from './boarding';
 import { goldOf } from './purse';
@@ -79,7 +80,7 @@ function openLanding(world: World, ship: ShipState): { l: Landing; v: Village } 
 
 /** How long the next decision may take: a captain at his screen gets the longer window (a LAN game does not wait for him). */
 function decideTicks(world: World, ship: ShipState, p: VillageParams): number {
-  return Math.round((isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * 30);
+  return Math.round((isHuman(world, ship.id) ? p.ownWindowSeconds : p.decideSeconds) * STEPS_PER_SECOND);
 }
 
 /** The village changes hands: the flag, the chest (less what burnt or left with the defenders), the new garrison. */
@@ -106,7 +107,7 @@ export function takeVillage(world: World, ship: ShipState, l: Landing, v: Villag
   gainVeterancy(ship);
   l.shown = v.owner;
   l.estimate = v.men;
-  l.untilTick = world.tick + Math.round(p.ownWindowSeconds * 30);
+  l.untilTick = world.tick + Math.round(p.ownWindowSeconds * STEPS_PER_SECOND);
   return gold;
 }
 
@@ -360,7 +361,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
   const straw = strawAt(world, l, v, p); // VB-2f: seen till the first round is over
   setStage(s, { night, torches: !!o.torches, fireAt: bonfireAt(world, l, v, p), salvo, grape: gateGun(world, { trick }, v, kind, vp), relief: help, unseen: night && !isAwake(l), ...(straw ? { straw } : {}), revolt: !!l.deeds?.revolt, ...(burn ? { burn } : {}), ...(trick === 'ambush' && !l.deeds?.spied ? { ambushAt: ambushRoad(sides, watch, p) } : {}) }, p);
   if (burn) {
-    v.burntUntil = world.tick + p.burn.minutes * 60 * 30;
+    v.burntUntil = world.tick + p.burn.minutes * STEPS_PER_MINUTE;
     if (burn.by === 'a') s.fires++; // a part of the plunder goes up in smoke
   }
   s.rec = openReport(world, ship, l, v, s, sent, watch, means, elder, mind, vp);
@@ -376,7 +377,7 @@ export function attackVillage(world: World, ship: ShipState, menAsked: readonly 
 /** LAN-4: seconds till the men of a living captain stand to arms: no storm before that (0: go). */
 export function toArmsLeft(world: World, l: Landing, v: Village, p: AssaultParams = ASSAULT): number {
   if (l.since === undefined || !holderOf(world, v, l.shipId)) return 0;
-  return Math.max(0, Math.ceil(p.toArmsSeconds - (world.tick - l.since) / 30));
+  return Math.max(0, Math.ceil(p.toArmsSeconds - (world.tick - l.since) / STEPS_PER_SECOND));
 }
 
 /** The command `villageRound`: one round of the battle. A captain on the walls gives his order first (LAN-4). */
@@ -388,7 +389,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
   if (s.asked && orders.answer === undefined) return false; // the holder is still thinking
   if (defenderNow(world, l, v) && s.dOrder === undefined && orders.answer === undefined && !(s.phase === 'citadel' && orders.citadel === 'terms' && !s.offered)) {
     if (!s.waiting) {
-      s.waiting = { untilTick: world.tick + Math.round(p.orderSeconds * 30), style: orders.style, ...(orders.block ? { block: true } : {}), ...(orders.help ? { help: orders.help } : {}), ...(orders.citadel ? { citadel: orders.citadel } : {}) };
+      s.waiting = { untilTick: world.tick + Math.round(p.orderSeconds * STEPS_PER_SECOND), style: orders.style, ...(orders.block ? { block: true } : {}), ...(orders.help ? { help: orders.help } : {}), ...(orders.citadel ? { citadel: orders.citadel } : {}) };
       l.untilTick = Math.max(l.untilTick, s.waiting.untilTick + 150);
     }
     return true;
@@ -402,7 +403,7 @@ export function fightRound(world: World, ship: ShipState, orders: AssaultOrders,
     const holder = holderOf(world, v, ship.id);
     if (holder) {
       // VB-1d: a living captain holds this village: he decides, not the dice.
-      s.asked = { untilTick: world.tick + Math.round(p.termsSeconds * 30), style: orders.style };
+      s.asked = { untilTick: world.tick + Math.round(p.termsSeconds * STEPS_PER_SECOND), style: orders.style };
       l.untilTick = s.asked.untilTick + 150;
       world.events.push({ type: 'villageTerms', shipId: ship.id, villageId: v.id, state: 'asked', ownerId: holder.id, men: s.square.d, gold: 0 });
       return true;

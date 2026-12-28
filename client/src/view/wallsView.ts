@@ -1,5 +1,6 @@
 // LAN-4: the captain is at his own village when they come: the battle seen from the walls. Pure (scenes/WallsScreen.ts draws it).
 // He sees what a man on the wall sees: how many come down each road (not what they carry), never which style they have chosen.
+import { STEPS_PER_SECOND } from '../sim/time';
 import { ASSAULT, defendersLeft, splitMen } from '../sim/assault';
 import { captainOf } from '../sim/captains';
 import { landOf } from '../sim/villageLand';
@@ -74,7 +75,7 @@ export function wallsView(world: World, myId: number): WallsView | null {
   const hide = (i: number): boolean => !!s && s.phase === 'roads' && ((land.sides[i] === 'bush' && s.round === 0 && s.fireAt !== i && !s.torches) || (land.sides[i] === 'forest' && s.roads[i]!.a === 0 && s.round < 3 && s.behind === undefined));
   const theirs = s ? [...s.roads.map((r, i) => (hide(i) ? null : r.a)), s.square.a] : [0, 0, 0, 0];
   const party = woodParty(s);
-  const left = (tick: number): number => Math.max(1, Math.ceil((tick - world.tick) / 30));
+  const left = (tick: number): number => Math.max(1, Math.ceil((tick - world.tick) / STEPS_PER_SECOND));
   return {
     villageId: v.id,
     attackerId: foe.id,

@@ -1,4 +1,5 @@
 // CR-0: the career on the screen: its own save, the words about how each side stands to you, the panel of the title screen. Pure: no Phaser.
+import { STEPS_PER_MINUTE } from '../sim/time';
 import { CAREER, reputation, standings } from '../sim/career';
 import { levelOf } from '../sim/captain';
 import { secondsLeft } from '../sim/witnesses';
@@ -72,7 +73,7 @@ const NAMES: Record<string, string> = { england: 'ENGLAND', spain: 'SPAIN', fran
 export const factionName = (f: string): string => NAMES[f] ?? f.toUpperCase();
 
 /** A game day has 24 hours of 30 seconds. */
-const DAY_TICKS = 12 * 60 * 30;
+const DAY_TICKS = 12 * STEPS_PER_MINUTE;
 export const careerDay = (world: Pick<World, 'tick'>): number => 1 + Math.floor(world.tick / DAY_TICKS);
 
 /** The two lines about a kept career on the title screen. */

@@ -1,3 +1,4 @@
+import { STEPS_PER_SECOND } from '../sim/time';
 import Phaser from 'phaser';
 import { LEGENDS } from '../sim/legends';
 import { NEVER } from '../sim/hydra';
@@ -71,7 +72,7 @@ export class HydraView {
     const risen = world.tick >= h.activeTick;
     const k = s;
     if (!risen) {
-      this.boil(low, h, k, (h.activeTick - world.tick) / 30);
+      this.boil(low, h, k, (h.activeTick - world.tick) / STEPS_PER_SECOND);
       return;
     }
     // her body, deep under the ring
@@ -136,7 +137,7 @@ export class HydraView {
       g.fillStyle(0xd84a3a, 1);
       g.fillEllipse(...at(top.r, top.u + 1.4), 7 * k, 3.4 * k);
       const text = this.counts[i];
-      if (text && !dead) text.setText(String(Math.max(0, Math.ceil((q.growTick! - world.tick) / 30)))).setRotation(-turnRad).setPosition(...at(top.r, top.u + 9)).setVisible(true);
+      if (text && !dead) text.setText(String(Math.max(0, Math.ceil((q.growTick! - world.tick) / STEPS_PER_SECOND)))).setRotation(-turnRad).setPosition(...at(top.r, top.u + 9)).setVisible(true);
       return;
     }
     const spitting = h.spits.some((f) => world.tick - f.fromTick < 18 && Math.hypot(f.fromX - q.x, f.fromY - q.y) < 8);

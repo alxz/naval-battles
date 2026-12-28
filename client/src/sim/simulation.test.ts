@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_STEPS_PER_UPDATE, Simulation } from './simulation';
-import { STEP_SECONDS } from './step';
+import { STEP_SECONDS } from './time';
 import { createWorld } from './world';
 
 describe('Simulation', () => {

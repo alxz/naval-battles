@@ -1,3 +1,4 @@
+import { STEP_SECONDS } from './time';
 import { stepContracts } from './contracts';
 import { stepGoodName } from './goodName';
 import { stepAboard } from './aboard';
@@ -52,8 +53,6 @@ import { upwindMps } from './upwind';
 /** The crawl floor of sim/upwind.ts also covers this many degrees beyond the no-go angle, where the polar is still very low. */
 const UPWIND_BLEND_DEG = 10;
 
-/** One simulation step is 1/30 of a second. */
-export const STEP_SECONDS = 1 / 30;
 
 /** How the wind meets one ship right now. Used by the step and by the HUD. */
 export interface SailingInfo {

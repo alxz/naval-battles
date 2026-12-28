@@ -1,5 +1,6 @@
 // LOG-1: one fight for people (a storm of a village, a boarding) in words, and once more as one line of JSON for tools/fights.py.
 // What each side KNEW stands next to what was TRUE; every choice of a computer has its reason. Pure: no Phaser.
+import { STEPS_PER_SECOND } from '../sim/time';
 import { styleBeats } from '../sim/boarding2';
 import type { AttackPlan, BattleReport, Commander, DefencePlan, MindWhy, ReportOrder, ReportRound, TrailEnd, WaveStyle } from '../sim/types';
 
@@ -39,7 +40,7 @@ const TRAIL: Record<TrailEnd, string> = { passed: 'the forest party comes out UN
 const GUNS = { salvo: 'the ship fires a BROADSIDE at the gate', gate: 'the FIELD GUN shoots the gate down', grape: 'the FIELD GUN fires grape', silent: 'they rush the field gun: NO SHOT', lost: 'the FIELD GUN is lost' } as const;
 
 const clock = (tick: number): string => {
-  const s = Math.floor(tick / 30);
+  const s = Math.floor(tick / STEPS_PER_SECOND);
   const two = (n: number): string => String(n).padStart(2, '0');
   return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${two(Math.floor(s / 60))}:${two(s % 60)}`;
 };

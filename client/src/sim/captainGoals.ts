@@ -3,6 +3,7 @@
 // when somebody reaches his goal, tells everybody (event `goalDone`: a message in the middle of every screen with the winner's name,
 // written to every log). A finished goal is replaced by the next one after `nextGoalSeconds`.
 // Also the table of points of people and bots (`pointsTable`), from the credit ledger of MP-12.
+import { STEPS_PER_SECOND } from './time';
 import { ABANDONED } from './causes';
 import goalsJson from '../data/goals.json';
 import { SHIP_CLASSES } from './data';
@@ -93,7 +94,7 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
     if (!cg.shipIds.includes(c.shipId)) cg.shipIds.push(c.shipId);
     const st = cg.goal;
     if (st.status !== 'open') {
-      if (cg.endTick !== undefined && tick - cg.endTick >= GOALS.nextGoalSeconds * 30) {
+      if (cg.endTick !== undefined && tick - cg.endTick >= GOALS.nextGoalSeconds * STEPS_PER_SECOND) {
         const next = newGoal(world, c, cg.number + 1, tick, cg);
         if (next) board[goalKey(c.name)] = next;
       }
@@ -121,7 +122,7 @@ export function stepGoals(world: World, events: readonly SimEvent[]): SimEvent[]
       if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === c.shipId && noteRescue(st)) changed = true; // LS-1
       if (e.type === 'treasureDug' && e.shipId === c.shipId && noteDug(st, e.empty ? 0 : e.gold)) changed = true; // LS-4
     }
-    if (st.goal.kind === 'survive' && noteTime(st, (tick - cg.startTick) / 30)) changed = true;
+    if (st.goal.kind === 'survive' && noteTime(st, (tick - cg.startTick) / STEPS_PER_SECOND)) changed = true;
     if (st.goal.kind === 'reachPort' && noteArrived(st, me, PORTS)) changed = true;
     if (changed && st.status !== before) {
       cg.endTick = tick;

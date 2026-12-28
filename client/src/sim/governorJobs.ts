@@ -5,6 +5,7 @@
 //            her. Raiders lie on her way. She waits a little when he falls behind; left alone for long, she sails on without him.
 // Contracts like those of the board (sim/contracts.ts: one job a ship, the pay is held back), but given in the governor's window, and only
 // in a career. The ships are real ones of the sea, sent there unseen (sim/missions.ts). Drawn from the slot of the day. No Phaser, no Math.random.
+import { STEPS_PER_SECOND } from './time';
 import careerJson from '../data/career.json';
 import { portsFor } from './bot';
 import type { Faction } from './career';
@@ -148,7 +149,6 @@ export function startGuard(world: World, c: Contract, raiders: number, ports: re
 }
 
 export type OrderProgress = 'going' | 'done' | 'gone' | 'held';
-const STEPS = 30;
 
 /** Every step of a guard: is she in port, is she lost, does he keep by her, do the raiders come out? */
 export function stepGuard(world: World, c: Contract, me: ShipState, ports: readonly Port[], p: GovernorJobParams = JOBS): OrderProgress {
@@ -180,11 +180,11 @@ export function stepGuard(world: World, c: Contract, me: ShipState, ports: reado
   if (apart > g.lostM) {
     if (!c.farTicks) news('far');
     c.farTicks = (c.farTicks ?? 0) + 1;
-    if (c.farTicks > g.lostSeconds * STEPS) return 'held';
+    if (c.farTicks > g.lostSeconds * STEPS_PER_SECOND) return 'held';
   } else delete c.farTicks;
   const lost = new Set(world.events.flatMap((e) => (e.type === 'sunk' || e.type === 'captured' ? [e.shipId] : [])));
   if (c.guards?.some((id) => lost.has(id))) c.guards = c.guards.filter((id) => !lost.has(id));
-  if (world.tick % STEPS !== 0) return 'going';
+  if (world.tick % STEPS_PER_SECOND !== 0) return 'going';
   for (const id of c.guards ?? []) {
     const raider = world.ships.find((s) => s.id === id);
     const rb = world.bots.find((b) => b.shipId === id);
@@ -211,7 +211,7 @@ export function inCare(world: World, bot: Pick<BotState, 'ward'>, ship: ShipStat
 
 /** A warrant: from time to time word comes where he was seen. */
 export function stepWarrant(world: World, c: Contract, p: GovernorJobParams = JOBS): void {
-  const every = p.warrant.newsMinutes * 60 * STEPS;
+  const every = p.warrant.newsMinutes * 60 * STEPS_PER_SECOND;
   const since = world.tick - c.acceptedTick;
   const target = world.ships.find((s) => s.id === c.targetId);
   if (!target || target.sunk || since <= 0 || since % every !== 0) return;

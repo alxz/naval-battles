@@ -6,7 +6,8 @@ import { applyCommand } from './commands';
 import { BOTS, DAMAGE, GUNS, ISLANDS, SHIP_CLASSES } from './data';
 import { PORTS, berthWaitSpot, berthsTaken } from './port';
 import { isOpenWater, nearestOpenWater } from './spawn';
-import { STEP_SECONDS, stepWorld, targetSpeed } from './step';
+import { stepWorld, targetSpeed } from './step';
+import { STEP_SECONDS } from './time';
 import type { BotParams, Command, Island, ShipState, SimEvent, World } from './types';
 import { createWorld } from './world';
 
