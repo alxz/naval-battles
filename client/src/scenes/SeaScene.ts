@@ -70,7 +70,7 @@ import { ordersOf } from '../sim/orders';
 import { TaskPins } from './TaskPins';
 import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
-import { friendEnemyFor, sideLine } from '../sim/sides';
+import { friendEnemyFor } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import { neutralTo } from '../sim/career';
 import { loadCareer, witnessPins } from '../view/careerView';
@@ -96,14 +96,10 @@ import Phaser from 'phaser';
 import viewJson from '../data/view.json';
 import { sailPedal } from '../view/sailPedal';
 import { bearingDegToHeadingRad, headingRadToBearingDeg } from '../sim/angles';
-import { AMMO, DAMAGE, FRIEND_FIRE, ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
-import { touchesLand } from '../sim/land';
-import { respawnSpot, seaHeading } from '../view/respawn';
+import { AMMO, DAMAGE, FRIEND_FIRE, ISLANDS, SHIP_CLASSES } from '../sim/data';
 import { Simulation } from '../sim/simulation';
 import type { SimulationLike } from '../sim/simulation';
-import { LanClient } from '../net/lanClient';
-import { backWords, LINE, lineStep, sameBerth, takeAway } from '../net/lineWatch';
-import type { Berth } from '../net/lineWatch';
+import { LINE } from '../net/lineWatch';
 import { VillageScreen } from './VillageScreen';
 import { NO_VILLAGES, VillageMarks } from './VillageMarks';
 import { assaultView } from '../view/assaultView';
@@ -120,7 +116,6 @@ export const TOAST_FADE_MIN = 0.65;
 const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
 import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
-import { LanTools } from './LanTools';
 import { ActionButton } from './ActionButton';
 import { ShortLine } from './ShortLine';
 import { SignButton } from './SignButton';
@@ -133,11 +128,6 @@ import { newScreenMode, screenLook, stepScreenMode } from '../view/screenMode';
 import type { ScreenLook } from '../view/screenMode';
 import { shownInFight, shownWhole } from '../view/shortMessage';
 import type { MenuId } from '../view/touchMenu';
-import { isSideChoice } from '../net/sideChoice';
-import type { SideChoice } from '../net/sideChoice';
-import { LobbyPanel } from './LobbyPanel';
-import { lobbyView } from '../view/lobbyView';
-import type { RemoteSimulation } from '../net/remoteSimulation';
 import { circleRudder } from '../sim/circle';
 import type { Circle } from '../sim/circle';
 import { sailingInfo } from '../sim/step';
@@ -147,8 +137,7 @@ import { foeInChaserArc, turnAbout } from '../view/chaserAim';
 import type { ShipParams, ShipState, Side, SimEvent, World } from '../sim/types';
 import { createWorld } from '../sim/world';
 import { shipCard } from '../view/shipConsole';
-import { keepInvite, keptInvite, playerKey } from '../view/playerKey';
-import { ARENA_LOG_KEY, SAVE_EVERY_SECONDS, lastingStorage, loadLast, loadSession } from '../view/sessionSave';
+import { ARENA_LOG_KEY, SAVE_EVERY_SECONDS, loadLast, loadSession } from '../view/sessionSave';
 import { ShipConsole } from './ShipConsole';
 
 import { autoZoom } from '../view/autoZoom';
@@ -257,7 +246,7 @@ import { TurnDevice } from './TurnDevice';
 import { isPortraitTouch } from '../view/pixelLayout';
 import { arenaResults } from '../view/arenaResults';
 import { ARENA, createArenaWorld } from '../sim/arena';
-import { ArenaLog, calledShip, clock, headerLines, placeText, setLogYou } from '../view/arenaLog';
+import { ArenaLog, calledShip, clock, headerLines, placeText } from '../view/arenaLog';
 import type { PortStats } from '../view/portStats';
 import { paint, textStyle } from './text';
 import { WindowManager, type SeaWindow } from './sea/WindowManager';
@@ -265,6 +254,7 @@ import { EventFeed } from './sea/EventFeed';
 import { newCounters } from '../view/battleCounters';
 import { GoalKeeper } from './sea/GoalKeeper';
 import { BattleSession } from './sea/BattleSession';
+import { LanSession } from './sea/LanSession';
 import { prizeWindowOf } from '../sim/captains';
 
 /** MP-1 (D107): the ship of the captain at this screen in Solo (the LAN client gets its own from the host in MP-3). */
@@ -320,28 +310,12 @@ const PHONE_HEIGHT_MAX = 300;
 export class SeaScene extends Phaser.Scene {
   /** MP-1 (D107): the ship this screen steers and shows as "you" (was the module constant PLAYER_ID). */
   myId = SOLO_SHIP_ID;
-  /** MP-2: Solo with the LAN rules (URL ?net or the Tuning switch): the sea never stops, windows close by timers. */
-  netTest = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('net');
-  /** MP-2: the world tick when your sunk ship gets a new sloop (LAN rules), or -1. */
-  respawnTick = -1;
   sim!: SimulationLike;
-  /** MP-3: the LAN game (URL ?join): the world comes from the host. null = Solo or the arena. */
-  lanClient: LanClient | null = null;
-  private lanTools: LanTools | null = null; // MP-9: the corner menu (LOGS, SEND LOG, NEW SEA) of a joined LAN client
-  private lanLogSendClock = 0; // MP-9: seconds since the log went to the host
-  private lanPanel: LobbyPanel | null = null; // MP-4: the lobby (name box, players, START) until the game begins
-  lanHost = ''; // address:port of the host
-  lanReady = false; // the host has welcomed us and sent a world
-  private lanNote: Phaser.GameObjects.Text | null = null;
-  private lanFrames = 0;
-  private lanWorstFrame = 0;
-  private lanSlowFrames = 0;
-  private lanLogClock = 0; // real seconds since the last LAN line in the battle log
   readonly settings = new SettingsKeeper(); // SET-1: sound, zoom, Christmas, how the men are posted: kept in the browser
   private settingsClock = 0;
   private screenFit!: ScreenFit;
   panel!: TuningPanel;
-  private shipImages: Phaser.GameObjects.Image[] = [];
+  shipImages: Phaser.GameObjects.Image[] = [];
   private sailImages: Phaser.GameObjects.Image[] = []; // D78: the cloth layer over each ship's picture
   private water!: Phaser.GameObjects.TileSprite;
   wake!: Wake;
@@ -385,7 +359,7 @@ export class SeaScene extends Phaser.Scene {
   paused = false;
   ended = false; // M3 step 7c: a battle stopped with END GAME stays still under its banner
   private turnDevice!: TurnDevice;
-  private peaceShown = false; // the results open by themselves once, when the arena reaches peace
+  peaceShown = false; // the results open by themselves once, when the arena reaches peace
   private chart!: Chart;
   private minimap!: Minimap;
   private portMarks!: PortMarks;
@@ -473,7 +447,7 @@ export class SeaScene extends Phaser.Scene {
   lastRudder = 0;
   cameraCentre: Point | null = null; // metres
   private readonly perf = new PerfMeter();
-  private arenaSeed = 1; // the arena's seed: it also picks the bots' flags (view/flags.ts)
+  arenaSeed = 1; // the arena's seed: it also picks the bots' flags (view/flags.ts)
   private spyglassLeft = 0; // seconds of looking through the spyglass left (0 = not looking)
   private spyglass!: Spyglass;
   readonly captainsRead = new Set<number>(); // ST-1: ships whose captain you have looked at through the spyglass
@@ -490,15 +464,15 @@ export class SeaScene extends Phaser.Scene {
   private wreckAge: number[] = []; // seconds each sunk ship has been a wreck (0 = afloat)
   // --- The auto-bot arena (M3 step 2) ---
   arena = false; // true: no player ship, every ship is a bot (sim/arena.ts); you watch
-  private focusIndex = 0; // the ship the camera and the HUD follow (index in world.ships); 0 = yours in a battle
-  private autoFocus = true; // follow the bot with the most wins (until you pick one with NEXT / Space)
-  private freeView: Point | null = null; // metres: you dragged the view away from the ships
-  private timeScale = 1;
+  focusIndex = 0; // the ship the camera and the HUD follow (index in world.ships); 0 = yours in a battle
+  autoFocus = true; // follow the bot with the most wins (until you pick one with NEXT / Space)
+  freeView: Point | null = null; // metres: you dragged the view away from the ships
+  timeScale = 1;
   private soloSpeed = 1; // M4b 5b-2: the time speed you chose in Solo (T); held at x1 while a ship is in view
   private soloRun = 1; // the speed that runs now
   private consoleLive = false; // 13c: the ship card is open in port water: the sea goes on, so the stores fill up before your eyes
   private consoleClock = 0;
-  private arenaHud!: ArenaHud;
+  arenaHud!: ArenaHud;
   roster!: Roster;
   private dim!: Phaser.GameObjects.Graphics;
   private dimOn = false;
@@ -510,13 +484,13 @@ export class SeaScene extends Phaser.Scene {
   private cardTargetId: number | null = null; // whose card is up
   private taskPins!: TaskPins; // JOB-1: the pins of your goal and job in the game window
   private pinsNow: readonly TaskPin[] = [];
-  private ammoMenu: AmmoMenu | null = null; // M4d-3: the shot menu (long press on a fire button)
+  ammoMenu: AmmoMenu | null = null; // M4d-3: the shot menu (long press on a fire button)
   private readonly gunHud = newGunHud(); // GH-1: when the readiness arcs, the strip dots and the shot frames show
   private gunHudAlpha = 0;
   private gunPokeUntil = 0; // GH-1: the elevation keys were used (scene clock, ms)
   private gunArcs: GunArcs | null = null; // HC-6: the readiness arcs round your ship (phone)
   private elevMovedAt: number | null = null; // HC-6: when the elevation slider last moved (seconds)
-  private strips: Strips | null = null; // M4d-3: the sail and gun strips
+  strips: Strips | null = null; // M4d-3: the sail and gun strips
   private notchCache = { key: '', notches: [] as { range: number; value: number }[] };
   private topPanel: TopPanel | null = null; // M4d-2: a phone's top buttons in a sliding panel (MOB-1: only in the arena)
   // MOB-1: a touch screen at sea: the menu button, the short message, the round button; what stands on the screen now
@@ -535,7 +509,7 @@ export class SeaScene extends Phaser.Scene {
   announce!: Announce; // MP-13: "X reached his goal" in the middle of the screen (LAN)
   arenaLog = new ArenaLog();
   arenaStartedAt = '';
-  private arenaModes = new Map<number, string>(); // the last bot mode written to the log
+  arenaModes = new Map<number, string>(); // the last bot mode written to the log
   private logSaveSeconds = 0;
 
   private resumeLast = false; // VB-1f: CONTINUE on the title screen
@@ -548,6 +522,8 @@ export class SeaScene extends Phaser.Scene {
   readonly goals = new GoalKeeper(this);
   /** AU2-6: a battle begins, is kept, comes back, ends; its log. */
   readonly session = new BattleSession(this);
+  /** AU2-7: a LAN game on this page. */
+  readonly lan = new LanSession(this);
 
   side: PlayerSide = 'renegade'; // M4c-1 (D97): the side you sail for in Solo, chosen on the title screen
   navyNation: SimNation = 'england';
@@ -576,54 +552,8 @@ export class SeaScene extends Phaser.Scene {
   create(): void {
     this.session.m4 = newM4Tally(); // M4-3: the statistics of surrenders, boardings and prizes start again
     const join = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('join') : null;
-    if (join !== null && !this.startInArena) {
-      // MP-3 / MP-4: a LAN game: the lobby panel asks for the name and shows who waits; the world comes from the host (the page's own address, or ?join=address:port).
-      const query = new URLSearchParams(window.location.search);
-      this.lanHost = join !== '' ? join : window.location.host;
-      this.lanClient = new LanClient();
-      this.lanClient.key = playerKey(lastingStorage());
-      this.lanClient.invite = keptInvite(lastingStorage());
-      this.sim = this.lanClient.sim;
-      let remembered = '';
-      try {
-        remembered = window.localStorage.getItem('naval.lanName') ?? '';
-      } catch {
-        // storage may be refused (private mode): the name is typed again
-      }
-      const asked = query.get('name') ?? remembered;
-      this.lanPanel = new LobbyPanel(
-        {
-          onAction: (action, name, code) => (action === 'start' ? this.lanClient?.start() : this.lanConnect(name, true, code)),
-          onSide: (choice) => {
-            this.lanClient?.chooseSide(choice); // LAN-3: my own side; the page remembers it for the next time
-            try {
-              window.localStorage.setItem('naval.lanSide', choice);
-            } catch {
-              // storage may be refused: it is chosen again next time
-            }
-          },
-          onNewSea: () => void fetch(`${window.location.protocol}//${this.lanHost}/new`, { method: 'POST' }).catch(() => undefined),
-        },
-        asked,
-      );
-      // MP-7/MP-8: the splash behind the lobby panel, with the name of the game (stopped when the game begins); the panel stands below the name
-      const belowName = (fraction: number): void => this.lanPanel?.setTopFraction(fraction);
-      this.game.events.on('lan-title-bottom', belowName);
-      this.scene.launch('Title', { lan: true });
-      this.events.once('shutdown', () => {
-        this.game.events.off('lan-title-bottom', belowName);
-        this.scene.stop('Title');
-      });
-      let again = false;
-      try {
-        again = window.sessionStorage.getItem('naval.lanAuto') === '1';
-        window.sessionStorage.removeItem('naval.lanAuto');
-      } catch {
-        // as above
-      }
-      if (takeAway(lastingStorage(), this.lanHost, Date.now())) again = true; // MOB-4: the phone threw the sleeping page away
-      if ((query.has('name') || again) && asked !== '') this.lanConnect(asked); // a link with ?name=, or the page came back after a NEW SEA
-    } else this.sim = new Simulation(createWorld());
+    if (join !== null && !this.startInArena) this.lan.openLobby(join);
+    else this.sim = new Simulation(createWorld());
     const isTouch = this.sys.game.device.input.touch;
 
     // M4f-1: two cameras. Everything with scroll factor 0 (the HUD, the windows) belongs to the UI camera that never turns;
@@ -1230,7 +1160,7 @@ export class SeaScene extends Phaser.Scene {
         shipSpeeds: false,
         christmas: true,
         huntPlayer: false,
-        lanRules: this.netTest,
+        lanRules: this.lan.netTest,
         hidePirates: false,
         enemyCount: 0,
         botClasses: 'mix',
@@ -1257,11 +1187,11 @@ export class SeaScene extends Phaser.Scene {
           this.session.battleLog?.add(worldSeconds(this.sim.world), on ? 'TEST: "bots hunt me" is ON: warships and pirates are told where you are every 20 s' : 'TEST: "bots hunt me" is off');
         },
         onHidePirates: (on) => this.session.hidePirates(on),
-        onLanRules: (on) => this.setLanRules(on),
+        onLanRules: (on) => this.lan.setLanRules(on),
         onTargetCircle: () => (this.targetCircle = null),
         onTargetBehaviour: () => (this.targetCircle = null),
-        onRestart: () => (this.lanClient ? this.openSoloTab(false) : this.session.restart()), // MP-12b: a LAN page keeps its game; Solo opens in a new tab
-        onArena: () => (this.lanClient ? this.openSoloTab(true) : this.enterArena()), // MP-12b: the arena too (it ran under the LAN game, F12)
+        onRestart: () => (this.lan.lanClient ? this.openSoloTab(false) : this.session.restart()), // MP-12b: a LAN page keeps its game; Solo opens in a new tab
+        onArena: () => (this.lan.lanClient ? this.openSoloTab(true) : this.enterArena()), // MP-12b: the arena too (it ran under the LAN game, F12)
         onLeaveArena: () => this.leaveArena(),
         onArenaSpeed: (x) => (this.timeScale = x),
         onDownloadLog: () => this.session.downloadLog(),
@@ -1280,9 +1210,9 @@ export class SeaScene extends Phaser.Scene {
     this.screenFit.apply();
     // M4f-2: a battle kept in the browser's session (the page was thrown out of memory while the phone was locked) goes on;
     // else the first duel: bots at random places.
-    const kept = this.startInArena || this.lanClient ? null : (this.resumeCareer ? loadCareer() : this.startCareerNow ? null : (loadSession() ?? (this.resumeLast ? loadLast() : null)));
+    const kept = this.startInArena || this.lan.lanClient ? null : (this.resumeCareer ? loadCareer() : this.startCareerNow ? null : (loadSession() ?? (this.resumeLast ? loadLast() : null)));
     if (kept) this.session.restoreSession(kept);
-    else if (!this.lanClient) this.session.restart(); // a LAN client starts when the host has sent the world (see joinLan)
+    else if (!this.lan.lanClient) this.session.restart(); // a LAN client starts when the host has sent the world (see joinLan)
     const hide = (): void => (document.visibilityState === 'hidden' ? this.session.onHidden() : this.session.onShown());
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', this.session.onLeaving);
@@ -1326,13 +1256,13 @@ export class SeaScene extends Phaser.Scene {
       this.settingsClock = 0;
       this.settings.keep(v); // SET-1: only a change is written
     }
-    this.keepLine(); // MOB-4 (also while the phone is held upright)
+    this.lan.keepLine(); // MOB-4 (also while the phone is held upright)
     // A touch screen held upright (M3 step 4c): ask to turn it, and hold the game until then.
     const upright = isPortraitTouch(window.innerWidth, window.innerHeight, this.touch !== null);
     this.turnDevice.update(upright, this.cameras.main.width, this.cameras.main.height);
     if (upright) return;
-    if (this.lanClient && !this.lanReady) {
-      this.waitForHost(seconds);
+    if (this.lan.lanClient && !this.lan.lanReady) {
+      this.lan.waitForHost(seconds);
       return;
     }
     // M3 step 7c: ESC closes the chart, else pauses (and resumes).
@@ -1354,9 +1284,9 @@ export class SeaScene extends Phaser.Scene {
     // 1. Let the simulation catch up with real time (the arena can run faster).
     const simStart = performance.now();
     const soloSunk = !!this.ship(this.myId)?.sunk;
-    this.soloRun = this.arena || this.lanOn() || this.dice.isOpen() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk || mythNear(this.sim.world, this.ship(this.myId)));
+    this.soloRun = this.arena || this.lan.lanOn() || this.dice.isOpen() ? 1 : effectiveSoloSpeed(this.soloSpeed, somebodyInView(this.sim.world, this.myId, viewJson.soloSlowRangeM) || soloSunk || mythNear(this.sim.world, this.ship(this.myId)));
     // UI 2: the clock (rows of watches) shows the time speed in Solo and in the arena, on a phone and on a computer.
-    const shownSpeed = this.arena ? this.timeScale : this.lanOn() ? 1 : this.soloSpeed;
+    const shownSpeed = this.arena ? this.timeScale : this.lan.lanOn() ? 1 : this.soloSpeed;
     const heldBack = !this.arena && this.soloRun < this.soloSpeed;
     this.touch?.setSpeed(shownSpeed, heldBack);
     this.hud.setClock(true, shownSpeed, heldBack);
@@ -1372,11 +1302,11 @@ export class SeaScene extends Phaser.Scene {
     const oneStep = asking && this.decisionPending;
     if (oneStep) this.decisionPending = false;
     // MP-2: with the LAN rules the sea never waits for one person (pause, console, windows, banners): always x1.
-    if (this.watching() && this.lanClient && this.timeScale !== this.lanClient.sim.rate) {
-      this.timeScale = this.lanClient.sim.rate; // E2-1b: the watches show the host's arena speed
+    if (this.lan.watching() && this.lan.lanClient && this.timeScale !== this.lan.lanClient.sim.rate) {
+      this.timeScale = this.lan.lanClient.sim.rate; // E2-1b: the watches show the host's arena speed
       this.panel.setArenaSpeed(this.timeScale);
     }
-    const lan = this.lanOn() || this.watching(); // E1-5b: a watcher of the host's arena follows the host's clock (no pause, no speed)
+    const lan = this.lan.lanOn() || this.lan.watching(); // E1-5b: a watcher of the host's arena follows the host's clock (no pause, no speed)
     if (lan) this.decisionPending = false;
     const meNow = this.ship(this.myId);
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
@@ -1389,7 +1319,7 @@ export class SeaScene extends Phaser.Scene {
       this.consoleClock = 0;
       if (meNow && !meNow.sunk) this.shipConsole.refresh(shipCard(this.sim.world, meNow));
     }
-    if (this.lanClient) this.followLan(seconds);
+    if (this.lan.lanClient) this.lan.followLan(seconds);
     if (this.arena) {
       this.pickFocus();
       if (this.sim.world.arena?.peace && !this.peaceShown) {
@@ -1470,7 +1400,7 @@ export class SeaScene extends Phaser.Scene {
           return { text: character.toUpperCase(), colour: '#9fe8ff' };
         }
       }
-      const person = sh && this.lanClient ? this.captainNames().get(sh.id) : undefined; // MP 3b: the name of a human captain
+      const person = sh && this.lan.lanClient ? this.lan.captainNames().get(sh.id) : undefined; // MP 3b: the name of a human captain
       const name = !this.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, person ?? battleName(sh, this.myId), '#ffffff') : null;
       // MP 3b: a person's name in yellow over his ship (from the silhouette level on, for as long as the ship is drawn); not over your own ship.
       if (!name && person && sh && !sh.sunk && i !== this.focusIndex && known[i]?.shown) return { text: person, colour: sh.team === this.ship(this.myId)?.team ? '#ffd24a' : '#ff8a7a' }; // LAN-3: an enemy captain in red
@@ -1595,10 +1525,10 @@ export class SeaScene extends Phaser.Scene {
         this.weatherFailed = true;
       }
       this.noteWeather();
-      this.legendCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
-      this.legendStory.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
-      this.jobCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
-      this.mysticCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
+      this.legendCard.update(this.ordersWindow.isOpen() && !this.lan.lanOn() ? 0 : seconds);
+      this.legendStory.update(this.ordersWindow.isOpen() && !this.lan.lanOn() ? 0 : seconds);
+      this.jobCard.update(this.ordersWindow.isOpen() && !this.lan.lanOn() ? 0 : seconds);
+      this.mysticCard.update(this.ordersWindow.isOpen() && !this.lan.lanOn() ? 0 : seconds);
       this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
       this.hydraView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.turn); // HYD-1
       this.mythView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.arena ? undefined : this.ship(this.myId), (i) => seeAll || !!known[i]?.shown || this.sim.world.ships[i]?.id === this.myId, this.turn); // FUN-2
@@ -1614,8 +1544,8 @@ export class SeaScene extends Phaser.Scene {
     if (!this.arena) {
       const away = this.boardScreen.isOpen();
       const gone = away || this.ended; // AU2-1a: END GAME in the pause over a siege: the verdict must not lie under the village
-      this.villageScreen.update(gone ? null : homeView(this.sim.world, this.myId), gone ? null : assaultView(this.sim.world, this.myId), gone ? null : wallsView(this.sim.world, this.myId), seconds, this.lanOn());
-      const danger = this.lanOn() && !away ? defenceView(this.sim.world, this.myId) : null;
+      this.villageScreen.update(gone ? null : homeView(this.sim.world, this.myId), gone ? null : assaultView(this.sim.world, this.myId), gone ? null : wallsView(this.sim.world, this.myId), seconds, this.lan.lanOn());
+      const danger = this.lan.lanOn() && !away ? defenceView(this.sim.world, this.myId) : null;
       if (danger?.canCommand && homeView(this.sim.world, this.myId)?.villageId === danger.villageId && this.wallsAsked !== `${danger.villageId}-${danger.attackerId}`) {
         // LAN-4: you stand in your village when their boats come: the garrison window turns into the defence (once for each attacker)
         this.wallsAsked = `${danger.villageId}-${danger.attackerId}`;
@@ -1634,7 +1564,7 @@ export class SeaScene extends Phaser.Scene {
       if (this.paused) this.showPauseMenu();
     }
     this.panel.setShown(!this.windows.any('fight'));
-    this.lanTools?.setShown(!this.windows.any('fight'), this.touch === null || !!this.arena);
+    this.lan.lanTools?.setShown(!this.windows.any('fight'), this.touch === null || !!this.arena);
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -1846,7 +1776,7 @@ export class SeaScene extends Phaser.Scene {
             .filter((_line, i) => !this.arena || i === 0 || i >= 8))
             // M4-3: surrender, boarding, prizes and cargo of this game, and the state of the ship you sail or follow.
             .concat(['', ...m4TallyLines(this.session.m4), `mine: taken ${this.session.m4.myCaptures}, gold ${this.session.m4.myGold}`, shipM4Tag(this.sim.world, myShip), ''])
-            .concat(this.lanLines())
+            .concat(this.lan.lanLines())
             .concat(this.botLine())
             .concat(['', this.perf.line(this.game.loop.actualFps)])
         : [],
@@ -1941,7 +1871,7 @@ export class SeaScene extends Phaser.Scene {
     );
     // M4-4: boarding: the hint, the fight bar, the plunder window, the grapple ropes.
     const world = this.sim.world;
-    const waiting = this.ordersWindow.isOpen() && !this.lanOn(); // Solo stands still under the orders: a message waits too
+    const waiting = this.ordersWindow.isOpen() && !this.lan.lanOn(); // Solo stands still under the orders: a message waits too
     if (waiting && this.boardToast) this.boardToast.until += seconds * 1000;
     if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
@@ -1968,8 +1898,8 @@ export class SeaScene extends Phaser.Scene {
     const takenLine = this.counters.capturedBy > 0 ? `Taken by the ${this.ship(this.counters.capturedBy)?.shipClass ?? 'ship'}'s boarders` : '';
     if (this.boardScreen.isOpen()) {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
-    } else if (this.lanOn()) {
-      this.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
+    } else if (this.lan.lanOn()) {
+      this.lan.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
     } else if (myShip.sunk && this.sim.world.career) {
       this.banner.setButton('A NEW SHIP');
       this.banner.request('lose', takenLine !== '' ? takenLine : `HALF THE GOLD IS SAVED: ${this.sim.world.career.purse ?? 0}`, this.session.duelStats());
@@ -2272,324 +2202,9 @@ export class SeaScene extends Phaser.Scene {
     this.targetCircle = this.circleFrom(x, y, me.headingRad);
   }
 
-  /** E1-5b: this page only watches the host's arena (no ship, no orders, the host's clock). */
-  private watching(): boolean {
-    return this.arena && this.lanClient !== null;
-  }
-
-  lanOn(): boolean {
-    return !this.arena && !!this.sim.world.net;
-  }
-
-  /** MP-2 (Tuning switch): LAN rules on / off for this battle, and for the next ones. */
-  private setLanRules(on: boolean): void {
-    if (this.lanClient) return; // MP-3: the host decides the rules
-    this.netTest = on;
-    if (this.arena) return;
-    this.sim.queueCommand({ type: 'setNet', on });
-    if (on && this.paused) this.setPaused(false);
-    this.session.battleLog?.add(worldSeconds(this.sim.world), on ? 'TEST: LAN rules ON (the sea never stops, windows close by timers, x1 only, a new sloop after a loss)' : 'TEST: LAN rules off');
-  }
-
-  /** MP-4: the name is chosen: connect to the host (it answers with the lobby, or with the world of a game already running). */
-  private lanConnect(name: string, pick = false, code = ''): void {
-    const c = this.lanClient;
-    if (!c || c.status === 'connecting' || c.status === 'lobby' || c.status === 'joined') return;
-    const clean = name.trim().toUpperCase();
-    if (clean === '') return;
-    if (code.trim() !== '') {
-      keepInvite(lastingStorage(), code);
-      c.invite = keptInvite(lastingStorage()) || code.trim().toUpperCase();
-    }
-    try {
-      window.localStorage.setItem('naval.lanName', clean);
-    } catch {
-      // storage may be refused: nothing is lost but the memory of the name
-    }
-    c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, clean, pick, this.lanSide());
-  }
-
-  /** MP-3 / MP-4: before the host's world has arrived: the lobby panel (name, players, START) and, when the world comes, the battle. */
-  private waitForHost(seconds: number): void {
-    const c = this.lanClient;
-    if (!c) return;
-    if (c.status === 'joined' && c.sim.hasWorld) {
-      this.lanPanel?.destroy();
-      this.lanPanel = null;
-      this.scene.stop('Title');
-      this.joinLan(c);
-      return;
-    }
-    this.lanPanel?.render(lobbyView({ status: c.status, needInvite: c.needInvite, guest: c.guest, name: c.name, players: c.lobby?.players ?? [], leader: c.lobby?.leader ?? '', max: c.lobby?.max ?? 4, reason: c.reason, host: this.lanHost, choice: c.lobby?.choice ?? '', people: c.lobby?.people ?? [], running: c.lobby?.running ?? false }));
-    void seconds;
-  }
-
-  private showLanNote(text: string): void {
-    const cam = this.cameras.main;
-    if (!this.lanNote) this.lanNote = this.add.text(0, 0, '', textStyle('main', '#ffffff')).setOrigin(0.5).setScrollFactor(0).setDepth(300).setAlign('center').setBackgroundColor('#10161c').setPadding(10, 8, 10, 6);
-    this.lanNote.setText(text).setPosition(Math.round(cam.width / 2), Math.round(cam.height * 0.27)); // above the ship
-  }
-
-  /**
-   * MOB-4: the line to the host, every frame. A phone that slept, a lost Wi-Fi, a host that starts again: the page connects anew by itself
-   * under the same name and goes on where it was (before MOB-4 it loaded again, and the log of the battle was lost). The rules: net/lineWatch.ts.
-   */
-  private lanLost: { atMs: number; berth: Berth; hull: number } | null = null; // atMs: Date.now (the other clock may stand still in a sleep)
-
-  private keepLine(): void {
-    const c = this.lanClient;
-    if (!c || c.name === '' || document.visibilityState === 'hidden') return; // (asleep: nobody is here to take the ship back; never answered yet: the lobby panel asks for the name and has its own button)
-    if (c.needInvite) {
-      if (this.lanReady) this.lanReload(); // MOB-5: the owner has changed the code: the lobby asks for the new one
-      return;
-    }
-    const step = lineStep({ status: c.status, silent: c.silentSeconds, sinceTry: c.sinceTrySeconds, tries: c.tries });
-    if (step === 'fine') {
-      if (this.lanLost && this.lanReady && c.status === 'joined' && c.sim.hasWorld) this.lanBack(c);
-      return;
-    }
-    if (this.lanReady && !this.lanLost) {
-      const world = this.sim.world;
-      this.lanLost = { atMs: Date.now() - this.session.shownAtMs < 10000 ? this.session.hiddenAtMs : Date.now(), berth: { seed: this.session.battleSeed, shipId: this.myId, tick: world.tick }, hull: this.hullPercent() };
-      this.session.battleLog.add(world.tick * STEP_SECONDS, `LINE: the host is not heard for ${c.silentSeconds.toFixed(1)} s (${c.status}); connecting again`);
-    }
-    if (step === 'connect') c.connect(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${this.lanHost}`, c.name, !this.lanReady, this.lanSide());
-  }
-
-  /** MOB-4: aboard again. The same sea and ship: the screen goes on; another sea: the page loads again and goes straight aboard. */
-  private lanBack(c: LanClient): void {
-    const lost = this.lanLost!;
-    this.lanLost = null;
-    if (!sameBerth(lost.berth, { seed: c.seed, shipId: c.shipId, tick: this.sim.world.tick })) return this.lanReload();
-    this.rebuildShipImages();
-    this.wake.clear();
-    const away = (Date.now() - lost.atMs) / 1000;
-    this.session.battleLog.add(this.sim.world.tick * STEP_SECONDS, `LINE: back aboard after ${away.toFixed(1)} s; hull ${lost.hull}% -> ${this.hullPercent()}%`);
-    if (this.arena) return;
-    const { short, ...m } = backWords(away, lost.hull, this.hullPercent(), !!routeOf(this.sim.world, this.myId));
-    this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
-    this.say(short, m.good, 5000);
-  }
-
-  private hullPercent(): number {
+  hullPercent(): number {
     const me = this.ship(this.myId);
     return me && !me.sunk ? Math.round((100 * me.hull) / (SHIP_CLASSES[me.shipClass]?.hullPoints ?? me.hull)) : 0;
-  }
-
-  /** The side this browser chose last (the host proposes one when there is none). */
-  private lanSide(): SideChoice | undefined {
-    try {
-      const side = window.localStorage.getItem('naval.lanSide');
-      return isSideChoice(side) ? side : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** Load the page again; it connects by itself with the same name. */
-  private lanReload(): void {
-    try {
-      window.sessionStorage.setItem('naval.lanAuto', '1');
-    } catch {
-      // without it the name box is shown again
-    }
-    window.location.reload();
-  }
-
-  /** E1-5b: the host runs a bots-only arena: this page is a watcher (the arena screen on the host's world; no orders, the host's clock). */
-  private watchLanArena(c: LanClient): void {
-    this.arena = true;
-    this.touch?.setShipButtonsVisible(false);
-    this.strips?.setVisible(false);
-    this.ammoMenu?.hide();
-    this.arenaHud.setShown(true);
-    this.session.battleSeed = c.seed;
-    this.arenaSeed = c.seed;
-    this.session.m4 = newM4Tally();
-    this.started = true;
-    this.rebuildShipImages();
-    this.wake.clear();
-    this.hitFlash = [];
-    this.focusIndex = 0;
-    this.autoFocus = true;
-    this.freeView = null;
-    this.cameraCentre = null;
-    this.timeScale = 1;
-    this.panel.setArenaSpeed(1);
-    this.arenaModes.clear();
-    this.peaceShown = false;
-    this.ended = false;
-    this.setPaused(false);
-    this.session.startBattleLog(c.seed);
-    // LS-5c: an error anywhere in the page (not only in our frame) goes into the log, once per kind.
-    const seenErrors = new Set<string>();
-    window.addEventListener('error', (ev) => {
-      const t = `${ev.message} @ ${String(ev.filename).split('/').pop()}:${ev.lineno}`;
-      if (seenErrors.has(t) || seenErrors.size >= 20) return;
-      seenErrors.add(t);
-      this.session.battleLog.add(this.sim.world.tick * STEP_SECONDS, `PAGE ERROR: ${t.slice(0, 300)}`);
-    });
-    this.session.battleLog.add(0, `LAN: ${c.name} watches the host's arena (seed ${c.seed}, ${this.sim.world.ships.length} ships)`);
-    this.arenaLog = new ArenaLog();
-    this.arenaStartedAt = new Date().toLocaleString();
-    const pilots = this.sim.world.arena?.pilots ?? [];
-    for (const line of headerLines(this.sim.world, c.seed)) this.arenaLog.add(0, line);
-    this.arenaLog.add(0, `arena watched from the host with ${pilots.length} bots (seed ${c.seed})`);
-  }
-
-  /** MP-3: the host has welcomed us and sent the world: start the battle on this screen as "you" = our ship. */
-  private joinLan(c: LanClient): void {
-    this.lanReady = true;
-    this.signButton ??= new SignButton(this, (sign) => c.giveSign(sign, sign === 'hit' ? (this.signTarget ?? undefined) : undefined));
-    c.onSign = (s) => this.seeSign(s);
-    this.lanTools?.destroy();
-    this.lanTools = new LanTools(!c.guest, {
-      onLogs: () => window.open(`${c.httpBase}/logs`, '_blank'),
-      onSendLog: () => void this.sendLanLog(),
-      onNewSea: () => void fetch(`${c.httpBase}/new`, { method: 'POST' }).catch(() => undefined),
-    });
-    const onHide = (): void => {
-      if (document.visibilityState === 'hidden') void this.sendLanLog(true); // a phone going to sleep: push the log while the page lives
-    };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onHide);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onHide);
-      this.lanTools?.destroy();
-      this.lanTools = null;
-    });
-    this.lanNote?.destroy();
-    this.lanNote = null;
-    this.myId = c.shipId;
-    setLogYou(c.shipId);
-    if (c.arena) {
-      this.watchLanArena(c);
-      return;
-    }
-    this.side = c.side as PlayerSide;
-    this.navyNation = c.navyNation as SimNation;
-    this.session.battleSeed = c.seed;
-    this.goals.goal = null;
-    this.pendingToast = null;
-    this.messageLog.clear();
-    this.followLan(0);
-    this.started = true;
-    this.rebuildShipImages();
-    this.wake.clear();
-    this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
-    this.setPaused(false);
-    this.session.startBattleLog(c.seed);
-    this.session.battleLog.add(0, `LAN: joined the host as ${c.name} on ship ${c.shipId}; the host plays seed ${c.seed}, side ${c.side}; captains: ${(this.sim.world.captains ?? []).map((k) => `${k.name} (${k.side === 'navy' ? k.navy : k.side})`).join(', ')}`);
-    const sl = sideLine(this.side, this.navyNation);
-    this.messageLog.add({ atSeconds: 0, title: sl.title, line: sl.line, good: true });
-    this.session.battleLog.add(0, `${sl.title}. ${sl.line}`);
-  }
-
-  /** MP 3b: ship id -> the name of the person who sails it (LAN only; the bots have none). */
-  private captainNames(): Map<number, string> {
-    const names = new Map<number, string>();
-    for (const c of this.sim.world.captains ?? []) names.set(c.shipId, c.name);
-    return names;
-  }
-
-  /** MP 3b: one line for the help window (H): the connection now. */
-  private lanStatLine(): string {
-    const c = this.lanClient;
-    if (!c) return '';
-    const r = this.sim as RemoteSimulation;
-    return `LAN: ping ${c.rttMs} ms, picture ${Math.round(r.delaySeconds * 1000)} ms behind, ${Math.round(c.bytesIn / Math.max(1, r.snapshots))} bytes a snapshot`;
-  }
-
-  /** MP 3b: the lines of the help window (H) about the LAN game: who is on board, how the connection is. */
-  private lanLines(): string[] {
-    if (!this.lanClient) return [];
-    const people = (this.sim.world.captains ?? []).map((c) => (c.shipId === this.myId ? `${c.name} (you)` : c.name));
-    return ['', `CAPTAINS ${people.length}: ${people.join(', ')}`, this.lanStatLine()];
-  }
-
-  /** MP-3, every frame of a LAN client: follow our own ship, keep the ship pictures in step with the host's list, log the line quality. */
-  private followLan(seconds: number): void {
-    const c = this.lanClient;
-    if (!c) return;
-    const ships = this.sim.world.ships;
-    const mine = ships.findIndex((s) => s.id === this.myId);
-    if (mine >= 0) this.focusIndex = mine;
-    if (this.lanReady && this.shipImages.length !== ships.length) this.rebuildShipImages(); // somebody joined: one more ship
-    if (this.lanReady) {
-      if (c.status === 'lobby') {
-        // MP-4: the host began a new sea: everybody goes back to the lobby (the page loads again and connects by itself).
-        this.lanReload();
-        return;
-      }
-      if (this.lanLost) this.showLanNote(c.status === 'rejected' ? `THE HOST SAYS NO\n${c.reason.toUpperCase()}` : 'LINE LOST\nCONNECTING...');
-      else if (this.lanNote) {
-        this.lanNote.destroy();
-        this.lanNote = null;
-      }
-      this.lanLogClock += seconds;
-      this.lanLogSendClock = this.lanLogSendClock + seconds;
-      if (this.lanLogSendClock >= 60 && c.status === 'joined') {
-        this.lanLogSendClock = 0;
-        void this.sendLanLog(true);
-      }
-      this.lanFrames += 1;
-      if (seconds > this.lanWorstFrame) this.lanWorstFrame = seconds;
-      if (seconds > 0.05) this.lanSlowFrames += 1; // a frame slower than 20 fps
-      if (this.lanLogClock >= 30) {
-        const r = this.sim as RemoteSimulation;
-        this.session.battleLog.add(this.sim.world.tick * STEP_SECONDS, `LAN: ping ${c.rttMs} ms (worst of the last minute ${c.worstRttMs}), ${r.snapshots} snapshots, ${Math.round(c.bytesIn / 1024)} KB received (${Math.round(c.bytesIn / Math.max(1, r.snapshots))} bytes a snapshot), ${r.stale} stale, ${r.dropped} orders not sent; picture ${Math.round(r.delaySeconds * 1000)} ms behind, clock reset ${r.resets} times; frames ${Math.round(this.lanFrames / this.lanLogClock)} a second, worst ${Math.round(this.lanWorstFrame * 1000)} ms, ${this.lanSlowFrames} slower than 50 ms; late snapshots: ${r.guessedFrames} of ${r.drawn} frames drawn ahead of the newest snapshot, ${r.frozenFrames} of them standing still, ${r.resyncs} whole worlds asked for in all`);
-        r.drawn = 0;
-        r.guessedFrames = 0;
-        r.frozenFrames = 0;
-        this.lanLogClock = 0;
-        this.lanFrames = 0;
-        this.lanWorstFrame = 0;
-        this.lanSlowFrames = 0;
-      }
-    }
-  }
-
-  /** MP-9: post this browser's battle log to the host (every 60 s, when the page is hidden, and by the button). */
-  private async sendLanLog(quiet = false): Promise<void> {
-    const c = this.lanClient;
-    if (!c || c.status !== 'joined') return;
-    const text = this.session.battleLog.text(this.sim.world, this.session.battleStartedAt);
-    await c.sendLog(text);
-    if (!quiet) this.lanTools?.setNote(c.logSendNote);
-  }
-
-  /** MP-2 (LAN rules): your ship is lost: a new sloop in a port of your side after NET.respawnSeconds, in the same sea. */
-  private lanRespawn(me: ShipState): void {
-    const world = this.sim.world;
-    if (!me.sunk) {
-      if (this.lanClient && this.respawnTick >= 0) {
-        // MP-3: the host has given us a new sloop.
-        this.counters.sunkBy = 0;
-        this.counters.capturedBy = 0;
-        this.messageLog.add({ atSeconds: worldSeconds(world), title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
-        this.session.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
-      }
-      this.respawnTick = -1;
-      return;
-    }
-    if (this.respawnTick < 0) {
-      this.respawnTick = world.tick + Math.round(NET.respawnSeconds / STEP_SECONDS);
-      this.messageLog.add({ atSeconds: worldSeconds(world), title: 'YOUR SHIP IS LOST', line: `Your gold went down with her. A new sloop waits in port: ${NET.respawnSeconds} s`, good: false });
-      this.session.battleLog.add(world.tick * STEP_SECONDS, `LAN: your ship is lost; a new sloop in ${NET.respawnSeconds} s`);
-      return;
-    }
-    if (world.tick < this.respawnTick || this.lanClient) return; // MP-3: in a LAN game the host places the new sloop
-    this.respawnTick = -1;
-    const spot = respawnSpot(this.side, this.navyNation, me, PORTS);
-    const sloop = SHIP_CLASSES['sloop'];
-    const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
-    this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
-    this.counters.sunkBy = 0;
-    this.counters.capturedBy = 0;
-    this.messageLog.add({ atSeconds: worldSeconds(world), title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
-    this.session.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
-    this.rebuildShipImages();
   }
 
   /** M4-4: the player's choice in the plunder window. The sea waits meanwhile, so one step is let through to carry the command out. */
@@ -2877,9 +2492,9 @@ export class SeaScene extends Phaser.Scene {
   private stepOrders(seconds: number): void {
     if (this.ordersWindow.isOpen()) {
       if (!this.chart.isOpen() || this.arena) this.ordersWindow.close();
-      else this.ordersWindow.show(this.scale.width, this.scale.height, this.touch !== null, this.orders, seconds, this.lanOn());
+      else this.ordersWindow.show(this.scale.width, this.scale.height, this.touch !== null, this.orders, seconds, this.lan.lanOn());
     }
-    if (this.ordersWindow.isOpen() && !this.lanOn()) return; // Solo waits: the new orders go to the helmsman when the sheet is shut
+    if (this.ordersWindow.isOpen() && !this.lan.lanOn()) return; // Solo waits: the new orders go to the helmsman when the sheet is shut
     if (!this.started || this.arena || !this.ship(this.myId) || this.time.now - this.ordersSentAt < 1000 || sameOrders(ordersOf(this.sim.world, this.myId), this.orders)) return;
     this.ordersSentAt = this.time.now;
     this.sim.queueCommand({ type: 'setOrders', shipId: this.myId, orders: this.orders });
@@ -3373,7 +2988,7 @@ export class SeaScene extends Phaser.Scene {
     const p = turnAbout(me, predictLanding(me, params, side, STEP_SECONDS), trainDeg);
     this.markers2.addGhost(p.x, p.y, predictLanding(me, params, side, STEP_SECONDS).seconds + 0.8);
     // 11 Dec (your test: "no aim marks when I fire in multiplayer"): a LAN page writes what it drew, so the next log shows why.
-    if (this.lanClient && this.aimLogged < 40) {
+    if (this.lan.lanClient && this.aimLogged < 40) {
       this.aimLogged++;
       const foes = this.sim.world.ships.filter((sh) => sh.team !== me.team && !sh.abandoned && !sh.sunk && Math.hypot(sh.x - me.x, sh.y - me.y) <= viewJson.sideMarkerRangeM).length;
       this.session.battleLog.add(this.sim.world.tick * STEP_SECONDS, `AIM: ${side} fired from ship ${me.id} (team ${me.team}), cross at (${Math.round(p.x)}, ${Math.round(p.y)}), crosses alive ${this.markers2.ghostCount()}, foes within ${viewJson.sideMarkerRangeM} m ${foes} (side marks ${foes > 0 || this.time.now < this.aimShowUntil ? 'on' : 'off'}), focus ship ${this.sim.world.ships[this.focusIndex]?.id}`);
@@ -3715,7 +3330,7 @@ export class SeaScene extends Phaser.Scene {
     this.minimap.setForm(mapBig ? 'big' : this.look.map);
     this.touchMenu?.update(!mapBig && this.started && !this.ended && !this.paused && !this.screenTaken(), {
       career: career !== undefined,
-      lan: this.lanOn(),
+      lan: this.lan.lanOn(),
       unread: this.messages.unreadCount(this.messageLog),
       goalNews: nowS < this.goals.goalFlashUntil,
       points: career ? freePoints(career) : 0,
@@ -3753,15 +3368,15 @@ export class SeaScene extends Phaser.Scene {
   private toastRead = false;
 
   // ---- MOB-5: the signs of the captains of one side in a LAN game (net/signs.ts, scenes/SignButton.ts).
-  private signButton: SignButton | null = null;
-  private signTarget: number | null = null;
+  signButton: SignButton | null = null;
+  signTarget: number | null = null;
   private signsNow: { s: SeenSign; untilMs: number }[] = [];
 
   private hasMates(): boolean {
-    return this.lanClient !== null && !this.arena && matesOf(this.sim.world, this.myId).length > 0;
+    return this.lan.lanClient !== null && !this.arena && matesOf(this.sim.world, this.myId).length > 0;
   }
 
-  private seeSign(s: SeenSign): void {
+  seeSign(s: SeenSign): void {
     const words = SIGN_WORDS[s.sign];
     const mine = s.from === this.myId;
     this.signsNow = this.signsNow.filter((o) => o.s.from !== s.from);
@@ -3822,7 +3437,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** Solo: the sea runs slower while a finger lies on the joystick (your wish 26 Dec). */
   private stickSlow(): number {
-    return this.stick?.held && !this.arena && !this.lanOn() ? viewJson.fireStick.slowTime : 1;
+    return this.stick?.held && !this.arena && !this.lan.lanOn() ? viewJson.fireStick.slowTime : 1;
   }
 
   /** The middle of the target, without the shift; null: nothing. */
@@ -4012,7 +3627,7 @@ export class SeaScene extends Phaser.Scene {
     else if (id === 'lamp') this.toggleLanterns();
     else if (id === 'sound') this.panel.toggleSound();
     else if (id === 'text') this.toggleTextSize();
-    else if (id === 'lan') this.lanTools?.show();
+    else if (id === 'lan') this.lan.lanTools?.show();
     else if (id === 'setup') this.setPaused(true);
     else if (id === 'end') this.session.endGame();
   }
@@ -4174,9 +3789,9 @@ export class SeaScene extends Phaser.Scene {
     const card = me && this.sim.world.aboard?.[me.id]?.card;
     const covered = this.paused || this.dice.isOpen() || this.windows.any('menu', 'target', 'card') || (!this.incident.isOpen() && this.screenTaken());
     if (this.paused || this.ended) this.incident.close();
-    this.incident.update(me && card && !this.ended ? incidentView(this.sim.world, me) : null, covered, this.lanOn() && card ? Math.max(0, (card.untilTick - this.sim.world.tick) / STEPS_PER_SECOND) : null);
+    this.incident.update(me && card && !this.ended ? incidentView(this.sim.world, me) : null, covered, this.lan.lanOn() && card ? Math.max(0, (card.untilTick - this.sim.world.tick) / STEPS_PER_SECOND) : null);
     if (this.paused || this.ended || !me || me.sunk) this.dice.close();
-    this.dice.update(this.game.loop.delta / 1000, this.lanOn());
+    this.dice.update(this.game.loop.delta / 1000, this.lan.lanOn());
   }
 
   /** You came out of a house: the card of the port again, while you still lie there. */
@@ -4264,10 +3879,10 @@ export class SeaScene extends Phaser.Scene {
       this.captainWindow.close();
     }
     this.stepCrew(); // FUN-1
-    this.captainWindow.update(this.game.loop.delta / 1000, this.lanOn());
+    this.captainWindow.update(this.game.loop.delta / 1000, this.lan.lanOn());
     this.governor.update(this.game.loop.delta / 1000, false);
-    this.shipyard.update(this.game.loop.delta / 1000, this.lanOn());
-    this.tavern.update(this.game.loop.delta / 1000, this.lanOn());
+    this.shipyard.update(this.game.loop.delta / 1000, this.lan.lanOn());
+    this.tavern.update(this.game.loop.delta / 1000, this.lan.lanOn());
     const me = this.arena ? undefined : this.ship(this.myId);
     const inPort = !!me && !me.sunk && this.started && inSafeWater(me.x, me.y);
     this.infoPort = inPort ? safePortIndex(me.x, me.y) : -1;
@@ -4370,7 +3985,7 @@ export class SeaScene extends Phaser.Scene {
    *   moored  it lies still
    */
   private steerTarget(): void {
-    if (this.arena || this.lanClient) return; // the arena's bots steer themselves (sim/arena.ts); in a LAN game the host sails the bots
+    if (this.arena || this.lan.lanClient) return; // the arena's bots steer themselves (sim/arena.ts); in a LAN game the host sails the bots
     const v = this.panel.values;
     const target = this.ship(TARGET_ID);
     const params = target ? SHIP_CLASSES[target.shipClass] : undefined;
@@ -4445,7 +4060,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** Back to a normal battle with your own ship. */
   private leaveArena(): void {
-    if (this.watching()) {
+    if (this.lan.watching()) {
       // E1-5b: a watcher leaves for the start page
       this.saveLog();
       window.location.href = window.location.pathname;
@@ -4571,7 +4186,7 @@ export class SeaScene extends Phaser.Scene {
   /** Solo: x1 -> x2 -> x4 -> x1 (T, or the speed button on a touch screen). */
   private cycleSoloSpeed(): void {
     if (this.arena) return;
-    if (this.lanOn()) {
+    if (this.lan.lanOn()) {
       this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), title: 'LAN RULES', line: 'Time runs at x1 for everybody', good: true });
       return;
     }
@@ -4581,10 +4196,10 @@ export class SeaScene extends Phaser.Scene {
 
   /** x1 -> x2 -> x4 -> x8 -> x1 (T, or the speed button). */
   private nextSpeed(): void {
-    if (this.watching()) {
+    if (this.lan.watching()) {
       // E2-1b: a watcher alone in the host's arena asks the host (the admin page sets it for everybody); the host answers
       // with the new speed (shown when it comes) or with a refusal when more people watch.
-      const c = this.lanClient!;
+      const c = this.lan.lanClient!;
       const i = ARENA_SPEEDS.indexOf(c.sim.rate);
       c.askRate(ARENA_SPEEDS[(i + 1) % ARENA_SPEEDS.length] ?? 1);
       return;

@@ -15,7 +15,7 @@ import type { SeaScene } from '../SeaScene';
 /** What this part takes from the scene. */
 type Sea = Pick<
   SeaScene,
-  'sim' | 'myId' | 'lanClient' | 'session' | 'announce' | 'messageLog' | 'ship' | 'lanOn' | 'side'
+  'sim' | 'myId' | 'lan' | 'session' | 'announce' | 'messageLog' | 'ship' | 'side'
 >;
 
 /** AU2-6: the goal of the battle: drawn, watched, told, and followed by the next one. (What an event does to it: `view/goalEvents.ts`.) */
@@ -36,7 +36,7 @@ export class GoalKeeper {
   onGoalEvent(e: Extract<SimEvent, { type: 'goalDone' | 'goalFailed' }>): void {
     const world = this.sea.sim.world;
     const mine = e.shipId === this.sea.myId;
-    if (!this.sea.lanClient) this.sea.session.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`); // 13d: in a LAN game the host writes the line once (not on every screen)
+    if (!this.sea.lan.lanClient) this.sea.session.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`); // 13d: in a LAN game the host writes the line once (not on every screen)
     if (mine) this.flash(worldSeconds(world));
     if (e.type === 'goalDone') {
       const me = captainOf(world, this.sea.myId)?.name ?? '';
@@ -56,7 +56,7 @@ export class GoalKeeper {
       if (goal.goal.kind === 'survive' && noteTime(goal, now)) this.flash(now); // M4g-6: "survive N minutes"
       if (goal.goal.kind === 'carry') this.stepCarry(goal, goal.goal, me, now);
       if (goal.goal.kind === 'reachPort' && noteArrived(goal, me, PORTS)) this.flash(now);
-    } else if (this.goalEndS >= 0 && now >= this.goalEndS + FLEET.nextGoalSeconds && !me?.sunk && !this.sea.lanOn()) this.nextGoal();
+    } else if (this.goalEndS >= 0 && now >= this.goalEndS + FLEET.nextGoalSeconds && !me?.sunk && !this.sea.lan.lanOn()) this.nextGoal();
     this.tellEnd(now);
   }
 
@@ -109,7 +109,7 @@ export class GoalKeeper {
 
   /** MP-13: the goal on the screen: in a LAN game the host's goal of this captain (in the world), else Solo's own. */
   shownGoal(): GoalState | null {
-    if (!this.sea.lanOn()) return this.goal;
+    if (!this.sea.lan.lanOn()) return this.goal;
     const me = captainOf(this.sea.sim.world, this.sea.myId);
     return me ? (goalOf(this.sea.sim.world, me.name)?.goal ?? null) : null;
   }

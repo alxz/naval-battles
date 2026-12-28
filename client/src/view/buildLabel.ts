@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-6: the battle (start, save, load, log, end) and its goal have files of their own. The game plays as before.';
+export const BUILD_NOTE = 'AU2-7: the LAN game of the page (lobby, line, return) has a file of its own. The protocol and the game are as before.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

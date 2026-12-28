@@ -63,10 +63,9 @@ function safeRead(key: string): string | null {
 type Sea = Pick<
   SeaScene,
   'sim' | 'counters' | 'arena' | 'ended' | 'ship' | 'myId' | 'banner' | 'cameraCentre' | 'elevationDeg' | 'wake' | 'rebuildShipImages' | 'messageLog' |
-  'boardToast' | 'time' | 'lanClient' | 'startArena' | 'panel' | 'started' | 'pendingToast' | 'rosterMemory' | 'captainsRead' | 'bosun' | 'navyNation' |
-  'startCareerNow' | 'side' | 'goals' | 'netTest' | 'respawnTick' | 'choiceNote' | 'lastRudder' | 'targetCircle' | 'setPaused' | 'hitFlash' |
-  'chartState' | 'stick' | 'input' | 'settings' | 'touch' | 'lanReady' | 'lanHost' | 'paused' | 'boardScreen' | 'scale' | 'lanOn' | 'showArenaResults' |
-  'arenaLog' | 'arenaStartedAt'
+  'boardToast' | 'time' | 'lan' | 'startArena' | 'panel' | 'started' | 'pendingToast' | 'rosterMemory' | 'captainsRead' | 'bosun' | 'navyNation' |
+  'startCareerNow' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'targetCircle' | 'setPaused' | 'hitFlash' | 'chartState' | 'stick' | 'input' |
+  'settings' | 'touch' | 'paused' | 'boardScreen' | 'scale' | 'showArenaResults' | 'arenaLog' | 'arenaStartedAt'
 >;
 
 /** AU2-6: one battle of Solo or of a career from its first step to its end: a new world, the save, the way back, the log, END GAME. */
@@ -138,7 +137,7 @@ export class BattleSession {
    * on the screen side, to pick the seed; inside the simulation everything follows from it.)
    */
   restart(): void {
-    if (this.sea.lanClient) return; // a LAN game has one battle: the host's
+    if (this.sea.lan.lanClient) return; // a LAN game has one battle: the host's
     if (this.sea.arena) {
       this.sea.startArena();
       return;
@@ -168,8 +167,8 @@ export class BattleSession {
     this.sea.sim.tuning.speedScale = speedScaleFor(v.speedScale, false, viewJson.soloSpeedScale);
     this.sea.sim.tuning.windDrift = v.windDrift;
     this.sea.sim.queueCommand({ type: 'setWind', fromRad: bearingDegToHeadingRad(v.windFromBearingDeg), strength: v.windStrength });
-    if (this.sea.netTest) this.sea.sim.queueCommand({ type: 'setNet', on: true }); // MP-2: Solo with the LAN rules (test)
-    this.sea.respawnTick = -1;
+    if (this.sea.lan.netTest) this.sea.sim.queueCommand({ type: 'setNet', on: true }); // MP-2: Solo with the LAN rules (test)
+    this.sea.lan.respawnTick = -1;
     this.sea.sim.queueCommand({ type: 'addCaptain', shipId: this.sea.myId, name: 'YOU', manualBoarding: true }); // M4-4 / MP-1: your captures open your plunder window; M4e-3 / M4e-4: your side of a boarding is planned on the boarding screen
     this.sea.choiceNote = null;
     const world = this.sea.sim.world;
@@ -262,7 +261,7 @@ export class BattleSession {
     clearAway(lastingStorage());
     this.shownAtMs = Date.now();
     this.liftFingers();
-    this.sea.lanClient?.wake();
+    this.sea.lan.lanClient?.wake();
     if (this.sea.started && this.hiddenAtMs > 0) this.battleLog.add(this.sea.sim.world.tick * STEP_SECONDS, `SLEEP: the page was hidden for ${((Date.now() - this.hiddenAtMs) / 1000).toFixed(1)} s`);
   };
 
@@ -281,11 +280,11 @@ export class BattleSession {
     this.sea.settings.keep(this.sea.panel.values); // SET-1: a phone may never wake this page again
     this.hiddenAtMs = Date.now();
     this.liftFingers();
-    if (this.sea.touch && this.sea.lanClient?.status === 'joined' && this.sea.lanReady) {
-      this.sea.lanClient.sleep(); // MOB-4 (not on a computer: there another tab is often opened during the game)
-      if (!this.leaving) markAway(lastingStorage(), this.sea.lanHost, Date.now());
+    if (this.sea.touch && this.sea.lan.lanClient?.status === 'joined' && this.sea.lan.lanReady) {
+      this.sea.lan.lanClient.sleep(); // MOB-4 (not on a computer: there another tab is often opened during the game)
+      if (!this.leaving) markAway(lastingStorage(), this.sea.lan.lanHost, Date.now());
     }
-    if (!this.sea.started || this.sea.arena || this.sea.lanClient) return; // a LAN game cannot be kept or stopped: the sea goes on
+    if (!this.sea.started || this.sea.arena || this.sea.lan.lanClient) return; // a LAN game cannot be kept or stopped: the sea goes on
     if (!this.sea.paused && !this.sea.ended && !this.sea.banner.isShown() && !this.sea.boardScreen.isOpen()) this.sea.setPaused(true); // (it saves)
     else this.saveNow();
   };
@@ -293,7 +292,7 @@ export class BattleSession {
   /** Keep the battle in the session storage; forget it when the battle is over. */
   saveNow(): boolean {
     this.saveClock = 0;
-    if (!this.sea.started || this.sea.arena || this.sea.lanClient) return true;
+    if (!this.sea.started || this.sea.arena || this.sea.lan.lanClient) return true;
     const career = this.sea.sim.world.career !== undefined;
     if (!career && (this.sea.ended || this.sea.banner.isShown())) {
       clearSession();
@@ -391,7 +390,7 @@ export class BattleSession {
     const others = world.ships.filter((sh) => sh.id !== this.sea.myId);
     const met = foes.filter((_, i) => this.sea.rosterMemory.met.has(others[i]!.id));
     const text = battleLines(time, me, met, `hits: you ${this.sea.counters.myDuelHullHits}  enemy ${this.sea.counters.enemyHullHits}`, foes.length - met.length);
-    return this.sea.lanOn() ? { head: ['LAN RULES: THE SEA DOES NOT WAIT', ...text.head], rows: text.rows } : text; // MP-2
+    return this.sea.lan.lanOn() ? { head: ['LAN RULES: THE SEA DOES NOT WAIT', ...text.head], rows: text.rows } : text; // MP-2
   }
 
   private battleRows(): { me: BattleShipRow | null; foes: BattleShipRow[] } {

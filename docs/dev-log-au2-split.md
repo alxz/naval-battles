@@ -36,3 +36,6 @@ The words have no Phaser in them, so tests can read them. New news: one function
 **How a part is made** (the same in the next steps): a part is a class with its own fields; the scene holds it (`this.session`) and gives itself to it. At the top of each part stands the list `Sea = Pick<SeaScene, ...>`: exactly what the part takes from the scene. TypeScript does not let it take more, so the list shows how much a part still leans on the scene.
 
 **Found, not changed:** the first goal after the page is loaded is drawn before the seed of the battle is set, so it is drawn from seed 0: always "sink that pirate" (for a pirate: "capture a ship"). Since LIFE-1. One line to put right; it changes the game, so it waits for a yes.
+
+## AU2-7: the LAN game of a page
+`scenes/sea/LanSession.ts`: the lobby, the line to the host (lost and found again), our ship there, a new sloop after a loss, the log for the host, the watcher of the arena of the host. The LAN protocol (`net/`) is not touched. The scripted game joins a real host, loses the line and comes back.
