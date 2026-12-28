@@ -279,6 +279,7 @@ import { ARENA, createArenaWorld } from '../sim/arena';
 import { ArenaLog, calledShip, clock, headerLines, placeText, setLogYou, who } from '../view/arenaLog';
 import type { PortStats } from '../view/portStats';
 import { paint, textStyle } from './text';
+import { WindowManager, type SeaWindow } from './sea/WindowManager';
 import { prizeWindowOf } from '../sim/captains';
 
 /** MP-1 (D107): the ship of the captain at this screen in Solo (the LAN client gets its own from the host in MP-3). */
@@ -394,6 +395,7 @@ export class SeaScene extends Phaser.Scene {
   private rings!: RangeRings;
   private markers!: EdgeMarkers;
   private hud!: Hud;
+  private readonly windows = new WindowManager(); // AU2-4: which windows are open, whose turn is ESC
   private banner!: Banner;
   private arenaResults!: ArenaResults;
   private sailHeld = 0; // seconds a sail key has been held (gas pedal)
@@ -895,7 +897,7 @@ export class SeaScene extends Phaser.Scene {
       if (this.ordersWindow.isOpen() && over(this.ordersWindow.bounds())) return stepMessageSize(-dy); // UI-10: the wheel over the orders: the letters
       if (over(this.targetWindow.bounds())) return this.targetWindow.setLarge(dy < 0);
       if (over(this.boardingUi.toastBounds())) return; // (the message itself listens to the wheel)
-      if (this.messages.windowOpen() || this.roster.isExpanded()) return; // TAV-4 (your test 23 Dec): under MESSAGES or GOALS the wheel scrolls their list, never the sea
+      if (this.windows.any('list')) return; // TAV-4 (your test 23 Dec): under MESSAGES or GOALS the wheel scrolls their list, never the sea
       if (this.messages.over(p.x, p.y)) return; // the wheel over the messages list scrolls the list
       if (this.windowRects().some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) && !this.chart.isOpen()) return; // HC-4: the wheel over a card or a window never zooms the sea
       if (this.portCard.isOpen()) return;
@@ -936,7 +938,7 @@ export class SeaScene extends Phaser.Scene {
           return;
         }
       }
-      if (this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.touchMenu?.isOpen() || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
+      if (this.windows.any('chart', 'list', 'menu') || !a.isDown || !b.isDown || !onSea(a.downX, a.downY, w, h) || !onSea(b.downX, b.downY, w, h)) return; // (an open chart pinches itself, M4d-3)
       if (this.onControls(a.downX, a.downY) || this.onControls(b.downX, b.downY)) return; // MOB-3: two thumbs at work (the pad and the joystick) are no pinch
       const step = this.pinch.move(Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y));
       if (step === 0) return;
@@ -967,7 +969,7 @@ export class SeaScene extends Phaser.Scene {
       if (this.announce?.press(p.x, p.y)) return; // MP-13: the X of the goal message
       if (this.pressOnUi(p, over, this.touch === null && !this.modClick(p))) return; // HC-4 (your test 21 Dec): a press that began on a window, a card or a button never reaches the sea
       const single = p.button === 2 && this.fireMode === 'aimed' && !this.touch; // GN-2d: PC right click = one gun
-      if ((p.button !== 0 && !single) || this.arena || this.chart.isOpen() || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+      if ((p.button !== 0 && !single) || this.arena || this.windows.any('chart', 'banner', 'fight') || this.paused || this.ended) return;
       const sea = this.fireMode === 'aimed' ? onAimSea(p.x, p.y, this.scale.width, this.scale.height, [], !!this.touch) && !this.minimapHit(p.x, p.y) && !this.uiUnder(p) : onSea(p.x, p.y, this.scale.width, this.scale.height);
       if (!sea) return;
       if (this.input.pointer1.isDown && this.input.pointer2.isDown) return void this.doubleTap.reset(); // M4e-5c: two fingers = a pinch, never a double tap
@@ -1221,7 +1223,8 @@ export class SeaScene extends Phaser.Scene {
         this.panel.openFromButton();
       },
       () => this.openDice(), // FUN-1
-    );
+    );    this.listWindows();
+
 
     // Integer pixel scaling: measure the screen now and after every resize.
     this.screenFit = new ScreenFit(this, (layout) => this.onLayout(layout));
@@ -1412,7 +1415,7 @@ export class SeaScene extends Phaser.Scene {
     this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
     const paidStep = this.tavernStep;
     this.tavernStep = false;
-    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || this.touchMenu?.isOpen() || (this.houseOpen() && !this.dice.playing()) || this.panel.askingCode() || this.ended || this.banner.isShown() || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun * this.stickSlow()));
+    const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.windows.any('list', 'orders', 'menu', 'banner') || (this.houseOpen() && !this.dice.playing()) || this.panel.askingCode() || this.ended || asking ? 0 : seconds * (this.arena ? this.timeScale : this.soloRun * this.stickSlow()));
     this.perf.note(delta, performance.now() - simStart);
     this.consoleClock += seconds;
     if (this.shipConsole.isShown() && this.consoleClock >= 0.4) {
@@ -1876,7 +1879,7 @@ export class SeaScene extends Phaser.Scene {
         this.wallsAsked = `${danger.villageId}-${danger.attackerId}`;
         this.sim.queueCommand({ type: 'villageCommand', shipId: this.myId, villageId: danger.villageId, on: true });
       }
-      const covered = away || this.arena || !this.started || this.paused || this.ended || this.villageScreen.isOpen() || this.chart.isOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.shipConsole.isShown() || this.banner.isShown();
+      const covered = away || this.arena || !this.started || this.paused || this.ended || this.villageScreen.isOpen() || this.windows.any('chart', 'port', 'house', 'list', 'ship', 'banner');
       this.woundBar.update(covered || this.arena ? null : woundRow(myShip, hudLayout(this.scale.width, this.scale.height, this.touch !== null, this.hud.isShipOpen()), this.touch !== null), this.time.now / 1000);
       this.stepHelmPad(myShip, covered);
       this.defenceCard.update(covered ? null : defenceView(this.sim.world, this.myId), this.scale.width, this.scale.height);
@@ -1888,8 +1891,8 @@ export class SeaScene extends Phaser.Scene {
       this.pauseMenu.raise(fight); // AU2-1a
       if (this.paused) this.showPauseMenu();
     }
-    this.panel.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen());
-    this.lanTools?.setShown(!this.boardScreen.isOpen() && !this.villageScreen.isOpen(), this.touch === null || !!this.arena);
+    this.panel.setShown(!this.windows.any('fight'));
+    this.lanTools?.setShown(!this.windows.any('fight'), this.touch === null || !!this.arena);
     this.rings.update(me.x, me.y, me.headingRad, s);
     const myParams = SHIP_CLASSES[myShip.shipClass];
     if (myParams) {
@@ -1900,7 +1903,7 @@ export class SeaScene extends Phaser.Scene {
       this.stepOrders(seconds);
       this.stepToastFade();
       if (this.gunArcs) {
-        const arcsOn = this.started && !this.arena && !myShip.sunk && !this.chart.isOpen() && !this.boardScreen.isOpen() && !this.villageScreen.isOpen();
+        const arcsOn = this.started && !this.arena && !myShip.sunk && !this.windows.any('chart', 'fight');
         // GH-1: shown while a manned gun loads, you aim, the slider or keys move the guns, a gun note shows, or a foe is near; 4 s after.
         const now = this.time.now;
         const marked = this.touch !== null && rangeMarkShown(now / 1000, this.elevMovedAt);
@@ -2016,7 +2019,7 @@ export class SeaScene extends Phaser.Scene {
     const picked = pickTarget(this.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team || sh.id === wardId }])), chaseId, aimId);
     const target = picked === null ? undefined : this.ship(picked);
     this.signTarget = target && !target.sunk && target.team !== myShip.team && target.id !== wardId ? target.id : null;
-    this.signButton?.update(this.started && !this.paused && !myShip.sunk && !this.ended && !this.chart.isOpen() && !this.touchMenu?.isOpen() && !this.screenTaken() && this.hasMates(), this.signTarget !== null, cam.width, cam.height, this.touch !== null);
+    this.signButton?.update(this.started && !this.paused && !myShip.sunk && !this.ended && !this.windows.any('chart', 'menu') && !this.screenTaken() && this.hasMates(), this.signTarget !== null, cam.width, cam.height, this.touch !== null);
     this.cardTargetId = picked;
     const facts = target ? this.targetFacts(myShip, target, known[this.sim.world.ships.indexOf(target)]?.detail ?? 0, flag(this.sim.world.ships.indexOf(target))) : null;
     if (facts && picked === wardId) facts.friend = true;
@@ -2037,7 +2040,7 @@ export class SeaScene extends Phaser.Scene {
       spyglassOn: this.spyglassLeft > 0,
       ...(!this.arena && sideOfCaptain(this.sim.world, myShip.id) === 'renegade' ? { myFlag: 'renegade' as const } : {}),
       minimapOn: v.minimap,
-      covered: this.chart.isOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.paused || this.shipConsole.isShown() || this.banner.isShown(),
+      covered: this.windows.any('chart', 'list', 'ship', 'banner') || this.paused,
       ordersOpen: this.ordersWindow.isOpen(),
       repairSeaShare: DAMAGE.repair.seaMaxShare,
       repairPortShare: PORTS.length > 0 ? DAMAGE.port.maxShare : 0,
@@ -2167,7 +2170,7 @@ export class SeaScene extends Phaser.Scene {
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.touch !== null && ((this.boardToast !== null && this.boardToast.until > this.time.now) || this.choiceNote !== null || prizeWindowOf(this.sim.world, this.myId) !== undefined || this.banner.isShown() || this.ended)) || (this.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place
     const career = this.sim.world.career;
-    const starShown = this.started && !this.ended && !this.arena && !crowded && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() && !this.chart.isOpen() && !this.banner.isShown();
+    const starShown = this.started && !this.ended && !this.arena && !crowded && !this.windows.any('fight', 'chart', 'banner');
     const look = !starShown || this.touch !== null ? null : !career || freePoints(career) <= 0 ? 'grey' : learningPlace(this.sim.world, myShip) !== null ? 'blink' : 'gold';
     this.captainStar.update(look, starIcon(this.scale.width, this.scale.height, this.touch !== null, this.roster.bottom() + 4)); // CR-2, UI-10: the third of the column
     this.messages.update(this.messageLog, this.scale.width, this.scale.height, this.touch !== null, crowded || this.touch !== null, this.touch === null ? this.roster.bottom() + 4 : undefined); // (MOB-1: a touch screen opens them from the menu)
@@ -2200,11 +2203,11 @@ export class SeaScene extends Phaser.Scene {
     if (waiting && this.boardToast) this.boardToast.until += seconds * 1000;
     if (this.boardingUi.takeToastClose()) this.closeToast(); // LS-8: the X (HC-5: it melts)
     if (this.boardToast && this.boardingUi.takeToastTouch()) this.boardToast.until = Math.max(this.boardToast.until, this.time.now + toastMs(6000)); // LS-7: a message being read stays
-    const hint = this.chart.isOpen() || this.targetWindow.isOpen() ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip));
-    const toastNow = waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.anyCardOpen() && !this.targetWindow.isOpen() ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null;
+    const hint = this.windows.any('chart', 'target') ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip));
+    const toastNow = waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.windows.any('card', 'target') ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null;
     const whole = this.stepShortLine(toastNow, hint);
     this.boardingUi.update(this.touch !== null && hint?.reason === 'ok' ? null : hint, this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, whole ? toastNow : null, this.windowRects()); // LS-8: a card on the screen hides the little message under it
-    this.chart.locked = this.ordersWindow.isOpen() || this.messages.windowOpen() || this.roster.isExpanded();
+    this.chart.locked = this.windows.any('orders', 'list');
     this.stepDim();
     this.boardingUi.ropes(
       (world.boardings ?? []).flatMap((b) => {
@@ -3025,37 +3028,55 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** HC-4: the screen rectangles of the windows, cards and messages that are up now (a click on them is never a click on the sea). */
-  private windowRects(): { x: number; y: number; w: number; h: number }[] {
-    const list: ({ x: number; y: number; w: number; h: number } | null)[] = [
-      this.woundBar.bounds(), // ST-2
-      ...this.helmPad.bounds(), // ST-3
-      this.legendCard.bounds(),
-      this.legendStory.bounds(),
-      this.jobCard.bounds(),
-      this.mysticCard.bounds(),
-      this.messages.bounds(),
-      this.targetWindow.bounds(),
-      this.ordersWindow.bounds(),
-      this.pauseMenu.bounds(),
-      this.chart.bounds(),
-    ];
-    return list.filter((r): r is { x: number; y: number; w: number; h: number } => r !== null);
+  private windowRects(): Rect[] {
+    return [this.woundBar.bounds(), ...this.helmPad.bounds(), ...this.windows.bounds()].filter((r): r is Rect => r !== null); // ST-2, ST-3: the plates of the wounds and of the helm
+  }
+
+  /** AU2-4: every window of the scene, once. The order = whose turn it is when ESC is pressed. A new window: one line here. */
+  private listWindows(): void {
+    const card = (c: InfoCard, others: InfoCard[]): SeaWindow => ({ kind: 'card', isOpen: () => c.isOpen(), back: () => [c, ...others].forEach((x) => x.dismiss()), bounds: () => c.bounds() });
+    const cards = [this.legendCard, this.legendStory, this.jobCard, this.mysticCard];
+    this.windows.clear();
+    this.windows.add(
+      { kind: 'menu', isOpen: () => !!this.touchMenu?.isOpen(), back: () => this.touchMenu?.close() }, // MOB-1
+      ...cards.map((c) => card(c, cards)), // HC-5: ESC melts the cards away, all of them
+      { kind: 'toast', isOpen: () => this.boardToast !== null && this.boardToast.until > this.time.now, back: () => this.closeToast() }, // HC-5
+      { kind: 'house', isOpen: () => this.captainWindow.isOpen(), back: () => this.captainWindow.back() }, // CR-2
+      { kind: 'house', isOpen: () => this.governor.isOpen(), back: () => this.governor.back() }, // CR-3a
+      { kind: 'house', isOpen: () => this.shipyard.isOpen(), back: () => this.shipyard.back() }, // SH-1
+      { kind: 'house', isOpen: () => this.tavern.isOpen(), back: () => this.tavern.back() }, // TAV-1
+      { kind: 'house', isOpen: () => this.dice.isOpen() }, // FUN-1: the dice and the incident hear ESC themselves
+      { kind: 'house', isOpen: () => this.incident.isOpen() },
+      { kind: 'port', isOpen: () => this.portCard.isOpen(), back: () => this.portCard.close() },
+      { kind: 'ship', isOpen: () => this.shipConsole.isShown(), back: () => this.toggleConsole() },
+      { kind: 'list', isOpen: () => this.messages.windowOpen(), back: () => this.messages.closeWindow(), bounds: () => this.messages.bounds() },
+      { kind: 'list', isOpen: () => this.roster.isExpanded(), back: () => this.roster.collapse() },
+      { kind: 'target', isOpen: () => this.targetWindow.isOpen(), back: () => this.closeTargetWindow(), bounds: () => this.targetWindow.bounds() },
+      { kind: 'orders', isOpen: () => this.ordersWindow.isOpen(), back: () => this.ordersWindow.close(), bounds: () => this.ordersWindow.bounds() },
+      { kind: 'chart', isOpen: () => this.chart.isOpen(), back: () => this.chart.setOpen(false), bounds: () => this.chart.bounds() },
+      { kind: 'results', isOpen: () => this.arenaResults.isShown(), back: () => this.arenaResults.hide() },
+      { kind: 'controls', isOpen: () => !!this.controls?.isOpen(), back: () => this.controls?.hide() }, // MOB-3
+      { kind: 'fight', isOpen: () => this.boardScreen.isOpen() },
+      { kind: 'fight', isOpen: () => this.villageScreen.isOpen() },
+      { kind: 'banner', isOpen: () => this.banner.isShown() },
+      { kind: 'pause', isOpen: () => this.pauseMenu.isShown(), bounds: () => this.pauseMenu.bounds() },
+    );
   }
 
   /** UI-10: the parchment to read at this place of the screen, if any. */
   private readingAt(x: number, y: number): 'paper' | 'target' | 'log' | 'screen' | null {
     const over = (r: { x: number; y: number; w: number; h: number } | null): boolean => r !== null && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     if (this.touch && this.messages.windowOpen()) return 'log';
-    if (this.messages.windowOpen() || this.roster.isExpanded() || this.ordersWindow.isOpen() || (this.touch && this.shipConsole.isShown())) return 'paper';
+    if (this.windows.any('list', 'orders') || (this.touch && this.shipConsole.isShown())) return 'paper';
     if (this.touch && (this.touchMenu?.isOpen() || (this.paused && !this.anyCardOpen()))) return 'screen';
     if (over(this.targetWindow.bounds())) return 'target';
-    return [this.boardingUi.toastBounds(), this.legendCard.bounds(), this.legendStory.bounds(), this.jobCard.bounds(), this.mysticCard.bounds()].some(over) ? 'paper' : null;
+    return [this.boardingUi.toastBounds(), ...this.windows.bounds('card')].some(over) ? 'paper' : null;
   }
 
   /** HC-4: did this press begin on the interface? `over` = what Phaser found under the pointer BEFORE any handler ran (a window that closes on this very press still counts). */
   private pressOnUi(p: Phaser.Input.Pointer, over: readonly unknown[] = [], toastsPass = false): boolean {
     const hits = toastsPass ? over.filter((o) => !this.boardingUi.isToast(o)) : over; // a plain click that only fires goes through a game message (your wish 21 Dec: a message must not hide the enemy)
-    if (hits.length > 0 || this.time.now < this.uiLockUntil || this.portCard.isOpen() || this.houseOpen()) return true;
+    if (hits.length > 0 || this.time.now < this.uiLockUntil || this.windows.any('port', 'house')) return true;
     const rects = this.windowRects();
     const toast = this.boardingUi.toastBounds();
     if (toast && !toastsPass) rects.push(toast);
@@ -3121,7 +3142,7 @@ export class SeaScene extends Phaser.Scene {
   /** TAB: the GOALS window, open and shut; it takes the place of MESSAGES. */
   private toggleGoals(): void {
     if (this.roster.isExpanded()) return this.roster.collapse();
-    if (!this.started || this.arena || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.houseOpen()) return;
+    if (!this.started || this.arena || this.paused || this.ended || this.windows.any('banner', 'fight', 'ship', 'house')) return;
     this.messages.closeWindow();
     this.ordersWindow.close();
     this.roster.expand();
@@ -3130,7 +3151,7 @@ export class SeaScene extends Phaser.Scene {
   /** SHIFT + TAB: the MESSAGES page, open and shut. */
   private toggleMessages(): void {
     if (this.messages.windowOpen()) return this.messages.closeWindow();
-    if (!this.started || this.arena || this.paused || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.houseOpen()) return;
+    if (!this.started || this.arena || this.paused || this.ended || this.windows.any('banner', 'fight', 'ship', 'house')) return;
     this.roster.collapse();
     this.ordersWindow.close();
     this.messages.openWindow();
@@ -3159,7 +3180,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** HC-4: every frame: when the last open window closes, the sea ignores clicks for a moment (a tap that closes a card must not steer). */
   private stepUiLock(): void {
-    const open = !!this.touchMenu?.isOpen() || this.chart.isOpen() || this.anyCardOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.pauseMenu.isShown();
+    const open = this.windows.any('menu', 'chart', 'card', 'port', 'house', 'list', 'fight', 'ship', 'pause');
     if (this.uiWasOpen && !open) this.uiLockUntil = this.time.now + 300;
     this.uiWasOpen = open;
   }
@@ -3360,7 +3381,7 @@ export class SeaScene extends Phaser.Scene {
     if (this.touch || this.arena) return;
     // the cursor tells what a click will do: a crosshair = fire, the wheel = a course
     let cursor = 'default';
-    const windowOpen = this.chart.isOpen() || this.ended || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.messages.windowOpen() || this.roster.isExpanded() || this.anyCardOpen();
+    const windowOpen = this.windows.any('chart', 'banner', 'fight', 'ship', 'list', 'card') || this.ended;
     if (this.fireMode === 'aimed' && this.started && !this.paused && !me.sunk && !windowOpen) { // HC-3: an open chart or window: the usual arrow
       const p = this.input.activePointer;
       if (this.keys.SHIFT.isDown || this.clickMode === 'fire') cursor = 'crosshair';
@@ -3466,7 +3487,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   private anyCardOpen(): boolean {
-    return this.legendCard.isOpen() || this.legendStory.isOpen() || this.jobCard.isOpen() || this.mysticCard.isOpen();
+    return this.windows.any('card');
   }
 
   /** LS-8 (your test 19 Dec: the windows covered each other): one card at a time; a new one replaces the old (every message is also in the MESSAGES list). */
@@ -3879,7 +3900,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** ST-1: you lie at the bow or the stern of the ship on your card and a side bears on her: say so, always at the same place. */
   private drawRakeSign(me: ShipState, target: ShipState | null): void {
-    const end = target && !this.anyCardOpen() && !this.chart.isOpen() && !this.targetWindow.isOpen() && !this.boardScreen.isOpen() && !this.villageScreen.isOpen() ? rakeNow(me, target) : null;
+    const end = target && !this.windows.any('card', 'chart', 'target', 'fight') ? rakeNow(me, target) : null;
     this.rakeSign.begin();
     if (end) {
       const words = rakeWords(end);
@@ -3895,7 +3916,7 @@ export class SeaScene extends Phaser.Scene {
   private stepTargetWindow(t: { id: number; facts: TargetFacts } | null): void {
     if (this.targetWindowId === null) return;
     const card = this.hud.targetRect();
-    if (!t || !card || t.id !== this.targetWindowId || this.arena || this.chart.isOpen() || this.ended || this.paused || this.endCardsShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return this.closeTargetWindow();
+    if (!t || !card || t.id !== this.targetWindowId || this.arena || this.windows.any('chart', 'fight') || this.ended || this.paused || this.endCardsShown()) return this.closeTargetWindow();
     this.targetWindow.show(this.scale.width, this.scale.height, card, this.touch !== null, { title: classWords(t.facts), rows: targetRows(t.facts), ask: targetAsk(t.facts, this.chase?.id === t.id) });
   }
 
@@ -4293,23 +4314,8 @@ export class SeaScene extends Phaser.Scene {
 
   /** ESC or the touch "II" button (M3 step 7c): close the chart or the results first, else pause / resume. */
   private onPauseKey(): void {
-    if (this.touchMenu?.isOpen()) this.touchMenu.close(); // MOB-1
-    else if (this.anyCardOpen()) for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) c.dismiss(); // HC-5: ESC melts a card away
-    else if (this.boardToast && this.boardToast.until > this.time.now) this.closeToast(); // HC-5: ... and a game message
-    else if (this.captainWindow.isOpen()) this.captainWindow.back(); // CR-2
-    else if (this.governor.isOpen()) this.governor.back(); // CR-3a
-    else if (this.shipyard.isOpen()) this.shipyard.back(); // SH-1
-    else if (this.tavern.isOpen()) this.tavern.back(); // TAV-1
-    else if (this.portCard.isOpen()) this.portCard.close();
-    else if (this.shipConsole.isShown()) this.toggleConsole();
-    else if (this.messages.windowOpen()) this.messages.closeWindow();
-    else if (this.roster.isExpanded()) this.roster.collapse();
-    else if (this.targetWindow.isOpen()) this.closeTargetWindow();
-    else if (this.ordersWindow.isOpen()) this.ordersWindow.close();
-    else if (this.chart.isOpen()) this.chart.setOpen(false);
-    else if (this.arenaResults.isShown()) this.arenaResults.hide();
-    else if (this.controls?.isOpen()) this.controls.hide(); // MOB-3
-    else if (this.paused) this.setPaused(false);
+    if (this.windows.back()) return; // AU2-4: the order stands in listWindows()
+    if (this.paused) this.setPaused(false);
     else if (!this.banner.isShown() && !this.ended) this.setPaused(true);
   }
 
@@ -4370,7 +4376,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** MOB-1: a window or a full screen has the place: no menu button, no round button, no short message. */
   private screenTaken(): boolean {
-    return this.chart.isOpen() || this.ordersWindow.isOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.portCard.isOpen() || this.houseOpen() || this.messages.windowOpen() || this.roster.isExpanded() || this.shipConsole.isShown() || this.endCardsShown();
+    return this.windows.any('chart', 'orders', 'fight', 'port', 'house', 'list', 'ship') || this.endCardsShown();
   }
 
   /** MOB-1: the round button and the short message of a touch screen. Returns true when the message shows whole (a computer: always). */
@@ -4524,7 +4530,7 @@ export class SeaScene extends Phaser.Scene {
   /** Each frame, after the aim is known: the picture of the joystick, and the bosun of the help FULL. */
   private stepStick(me: ShipState): void {
     if (!this.stick) return;
-    const covered = !this.helpOn() || !this.look.guns || me.sunk || !this.started || this.paused || this.ended || this.screenTaken() || !!this.touchMenu?.isOpen() || this.banner.isShown();
+    const covered = !this.helpOn() || !this.look.guns || me.sunk || !this.started || this.paused || this.ended || this.screenTaken() || this.windows.any('menu', 'banner');
     if (covered) return this.stick.update(null);
     const { width, height } = this.scale;
     const rects = stickRects(width, height);
@@ -4662,7 +4668,7 @@ export class SeaScene extends Phaser.Scene {
   /** 13c (your wish 12 Dec): C or the CALL button: the friends you see within 1000 m come to your fight. */
   private callHelp(): void {
     const me = this.ship(this.myId);
-    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.windows.any('fight')) return;
     this.sim.queueCommand({ type: 'callHelp', shipId: this.myId });
   }
 
@@ -4673,7 +4679,7 @@ export class SeaScene extends Phaser.Scene {
       return;
     }
     const me = this.ship(this.myId);
-    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+    if (!this.started || this.arena || !me || me.sunk || this.paused || this.ended || this.windows.any('fight')) return;
     this.roster.collapse(); // one window at a time: the card never opens behind GOALS or MESSAGES
     this.messages.closeWindow();
     this.shipConsole.show(shipCard(this.sim.world, me), this.touch !== null);
@@ -4786,12 +4792,12 @@ export class SeaScene extends Phaser.Scene {
 
   /** A window covers the screen and Solo stands still: the tavern, the shipyard, the captain's skills. */
   private houseOpen(): boolean {
-    return this.tavern.isOpen() || this.shipyard.isOpen() || this.governor.isOpen() || this.captainWindow.isOpen() || this.dice.isOpen() || this.incident.isOpen();
+    return this.windows.any('house');
   }
 
   /** CR-2: the window of the captain: his skills (a career), REP-1: his name with the five sides (every mode): the star, the pause window, the port card; the key J in a career. */
   private openCaptain(): void {
-    if (this.arena || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.ship(this.myId)?.sunk) return;
+    if (this.arena || !this.started || this.ended || this.windows.any('house', 'fight') || this.ship(this.myId)?.sunk) return;
     this.setPaused(false);
     this.portCard.close();
     this.captainFrom = -1;
@@ -4801,7 +4807,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** FUN-1: DICE in the pause window or in the menu of a touch screen: sit down with the crew. */
   private openDice(): void {
-    if (this.arena || !this.started || this.ended || this.houseOpen() || this.boardScreen.isOpen() || this.villageScreen.isOpen()) return;
+    if (this.arena || !this.started || this.ended || this.windows.any('house', 'fight')) return;
     this.setPaused(false);
     const me = this.ship(this.myId);
     const problem = me ? diceProblem(this.sim.world, me) : 'busy';
@@ -4814,7 +4820,7 @@ export class SeaScene extends Phaser.Scene {
   private stepCrew(): void {
     const me = this.arena || !this.started ? undefined : this.ship(this.myId);
     const card = me && this.sim.world.aboard?.[me.id]?.card;
-    const covered = this.paused || this.dice.isOpen() || !!this.touchMenu?.isOpen() || this.targetWindow.isOpen() || this.anyCardOpen() || (!this.incident.isOpen() && this.screenTaken());
+    const covered = this.paused || this.dice.isOpen() || this.windows.any('menu', 'target', 'card') || (!this.incident.isOpen() && this.screenTaken());
     if (this.paused || this.ended) this.incident.close();
     this.incident.update(me && card && !this.ended ? incidentView(this.sim.world, me) : null, covered, this.lanOn() && card ? Math.max(0, (card.untilTick - this.sim.world.tick) / STEPS_PER_SECOND) : null);
     if (this.paused || this.ended || !me || me.sunk) this.dice.close();
@@ -4913,7 +4919,7 @@ export class SeaScene extends Phaser.Scene {
     const me = this.arena ? undefined : this.ship(this.myId);
     const inPort = !!me && !me.sunk && this.started && inSafeWater(me.x, me.y);
     this.infoPort = inPort ? safePortIndex(me.x, me.y) : -1;
-    let show = this.infoPort >= 0 && !this.paused && !this.houseOpen() && !this.roster.isExpanded() && !this.chart.isOpen() && !this.boardScreen.isOpen() && !this.messages.windowOpen() && !this.ordersWindow.isOpen() && !this.villageScreen.isOpen() && !this.shipConsole.isShown() && !this.banner.isShown();
+    let show = this.infoPort >= 0 && !this.paused && !this.windows.any('house', 'list', 'chart', 'fight', 'orders', 'ship', 'banner');
     if (show) show = this.placeInfoButton(this.infoPort);
     this.portCard.setInfoButton(show);
   }
@@ -4941,7 +4947,7 @@ export class SeaScene extends Phaser.Scene {
   private tapPortRing(down: { x: number; y: number }, up: Phaser.Input.Pointer): void {
     const w = this.scale.width;
     const h = this.scale.height;
-    if (this.paused || this.ended || this.chart.isOpen() || this.banner.isShown() || this.boardScreen.isOpen() || this.villageScreen.isOpen() || this.shipConsole.isShown() || this.messages.windowOpen()) return;
+    if (this.paused || this.ended || this.windows.any('chart', 'banner', 'fight', 'ship') || this.messages.windowOpen()) return;
     if (!onSea(down.x, down.y, w, h) || Math.hypot(up.x - down.x, up.y - down.y) >= DRAG_START_PX) return;
     if (this.input.pointer1.isDown && this.input.pointer2.isDown) return;
     if (this.arena && this.arenaHud.onButton(down.x, down.y)) return;
@@ -4959,7 +4965,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** The window of a boarding or of a village is open: it covers the whole screen. */
   private fightWindow(): boolean {
-    return this.boardScreen.isOpen() || this.villageScreen.isOpen();
+    return this.windows.any('fight');
   }
 
   private showPauseMenu(): void {

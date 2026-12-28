@@ -13,3 +13,8 @@ Night of 27 to 28 December 2026, decision D190. The second half of the second au
 
 ## AU2-3: one clock
 `sim/time.ts`: `STEPS_PER_SECOND`, `STEP_SECONDS`, `STEPS_PER_MINUTE`, `worldSeconds(world)`, `onTheSecond(world)`. The number 30 stood bare in the rules and on the screen, and 11 files had a constant of their own under six names, because `sim/step.ts` imports them and they could not import it back. The new file imports nothing but a type, so everybody may ask it.
+
+## AU2-4: one list of the windows
+`scenes/sea/WindowManager.ts`. SeaScene asked "is a window open" in 32 places, each with its own hand-written list of up to eleven windows. Now `listWindows()` names each window once: its kind, how ESC closes it, its rectangle. A place asks for kinds: `windows.any('fight', 'house')`. The order of the list is the turn for ESC. A new window is one line there.
+
+**How the scene steps are checked:** a script plays the game in Chrome (`tools/chat/play.py`): keys, clicks, every window, a boarding, a siege with a reload, a career that is ended and continued, the arena, a phone, an iPad, a LAN game with a lost line. It writes 157 states (open windows, modes, orders sent, frame errors). The code before AU2-4 gives the same 157 states twice in a row; every scene step must give them too.
