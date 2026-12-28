@@ -18,3 +18,14 @@ Night of 27 to 28 December 2026, decision D190. The second half of the second au
 `scenes/sea/WindowManager.ts`. SeaScene asked "is a window open" in 32 places, each with its own hand-written list of up to eleven windows. Now `listWindows()` names each window once: its kind, how ESC closes it, its rectangle. A place asks for kinds: `windows.any('fight', 'house')`. The order of the list is the turn for ESC. A new window is one line there.
 
 **How the scene steps are checked:** a script plays the game in Chrome (`tools/chat/play.py`): keys, clicks, every window, a boarding, a siege with a reload, a career that is ended and continued, the arena, a phone, an iPad, a LAN game with a lost line. It writes 157 states (open windows, modes, orders sent, frame errors). The code before AU2-4 gives the same 157 states twice in a row; every scene step must give them too.
+
+## AU2-5: the news of the events
+The loop over the events of a frame was 200 lines in the middle of `updateFrame`: words, goals, counters and cards mixed. Now:
+| File | What |
+|---|---|
+| `view/eventNews.ts` | WHAT is said: a table of small functions; an event goes in, pieces of news come out (title, line, log line, how to show it) |
+| `view/jobWords.ts` | the words of the jobs of the quest board |
+| `view/goalEvents.ts`, `view/battleCounters.ts` | the goal and the counters of the battle |
+| `scenes/sea/EventFeed.ts` | WHERE it shows: parchment, card, short words, bell |
+
+The words have no Phaser in them, so tests can read them. New news: one function in the table. Checked by a run of the old loop beside the new one on 27 376 events of 174 types, made up and from an arena: the same words, cards, counters and goals.

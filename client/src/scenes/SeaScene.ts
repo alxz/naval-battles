@@ -1,6 +1,6 @@
 import { STEPS_PER_MINUTE, STEPS_PER_SECOND, STEP_SECONDS, onTheSecond, worldSeconds } from '../sim/time';
 import { loadableAmmo } from '../sim/ammo';
-import { ABANDONED, seaCause } from '../sim/causes';
+import { seaCause } from '../sim/causes';
 import { villageGunSpots, villageOfOwner } from '../sim/villageGuns';
 import { crewShare, sailShare } from '../sim/condition';
 import { ammoSlots } from '../view/ammoIcons';
@@ -24,7 +24,7 @@ import { characterOf } from '../sim/character';
 import { rakeFrom } from '../sim/rake';
 import { battleName, isWanted, shipLabel } from '../view/wanted';
 import { m4FinalLines, m4TallyLines, newM4Tally, shipM4Tag, tallyM4 } from '../view/m4Status';
-import { forgetShip, newRosterMemory, updateRosterMemory } from '../view/roster';
+import { newRosterMemory, updateRosterMemory } from '../view/roster';
 import { onAimSea, onSea, PinchTracker } from '../view/pinch';
 import { fightShift, framedFoe } from '../view/fightCamera';
 import { bosunFires, clampLength, dragShift, knobAt, nextTarget, stickState, stickWord } from '../view/fireStick';
@@ -42,14 +42,14 @@ import { elevationForRange } from '../view/strips';
 import { GunArcs } from './GunArcs';
 import { rangeMarkShown } from '../view/gunArcs';
 import { gunsLoading, newGunHud, stepGunHud } from '../view/gunHud';
-import { agroundHint, boardHint, boatHint, boardingBar, boardingToast, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
+import { agroundHint, boardHint, boatHint, boardingBar, choiceForKey, choiceNote as makeChoiceNote, plunderWindow } from '../view/boardingUi';
 import type { BoardHint } from '../view/boardingUi';
 import { stepMessageSize } from '../view/messageSize';
 import type { ChoiceNote, ShipToast } from '../view/boardingUi';
 import { Announce } from './Announce';
 import { isHuman, sideOfCaptain, captainOf } from '../sim/captains';
 import { goalOf, pointsTable } from '../sim/captainGoals';
-import { chooseGoal, goalBannerWord, goalLine, goldOfEvent, noteArrived, noteCarry, noteCaptured, noteGold, noteLost, noteSunk, noteTime, noteRescue, noteVillage, noteDug } from '../view/goal';
+import { chooseGoal, goalBannerWord, goalLine, noteArrived, noteCarry, noteTime } from '../view/goal';
 import { contractOf, dropCost, huntName } from '../sim/contracts';
 import { whereWords } from '../view/placeWords';
 import { contactOf } from '../sim/perception';
@@ -62,7 +62,7 @@ import { TargetWindow } from './TargetWindow';
 import { BoardPainter } from './BoardPainter';
 import { WoundBar } from './WoundBar';
 import { HelmPad } from './HelmPad';
-import { HELM_KEYS, HELM_ORDERS, helmPadLayout, manoeuvreNews } from '../view/helmPad';
+import { HELM_KEYS, HELM_ORDERS, helmPadLayout } from '../view/helmPad';
 import type { HelmOrder } from '../view/helmPad';
 import { nextWound, woundCry, woundList, woundRow } from '../view/woundView';
 import { OrdersWindow } from './OrdersWindow';
@@ -73,12 +73,8 @@ import { caravanMarkOf } from '../sim/convoy';
 import { markColour, markTag } from '../view/caravanMark';
 import { applySide, friendEnemyFor, navyNationFor, sideLine } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
-import { isMission } from '../sim/missions';
-import { isOrder } from '../sim/governorJobs';
-import type { ContractKind } from '../sim/types';
-import { missionDone, missionTaken, jobNews, orderLost } from '../view/missionWords';
 import { neutralTo, newLifePort, startCareer } from '../sim/career';
-import { CAREER_IN_FILE, CAREER_NOT_SAVED, careerFileName, careerStore, loadCareer, standingMessage, witnessPins } from '../view/careerView';
+import { CAREER_IN_FILE, CAREER_NOT_SAVED, careerFileName, careerStore, loadCareer, witnessPins } from '../view/careerView';
 import type { Nation as SimNation } from '../sim/nation';
 import type { GoalState } from '../view/goal';
 import { Roster } from './Roster';
@@ -118,13 +114,12 @@ import { defenceView } from '../view/defenceView';
 import { homeView } from '../view/homeView';
 import { DefenceCard } from './DefenceCard';
 import { wallsView } from '../view/wallsView';
-import { chartVillages, hintVillageId, villageHint, villageToast, spectatorVillages } from '../view/villageUi';
+import { chartVillages, hintVillageId, villageHint, spectatorVillages } from '../view/villageUi';
 import { VILLAGE_SITES, villageGunCount } from '../sim/villages';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
 export const TOAST_FADE_MIN = 0.65;
 /** The jobs told in a card of their own: MIS-1 and CR-3b. */
-const isSpecial = (kind: ContractKind): boolean => isMission(kind) || isOrder(kind);
 const VILLAGE_PIERS = VILLAGE_SITES.map((s) => ({ x: s.pierX, y: s.pierY, rootX: s.rootX ?? s.pierX, rootY: s.rootY ?? s.pierY }));
 import { devUnlocked, handOffUnlock, soloAddress } from '../view/devUnlock';
 import { dayKey } from '../view/arenaCode';
@@ -199,31 +194,29 @@ import { FindsView } from './FindsView';
 import { TreasureView } from './TreasureView';
 import { NightView } from './NightView';
 import { WeatherView } from './WeatherView';
-import { enterMessage, weatherMessage } from '../view/weather';
-import { DUTCHMAN_LEGEND, legendMarks, legendMessage } from '../view/legendUi';
+import { enterMessage } from '../view/weather';
+import { DUTCHMAN_LEGEND, legendMarks } from '../view/legendUi';
 import { LEGENDS } from '../sim/legends';
 import { LegendView, loadDutchmanSheets } from './LegendView';
 import { MythView } from './MythView';
 import { HydraView } from './HydraView';
 import { beastParts } from '../view/hydraShape';
 import { songAt } from '../sim/sirens';
-import { allHands } from '../sim/aboard';
-import { mythMessage, mythNear } from '../view/myths';
+import { mythNear } from '../view/myths';
 import { NeonFx } from './NeonFx';
 import { InfoCard } from './InfoCard';
 import { LONG_PRESS_SECONDS } from '../view/ammoMenu';
 import { clickIntent, loadClickMode, saveClickMode } from '../view/clickIntent';
 import type { ClickIntent, ClickMode, ClickTarget } from '../view/clickIntent';
 import type { InfoCardOptions } from './InfoCard';
-import { directionFrame } from '../view/shipFrame';
-import { clockWords, phaseMessage } from '../view/night';
+import { clockWords } from '../view/night';
 import { toastMs } from '../view/toasts';
 import { DAYLIGHT, dayClockS, dayNumber, lanternsLit, lightNow, phaseAt } from '../sim/daylight';
 import { gazette } from '../view/gazette';
 import type { Gazette } from '../view/gazette';
 import { cellAt, spoutNear, startWeather, windAt } from '../sim/weather';
-import { findMessage, knownFinds, relativeWords } from '../view/finds';
-import { digBoardHint, treasureMarks, treasureMessage } from '../view/treasureUi';
+import { knownFinds, relativeWords } from '../view/finds';
+import { digBoardHint, treasureMarks } from '../view/treasureUi';
 import { BoardScreen } from './BoardScreen';
 import { loadBoardArt } from './BoardStage';
 import { loadVillageField } from './AssaultField';
@@ -242,19 +235,19 @@ import { setWorldTurns, worldTurns } from '../view/turnMode';
 import { PortCard } from './PortCard';
 import { portCardView, portInView, portNear, portPoor, shipsAt } from '../view/portCard';
 import { ShipyardWindow } from './ShipyardWindow';
-import { refitMessage, shipyardView } from '../view/shipyard';
+import { shipyardView } from '../view/shipyard';
 import type { LevelsView } from '../view/levels';
-import { captainMessage, captainView } from '../view/captain';
+import { captainView } from '../view/captain';
 import { CAPTAIN_SKILLS, freePoints, learningPlace } from '../sim/captain';
 import { REFIT_PLACES } from '../sim/refit';
 import { LevelsWindow } from './LevelsWindow';
 import { IncidentCard } from './IncidentCard';
 import { DiceWindow } from './DiceWindow';
-import { aboardMessage, errandPins, incidentView } from '../view/aboard';
-import { NO_DICE, diceMessage } from '../view/dice';
+import { errandPins, incidentView } from '../view/aboard';
+import { NO_DICE } from '../view/dice';
 import { diceProblem, gameOf } from '../sim/dice';
-import { dropWords, nameMessage } from '../view/goodName';
-import { dealOf, governorMessage, governorView, peaceHere } from '../view/governor';
+import { dropWords } from '../view/goodName';
+import { dealOf, governorView, peaceHere } from '../view/governor';
 import { hostsOf } from '../sim/governor';
 import { CaptainStar } from './CaptainStar';
 import { TavernWindow } from './TavernWindow';
@@ -280,6 +273,8 @@ import { ArenaLog, calledShip, clock, headerLines, placeText, setLogYou, who } f
 import type { PortStats } from '../view/portStats';
 import { paint, textStyle } from './text';
 import { WindowManager, type SeaWindow } from './sea/WindowManager';
+import { EventFeed } from './sea/EventFeed';
+import { newCounters } from '../view/battleCounters';
 import { prizeWindowOf } from '../sim/captains';
 
 /** MP-1 (D107): the ship of the captain at this screen in Solo (the LAN client gets its own from the host in MP-3). */
@@ -297,7 +292,6 @@ const FREE_VIEW_PX_PER_SECOND = 500;
 const DRAG_START_PX = 8;
 // HC-1: the course cursor: a small ship's wheel (SVG), its hot spot in the middle
 const COURSE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><g fill="none" stroke="#0b2233" stroke-width="4"><circle cx="12" cy="12" r="6"/><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></g><g fill="none" stroke="#e8d49a" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g></svg>')}") 12 12, pointer`;
-const MYSTIC_EVENTS: ReadonlySet<string> = new Set(['dutchmanBorn', 'dutchmanMet', 'dutchmanSunk', 'dutchmanCurse', 'curseEnded', 'ghostBorn', 'ghostDestroyed', 'krakenBorn', 'krakenGrab', 'krakenSlain', 'hydraSlain']); // LS-8
 const AIM_TOUCH_MS = 5000; // GN-2: a tapped aim stays this long
 const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
 /** UI-6: what the card knows of each town's picture (data/mapPicture.json). */
@@ -339,12 +333,12 @@ const PHONE_HEIGHT_MAX = 300;
 
 export class SeaScene extends Phaser.Scene {
   /** MP-1 (D107): the ship this screen steers and shows as "you" (was the module constant PLAYER_ID). */
-  private myId = SOLO_SHIP_ID;
+  myId = SOLO_SHIP_ID;
   /** MP-2: Solo with the LAN rules (URL ?net or the Tuning switch): the sea never stops, windows close by timers. */
   private netTest = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('net');
   /** MP-2: the world tick when your sunk ship gets a new sloop (LAN rules), or -1. */
   private respawnTick = -1;
-  private sim!: SimulationLike;
+  sim!: SimulationLike;
   /** MP-3: the LAN game (URL ?join): the world comes from the host. null = Solo or the arena. */
   private lanClient: LanClient | null = null;
   private lanTools: LanTools | null = null; // MP-9: the corner menu (LOGS, SEND LOG, NEW SEA) of a joined LAN client
@@ -375,8 +369,8 @@ export class SeaScene extends Phaser.Scene {
   private cannonballs!: Cannonballs;
   private markers2!: LandingMarkers;
   private neon!: NeonFx; // LS-7b: neon sparks and bursts of the Flying Dutchman
-  private mysticCard!: InfoCard; // LS-8: the Dutchman's curse, the Drowned, the kraken: neon cards
-  private jobCard!: InfoCard; // LS-7b: a card in the middle: job taken / done / lost, the curse
+  mysticCard!: InfoCard; // LS-8: the Dutchman's curse, the Drowned, the kraken: neon cards
+  jobCard!: InfoCard; // LS-7b: a card in the middle: job taken / done / lost, the curse
   private lifeboats!: LifeboatView; // M4-11b: the survivors' boats
   private finds!: FindsView; // LS-1: finds at sea
   private treasureView!: TreasureView; // LS-4: the X, the dig, the wreck, the cove
@@ -384,9 +378,9 @@ export class SeaScene extends Phaser.Scene {
   private weatherView!: WeatherView; // LS-3
   private legendView!: LegendView; // LS-5
   private songAgainAt = 0;
-  private hydraView!: HydraView; // HYD-1
-  private mythView!: MythView; // FUN-2: the sirens, St Elmo's fire
-  private legendCard!: InfoCard; // LS-7: the Dutchman's picture with the lookout's and the bosun's words
+  hydraView!: HydraView; // HYD-1
+  mythView!: MythView; // FUN-2: the sirens, St Elmo's fire
+  legendCard!: InfoCard; // LS-7: the Dutchman's picture with the lookout's and the bosun's words
   private legendStory!: InfoCard; // LS-7: the legend of the Flying Dutchman, over the card (a tap on her name)
   private lastWeather: string | null = null; // LS-3: the cell your ship was in last frame
   private spoutsTold = new Set<number>(); // LS-3: waterspouts you were warned of
@@ -413,7 +407,7 @@ export class SeaScene extends Phaser.Scene {
   private lighthouses!: Lighthouses;
   private portNotesOn = false; // 3t: are the counters shown under the port names
   private economyWindow!: EconomyWindow; // E1-4: P or the gears item
-  private tavern!: TavernWindow; // TAV-1: the room over the whole screen
+  tavern!: TavernWindow; // TAV-1: the room over the whole screen
   private governor!: LevelsWindow; // CR-3a: the governor of the port, the Dutch agent, the chief of the Brotherhood
   private governorHost = ''; // who of them
   private incident!: IncidentCard; // FUN-1: something small happens on board
@@ -444,10 +438,10 @@ export class SeaScene extends Phaser.Scene {
   private escKey!: Phaser.Input.Keyboard.Key;
   private started = false; // false until the first duel has been set up
   private chartState: ChartState = newChart(ISLANDS); // what you have seen so far (view/chart.ts)
-  private sounds!: Sounds;
+  sounds!: Sounds;
   private hitFlash: number[] = []; // seconds of white flash left, per ship index
   private enterKey!: Phaser.Input.Keyboard.Key;
-  private boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
+  boardToast: { toast: ShipToast; until: number } | null = null; // M4-6: a message near your ship (boarding repelled ...)
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
   private fireMode: 'aimed' | 'broadside' = 'aimed'; // GN-1: AIMED (a click aims the guns, the default) or BROADSIDE (the old way: a whole side at once)
@@ -474,16 +468,16 @@ export class SeaScene extends Phaser.Scene {
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private boardingUi!: BoardingUi; // M4-4: the board hint, the fight bar, the plunder window
-  private boardScreen!: BoardScreen; // M4e-3: the full boarding screen when you grapple (Solo)
-  private villageScreen!: VillageScreen; // VIL-2: your boats at a village: storm, withdraw, garrison
+  boardScreen!: BoardScreen; // M4e-3: the full boarding screen when you grapple (Solo)
+  villageScreen!: VillageScreen; // VIL-2: your boats at a village: storm, withdraw, garrison
   private defenceCard!: DefenceCard; // VB-1d
   private wallsAsked = ''; // LAN-4
   private villageMarks!: VillageMarks; // VIL-2: the landing rings, piers and seen flags of the villages
-  private pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
+  readonly feed = new EventFeed(this); // AU2-5
+  counters = newCounters(); // your balls, hits, who sank you
+  pendingToast: ShipToast | null = null; // M4-7: the boarding win message, shown when the plunder window and its note are closed
   private choiceNote: ChoiceNote | null = null; // M4-4b: the detail message after a choice (OK closes it; the sea waits)
   private decisionPending = false; // a window choice waits for one simulation step
-  private lastPlunder: { gold: number; cargoT: number; joined: number } | null = null;
-  private capturedBy = 0; // the ship that took yours by boarding (for the banner)
   private raiseKeys: Phaser.Input.Keyboard.Key[] = [];
   private lowerKeys: Phaser.Input.Keyboard.Key[] = [];
   private ammoKeys: Phaser.Input.Keyboard.Key[] = [];
@@ -504,16 +498,10 @@ export class SeaScene extends Phaser.Scene {
   private zoomGoal = 1; // the whole zoom step we are heading for
   private shownZoom = 1; // the zoom on the screen now (between steps only while changing)
   private targetCircle: Circle | null = null; // the circle the moving target sails round
-  private ballsFired = 0; // your balls since the last reset (for the hit count)
   private cameraLead = { x: 0, y: 0 }; // the smoothed look-ahead of the camera (M3 step 8)
   private sales = new Map<number, { t: number; x: number; y: number; reappeared: boolean }>(); // M4d-9 (auction 2): ship id -> the show after its sale
   private saleHidden: boolean[] = []; // M4d-9: this frame the ship is hidden by its sale show (no flag)
   private wreckAge: number[] = []; // seconds each sunk ship has been a wreck (0 = afloat)
-  private sunkBy = 0; // the ship that sank you (for the banner)
-  private enemyBalls = 0; // the enemy's balls this duel (for the banner)
-  private enemyHullHits = 0; // its hull hits on you this duel
-  private myDuelHullHits = 0; // your hull hits this duel (the panel's hit count can be reset by hand)
-  private hullHits = 0;
   // --- The auto-bot arena (M3 step 2) ---
   private arena = false; // true: no player ship, every ship is a bot (sim/arena.ts); you watch
   private focusIndex = 0; // the ship the camera and the HUD follow (index in world.ships); 0 = yours in a battle
@@ -525,7 +513,7 @@ export class SeaScene extends Phaser.Scene {
   private consoleLive = false; // 13c: the ship card is open in port water: the sea goes on, so the stores fill up before your eyes
   private consoleClock = 0;
   private arenaHud!: ArenaHud;
-  private roster!: Roster;
+  roster!: Roster;
   private dim!: Phaser.GameObjects.Graphics;
   private dimOn = false;
   private ordersWindow!: OrdersWindow; // SO-1: the helmsman's standing orders, over the chart
@@ -552,22 +540,22 @@ export class SeaScene extends Phaser.Scene {
   private readonly screenMode = newScreenMode();
   private look: ScreenLook = screenLook('sail', true, false);
   private actionNow: ActionWord | null = null;
-  private dangerUntil = -1; // seconds: somebody shoots at you
+  dangerUntil = -1; // seconds: somebody shoots at you
   private messages!: Messages; // M4d-1: the MESSAGES strip and its list
-  private readonly messageLog = new MessageLog();
+  readonly messageLog = new MessageLog();
   private helmNotes!: HelmNotes; // D73 AUTO, and the bosun (24 Nov)
   private bosun = newBosunMemory(); // M4b 5d: who is still in the battle (solo)
-  private rosterMemory = newRosterMemory();
+  rosterMemory = newRosterMemory();
   private m4 = newM4Tally(); // M4-3 (your note 3 Dec): surrenders, boardings, prizes, cargo for the H screen
-  private goal: GoalState | null = null; // D77: the goal of this battle
+  goal: GoalState | null = null; // D77: the goal of this battle
   private announce!: Announce; // MP-13: "X reached his goal" in the middle of the screen (LAN)
   private goalNumber = 0; // LIFE-1: how many goals this battle had before this one
   private goalEndS = -1; // LIFE-1: when the goal ended (game seconds); the next one comes FLEET.nextGoalSeconds later
   private goalLogged = false; // M4g-3: the goal's end is written to the battle log once
-  private goalFlashUntil = -1; // seconds: the goal's result shows in the bosun's place until then
+  goalFlashUntil = -1; // seconds: the goal's result shows in the bosun's place until then
   private arenaLog = new ArenaLog();
   private arenaStartedAt = '';
-  private battleLog = new ArenaLog(); // M3 step 7d: the log of a battle against bots
+  battleLog = new ArenaLog(); // M3 step 7d: the log of a battle against bots
   private battleStartedAt = '';
   private battleSeed = 0; // M4f-2: kept with the session save
   private battleModes = new Map<number, string>();
@@ -581,7 +569,7 @@ export class SeaScene extends Phaser.Scene {
     super('Sea');
   }
 
-  private side: PlayerSide = 'renegade'; // M4c-1 (D97): the side you sail for in Solo, chosen on the title screen
+  side: PlayerSide = 'renegade'; // M4c-1 (D97): the side you sail for in Solo, chosen on the title screen
   private navyNation: SimNation = 'england';
 
   private startCareerNow = false; // CR-0: NEW CAREER on the title screen
@@ -1301,8 +1289,8 @@ export class SeaScene extends Phaser.Scene {
         onRestartServer: () => restartServer(),
         onPlaceUpwind: (d) => this.placeTargetUpwind(d || START_BOT_DISTANCE),
         onResetHits: () => {
-          this.ballsFired = 0;
-          this.hullHits = 0;
+          this.counters.ballsFired = 0;
+          this.counters.hullHits = 0;
         },
         onWind: (fromBearingDeg, strength) =>
           this.sim.queueCommand({ type: 'setWind', fromRad: bearingDegToHeadingRad(fromBearingDeg), strength }),
@@ -1577,210 +1565,7 @@ export class SeaScene extends Phaser.Scene {
     tallyM4(this.m4, events, this.sim.world.ships[this.focusIndex]?.id ?? this.myId);
     if (this.arena) this.recordArena(events, seconds);
     else if (this.started) this.recordBattle(events);
-    for (const e of events) {
-      if (this.arena) break; // the battle counters are for your own ship only
-      if (e.type === 'gunFired' && e.shipId === this.myId) this.ballsFired++;
-      if (e.type === 'respawn') forgetShip(this.rosterMemory, e.shipId); // LIFE-1: a new ship, a stranger
-      if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.hullHits++;
-      if (e.type === 'gunFired' && e.shipId !== this.myId) this.enemyBalls++;
-      if (e.type === 'hit' && e.byShipId !== this.myId && e.shipId === this.myId && e.zone === 'hull') this.enemyHullHits++;
-      if (e.type === 'sunk' && e.shipId === this.myId) this.sunkBy = e.byShipId;
-      if ((e.type === 'hit' && e.shipId === this.myId && e.byShipId !== this.myId) || (e.type === 'villageFired' && e.targetId === this.myId)) this.dangerUntil = worldSeconds(this.sim.world) + viewJson.screenMode.quietSeconds; // MOB-1: the guns come up
-      this.boardScreen.onEvent(e, this.myId);
-      this.villageScreen.onEvent(e, this.myId);
-      if (e.type === 'goalDone' || e.type === 'goalFailed') this.onGoalEvent(e);
-      if (e.type === 'daylight' || (e.type === 'lanterns' && e.shipId === this.myId)) {
-        // LS-2: night falls, dawn breaks; your lanterns lit or dark
-        const me = this.ship(this.myId);
-        const nm = e.type === 'daylight' ? phaseMessage(e.phase, me && !this.arena ? lanternsLit(me) : null) : { title: 'LANTERNS', line: e.on ? 'LIT: YOU ARE SEEN FAR OFF AT NIGHT' : `PUT OUT: YOU SAIL DARK, AT NIGHT ${Math.round((1 - DAYLIGHT.darkSpeedFactor) * 100)}% SLOWER`, good: true };
-        if (nm) {
-          this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...nm });
-          this.boardToast = { toast: nm, until: this.time.now + toastMs(6000) };
-        }
-      }
-      const sm = standingMessage(e, this.myId) ?? governorMessage(e, this.myId); // CR-0: a side thinks otherwise of the free captain
-      if (sm) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...sm });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAREER: ${sm.title}. ${sm.line}`);
-        this.boardToast = { toast: sm, until: this.time.now + toastMs(9000) };
-      }
-      const wm = weatherMessage(e, this.myId); // LS-3: a split sail, a waterspout
-      if (wm) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...wm });
-        this.boardToast = { toast: wm, until: this.time.now + toastMs(7000) };
-      }
-      const lm = legendMessage(e, this.myId, this.ship(this.myId)); // LS-5: whirlpool, the Dutchman, the kraken
-      if (lm) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...lm });
-        if ((e.type === 'dutchmanBorn' || e.type === 'dutchmanMet') && !this.arena && this.textures.exists('dutchman_32_1x')) {
-          // LS-7: the lookout's call and the bosun's cry come on a card with her picture (the frame points her as she sails)
-          const d = this.sim.world.legends?.dutchman;
-          const opts = { tall: true, title: lm.title, body: lm.line, frame: d ? directionFrame(d.headingRad, 32) : 4 };
-          this.openCard(this.legendCard, e.type === 'dutchmanMet' ? { ...opts, onTitle: () => this.openLegendStory() } : opts);
-        } else if (MYSTIC_EVENTS.has(e.type) && !this.arena) {
-          // LS-7b / LS-8: the curse, the victory, the Drowned, the kraken: every mystic message is a neon card in the middle of the screen
-          this.openCard(this.mysticCard, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
-        } else if (e.type === 'hydraHit' || e.type === 'hydraGrown') this.say(lm.title, lm.good, 2200); // HYD-1: in the middle of a fight: short words, no parchment
-        else this.boardToast = { toast: lm, until: this.time.now + (e.type === 'hydraRises' ? 4500 : toastMs(8000)) };
-      }
-      this.mythView.note(e);
-      this.hydraView.note(e);
-      const myth = this.arena ? null : mythMessage(e, this.myId, this.ship(this.myId)); // FUN-2
-      if (myth) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...myth });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `MYTH: ${myth.title} ${myth.line}`);
-        this.boardToast = { toast: myth, until: this.time.now + toastMs(e.type === 'elmo' ? 6000 : 9000) };
-      }
-      const fm = findMessage(e, this.ship(this.myId)); // LS-1 (D110): finds at sea
-      if (fm) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...fm });
-        this.boardToast = { toast: fm, until: this.time.now + toastMs(8000) };
-      }
-      const tm = treasureMessage(e, this.ship(this.myId)); // LS-4 (D110): treasure maps, digging, secret places
-      if (tm) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...tm });
-        this.boardToast = { toast: tm, until: this.time.now + toastMs(8000) };
-      }
-      if (e.type === 'treasureDug' && e.shipId === this.myId && this.goal && noteDug(this.goal, e.empty ? 0 : e.gold)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // LS-4: "find the treasure"
-      const vt = villageToast(this.sim.world, e, this.myId); // VIL-2
-      if (vt) this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...vt });
-      // 13c (your test 12 Dec: an attack on your village was seen only in the MESSAGES list): the news of your own villages (alarm, lost, held, fight) also shows near the ship for 15 s.
-      if (vt && ((e.type === 'villageSiege' && !this.villageScreen.isOpen()) || e.type === 'villageFired' || e.type === 'villageGunHit' || e.type === 'villageTerms' || (e.type === 'villageStormed' && e.shipId !== this.myId))) this.boardToast = { toast: vt, until: this.time.now + toastMs(15000) };
-      if (e.type === 'manoeuvre' && e.shipId === this.myId) {
-        const news = manoeuvreNews(e); // ST-3
-        this.say(news.words, news.good, 2500);
-      }
-      if (e.type === 'helm' && e.shipId === this.myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) {
-        // SO-1: the ship's bell: three strokes for the alarm, one for bearing away
-        const mine = this.ship(this.myId);
-        if (mine) for (let i = 0; i < (e.what === 'alarm' ? 3 : 1); i++) this.time.delayedCall(i * 500, () => this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 0));
-      }
-      const toast = boardingToast(e, this.myId);
-      if (toast) this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), title: toast.title, line: toast.line, good: toast.good });
-      if (toast && e.type === 'captured') this.pendingToast = toast; // M4-7: the win message comes after the plunder window and its note
-      else if (toast) this.boardToast = { toast, until: this.time.now + 10000 };
-      if (e.type === 'captured') {
-        if (e.byShipId === this.myId) this.lastPlunder = { gold: e.gold, cargoT: e.cargoT, joined: e.joined };
-        if (e.shipId === this.myId) this.capturedBy = e.byShipId;
-      }
-      // M4-4: a ship you take (as a prize or as your new ship) counts for the goal like a ship you sank; a sunk one is counted by its `sunk` event.
-      if (e.type === 'prizeChoice' && e.byShipId === this.myId && (e.choice === 'prize' || e.choice === 'take') && this.goal) {
-        const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && sh.id !== e.shipId && !sh.sunk && sh.team !== (this.ship(this.myId)?.team ?? 0)).length;
-        // M4c-1: a ship of your own side that you took (not likely) is no goal; "take a prize" is done by any enemy prize.
-        const wasFriend = this.sim.world.ships.find((sh) => sh.id === e.shipId)?.prizeOf?.team === (this.ship(this.myId)?.team ?? 0);
-        if (!wasFriend && (noteCaptured(this.goal) || noteSunk(this.goal, e.shipId, this.myId, this.myId, afloat))) this.goalFlashUntil = worldSeconds(this.sim.world) + 8;
-      }
-      if (e.type === 'sunk' && e.shipId !== this.myId && e.byShipId !== ABANDONED && this.goal) {
-        const myTeam = this.ship(this.myId)?.team ?? 0;
-        const afloat = this.sim.world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.side === 'renegade' || sh.team !== myTeam)).length;
-        const wasFriend = this.side !== 'renegade' && this.ship(e.shipId)?.team === myTeam; // M4c-1: a friend that went down is no kill
-        if (!wasFriend && noteSunk(this.goal, e.shipId, e.byShipId, this.myId, afloat)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8;
-      }
-      if (e.type === 'sunk' && e.shipId === this.myId && this.goal && noteLost(this.goal)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // M4g-6: "survive" lost
-      const cm = captainMessage(e, this.myId); // CR-2
-      if (cm) {
-        const { toast, ...m } = cm;
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `CAPTAIN: ${m.title} ${m.line}`);
-        if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
-      }
-      const am = aboardMessage(e, this.myId) ?? diceMessage(e, this.myId); // FUN-1
-      if (am) {
-        const { toast, ...m } = am;
-        if (e.type !== 'dice' || toast) this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `ON BOARD: ${m.title} ${m.line}`);
-        const mine = this.ship(this.myId);
-        if (toast && !(mine && allHands(this.sim.world, mine))) this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
-      }
-      const nm = nameMessage(e, this.myId); // REP-1
-      if (nm) {
-        const { toast, ...m } = nm;
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `NAME: ${m.title}: ${m.line}`);
-        if (toast) this.boardToast = { toast: m, until: this.time.now + toastMs(7000) };
-      }
-      const rm = refitMessage(e, this.myId, (i) => PORTS[i]?.name ?? '?'); // SH-1
-      if (rm) {
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...rm });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `SHIPYARD: ${rm.line}`);
-      }
-      if (e.type === 'rumourBought' && e.shipId === this.myId) { // TAV-1: the scroll, the message, the task
-        const r = rumoursOf(this.sim.world, this.myId).find((q) => q.id === e.rumourId);
-        if (r) {
-          const text = rumourText(this.sim.world, r, PORTS);
-          const t = worldSeconds(this.sim.world);
-          const line = `${text.line} (PAID ${e.gold} GOLD)`;
-          this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: true });
-          this.battleLog.add(t, `TAVERN: ${line}`);
-          this.tavern.tell(text);
-        }
-      }
-      if (e.type === 'rumourOver' && e.shipId === this.myId) {
-        const t = worldSeconds(this.sim.world);
-        const what = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT', village: 'THE FULL CHEST', outlaw: 'THE OUTLAW', informer: 'YOUR MAN IN THE VILLAGE' }[e.kind];
-        const line = e.why === 'stale' ? `THE NEWS OF ${what} IS STALE NOW` : e.why === 'dropped' ? `YOU GIVE UP ${what}` : e.why === 'taken' ? `${what}: ${this.captainName(e.byShipId)} WAS FASTER` : `${what} IS NO MORE TO BE HAD`;
-        this.messageLog.add({ atSeconds: t, title: 'RUMOUR', line, good: false });
-        this.battleLog.add(t, `TAVERN: ${line}`);
-      }
-      if (e.type === 'contractStage' && e.shipId === this.myId) this.say(e.kind === 'epicMap' ? `YOU HAVE THE MAP: BRING IT TO ${e.toName.toUpperCase()}` : `THE BEAK IS YOURS: BRING IT TO ${e.toName.toUpperCase()}`, true, 6000);
-      if (e.type === 'contractWait' && e.shipId === this.myId) this.say('THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE', true, 5000);
-      if ((e.type === 'contractAccepted' || e.type === 'contractDone' || e.type === 'contractFailed') && e.shipId === this.myId) {
-        // LS-6: the quest board's jobs
-        const KIND = { valuables: 'THE VALUABLES', spy: 'THE SPY', vip: 'THE VIP', agent: 'THE AGENT', scout: 'THE SCOUT', hunt: 'THE HUNT', blockade: 'THE CARGO', alive: 'THE CAPTAIN', relief: 'THE VILLAGE', warrant: 'THE HUNT', guard: 'THE MERCHANT', epicMap: 'THE PIRATES MAP', epicBeak: 'THE KRAKEN BEAK' }[e.kind];
-        const goalName = (e.type === 'contractAccepted' || e.type === 'contractDone' ? e.toName ?? PORTS[e.toPort]?.name ?? '?' : '?').toUpperCase();
-        const t = worldSeconds(this.sim.world);
-        let title = 'JOB';
-        let line = '';
-        let good = true;
-        if (e.type === 'contractAccepted' && (isSpecial(e.kind) || e.kind === 'hunt' || e.kind === 'epicMap' || e.kind === 'epicBeak')) {
-          title = isSpecial(e.kind) ? 'SPECIAL JOB' : e.kind === 'hunt' ? 'HUNT' : 'EPIC JOB';
-          line = isSpecial(e.kind) ? missionTaken(e.kind, goalName, e.pay) : e.kind === 'hunt' ? `HUNT THE ${goalName} (SINK OR TAKE HER) FOR ${e.pay} GOLD. SHE IS ${this.huntWhere()}` : e.kind === 'epicMap' ? `FETCH THE PIRATES MAP AT ${goalName}, THEN HOME FOR ${e.pay} GOLD. THE PIRATES WILL HUNT YOU` : `SLAY THE KRAKEN IN THE FAR NORTH AND BRING THE BEAK HOME FOR ${e.pay} GOLD`;
-        } else if (e.type === 'contractAccepted') line = `${KIND} ABOARD: TO ${goalName}${e.kind === 'agent' ? ' (THE CENTRE CIRCLE)' : ''}${e.nightOnly ? ', AFTER DARK' : ''} FOR ${e.pay} GOLD`;
-        else if (e.type === 'contractDone') {
-          title = 'JOB DONE';
-          line = isSpecial(e.kind) ? `${missionDone(e.kind, goalName)}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'hunt' ? `THE ${goalName} IS YOURS: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : e.kind === 'epicMap' || e.kind === 'epicBeak' ? `GREAT DEED! ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}` : `${KIND} ${e.kind === 'scout' ? 'MET AT' : 'LANDED AT'} ${goalName}: ${e.gold} GOLD PAID${e.jobs ? ` (JOB ${e.jobs} DONE)` : ''}`;
-        } else {
-          title = e.reason === 'abandoned' ? 'JOB GIVEN UP' : 'JOB LOST';
-          good = false;
-          line = orderLost(e.kind, e.reason) ?? (e.reason === 'taken' ? `${this.captainName(e.byShipId)} DID THE JOB FIRST: NO PAY FOR YOU` : e.reason === 'fallen' ? 'THE VILLAGE HAS FALLEN' : e.reason === 'held' ? 'THE VILLAGE HELD OUT WITHOUT YOU: NO PAY' : e.reason === 'gone' ? (e.kind === 'alive' ? 'NOBODY CAN TAKE HIM ALIVE NOW' : e.kind === 'relief' ? 'THERE IS NOTHING TO RELIEVE ANY MORE' : 'THE HUNTED SHIP IS GONE: SOMEBODY ELSE SANK HER') : e.reason === 'late' ? `${KIND} WAITED TOO LONG` : e.reason === 'lost' ? `${KIND} WENT DOWN WITH YOUR SHIP` : `YOU GAVE UP THE JOB`);
-        }
-        this.messageLog.add({ atSeconds: t, title, line, good });
-        this.battleLog.add(t, `CONTRACT: ${title} ${line}`);
-        // LS-7b (your test 19 Dec): a card in the middle of the screen, not only a line in the messages
-        if (!this.arena && !this.roster.isExpanded()) { // TAV-4: a job given up in GOALS needs no card over that window
-          const pay = e.type === 'contractAccepted' ? e.pay : e.type === 'contractDone' ? e.gold : 0;
-          const card =
-            e.type === 'contractAccepted'
-              ? { title: isSpecial(e.kind) ? 'SPECIAL JOB' : 'JOB TAKEN', body: isSpecial(e.kind) ? line : `${line}. DELIVER IT SAFE: IF YOUR SHIP SINKS OR THE TIME RUNS OUT, THE JOB IS LOST.`, seconds: isSpecial(e.kind) ? 11 : 7 }
-              : e.type === 'contractDone'
-                ? { title: 'JOB DONE! WELL SAILED, CAPTAIN!', body: `${line}. ${pay} GOLD IS IN YOUR CHEST. THE PORT REMEMBERS A CAPTAIN WHO KEEPS HIS WORD.`, seconds: 9 }
-                : { title: title, body: line, seconds: 7 };
-          this.openCard(this.jobCard, card);
-          const mine = this.ship(this.myId);
-          if (mine && e.type === 'contractDone') this.sounds.play('bell', mine.x, mine.y, mine, 400, 0.8, 300);
-        }
-      }
-      if (e.type === 'jobNews' && e.shipId === this.myId) { // CR-3b
-        const mine = this.ship(this.myId);
-        const about = e.what === 'far' ? this.ship(contractOf(this.sim.world, this.myId)?.wardId ?? -1) : e.otherId !== undefined ? this.ship(e.otherId) : undefined;
-        const m = jobNews(e, mine && about ? whereWords(mine, about).toUpperCase() : '');
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `JOB: ${m.title} ${m.line}`);
-        this.boardToast = { toast: m, until: this.time.now + toastMs(8000) };
-      }
-      if (e.type === 'reliefHour' && contractOf(this.sim.world, this.myId)?.toVillage === e.villageId) {
-        const at = this.sim.world.villages?.find((q) => q.id === e.villageId)?.name.toUpperCase() ?? 'THE VILLAGE';
-        const m = { title: `THEY GO FOR ${at}!`, line: 'THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS', good: false };
-        this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), ...m });
-        this.battleLog.add(this.sim.world.tick * STEP_SECONDS, `MISSION: ${m.title}`);
-        this.boardToast = { toast: m, until: this.time.now + toastMs(10000) };
-      }
-      if (e.type === 'hit' && e.byShipId === this.myId && e.zone === 'hull') this.myDuelHullHits++;
-      if (e.type === 'villageStormed' && e.won && e.shipId === this.myId) this.postAsUsual(e.villageId);
-      if (e.type === 'villageStormed' && e.won && e.shipId === this.myId && this.goal && noteVillage(this.goal)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // MP-13: "take villages"
-      if (e.type === 'happeningTaken' && e.kind === 'castaways' && e.men > 0 && e.shipId === this.myId && this.goal && noteRescue(this.goal)) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // LS-1: "rescue castaways"
-      if (this.goal && noteGold(this.goal, goldOfEvent(e, this.myId))) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // M4g-3 (D99): "earn gold"
-    }
+    if (!this.arena) this.feed.take(events); // AU2-5: counters, goal, messages, cards
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'survive' && noteTime(this.goal, worldSeconds(this.sim.world))) this.goalFlashUntil = worldSeconds(this.sim.world) + 8; // M4g-6: "survive N minutes"
     if (this.goal && this.goal.status === 'open' && this.goal.goal.kind === 'carry') {
       // LS-5c: valuables / spy / VIP: aboard in the first port, landed in the second.
@@ -2090,8 +1875,8 @@ export class SeaScene extends Phaser.Scene {
             wind,
             tick: this.sim.world.tick,
             rangeM,
-            ballsFired: this.ballsFired,
-            hullHits: this.hullHits,
+            ballsFired: this.counters.ballsFired,
+            hullHits: this.counters.hullHits,
             gunsPerSide: params?.gunsPerSide ?? 1,
             viewWidthM: halfW * 2,
             viewHeightM: halfH * 2,
@@ -2206,7 +1991,7 @@ export class SeaScene extends Phaser.Scene {
     const hint = this.windows.any('chart', 'target') ? null : (this.actionHint(world, myShip) ?? digBoardHint(world, myShip, this.touch !== null) ?? villageHint(world, myShip, this.touch !== null) ?? boatHint(world, myShip));
     const toastNow = waiting ? null : this.boardToast && this.boardToast.until > this.time.now && !this.windows.any('card', 'target') ? this.boardToast.toast : this.toastFading ? this.toastFading.toast : null;
     const whole = this.stepShortLine(toastNow, hint);
-    this.boardingUi.update(this.touch !== null && hint?.reason === 'ok' ? null : hint, this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.lastPlunder, this.myId), this.touch !== null, this.choiceNote, whole ? toastNow : null, this.windowRects()); // LS-8: a card on the screen hides the little message under it
+    this.boardingUi.update(this.touch !== null && hint?.reason === 'ok' ? null : hint, this.boardScreen.isOpen() ? null : boardingBar(world, this.myId), this.choiceNote ? null : plunderWindow(world, this.counters.lastPlunder, this.myId), this.touch !== null, this.choiceNote, whole ? toastNow : null, this.windowRects()); // LS-8: a card on the screen hides the little message under it
     this.chart.locked = this.windows.any('orders', 'list');
     this.stepDim();
     this.boardingUi.ropes(
@@ -2223,7 +2008,7 @@ export class SeaScene extends Phaser.Scene {
     );
     const mineTeam = myShip.team;
     const foes = this.sim.world.ships.filter((sh) => sh.id !== this.myId && sh.team !== mineTeam && !sh.abandoned); // M4-4: your prizes are no foes
-    const takenLine = this.capturedBy > 0 ? `Taken by the ${this.ship(this.capturedBy)?.shipClass ?? 'ship'}'s boarders` : '';
+    const takenLine = this.counters.capturedBy > 0 ? `Taken by the ${this.ship(this.counters.capturedBy)?.shipClass ?? 'ship'}'s boarders` : '';
     if (this.boardScreen.isOpen()) {
       // M4e-4: the boarding screen shows its own end card first; the banner comes after CONTINUE.
     } else if (this.lanOn()) {
@@ -2231,7 +2016,7 @@ export class SeaScene extends Phaser.Scene {
     } else if (myShip.sunk && this.sim.world.career) {
       this.banner.setButton('A NEW SHIP');
       this.banner.request('lose', takenLine !== '' ? takenLine : `HALF THE GOLD IS SAVED: ${this.sim.world.career.purse ?? 0}`, this.duelStats());
-    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.sunkBy < 0 ? (seaCause(this.sunkBy) ? `Sunk by ${seaCause(this.sunkBy)}` : villageOfOwner(this.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sim.world, this.sunkBy)}`, this.duelStats());
+    } else if (myShip.sunk) this.banner.request('lose', takenLine !== '' ? takenLine : this.counters.sunkBy < 0 ? (seaCause(this.counters.sunkBy) ? `Sunk by ${seaCause(this.counters.sunkBy)}` : villageOfOwner(this.counters.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sim.world, this.counters.sunkBy)}`, this.duelStats());
     else if (!this.sim.world.fleet && v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.
       const sunk = foes.filter((sh) => sh.sunk).length;
@@ -2382,7 +2167,7 @@ export class SeaScene extends Phaser.Scene {
       if ([this.keys.SPACE, this.keys.G, this.enterKey].some((k) => k && Phaser.Input.Keyboard.JustDown(k))) this.choiceNote = null;
       return;
     }
-    const asking = plunderWindow(this.sim.world, this.lastPlunder, this.myId);
+    const asking = plunderWindow(this.sim.world, this.counters.lastPlunder, this.myId);
     if (asking) {
       this.choiceKeys.forEach((k, i) => {
         if (!Phaser.Input.Keyboard.JustDown(k)) return;
@@ -2534,13 +2319,13 @@ export class SeaScene extends Phaser.Scene {
   private duelStats(): string {
     const seconds = Math.round(this.sim.world.tick * STEP_SECONDS);
     const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    return [`${time}  hits: you ${this.myDuelHullHits}  enemy ${this.enemyHullHits}`, ...m4FinalLines(this.m4)].join('\n');
+    return [`${time}  hits: you ${this.counters.myDuelHullHits}  enemy ${this.counters.enemyHullHits}`, ...m4FinalLines(this.m4)].join('\n');
   }
 
   /** Fire a broadside. A loaded battery also leaves a ghost cross where it was aimed. */
   /** MP-2: are the LAN rules on (the world says so)? */
   /** MP-13: a captain's goal is done (told to everybody: a message in the middle, a log line) or lost (his own log line). */
-  private onGoalEvent(e: Extract<SimEvent, { type: 'goalDone' | 'goalFailed' }>): void {
+  onGoalEvent(e: Extract<SimEvent, { type: 'goalDone' | 'goalFailed' }>): void {
     const world = this.sim.world;
     const mine = e.shipId === this.myId;
     if (!this.lanClient) this.battleLog.add(world.tick * STEP_SECONDS, `GOAL: ${e.name}: ${e.text}`); // 13d: in a LAN game the host writes the line once (not on every screen)
@@ -2550,11 +2335,6 @@ export class SeaScene extends Phaser.Scene {
       this.announce.show('GOAL REACHED!', `${e.name}: ${e.text.replace('GOAL DONE: ', '')}`, pointsTable(world), me);
       this.messageLog.add({ atSeconds: worldSeconds(world), title: mine ? 'GOAL DONE' : `${e.name} REACHED A GOAL`, line: e.text.replace('GOAL DONE: ', ''), good: mine });
     } else if (mine) this.messageLog.add({ atSeconds: worldSeconds(world), title: 'GOAL LOST', line: e.text.replace('GOAL LOST: ', ''), good: false });
-  }
-
-  /** LAN-1: another captain by his name, for a message. */
-  private captainName(shipId: number | undefined): string {
-    return (shipId === undefined ? undefined : captainOf(this.sim.world, shipId)?.name) ?? 'ANOTHER CAPTAIN';
   }
 
   /** MP-13: the goal on the screen: in a LAN game the host's goal of this captain (in the world), else Solo's own. */
@@ -2858,8 +2638,8 @@ export class SeaScene extends Phaser.Scene {
     if (!me.sunk) {
       if (this.lanClient && this.respawnTick >= 0) {
         // MP-3: the host has given us a new sloop.
-        this.sunkBy = 0;
-        this.capturedBy = 0;
+        this.counters.sunkBy = 0;
+        this.counters.capturedBy = 0;
         this.messageLog.add({ atSeconds: worldSeconds(world), title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
         this.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
       }
@@ -2878,8 +2658,8 @@ export class SeaScene extends Phaser.Scene {
     const sloop = SHIP_CLASSES['sloop'];
     const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
     this.sim.queueCommand({ type: 'placeShip', shipId: this.myId, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
-    this.sunkBy = 0;
-    this.capturedBy = 0;
+    this.counters.sunkBy = 0;
+    this.counters.capturedBy = 0;
     this.messageLog.add({ atSeconds: worldSeconds(world), title: 'A NEW SLOOP', line: 'Your new ship is ready in port', good: true });
     this.battleLog.add(world.tick * STEP_SECONDS, 'LAN: a new sloop for you in port');
     this.rebuildShipImages();
@@ -3014,7 +2794,7 @@ export class SeaScene extends Phaser.Scene {
   }
 
   /** GN-1: a short word under the icon row. */
-  private say(words: string, good: boolean, ms: number): void {
+  say(words: string, good: boolean, ms: number): void {
     paint(this.aimNote, words, good ? '#9fe870' : '#ff9a7a');
     this.aimNoteUntil = this.time.now + ms;
   }
@@ -3480,25 +3260,19 @@ export class SeaScene extends Phaser.Scene {
     return id === undefined ? undefined : this.ship(id);
   }
 
-  private huntWhere(): string {
-    const c = contractOf(this.sim.world, this.myId);
-    const s = c?.targetId !== undefined ? this.ship(c.targetId) : undefined;
-    return s ? whereWords(this.ship(this.myId), s).toUpperCase() : 'SOMEWHERE AT SEA';
-  }
-
   private anyCardOpen(): boolean {
     return this.windows.any('card');
   }
 
   /** LS-8 (your test 19 Dec: the windows covered each other): one card at a time; a new one replaces the old (every message is also in the MESSAGES list). */
-  private openCard(card: InfoCard, o: InfoCardOptions): void {
+  openCard(card: InfoCard, o: InfoCardOptions): void {
     for (const c of [this.legendCard, this.legendStory, this.jobCard, this.mysticCard]) if (c !== card) c.hide();
     this.boardToast = null;
     card.show(this.scale.width, this.scale.height, o);
   }
 
   /** The whole legend of the Flying Dutchman, with the picture of her captain; he laughs when it opens. */
-  private openLegendStory(): void {
+  openLegendStory(): void {
     this.openCard(this.legendStory, { title: 'THE FLYING DUTCHMAN', body: DUTCHMAN_LEGEND(LEGENDS.dutchman.graceS / 60, LEGENDS.dutchman.curseS / 60), seconds: 60, tall: true, art: this.textures.exists('dutchman_legend') ? 'dutchman_legend' : undefined });
     const me = this.ship(this.myId);
     if (me) this.sounds.play('dutchman-laugh', me.x, me.y, me, 400, 0.9, 0);
@@ -3982,8 +3756,8 @@ export class SeaScene extends Phaser.Scene {
     this.sim.queueCommand({ type: 'newLife', shipId: this.myId, headingRad: seaHeading(port.x, port.y, blocked) });
     this.banner.hide();
     this.sim.update(STEP_SECONDS);
-    this.sunkBy = 0;
-    this.capturedBy = 0;
+    this.counters.sunkBy = 0;
+    this.counters.capturedBy = 0;
     this.cameraCentre = null;
     this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
     this.wake.clear();
@@ -4074,9 +3848,9 @@ export class SeaScene extends Phaser.Scene {
     if (this.netTest) this.sim.queueCommand({ type: 'setNet', on: true }); // MP-2: Solo with the LAN rules (test)
     this.respawnTick = -1;
     this.sim.queueCommand({ type: 'addCaptain', shipId: this.myId, name: 'YOU', manualBoarding: true }); // M4-4 / MP-1: your captures open your plunder window; M4e-3 / M4e-4: your side of a boarding is planned on the boarding screen
-    this.lastPlunder = null;
+    this.counters.lastPlunder = null;
     this.choiceNote = null;
-    this.capturedBy = 0;
+    this.counters.capturedBy = 0;
     const world = this.sim.world;
     const me = world.ships[0];
     const sloop = SHIP_CLASSES['sloop'];
@@ -4122,12 +3896,12 @@ export class SeaScene extends Phaser.Scene {
     this.wake.clear();
     this.elevationDeg = this.ship(this.myId)?.elevationDeg ?? 5;
     this.lastRudder = 0;
-    this.ballsFired = 0;
-    this.hullHits = 0;
-    this.enemyBalls = 0;
-    this.enemyHullHits = 0;
-    this.myDuelHullHits = 0;
-    this.sunkBy = 0;
+    this.counters.ballsFired = 0;
+    this.counters.hullHits = 0;
+    this.counters.enemyBalls = 0;
+    this.counters.enemyHullHits = 0;
+    this.counters.myDuelHullHits = 0;
+    this.counters.sunkBy = 0;
     this.targetCircle = null;
     this.cameraCentre = null;
     this.banner.hide();
@@ -4202,7 +3976,7 @@ export class SeaScene extends Phaser.Scene {
   };
 
   /** SET-1: a village just taken gets the guard and the arms you like (HOME screen; AUTO needs no order). */
-  private postAsUsual(villageId: number): void {
+  postAsUsual(villageId: number): void {
     const p = this.settings.posting;
     if (p.watch !== 'auto') this.sim.queueCommand({ type: 'villageWatch', shipId: this.myId, villageId, watch: p.watch });
     if (p.arms !== 'auto') this.sim.queueCommand({ type: 'villageArms', shipId: this.myId, villageId, arms: p.arms });
@@ -4219,7 +3993,7 @@ export class SeaScene extends Phaser.Scene {
       clearSession(lastBattleStore());
       return true;
     }
-    const c = { ballsFired: this.ballsFired, hullHits: this.hullHits, enemyBalls: this.enemyBalls, enemyHullHits: this.enemyHullHits, myDuelHullHits: this.myDuelHullHits, sunkBy: this.sunkBy, capturedBy: this.capturedBy };
+    const c = { ballsFired: this.counters.ballsFired, hullHits: this.counters.hullHits, enemyBalls: this.counters.enemyBalls, enemyHullHits: this.counters.enemyHullHits, myDuelHullHits: this.counters.myDuelHullHits, sunkBy: this.counters.sunkBy, capturedBy: this.counters.capturedBy };
     const text = battleText({
       savedAt: Date.now(),
       world: this.sim.world,
@@ -4275,13 +4049,13 @@ export class SeaScene extends Phaser.Scene {
     const gone = Math.max(0, Math.round((Date.now() - snap.savedAt) / 1000));
     this.battleLog.add(snap.world.tick * STEP_SECONDS, `SESSION RESTORED: the page was loaded again after ${gone} s away; the battle goes on from here (the summary counts start again)`);
     const c = snap.scene.counts;
-    this.ballsFired = c.ballsFired;
-    this.hullHits = c.hullHits;
-    this.enemyBalls = c.enemyBalls;
-    this.enemyHullHits = c.enemyHullHits;
-    this.myDuelHullHits = c.myDuelHullHits;
-    this.sunkBy = c.sunkBy;
-    this.capturedBy = c.capturedBy;
+    this.counters.ballsFired = c.ballsFired;
+    this.counters.hullHits = c.hullHits;
+    this.counters.enemyBalls = c.enemyBalls;
+    this.counters.enemyHullHits = c.enemyHullHits;
+    this.counters.myDuelHullHits = c.myDuelHullHits;
+    this.counters.sunkBy = c.sunkBy;
+    this.counters.capturedBy = c.capturedBy;
     this.m4 = newM4Tally();
     this.messageLog.clear();
     this.rosterMemory = newRosterMemory();
@@ -4289,7 +4063,7 @@ export class SeaScene extends Phaser.Scene {
     this.bosun = newBosunMemory();
     this.goalFlashUntil = -1;
     this.pendingToast = null;
-    this.lastPlunder = null;
+    this.counters.lastPlunder = null;
     this.choiceNote = null;
     this.started = true;
     this.ended = false;
@@ -5013,7 +4787,7 @@ export class SeaScene extends Phaser.Scene {
     // LIFE-1: the ships you have met; the others are only counted (you do not learn from the list what you have not seen, D68)
     const others = world.ships.filter((sh) => sh.id !== this.myId);
     const met = foes.filter((_, i) => this.rosterMemory.met.has(others[i]!.id));
-    const text = battleLines(time, me, met, `hits: you ${this.myDuelHullHits}  enemy ${this.enemyHullHits}`, foes.length - met.length);
+    const text = battleLines(time, me, met, `hits: you ${this.counters.myDuelHullHits}  enemy ${this.counters.enemyHullHits}`, foes.length - met.length);
     return this.lanOn() ? { head: ['LAN RULES: THE SEA DOES NOT WAIT', ...text.head], rows: text.rows } : text; // MP-2
   }
 
@@ -5438,7 +5212,7 @@ export class SeaScene extends Phaser.Scene {
     return this.arenaLog.text(this.sim.world, this.arenaStartedAt);
   }
 
-  private ship(id: number): ShipState | undefined {
+  ship(id: number): ShipState | undefined {
     return this.sim.world.ships.find((s) => s.id === id);
   }
 

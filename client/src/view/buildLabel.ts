@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-4: the sea scene keeps one list of its windows. Clicks, ESC and the pause ask that list. The game plays as before.';
+export const BUILD_NOTE = 'AU2-5: the words about the events of the sea live in one table with tests; the scene only shows them. The game plays as before.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

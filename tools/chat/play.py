@@ -4,7 +4,7 @@
   python3 tools/chat/play.py --same before.txt after.txt                                      # what differs, and the frame errors
 
 The page: `npx vite --port 5199` in client/. The part `lan` needs a FRESH host each time (an empty --dir):
-  npm run host:build && node .host/lanHost.js --port 4199 --seed 5150 --bots 25 --dir <empty>
+  npm run build && npx vite build --config vite.host.config.ts && node .host/lanHost.js --port 4199 --seed 5150 --bots 25 --dir <empty>
 Math.random is seeded, so two runs of the same code give the same states.
 """
 import sys,time,json,re
