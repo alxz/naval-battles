@@ -10,7 +10,6 @@ import { applyCommand } from '../sim/commands';
 import { ARENA, createArenaWorld, portSpot } from '../sim/arena';
 import { ISLANDS, NET, SHIP_CLASSES } from '../sim/data';
 import { ECONOMY } from '../sim/economy';
-import { EPIC_AFTER_JOBS, offersAt } from '../sim/contracts';
 import { makeFog } from '../sim/fog';
 import { startDaylight } from '../sim/daylight';
 import { startWeather } from '../sim/weather';
@@ -25,12 +24,24 @@ import { applySide, navyNationFor, playerNationFor } from '../sim/sides';
 import type { PlayerSide } from '../sim/sides';
 import type { Nation } from '../sim/nation';
 import { STEP_SECONDS } from '../sim/time';
-import type { Command, Landing, ShipState, SimEvent, World } from '../sim/types';
+import type { Command, Landing, ShipState, SimEvent, Told, World } from '../sim/types';
 import { postsSeen } from '../sim/villageAssault';
 import { createWorld, ENEMY_CLASS_WEIGHTS, enemiesFor } from '../sim/world';
 import { captainTeam, launchFleet } from '../sim/fleet';
 import { easternmostPort, respawnSpot, rivalSpot, seaHeading } from '../view/respawn';
 import { commandProblem } from './protocol';
+import { ArenaLog, headerLines, who, placeText } from '../view/arenaLog';
+import { shipsAt } from '../view/portCard';
+import { offersFor } from '../sim/contracts';
+import { sellable } from '../sim/tavern';
+import { beliefOf, defendersSeen } from '../sim/villageBelief';
+import { strawSeen } from '../sim/spies';
+import { landingOf } from '../sim/villages';
+import { calledShip } from '../view/log/words';
+import { AimWatch } from './aimWatch';
+import type { AimAt } from './aimWatch';
+import { heardBy } from './captainEars';
+import { viewOf } from './captainView';
 import { LineRate } from './lineRate';
 import { matesOf, signProblem } from './signs';
 import type { SeenSign, Sign } from './signs';
@@ -85,6 +96,20 @@ export function createLanWorld(opts: LanOptions): { world: World; navyNation: Na
 /** AUD-1a: this many steps in a row (3 s) may fail before the host gives up. */
 const MAX_FAILED_STEPS = 90;
 
+/** NET-1: a captain lies so near a port that he can open its card: the host tells him what is on its boards. */
+const PORT_CARD_M = 1500;
+/** ... and looks again after so many steps. */
+const TOLD_EVERY = 10;
+
+/** What the host keeps for one line. */
+interface Line {
+  stream: SnapStream;
+  rate: LineRate;
+  got: number;
+  aim: AimWatch;
+  told: { tick: number; value: Told } | null;
+}
+
 interface Connection {
   shipId: number;
   name: string;
@@ -102,25 +127,13 @@ export function roundNumbers(_key: string, value: unknown): unknown {
  * UI-6: the economy as the captains of a battle get it when the host keeps the money back: no purse holds a number (only whether
  * the port is poor, which its guns show anyway), and the Crowns and the Dutch purse are left out.
  */
-export function hideMoney(economy: NonNullable<World['economy']>, noWork: readonly number[][] = []): NonNullable<World['economy']> {
+export function hideMoney(economy: NonNullable<World['economy']>): NonNullable<World['economy']> {
   const below = ECONOMY.poorBelow ?? 0;
   return {
-    ports: economy.ports.map((m, i) => ({ ...(noWork[i]?.length ? { noWork: noWork[i] } : {}), treasury: 0, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, poor: m.treasury < below })),
+    ports: economy.ports.map((m) => ({ treasury: 0, fees: 0, paid: 0, unpaid: 0, trade: 0, cargoes: 0, guards: 0, tollsPaid: 0, poor: m.treasury < below })),
     calls: economy.calls,
     hidden: true,
   };
-}
-
-/**
- * LAN-1: the board of every port without the money: which offers it could not pay now. Without this the captains saw a purse of 0 gold and
- * so an empty board in every port. (A hero with many done jobs is assumed: the great jobs are checked too.)
- */
-export function unpaidOffers(world: World): number[][] {
-  const { economy: _purses, ...rich } = world; // a world without purses offers everything
-  return PORTS.map((_, i) => {
-    const real = new Set(offersAt(world, i, PORTS, EPIC_AFTER_JOBS, true).map((o) => o.index));
-    return offersAt(rich, i, PORTS, EPIC_AFTER_JOBS, true).map((o) => o.index).filter((k) => !real.has(k));
-  });
 }
 
 /** VB-2f: whether the captain on the walls has people watching for spies, and whether they found one, is told to him alone (by an event). */
@@ -152,7 +165,7 @@ export function slimWorld(world: World, withFog: boolean, showFinance = false): 
   if (world.dice) slim.dice = world.dice.map(hideDice); // FUN-1: what the sailors hold stays on the host
   if (world.happenings && !arena) slim.happenings = world.happenings.map((h) => ({ ...h, seenBy: h.seenBy.filter((id) => humans.has(id)) })); // LS-1: what the bots saw stays on the host
   if (world.treasure && !arena) slim.treasure = { ...world.treasure, maps: world.treasure.maps.filter((m) => humans.has(m.shipId)), known: world.treasure.known.filter(([id]) => humans.has(id)), salvaged: world.treasure.salvaged.filter(([id]) => humans.has(id)), coveReady: {}, diggers: [] }; // LS-4: what the bots hold stays on the host
-  if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy, unpaidOffers(world)); // UI-6: the money is the host's to show
+  if (world.economy && !arena) slim.economy = showFinance ? { ...world.economy, open: true } : hideMoney(world.economy); // UI-6: the money is the host's to show
   return slim;
 }
 
@@ -176,7 +189,11 @@ export class HostCore {
   private readonly respawnAt = new Map<number, number>();
   /** Counters for the host log. */
   /** MOB-5: every person has a chain of snapshots of his own and a rate that his line can take. */
-  private readonly lines = new Map<number, { stream: SnapStream; rate: LineRate; got: number }>();
+  private readonly lines = new Map<number, Line>();
+  /** NET-1: the whole story of this sea. A page writes only what its captain saw and heard; the host writes everything (/logs/sea). */
+  readonly seaLog = new ArenaLog();
+  private readonly botModes = new Map<number, string>();
+  private seaNews: SimEvent[] = []; // of this step
   private readonly common: SnapStream; // one chain for all (the tests)
   private made: Frame | null = null;
   private stale = false;
@@ -207,10 +224,11 @@ export class HostCore {
       this.navyNation = made.navyNation;
     }
     this.snapEvery = Math.max(1, Math.round(opts.snapEverySteps ?? NET.snapshotEverySteps));
-    this.common = new SnapStream(null, this.snapEvery);
+    this.common = new SnapStream(this.snapEvery);
     this.seed = opts.seed;
     this.side = opts.side;
     if (this.arenaMode) this.navyNation = 'spain';
+    this.openSeaLog();
   }
 
   get world(): World {
@@ -253,7 +271,7 @@ export class HostCore {
       if (this.connections.size >= NET.maxHumans) return { ok: false, reason: `the host is full (${NET.maxHumans} watchers)` };
       for (const c of this.connections.values()) if (c.name === name) return { ok: false, reason: `the name ${name} is in use` };
       this.connections.set(connId, { shipId: -1, name });
-      this.openLine(connId, -1);
+      this.openLine(connId);
       this.common.needWhole();
       this.log(`WATCH: ${name} watches the arena; ${this.connections.size} watching`);
       return { ok: true, shipId: -1, name, reclaimed: false };
@@ -285,7 +303,7 @@ export class HostCore {
     }
     this.claimed.set(name, shipId);
     this.connections.set(connId, { shipId, name });
-    this.openLine(connId, shipId);
+    this.openLine(connId);
     const serves = this.serving.get(shipId)!;
     addCaptain(world, shipId, name, true, { side: serves.side, ...(serves.side === 'navy' && serves.nation ? { navy: serves.nation } : {}) }); // LAN-3: each captain has his own side
     this.enlist(world.ships.find((s) => s.id === shipId)!);
@@ -321,19 +339,25 @@ export class HostCore {
       return problem;
     }
     this.stats.commands += 1;
-    this.sim.queueCommand(command as Command);
+    const c1 = command as Command;
+    // NET-1: a shot is no better aimed than the host knows
+    this.sim.queueCommand(c1.type === 'fireAt' ? { ...c1, settle: this.lines.get(connId)?.aim.allow(c1.settle) ?? 0 } : c1);
     return null;
   }
 
-  private openLine(connId: number, shipId: number): void {
-    this.lines.set(connId, { stream: new SnapStream(shipId < 0 ? null : shipId, this.snapEvery), rate: new LineRate(this.snapEvery), got: -1 });
+  private openLine(connId: number): void {
+    this.lines.set(connId, { stream: new SnapStream(this.snapEvery), rate: new LineRate(this.snapEvery), got: -1, aim: new AimWatch(), told: null });
   }
 
   private tell(news: readonly SimEvent[]): void {
     if (news.length === 0) return;
     const events = JSON.parse(JSON.stringify(news, roundNumbers)) as SimEvent[];
     this.common.tell(events);
-    for (const l of this.lines.values()) l.stream.tell(events);
+    for (const [id, l] of this.lines) {
+      const shipId = this.connections.get(id)?.shipId ?? -1;
+      l.stream.tell(shipId < 0 ? events : heardBy(this.world, shipId, events));
+    }
+    this.seaNews.push(...news);
   }
 
   /** One simulation step plus the host's duties. False when the world stands still (nobody on board). */
@@ -364,6 +388,10 @@ export class HostCore {
       }
     });
     if (!this.arenaMode) guarded(() => this.respawns());
+    guarded(() => {
+      for (const [id, l] of this.lines) l.aim.step(this.world, this.connections.get(id)?.shipId ?? -1);
+    });
+    guarded(() => this.writeSea());
     if (!broken) this.failedSteps = 0;
     else this.stepFailed(error);
     return true;
@@ -423,6 +451,70 @@ export class HostCore {
     this.common.needWhole();
   }
 
+  /** NET-1: what this captain may know of the world of this step. A watcher of an arena gets all of it. */
+  private frameFor(connId: number, line: Line): Frame {
+    const frame = this.frame();
+    const shipId = this.connections.get(connId)?.shipId ?? -1;
+    if (shipId < 0) return frame;
+    return { ...frame, base: viewOf({ ...(frame.base as unknown as World), fog: this.world.fog }, shipId, this.toldTo(shipId, line)) as unknown as Record<string, unknown> };
+  }
+
+  /** NET-1: the boards of the ports near him, the gazette, and what he knows of the village where his boats lie. */
+  private toldTo(shipId: number, line: Line): Told {
+    const { world } = this;
+    const me = world.ships.find((s) => s.id === shipId);
+    if (!line.told || world.tick - line.told.tick >= TOLD_EVERY || world.tick < line.told.tick) {
+      const value: Told = { ports: {}, news: [], wanted: [] };
+      if (me && !me.sunk) {
+        const { portStats } = this.seaLog;
+        PORTS.forEach((port, i) => {
+          if (Math.hypot(port.x - me.x, port.y - me.y) > PORT_CARD_M) return;
+          value.ports[i] = { offers: offersFor(world, me, i), sells: sellable(world, me, port), visitors: portStats.visitors[i] ?? [], ships: shipsAt(world, port), count: portStats.counts[i]! };
+        });
+        if (Object.keys(value.ports).length > 0) {
+          value.news = [...portStats.news];
+          value.wanted = world.ships.filter((s) => !s.sunk && (s.bounty ?? 0) > 0).map((s) => ({ name: calledShip(world, s.id), price: s.bounty ?? 0 }));
+        }
+      }
+      line.told = { tick: world.tick, value: JSON.parse(JSON.stringify(value, roundNumbers)) as Told };
+    }
+    const l = me && landingOf(world, shipId);
+    const v = l && world.villages?.find((x) => x.id === l.villageId);
+    const belief = me && v ? beliefOf(world, me) : null;
+    if (!l || !v || !belief) return line.told.value;
+    return JSON.parse(JSON.stringify({ ...line.told.value, belief, theirs: defendersSeen(l, v, belief.fireAt, strawSeen(world, l, v)) }, roundNumbers)) as Told;
+  }
+
+  /** The log of the sea: who sails, at the start. */
+  private openSeaLog(): void {
+    const { world, seaLog } = this;
+    for (const line of headerLines(world, this.seed)) seaLog.add(0, line);
+    seaLog.add(0, `the whole sea as the host knows it: ${world.ships.length} ships`);
+    for (const s of world.ships) seaLog.add(0, `   ${who(world, s.id)}${s.falseFlag ? ` FALSE FLAG ${s.falseFlag}` : ''}, at ${placeText(s.x, s.y)}`);
+  }
+
+  /** ... the events of every step, and what the bots are about when they change their minds. */
+  private writeSea(): void {
+    const { world, seaLog } = this;
+    seaLog.record(world, this.seaNews);
+    this.seaNews = [];
+    for (const bot of world.bots) {
+      if (this.botModes.get(bot.shipId) === bot.mode) continue;
+      this.botModes.set(bot.shipId, bot.mode);
+      seaLog.modeChanged(world, bot.shipId, bot.mode);
+    }
+  }
+
+  /** The log of the sea as a file. */
+  seaText(startedAt: string): string {
+    return this.seaLog.text(this.world, startedAt);
+  }
+
+  /** NET-1: where this captain aims (null: he does not): his gunners settle on it. */
+  aim(connId: number, at: AimAt | null): void {
+    this.lines.get(connId)?.aim.aim(at);
+  }
+
   /** MOB-5: the world of this step for the wire, made once and used for every player. */
   private frame(): Frame {
     const tick = this.world.tick;
@@ -437,8 +529,8 @@ export class HostCore {
     return this.made;
   }
 
-  private send(stream: SnapStream, every: number): string {
-    const { text, whole } = stream.next(this.frame(), every);
+  private send(stream: SnapStream, every: number, frame: Frame = this.frame()): string {
+    const { text, whole } = stream.next(frame, every);
     if (whole) this.stats.keySnapshots += 1;
     this.stats.snapshots += 1;
     this.stats.snapshotBytes += text.length;
@@ -451,7 +543,7 @@ export class HostCore {
     if (!line) return null;
     this.stale = true; // (he changed the world in this very step)
     line.stream.needWhole();
-    return this.send(line.stream, line.rate.every);
+    return this.send(line.stream, line.rate.every, this.frameFor(connId, line));
   }
 
   /** MOB-5: after a step: the snapshot for this person, or null (not his turn, or his line is full). */
@@ -459,7 +551,7 @@ export class HostCore {
     const line = this.lines.get(connId);
     if (!line || this.world.tick % (line.rate.every * this.rate) !== 0) return null;
     line.rate.look(line.got < 0 ? 0 : ((line.stream.sentTick - line.got) * STEP_SECONDS) / this.rate, line.rate.every * STEP_SECONDS);
-    return line.rate.holding ? null : this.send(line.stream, line.rate.every);
+    return line.rate.holding ? null : this.send(line.stream, line.rate.every, this.frameFor(connId, line));
   }
 
   /** MOB-5: the page of this person has got the snapshot of this tick. */

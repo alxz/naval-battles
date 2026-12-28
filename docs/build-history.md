@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- NET-1: LAN: the page of a captain gets only what his lookout sees; far ships, true flags and the dice stay at the host. The host counts the settling of the guns. About three times less data on the line. The battle log tells what you saw; the whole story of the sea is at /logs/sea of the host.
 - AU2-14: Two old bugs mended. Solo: the first goal of a battle is no longer always the same. LAN: a captain who comes back under another flag leaves his old storm, boarding or dig behind: no men above the full crew, no tie to the other ship.
 - AU2-13: AU2-13: the LAN host is put together from six small files. The talk between host and browsers is the same.
 - AU2-12: AU2-12: the battle log is a book of seven chapters now, each with its own counts. The text of the log is the same.

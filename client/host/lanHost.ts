@@ -30,6 +30,7 @@ import { warmUpHost } from '../src/net/lanBattle';
 import { MAX_MESSAGE_BYTES } from '../src/net/protocol';
 import { NET } from '../src/sim/data';
 import { STEP_SECONDS } from '../src/sim/time';
+import { setLogYou } from '../src/view/arenaLog';
 import { BUILD_LABEL } from '../src/view/buildLabel';
 import { heartbeat, runClock } from './clock';
 import { Door } from './door';
@@ -38,6 +39,7 @@ import { HostLog } from './hostLog';
 import { Pages } from './pages';
 import { Room } from './room';
 
+setLogYou(-1); // NET-1: nobody is YOU in the log of the sea
 const config = new HostConfig(process.argv.slice(2));
 const log: HostLog = new HostLog(config.logFile, () => gameClock());
 const say = (line: string): void => log.add(line);

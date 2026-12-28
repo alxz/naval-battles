@@ -1,7 +1,7 @@
 /**
  * MP-9: the battle logs that the browsers post to the LAN host (`POST /clientlog?name=ANNA`) and the `/logs` pages that show them.
  * Plain Node code with no network in it, so a test can call it. The newest text per name is kept (and written to a file in `dir`);
- * `/logs` is a list, `/logs/host` the host log, `/logs/client/ANNA` one client log, `/logs/all` everything in one text file.
+ * `/logs` is a list, `/logs/host` the host log, `/logs/sea` the whole story of the sea (NET-1: a client log tells only what its captain saw), `/logs/client/ANNA` one client log, `/logs/all` everything in one text file.
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ export interface ClientLogs {
   put(name: string, text: string, nowMs: number): boolean;
   names(): string[];
   /** The answer for a /logs address, or null when there is no such page. */
-  page(path: string, hostLog: string, nowMs: number, download?: boolean): LogPage | null;
+  page(path: string, hostLog: string, nowMs: number, download?: boolean, seaLog?: () => string): LogPage | null;
 }
 
 /** A page of /logs: what to send, and (for a text) the name the browser saves it under. */
@@ -99,12 +99,14 @@ export function collectLogs(dir: string, hostStarted = ''): ClientLogs {
     names() {
       return [...entries.keys()].sort();
     },
-    page(path, hostLog, nowMs, download = false) {
+    page(path, hostLog, nowMs, download = false, seaLog = () => '') {
       const stamp = dateStamp(nowMs);
       const file = (what: string): string => `csgp-${what.replace(/ /g, '_')}-${stamp}.txt`;
       if (path === '/logs/host') return { type: 'text/plain; charset=utf-8', body: hostLog, filename: file('host'), attachment: download };
+      if (path === '/logs/sea') return { type: 'text/plain; charset=utf-8', body: seaLog(), filename: file('sea'), attachment: download };
       if (path === '/logs/all') {
-        const parts = [`===== HOST =====\n${hostLog}`];
+        const sea = seaLog();
+        const parts = [`===== HOST =====\n${hostLog}`, ...(sea ? [`\n===== SEA (everything, as the host knows it) =====\n${sea}`] : [])];
         for (const name of [...entries.keys()].sort()) parts.push(`\n===== CLIENT ${name} (${age(entries.get(name)!.at, nowMs)}) =====\n${entries.get(name)!.text}`);
         return { type: 'text/plain; charset=utf-8', body: parts.join('\n'), filename: file('all'), attachment: true };
       }
@@ -121,7 +123,8 @@ export function collectLogs(dir: string, hostStarted = ''): ClientLogs {
       if (path !== '/logs' && path !== '/logs/') return null;
       const row = (label: string, view: string, started: string, size: number, ago: string): string =>
         `<li><a href="${view}"><b>${label}</b></a> &nbsp; <a href="${view}?dl=1">save</a><br><span>session started: ${escapeHtml(started || 'unknown')} &middot; ${Math.round(size / 1024)} KB &middot; updated ${ago}</span></li>`;
-      const rows = [row('host', '/logs/host', hostStarted, hostLog.length, 'now')];
+      const sea = seaLog();
+      const rows = [row('host', '/logs/host', hostStarted, hostLog.length, 'now'), ...(sea ? [row('the sea (everything)', '/logs/sea', hostStarted, sea.length, 'now')] : [])];
       for (const name of [...entries.keys()].sort()) {
         const e = entries.get(name)!;
         rows.push(row(escapeHtml(name), `/logs/client/${encodeURIComponent(name)}`, startedOf(e.text) || new Date(e.firstAt).toLocaleString(), e.text.length, age(e.at, nowMs)));

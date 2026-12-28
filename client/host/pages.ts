@@ -156,8 +156,13 @@ export class Pages {
     });
   }
 
+  /** NET-1: the whole story of the sea. */
+  seaText(): string {
+    return this.room.core.seaText(this.config.startedAt.toLocaleString());
+  }
+
   private showLogs(res: ServerResponse, url: URL): void {
-    const page = this.clientLogs.page(url.pathname, this.log.text(), Date.now(), url.searchParams.get('dl') === '1');
+    const page = this.clientLogs.page(url.pathname, this.log.text(), Date.now(), url.searchParams.get('dl') === '1', () => this.seaText());
     const disposition: Headers = page?.filename ? { 'content-disposition': `${page.attachment ? 'attachment' : 'inline'}; filename="${page.filename}"` } : {};
     this.send(res, page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', ...FRESH, ...ANY_SITE, ...disposition }, page?.body ?? 'not found');
   }

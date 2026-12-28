@@ -92,14 +92,15 @@ export function troublesOf(w: World): string[] {
 }
 
 /** The first differences between two JSON things (the order of the keys does not count). */
-export function differences(a: unknown, b: unknown, path = '', out: string[] = []): string[] {
+export function differences(a: unknown, b: unknown, path = '', out: string[] = [], slack = 0): string[] {
   if (out.length >= 6) return out;
   if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) {
+    if (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= slack) return out;
     if (a !== b) out.push(`${path}: ${String(a)} | ${String(b)}`);
     return out;
   }
   const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
-  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) differences(x[k], y[k], `${path}.${k}`, out);
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) differences(x[k], y[k], `${path}.${k}`, out, slack);
   return out;
 }
 

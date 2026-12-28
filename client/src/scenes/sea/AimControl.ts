@@ -204,6 +204,7 @@ export class AimControl {
         world = t ? { x: t.x, y: t.y } : this.sea.toWorld(ptr.x, ptr.y, s);
       }
     }
+    this.sea.lan.lanClient?.aim(world ? { x: world.x, y: world.y, ...(locked === null ? {} : { targetId: locked }) } : null); // NET-1: the host counts the settling too
     this.aimLockPc = this.sea.touch ? null : locked;
     this.sea.joystick.stickPlan = null;
     if (!world) {

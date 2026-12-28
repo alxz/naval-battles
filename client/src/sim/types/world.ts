@@ -13,6 +13,7 @@ import type { Happening, WeatherState, Wind } from './sea';
 import type { ShipState } from './ship';
 import type { FogState, ShipSight } from './sight';
 import type { Contract, JobBook, TavernState } from './town';
+import type { Told } from './told';
 import type { TreasureState } from './treasure';
 import type { Landing, Village, VillageIntel } from './village';
 
@@ -86,6 +87,8 @@ export interface CareerState {
 }
 
 export interface World {
+  /** NET-1: only on the page of a LAN captain: this world holds what he sees and no more (net/captainView.ts); what he cannot work out from it, the host tells him here. */
+  told?: Told;
   tavern?: TavernState; // TAV-1: the rumours bought (sim/tavern.ts)
   fleet?: FleetState;
   lamps?: { ports: number[]; houses: number[] }; // LS-3b: the harbour lamps and lighthouses now (0 out, 0.5 dim, 1 burning), once a second (sim/daylight.ts stepLamps)

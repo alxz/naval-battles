@@ -15,7 +15,6 @@ import { TAVERN, buyRumour, rumoursOf, stepTavern, tavernOffers } from '../sim/t
 import { createWorld } from '../sim/world';
 import { portCardView } from '../view/portCard';
 import type { ContractKind, ShipState, Village, World } from '../sim/types';
-import { slimWorld, unpaidOffers } from './lanBattle';
 
 const HOME = PORTS.findIndex((p) => p.owner === 'spain');
 
@@ -58,25 +57,6 @@ function dayWithRumour(w: World, me: ShipState, kind: string): number {
 const ofType = <T extends World['events'][number]['type']>(w: World, type: T): Extract<World['events'][number], { type: T }>[] => w.events.filter((e) => e.type === type) as Extract<World['events'][number], { type: T }>[];
 
 describe('the job board on a LAN', () => {
-  it('a captain who may not see the purse sees the same offers as the host, and an offer the port cannot pay stays away', () => {
-    const { w } = town();
-    let seen = 0;
-    for (let d = 0; d < 30; d++) {
-      w.tick = d * SLOT_SECONDS * 30;
-      for (const treasury of [5000, 250, 0]) {
-        for (const m of w.economy!.ports) m.treasury = treasury;
-        const wire = JSON.parse(JSON.stringify(slimWorld(w, false))) as World;
-        expect(wire.economy?.hidden).toBe(true);
-        for (let p = 0; p < PORTS.length; p++) {
-          expect(offersAt(wire, p, PORTS, 3)).toEqual(offersAt(w, p, PORTS, 3));
-          seen += offersAt(wire, p).length;
-        }
-      }
-    }
-    expect(seen).toBeGreaterThan(100);
-    expect(unpaidOffers(w).some((k) => k.length > 0)).toBe(true);
-  });
-
   it('two captains take the same job: the port holds the pay back once, the first to land is paid, the job is over for the other', () => {
     const { w, anna, ben } = town();
     const index = dayWithJob(w, 'valuables');

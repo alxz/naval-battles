@@ -20,9 +20,17 @@ import type { Pose, SimulationLike } from '../sim/simulation';
 import { STEP_SECONDS } from '../sim/time';
 import { NET } from '../sim/data';
 import type { Command, SimEvent, Tuning, World } from '../sim/types';
+import { fromClocks } from './captainView';
 import { applyPatch } from './delta';
 import { commandProblem } from './protocol';
 import type { HostMessage } from './protocol';
+
+/** Lock a value and everything in it (parts that are locked already are left: a patch shares them). */
+export function freezeAll(v: unknown): void {
+  if (typeof v !== 'object' || v === null || Object.isFrozen(v)) return;
+  Object.freeze(v);
+  for (const part of Object.values(v)) freezeAll(part);
+}
 
 /** Snapshots remembered for interpolation. */
 const FRAMES = 12;
@@ -57,6 +65,8 @@ export class RemoteSimulation implements SimulationLike {
   private gapSteps = NET.snapshotEverySteps;
   private readonly send: (text: string) => void;
   private readonly frames: Frame[] = [];
+  /** The development build and the tests: every part of the world that came is locked, so code of the screen that writes into it fails at once. */
+  static watchWrites = false;
   private clock = 0; // seconds of this browser, advanced by update()
   private lastArrival = 0; // clock at the last snapshot
   private readonly samples: number[] = []; // host tick minus clock in ticks, one per snapshot
@@ -192,7 +202,11 @@ export class RemoteSimulation implements SimulationLike {
         return;
       }
     }
-    const world = JSON.parse(JSON.stringify(this.base)) as World; // a copy for the screen (JSON: works on every iPad / iPhone, structuredClone needs iOS 15.4)
+    // NET-2: the screen gets the world itself, not a copy of all of it (a copy 30 times a second was the dearest work of a LAN page). A patch
+    // never changes the world it is laid on (it makes new parts), and the screen only reads; `watchWrites` is there to catch one that writes.
+    if (RemoteSimulation.watchWrites) freezeAll(this.base);
+    const { tick } = message;
+    const world: World = { ...this.base, ships: this.base.ships.map((s) => fromClocks(s, tick)) };
     // The fog banks come only with a key snapshot (D108): between them the banks drift here, by the same rule as on the host.
     if (freshFog) world.fog = freshFog;
     else if (this.current.fog) {

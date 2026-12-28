@@ -22,4 +22,5 @@ export * from './types/bot'; // the bots and their numbers
 export * from './types/orders'; // standing orders, routes and the helmsman
 export * from './types/events'; // what happened during one step
 export * from './types/commands'; // what the player or a bot may do
+export * from './types/told'; // NET-1: what a LAN host tells one captain
 export * from './types/world'; // the world: everything above together; the arena, the captains, LAN

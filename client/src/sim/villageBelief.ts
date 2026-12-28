@@ -45,6 +45,7 @@ function publicFight(s: Assault, estimate: number): Assault {
 
 /** The belief of this ship's captain about the village where his boats lie (null: no boats ashore). */
 export function beliefOf(world: World, ship: ShipState, p: VillageParams = VILLAGES): Belief | null {
+  if (world.told) return world.told.belief ?? null; // NET-1: the page of a LAN captain does not hold the secrets this is made of
   const l = landingOf(world, ship.id);
   const v = l && world.villages?.find((x) => x.id === l.villageId);
   if (!l || !v) return null;

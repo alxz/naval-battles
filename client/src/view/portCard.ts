@@ -18,6 +18,7 @@ import { captainOf } from '../sim/captains';
 import { contractOf, dropCost, isCostly, jobsDone, offersFor, portSide, rivalsFor } from '../sim/contracts';
 import { isOffenderOf, safePortIndex } from '../sim/law';
 import type { Relation } from '../sim/relations';
+import { PORTS } from '../sim/port';
 import type { Port } from '../sim/port';
 import type { PortCount } from './portStats';
 import type { PortMoney, ShipState, World } from '../sim/types';
@@ -130,6 +131,7 @@ export function portPoor(world: World, index: number): boolean | undefined {
 /** Ships inside the safe water of the port right now: [traders, fighting ships, how many lie at the berths]. */
 export function shipsAt(world: World, port: Port): { traders: number; loaded: number; warships: number; docked: number } {
   const out = { traders: 0, loaded: 0, warships: 0, docked: 0 };
+  if (world.told) return world.told.ports[PORTS.findIndex((p) => p.name === port.name)]?.ships ?? out; // NET-1
   for (const s of world.ships) {
     if (s.sunk) continue;
     const d = Math.hypot(s.x - port.x, s.y - port.y);

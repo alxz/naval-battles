@@ -126,6 +126,8 @@ class Line {
         return this.clock(m);
       case 'sign':
         return this.sign(m);
+      case 'aim':
+        return this.room.core.aim(this.id, m.x === undefined || m.y === undefined ? null : { x: m.x, y: m.y, ...(m.targetId === undefined ? {} : { targetId: m.targetId }) });
       case 'got':
         this.room.core.got(this.id, m.tick);
         return;

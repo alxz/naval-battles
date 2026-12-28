@@ -78,6 +78,7 @@ function garrisons(world: World, me: ShipState, at: Pick<Port, 'x' | 'y'>): NonN
 }
 
 function canSell(world: World, me: ShipState, kind: RumourKind, at: Pick<Port, 'x' | 'y'>): boolean {
+  if (world.told) return !!world.told.ports[PORTS.findIndex((p) => p.x === at.x && p.y === at.y)]?.sells.includes(kind); // NET-1
   if (kind === 'treasure') {
     const mine = mapsOf(world, me.id);
     if (mine.length >= SECRETS.maxMapsPerShip) return false;
@@ -91,6 +92,11 @@ function canSell(world: World, me: ShipState, kind: RumourKind, at: Pick<Port, '
   if (kind === 'outlaw') return outlaws(world, me).some((s) => !held.some((r) => r.targetId === s.id));
   if (kind === 'informer') return garrisons(world, me, at).some((v) => !held.some((r) => r.kind === 'informer' && r.villageId === v.id));
   return chests(world, me).some((v) => !held.some((r) => r.kind === 'village' && r.villageId === v.id));
+}
+
+/** NET-1: all that could be sold to this ship in this port now (the host tells it to a LAN page). */
+export function sellable(world: World, me: ShipState, at: Pick<Port, 'x' | 'y'>): RumourKind[] {
+  return ORDER.filter((kind) => canSell(world, me, kind, at));
 }
 
 export interface SellerOffer {

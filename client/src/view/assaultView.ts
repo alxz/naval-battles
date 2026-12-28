@@ -11,7 +11,7 @@ import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';
 import { LAND, fitMen, isBurnt, landOf, type Stealth } from '../sim/villageLand';
 import type { Assault, AssaultKind, AssaultMeans, GunNews, LandKind, SmokeWay, Village, VillageDeed, VillageLand, WaveStyle, World } from '../sim/types';
-import { battleAt, defenderNow, holderOf, isNight, kindOf, stealthAt, toArmsLeft, isAwake, spiritOf } from '../sim/villageAssault';
+import { battleAt, defenderNow, holderOf, isNight, stealthAt, toArmsLeft, isAwake, spiritOf } from '../sim/villageAssault';
 import { reliefView, siegeOffer, siegeView } from './siegeView';
 import type { ReliefView, SiegeView } from './siegeView';
 import type { Belief } from '../sim/assaultBrain';
@@ -228,15 +228,15 @@ export function assaultView(world: World, myId: number): AssaultView | null {
   const fighter = battleAt(world, l.villageId, myId);
   const s = l.assault;
   const holder = holderOf(world, v, myId);
-  const kind = s?.kind ?? kindOf(v, new Set(holder ? [key, v.owner] : [key]));
+  const belief = beliefOf(world, me);
+  if (!belief) return null;
+  const kind = belief.kind;
   const shown = l.shown;
   const land = landOf(v);
   const canLand = menToLand(me);
   const spied = !!l.deeds?.spied;
   const yours = s ? [...roadMen(s), s.square.a] : [0, 0, 0, 0];
-  const belief = beliefOf(world, me);
-  if (!belief) return null;
-  const theirs = defendersSeen(l, v, belief.fireAt, strawSeen(world, l, v)); // AI-1: the brain of a computer thinks with the same numbers
+  const theirs = world.told?.theirs ?? defendersSeen(l, v, belief.fireAt, strawSeen(world, l, v)); // AI-1: the brain of a computer thinks with the same numbers
   const captain = holder ? (captainOf(world, holder.id)?.name ?? '').toUpperCase() : '';
   const onWalls = defenderNow(world, l, v) !== undefined;
   const full = ASSAULT.kinds[kind].spirit;

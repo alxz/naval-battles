@@ -474,6 +474,7 @@ export class BattleSession {
     if (this.sea.sim.tuning.huntPlayer) this.battleLog.add(0, 'TEST: "bots hunt me" is ON (warships and pirates are told where you are)');
     if (this.sea.goals.goal) this.battleLog.add(0, goalLine(this.sea.goals.goal, (id) => who(world, id)) + ` (seed mod 6 = ${Math.abs(seed) % 6})`);
     for (const ship of world.ships) {
+      if (ship.unseen) continue; // NET-1
       this.battleLog.add(0, `   ${who(world, ship.id)}${ship.cargo !== undefined ? ` (hold ${Math.round(ship.cargo * 100)}% full)` : ''}${ship.falseFlag ? ` FALSE FLAG ${ship.falseFlag} beyond ${RENEGADE.hoistM} m` : ''}, at ${placeText(ship.x, ship.y)}`);
     }
   }
@@ -492,6 +493,7 @@ export class BattleSession {
   recordBattle(events: readonly SimEvent[]): void {
     const world = this.sea.sim.world;
     this.battleLog.record(world, events);
+    if (world.told) return; // NET-1: what the bots are about is in the log of the host
     for (const bot of world.bots) {
       if (this.battleModes.get(bot.shipId) === bot.mode) continue;
       this.battleModes.set(bot.shipId, bot.mode);

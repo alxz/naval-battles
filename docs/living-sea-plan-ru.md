@@ -241,5 +241,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | AU2-1c | Бот копает стоя | Сделано 27 дек, `dev-log-au2-1c-ru.md` |
 | AU2-2 .. AU2-13 | Инструменты; большие файлы по частям | Сделано 28 дек, `dev-log-au2-split-ru.md` |
 | AU2-14 | Две старые ошибки | Сделано 28 дек, `dev-log-au2-14-ru.md` |
+| NET-1 | Честный и экономный снимок | Сделано 28 дек, `dev-log-net-1-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

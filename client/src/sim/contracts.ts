@@ -111,8 +111,7 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
   const outlaws = from.haven || !from.owner ? [] : world.ships.filter((s) => !s.sunk && !s.abandoned && !s.prizeOf && isOutlaw(world, s) && !!SHIP_CLASSES[s.shipClass]).sort((a, b) => a.id - b.id);
   const slot = slotOf(world);
   const money = purseAt(world, index);
-  // LAN-1: a captain on a LAN does not see the purse; the host tells which offers it cannot pay (net/lanBattle.ts hideMoney)
-  const poorFor = (k: number, key: string, pay: number): boolean => (world.economy?.hidden ? !!money?.noWork?.includes(k) : !!money && money.treasury + potOf(world, key) < pay * TREASURY_COVER);
+  const poorFor = (key: string, pay: number): boolean => !!money && money.treasury + potOf(world, key) < pay * TREASURY_COVER;
   const out: ContractOffer[] = [];
   const seen = new Set<string>();
   for (let k = 0; k < OFFERS_PER_PORT; k++) {
@@ -159,7 +158,7 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
     // QB-1: the conditions change from day to day: the pay is 85..125 % of the road's worth
     const base = kind === 'hunt' ? Math.max(MIN_PAY, huntPay) : Math.max(MIN_PAY, Math.round(((metres / 100) * RATE_PER_100M[kind]) / 10) * 10) * (nightOnly ? NIGHT_PAY_FACTOR : 1);
     const pay = Math.max(MIN_PAY, Math.round((base * (0.85 + ((h >>> 9) % 41) / 100)) / 10) * 10);
-    if (poorFor(k, jobKey(index, kind, goalKey), pay)) continue; // a poor port offers less
+    if (poorFor(jobKey(index, kind, goalKey), pay)) continue; // a poor port offers less
     out.push({ index: k, kind, toPort, toName, pay, ...(toVillage !== undefined ? { toVillage } : {}), ...(targetId !== undefined ? { targetId } : {}), ...(nightOnly ? { nightOnly } : {}), ...(kind === 'vip' ? { limitMin: vipMinutes(from, ports[toPort]!) } : {}) });
   }
   // QB-4: after EPIC_AFTER_JOBS done jobs a port may call you for a great one (a fourth offer, drawn from the slot); REP-1: its hero every day
@@ -171,7 +170,7 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
     const pay = Math.round((lo + ((h >>> 8) % (hi - lo + 1))) / 50) * 50;
     const key = jobKey(index, kind, village ? VILLAGE_KEY + village.id : -1);
     const taken = world.jobBook?.taken[key];
-    if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !poorFor(OFFERS_PER_PORT, key, pay)) {
+    if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !poorFor(key, pay)) {
       out.push({ index: OFFERS_PER_PORT, kind, toPort: -1, toName: village ? village.name : 'THE KRAKEN', pay, limitMin: EPIC_MINUTES[kind], ...(village ? { toVillage: village.id } : {}) });
     }
   }
@@ -182,7 +181,7 @@ export function offersAt(world: World, index: number, ports: readonly Port[] = P
       const pay = Math.round(o.pay / 10) * 10;
       const key = jobKey(index, o.kind, goalKeyOf(o));
       const taken = world.jobBook?.taken[key];
-      if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !poorFor(MISSION_SLOT, key, pay)) out.push({ index: MISSION_SLOT, ...o, pay });
+      if (!(taken !== undefined && slot - taken < COOLDOWN_SLOTS) && !poorFor(key, pay)) out.push({ index: MISSION_SLOT, ...o, pay });
     }
   }
   return out;
@@ -196,6 +195,7 @@ export function ownTarget(world: World, viewer: ShipState, offer: Pick<Contract,
 
 /** AU2-1a: the board of port `index` as this captain reads it: how many jobs he has done, what his name is worth, and no ship of his own side to hunt or to take. */
 export function offersFor(world: World, viewer: ShipState, index: number, ports: readonly Port[] = PORTS): ContractOffer[] {
+  if (world.told) return world.told.ports[index]?.offers ?? []; // NET-1: a LAN page does not hold the ships the jobs are about
   const hero = standingKey(viewer, portSide(ports[index])) === 'hero';
   return offersAt(world, index, ports, jobsDone(world, viewer.id), hero).filter((o) => !ownTarget(world, viewer, o));
 }

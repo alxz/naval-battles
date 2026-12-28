@@ -81,7 +81,6 @@ export interface PortMoney {
   repaid?: number; // E2-3: a Crown: debts paid back
   repairSold?: number; // E2-3: a port: gold taken for repair
   bounties?: number; // E2-4: paid to warships for outlaws beaten
-  noWork?: number[]; // LAN-1: ... and the numbers of the board's offers the port could not pay now
   poor?: boolean; // UI-6: set only in the copy a host sends to people who may not see the purse: poor or not
 }
 

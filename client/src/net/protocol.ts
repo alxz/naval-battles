@@ -23,6 +23,7 @@ export type ClientMessage =
   | { t: 'clock'; rate: number } // E2-1b: a watcher alone in the host's arena asks for a time speed (1, 2, 4, 8)
   | { t: 'away'; on: boolean } // MOB-4: my phone goes to sleep (true) or is awake again (false)
   | { t: 'sign'; sign: Sign; targetId?: number } // MOB-5: a sign for the captains of my side
+  | { t: 'aim'; x?: number; y?: number; targetId?: number } // NET-1: where my guns aim now (no place: nowhere): the host counts how far they have settled
   | { t: 'got'; tick: number } // MOB-5: the newest snapshot that has arrived (the host sees how full my line is)
   | { t: 'ping'; n: number }; // the client measures the round trip; the answer is a pong with the same n
 
@@ -88,6 +89,12 @@ export function parseClientMessage(text: string): { ok: true; message: ClientMes
   if (m.t === 'got') {
     const tick = (raw as { tick?: unknown }).tick;
     return typeof tick === 'number' && Number.isInteger(tick) && tick >= 0 ? { ok: true, message: { t: 'got', tick } } : { ok: false, reason: 'no tick' };
+  }
+  if (m.t === 'aim') {
+    const { x, y, targetId } = raw as { x?: unknown; y?: unknown; targetId?: unknown };
+    if (x === undefined && y === undefined) return { ok: true, message: { t: 'aim' } };
+    const place = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e6;
+    return place(x) && place(y) ? { ok: true, message: { t: 'aim', x, y, ...(typeof targetId === 'number' && Number.isInteger(targetId) ? { targetId } : {}) } } : { ok: false, reason: 'aim at no place' };
   }
   if (m.t === 'resync') return { ok: true, message: { t: 'resync' } };
   if (m.t === 'side') return isSideChoice(m.choice) ? { ok: true, message: { t: 'side', choice: m.choice } } : { ok: false, reason: 'unknown side' };

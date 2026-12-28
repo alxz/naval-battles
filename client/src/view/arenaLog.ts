@@ -126,12 +126,23 @@ export class ArenaLog {
     }
     const now = world.tick * STEP_SECONDS;
     const arena = world.arena;
+    if (world.told) return this.recordNews(world, events, now); // NET-1: a LAN page: only what its captain saw and heard
     if (world.tick % 10 === 0) this.sight.sample(world);
     if (onTheSecond(world)) {
       this.trade.watchGuards(world);
       this.trade.sampleCaravans(world, now);
     }
     if (world.tick % 18000 === 0 && world.tick > 0) this.censusPirates(world, now); // LS-5b: every 10 minutes
+    this.recordNews(world, events, now);
+    this.watch.watch(world, now);
+    if (arena && now >= this.nextStandings) {
+      this.nextStandings += STANDINGS_EVERY_SECONDS;
+      this.add(now, `standings (wins so far: ${arena.totalWins}):`);
+      for (const row of standings(arena, world)) this.lines.push(row);
+    }
+  }
+
+  private recordNews(world: World, events: readonly SimEvent[], now: number): void {
     for (const e of events) {
       this.trade.tell(e, now, world);
       this.fighting.tell(e, now, world);
@@ -139,12 +150,6 @@ export class ArenaLog {
       this.sight.tell(e, now, world);
       this.boardings.tell(e, now, world);
       this.sea.tell(e, now, world);
-    }
-    this.watch.watch(world, now);
-    if (arena && now >= this.nextStandings) {
-      this.nextStandings += STANDINGS_EVERY_SECONDS;
-      this.add(now, `standings (wins so far: ${arena.totalWins}):`);
-      for (const row of standings(arena, world)) this.lines.push(row);
     }
   }
 
@@ -222,13 +227,16 @@ export class ArenaLog {
   /** M3 step 7d: the end of a battle log: every ship, what it fired and hit, what it lost, who sank. */
   battleSummary(world: World): string[] {
     const out = ['battle summary:'];
+    if (world.told) out.push('   (what this captain saw; the whole sea is in the log of the host: /logs/sea)'); // NET-1
     for (const ship of world.ships) {
+      if (ship.unseen) continue;
       const s = this.fighting.shotsOf(ship.id);
       const bot = world.bots.find((b) => b.shipId === ship.id);
       const mode = bot ? `, mode ${bot.mode}${bot.fear ? `, fear ${bot.fear.toFixed(2)}` : ''}${bot.personality.courage !== undefined ? `, courage ${bot.personality.courage.toFixed(2)}` : ''}` : '';
       out.push(`   ${who(world, ship.id).padEnd(30)} ${ship.sunk ? 'SUNK' : 'afloat'}  balls ${String(s.balls).padStart(4)}  hull hits ${String(s.hits).padStart(3)}  hits/ball ${s.balls > 0 ? (s.hits / s.balls).toFixed(2) : '-'}  hull lost ${Math.round(s.hullLost)}  [${conditionText(ship)}${mode}]`);
     }
     out.push(`   sunk: ${this.fighting.sunkShips.length > 0 ? this.fighting.sunkShips.join('; ') : 'none'}`);
+    if (world.told) return [...out, ...this.fighting.fightSummary()];
     out.push(...this.classSummary(world).slice(-3));
     out.push(...this.fighting.fightSummary());
     out.push(...this.villages.villageSummary(), ...this.villages.tollSummary(world), ...this.trade.moneySummary(world));

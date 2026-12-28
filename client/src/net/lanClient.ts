@@ -2,6 +2,7 @@
  * MP-3 (D107): the browser's WebSocket to the LAN host. It joins with a name, feeds the snapshots to a `RemoteSimulation`, measures
  * the round trip and keeps a few counters for the battle log. The only file of the net layer that touches the browser's WebSocket.
  */
+import type { AimAt } from './aimWatch';
 import { createWorld } from '../sim/world';
 import { parseHostMessage } from './protocol';
 import { LINE } from './lineWatch';
@@ -22,6 +23,10 @@ export interface LobbyInfo {
   people: { name: string; choice: SideChoice; aboard?: true }[];
   running: boolean;
 }
+
+/** NET-1: an aim that moved less than this is the same aim. */
+const AIM_STEP_M = 1.5;
+const AIM_GAP_MS = 100;
 
 export class LanClient {
   readonly sim: RemoteSimulation;
@@ -60,6 +65,8 @@ export class LanClient {
   private socket: WebSocket | null = null;
   private pings = new Map<number, number>();
   private pingN = 0;
+  private aimSaid: AimAt | null = null;
+  private aimSaidAt = 0;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
   private worstReset = 0;
   /** Called on a status change (joined, rejected, closed) and on a "players" change. */
@@ -88,6 +95,17 @@ export class LanClient {
   /** MOB-5: give a sign to the captains of my side. */
   giveSign(sign: Sign, targetId?: number): void {
     this.sendText(JSON.stringify({ t: 'sign', sign, ...(targetId === undefined ? {} : { targetId }) }));
+  }
+
+  /** NET-1: where my guns aim (null: nowhere). Only a change goes out, at most ten times a second: the host counts how far they have settled. */
+  aim(at: AimAt | null): void {
+    const was = this.aimSaid;
+    if (!at && !was) return;
+    const moved = !at || !was || at.targetId !== was.targetId || (at.targetId === undefined && Math.hypot(at.x - was.x, at.y - was.y) > AIM_STEP_M);
+    if (!moved || (at && was && performance.now() - this.aimSaidAt < AIM_GAP_MS)) return;
+    this.aimSaid = at;
+    this.aimSaidAt = performance.now();
+    this.sendText(JSON.stringify({ t: 'aim', ...(at ? { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10, ...(at.targetId === undefined ? {} : { targetId: at.targetId }) } : {}) }));
   }
 
   /** LAN-3: my own side. */
@@ -127,6 +145,7 @@ export class LanClient {
     clearTimeout(this.gotTimer);
     this.gotTimer = undefined;
     this.sim.reset();
+    this.aimSaid = null;
     this.sim.onResync = (): void => this.sendText(JSON.stringify({ t: 'resync' })); // MP-8: a patch did not fit: ask for a whole world
     this.pings.clear();
     this.lobby = null;

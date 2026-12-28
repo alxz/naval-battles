@@ -8,7 +8,6 @@
   "ackMs": 250,
   "fogEverySeconds": 5,
   "nearM": 1500,
-  "farEverySteps": 15,
   "holdSeconds": 1,
   "releaseSeconds": 0.3,
   "calmSeconds": 10,

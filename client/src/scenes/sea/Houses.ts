@@ -227,7 +227,7 @@ export class Houses {
     if (!port) return null;
     const me = this.sea.arena ? undefined : this.sea.ship(this.sea.myId);
     const stats = (this.sea.arena ? this.sea.arenaLog : this.sea.session.battleLog).portStats;
-    const card = portCardView({ world: this.sea.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.sea.arena || this.sea.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sea.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
+    const card = portCardView({ world: this.sea.sim.world, ports: PORTS, index, town: TOWN_INFO.get(port.name), count: this.sea.sim.world.told ? this.sea.sim.world.told.ports[index]?.count : stats.counts[index], viewer: me && !me.sunk ? me : undefined, finance: this.portFinanceAllowed(), dev: this.sea.arena || this.sea.panel.values.portFinance || devUnlocked(), dark: 1 - (lightNow(this.sea.sim.world) - DAYLIGHT.nightLight) / (1 - DAYLIGHT.nightLight), gazette: this.gazetteFor(index, stats) });
     const career = this.sea.arena ? undefined : this.sea.sim.world.career;
     return { ...card, tavern: !this.sea.arena, shipyard: !this.sea.arena, ...(me && !me.sunk ? { captain: { star: career !== undefined && freePoints(career) > 0 } } : {}), ...(career && hostsOf(port).length > 0 ? { governor: { sign: !!me && peaceHere(me, port) } } : {}), ...(me?.patron !== undefined && me.patron === port.owner ? { patron: true } : {}) };
   }
@@ -330,6 +330,7 @@ export class Houses {
     if (!port) return undefined;
     const world = this.sea.sim.world;
     const day = dayNumber(world);
+    const { told } = world; // NET-1: on a LAN the host keeps the gazette
     return gazette({
       portName: port.name,
       portIndex: index,
@@ -337,9 +338,9 @@ export class Houses {
       timeWord: phaseAt(dayClockS(world)),
       wind: world.wind,
       cells: (world.weather?.cells ?? []).map((c) => ({ kind: c.kind, dx: c.x - port.x, dy: c.y - port.y })),
-      visitors: stats.visitorsOn(index, day),
-      news: stats.news,
-      wanted: world.ships.filter((sh) => !sh.sunk && (sh.bounty ?? 0) > 0).map((sh) => ({ name: calledShip(world, sh.id).replace(/^./, (c) => c.toUpperCase()), price: sh.bounty ?? 0 })),
+      visitors: told ? (told.ports[index]?.visitors ?? []).filter((v) => v.day === day).map((v) => v.name) : stats.visitorsOn(index, day),
+      news: told ? told.news : stats.news,
+      wanted: told ? told.wanted.map((w) => ({ ...w, name: w.name.replace(/^./, (c) => c.toUpperCase()) })) : world.ships.filter((sh) => !sh.sunk && (sh.bounty ?? 0) > 0).map((sh) => ({ name: calledShip(world, sh.id).replace(/^./, (c) => c.toUpperCase()), price: sh.bounty ?? 0 })),
     });
   }
 

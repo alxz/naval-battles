@@ -174,7 +174,7 @@ describe('AUD-1a: serve.mjs', () => {
 
   it('MOB-5: a guest through a tunnel: no admin page, an invite code, a name of his own', async () => {
     const tunnel = { 'x-forwarded-for': '8.8.8.8' };
-    for (const path of ['/admin', '/admin/state', '/log', '/logs', '/logs/all']) expect((await fetch(`${base}${path}`, { headers: tunnel })).status).toBe(403);
+    for (const path of ['/admin', '/admin/state', '/log', '/logs', '/logs/all', '/logs/sea']) expect((await fetch(`${base}${path}`, { headers: tunnel })).status).toBe(403);
     for (const path of ['/admin/stop', '/admin/invite', '/restart', '/new', '/clientlog?name=ANNA']) expect((await fetch(`${base}${path}`, { method: 'POST', headers: tunnel, body: '{}' })).status).toBe(403);
     expect(Object.keys((await (await fetch(`${base}/status`, { headers: tunnel })).json()) as object)).toEqual(['phase']);
     const { invite } = (await (await fetch(`${base}/admin/state`)).json()) as { invite: string };

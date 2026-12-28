@@ -29,32 +29,6 @@ function sea(bots = 25) {
 }
 
 describe('MOB-5: a chain of snapshots for every player', () => {
-  it('near ships and captains are exact, far ships are at most half a second old, and it costs much less', () => {
-    const { core, page } = sea();
-    const a = page(1, 'ANNA');
-    const b = page(2, 'BOB');
-    let common = 0;
-    for (let i = 0; i < 30 * 30; i++) {
-      core.step();
-      common += core.snapshot().length;
-      for (const p of [a, b]) {
-        p.take(core.snapshotFor(p.id));
-        core.got(p.id, p.tick);
-      }
-    }
-    for (const p of [a, b]) {
-      expect(p.screen.resyncs).toBe(0);
-      const me = core.world.ships.find((s) => s.id === p.shipId)!;
-      for (const s of core.world.ships) {
-        const seen = p.screen.world.ships.find((x) => x.id === s.id)!;
-        const off = Math.hypot(seen.x - s.x, seen.y - s.y);
-        const near = Math.hypot(me.x - s.x, me.y - s.y) <= LINE.nearM;
-        expect(off).toBeLessThan(near || s.id === a.shipId || s.id === b.shipId ? 0.01 : 25);
-      }
-      expect(p.bytes).toBeLessThan(common * 0.7);
-    }
-  });
-
   it('one page that missed a patch asks alone: the others get no whole world', () => {
     const { core, page } = sea(8);
     const a = page(1, 'ANNA');

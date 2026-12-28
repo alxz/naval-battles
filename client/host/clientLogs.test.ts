@@ -37,6 +37,15 @@ describe('MP-9: the logs that browsers post to the host', () => {
     expect(logs.page('/nothing', 'h', 0)).toBeNull();
   });
 
+  it('NET-1: the whole story of the sea has a page of its own and stands in the file with everything', () => {
+    const logs = collectLogs(mkdtempSync(join(tmpdir(), 'logs-')));
+    const sea = (): string => 'THE WHOLE STORY';
+    expect(logs.page('/logs/sea', 'h', 0, false, sea)?.body).toBe('THE WHOLE STORY');
+    expect(logs.page('/logs/all', 'h', 0, false, sea)?.body).toContain('THE WHOLE STORY');
+    expect(logs.page('/logs', 'h', 0, false, sea)?.body).toContain('/logs/sea');
+    expect(logs.page('/logs', 'h', 0)?.body).not.toContain('/logs/sea');
+  });
+
   it('AU2-1a: there is an end to the names; who is known is still heard', () => {
     const logs = collectLogs(mkdtempSync(join(tmpdir(), 'logs-')));
     for (let i = 0; i < MAX_LOG_NAMES; i++) expect(logs.put(`N${i}`, 'x', i)).toBe(true);

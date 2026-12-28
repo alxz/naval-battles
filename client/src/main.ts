@@ -1,3 +1,4 @@
+import { RemoteSimulation } from './net/remoteSimulation';
 import Phaser from 'phaser';
 import './style.css';
 import { SeaScene } from './scenes/SeaScene';
@@ -36,6 +37,7 @@ function start(): void {
   });
 
   // Development only: lets automated browser tests reach the game (window.naval). Not in the release build.
+  if (import.meta.env.DEV) RemoteSimulation.watchWrites = true; // NET-2: the screen may not write into the world of the host
   if (import.meta.env.DEV) (window as unknown as { naval?: Phaser.Game }).naval = game;
   if (TEST_BUILD) showVersion();
 }

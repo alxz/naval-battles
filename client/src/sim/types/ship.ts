@@ -62,6 +62,7 @@ export interface Repute {
 
 /** The changing state of one ship. */
 export interface ShipState {
+  unseen?: true; // NET-1: only on the page of a LAN captain: she is out of his sight, the rest of this entry says nothing (net/captainView.ts)
   name?: string; // LIFE-1: the ship's own name (data/shipNames.json); a new life gets a new one
   homeClass?: string; // LIFE-1: ... and the class
   homeNation?: string; // LIFE-1: the flag she was launched under: a lost ship is replaced under it

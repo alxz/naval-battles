@@ -1,5 +1,5 @@
 // MOB-5: the snapshots of ONE player. Before, everybody got the same text. Now each line has its own chain of patches, so a slow phone gets fewer of
-// them without slowing the others, and the ships far from a captain (he does not see them, only the chart moves) go twice a second, not thirty times.
+// them without slowing the others. NET-1: and the world in it is his own: what his ship sees (net/captainView.ts makes it, the stream only packs it).
 // A chain: a whole world first, then patches (net/delta.ts), each laid on the snapshot before it.
 import { NET } from '../sim/data';
 import { STEP_SECONDS } from '../sim/time';
@@ -7,19 +7,11 @@ import type { SimEvent } from '../sim/types';
 import { makePatch } from './delta';
 import { LINE } from './lineWatch';
 
-/** The world of one step as it goes out: slim, rounded, the fog apart. Made once for all players. */
+/** The world of one step as it goes out to this player: slim, rounded, the fog apart. */
 export interface Frame {
   tick: number;
   base: Record<string, unknown>;
   fog: unknown;
-}
-
-interface Item {
-  id?: number;
-  shipId?: number;
-  x?: number;
-  y?: number;
-  sunk?: boolean;
 }
 
 const MAX_EVENTS = 3000;
@@ -31,11 +23,9 @@ export class SnapStream {
   private fogTick = 0;
   private events: SimEvent[] = [];
   private toldEvery: number;
-  private readonly shipId: number | null;
 
-  /** `shipId`: the captain's ship (null: a watcher, who sees everything); `every`: what the welcome said about the gap. */
-  constructor(shipId: number | null, every: number) {
-    this.shipId = shipId;
+  /** `every`: what the welcome said about the gap. */
+  constructor(every: number) {
     this.toldEvery = every;
   }
 
@@ -62,7 +52,7 @@ export class SnapStream {
     this.toldEvery = every;
     const seconds = (from: number): number => (frame.tick - from) * STEP_SECONDS;
     const whole = this.base === null || seconds(this.wholeTick) >= NET.keyEverySeconds;
-    const base = this.base === null || whole ? frame.base : this.thin(frame, this.base, every);
+    const { base } = frame;
     const withFog = whole || seconds(this.fogTick) >= LINE.fogEverySeconds;
     const fog = withFog && frame.fog !== undefined ? { fog: frame.fog } : {};
     const text = whole
@@ -73,28 +63,5 @@ export class SnapStream {
     this.base = base;
     this.tick = frame.tick;
     return { text, whole };
-  }
-
-  /** The new world, but a far ship (and what her bot does) stays as it was sent last, except when her turn comes. */
-  private thin(frame: Frame, old: Record<string, unknown>, every: number): Record<string, unknown> {
-    const ships = frame.base.ships as Item[] | undefined;
-    const me = this.shipId === null ? undefined : ships?.find((s) => s.id === this.shipId);
-    if (!ships || !me || me.sunk) return frame.base; // (a sunk captain watches the others)
-    const turns = Math.max(1, Math.round(LINE.farEverySteps / every));
-    const now = Math.floor(frame.tick / every);
-    const captains = new Set(((frame.base.captains as Item[] | undefined) ?? []).map((c) => c.shipId));
-    const before = new Map(((old.ships as Item[] | undefined) ?? []).map((s) => [s.id, s]));
-    const waits = new Set<number>();
-    const thinShips = ships.map((s) => {
-      const was = before.get(s.id);
-      const id = s.id ?? 0;
-      if (!was || captains.has(id) || (now + id) % turns === 0 || was.sunk !== s.sunk) return s;
-      if (Math.hypot((s.x ?? 0) - (me.x ?? 0), (s.y ?? 0) - (me.y ?? 0)) <= LINE.nearM) return s;
-      waits.add(id);
-      return was;
-    });
-    const oldBots = new Map(((old.bots as Item[] | undefined) ?? []).map((b) => [b.shipId, b]));
-    const bots = (frame.base.bots as Item[] | undefined)?.map((b) => (waits.has(b.shipId ?? 0) ? (oldBots.get(b.shipId) ?? b) : b));
-    return { ...frame.base, ships: thinShips, ...(bots ? { bots } : {}) };
   }
 }

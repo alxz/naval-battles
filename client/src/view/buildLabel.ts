@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Two old bugs mended. Solo: the first goal of a battle is no longer always the same. LAN: a captain who comes back under another flag leaves his old storm, boarding or dig behind: no men above the full crew, no tie to the other ship.';
+export const BUILD_NOTE = 'LAN: the page of a captain gets only what his lookout sees; far ships, true flags and the dice stay at the host. The host counts the settling of the guns. About three times less data on the line. The battle log tells what you saw; the whole story of the sea is at /logs/sea of the host.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;
