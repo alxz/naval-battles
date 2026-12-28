@@ -12,6 +12,8 @@
     "build:test": "tsc && vite build --config vite.test.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "baseline": "node tools/baseline.mjs",
+    "fuzz": "node tools/fuzz.mjs",
     "headless-arena": "vite build --config vite.headless.config.ts && node .headless/arena.js",
     "host": "vite build --config vite.host.config.ts && node .host/lanHost.js",
     "serve": "node serve.mjs"

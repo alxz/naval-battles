@@ -1,0 +1,12 @@
+# AU2-2 .. AU2-13: tools, and big files into small ones
+
+Night of 27 to 28 December 2026, decision D190. The second half of the second audit (`audit-2-aud-0-2026-12-27-en.md`, section 8). One step is one commit. **The game does not change:** both arenas give the same fingerprints after every step (5150 `68f9c9b947eeee26`, 777 `fa4aceb993e1fb14`).
+
+## AU2-2: three tools
+| Command | What it does |
+|---|---|
+| `npm run baseline` | builds the arena, plays seeds 5150 and 777 for 90 minutes and tells whether the play is the same. After a change made on purpose: `npm run baseline -- --write` |
+| `npm run fuzz` | random orders for a LAN host with four captains and for a career; after every step the world must be whole. `-- --minutes 20 --seeds 7,8 --only career` |
+| `noUncheckedIndexedAccess` | a switch of TypeScript: `list[5]` may be empty, so it asks what then. No error in the code today; it is there for tomorrow |
+
+**A fingerprint** is a hash of the log without the lines that differ every time. One other letter in 9000 lines gives another number, so "the same number" means "the same battle". No new packages. A new LAN command needs a line in `fuzz/orders.ts`.

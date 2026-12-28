@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AU2-2: AU2-2 three tools for the developer, the game is the same: npm run baseline tells whether a change altered the play, npm run fuzz lets a program give random orders and looks whether the world stays whole, and TypeScript now asks what happens when a place in a list is empty
 - AU2-1c: AU2-1c a bot with a treasure map takes in the sails, lies still while its men dig and brings the chest home. Before it sailed on in the same second, lost the dig and began again, hundreds of times. Arena, Solo, career, LAN
 - AU2-1b: AU2-1b two repairs of the second audit. In a boarding by the shore nobody is pushed onto the beach any more: the two ships stop where they float and fight on. Gold that comes before the first look into the purse is added to the gold the ship was born with and does not replace it. Solo, career, LAN, arena
 - AU2-1a: AU2-1a repairs after the second audit. A career is not lost when the browser is full: old logs make room, else you get it as a file. A save survives a clock set back. The pause shows over a siege after the phone slept. A pirate is no longer paid for hunting his friends. A sold ship starts whole. LAN: the goal to survive counts only time on board, the old village storm order is gone.
