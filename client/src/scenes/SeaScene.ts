@@ -203,6 +203,8 @@ import { DUTCHMAN_LEGEND, legendMarks, legendMessage } from '../view/legendUi';
 import { LEGENDS } from '../sim/legends';
 import { LegendView, loadDutchmanSheets } from './LegendView';
 import { MythView } from './MythView';
+import { HydraView } from './HydraView';
+import { beastParts } from '../view/hydraShape';
 import { songAt } from '../sim/sirens';
 import { allHands } from '../sim/aboard';
 import { mythMessage, mythNear } from '../view/myths';
@@ -295,7 +297,7 @@ const BATTLE_LOG_KEY = 'naval-battle-log';
 const DRAG_START_PX = 8;
 // HC-1: the course cursor: a small ship's wheel (SVG), its hot spot in the middle
 const COURSE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><g fill="none" stroke="#0b2233" stroke-width="4"><circle cx="12" cy="12" r="6"/><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></g><g fill="none" stroke="#e8d49a" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g></svg>')}") 12 12, pointer`;
-const MYSTIC_EVENTS: ReadonlySet<string> = new Set(['dutchmanBorn', 'dutchmanMet', 'dutchmanSunk', 'dutchmanCurse', 'curseEnded', 'ghostBorn', 'ghostDestroyed', 'krakenBorn', 'krakenGrab', 'krakenSlain']); // LS-8
+const MYSTIC_EVENTS: ReadonlySet<string> = new Set(['dutchmanBorn', 'dutchmanMet', 'dutchmanSunk', 'dutchmanCurse', 'curseEnded', 'ghostBorn', 'ghostDestroyed', 'krakenBorn', 'krakenGrab', 'krakenSlain', 'hydraSlain']); // LS-8
 const AIM_TOUCH_MS = 5000; // GN-2: a tapped aim stays this long
 const AIM_HIT_PX = 56; // GN-2: a tap this close to the aim fires
 /** UI-6: what the card knows of each town's picture (data/mapPicture.json). */
@@ -378,6 +380,7 @@ export class SeaScene extends Phaser.Scene {
   private weatherView!: WeatherView; // LS-3
   private legendView!: LegendView; // LS-5
   private songAgainAt = 0;
+  private hydraView!: HydraView; // HYD-1
   private mythView!: MythView; // FUN-2: the sirens, St Elmo's fire
   private legendCard!: InfoCard; // LS-7: the Dutchman's picture with the lookout's and the bosun's words
   private legendStory!: InfoCard; // LS-7: the legend of the Flying Dutchman, over the card (a tap on her name)
@@ -797,6 +800,7 @@ export class SeaScene extends Phaser.Scene {
     this.weatherView = new WeatherView(this); // LS-3
     this.legendView = new LegendView(this); // LS-5
     this.mythView = new MythView(this); // FUN-2
+    this.hydraView = new HydraView(this); // HYD-1
     this.legendCard = new InfoCard(this, 150);
     this.legendStory = new InfoCard(this, 170);
     this.jobCard = new InfoCard(this, 155);
@@ -1610,9 +1614,11 @@ export class SeaScene extends Phaser.Scene {
         } else if (MYSTIC_EVENTS.has(e.type) && !this.arena) {
           // LS-7b / LS-8: the curse, the victory, the Drowned, the kraken: every mystic message is a neon card in the middle of the screen
           this.openCard(this.mysticCard, { title: lm.title, body: lm.line, seconds: e.type === 'dutchmanCurse' ? 14 : 9, tall: true });
-        } else this.boardToast = { toast: lm, until: this.time.now + toastMs(8000) };
+        } else if (e.type === 'hydraHit' || e.type === 'hydraGrown') this.say(lm.title, lm.good, 2200); // HYD-1: in the middle of a fight: short words, no parchment
+        else this.boardToast = { toast: lm, until: this.time.now + (e.type === 'hydraRises' ? 4500 : toastMs(8000)) };
       }
       this.mythView.note(e);
+      this.hydraView.note(e);
       const myth = this.arena ? null : mythMessage(e, this.myId, this.ship(this.myId)); // FUN-2
       if (myth) {
         this.messageLog.add({ atSeconds: this.sim.world.tick / 30, ...myth });
@@ -1846,6 +1852,7 @@ export class SeaScene extends Phaser.Scene {
       this.jobCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
       this.mysticCard.update(this.ordersWindow.isOpen() && !this.lanOn() ? 0 : seconds);
       this.legendView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.ship(this.myId), seeAll, this.turn); // LS-5 / LS-7
+      this.hydraView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.turn); // HYD-1
       this.mythView.update(this.sim.world, s, seconds, { x: centre.x, y: centre.y, half: Math.max(this.scale.width, this.scale.height) / s / 2 + 120 }, this.arena ? undefined : this.ship(this.myId), (i) => seeAll || !!known[i]?.shown || this.sim.world.ships[i]?.id === this.myId, this.turn); // FUN-2
       const listener = this.arena ? undefined : this.ship(this.myId);
       if (listener && !listener.sunk && this.time.now >= this.songAgainAt && songAt(this.sim.world, listener)) {
@@ -3063,10 +3070,7 @@ export class SeaScene extends Phaser.Scene {
     const s = this.panel.values.pixelsPerMetre * this.shownZoom;
     const world = this.sim.world;
     const pts: { x: number; y: number }[] = world.ships.filter((sh) => sh.id !== this.myId && !sh.sunk && (this.knownIds.get(sh.id) ?? false));
-    const lg = world.legends;
-    if (lg?.dutchman) pts.push(lg.dutchman);
-    if (lg?.ghost) pts.push(lg.ghost);
-    if (lg?.kraken) for (const q of lg.kraken.tentacles) if (!q.cut) pts.push(q);
+    pts.push(...beastParts(world)); // HYD-1
     for (const port of PORTS) if (Math.abs(port.x - me.x) < 1500 && Math.abs(port.y - me.y) < 1500) for (const gun of port.guns ?? []) pts.push(gun);
     for (const v of world.villages ?? []) if (Math.abs(v.x - me.x) < 1500 && Math.abs(v.y - me.y) < 1500 && villageGunCount(v) > 0) pts.push(...villageGunSpots(v));
     const m = 24;
@@ -3160,11 +3164,7 @@ export class SeaScene extends Phaser.Scene {
     const id = shipUnder(x, y, ships.map((sh) => ({ id: sh.id, ...this.toScreen(sh.x, sh.y, s) })));
     const ship = id === null ? undefined : this.ship(id);
     if (ship) return ship.team === me.team && !ship.abandoned ? { kind: 'ally', id: ship.id, x: ship.x, y: ship.y } : { kind: 'foe', id: ship.id, x: ship.x, y: ship.y };
-    const things: { x: number; y: number }[] = [];
-    const lg = world.legends;
-    if (lg?.dutchman) things.push(lg.dutchman);
-    if (lg?.ghost) things.push(lg.ghost);
-    if (lg?.kraken) for (const t of lg.kraken.tentacles) if (!t.cut) things.push(t);
+    const things: { x: number; y: number }[] = beastParts(world); // HYD-1
     for (const port of PORTS) if (Math.abs(port.x - me.x) < 1500 && Math.abs(port.y - me.y) < 1500) for (const gun of port.guns ?? []) things.push(gun);
     for (const v of world.villages ?? []) if (Math.abs(v.x - me.x) < 1500 && Math.abs(v.y - me.y) < 1500 && villageGunCount(v) > 0) things.push(...villageGunSpots(v));
     let best: { x: number; y: number } | null = null;
@@ -3761,6 +3761,23 @@ export class SeaScene extends Phaser.Scene {
         case 'krakenBorn':
           this.sounds.play('kraken-roar', e.x, e.y, ear, halfWidthM, 1, 0);
           break;
+        case 'hydraBorn': // HYD-1
+          this.sounds.play('whirlpool', e.x, e.y, ear, halfWidthM, 0.9, 0);
+          break;
+        case 'hydraRises':
+          this.sounds.play('hydra-roar', e.x, e.y, ear, halfWidthM, 1, 0);
+          shake(SHAKE_SINK);
+          break;
+        case 'hydraSpit':
+          this.sounds.play('fire-spit', e.x, e.y, ear, halfWidthM, 0.9, 200);
+          break;
+        case 'hydraFire':
+          this.sounds.play(e.shipId === undefined ? 'splash' : 'hit_wood', e.x, e.y, ear, halfWidthM, 0.8, 200);
+          if (e.shipId === myId) shake(SHAKE_SINK);
+          break;
+        case 'hydraHit':
+          this.sounds.play(e.cut ? 'hydra-roar' : 'hit_canvas', this.sim.world.legends?.hydra?.heads[e.head]?.x ?? ear.x, this.sim.world.legends?.hydra?.heads[e.head]?.y ?? ear.y, ear, halfWidthM, e.cut ? 0.6 : 0.8, e.cut ? 500 : 100);
+          break;
         case 'krakenGrab': {
           const t = this.sim.world.ships.find((sh) => sh.id === e.shipId);
           if (t) this.sounds.play('kraken-roar', t.x, t.y, ear, halfWidthM, 1, -150);
@@ -4277,9 +4294,8 @@ export class SeaScene extends Phaser.Scene {
       foeM = Math.min(foeM, m);
     }
     const params = SHIP_CLASSES[me.shipClass];
-    const lg = world.legends;
-    const beasts = [lg?.dutchman, lg?.ghost, ...(lg?.kraken?.tentacles.filter((t) => !t.cut) ?? [])];
-    for (const b of beasts) if (b) foeM = Math.min(foeM, Math.hypot(b.x - me.x, b.y - me.y));
+    const beasts = beastParts(world); // HYD-1
+    for (const b of beasts) foeM = Math.min(foeM, Math.hypot(b.x - me.x, b.y - me.y));
     if (inSafeWater(me.x, me.y)) foeM = Infinity; // nobody fights in the safe water of a port
     const danger = nowS < this.dangerUntil || me.offender !== undefined || (this.aimTouch !== null && this.time.now < this.aimTouch.until) || (!!params && !me.sunk && gunsLoading(me, params));
     const was = this.screenMode.mode;

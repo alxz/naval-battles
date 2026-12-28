@@ -109,7 +109,7 @@ export function goldOfEvent(e: SimEvent, myId: number): number {
   if (e.type === 'cargoSold') return e.shipId === myId ? e.gold : 0; // E1-2
   if (e.type === 'ransom') return e.shipId === myId ? e.gold : 0;
   // QB-1 (your test 21 Dec: 3890 gold earned, the card said 1854): every gain counts: the jobs, the legends, a caravan brought home, a bounty, a village's plunder
-  if (e.type === 'contractDone' || e.type === 'dutchmanSunk' || e.type === 'ghostDestroyed' || e.type === 'krakenSlain' || e.type === 'convoyReward') return e.shipId === myId ? e.gold : 0;
+  if (e.type === 'contractDone' || e.type === 'dutchmanSunk' || e.type === 'ghostDestroyed' || e.type === 'krakenSlain' || e.type === 'hydraSlain' || e.type === 'convoyReward') return e.shipId === myId ? e.gold : 0;
   if (e.type === 'bounty') return e.byShipId === myId ? e.gold : 0;
   if (e.type === 'letter') return e.state === 'paid' && e.shipId === myId ? e.gold : 0; // CR-3a
   if (e.type === 'villageStormed') return e.won && e.shipId === myId ? e.gold : 0;

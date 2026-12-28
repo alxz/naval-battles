@@ -600,6 +600,16 @@ export class Chart {
         g.fillStyle(0xf2e8a0, 1);
         g.fillRect(x - 2, y - 1, 1, 1);
         g.fillRect(x + 1, y - 1, 1, 1);
+      } else if (m.kind === 'hydra') {
+        // HYD-1: three necks out of a dark patch
+        g.fillStyle(0x0d2f45, 0.85);
+        g.fillCircle(x, y, 8);
+        g.lineStyle(2, m.active ? 0x3a9a6c : 0x9cc4cc, 1);
+        for (const d of [-1, 0, 1]) {
+          g.lineBetween(x + d * 4, y + 5, x + d * 5, y - 3 - (d === 0 ? 3 : 0));
+          g.fillStyle(m.active ? 0xff8a2a : 0x9cc4cc, 1);
+          g.fillRect(x + d * 5 - 1, y - 5 - (d === 0 ? 3 : 0), 3, 3);
+        }
       } else if (m.kind === 'sirens') {
         // FUN-2: a note of a song
         g.fillStyle(0x123048, 0.8);

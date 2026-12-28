@@ -887,6 +887,13 @@ export class ArenaLog {
         } else this.add(now, `WEATHER: waterspout #${e.spoutId} falls apart`);
       } else if (e.type === 'elmo') this.add(now, `ELMO: ${e.lights === 2 ? 'two lights' : 'one light'} on the masts of ${who(world, e.shipId)}`); // FUN-2
       else if (e.type === 'lightning') this.add(now, `ELMO: lightning ${e.hit === 'sea' ? 'strikes the sea beside' : e.hit === 'gone' ? 'misses' : `strikes (${e.hit})`} ${who(world, e.shipId)}`);
+      else if (e.type === 'hydraBorn') this.add(now, `LEGEND: a hydra #${e.id} comes up at (${e.x}, ${e.y}) in ${e.activeInSeconds} s`); // HYD-1
+      else if (e.type === 'hydraFire') {
+        if (e.shipId !== undefined) this.add(now, `LEGEND: the fire of the hydra falls on ${who(world, e.shipId)} (-${e.hull ?? 0} hull)`);
+      } else if (e.type === 'hydraHit') {
+        if (e.cut) this.add(now, `LEGEND: ${who(world, e.shipId)} cuts a head of the hydra (${e.left} left)`);
+      } else if (e.type === 'hydraSlain') this.add(now, `LEGEND: the hydra sinks; ${who(world, e.shipId)} gets ${e.gold} gold`);
+      else if (e.type === 'hydraGone') this.add(now, `LEGEND: the hydra #${e.id} ${e.slain ? 'is slain' : 'dives'}`);
       else if (e.type === 'whirlpoolBorn' || e.type === 'whirlpoolHit' || e.type === 'whirlpoolGone' || e.type === 'ghostBorn' || e.type === 'ghostCry' || e.type === 'ghostSalvo' || e.type === 'ghostLeap' || e.type === 'ghostFaded' || e.type === 'ghostDestroyed' || e.type === 'ghostGone' || e.type === 'dutchmanBorn' || e.type === 'dutchmanMet' || e.type === 'dutchmanSunk' || e.type === 'dutchmanGone' || e.type === 'dutchmanCurse' || e.type === 'curseEnded' || e.type === 'krakenBorn' || e.type === 'krakenGrab' || e.type === 'krakenHit' || e.type === 'krakenSlain' || e.type === 'krakenGone') {
         // LS-5: whirlpool, the Flying Dutchman, the kraken
         const L = this.legend;

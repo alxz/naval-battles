@@ -22,6 +22,7 @@ import { distanceToLand } from './land';
 import { PORTS } from './port';
 import { nextRandom } from './random';
 import { giveMap } from './treasure';
+import { bearHydra, stepHydra, strikeHydra } from './hydra';
 import { tellFriend } from './friends';
 import { isOutlaw } from './payouts';
 import { AMMO } from './data';
@@ -116,6 +117,7 @@ export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGE
   for (const w of lg.whirlpools) consider(w.x, w.y, p.whirlpool.avoidM);
   if (lg.ghost && lg.ghost.kind === 'cursed') consider(lg.ghost.x, lg.ghost.y, p.ghost.avoidM);
   if (lg.kraken) consider(lg.kraken.x, lg.kraken.y, p.kraken.avoidM);
+  if (lg.hydra) consider(lg.hydra.x, lg.hydra.y, p.hydra.avoidM);
   return best;
 }
 
@@ -651,6 +653,7 @@ export function strikeLegends(world: World, ball: Ball, from: { x: number; y: nu
     hurtDutchman(world, ball, p);
     return true;
   }
+  if (strikeHydra(world, ball, from, near, p.hydra)) return true; // HYD-1
   const k = lg.kraken;
   if (k && world.tick >= k.activeTick) {
     for (const [i, t] of k.tentacles.entries()) {
@@ -679,6 +682,7 @@ export function stepLegends(world: World, islands: readonly Island[] = ISLANDS, 
   stepDutchman(world, p, islands);
   stepCurses(world, p);
   stepKraken(world, p);
+  stepHydra(world, p.hydra, islands); // HYD-1
   if (world.tick % p.everyTicks !== 0) return;
   const seconds = p.everyTicks / TPS;
   const chance = (perHour: number): boolean => nextRandom(lg) < (perHour / 3600) * seconds;
@@ -704,5 +708,9 @@ export function stepLegends(world: World, islands: readonly Island[] = ISLANDS, 
   if (!lg.kraken && chance(p.kraken.perHour)) {
     const anchor = anchorShip(world);
     if (anchor && anchor.y < p.kraken.maxY + p.nearMaxM) makeKraken(world, anchor, p, islands);
+  }
+  if (!lg.hydra && !lg.kraken && chance(p.hydra.perHour)) {
+    const anchor = anchorShip(world);
+    if (anchor && goodWater(anchor.x, anchor.y, p)) bearHydra(world, anchor, p.hydra, islands);
   }
 }

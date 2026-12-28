@@ -30,6 +30,12 @@ const TABLE: Record<string, readonly [IconKey, string]> = {
   'THE LOST BROTHER': ['eye', 'SMOKE ON BEACH'],
   'THE BROTHER IS FOUND!': ['man', 'BROTHER FOUND'],
   'THE BEACH IS EMPTY': ['cross', 'BEACH IS EMPTY'],
+  'DARK PATCHES AHEAD!': ['cross', 'TURN AWAY! 20 S'], // HYD-1
+  'THE HYDRA!': ['cross', 'HYDRA! KEEP MOVING'],
+  'A HEAD IS OFF!': ['axe', 'A HEAD IS OFF!'],
+  'IT GROWS AGAIN!': ['cross', 'A HEAD GREW'],
+  'THE HYDRA SINKS!': ['coin', 'HYDRA SINKS!'],
+  'THE HYDRA DIVES': ['check', 'SHE IS GONE'],
   'NIGHT FALLS': ['eye', 'NIGHT'],
   DAWN: ['eye', 'DAWN'],
   SQUALL: ['sail', 'SQUALL: LESS SAIL'],

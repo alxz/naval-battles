@@ -35,5 +35,11 @@ export function mythMessage(e: SimEvent, myId: number, me: ShipState | undefined
   return { title: 'STRUCK BY LIGHTNING!', line: e.hit === 'fire' ? 'FIRE ABOARD! THE CREW RUNS FOR THE BUCKETS' : 'THE MAST IS SPLIT: SHE IS SLOWER UNTIL IT IS MENDED', good: false };
 }
 
-/** The game goes at x1 while a sign is on your masts or a song in your ears: thirty seconds are thirty seconds. */
-export const mythNear = (world: World, me: ShipState | undefined): boolean => !!me && !me.sunk && (strikeIn(world, me.id) !== null || songAt(world, me) !== null);
+const HYDRA_SLOW_M = 700;
+const hydraNear = (world: World, me: ShipState): boolean => {
+  const h = world.legends?.hydra;
+  return !!h && Math.hypot(h.x - me.x, h.y - me.y) <= HYDRA_SLOW_M;
+};
+
+/** The game goes at x1 while a sign is on your masts, a song in your ears or the hydra (HYD-1) about: thirty seconds are thirty seconds. */
+export const mythNear = (world: World, me: ShipState | undefined): boolean => !!me && !me.sunk && (strikeIn(world, me.id) !== null || songAt(world, me) !== null || hydraNear(world, me));

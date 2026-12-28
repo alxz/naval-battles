@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'FUN-2 legends to meet. Sirens sing by a small island at night: the helmsman steers for the rocks, take the wheel or fire a gun and find something by the shore. St Elmo fire in a squall: two lights are a good sign, one means lightning in 30 seconds, furl the sails. Peaceful ships hail you and ask for water, a letter carried or a lost brother found. Solo, career, LAN';
+export const BUILD_NOTE = 'HYD-1 the hydra. In the warm south dark patches boil ahead of you, and 20 seconds later nine dragon heads come up and spit fire: a red ring shows where it falls, keep moving and it falls astern. Chain shot cuts a neck at one blow, round shot needs two. A cut neck grows a new head once, in 75 seconds: get all nine down and share 1200 gold, or sail away. Solo, career, LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

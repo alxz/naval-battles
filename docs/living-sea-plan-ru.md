@@ -235,5 +235,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | REP-1 | Репутация | Сделано 27 дек, `dev-log-rep-1-ru.md` |
 | FUN-1 | Жизнь на борту | Сделано 27 дек, `dev-log-fun-1-ru.md` |
 | FUN-2 | Сирены, огни святого Эльма, просьбы | Сделано 27 дек, `dev-log-fun-2-ru.md` |
+| HYD-1 | Гидра | Сделано 27 дек, `dev-log-hyd-1-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

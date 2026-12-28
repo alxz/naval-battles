@@ -9,6 +9,7 @@
 //   attack SO-2: he lies broadside on and the bosun fires (sim/attack.ts); below attackHullShare of your hull he breaks off and
 //          evades; a struck or beaten ship he brings alongside, the boarding is yours. A village: he silences its guns.
 // Pure rules: no Phaser, no randomness.
+import { nearestHead } from './hydra';
 import { sideOfCaptain } from './captains';
 import { isFree, neutralTo } from './career';
 import { attackPlace, attackShip, isBeaten } from './attack';
@@ -111,6 +112,8 @@ function legendsInSight(world: World, me: ShipState, reachM: number): Met[] {
   if (lg.dutchman) add(lg.dutchman.id, 'THE FLYING DUTCHMAN', lg.dutchman.x, lg.dutchman.y);
   if (lg.ghost) add(lg.ghost.id, 'A GHOST SHIP', lg.ghost.x, lg.ghost.y);
   if (lg.kraken) add(lg.kraken.id, 'THE KRAKEN', lg.kraken.x, lg.kraken.y);
+  const head = lg.hydra && nearestHead(lg.hydra, me); // HYD-1: the guns want a head, not the water between them
+  if (lg.hydra) add(lg.hydra.id, 'THE HYDRA', head?.x ?? lg.hydra.x, head?.y ?? lg.hydra.y);
   for (const w of lg.whirlpools) add(w.id, 'A WHIRLPOOL', w.x, w.y);
   return list.sort((a, b) => a.distance - b.distance);
 }

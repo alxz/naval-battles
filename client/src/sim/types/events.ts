@@ -106,6 +106,14 @@ export type SimEvent =
   | { type: 'krakenHit'; shipId: number; krakenId: number; tentacle: number; hp: number; cut: boolean } // LS-5: your shot struck a tentacle
   | { type: 'krakenSlain'; id: number; shipId: number; gold: number; shares: number } // LS-5: three tentacles cut: it dives, the purse is shared
   | { type: 'krakenGone'; id: number; slain: boolean } // LS-5
+  | { type: 'hydraBorn'; id: number; x: number; y: number; activeInSeconds: number } // HYD-1
+  | { type: 'hydraRises'; id: number; x: number; y: number }
+  | { type: 'hydraSpit'; id: number; x: number; y: number } // a head spits (its place)
+  | { type: 'hydraFire'; id: number; x: number; y: number; shipId?: number; hull?: number } // the fire lands: on this ship, or in the water
+  | { type: 'hydraHit'; shipId: number; hydraId: number; head: number; hp: number; cut: boolean; left: number } // left: heads that still stand
+  | { type: 'hydraGrown'; id: number; head: number; x: number; y: number }
+  | { type: 'hydraSlain'; id: number; shipId: number; gold: number; shares: number }
+  | { type: 'hydraGone'; id: number; x: number; y: number; slain: boolean }
   | { type: 'daylight'; phase: 'morning' | 'day' | 'evening' | 'night' } // LS-2: night falls, dawn breaks
   | { type: 'lanterns'; shipId: number; on: boolean } // LS-2: a captain lit or put out his lanterns
   | { type: 'happeningBorn'; id: number; kind: HappeningKind; x: number; y: number } // LS-1: something to find appeared at sea

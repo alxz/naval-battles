@@ -74,7 +74,7 @@ export function busy(world: World, me: ShipState): boolean {
 /** A legend close by: nobody looks into the soup then. */
 function legendClose(world: World, me: ShipState, m: number): boolean {
   const l = world.legends;
-  return [l?.dutchman, l?.ghost, ...(l?.kraken?.tentacles ?? [])].some((q) => q && Math.hypot(q.x - me.x, q.y - me.y) <= m);
+  return [l?.dutchman, l?.ghost, ...(l?.kraken?.tentacles ?? []), l?.hydra].some((q) => q && Math.hypot(q.x - me.x, q.y - me.y) <= m);
 }
 
 /** FUN-2: all hands on deck: the sirens are near, or one light burns on the masts. */

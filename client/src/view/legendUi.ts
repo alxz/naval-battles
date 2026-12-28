@@ -11,6 +11,10 @@ export interface LegendToast {
   good: boolean;
 }
 
+/** HYD-1: who is farther away hears nothing of the hydra. */
+const HYDRA_HEARD_M = 2500;
+const near = (me: ShipState | undefined, at: { x: number; y: number }, m: number): boolean => !!me && Math.hypot(me.x - at.x, me.y - at.y) <= m;
+
 /** A message for your MESSAGES list from a legend event that concerns your ship, or null. */
 export function legendMessage(e: SimEvent, myId: number, me?: ShipState): LegendToast | null {
   switch (e.type) {
@@ -47,13 +51,25 @@ export function legendMessage(e: SimEvent, myId: number, me?: ShipState): Legend
       return e.shipId === myId ? { title: 'KRAKEN!', line: 'A TENTACLE HAS US! SHOOT IT AND LET THE MEN FETCH AXES', good: false } : null;
     case 'krakenSlain':
       return e.shipId === myId ? { title: 'THE KRAKEN DIVES!', line: `THREE ARMS CUT: ${e.gold} GOLD IN THE SHARE OF THE BEAST`, good: true } : null;
+    case 'hydraBorn':
+      return near(me, e, HYDRA_HEARD_M) ? { title: 'DARK PATCHES AHEAD!', line: `THE SEA BOILS IN NINE PLACES, ${whereWords(me, e)}. SOMETHING HUNGRY COMES UP IN ${e.activeInSeconds} SECONDS: TURN AWAY, OR LOAD CHAIN SHOT`, good: false } : null;
+    case 'hydraRises':
+      return near(me, e, 900) ? { title: 'THE HYDRA!', line: 'KEEP MOVING, AND HER FIRE FALLS ASTERN. CHAIN SHOT CUTS A NECK AT ONE BLOW', good: false } : null;
+    case 'hydraHit':
+      return e.shipId === myId && e.cut && e.left > 0 ? { title: 'A HEAD IS OFF!', line: `${e.left} STILL ${e.left === 1 ? 'STANDS' : 'STAND'}. A NECK GROWS A NEW HEAD IN ${LEGENDS.hydra.regrowS} SECONDS: GET THEM ALL DOWN`, good: true } : null;
+    case 'hydraGrown':
+      return near(me, e, 500) ? { title: 'IT GROWS AGAIN!', line: 'A NEW HEAD, SMALLER, AND IN A VERY BAD MOOD', good: false } : null;
+    case 'hydraSlain':
+      return e.shipId === myId ? { title: 'THE HYDRA SINKS!', line: `HER HOARD FLOATS UP: ${e.gold} GOLD${e.shares > 1 ? ' IS YOUR SHARE' : ''}. THE COOK ASKS IF ANYBODY LIKES TONGUE`, good: true } : null;
+    case 'hydraGone':
+      return !e.slain && near(me, e, HYDRA_HEARD_M) ? { title: 'THE HYDRA DIVES', line: 'THE SEA IS FLAT AGAIN. THE BOSUN COUNTS THE CREW, TWICE', good: true } : null;
     default:
       return null;
   }
 }
 
 export interface LegendMark {
-  kind: 'whirlpool' | 'ghost' | 'kraken' | 'dutchman' | 'sirens';
+  kind: 'whirlpool' | 'ghost' | 'kraken' | 'dutchman' | 'sirens' | 'hydra';
   x: number;
   y: number;
   /** false while it is only a warning (a dashed sign). */
@@ -72,6 +88,7 @@ export function legendMarks(world: World, viewer: { x: number; y: number } | und
   if (!lg) return out;
   for (const w of lg.whirlpools) out.push({ kind: 'whirlpool', x: w.x, y: w.y, active: world.tick >= w.activeTick });
   if (lg.kraken) out.push({ kind: 'kraken', x: lg.kraken.x, y: lg.kraken.y, active: world.tick >= lg.kraken.activeTick });
+  if (lg.hydra && (seeAll || (viewer && Math.hypot(viewer.x - lg.hydra.x, viewer.y - lg.hydra.y) <= HYDRA_HEARD_M))) out.push({ kind: 'hydra', x: lg.hydra.x, y: lg.hydra.y, active: world.tick >= lg.hydra.activeTick });
   const g = lg.ghost;
   if (g && (seeAll || (viewer && Math.hypot(viewer.x - g.x, viewer.y - g.y) <= LEGENDS.ghost.seeM))) out.push({ kind: 'ghost', x: g.x, y: g.y, active: true });
   const d = lg.dutchman;

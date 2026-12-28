@@ -14,6 +14,12 @@ export function enemyWithin(ship: ShipState, world: World, range: number): boole
   return world.ships.some((o) => o.team !== ship.team && !o.sunk && Math.hypot(o.x - ship.x, o.y - ship.y) <= range);
 }
 
+/** HYD-1: nobody goes over the side with a hammer while the hydra is about. */
+function hydraWithin(ship: ShipState, world: World, range: number): boolean {
+  const h = world.legends?.hydra;
+  return !!h && world.tick >= h.activeTick && Math.hypot(h.x - ship.x, h.y - ship.y) <= range;
+}
+
 /**
  * May this ship repair now, and is there anything left to mend? `maxShare`: 0.75 of the hull at sea.
  * The sails are mended too, up to sailsMaxShare (spare canvas is carried; M3 step 4). Lost sailors
@@ -23,7 +29,7 @@ export function canRepair(ship: ShipState, world: World, maxShare: number, d: Da
   const full = SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 0;
   if (ship.offender) return false; // port law: no mending while the shore guns are after you (sim/law.ts)
   const work = ship.hull < full * maxShare || sailShare(ship) < d.repair.sailsMaxShare;
-  return !ship.sunk && ship.sailLevel <= d.repair.maxSails + 1e-9 && work && !enemyWithin(ship, world, d.repair.safeRange);
+  return !ship.sunk && ship.sailLevel <= d.repair.maxSails + 1e-9 && work && !enemyWithin(ship, world, d.repair.safeRange) && !hydraWithin(ship, world, d.repair.safeRange);
 }
 
 /** One step of repair for every ship. Sets `ship.repairing` (the HUD shows it). */
