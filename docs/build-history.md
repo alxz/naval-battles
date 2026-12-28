@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AU2-11: AU2-11: the captain of a bot ship thinks in four clear steps, each in a file of its own. The game plays as before.
 - AU2-10: AU2-10: the orders to a ship stand in a table by subject instead of one long switch. The game plays as before.
 - AU2-9: AU2-9: the sea scene is cut into parts, 1200 lines instead of 5400. Mended: closing a zoomed chart could leave the words of ships on the screen.
 - AU2-8: AU2-8: the guns, the fire joystick and the course by a click have files of their own. The game plays as before.

@@ -71,3 +71,15 @@ The words have no Phaser in them, so tests can read them. New news: one function
 
 ## AU2-10: a table of the orders
 `sim/commands.ts` was one `switch` with 60 branches. Now each order is a small function in a table, by subject: `sim/commands/helm.ts`, `guns.ts`, `boarding.ts`, `villages.ts`, `life.ts`. The type of the table asks for every order, so a new command without its function does not compile (a `switch` says nothing about a missing branch).
+
+## AU2-11: the bot in parts
+`sim/bot.ts` was 2249 lines, and `thinkBot` alone 570. Now `thinkBot` is about 45 lines: duties first, then the fight in four steps, each in its own file in `sim/bot/`:
+
+| Step | File | Question |
+|---|---|---|
+| 1 | `bot.ts` | is there a duty before the enemy (port law, an order, the caravan), or no enemy at all? |
+| 2 | `decide.ts` | what do I want: fight, ram, leave, trade? |
+| 3 | `course.ts` | where to, under how much sail; how do I get past the shore and the others? |
+| 4 | `fire.ts` | which side, and may I fire now? |
+
+The skills stand beside them: `steering`, `land`, `flee`, `ports`, `trade`, `boarding`, `gunnery`, `cruise`, `weather`. What the bot has before its eyes while it thinks is one object, `situation.ts`. Its memory (`BotState`) stays plain JSON in the world.
