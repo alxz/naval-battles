@@ -359,6 +359,33 @@ describe('LS-4: goal, bots, LAN', () => {
     expect(t.digs.length).toBe(1);
     done();
   });
+  it('AU2-1c: a bot under way takes in the sails and brings the dig to its end', async () => {
+    const m = await load();
+    const w = m.createWorld(5, 2);
+    w.ships[0]!.x = 1e6; // far
+    const sp = m.spotsOf()[0]!;
+    const ship = w.ships[1]!;
+    Object.assign(ship, { x: sp.landX, y: sp.landY, speed: 2.5, sailLevel: 0.4, headingRad: Math.atan2(sp.landY - sp.y, sp.landX - sp.x) });
+    w.bots.push(m.newBot(2, -1, w));
+    const t = m.treasureOf(w);
+    t.maps.push({ id: 1, shipId: 2, spot: 0, cx: sp.x, cy: sp.y, fuzzM: 300, revealed: true });
+    t.diggers.push(2);
+    const { Simulation } = await import('./simulation');
+    const sim = new Simulation(w);
+    let starts = 0;
+    let stops = 0;
+    let dug = 0;
+    for (let i = 0; i < 60 * 30 && dug === 0; i++) {
+      sim.update(1 / 30 + 1e-9);
+      for (const e of sim.takeEvents()) {
+        if (e.type === 'digStart') starts++;
+        if (e.type === 'digStop') stops++;
+        if (e.type === 'treasureDug') dug++;
+      }
+    }
+    expect([starts, stops, dug]).toEqual([1, 0, 1]);
+    done();
+  });
   it('the host keeps the maps and finds of bots back from the captains', async () => {
     const m = await load();
     const w = m.createWorld(5, 2);

@@ -238,5 +238,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | HYD-1 | The hydra | Done 27 Dec, `dev-log-hyd-1.md` |
 | AU2-1a | Repairs after the second audit | Done 27 Dec, `dev-log-au2-1a.md` |
 | AU2-1b | The shore and the purse | Done 27 Dec, `dev-log-au2-1b.md` |
+| AU2-1c | A bot digs lying still | Done 27 Dec, `dev-log-au2-1c.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

@@ -20,7 +20,7 @@ import { ammoGuns, ammoLeftOf, ammoOf, ammoParams, loadableAmmo } from './ammo';
 import { boardingOf, canBoard } from './boarding';
 import { strikeIfHopeless } from './surrender';
 import { SEA_EVENTS, findToSeek } from './happenings';
-import { SECRETS, treasureToSeek } from './treasure';
+import { SECRETS, isDigging, treasureToSeek } from './treasure';
 import { botLanternCommand } from './lanterns';
 import { legendNear } from './legends';
 import { WEATHER, inSquall, spoutNear } from './weather';
@@ -1029,7 +1029,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // M4-11: the fight is over or far away (the enemy is beyond rescueEnemyM) and a boat of survivors is in sight: the winner picks them up first.
   // M4d-8 (A3, your yes 5 Dec): never while chasing or fighting: the chase comes first.
   const busy = bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'ram' || bot.mode === 'finish';
-  if (!busy && distance > p.rescueEnemyM && !ship.offender && hullShare >= 0.5 && (boatToRescue(world, ship, p.rescueSeekM) || (!params.trader && (findToSeek(world, ship, SEA_EVENTS.botSeekM) || treasureToSeek(world, ship, SECRETS.botSeekM))))) return cruise(world, bot, ship, params, islands, p);
+  if (!busy && distance > p.rescueEnemyM && !ship.offender && hullShare >= 0.5 && (boatToRescue(world, ship, p.rescueSeekM) || (!params.trader && (findToSeek(world, ship, SEA_EVENTS.botSeekM) || treasureToSeek(world, ship, SECRETS.botSeekM) || isDigging(world, id))))) return cruise(world, bot, ship, params, islands, p);
   const ports = portsOf(islands);
   const nearest = nearestPort(ship.x, ship.y, ports); // any port (to keep clear of it while waiting)
   const usable = portsForBot(bot, ports, params, p, canUseHaven(ship, p));
@@ -1497,6 +1497,13 @@ function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams
   delete bot.quietSeconds;
   const raidCommands = raidStep(world, bot, ship); // VIL-3: at the pier of a village it came to raid
   if (raidCommands) return raidCommands;
+  if (isDigging(world, ship.id)) {
+    // AU2-1c: her party is at work: she lies still until it is back (an enemy near ends the work by itself, sim/treasure.ts)
+    const still: Command[] = [];
+    if (ship.sailLevel !== 0) still.push({ type: 'setSails', shipId: ship.id, value: 0 });
+    if (ship.rudder !== 0) still.push({ type: 'setRudder', shipId: ship.id, value: 0 });
+    return still;
+  }
   // Squadrons: an escort keeps its station beside the caravan it guards, a follower beside her leader (while in reach); a far escort
   // sails to its leader (she may lie in a port, waiting for it) instead of a route of its own.
   const guide = bot.tells ? undefined : guideOf(world, bot); // CR-1: with news she leaves her company

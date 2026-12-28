@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-1b two repairs of the second audit. In a boarding by the shore nobody is pushed onto the beach any more: the two ships stop where they float and fight on. Gold that comes before the first look into the purse is added to the gold the ship was born with and does not replace it. Solo, career, LAN, arena';
+export const BUILD_NOTE = 'AU2-1c a bot with a treasure map takes in the sails, lies still while its men dig and brings the chest home. Before it sailed on in the same second, lost the dig and began again, hundreds of times. Arena, Solo, career, LAN';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

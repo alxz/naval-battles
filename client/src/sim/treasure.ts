@@ -415,6 +415,11 @@ export function stepTreasure(world: World, islands: readonly Island[] = ISLANDS,
   }
 }
 
+/** AU2-1c: is her party ashore or diving now? Then she must lie still. */
+export function isDigging(world: World, shipId: number): boolean {
+  return world.treasure?.digs.some((d) => d.shipId === shipId) ?? false;
+}
+
 /** A bot's place to sail to: the beach once its lookout has seen the X, else the circle of its map. Null for a ship that is no digger. */
 export function treasureToSeek(world: World, ship: ShipState, seekM: number = SECRETS.botSeekM, islands: readonly Island[] = ISLANDS, p: SecretsParams = SECRETS): { x: number; y: number; radiusM: number } | null {
   const t = world.treasure;
