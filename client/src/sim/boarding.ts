@@ -164,7 +164,7 @@ function byOf(world: World, shipId: number, planned: boolean): Commander {
   return planned || isManual(world, shipId, 'attack') ? 'human' : 'bosun';
 }
 
-function endBoarding(world: World, b: Boarding, end: ReportEnd = 'cut', gold = 0): void {
+export function endBoarding(world: World, b: Boarding, end: ReportEnd = 'cut', gold = 0): void {
   closeReport(world, b.rec, end, gold);
   const att = world.ships.find((s) => s.id === b.attackerId);
   if (att && b.ropes > 0) att.boardRopes = boardStock(att).ropes + b.ropes; // ropes still holding come back

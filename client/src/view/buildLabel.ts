@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-13: the LAN host is put together from six small files. The talk between host and browsers is the same.';
+export const BUILD_NOTE = 'Two old bugs mended. Solo: the first goal of a battle is no longer always the same. LAN: a captain who comes back under another flag leaves his old storm, boarding or dig behind: no men above the full crew, no tie to the other ship.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

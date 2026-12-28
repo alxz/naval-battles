@@ -547,7 +547,9 @@ export class HostCore {
     // LAN-3 (your log 25 Dec: two captains came back at the same point and bumped): a free place at that port
     const spot = portSpot(home, ISLANDS, 'sloop', this.world.ships.filter((s) => s.id !== ship.id)) ?? home;
     const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...ship, x, y, headingRad: 0 }, sloop, ISLANDS);
+    const told = this.world.events.length;
     applyCommand(this.world, { type: 'placeShip', shipId: ship.id, x: spot.x, y: spot.y, headingRad: seaHeading(spot.x, spot.y, blocked), shipClass: 'sloop' });
+    this.tell(this.world.events.slice(told)); // AU2-14: a storm or a boarding that ended with the old ship: the step does not know of it, the others must hear it
   }
 
   /** A sunk captain gets a new sloop after NET.respawnSeconds. */

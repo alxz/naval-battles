@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AU2-14: Two old bugs mended. Solo: the first goal of a battle is no longer always the same. LAN: a captain who comes back under another flag leaves his old storm, boarding or dig behind: no men above the full crew, no tie to the other ship.
 - AU2-13: AU2-13: the LAN host is put together from six small files. The talk between host and browsers is the same.
 - AU2-12: AU2-12: the battle log is a book of seven chapters now, each with its own counts. The text of the log is the same.
 - AU2-11: AU2-11: the captain of a bot ship thinks in four clear steps, each in a file of its own. The game plays as before.

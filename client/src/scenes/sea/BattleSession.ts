@@ -146,6 +146,7 @@ export class BattleSession {
     const last = this.sea.started ? this.sea.ship(this.sea.myId) : undefined;
     const botMode = v.targetBehaviour === 'bot';
     const seed = (Date.now() & 0x7fffffff) || 1;
+    this.battleSeed = seed; // AU2-14: before the goal is drawn (it was drawn from the seed of the battle before, 0 for a fresh page)
     this.sea.pendingToast = null;
     this.sea.messageLog.clear();
     this.sea.rosterMemory = newRosterMemory();
@@ -225,7 +226,6 @@ export class BattleSession {
     this.sea.hitFlash = [];
     this.sea.chartState.sightings = []; // a new duel: the islands you know stay on the chart, the old ship marks go
     if (v.hidePirates && botMode) this.hidePirates(true); // TEST switch stays on for the next battle
-    this.battleSeed = seed;
     this.startBattleLog(seed);
     if (botMode) {
       const sl = sideLine(this.sea.side, this.sea.navyNation); // M4c-1: the first message says which side you sail for

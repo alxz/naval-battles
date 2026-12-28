@@ -4,6 +4,7 @@ import { callForHelp } from '../friends';
 import { callBoats } from '../towFree';
 import { normalizeAngle } from '../angles';
 import { refitShip, rollCargo } from '../condition';
+import { leaveBehind } from '../leaveBehind';
 import { nextRandom } from '../random';
 import { AUTOPILOT, ISLANDS, SHIP_CLASSES, WORLD, BOTS } from '../data';
 import { clamp } from '../math';
@@ -56,6 +57,7 @@ export const helmCommands = {
     const params = SHIP_CLASSES[kind];
     const spot = params ? nearestOpenWater(command.x, command.y, params, ISLANDS, WORLD) : { x: command.x, y: command.y };
     if (!spot) return;
+    leaveBehind(world, ship);
     ship.x = spot.x;
     ship.y = spot.y;
     ship.headingRad = command.headingRad;
