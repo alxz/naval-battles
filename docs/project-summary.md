@@ -37,9 +37,9 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 - **AU2-14, two bugs of the splitting mended** (D191, `dev-log-au2-14.md`): the first goal follows the seed of the battle; a new ship leaves the storm, the boarding and the dig of the old one behind.
 - **NET-1 and NET-2, an honest and a thrifty snapshot** (D192, `dev-log-net-1.md`): a LAN page holds only what its captain sees. A new field of `World` needs a row in `FIELDS` (`net/captainView.ts`), a new event a row in `EARS` (`net/captainEars.ts`). Screen code must not write into the world. A window that needs hidden facts in LAN reads `world.told`.
 - **Proposed, not decided:** PK-2 (the portable package into the repo), SAVE-1 (checks of the career file): `audit-2-lan-security-package-2026-12-28-ru.md`.
-- **Next:** CR-4 squadron (`next-stages-plan-en.md`; first a short plan with questions). Put off by the developer (27 Dec): ECO-1 wages, food, sharing the plunder (`upkeep-plan-ru.md`). ESLint waits.
+- **Next:** CR-4 squadron (`cr-4-brief-ru.md`; first a short plan with questions). Put off by the developer (27 Dec): ECO-1 wages, food, sharing the plunder (`upkeep-plan-ru.md`). ESLint waits.
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
-- **Start of a new chat:** `next-chat-start-2026-12-27.md`. Each step has its own section at the end of this file.
+- **Start of a new chat:** `next-chat-start-2026-12-28.md`. Each step has its own section at the end of this file.
 
 ## Status before (19 Dec 2026, version `GN-1`, 1580 tests)
 - **Title (D104, 5 Dec):** **Cane, Salt & Gunpowder**, by **AZap** (lexdev101@gmail.com), in `client/src/data/about.json`.
