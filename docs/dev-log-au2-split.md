@@ -83,3 +83,6 @@ The words have no Phaser in them, so tests can read them. New news: one function
 | 4 | `fire.ts` | which side, and may I fire now? |
 
 The skills stand beside them: `steering`, `land`, `flee`, `ports`, `trade`, `boarding`, `gunnery`, `cruise`, `weather`. What the bot has before its eyes while it thinks is one object, `situation.ts`. Its memory (`BotState`) stays plain JSON in the world.
+
+## AU2-12: the battle log in chapters
+`view/arenaLog.ts` was 1387 lines, its class 1141 with 110 counters in one heap. Now the book (`ArenaLog`, about 260 lines) keeps the lines, and seven chapters in `view/log/` hear every event, write their lines and keep their own counts: `FightChapter`, `BoardingChapter`, `VillageChapter`, `TradeChapter`, `SeaChapter`, `SightChapter`, `WatchChapter`. The words (who, where, when) are in `log/words.ts`. A new event: one `if` in its chapter. The text of the log is the same to the letter.

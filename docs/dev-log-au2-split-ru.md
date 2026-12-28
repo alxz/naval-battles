@@ -83,3 +83,6 @@
 | 4 | `fire.ts` | каким бортом и можно ли стрелять сейчас? |
 
 Рядом лежат умения: `steering`, `land`, `flee`, `ports`, `trade`, `boarding`, `gunnery`, `cruise`, `weather`. То, что бот видит, пока думает, это один объект, `situation.ts`. Его память (`BotState`) остаётся простым JSON в мире.
+
+## AU2-12: журнал боя по главам
+`view/arenaLog.ts` был на 1387 строк, его класс на 1141 строку и 110 счётчиков в одной куче. Теперь книга (`ArenaLog`, около 260 строк) хранит строки, а семь глав в `view/log/` слышат каждое событие, пишут свои строки и ведут свой счёт: `FightChapter`, `BoardingChapter`, `VillageChapter`, `TradeChapter`, `SeaChapter`, `SightChapter`, `WatchChapter`. Слова (кто, где, когда) лежат в `log/words.ts`. Новое событие это один `if` в своей главе. Текст журнала тот же до буквы.
