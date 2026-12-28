@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- AU2-6: AU2-6: the battle (start, save, load, log, end) and its goal have files of their own. The game plays as before.
 - AU2-5: AU2-5: the words about the events of the sea live in one table with tests; the scene only shows them. The game plays as before.
 - AU2-4: AU2-4: the sea scene keeps one list of its windows. Clicks, ESC and the pause ask that list. The game plays as before.
 - AU2-3: AU2-3 the clock of the world has one place in the code: 30 steps a second stood as a bare number in many files and in 11 of them under six different names. The game is the same

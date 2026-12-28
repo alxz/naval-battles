@@ -14,8 +14,9 @@ import type { SeaScene } from '../SeaScene';
 /** What this part takes from the scene. */
 type Sea = Pick<
   SeaScene,
-  'sim' | 'myId' | 'ship' | 'side' | 'time' | 'textures' | 'sounds' | 'counters' | 'goal' | 'goalFlashUntil' | 'onGoalEvent' | 'rosterMemory' | 'dangerUntil' | 'boardScreen' | 'villageScreen' |
-  'mythView' | 'hydraView' | 'tavern' | 'roster' | 'messageLog' | 'battleLog' | 'boardToast' | 'pendingToast' | 'say' | 'openCard' | 'openLegendStory' | 'legendCard' | 'mysticCard' | 'jobCard' | 'postAsUsual'
+  'sim' | 'myId' | 'counters' | 'rosterMemory' | 'dangerUntil' | 'boardScreen' | 'villageScreen' | 'mythView' | 'hydraView' | 'goals' | 'ship' |
+  'tavern' | 'postAsUsual' | 'side' | 'messageLog' | 'session' | 'boardToast' | 'time' | 'say' | 'pendingToast' | 'openCard' | 'mysticCard' | 'roster' |
+  'jobCard' | 'textures' | 'legendCard' | 'openLegendStory' | 'sounds'
 >;
 
 /**
@@ -45,7 +46,7 @@ export class EventFeed {
     sea.villageScreen.onEvent(e, myId);
     sea.mythView.note(e);
     sea.hydraView.note(e);
-    if (e.type === 'goalDone' || e.type === 'goalFailed') sea.onGoalEvent(e);
+    if (e.type === 'goalDone' || e.type === 'goalFailed') sea.goals.onGoalEvent(e);
     for (const news of newsOf(e, { world, myId, me: sea.ship(myId), villageOpen: sea.villageScreen.isOpen() })) this.tell(news, now);
     if (e.type === 'helm' && e.shipId === myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) this.bell(e.what === 'alarm' ? 3 : 1); // SO-1: three strokes for the alarm, one for bearing away
     if (e.type === 'rumourBought' && e.shipId === myId) {
@@ -53,13 +54,13 @@ export class EventFeed {
       if (r) sea.tavern.tell(rumourText(world, r, PORTS));
     }
     if (e.type === 'villageStormed' && e.won && e.shipId === myId) sea.postAsUsual(e.villageId);
-    if (sea.goal && noteGoalEvent(sea.goal, e, world, myId, sea.side === 'renegade')) sea.goalFlashUntil = now + GOAL_FLASH_S;
+    if (sea.goals.goal && noteGoalEvent(sea.goals.goal, e, world, myId, sea.side === 'renegade')) sea.goals.goalFlashUntil = now + GOAL_FLASH_S;
   }
 
   private tell(news: News, atSeconds: number): void {
     const { title, line, good } = news;
     if (!news.unlisted) this.sea.messageLog.add({ atSeconds, title, line, good });
-    if (news.log !== undefined) this.sea.battleLog.add(atSeconds, news.log);
+    if (news.log !== undefined) this.sea.session.battleLog.add(atSeconds, news.log);
     if (news.show) this.show(news.show, { title, line, good });
   }
 

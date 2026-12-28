@@ -29,3 +29,10 @@ The loop over the events of a frame was 200 lines in the middle of `updateFrame`
 | `scenes/sea/EventFeed.ts` | WHERE it shows: parchment, card, short words, bell |
 
 The words have no Phaser in them, so tests can read them. New news: one function in the table. Checked by a run of the old loop beside the new one on 27 376 events of 174 types, made up and from an arena: the same words, cards, counters and goals.
+
+## AU2-6: the battle and its goal
+`scenes/sea/BattleSession.ts`: a battle begins (`restart`, `newShip`), is kept (`saveNow`), comes back (`restoreSession`), sleeps with the page, ends (`endGame`), and its log. `scenes/sea/GoalKeeper.ts`: the goal is drawn, watched, told and followed by the next one.
+
+**How a part is made** (the same in the next steps): a part is a class with its own fields; the scene holds it (`this.session`) and gives itself to it. At the top of each part stands the list `Sea = Pick<SeaScene, ...>`: exactly what the part takes from the scene. TypeScript does not let it take more, so the list shows how much a part still leans on the scene.
+
+**Found, not changed:** the first goal after the page is loaded is drawn before the seed of the battle is set, so it is drawn from seed 0: always "sink that pirate" (for a pirate: "capture a ship"). Since LIFE-1. One line to put right; it changes the game, so it waits for a yes.
