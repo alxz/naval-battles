@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-12: the battle log is a book of seven chapters now, each with its own counts. The text of the log is the same.';
+export const BUILD_NOTE = 'AU2-13: the LAN host is put together from six small files. The talk between host and browsers is the same.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

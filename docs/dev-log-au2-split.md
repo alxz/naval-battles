@@ -86,3 +86,17 @@ The skills stand beside them: `steering`, `land`, `flee`, `ports`, `trade`, `boa
 
 ## AU2-12: the battle log in chapters
 `view/arenaLog.ts` was 1387 lines, its class 1141 with 110 counters in one heap. Now the book (`ArenaLog`, about 260 lines) keeps the lines, and seven chapters in `view/log/` hear every event, write their lines and keep their own counts: `FightChapter`, `BoardingChapter`, `VillageChapter`, `TradeChapter`, `SeaChapter`, `SightChapter`, `WatchChapter`. The words (who, where, when) are in `log/words.ts`. A new event: one `if` in its chapter. The text of the log is the same to the letter.
+
+## AU2-13: the LAN host in parts
+`host/lanHost.ts` was 689 lines of one script with a dozen shared variables. Now it is about 100 lines that put the parts together:
+
+| File | What |
+|---|---|
+| `host/hostConfig.ts` | the options, the settings, the admin token, the invite code |
+| `host/room.ts` | the one game and everybody in it: the world, the lobby, START, a new sea |
+| `host/door.ts` | the line of one browser: who may come in, one function for each kind of message |
+| `host/pages.ts` | http: the guards first, then one function for each address |
+| `host/clock.ts` | the steps of the world, the heartbeat, the line of every minute |
+| `host/hostLog.ts` | the log |
+
+The messages between host and browser are the same: an old page can play with the new host and the other way round.
