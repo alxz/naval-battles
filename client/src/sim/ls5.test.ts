@@ -211,6 +211,7 @@ describe('LS-5: the kraken', () => {
     const me = w.ships[0]!;
     me.x = 0;
     me.y = -3000;
+    me.gold = 0;
     const k = krakenAt(m, w, 300, -3000);
     const t0 = k.tentacles[0]!;
     const shoot = (ammo?: 'grape' | 'chain'): boolean => m.strikeLegends(w, { id: 1, shipId: 1, x: t0.x, y: t0.y, z: 3, vx: 0, vy: 0, vz: 0, ageSeconds: 1, ...(ammo ? { ammo } : {}) }, { x: t0.x - 5, y: t0.y, z: 3 }, { x: t0.x + 1, y: t0.y, z: 3 });

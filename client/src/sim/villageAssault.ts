@@ -1,7 +1,8 @@
 // VB-1a: the battle for a village in the world: who is where, the secret deeds before it, the flag and the chest after it.
 // The rules of a round are in sim/assault.ts. Commands: villageDeed, villageAttack, villageRound (sim/commands.ts).
 import { ASSAULT, ambushRoad, salvoOf, assaultRound, attackersAshore, defendersLeft, newRoad, roadMen, setStage, splitMen, type AssaultEnd, type AssaultOrders, type AssaultSetting } from './assault';
-import { boardStock, goldOf } from './boarding';
+import { boardStock } from './boarding';
+import { goldOf } from './purse';
 import { chestAfter, moveRelief, reliefFor, stopSiege } from './siege';
 import { cryTruth, planGuard } from './assaultBrain';
 import { listen, mayRevolt, revoltChance, strawAt } from './spies';

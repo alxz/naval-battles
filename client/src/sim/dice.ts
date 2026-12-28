@@ -7,7 +7,7 @@
 // For living captains only. Pure: no Phaser, no Math.random.
 import diceJson from '../data/dice.json';
 import { allHands, busy, diceAt, foeInSight } from './aboard';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { isHuman } from './captains';
 import { safePortIndex } from './law';
 import { nextRandom } from './random';

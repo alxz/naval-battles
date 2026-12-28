@@ -114,6 +114,7 @@ describe('M4-3 prizes', () => {
   it('M4-4b: a sold prize starts a new life under the port owner (Solo); in the arena it is left to the arena', () => {
     const w = world2('sloop', 'fluyt');
     const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
+    sloop.gold = 0; // (his purse is known: its dice would come before the buyer's)
     applyPrizeChoice(w, sloop, fluyt, 'prize');
     fluyt.x = PORTS[0]!.x;
     fluyt.y = PORTS[0]!.y;
@@ -173,7 +174,7 @@ describe('M4-3 prizes', () => {
     const w = world2('sloop', 'fluyt');
     const [sloop, fluyt] = [w.ships[0]!, w.ships[1]!];
     sloop.crew = (SHIP_CLASSES['sloop']!.crew ?? 10) - 3;
-    const before = sloop.gold ?? 0;
+    const before = (sloop.gold = 0);
     applyPrizeChoice(w, sloop, fluyt, 'sink');
     const ev = w.events.find((e) => e.type === 'salvage');
     expect(ev).toBeDefined();

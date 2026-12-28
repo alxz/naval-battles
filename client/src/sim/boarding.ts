@@ -14,7 +14,9 @@
  * Pure rules: numbers in data/boarding.json "boarding", seeded random numbers.
  */
 import { inCare } from './governorJobs';
-import { BOARD_CRIES, BOARDING, crewCap, NET, SHIP_CLASSES, WAVE } from './data';
+import { goldOf } from './purse';
+import { touchesLand } from './land';
+import { BOARD_CRIES, BOARDING, crewCap, ISLANDS, NET, SHIP_CLASSES, WAVE } from './data';
 import { captainOf, inPlunderWindow } from './captains';
 import { hullGap } from './collide';
 import { crewOf, wholeCrew } from './condition';
@@ -28,7 +30,7 @@ import { bosunAttackPost, bosunDefencePost, botAnswersOffer, botAnswersRansom, b
 import { isPirate } from './nation';
 import { addRound, closeReport } from './battleRecord';
 import { DAYLIGHT, nightStormFactor } from './daylight';
-import type { AttackPlan, BoardCry, Boarding, BoardingParams, Commander, CrewKind, DefencePlan, MindWhy, ReportEnd, ReportOrder, ShipState, WaveStyle, World } from './types';
+import type { AttackPlan, BoardCry, Boarding, BoardingParams, Commander, CrewKind, DefencePlan, Island, MindWhy, ReportEnd, ReportOrder, ShipState, WaveStyle, World } from './types';
 
 /** The fighting power of a crew (plan 4.7): men x skills x a roll; the defender's bonus; a beaten crew fights worse. */
 export function boardingPower(crew: number, fullCrew: number, battleSkill: number, moraleSkill: number, roll: number, defender: boolean, p: BoardingParams = BOARDING): number {
@@ -51,17 +53,6 @@ export function menWhoJoin(beatenCrew: number, winnerCrew: number, winnerFull: n
 /** Plunder: tons of cargo that move from the beaten hold to the winner's (what the winner's hold still takes). */
 export function cargoMoved(fromShare: number, fromHoldT: number, toShare: number, toHoldT: number): number {
   return Math.max(0, Math.min(fromShare * fromHoldT, (1 - toShare) * toHoldT));
-}
-
-/** The gold aboard; rolled from the class range the first time it is asked (seeded). */
-export function goldOf(world: World, ship: ShipState): number {
-  if (ship.gold === undefined) {
-    const params = SHIP_CLASSES[ship.shipClass];
-    const lo = params?.goldMin ?? 0;
-    const hi = params?.goldMax ?? lo;
-    ship.gold = Math.round(lo + (hi - lo) * nextRandom(world));
-  }
-  return ship.gold;
 }
 
 export function relativeSpeed(a: ShipState, b: ShipState): number {
@@ -463,7 +454,7 @@ function stepParley(world: World, b: Boarding, att: ShipState, def: ShipState, p
 }
 
 /** Every step (after the ships moved): cooldowns, locked pairs, waves. */
-export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARDING): void {
+export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARDING, islands: readonly Island[] = ISLANDS): void {
   for (const s of world.ships) {
     if (s.boardCooldown !== undefined) {
       s.boardCooldown -= dt;
@@ -501,8 +492,18 @@ export function stepBoarding(world: World, dt: number, p: BoardingParams = BOARD
     const v = Math.min(att.speed, def.speed);
     att.speed = v;
     def.speed = v;
-    def.x = att.x + b.offsetX;
-    def.y = att.y + b.offsetY;
+    const x = att.x + b.offsetX;
+    const y = att.y + b.offsetY;
+    if (touchesLand({ ...def, x, y }, pd, islands)) {
+      // AU2-1b: the shore: beside the attacker there is land. Both stop where they float, and that is their place from now on.
+      att.speed = 0;
+      def.speed = 0;
+      b.offsetX = def.x - att.x;
+      b.offsetY = def.y - att.y;
+    } else {
+      def.x = x;
+      def.y = y;
+    }
     b.seconds += dt;
     // MP-2: the time a person has been keeping the boarding waiting (LAN timers); any answer or wave ends the wait.
     if (b.waiting) b.waitSeconds = (b.waitSeconds ?? 0) + dt;

@@ -1,6 +1,7 @@
 // UI 3 (your test 10 Dec): no ransom with an empty purse, men always rounded down, caravan traders keep course, a pirate escort leaves.
 import { describe, expect, it } from 'vitest';
-import { canPayRansom, goldOf, startBoarding } from './boarding';
+import { canPayRansom, startBoarding } from './boarding';
+import { goldOf } from './purse';
 import { newBot } from './bot';
 import { applyCommand } from './commands';
 import { wholeCrew } from './condition';

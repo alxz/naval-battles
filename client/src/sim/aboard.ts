@@ -6,7 +6,8 @@
 //   - in Solo the sea stands still under the card; on a LAN it does not, and a card nobody answers goes away by itself.
 // Pure: no Phaser, no Math.random.
 import aboardJson from '../data/aboard.json';
-import { boardingOf, goldOf } from './boarding';
+import { boardingOf } from './boarding';
+import { goldOf } from './purse';
 import { humanIds } from './captains';
 import { neutralTo } from './career';
 import { crewOf } from './condition';

@@ -266,7 +266,7 @@ describe('LS-4: secret places', () => {
     w.tick = 30;
     m.stepTreasure(w); // found
     expect(m.digHint(w, me).reason).toBe('wreck');
-    const gold0 = me.gold ?? 0;
+    const gold0 = (me.gold = 0);
     m.applyCommand(w, { type: 'dig', shipId: 1 });
     for (let i = 0; i < 60 * 30 + 2; i++) {
       w.tick++;

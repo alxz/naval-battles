@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addCaptain } from './captains';
 import { applyCommand } from './commands';
-import { boardStock, goldOf } from './boarding';
+import { boardStock } from './boarding';
+import { goldOf } from './purse';
 import { crewOf } from './condition';
 import { SHIP_CLASSES } from './data';
 import { isNight, kindOf, watchOf } from './villageAssault';

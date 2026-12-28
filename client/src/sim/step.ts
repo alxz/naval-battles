@@ -221,7 +221,7 @@ export function stepWorld(
     }
   }
   collideShips(world, islands); // ships cannot sail through each other
-  stepBoarding(world, dt); // M4-2 (D93): locked pairs drift together; their crews fight in rounds
+  stepBoarding(world, dt, undefined, islands); // M4-2 (D93): locked pairs drift together; their crews fight in rounds
   stepPrizes(world, dt, undefined, islands); // M4-3 (D94): prizes reaching a port are sold; too slow, they are lost
   stepWounds(world, dt); // ST-2: fire, leaks, and the men who fight them
   stepRepair(world, dt); // crews mend the hull when it is safe

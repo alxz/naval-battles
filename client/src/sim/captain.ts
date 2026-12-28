@@ -6,6 +6,7 @@
 //   - trade: the yard and the repairs cost him less, a port pays more for his prizes and jobs (out of its own treasury);
 //   - the surgeon: when a fight at sea is over, a part of the men lost in it comes back (they were only hurt).
 // Pure: no Phaser, no Math.random.
+import { addGold } from './purse';
 import careerJson from '../data/career.json';
 import { crewOf } from './condition';
 import { SHIP_CLASSES } from './data';
@@ -97,7 +98,7 @@ function bargain(world: World, me: ShipState, gold: number, port: number, of: 'j
   const more = Math.min(Math.round(gold * share), money ? Math.floor(money.treasury) : 0);
   if (more <= 0) return;
   money!.treasury -= more;
-  me.gold = (me.gold ?? 0) + more;
+  addGold(world, me, more);
   world.events.push({ type: 'bargain', shipId: me.id, gold: more, port, of });
 }
 

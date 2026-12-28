@@ -5,6 +5,7 @@
 //    port of her flag. A taken ship brings no prize money: she is sold (sim/prize.ts).
 // With an empty purse nothing is paid.
 
+import { addGold } from './purse';
 import { inCaravan } from './convoy';
 import { SHIP_CLASSES } from './data';
 import { ECONOMY, payerOf, purseAt } from './economy';
@@ -30,7 +31,7 @@ function insure(world: World, ship: ShipState, p: EconomyParams): void {
   const gold = take(purse, p.insuranceGold);
   if (gold <= 0) return;
   purse.insurance = (purse.insurance ?? 0) + gold;
-  ship.gold = (ship.gold ?? 0) + gold;
+  addGold(world, ship, gold);
   world.events.push({ type: 'insurance', shipId: ship.id, port: payer, gold });
 }
 
@@ -83,7 +84,7 @@ function prizeMoney(world: World, victim: ShipState, byId: number, p: EconomyPar
   const paidBounty = Math.min(bounty, gold);
   if (sinking && gold > paidBounty) purse.prizeMoney = (purse.prizeMoney ?? 0) + (gold - paidBounty);
   if (paidBounty > 0) purse.bounties = (purse.bounties ?? 0) + paidBounty;
-  winner.gold = (winner.gold ?? 0) + gold;
+  addGold(world, winner, gold);
   const pilot = world.arena?.pilots.find((x) => x.shipId === winner.id);
   if (pilot) pilot.gold = (pilot.gold ?? 0) + gold;
   if (gold - paidBounty > 0) world.events.push({ type: 'prizeMoney', shipId: victim.id, byShipId: winner.id, gold: gold - paidBounty, port: at });

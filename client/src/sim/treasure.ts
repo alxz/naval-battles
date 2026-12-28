@@ -10,6 +10,7 @@
 //              once per captain after 60 s of diving (command `dig` too); the Ice Cove of Acklins holds "Santa's lost cargo" (a rich spot).
 // Own dice (`world.treasure.rngState`), so nothing else changes. Bots are honest: a pirate holding a map sails to the circle, then to the
 // beach once its lookout has seen the X; at most `maxBotDiggers` bots go digging. Numbers: data/secrets.json.
+import { addGold } from './purse';
 import secretsJson from '../data/secrets.json';
 import { humanIds, isHuman } from './captains';
 import { ISLANDS, SHIP_CLASSES } from './data';
@@ -298,7 +299,7 @@ function openChest(world: World, ship: ShipState, spotIdx: number, islands: read
       item = kind;
     }
   }
-  ship.gold = (ship.gold ?? 0) + gold;
+  addGold(world, ship, gold);
   t.dug.push(spotIdx);
   t.maps = t.maps.filter((m) => m.spot !== spotIdx);
   const ambushId = !empty && nextRandom(t) < p.ambushChance ? ambush(world, ship, p) : 0;
@@ -349,7 +350,7 @@ export function stepTreasure(world: World, islands: readonly Island[] = ISLANDS,
     if (d.what === 'dig') openChest(world, ship, d.target, islands, p);
     else {
       const gold = Math.round(between(t, p.salvage.goldMin, p.salvage.goldMax));
-      ship.gold = (ship.gold ?? 0) + gold;
+      addGold(world, ship, gold);
       t.salvaged.push([ship.id, d.target]);
       world.events.push({ type: 'salvaged', shipId: ship.id, place: d.target, gold });
     }

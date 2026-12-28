@@ -93,7 +93,7 @@ describe('LS-7: the Flying Dutchman', () => {
     const d = put(m, w, 300);
     d.metTick = w.tick;
     d.metBy = 1;
-    const gold0 = me.gold ?? 0;
+    const gold0 = (me.gold = 0);
     shoot(m, w, 40);
     expect(m.legendsOf(w).dutchman).toBeUndefined();
     const ev = w.events.find((e) => e.type === 'dutchmanSunk');

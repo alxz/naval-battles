@@ -1,3 +1,4 @@
+import { addGold, goldOf } from './purse';
 import { nextRandom } from './random';
 import { touchesLand } from './land';
 import type { Island } from './types';
@@ -111,7 +112,7 @@ export function takeShip(world: World, captor: ShipState, prize: ShipState, p: P
   const men = plan.menOver;
   if (men < 1) return false;
   const left = wholeCrew(captor) - men; // the men who stay on the old ship (the prize crew, and any the new ship cannot hold)
-  const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: captor.gold ?? 0, veterancy: captor.veterancy };
+  const mine = { team: captor.team, nation: captor.nation, battleSkill: captor.battleSkill, seamanship: captor.seamanship, gold: goldOf(world, captor), veterancy: captor.veterancy };
   const oldBody: ShipState = { ...captor };
   const newBody: ShipState = { ...prize };
   const homeOf = (s: ShipState): Pick<ShipState, 'homeNation' | 'homeClass'> => ({ ...(s.homeNation !== undefined ? { homeNation: s.homeNation } : {}), ...(s.homeClass !== undefined ? { homeClass: s.homeClass } : {}) });
@@ -191,7 +192,7 @@ export function salvage(world: World, captor: ShipState, prize: ShipState, p: Pr
   const men = Math.max(1, Math.round(wholeCrew(prize) * p.salvageCrewShare));
   const max = SHIP_CLASSES[captor.shipClass] ? crewCap(captor.shipClass) : wholeCrew(captor);
   const taken = Math.max(0, Math.min(men, max - wholeCrew(captor)));
-  captor.gold = (captor.gold ?? 0) + gold;
+  addGold(world, captor, gold);
   captor.crew = wholeCrew(captor) + taken;
   world.events.push({ type: 'salvage', shipId: prize.id, byShipId: captor.id, gold, men: taken });
   return { gold, men: taken };
@@ -408,7 +409,7 @@ export function stepPrizes(world: World, dt: number, p: PrizeParams = PRIZE, isl
         const theirs = crownOf(world, captor!.patron);
         if (theirs) theirs.treasury += crown;
       }
-      if (captor && !captor.sunk) captor.gold = (captor.gold ?? 0) + gold;
+      if (captor && !captor.sunk) addGold(world, captor, gold);
       world.events.push({ type: 'prizeSold', shipId: ship.id, byShipId: prize.captorId, gold, port: soldIn, ...(bounty > 0 ? { bounty } : {}), ...(dutyTaken > 0 ? { duty: dutyTaken } : {}), ...(crown > 0 ? { crown, crownTo: captor!.patron! } : {}), ...(prize.own ? { own: true } : {}) });
       delete ship.prizeOf;
       if (!world.arena) renewSold(world, ship, soldIn, prize.captorId); // M4-4b: in Solo the sold ship starts a new life (the arena respawns it itself)

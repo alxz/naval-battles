@@ -237,5 +237,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | FUN-2 | Сирены, огни святого Эльма, просьбы | Сделано 27 дек, `dev-log-fun-2-ru.md` |
 | HYD-1 | Гидра | Сделано 27 дек, `dev-log-hyd-1-ru.md` |
 | AU2-1a | Исправления после второго аудита | Сделано 27 дек, `dev-log-au2-1a-ru.md` |
+| AU2-1b | Берег и кошелёк | Сделано 27 дек, `dev-log-au2-1b-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

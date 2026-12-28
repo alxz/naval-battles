@@ -1,5 +1,5 @@
 // SH-1: the words and the numbers of the shipyard window. Pure: no Phaser, no page (scenes/ShipyardWindow.ts shows it).
-import { goldOf } from '../sim/boarding';
+import { goldOf } from '../sim/purse';
 import { GUNS, SHIP_CLASSES } from '../sim/data';
 import { PORTS } from '../sim/port';
 import type { Port } from '../sim/port';

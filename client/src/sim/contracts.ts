@@ -14,7 +14,7 @@ import { isOffenderOf, safePortIndex } from './law';
 import { VILLAGES } from './villages';
 import { purseAt } from './economy';
 import { STANDING, addStanding, brokeWord, dropPrice, houseKey, jobBonus, keptWord, noWork, standingKey } from './standing';
-import { goldOf } from './boarding';
+import { addGold, goldOf } from './purse';
 import { PORTS } from './port';
 import type { Port } from './port';
 import type { Contract, ContractKind, ContractOffer, PortMoney, ShipState, World } from './types';
@@ -382,7 +382,7 @@ function pay(world: World, c: Contract, ports: readonly Port[]): void {
   const paid = held + more;
   const service = c.kind === 'relief' || c.kind === 'warrant' || c.kind === 'guard';
   keptWord(world, ship, sideOf(c, ports), service ? STANDING.deeds.service : STANDING.deeds.job, service ? 'service' : 'job');
-  ship.gold = (ship.gold ?? 0) + paid;
+  addGold(world, ship, paid);
   const book = (world.jobBook ??= { done: {}, taken: {} });
   book.done[c.shipId] = (book.done[c.shipId] ?? 0) + 1;
   book.taken[keyOf(c)] = slotOf(world);

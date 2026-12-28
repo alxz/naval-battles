@@ -7,6 +7,7 @@
 //     the damage done. Chain shot cuts a neck at one blow, round shot needs two;
 //   - she swims slowly after the ships, never far from her place, and dives when nobody is near. The bots keep away (sim/legends.ts legendNear).
 // The dice are those of the legends. Pure: no Phaser, no Math.random.
+import { addGold } from './purse';
 import { foeInSight } from './aboard';
 import { BY_HYDRA } from './causes';
 import { sailsOf } from './condition';
@@ -153,7 +154,7 @@ function slay(world: World, h: Hydra, p: HydraParams): void {
     const ship = world.ships.find((s) => s.id === Number(id) && !s.sunk);
     if (!ship) continue;
     const gold = Math.round((p.gold * d) / total);
-    ship.gold = (ship.gold ?? 0) + gold;
+    addGold(world, ship, gold);
     world.events.push({ type: 'hydraSlain', id: h.id, shipId: ship.id, gold, shares: Object.keys(h.damage).length });
   }
   gone(world, true);

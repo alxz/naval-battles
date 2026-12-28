@@ -11,7 +11,7 @@ import { ammoLeftOf, buyAmmo, refillAmmo } from './ammo';
 import { crewOf, sailsOf } from './condition';
 import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
 import { ECONOMY, creditLeft, crownNationOf, crownOf, payForService, portServes, spendTreasury } from './economy';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { RELATIONS, feeFor, priceFactor, serves } from './relations';
 import { nearestOpenWater } from './spawn';
 import type { DamageParams, Island, ShipParams, ShipState, World } from './types';

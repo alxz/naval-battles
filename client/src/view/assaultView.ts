@@ -3,7 +3,8 @@
 // watch of each road is told only by a spy.
 import boardingData from '../data/boarding.json';
 import { ASSAULT, attackersAshore, defendersLeft, roadMen, splitMen, trailOf } from '../sim/assault';
-import { boardStock, goldOf } from '../sim/boarding';
+import { boardStock } from '../sim/boarding';
+import { goldOf } from '../sim/purse';
 import { captainOf } from '../sim/captains';
 import { wholeCrew } from '../sim/condition';
 import { hashUnit } from '../sim/renegade';

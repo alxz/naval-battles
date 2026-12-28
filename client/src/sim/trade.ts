@@ -14,7 +14,7 @@ import { crownNationOf, crownOf, isColonial, ECONOMY, portServes, purseAt, GUILD
 import { RELATIONS, relationOf } from './relations';
 import { retellFlag } from './nation';
 import { inCaravan, releaseFollower } from './convoy';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { havenAccess } from './nation';
 import { planRoute } from './path';
 import { PORTS, type Port } from './port';

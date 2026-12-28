@@ -5,6 +5,7 @@
 //   bottle     a letter: tells of another find (the reader "has seen" it: a chart mark), else a few old coins
 //   castaways  men on the beach of a small island: they join the crew (up to the full crew + the surplus), some old hands
 // Own seeded random numbers (`world.happeningRng`), so the rest of the dice stay as they were. Numbers: data/seaEvents.json.
+import { addGold } from './purse';
 import seaJson from '../data/seaEvents.json';
 import { humanIds } from './captains';
 import { crewOf } from './condition';
@@ -191,7 +192,7 @@ function take(world: World, ship: ShipState, h: Happening, p: SeaEventParams): v
       vets = v;
     }
   }
-  if (gold > 0) ship.gold = (ship.gold ?? 0) + gold;
+  if (gold > 0) addGold(world, ship, gold);
   world.events.push({ type: 'happeningTaken', id: h.id, kind: h.kind, shipId: ship.id, gold, men, ...(item ? { item } : {}), ...(vets ? { vets } : {}) });
 }
 

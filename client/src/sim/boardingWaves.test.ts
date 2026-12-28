@@ -1,6 +1,7 @@
 // M4e-2 (D102): waves in the world: plans by commands, the player's side waiting, ransom, ropes, stock, bots.
 import { describe, expect, it } from 'vitest';
-import { boardStock, goldOf, startBoarding, stepBoarding } from './boarding';
+import { boardStock, startBoarding, stepBoarding } from './boarding';
+import { goldOf } from './purse';
 import { botAnswersOffer, botAnswersRansom, botParleyShare, pickStyle, presetAttack, presetDefence, presetFor } from './boardingBot';
 import { newBot } from './bot';
 import { applyCommand } from './commands';

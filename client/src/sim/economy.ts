@@ -7,7 +7,7 @@
 // Merchants' earnings: sim/trade.ts (E1-2). What the ports and the Dutch guilds pay out: below and sim/payouts.ts (E1-3).
 
 import economyJson from '../data/economy.json';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { DAMAGE } from './data';
 import { isOffenderOf, safePortIndex } from './law';
 import { feeFor } from './relations';

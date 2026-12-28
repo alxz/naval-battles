@@ -1,7 +1,7 @@
 // SH-1: the shipyard of a port: a captain who lies there pays for the next level of one place of his ship (sim/refit.ts says what it does).
 // The price is a share of her class's worth, times how the port sees her flag and her captain (as for repair); the port's treasury gets the gold.
 // REP-1: the second level is for friends of the port only (data/shipyard.json levelTwoStanding).
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { SHIP_CLASSES } from './data';
 import { isOffenderOf, safePortIndex } from './law';
 import { PORTS } from './port';

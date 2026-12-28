@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'AU2-1a repairs after the second audit. A career is not lost when the browser is full: old logs make room, else you get it as a file. A save survives a clock set back. The pause shows over a siege after the phone slept. A pirate is no longer paid for hunting his friends. A sold ship starts whole. LAN: the goal to survive counts only time on board, the old village storm order is gone.';
+export const BUILD_NOTE = 'AU2-1b two repairs of the second audit. In a boarding by the shore nobody is pushed onto the beach any more: the two ships stop where they float and fight on. Gold that comes before the first look into the purse is added to the gold the ship was born with and does not replace it. Solo, career, LAN, arena';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

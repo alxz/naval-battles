@@ -4,7 +4,7 @@
 //   - deeds at sea that the Brotherhood of pirates likes: a warship taken, a prize sold in its haven, a ransom taken and the word kept; and one
 //     that the Dutch guild likes: a merchant of theirs taken back from pirates.
 // For living captains only, in every mode. Pure: no Phaser, no Math.random.
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { isHuman } from './captains';
 import { isFree } from './career';
 import { SHIP_CLASSES } from './data';

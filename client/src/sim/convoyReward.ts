@@ -2,6 +2,7 @@
 // A voyage ends when the leader is within `portM` of the port that is her stop; for `arriveWindowS` seconds every member that is in
 // the port too (before the leader came, or after her) is paid once. Per ship the world keeps `convoyStats`: caravans joined, brought
 // home, of them fought for, and the gold.
+import { addGold } from './purse';
 import type { BotState, ConvoyStat, ShipState, World } from './types';
 import { CONVOY, type ConvoyParams } from './convoy';
 import { purseAt } from './economy';
@@ -79,7 +80,7 @@ export function stepVoyagePay(world: World, p: ConvoyParams = CONVOY): void {
         purse.treasury -= gold;
         purse.guards += gold;
       }
-      ship.gold = (ship.gold ?? 0) + gold;
+      addGold(world, ship, gold);
       const pilot = world.arena?.pilots.find((pl) => pl.shipId === m.id);
       if (pilot) pilot.gold = (pilot.gold ?? 0) + gold;
       st.done++;

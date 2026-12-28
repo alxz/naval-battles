@@ -10,6 +10,7 @@
 //                   the crew's axes slowly wear a holding tentacle, so nobody is held for ever. Three tentacles cut: it dives and
 //                   the gold is shared by the damage dealt. Left alone it dives without a purse.
 // Own seeded dice (`world.legends.rngState`), so no other dice move. Numbers in data/legends.json. No `Math.random`, no `Date`.
+import { addGold } from './purse';
 import { BY_GHOST_SHIP, BY_KRAKEN, BY_WHIRLPOOL } from './causes';
 import legendsJson from '../data/legends.json';
 import mythsJson from '../data/myths.json';
@@ -303,7 +304,7 @@ function hurtGhost(world: World, ball: Ball, p: LegendParams): void {
   const shipId = top ? Number(top[0]) : ball.shipId;
   const gold = Math.round(between(lg, p.ghost.goldMin, p.ghost.goldMax));
   const winner = world.ships.find((s) => s.id === shipId);
-  if (winner && !winner.sunk) winner.gold = (winner.gold ?? 0) + gold;
+  if (winner && !winner.sunk) addGold(world, winner, gold);
   const map = winner && !winner.sunk ? giveMap(world, shipId, 'clue') : null;
   delete lg.ghost;
   world.events.push({ type: 'ghostDestroyed', id: g.id, shipId, gold, clue: !!map });
@@ -491,7 +492,7 @@ function hurtDutchman(world: World, ball: Ball, p: LegendParams): void {
   let chain = 0;
   let clue = false;
   if (winner && !winner.sunk) {
-    winner.gold = (winner.gold ?? 0) + gold;
+    addGold(world, winner, gold);
     const left = (winner.ammoLeft ??= { chain: AMMO.startBroadsides.chain, grape: AMMO.startBroadsides.grape });
     grape = Math.round(AMMO.startBroadsides.grape * dp.grapeNorms);
     chain = Math.round(AMMO.startBroadsides.chain * dp.chainNorms);
@@ -611,7 +612,7 @@ function slayKraken(world: World, p: LegendParams): void {
     const ship = world.ships.find((s) => s.id === Number(id));
     if (!ship || ship.sunk || total <= 0) continue;
     const share = Math.round((gold * d) / total);
-    ship.gold = (ship.gold ?? 0) + share;
+    addGold(world, ship, share);
     if (d > top) {
       top = d;
       topId = Number(id);

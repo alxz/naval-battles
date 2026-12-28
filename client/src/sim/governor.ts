@@ -8,7 +8,7 @@
 //     speak for her for more (her own port fires at him), and so does the Dutch agent for the Brotherhood.
 // Only in a career, only by the command `governor`. Pure: no Phaser, no Math.random.
 import careerJson from '../data/career.json';
-import { goldOf } from './boarding';
+import { addGold, goldOf } from './purse';
 import type { Faction } from './career';
 import { acceptGovernorJob, contractOf, slotOf } from './contracts';
 import { SHIP_CLASSES } from './data';
@@ -194,7 +194,7 @@ export function rewardFor(world: World, me: ShipState, c: CareerState, victimId:
   const purse = crownOf(world, c.letter.from);
   const gold = Math.min(rewardGold(what.shipClass, p), Math.max(0, Math.floor(purse?.treasury ?? Infinity)));
   if (purse) purse.treasury -= gold;
-  me.gold = (me.gold ?? 0) + gold;
+  addGold(world, me, gold);
   c.letter.paid += gold;
   c.letter.ships += 1;
   world.events.push({ type: 'letter', shipId: me.id, state: 'paid', from: c.letter.from, against: c.letter.against, gold, victimId });

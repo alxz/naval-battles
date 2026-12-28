@@ -1,7 +1,7 @@
 // VB-1d: a living captain holds the village: he posts the guard, hears the alarm and answers the terms.
 import { describe, expect, it } from 'vitest';
 import { ASSAULT } from './assault';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { addCaptain } from './captains';
 import { applyCommand } from './commands';
 import { crewOf } from './condition';

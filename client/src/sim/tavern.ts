@@ -3,7 +3,7 @@
 // the moment you pay; you keep it as a task until it is used up or goes stale. The sim keeps the facts; the words are view/tavern.ts.
 // Numbers, houses and people: data/tavern.json. Pure: no random numbers of its own (the choice is a hash of the port and the day).
 import tavernJson from '../data/tavern.json';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { DAYLIGHT, lightNow } from './daylight';
 import { purseAt } from './economy';
 import { allied } from './fireLine';

@@ -1,6 +1,6 @@
 // CR-3a: the words and the numbers of the governor's window. Pure: no Phaser, no page (scenes/LevelsWindow.ts shows it).
 import governorsJson from '../data/governors.json';
-import { goldOf } from '../sim/boarding';
+import { goldOf } from '../sim/purse';
 import type { Faction } from '../sim/career';
 import { SHIP_CLASSES } from '../sim/data';
 import { GOVERNOR, governorProblem, hostsOf, letterFoes, letterPrice, pardonPrice, receives, rewardGold, speaksFor, trusts } from '../sim/governor';

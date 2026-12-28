@@ -3,7 +3,7 @@
 // against those who took their village. What the attacker may know of it goes through sim/villageBelief.ts, for people and computers alike.
 // Commands: villageDeed (spy, revolt), villageTrick (dummies), villageCounter. Numbers: data/assault.json `spies`.
 import { ASSAULT } from './assault';
-import { goldOf } from './boarding';
+import { goldOf } from './purse';
 import { dayNumber } from './daylight';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';

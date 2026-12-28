@@ -1,7 +1,8 @@
 // M4-2 (D93, D94): boarding and capture.
 import { describe, expect, it } from 'vitest';
 import { crewCap } from './data';
-import { boardingOf, boardingPower, canBoard, cargoMoved, goldOf, menWhoJoin, roundLoss, startBoarding, stepBoarding } from './boarding';
+import { boardingOf, boardingPower, canBoard, cargoMoved, menWhoJoin, roundLoss, startBoarding, stepBoarding } from './boarding';
+import { goldOf } from './purse';
 import { isBoldPair, newBot, wantsToBoard } from './bot';
 import { applyCommand } from './commands';
 import { hullGap } from './collide';

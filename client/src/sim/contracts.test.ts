@@ -3,6 +3,7 @@ import { PORTS } from './port';
 import { createWorld } from './world';
 import { COOLDOWN_SLOTS, RATE_PER_100M, SLOT_SECONDS, abandonContract, acceptContract, contractOf, jobKey, jobsDone, offersAt, payFor, slotOf, stepContracts } from './contracts';
 import { newEconomy, purseAt } from './economy';
+import { goldOf } from './purse';
 import { AGENT_CENTRE_M, NIGHT_JOB_LIGHT } from './contracts';
 import { VILLAGES } from './villages';
 import type { Contract, ShipState, World } from './types';
@@ -82,7 +83,7 @@ describe('LS-6: the quest board', () => {
     at(w, SPAIN);
     const o = offersAt(w, SPAIN)[0]!;
     acceptContract(w, s, o.index);
-    const gold = s.gold ?? 0;
+    const gold = goldOf(w, s);
     const before = purseAt(w, SPAIN)!.treasury + o.pay; // QB-1: the pay was held back at the accept
     stepContracts(w);
     expect(contractOf(w, s.id)).toBeDefined(); // still in the first port
@@ -231,7 +232,7 @@ describe('QB-2: agents and scouts', () => {
     stepContracts(w, MAP);
     expect(contractOf(w, s.id)).toBeDefined();
     s.x = goal.x + AGENT_CENTRE_M - 10;
-    const gold = s.gold ?? 0;
+    const gold = goldOf(w, s);
     stepContracts(w, MAP);
     expect(contractOf(w, s.id)).toBeUndefined();
     expect((s.gold ?? 0) - gold).toBe(c.pay);
@@ -327,7 +328,7 @@ describe('QB-3: hunt a named outlaw ship', () => {
     const c = takeAny(w, 'hunt');
     expect(c.targetId).toBe(foe.id);
     const me = w.ships[0]!;
-    const gold = me.gold ?? 0;
+    const gold = goldOf(w, me);
     foe.sunk = true;
     w.events = [{ type: 'sunk', shipId: foe.id, byShipId: me.id, x: 0, y: 0 }];
     stepContracts(w, MAP);
@@ -386,7 +387,7 @@ describe('QB-4: epics', () => {
     expect(w.events.some((e) => e.type === 'dutchmanCurse' && e.why === 'map')).toBe(true);
     me.x = MAP[c.fromPort]!.x;
     me.y = MAP[c.fromPort]!.y;
-    const gold = me.gold ?? 0;
+    const gold = goldOf(w, me);
     stepContracts(w, MAP);
     expect(contractOf(w, me.id)).toBeUndefined();
     expect((me.gold ?? 0) - gold).toBe(c.pay);
