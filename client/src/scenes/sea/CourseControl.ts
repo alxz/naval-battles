@@ -25,7 +25,7 @@ const COURSE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns=
 /** What this part takes from the scene. */
 type Sea = Pick<
   SeaScene,
-  'ship' | 'myId' | 'panel' | 'shownZoom' | 'sim' | 'knownIds' | 'toScreen' | 'started' | 'toWorld' | 'touch' | 'aim' | 'time' | 'portAt' | 'keys' |
+  'ship' | 'myId' | 'panel' | 'shownZoom' | 'sim' | 'knownIds' | 'toScreen' | 'started' | 'toWorld' | 'touch' | 'aim' | 'time' | 'houses' | 'keys' |
   'chartState' | 'markers2' | 'say' | 'noteTouch' | 'arena' | 'paused' | 'ended' | 'signTarget' | 'chart' | 'scale' | 'windows' | 'input' | 'modHeld' |
   'cursorNow' | 'ammoMenu' | 'screenMode' | 'routeAskedAt'
 >;
@@ -106,7 +106,7 @@ export class CourseControl {
       this.sea.aim.fireAimed(x, y, true, 0, t && t.kind === 'foe' ? t.id : null, { deliberate: true });
       return;
     }
-    if (this.sea.portAt(at.x, at.y, s) >= 0) return; // the port's buoy or town: its card opens on release (HC-4)
+    if (this.sea.houses.portAt(at.x, at.y, s) >= 0) return; // the port's buoy or town: its card opens on release (HC-4)
     if (this.sea.touch) {
       // a tap on the live aim fires it (as before)
       const live = this.sea.aim.aimTouch && this.sea.time.now < this.sea.aim.aimTouch.until ? this.sea.aim.aimTouch : null;

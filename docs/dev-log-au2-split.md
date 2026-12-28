@@ -48,3 +48,23 @@ The words have no Phaser in them, so tests can read them. New news: one function
 | `scenes/sea/CourseControl.ts` | a click on the sea: what lies under it, a course, a chase, the long press |
 
 `gunRange` moved to `view/gunRange.ts` and got a test.
+
+## AU2-9: the rest of the scene, and the frame in steps
+`SeaScene.ts`: **5445 lines before, about 1220 now** (the plan said 1500). `create` (727 lines) and `updateFrame` (894 lines) are lists of steps now; what the steps of a frame share stands in one object (`scenes/sea/frame.ts`).
+
+| File in `scenes/sea/` | What |
+|---|---|
+| `SeaInput.ts` | keyboard, mouse, fingers: whose press is it, what does it mean |
+| `SeaPicture.ts` | ships, bars, land, weather, legends, the camera, what the chart learns |
+| `Plates.ts` | the plates, the target card, GOALS, MESSAGES, the banner |
+| `Houses.ts` | the port card, the tavern, the shipyard, the governor, the captain, the dice |
+| `Fights.ts` | the boarding screen, the village screen, the button BOARD / LAND |
+| `ArenaMode.ts` | the arena of the bots |
+| `ThumbScreen.ts` | the screen of a phone or a tablet |
+| `Juice.ts` | sounds, shakes, flashes |
+| `TestTarget.ts` | the practice ship of the settings panel |
+| (AU2-4 .. AU2-8) | `WindowManager`, `EventFeed`, `BattleSession`, `GoalKeeper`, `LanSession`, `AimControl`, `StickControl`, `CourseControl` |
+
+**One more check:** `tools/chat/pictures.py` gives the page a clock and random numbers of its own, so the same game gives the same pictures to the last pixel. 45 pictures (15 on a PC, a phone, an iPad) of the code of AU2-3 and of AU2-9: 0 different.
+
+**Found by it and mended:** closing the chart could throw an error when a ship stood beyond the edge of the chart (a zoomed chart): the words of the other ships then stayed on the screen. One question mark in `Chart.ts`.

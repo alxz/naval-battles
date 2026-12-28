@@ -293,7 +293,7 @@ export class Chart {
     this.g.clear();
     this.pinG.clear();
     for (const t of this.pinTexts) [t.no, t.note].forEach((x) => x.setVisible(false));
-    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.ordersButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t.setVisible(false);
+    for (const t of [this.title, this.foot, this.windText, this.scaleText, this.routeButton, this.clearButton, this.ordersButton, this.closeButton, this.zoomInButton, this.zoomOutButton, ...this.names, ...this.portNames, ...this.marks, ...this.pointLabels]) t?.setVisible(false); // (`marks` has holes: a ship beyond the edge of the chart has no word yet)
     for (const f of [...this.portFlags, ...this.shipFlags, ...this.villageFlags, ...this.villageMarks]) f?.setVisible(false);
     if (open) this.closeZone.setInteractive();
     else this.closeZone.disableInteractive();

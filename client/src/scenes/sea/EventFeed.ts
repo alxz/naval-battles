@@ -15,7 +15,7 @@ import type { SeaScene } from '../SeaScene';
 type Sea = Pick<
   SeaScene,
   'sim' | 'myId' | 'counters' | 'rosterMemory' | 'dangerUntil' | 'boardScreen' | 'villageScreen' | 'mythView' | 'hydraView' | 'goals' | 'ship' |
-  'tavern' | 'postAsUsual' | 'side' | 'messageLog' | 'session' | 'boardToast' | 'time' | 'say' | 'pendingToast' | 'openCard' | 'mysticCard' | 'roster' |
+  'houses' | 'fights' | 'side' | 'messageLog' | 'session' | 'boardToast' | 'time' | 'say' | 'pendingToast' | 'openCard' | 'mysticCard' | 'roster' |
   'jobCard' | 'textures' | 'legendCard' | 'openLegendStory' | 'sounds'
 >;
 
@@ -51,9 +51,9 @@ export class EventFeed {
     if (e.type === 'helm' && e.shipId === myId && (e.what === 'alarm' || e.what === 'evade' || e.what === 'attack' || e.what === 'alongside')) this.bell(e.what === 'alarm' ? 3 : 1); // SO-1: three strokes for the alarm, one for bearing away
     if (e.type === 'rumourBought' && e.shipId === myId) {
       const r = rumoursOf(world, myId).find((q) => q.id === e.rumourId); // TAV-1: the scroll in the tavern
-      if (r) sea.tavern.tell(rumourText(world, r, PORTS));
+      if (r) sea.houses.tavern.tell(rumourText(world, r, PORTS));
     }
-    if (e.type === 'villageStormed' && e.won && e.shipId === myId) sea.postAsUsual(e.villageId);
+    if (e.type === 'villageStormed' && e.won && e.shipId === myId) sea.fights.postAsUsual(e.villageId);
     if (sea.goals.goal && noteGoalEvent(sea.goals.goal, e, world, myId, sea.side === 'renegade')) sea.goals.goalFlashUntil = now + GOAL_FLASH_S;
   }
 

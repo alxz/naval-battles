@@ -63,9 +63,9 @@ function safeRead(key: string): string | null {
 type Sea = Pick<
   SeaScene,
   'sim' | 'counters' | 'arena' | 'ended' | 'ship' | 'myId' | 'banner' | 'cameraCentre' | 'elevationDeg' | 'wake' | 'rebuildShipImages' | 'messageLog' |
-  'boardToast' | 'time' | 'lan' | 'startArena' | 'panel' | 'started' | 'pendingToast' | 'rosterMemory' | 'captainsRead' | 'bosun' | 'navyNation' |
-  'startCareerNow' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'targetCircle' | 'setPaused' | 'hitFlash' | 'chartState' | 'joystick' | 'input' |
-  'settings' | 'touch' | 'paused' | 'boardScreen' | 'scale' | 'showArenaResults' | 'arenaLog' | 'arenaStartedAt'
+  'boardToast' | 'time' | 'lan' | 'arenaMode' | 'panel' | 'started' | 'pendingToast' | 'rosterMemory' | 'captainsRead' | 'bosun' | 'navyNation' |
+  'startCareerNow' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'testTarget' | 'setPaused' | 'hitFlash' | 'chartState' | 'joystick' | 'input' |
+  'settings' | 'touch' | 'paused' | 'boardScreen' | 'scale' | 'arenaLog'
 >;
 
 /** AU2-6: one battle of Solo or of a career from its first step to its end: a new world, the save, the way back, the log, END GAME. */
@@ -139,7 +139,7 @@ export class BattleSession {
   restart(): void {
     if (this.sea.lan.lanClient) return; // a LAN game has one battle: the host's
     if (this.sea.arena) {
-      this.sea.startArena();
+      this.sea.arenaMode.startArena();
       return;
     }
     const v = this.sea.panel.values;
@@ -217,7 +217,7 @@ export class BattleSession {
     this.sea.elevationDeg = this.sea.ship(this.sea.myId)?.elevationDeg ?? 5;
     this.sea.lastRudder = 0;
     this.sea.counters = newCounters();
-    this.sea.targetCircle = null;
+    this.sea.testTarget.targetCircle = null;
     this.sea.cameraCentre = null;
     this.sea.banner.hide();
     this.sea.ended = false;
@@ -367,7 +367,7 @@ export class BattleSession {
     this.sea.elevationDeg = this.sea.ship(this.sea.myId)?.elevationDeg ?? 5;
     this.sea.lastRudder = 0;
     this.sea.sim.queueCommand({ type: 'setRudder', shipId: this.sea.myId, value: 0, auto: true }); // AUD-1a: no key is held now: the rudder amidships (auto: a route goes on)
-    this.sea.targetCircle = null;
+    this.sea.testTarget.targetCircle = null;
     this.sea.cameraCentre = null;
     this.sea.hitFlash = [];
     this.sea.chartState.sightings = [];
@@ -411,7 +411,7 @@ export class BattleSession {
   endGame(): void {
     this.sea.setPaused(false);
     if (this.sea.arena) {
-      this.sea.showArenaResults();
+      this.sea.arenaMode.showArenaResults();
       return;
     }
     const { me, foes } = this.battleRows();
@@ -504,7 +504,7 @@ export class BattleSession {
     const world = this.sea.sim.world;
     // M3 step 7d: in a battle against bots, the battle's own log.
     const battle = !world.arena;
-    const text = !battle ? this.sea.arenaLog.text(world, this.sea.arenaStartedAt) : this.battleLog.size > 0 ? this.battleLog.text(world, this.battleStartedAt) : (safeRead(BATTLE_LOG_KEY) ?? 'No battle log yet.\n');
+    const text = !battle ? this.sea.arenaLog.text(world, this.sea.arenaMode.arenaStartedAt) : this.battleLog.size > 0 ? this.battleLog.text(world, this.battleStartedAt) : (safeRead(BATTLE_LOG_KEY) ?? 'No battle log yet.\n');
     const d = new Date();
     const two = (n: number): string => String(n).padStart(2, '0');
     const name = `naval-${battle ? 'battle' : 'arena'}-log-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.txt`;

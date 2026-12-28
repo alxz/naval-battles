@@ -31,9 +31,8 @@ type Sea = Pick<
   SeaScene,
   'arena' | 'sim' | 'paused' | 'setPaused' | 'session' | 'game' | 'scene' | 'events' | 'cameras' | 'add' | 'myId' | 'hullPercent' |
   'rebuildShipImages' | 'wake' | 'messageLog' | 'say' | 'touch' | 'strips' | 'ammoMenu' | 'arenaHud' | 'arenaSeed' | 'started' | 'hitFlash' |
-  'focusIndex' | 'autoFocus' | 'freeView' | 'cameraCentre' | 'timeScale' | 'panel' | 'arenaModes' | 'peaceShown' | 'ended' | 'arenaLog' |
-  'arenaStartedAt' | 'signButton' | 'signTarget' | 'seeSign' | 'side' | 'navyNation' | 'goals' | 'pendingToast' | 'elevationDeg' | 'ship' |
-  'shipImages' | 'counters'
+  'focusIndex' | 'arenaMode' | 'cameraCentre' | 'panel' | 'ended' | 'arenaLog' | 'signButton' | 'signTarget' | 'thumbs' | 'side' | 'navyNation' |
+  'goals' | 'pendingToast' | 'elevationDeg' | 'ship' | 'shipImages' | 'counters'
 > & Phaser.Scene;
 
 /** AU2-7: a LAN game on this page: the lobby, the line to the host (lost and found again), our ship there, a new sloop, the log for the host. The protocol itself lives in `net/`. */
@@ -245,13 +244,13 @@ export class LanSession {
     this.sea.wake.clear();
     this.sea.hitFlash = [];
     this.sea.focusIndex = 0;
-    this.sea.autoFocus = true;
-    this.sea.freeView = null;
+    this.sea.arenaMode.autoFocus = true;
+    this.sea.arenaMode.freeView = null;
     this.sea.cameraCentre = null;
-    this.sea.timeScale = 1;
+    this.sea.arenaMode.timeScale = 1;
     this.sea.panel.setArenaSpeed(1);
-    this.sea.arenaModes.clear();
-    this.sea.peaceShown = false;
+    this.sea.arenaMode.arenaModes.clear();
+    this.sea.arenaMode.peaceShown = false;
     this.sea.ended = false;
     this.sea.setPaused(false);
     this.sea.session.startBattleLog(c.seed);
@@ -265,7 +264,7 @@ export class LanSession {
     });
     this.sea.session.battleLog.add(0, `LAN: ${c.name} watches the host's arena (seed ${c.seed}, ${this.sea.sim.world.ships.length} ships)`);
     this.sea.arenaLog = new ArenaLog();
-    this.sea.arenaStartedAt = new Date().toLocaleString();
+    this.sea.arenaMode.arenaStartedAt = new Date().toLocaleString();
     const pilots = this.sea.sim.world.arena?.pilots ?? [];
     for (const line of headerLines(this.sea.sim.world, c.seed)) this.sea.arenaLog.add(0, line);
     this.sea.arenaLog.add(0, `arena watched from the host with ${pilots.length} bots (seed ${c.seed})`);
@@ -275,7 +274,7 @@ export class LanSession {
   private joinLan(c: LanClient): void {
     this.lanReady = true;
     this.sea.signButton ??= new SignButton(this.sea, (sign) => c.giveSign(sign, sign === 'hit' ? (this.sea.signTarget ?? undefined) : undefined));
-    c.onSign = (s) => this.sea.seeSign(s);
+    c.onSign = (s) => this.sea.thumbs.seeSign(s);
     this.lanTools?.destroy();
     this.lanTools = new LanTools(!c.guest, {
       onLogs: () => window.open(`${c.httpBase}/logs`, '_blank'),
