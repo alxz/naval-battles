@@ -1,5 +1,6 @@
 // FUN-1: the dice game "Liar" with the crew, a window over the whole screen. The ship sails on under it; an enemy in sight closes it (sim/dice.ts).
 // The first page tells the rules (Solo waits); then three men with their cups, the last word in the middle, your dice and your word at the bottom.
+import { shown } from '../view/lang';
 import { DICE } from '../sim/dice';
 import type { DiceBid, DiceGame } from '../sim/types';
 import { RULES, bidWords, changeBid, diceView, readyBid } from '../view/dice';
@@ -110,7 +111,7 @@ export class DiceWindow {
     if (!g && this.hadGame) return this.close(); // SAIL! (the scene tells why)
     this.hadGame = g !== undefined;
     if (!g && lan && (this.left -= seconds) <= 0) return this.close();
-    this.clock.textContent = g ? '' : lan ? `${Math.ceil(this.left)} S` : 'PAUSED';
+    this.clock.textContent = shown(g ? '' : lan ? `${Math.ceil(this.left)} S` : 'PAUSED');
     if (!g) return this.paintRules();
     const turn = `${g.round}|${g.phase}|${g.turn}|${g.bid?.count ?? 0}|${g.bid?.face ?? 0}`;
     if (turn !== this.turnKey) {

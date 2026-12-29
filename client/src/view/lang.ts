@@ -108,6 +108,7 @@ function formOf(e: Entry, n: number): string {
  */
 interface Pattern {
   test: RegExp;
+  strict: RegExp; // L10N-4: the same with its own letters in their own case
   hint: string; // its longest run of letters, in capitals: a text without it cannot match
   letters: number; // the more letters of its own, the surer the match
   loud: boolean; // the English phrase is written in capitals
@@ -138,7 +139,7 @@ function build(): { exact: Map<string, Entry>; made: Pattern[] } {
     const letters = letterCount(parts.join(''));
     if (letters === 0) continue;
     // almost no letters of its own ("{0} M"), or a word that counts ("{0} GOLD"): the place takes a number only, or it would swallow every text that ends so
-    const place = (no: number): string => (letters < 3 || new RegExp(`\\{${no}\\} (GOLD|MEN|BOW|STERN|SHIPS?|VILLAGES|T|M|S|MIN)\\b`, 'i').test(en) ? NUMBER : '(.*?)');
+    const place = (no: number): string => (letters < 3 || en === 'YOU {0}' || new RegExp(`\\{${no}\\} (GOLD|MEN|BOW|STERN|SHIPS?|VILLAGES|T|M|KM|S|MIN)\\b`, 'i').test(en) ? NUMBER : '(.*?)');
     const source = parts
       .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .reduce((a, p, i) => `${a}${places.indexOf(places[i - 1]!) < i - 1 ? `\\k<p${places[i - 1]}>` : `(?<p${places[i - 1]}>${place(places[i - 1]!).slice(1)}`}${p}`);
@@ -148,7 +149,7 @@ function build(): { exact: Map<string, Entry>; made: Pattern[] } {
       if (other.loud !== loud) other.twin = entry;
       continue;
     }
-    made.push({ loud, test: new RegExp(`^${source}$`, 'is'), hint: parts.reduce((a, p) => (letterCount(p) > letterCount(a) ? p : a), '').trim().toUpperCase(), letters, entry });
+    made.push({ loud, test: new RegExp(`^${source}$`, 'is'), strict: new RegExp(`^${source}$`, 's'), hint: parts.reduce((a, p) => (letterCount(p) > letterCount(a) ? p : a), '').trim().toUpperCase(), letters, entry });
   }
   made.sort((a, b) => b.letters - a.letters || b.test.source.length - a.test.source.length);
   return { exact, made };
@@ -168,7 +169,8 @@ function phrase(text: string): string | null {
   if (low !== undefined) return hush(typeof low === 'string' ? low : low.one).trim();
   for (const p of patterns.made) {
     if (!capitals.includes(p.hint)) continue;
-    const m = p.test.exec(text);
+    // a phrase in capitals is not found inside an ordinary sentence ('{0} AGAINST {1}' in 'shutters closed against the heat')
+    const m = (p.loud && !quiet && p.twin === undefined ? p.strict : p.test).exec(text);
     if (!m?.groups) continue;
     const args: string[] = [];
     for (const [k, v] of Object.entries(m.groups)) args[Number(k.slice(1))] = v;
@@ -202,7 +204,7 @@ function piece(text: string): string {
     // one phrase may have the sign inside it: first look for a place where one of the two sides is known as a whole
     for (let i = 1; parts.length > 3 && i < parts.length; i += 2) {
       const [head, rest] = [parts.slice(0, i).join(''), parts.slice(i + 1).join('')];
-      if (phrase(rest) !== null || phrase(head + (/^[.!?]/.exec(parts[i]!)?.[0] ?? '')) !== null) return sentence(head, parts[i]) + glue(parts[i]!) + around(rest, piece);
+      if (phrase(rest) !== null || (i > 1 && phrase(head) !== null) || phrase(head + (/^[.!?]/.exec(parts[i]!)?.[0] ?? '')) !== null) return sentence(head, parts[i]) + glue(parts[i]!) + around(rest, piece);
     }
     const made = parts.map((p, i) => (i % 2 === 1 ? glue(p) : sentence(p, parts[i + 1])));
     if (made.some((p, i) => p !== parts[i])) return made.join('');

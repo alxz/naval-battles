@@ -1,6 +1,7 @@
 // Audit of 5 Dec (D105): a small page dialog that asks for the code of the day over the game (the gear in Solo).
 // It is a real <input>, so a phone's keyboard comes up and pasting works. Three wrong answers close it.
 // The rule for the words is in view/arenaCode.ts; what an unlock opens is in view/devUnlock.ts.
+import { shown } from '../view/lang';
 import { codeMatches, dayKey } from '../view/arenaCode';
 import { unlockDev } from '../view/devUnlock';
 
@@ -21,7 +22,7 @@ export class CodeDialog {
     const box = document.createElement('div');
     box.style.cssText = 'background:#10243c;border:2px solid #cfe6f7;padding:14px;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:90vw';
     const title = document.createElement('div');
-    title.textContent = 'CODE OF THE DAY';
+    title.textContent = shown('CODE OF THE DAY');
     title.style.color = '#ffe066';
     const input = document.createElement('input');
     input.type = 'text';
@@ -61,7 +62,7 @@ export class CodeDialog {
 
   private button(text: string, act: () => void): HTMLButtonElement {
     const b = document.createElement('button');
-    b.textContent = text;
+    b.textContent = shown(text);
     b.style.cssText = 'font:12px "Press Start 2P",monospace;color:#cfe6f7;background:#1c3a5c;border:2px solid #cfe6f7;padding:8px 12px;cursor:pointer';
     b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -101,7 +102,7 @@ export class CodeDialog {
       this.hide();
       return;
     }
-    this.note.textContent = `WRONG CODE (${TRIES - this.tries} LEFT)`;
+    this.note.textContent = shown(`WRONG CODE (${TRIES - this.tries} LEFT)`);
     this.input.value = '';
     this.input.focus();
   }

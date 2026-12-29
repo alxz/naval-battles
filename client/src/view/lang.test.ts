@@ -78,7 +78,11 @@ describe('L10N-1 the dictionaries', () => {
     // a side that would be named twice, the "s" of a plural: one place less is right
     const fewer = /^YOU HIT A SHIP OF |^Your flag is \{0\}|^\{0\} sunk, \{1\} trader\{2\}/;
     it(`${l}: the same places {0} as in English, in every form`, () => {
-      for (const [en, e] of all) for (const f of forms(e)) expect(places(f), en).toBe(fewer.test(en) ? places(en).split(' ').slice(0, places(f).split(' ').length).join(' ') : places(en));
+      for (const [en, e] of all) for (const f of forms(e)) {
+        // L10N-4: a place glued to a word is the "S" of an English plural ("ROPE{1}"): another language may leave it out
+        const noS = places(en.replace(/([A-Z])\{\d\}/g, '$1'));
+        if (places(f) !== noS) expect(places(f), en).toBe(fewer.test(en) ? places(en).split(' ').slice(0, places(f).split(' ').length).join(' ') : places(en));
+      }
     });
     it(`${l}: only letters that the pixel fonts have`, () => {
       // Latin-1, Œ œ, the Russian letters, and the few signs of the fonts

@@ -1,5 +1,6 @@
 // FUN-1: the card of a small incident on board: a picture, a few words, two or three answers with what they bring (view/aboard.ts). In Solo and in
 // a career the sea stands still under it. On a LAN it does not: a button knocks first, and the card covers only its own place.
+import { shown } from '../view/lang';
 import type { IncidentView } from '../view/aboard';
 import type { IncidentAnswer } from '../sim/types';
 import { WindowKeys, button, el, faceEl, keepTouches } from './crewDom';
@@ -65,12 +66,12 @@ export class IncidentCard {
     }
     if (!this.isOpen()) {
       if (left === null) this.open();
-      else this.knock.textContent = `${view.title} ${Math.ceil(left)}`;
+      else this.knock.textContent = `${shown(view.title)} ${Math.ceil(left)}`;
     }
     this.show(this.knock, !this.isOpen());
     if (!this.isOpen()) return;
     this.root.classList.toggle('in-lan', left !== null);
-    this.clock.textContent = left === null ? 'PAUSED' : `${Math.ceil(left)} S`;
+    this.clock.textContent = shown(left === null ? 'PAUSED' : `${Math.ceil(left)} S`);
     const key = JSON.stringify(view);
     if (key === this.key) return;
     this.key = key;
@@ -112,7 +113,7 @@ export class IncidentCard {
 
   private paint(v: IncidentView): void {
     const words = el('div', 'in-words');
-    words.append(el('p', '', v.story), el('p', 'in-speech', `"${v.speech}"`));
+    words.append(el('p', '', v.story), el('p', 'in-speech', `"${shown(v.speech)}"`));
     const top = el('div', 'in-top');
     top.append(faceEl(v.face, 'in-face'), words);
     this.page.replaceChildren(el('h1', 'in-title', v.title), top, ...v.answers.map((a) => {

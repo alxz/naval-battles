@@ -65,7 +65,7 @@
  {
   "en": "  AUTO...",
   "where": [
-   "scenes/BoardScreen.ts:1368"
+   "scenes/BoardScreen.ts:1369"
   ],
   "uses": 1,
   "placeholders": [],
@@ -499,8 +499,8 @@
   "en": "\"Press Start 2P\", monospace",
   "where": [
    "scenes/HydraView.ts:18",
-   "scenes/LanTools.ts:7",
-   "scenes/LobbyPanel.ts:19"
+   "scenes/LanTools.ts:8",
+   "scenes/LobbyPanel.ts:20"
   ],
   "uses": 4,
   "placeholders": [],
@@ -638,7 +638,7 @@
  {
   "en": "+{0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:282",
+   "scenes/BoardScreen.ts:283",
    "view/aboard.ts:53",
    "view/aboard.ts:107"
   ],
@@ -723,7 +723,7 @@
  {
   "en": ", A FIELD GUN",
   "where": [
-   "scenes/AssaultScreen.ts:865"
+   "scenes/AssaultScreen.ts:866"
   ],
   "uses": 1,
   "placeholders": [],
@@ -732,7 +732,7 @@
  {
   "en": ", A POWDER KEG FOR THE GATE",
   "where": [
-   "scenes/AssaultScreen.ts:865"
+   "scenes/AssaultScreen.ts:866"
   ],
   "uses": 1,
   "placeholders": [],
@@ -786,7 +786,7 @@
  {
   "en": ", CHEST {0}%",
   "where": [
-   "scenes/AssaultScreen.ts:844"
+   "scenes/AssaultScreen.ts:845"
   ],
   "uses": 1,
   "placeholders": [
@@ -860,7 +860,7 @@
  {
   "en": "-{0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:288",
+   "scenes/BoardScreen.ts:289",
    "view/aboard.ts:54"
   ],
   "uses": 2,
@@ -994,8 +994,8 @@
  {
   "en": "< BACK",
   "where": [
-   "scenes/AssaultScreen.ts:649",
-   "scenes/AssaultScreen.ts:797"
+   "scenes/AssaultScreen.ts:650",
+   "scenes/AssaultScreen.ts:798"
   ],
   "uses": 2,
   "placeholders": [],
@@ -1013,7 +1013,7 @@
  {
   "en": "<div class=\"di-page\"></div><div class=\"di-clock\"></div><button class=\"di-fs\" aria-label=\"text size\"></button><button class=\"di-x\" aria-label=\"close\">X</button><div class=\"di-ask\"></div>",
   "where": [
-   "scenes/DiceWindow.ts:49"
+   "scenes/DiceWindow.ts:50"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1022,7 +1022,7 @@
  {
   "en": "<div class=\"in-card\"><div class=\"in-page\"></div><div class=\"in-clock\"></div><button class=\"in-fs\" aria-label=\"text size\"></button><button class=\"in-x\" aria-label=\"close\">X</button></div>",
   "where": [
-   "scenes/IncidentCard.ts:33"
+   "scenes/IncidentCard.ts:34"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1488,7 +1488,7 @@
  {
   "en": "A ONE COUNTS AS ANY FACE",
   "where": [
-   "scenes/DiceWindow.ts:223"
+   "scenes/DiceWindow.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1802,7 +1802,7 @@
  {
   "en": "A fresh breeze",
   "where": [
-   "view/gazette.ts:55"
+   "view/gazette.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1811,7 +1811,7 @@
  {
   "en": "A light breeze",
   "where": [
-   "view/gazette.ts:55"
+   "view/gazette.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1820,7 +1820,7 @@
  {
   "en": "A quiet day on the quays: no ship came in.",
   "where": [
-   "view/gazette.ts:87"
+   "view/gazette.ts:94"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1847,7 +1847,7 @@
  {
   "en": "A squall",
   "where": [
-   "view/gazette.ts:73"
+   "view/gazette.ts:74"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1867,7 +1867,7 @@
  {
   "en": "A strong wind",
   "where": [
-   "view/gazette.ts:55"
+   "view/gazette.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1954,7 +1954,7 @@
  {
   "en": "AFTER THE FIRST WAVE",
   "where": [
-   "scenes/BoardScreen.ts:926"
+   "scenes/BoardScreen.ts:927"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1963,7 +1963,7 @@
  {
   "en": "AFTER {0} WAVE{1}",
   "where": [
-   "scenes/BoardScreen.ts:289"
+   "scenes/BoardScreen.ts:290"
   ],
   "uses": 1,
   "placeholders": [
@@ -1975,7 +1975,7 @@
  {
   "en": "AGAIN: {0} GOLD",
   "where": [
-   "scenes/DiceWindow.ts:242"
+   "scenes/DiceWindow.ts:243"
   ],
   "uses": 1,
   "placeholders": [
@@ -1986,7 +1986,7 @@
  {
   "en": "AGAINST YOU: {0}",
   "where": [
-   "scenes/LobbyPanel.ts:208"
+   "scenes/LobbyPanel.ts:209"
   ],
   "uses": 1,
   "placeholders": [
@@ -2123,7 +2123,7 @@
  {
   "en": "ALL AWAKE",
   "where": [
-   "scenes/AssaultScreen.ts:58"
+   "scenes/AssaultScreen.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2183,7 +2183,7 @@
  {
   "en": "ALL ROPES ARE CUT",
   "where": [
-   "scenes/BoardScreen.ts:287"
+   "scenes/BoardScreen.ts:288"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2192,7 +2192,7 @@
  {
   "en": "ALSO",
   "where": [
-   "view/gazette.ts:90"
+   "view/gazette.ts:97"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2210,7 +2210,7 @@
  {
   "en": "AMBUSH IN THE BUSHES! {0} MEN FELL",
   "where": [
-   "scenes/AssaultScreen.ts:347"
+   "scenes/AssaultScreen.ts:348"
   ],
   "uses": 1,
   "placeholders": [
@@ -2454,7 +2454,7 @@
  {
   "en": "AT NIGHT",
   "where": [
-   "scenes/AssaultScreen.ts:58"
+   "scenes/AssaultScreen.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2501,7 +2501,7 @@
  {
   "en": "AT {0}",
   "where": [
-   "scenes/BoardScreen.ts:1250"
+   "scenes/BoardScreen.ts:1251"
   ],
   "uses": 1,
   "placeholders": [
@@ -2548,9 +2548,9 @@
  {
   "en": "AUTO",
   "where": [
-   "scenes/BoardScreen.ts:1203",
-   "scenes/BoardScreen.ts:1260",
-   "scenes/BoardScreen.ts:1273"
+   "scenes/BoardScreen.ts:1204",
+   "scenes/BoardScreen.ts:1261",
+   "scenes/BoardScreen.ts:1274"
   ],
   "uses": 7,
   "placeholders": [],
@@ -2568,7 +2568,7 @@
  {
   "en": "AUTO IN {0}",
   "where": [
-   "scenes/BoardScreen.ts:1272"
+   "scenes/BoardScreen.ts:1273"
   ],
   "uses": 1,
   "placeholders": [
@@ -2655,8 +2655,8 @@
   "en": "BACK",
   "where": [
    "scenes/ArenaResults.ts:117",
-   "scenes/AssaultScreen.ts:790",
-   "scenes/BoardScreen.ts:1323"
+   "scenes/AssaultScreen.ts:791",
+   "scenes/BoardScreen.ts:1324"
   ],
   "uses": 9,
   "placeholders": [],
@@ -2694,8 +2694,8 @@
  {
   "en": "BACK!",
   "where": [
-   "scenes/BoardScreen.ts:280",
-   "scenes/BoardScreen.ts:286"
+   "scenes/BoardScreen.ts:281",
+   "scenes/BoardScreen.ts:287"
   ],
   "uses": 2,
   "placeholders": [],
@@ -2713,7 +2713,7 @@
  {
   "en": "BACK|page",
   "where": [
-   "scenes/PortCard.ts:414"
+   "scenes/PortCard.ts:415"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2749,7 +2749,7 @@
  {
   "en": "BATTLE LOG",
   "where": [
-   "scenes/BoardScreen.ts:1379"
+   "scenes/BoardScreen.ts:1380"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2777,7 +2777,7 @@
  {
   "en": "BEATS HOLD",
   "where": [
-   "scenes/AssaultScreen.ts:63",
+   "scenes/AssaultScreen.ts:64",
    "scenes/WallsScreen.ts:49"
   ],
   "uses": 2,
@@ -2787,7 +2787,7 @@
  {
   "en": "BEATS RUSH",
   "where": [
-   "scenes/AssaultScreen.ts:63",
+   "scenes/AssaultScreen.ts:64",
    "scenes/WallsScreen.ts:49"
   ],
   "uses": 2,
@@ -2797,7 +2797,7 @@
  {
   "en": "BEATS VOLLEY",
   "where": [
-   "scenes/AssaultScreen.ts:63",
+   "scenes/AssaultScreen.ts:64",
    "scenes/WallsScreen.ts:49"
   ],
   "uses": 2,
@@ -2807,7 +2807,7 @@
  {
   "en": "BEATS {0}",
   "where": [
-   "scenes/BoardScreen.ts:1228"
+   "scenes/BoardScreen.ts:1229"
   ],
   "uses": 1,
   "placeholders": [
@@ -2818,7 +2818,7 @@
  {
   "en": "BEFORE THE STORM",
   "where": [
-   "scenes/AssaultScreen.ts:561"
+   "scenes/AssaultScreen.ts:562"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2916,7 +2916,7 @@
  {
   "en": "BLOCK ROAD",
   "where": [
-   "scenes/AssaultScreen.ts:837"
+   "scenes/AssaultScreen.ts:838"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2962,7 +2962,7 @@
  {
   "en": "BOARDED BY A {0}!",
   "where": [
-   "scenes/BoardScreen.ts:246"
+   "scenes/BoardScreen.ts:247"
   ],
   "uses": 1,
   "placeholders": [
@@ -3006,7 +3006,7 @@
  {
   "en": "BOARDERS",
   "where": [
-   "scenes/BoardScreen.ts:1296",
+   "scenes/BoardScreen.ts:1297",
    "view/shipConsole.ts:75"
   ],
   "uses": 2,
@@ -3141,7 +3141,7 @@
  {
   "en": "BOMBS",
   "where": [
-   "scenes/BoardScreen.ts:1315"
+   "scenes/BoardScreen.ts:1316"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3159,8 +3159,8 @@
  {
   "en": "BOSUN",
   "where": [
-   "scenes/AssaultScreen.ts:957",
-   "scenes/BoardScreen.ts:1251",
+   "scenes/AssaultScreen.ts:958",
+   "scenes/BoardScreen.ts:1252",
    "view/messageLog.ts:39"
   ],
   "uses": 4,
@@ -3170,7 +3170,7 @@
  {
   "en": "BOSUN, {0} MEN. ODDS: {1}",
   "where": [
-   "scenes/AssaultScreen.ts:804"
+   "scenes/AssaultScreen.ts:805"
   ],
   "uses": 1,
   "placeholders": [
@@ -3204,7 +3204,7 @@
  {
   "en": "BOSUN: {0} MEN",
   "where": [
-   "scenes/AssaultScreen.ts:873"
+   "scenes/AssaultScreen.ts:874"
   ],
   "uses": 1,
   "placeholders": [
@@ -3271,7 +3271,7 @@
  {
   "en": "BREAK OFF",
   "where": [
-   "scenes/AssaultScreen.ts:650"
+   "scenes/AssaultScreen.ts:651"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3302,7 +3302,7 @@
  {
   "en": "BRIBE",
   "where": [
-   "scenes/AssaultScreen.ts:55"
+   "scenes/AssaultScreen.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3320,7 +3320,7 @@
  {
   "en": "BRIBE GUARD",
   "where": [
-   "scenes/AssaultScreen.ts:54"
+   "scenes/AssaultScreen.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3329,7 +3329,7 @@
  {
   "en": "BRIBE {0}",
   "where": [
-   "scenes/AssaultScreen.ts:789"
+   "scenes/AssaultScreen.ts:790"
   ],
   "uses": 1,
   "placeholders": [
@@ -3443,7 +3443,7 @@
  {
   "en": "BURN THE FIELD",
   "where": [
-   "scenes/AssaultScreen.ts:913"
+   "scenes/AssaultScreen.ts:914"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3461,7 +3461,7 @@
  {
   "en": "BUSHES! HOLD IS SAFEST IF AN AMBUSH WAITS",
   "where": [
-   "scenes/AssaultScreen.ts:283"
+   "scenes/AssaultScreen.ts:284"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3488,7 +3488,7 @@
  {
   "en": "BUY",
   "where": [
-   "scenes/AssaultScreen.ts:55"
+   "scenes/AssaultScreen.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3506,7 +3506,7 @@
  {
   "en": "BUY THEM",
   "where": [
-   "scenes/AssaultScreen.ts:54"
+   "scenes/AssaultScreen.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3515,7 +3515,7 @@
  {
   "en": "BY HUNGER",
   "where": [
-   "scenes/AssaultScreen.ts:786"
+   "scenes/AssaultScreen.ts:787"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3591,7 +3591,7 @@
  {
   "en": "CANCEL",
   "where": [
-   "scenes/CodeDialog.ts:41",
+   "scenes/CodeDialog.ts:42",
    "scenes/TitleScene.ts:173",
    "scenes/TitleScene.ts:354"
   ],
@@ -3642,7 +3642,7 @@
  {
   "en": "CAPTAIN {0} COMMANDS THEM",
   "where": [
-   "scenes/AssaultScreen.ts:618"
+   "scenes/AssaultScreen.ts:619"
   ],
   "uses": 1,
   "placeholders": [
@@ -3805,7 +3805,7 @@
  {
   "en": "CAST",
   "where": [
-   "scenes/BoardScreen.ts:283"
+   "scenes/BoardScreen.ts:284"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3853,7 +3853,7 @@
  {
   "en": "CAUGHT! THE VILLAGE IS UP",
   "where": [
-   "scenes/AssaultScreen.ts:224"
+   "scenes/AssaultScreen.ts:225"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3970,7 +3970,7 @@
  {
   "en": "CHEST {0}%",
   "where": [
-   "scenes/AssaultScreen.ts:838"
+   "scenes/AssaultScreen.ts:839"
   ],
   "uses": 1,
   "placeholders": [
@@ -3999,7 +3999,7 @@
  {
   "en": "CHOOSE A STYLE",
   "where": [
-   "scenes/BoardScreen.ts:470"
+   "scenes/BoardScreen.ts:471"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4130,7 +4130,7 @@
  {
   "en": "CODE",
   "where": [
-   "scenes/LobbyPanel.ts:66"
+   "scenes/LobbyPanel.ts:67"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4139,7 +4139,7 @@
  {
   "en": "CODE OF THE DAY",
   "where": [
-   "scenes/CodeDialog.ts:24"
+   "scenes/CodeDialog.ts:25"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4266,8 +4266,8 @@
  {
   "en": "CONTINUE",
   "where": [
-   "scenes/AssaultScreen.ts:970",
-   "scenes/BoardScreen.ts:1379",
+   "scenes/AssaultScreen.ts:971",
+   "scenes/BoardScreen.ts:1380",
    "scenes/WallsScreen.ts:478"
   ],
   "uses": 4,
@@ -4377,7 +4377,7 @@
  {
   "en": "CUT!",
   "where": [
-   "scenes/BoardScreen.ts:281"
+   "scenes/BoardScreen.ts:282"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4386,7 +4386,7 @@
  {
   "en": "CUTTERS",
   "where": [
-   "scenes/BoardScreen.ts:1296"
+   "scenes/BoardScreen.ts:1297"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4527,7 +4527,7 @@
  {
   "en": "DEMAND",
   "where": [
-   "scenes/BoardScreen.ts:1349"
+   "scenes/BoardScreen.ts:1350"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4545,7 +4545,7 @@
  {
   "en": "DEMAND THEIR GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1334"
+   "scenes/BoardScreen.ts:1335"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4554,9 +4554,9 @@
  {
   "en": "DETAILS",
   "where": [
-   "scenes/BoardScreen.ts:1208",
-   "scenes/BoardScreen.ts:1263",
-   "scenes/BoardScreen.ts:1286"
+   "scenes/BoardScreen.ts:1209",
+   "scenes/BoardScreen.ts:1264",
+   "scenes/BoardScreen.ts:1287"
   ],
   "uses": 3,
   "placeholders": [],
@@ -5134,7 +5134,7 @@
  {
   "en": "FELLED TREES ON THE PATH: ONE ROUND MORE",
   "where": [
-   "scenes/AssaultScreen.ts:392"
+   "scenes/AssaultScreen.ts:393"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5202,7 +5202,7 @@
  {
   "en": "FIGHT ON",
   "where": [
-   "scenes/BoardScreen.ts:1370",
+   "scenes/BoardScreen.ts:1371",
    "scenes/DefenceCard.ts:83",
    "scenes/WallsScreen.ts:433"
   ],
@@ -5506,7 +5506,7 @@
  {
   "en": "FREE!",
   "where": [
-   "scenes/BoardScreen.ts:287"
+   "scenes/BoardScreen.ts:288"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5596,8 +5596,8 @@
  {
   "en": "FROM THE SEA",
   "where": [
-   "view/gazette.ts:89",
-   "view/gazette.ts:90"
+   "view/gazette.ts:96",
+   "view/gazette.ts:97"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5642,7 +5642,7 @@
  {
   "en": "Fair skies all round, the harbour master says.",
   "where": [
-   "view/gazette.ts:83"
+   "view/gazette.ts:90"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5766,8 +5766,8 @@
  {
   "en": "GET UP",
   "where": [
-   "scenes/DiceWindow.ts:100",
-   "scenes/DiceWindow.ts:242"
+   "scenes/DiceWindow.ts:101",
+   "scenes/DiceWindow.ts:243"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5776,7 +5776,7 @@
  {
   "en": "GET UP FROM THE GAME?",
   "where": [
-   "scenes/DiceWindow.ts:101"
+   "scenes/DiceWindow.ts:102"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5848,7 +5848,7 @@
  {
   "en": "GIVE UP",
   "where": [
-   "scenes/BoardScreen.ts:289"
+   "scenes/BoardScreen.ts:290"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5886,7 +5886,7 @@
  {
   "en": "GO HELP",
   "where": [
-   "scenes/AssaultScreen.ts:947"
+   "scenes/AssaultScreen.ts:948"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6383,8 +6383,8 @@
  {
   "en": "GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1207",
-   "scenes/BoardScreen.ts:1261",
+   "scenes/BoardScreen.ts:1208",
+   "scenes/BoardScreen.ts:1262",
    "view/arenaResults.ts:83"
   ],
   "uses": 4,
@@ -6479,7 +6479,7 @@
  {
   "en": "GRAPPLED! {0} MEN AGAINST A {1}",
   "where": [
-   "scenes/BoardScreen.ts:246"
+   "scenes/BoardScreen.ts:247"
   ],
   "uses": 1,
   "placeholders": [
@@ -6513,7 +6513,7 @@
  {
   "en": "GRENADES",
   "where": [
-   "scenes/BoardScreen.ts:1315",
+   "scenes/BoardScreen.ts:1316",
    "view/assaultView.ts:26",
    "view/shipConsole.ts:87"
   ],
@@ -6608,7 +6608,7 @@
  {
   "en": "GUIDE",
   "where": [
-   "scenes/AssaultScreen.ts:55"
+   "scenes/AssaultScreen.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6734,7 +6734,7 @@
  {
   "en": "HALF LEAVE",
   "where": [
-   "scenes/AssaultScreen.ts:789"
+   "scenes/AssaultScreen.ts:790"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6743,7 +6743,7 @@
  {
   "en": "HALF THAT WATCH SLIPS AWAY",
   "where": [
-   "scenes/AssaultScreen.ts:223"
+   "scenes/AssaultScreen.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6808,7 +6808,7 @@
  {
   "en": "HE BURNS THE FIELD",
   "where": [
-   "scenes/AssaultScreen.ts:867"
+   "scenes/AssaultScreen.ts:868"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6817,7 +6817,7 @@
  {
   "en": "HE CHOOSES",
   "where": [
-   "scenes/AssaultScreen.ts:936"
+   "scenes/AssaultScreen.ts:937"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6868,7 +6868,7 @@
  {
   "en": "HE IS IN",
   "where": [
-   "scenes/AssaultScreen.ts:58"
+   "scenes/AssaultScreen.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6904,7 +6904,7 @@
  {
   "en": "HE OFFERS TERMS",
   "where": [
-   "scenes/AssaultScreen.ts:926"
+   "scenes/AssaultScreen.ts:927"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6951,7 +6951,7 @@
  {
   "en": "HE WAITS FOR YOU",
   "where": [
-   "scenes/AssaultScreen.ts:916"
+   "scenes/AssaultScreen.ts:917"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7273,7 +7273,7 @@
  {
   "en": "HOLDERS",
   "where": [
-   "scenes/BoardScreen.ts:1296"
+   "scenes/BoardScreen.ts:1297"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7347,7 +7347,7 @@
  {
   "en": "HUNGER FIGHTS FOR YOU",
   "where": [
-   "scenes/AssaultScreen.ts:786"
+   "scenes/AssaultScreen.ts:787"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7462,7 +7462,7 @@
  {
   "en": "Hardly a breath of wind",
   "where": [
-   "view/gazette.ts:55"
+   "view/gazette.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7518,8 +7518,8 @@
  {
   "en": "I COMMAND",
   "where": [
-   "scenes/AssaultScreen.ts:875",
-   "scenes/AssaultScreen.ts:950"
+   "scenes/AssaultScreen.ts:876",
+   "scenes/AssaultScreen.ts:951"
   ],
   "uses": 2,
   "placeholders": [],
@@ -7573,7 +7573,7 @@
  {
   "en": "IF NOT, WE STORM",
   "where": [
-   "scenes/AssaultScreen.ts:928"
+   "scenes/AssaultScreen.ts:929"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7710,7 +7710,7 @@
  {
   "en": "IN THE HARBOUR",
   "where": [
-   "view/gazette.ts:87"
+   "view/gazette.ts:94"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7757,7 +7757,7 @@
  {
   "en": "IS OVER",
   "where": [
-   "scenes/BoardScreen.ts:621"
+   "scenes/BoardScreen.ts:622"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7899,7 +7899,7 @@
  {
   "en": "ITEMS ABOARD {0}",
   "where": [
-   "scenes/BoardScreen.ts:1318"
+   "scenes/BoardScreen.ts:1319"
   ],
   "uses": 1,
   "placeholders": [
@@ -7910,7 +7910,7 @@
  {
   "en": "ITEMS LEFT {0}   MEN {1} OF {2}",
   "where": [
-   "scenes/AssaultScreen.ts:906"
+   "scenes/AssaultScreen.ts:907"
   ],
   "uses": 1,
   "placeholders": [
@@ -8300,7 +8300,7 @@
  {
   "en": "LAN",
   "where": [
-   "scenes/LanTools.ts:38",
+   "scenes/LanTools.ts:39",
    "scenes/TitleScene.ts:319",
    "view/splash.ts:12"
   ],
@@ -8467,7 +8467,7 @@
  {
   "en": "LAST STAND",
   "where": [
-   "scenes/AssaultScreen.ts:562",
+   "scenes/AssaultScreen.ts:563",
    "scenes/WallsScreen.ts:311",
    "view/defenceView.ts:52"
   ],
@@ -8506,8 +8506,8 @@
   "en": "LEAVE",
   "where": [
    "scenes/ArenaHud.ts:105",
-   "scenes/AssaultScreen.ts:651",
-   "scenes/AssaultScreen.ts:952"
+   "scenes/AssaultScreen.ts:652",
+   "scenes/AssaultScreen.ts:953"
   ],
   "uses": 6,
   "placeholders": [],
@@ -8516,8 +8516,8 @@
  {
   "en": "LEAVE  -{0} G",
   "where": [
-   "scenes/AssaultScreen.ts:651",
-   "scenes/AssaultScreen.ts:952"
+   "scenes/AssaultScreen.ts:652",
+   "scenes/AssaultScreen.ts:953"
   ],
   "uses": 2,
   "placeholders": [
@@ -8727,7 +8727,7 @@
  {
   "en": "LIAR!",
   "where": [
-   "scenes/DiceWindow.ts:238"
+   "scenes/DiceWindow.ts:239"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8736,7 +8736,7 @@
  {
   "en": "LIAR: DICE WITH THE CREW",
   "where": [
-   "scenes/DiceWindow.ts:177"
+   "scenes/DiceWindow.ts:178"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8820,7 +8820,7 @@
  {
   "en": "LINE 1",
   "where": [
-   "scenes/BoardScreen.ts:1296"
+   "scenes/BoardScreen.ts:1297"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8829,7 +8829,7 @@
  {
   "en": "LINE 2",
   "where": [
-   "scenes/BoardScreen.ts:1296"
+   "scenes/BoardScreen.ts:1297"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8847,7 +8847,7 @@
  {
   "en": "LIT BY A FIRE",
   "where": [
-   "scenes/AssaultScreen.ts:851",
+   "scenes/AssaultScreen.ts:852",
    "scenes/landSigns.ts:19"
   ],
   "uses": 2,
@@ -8896,8 +8896,8 @@
   "en": "LOG",
   "where": [
    "scenes/ArenaHud.ts:104",
-   "scenes/BoardScreen.ts:1206",
-   "scenes/BoardScreen.ts:1379"
+   "scenes/BoardScreen.ts:1207",
+   "scenes/BoardScreen.ts:1380"
   ],
   "uses": 5,
   "placeholders": [],
@@ -8935,7 +8935,7 @@
  {
   "en": "LOGS (HOST PAGE)",
   "where": [
-   "scenes/LanTools.ts:41"
+   "scenes/LanTools.ts:42"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8964,7 +8964,7 @@
  {
   "en": "LOST",
   "where": [
-   "scenes/BoardScreen.ts:285",
+   "scenes/BoardScreen.ts:286",
    "view/goalsPage.ts:81"
   ],
   "uses": 2,
@@ -9082,7 +9082,7 @@
  {
   "en": "MAKE A PLAN",
   "where": [
-   "scenes/AssaultScreen.ts:840"
+   "scenes/AssaultScreen.ts:841"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9167,7 +9167,7 @@
  {
   "en": "MEN",
   "where": [
-   "scenes/BoardScreen.ts:1244",
+   "scenes/BoardScreen.ts:1245",
    "view/shipConsole.ts:72"
   ],
   "uses": 2,
@@ -9330,7 +9330,7 @@
  {
   "en": "MENU",
   "where": [
-   "scenes/BoardScreen.ts:1172"
+   "scenes/BoardScreen.ts:1173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9367,7 +9367,7 @@
  {
   "en": "MID",
   "where": [
-   "scenes/AssaultScreen.ts:890",
+   "scenes/AssaultScreen.ts:891",
    "scenes/WallsScreen.ts:356"
   ],
   "uses": 2,
@@ -9388,7 +9388,7 @@
  {
   "en": "MORE",
   "where": [
-   "scenes/PortCard.ts:677",
+   "scenes/PortCard.ts:678",
    "view/touchMenu.ts:82"
   ],
   "uses": 2,
@@ -9629,9 +9629,9 @@
  {
   "en": "NEW SEA",
   "where": [
-   "scenes/LanTools.ts:43",
-   "scenes/LanTools.ts:102",
-   "scenes/LanTools.ts:109"
+   "scenes/LanTools.ts:44",
+   "scenes/LanTools.ts:103",
+   "scenes/LanTools.ts:110"
   ],
   "uses": 3,
   "placeholders": [],
@@ -9640,9 +9640,9 @@
  {
   "en": "NEW SEA (RESTART THE HOST)",
   "where": [
-   "scenes/LobbyPanel.ts:84",
-   "scenes/LobbyPanel.ts:147",
-   "scenes/LobbyPanel.ts:154"
+   "scenes/LobbyPanel.ts:85",
+   "scenes/LobbyPanel.ts:148",
+   "scenes/LobbyPanel.ts:155"
   ],
   "uses": 4,
   "placeholders": [],
@@ -9672,7 +9672,7 @@
  {
   "en": "NEXT ROUND",
   "where": [
-   "scenes/DiceWindow.ts:239"
+   "scenes/DiceWindow.ts:240"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9681,7 +9681,7 @@
  {
   "en": "NIGHT",
   "where": [
-   "scenes/AssaultScreen.ts:59",
+   "scenes/AssaultScreen.ts:60",
    "scenes/SeaScene.ts:1149",
    "view/shortMessage.ts:40"
   ],
@@ -9738,7 +9738,7 @@
  {
   "en": "NO",
   "where": [
-   "scenes/PortCard.ts:502"
+   "scenes/PortCard.ts:503"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9831,7 +9831,7 @@
  {
   "en": "NO GATE",
   "where": [
-   "scenes/AssaultScreen.ts:58"
+   "scenes/AssaultScreen.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9849,8 +9849,8 @@
  {
   "en": "NO GOLD",
   "where": [
-   "scenes/AssaultScreen.ts:58",
-   "scenes/BoardScreen.ts:1370",
+   "scenes/AssaultScreen.ts:59",
+   "scenes/BoardScreen.ts:1371",
    "view/shortMessage.ts:54"
   ],
   "uses": 4,
@@ -9954,7 +9954,7 @@
  {
   "en": "NO MEN TO SPARE",
   "where": [
-   "scenes/AssaultScreen.ts:837"
+   "scenes/AssaultScreen.ts:838"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9972,7 +9972,7 @@
  {
   "en": "NO MORE",
   "where": [
-   "scenes/AssaultScreen.ts:58"
+   "scenes/AssaultScreen.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9981,7 +9981,7 @@
  {
   "en": "NO MORE TALKS",
   "where": [
-   "scenes/BoardScreen.ts:926"
+   "scenes/BoardScreen.ts:927"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10089,7 +10089,7 @@
  {
   "en": "NO ROPES YET",
   "where": [
-   "scenes/BoardScreen.ts:1086"
+   "scenes/BoardScreen.ts:1087"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10229,7 +10229,7 @@
  {
   "en": "NO WAY UP",
   "where": [
-   "scenes/AssaultScreen.ts:884"
+   "scenes/AssaultScreen.ts:885"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10425,8 +10425,8 @@
  {
   "en": "NOT HERE",
   "where": [
-   "scenes/AssaultScreen.ts:58",
-   "scenes/PortCard.ts:389",
+   "scenes/AssaultScreen.ts:59",
+   "scenes/PortCard.ts:390",
    "view/goodName.ts:114"
   ],
   "uses": 4,
@@ -10492,7 +10492,7 @@
  {
   "en": "NOT POSSIBLE NOW: TRY AGAIN OR LEAVE",
   "where": [
-   "scenes/AssaultScreen.ts:288"
+   "scenes/AssaultScreen.ts:289"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10555,7 +10555,7 @@
  {
   "en": "NOTHING MORE CAN BE SAID",
   "where": [
-   "scenes/DiceWindow.ts:237"
+   "scenes/DiceWindow.ts:238"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10628,7 +10628,7 @@
  {
   "en": "No news of fighting. The sea is calm, or the survivors are silent.",
   "where": [
-   "view/gazette.ts:89"
+   "view/gazette.ts:96"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10712,7 +10712,7 @@
  {
   "en": "OF THEIR GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1345"
+   "scenes/BoardScreen.ts:1346"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10721,7 +10721,7 @@
  {
   "en": "OF THEIRS",
   "where": [
-   "scenes/BoardScreen.ts:1345"
+   "scenes/BoardScreen.ts:1346"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10730,7 +10730,7 @@
  {
   "en": "OF {0}",
   "where": [
-   "scenes/AssaultScreen.ts:621"
+   "scenes/AssaultScreen.ts:622"
   ],
   "uses": 1,
   "placeholders": [
@@ -10741,7 +10741,7 @@
  {
   "en": "OFF",
   "where": [
-   "scenes/BoardScreen.ts:283"
+   "scenes/BoardScreen.ts:284"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10779,7 +10779,7 @@
  {
   "en": "OFFER",
   "where": [
-   "scenes/BoardScreen.ts:1349"
+   "scenes/BoardScreen.ts:1350"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10797,7 +10797,7 @@
  {
   "en": "OFFER TERMS",
   "where": [
-   "scenes/AssaultScreen.ts:928"
+   "scenes/AssaultScreen.ts:929"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10806,7 +10806,7 @@
  {
   "en": "OFFER THEM GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1334"
+   "scenes/BoardScreen.ts:1335"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10852,7 +10852,7 @@
  {
   "en": "OLD TOM, ONE-EYED PIERRE AND JACK THE BOY HAVE A FREE HOUR",
   "where": [
-   "scenes/DiceWindow.ts:195"
+   "scenes/DiceWindow.ts:196"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11008,7 +11008,7 @@
  {
   "en": "ONE LAST ROUND",
   "where": [
-   "scenes/AssaultScreen.ts:929"
+   "scenes/AssaultScreen.ts:930"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11137,7 +11137,7 @@
  {
   "en": "OUT OF THE FOREST: YOUR MEN ARE BEHIND THEM!",
   "where": [
-   "scenes/AssaultScreen.ts:390"
+   "scenes/AssaultScreen.ts:391"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11176,7 +11176,7 @@
  {
   "en": "OWNER ONLY: TYPE THE KEY AT /ADMIN",
   "where": [
-   "scenes/LobbyPanel.ts:160"
+   "scenes/LobbyPanel.ts:161"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11212,7 +11212,7 @@
  {
   "en": "PAID",
   "where": [
-   "scenes/BoardScreen.ts:288"
+   "scenes/BoardScreen.ts:289"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11232,7 +11232,7 @@
  {
   "en": "PASS",
   "where": [
-   "scenes/AssaultScreen.ts:897"
+   "scenes/AssaultScreen.ts:898"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11241,7 +11241,7 @@
  {
   "en": "PASS UNSEEN",
   "where": [
-   "scenes/AssaultScreen.ts:897"
+   "scenes/AssaultScreen.ts:898"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11259,7 +11259,7 @@
  {
   "en": "PATH",
   "where": [
-   "scenes/AssaultScreen.ts:896"
+   "scenes/AssaultScreen.ts:897"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11277,8 +11277,8 @@
  {
   "en": "PAUSED",
   "where": [
-   "scenes/DiceWindow.ts:113",
-   "scenes/IncidentCard.ts:73",
+   "scenes/DiceWindow.ts:114",
+   "scenes/IncidentCard.ts:74",
    "scenes/LevelsWindow.ts:115"
   ],
   "uses": 6,
@@ -11315,7 +11315,7 @@
  {
   "en": "PAY PEASANT",
   "where": [
-   "scenes/AssaultScreen.ts:54"
+   "scenes/AssaultScreen.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11324,7 +11324,7 @@
  {
   "en": "PAY {0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1370"
+   "scenes/BoardScreen.ts:1371"
   ],
   "uses": 1,
   "placeholders": [
@@ -11335,7 +11335,7 @@
  {
   "en": "PAY!",
   "where": [
-   "scenes/BoardScreen.ts:282"
+   "scenes/BoardScreen.ts:283"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11482,8 +11482,8 @@
  {
   "en": "PLAN",
   "where": [
-   "scenes/AssaultScreen.ts:59",
-   "scenes/AssaultScreen.ts:771"
+   "scenes/AssaultScreen.ts:60",
+   "scenes/AssaultScreen.ts:772"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11492,7 +11492,7 @@
  {
   "en": "PLAN >",
   "where": [
-   "scenes/AssaultScreen.ts:801"
+   "scenes/AssaultScreen.ts:802"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11501,7 +11501,7 @@
  {
   "en": "PLAN THE STORM",
   "where": [
-   "scenes/AssaultScreen.ts:561"
+   "scenes/AssaultScreen.ts:562"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11519,7 +11519,7 @@
  {
   "en": "PLAY ON",
   "where": [
-   "scenes/DiceWindow.ts:100"
+   "scenes/DiceWindow.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11528,7 +11528,7 @@
  {
   "en": "PLUNDER {0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:279",
+   "scenes/BoardScreen.ts:280",
    "view/assaultView.ts:439"
   ],
   "uses": 2,
@@ -11666,7 +11666,7 @@
  {
   "en": "PRESS TO CLOSE",
   "where": [
-   "scenes/BoardScreen.ts:1407"
+   "scenes/BoardScreen.ts:1408"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11836,7 +11836,7 @@
  {
   "en": "QUICK",
   "where": [
-   "scenes/AssaultScreen.ts:770"
+   "scenes/AssaultScreen.ts:771"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11845,8 +11845,8 @@
  {
   "en": "QUICK STORM",
   "where": [
-   "scenes/AssaultScreen.ts:559",
-   "scenes/AssaultScreen.ts:804"
+   "scenes/AssaultScreen.ts:560",
+   "scenes/AssaultScreen.ts:805"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11904,9 +11904,9 @@
  {
   "en": "RANSOM",
   "where": [
-   "scenes/BoardScreen.ts:288",
-   "scenes/BoardScreen.ts:1207",
-   "scenes/BoardScreen.ts:1261"
+   "scenes/BoardScreen.ts:289",
+   "scenes/BoardScreen.ts:1208",
+   "scenes/BoardScreen.ts:1262"
   ],
   "uses": 5,
   "placeholders": [],
@@ -11971,7 +11971,7 @@
  {
   "en": "READY",
   "where": [
-   "scenes/BoardScreen.ts:1276"
+   "scenes/BoardScreen.ts:1277"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11980,9 +11980,9 @@
  {
   "en": "READY?",
   "where": [
-   "scenes/AssaultScreen.ts:938",
-   "scenes/BoardScreen.ts:1276",
-   "scenes/BoardScreen.ts:1276"
+   "scenes/AssaultScreen.ts:939",
+   "scenes/BoardScreen.ts:1277",
+   "scenes/BoardScreen.ts:1277"
   ],
   "uses": 3,
   "placeholders": [],
@@ -11991,7 +11991,7 @@
  {
   "en": "REFUSED",
   "where": [
-   "scenes/AssaultScreen.ts:928"
+   "scenes/AssaultScreen.ts:929"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12173,8 +12173,8 @@
  {
   "en": "REVOLT",
   "where": [
-   "scenes/AssaultScreen.ts:54",
-   "scenes/AssaultScreen.ts:55"
+   "scenes/AssaultScreen.ts:55",
+   "scenes/AssaultScreen.ts:56"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12212,7 +12212,7 @@
  {
   "en": "ROAD BLOCKED",
   "where": [
-   "scenes/AssaultScreen.ts:837"
+   "scenes/AssaultScreen.ts:838"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12230,8 +12230,8 @@
  {
   "en": "ROPES",
   "where": [
-   "scenes/BoardScreen.ts:281",
-   "scenes/BoardScreen.ts:1296",
+   "scenes/BoardScreen.ts:282",
+   "scenes/BoardScreen.ts:1297",
    "view/shipConsole.ts:84"
   ],
   "uses": 3,
@@ -12260,8 +12260,8 @@
  {
   "en": "ROPES {0}",
   "where": [
-   "scenes/BoardScreen.ts:1086",
-   "scenes/BoardScreen.ts:1086"
+   "scenes/BoardScreen.ts:1087",
+   "scenes/BoardScreen.ts:1087"
   ],
   "uses": 2,
   "placeholders": [
@@ -12300,7 +12300,7 @@
  {
   "en": "ROUND {0}",
   "where": [
-   "scenes/AssaultScreen.ts:562",
+   "scenes/AssaultScreen.ts:563",
    "view/dice.ts:79"
   ],
   "uses": 2,
@@ -12398,7 +12398,7 @@
  {
   "en": "RUMOURS AND NOTICES",
   "where": [
-   "view/gazette.ts:99"
+   "view/gazette.ts:106"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12524,7 +12524,7 @@
  {
   "en": "SAIL ON",
   "where": [
-   "scenes/BoardScreen.ts:1379",
+   "scenes/BoardScreen.ts:1380",
    "scenes/HomeScreen.ts:243"
   ],
   "uses": 2,
@@ -12544,7 +12544,7 @@
  {
   "en": "SAIL {0} M!",
   "where": [
-   "scenes/AssaultScreen.ts:839"
+   "scenes/AssaultScreen.ts:840"
   ],
   "uses": 1,
   "placeholders": [
@@ -12709,7 +12709,7 @@
  {
   "en": "SAY",
   "where": [
-   "scenes/DiceWindow.ts:237"
+   "scenes/DiceWindow.ts:238"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12736,7 +12736,7 @@
  {
   "en": "SAY: {0}",
   "where": [
-   "scenes/DiceWindow.ts:237"
+   "scenes/DiceWindow.ts:238"
   ],
   "uses": 1,
   "placeholders": [
@@ -12813,7 +12813,7 @@
  {
   "en": "SEND MY LOG NOW",
   "where": [
-   "scenes/LanTools.ts:42"
+   "scenes/LanTools.ts:43"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13185,8 +13185,8 @@
  {
   "en": "SHIP",
   "where": [
-   "scenes/BoardScreen.ts:279",
-   "scenes/BoardScreen.ts:285",
+   "scenes/BoardScreen.ts:280",
+   "scenes/BoardScreen.ts:286",
    "scenes/ShipConsole.ts:57"
   ],
   "uses": 8,
@@ -13347,8 +13347,8 @@
  {
   "en": "SIEGE",
   "where": [
-   "scenes/AssaultScreen.ts:560",
-   "scenes/AssaultScreen.ts:786"
+   "scenes/AssaultScreen.ts:561",
+   "scenes/AssaultScreen.ts:787"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13477,7 +13477,7 @@
  {
   "en": "SIT DOWN: {0} GOLD",
   "where": [
-   "scenes/DiceWindow.ts:193"
+   "scenes/DiceWindow.ts:194"
   ],
   "uses": 1,
   "placeholders": [
@@ -13751,8 +13751,8 @@
  {
   "en": "SNIPERS",
   "where": [
-   "scenes/BoardScreen.ts:1296",
-   "scenes/BoardScreen.ts:1296",
+   "scenes/BoardScreen.ts:1297",
+   "scenes/BoardScreen.ts:1297",
    "view/shipConsole.ts:76"
   ],
   "uses": 3,
@@ -13883,7 +13883,7 @@
  {
   "en": "SOUND",
   "where": [
-   "scenes/BoardScreen.ts:1209",
+   "scenes/BoardScreen.ts:1210",
    "view/touchMenu.ts:46"
   ],
   "uses": 2,
@@ -13893,7 +13893,7 @@
  {
   "en": "SOUND OFF",
   "where": [
-   "scenes/BoardScreen.ts:1209"
+   "scenes/BoardScreen.ts:1210"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13996,8 +13996,8 @@
  {
   "en": "SPIRIT",
   "where": [
-   "scenes/BoardScreen.ts:1080",
-   "scenes/BoardScreen.ts:1083"
+   "scenes/BoardScreen.ts:1081",
+   "scenes/BoardScreen.ts:1084"
   ],
   "uses": 2,
   "placeholders": [],
@@ -14006,8 +14006,8 @@
  {
   "en": "SPY",
   "where": [
-   "scenes/AssaultScreen.ts:54",
    "scenes/AssaultScreen.ts:55",
+   "scenes/AssaultScreen.ts:56",
    "view/assaultView.ts:209"
   ],
   "uses": 3,
@@ -14096,7 +14096,7 @@
  {
   "en": "STAKE {0} GOLD",
   "where": [
-   "scenes/DiceWindow.ts:222"
+   "scenes/DiceWindow.ts:223"
   ],
   "uses": 1,
   "placeholders": [
@@ -14152,7 +14152,7 @@
  {
   "en": "START",
   "where": [
-   "scenes/AssaultScreen.ts:916",
+   "scenes/AssaultScreen.ts:917",
    "view/lobbyView.ts:84"
   ],
   "uses": 2,
@@ -14162,7 +14162,7 @@
  {
   "en": "STARVE THEM OUT",
   "where": [
-   "scenes/AssaultScreen.ts:786"
+   "scenes/AssaultScreen.ts:787"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14241,9 +14241,9 @@
  {
   "en": "STOP",
   "where": [
-   "scenes/AssaultScreen.ts:875",
-   "scenes/AssaultScreen.ts:950",
-   "scenes/AssaultScreen.ts:957"
+   "scenes/AssaultScreen.ts:876",
+   "scenes/AssaultScreen.ts:951",
+   "scenes/AssaultScreen.ts:958"
   ],
   "uses": 4,
   "placeholders": [],
@@ -14288,7 +14288,7 @@
  {
   "en": "STORM",
   "where": [
-   "scenes/AssaultScreen.ts:929"
+   "scenes/AssaultScreen.ts:930"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14297,7 +14297,7 @@
  {
   "en": "STORM >",
   "where": [
-   "scenes/AssaultScreen.ts:840"
+   "scenes/AssaultScreen.ts:841"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14365,8 +14365,8 @@
  {
   "en": "STRIKE",
   "where": [
-   "scenes/BoardScreen.ts:1205",
-   "scenes/BoardScreen.ts:1262"
+   "scenes/BoardScreen.ts:1206",
+   "scenes/BoardScreen.ts:1263"
   ],
   "uses": 2,
   "placeholders": [],
@@ -14511,8 +14511,8 @@
  {
   "en": "SURE?",
   "where": [
-   "scenes/BoardScreen.ts:1205",
-   "scenes/BoardScreen.ts:1262",
+   "scenes/BoardScreen.ts:1206",
+   "scenes/BoardScreen.ts:1263",
    "scenes/TouchMenu.ts:153"
   ],
   "uses": 3,
@@ -14541,8 +14541,8 @@
  {
   "en": "SURE? TAP AGAIN",
   "where": [
-   "scenes/LanTools.ts:106",
-   "scenes/LobbyPanel.ts:151"
+   "scenes/LanTools.ts:107",
+   "scenes/LobbyPanel.ts:152"
   ],
   "uses": 2,
   "placeholders": [],
@@ -14596,9 +14596,10 @@
  {
   "en": "Seen in the harbour today: {0}.",
   "where": [
-   "view/gazette.ts:87"
+   "view/gazette.ts:79",
+   "view/gazette.ts:94"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [
    "{0}"
   ],
@@ -14790,7 +14791,7 @@
  {
   "en": "TAKE THIS JOB?",
   "where": [
-   "scenes/PortCard.ts:471"
+   "scenes/PortCard.ts:472"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14799,7 +14800,7 @@
  {
   "en": "TAKE {0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1370"
+   "scenes/BoardScreen.ts:1371"
   ],
   "uses": 1,
   "placeholders": [
@@ -14810,7 +14811,7 @@
  {
   "en": "TAKE {0} GOLD AND LET US GO",
   "where": [
-   "scenes/BoardScreen.ts:1117"
+   "scenes/BoardScreen.ts:1118"
   ],
   "uses": 1,
   "placeholders": [
@@ -14830,7 +14831,7 @@
  {
   "en": "TAKEN!",
   "where": [
-   "scenes/BoardScreen.ts:279"
+   "scenes/BoardScreen.ts:280"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15045,7 +15046,7 @@
  {
   "en": "THE BEACH",
   "where": [
-   "scenes/AssaultScreen.ts:59"
+   "scenes/AssaultScreen.ts:60"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15163,7 +15164,7 @@
  {
   "en": "THE BOSUN LEADS {0} MEN",
   "where": [
-   "scenes/AssaultScreen.ts:873"
+   "scenes/AssaultScreen.ts:874"
   ],
   "uses": 1,
   "placeholders": [
@@ -15485,7 +15486,7 @@
  {
   "en": "THE DOOR OPENS: THEY LAY DOWN THE FLAG",
   "where": [
-   "scenes/AssaultScreen.ts:680"
+   "scenes/AssaultScreen.ts:681"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15584,7 +15585,7 @@
  {
   "en": "THE FIELD WILL BURN",
   "where": [
-   "scenes/AssaultScreen.ts:913"
+   "scenes/AssaultScreen.ts:914"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15593,7 +15594,7 @@
  {
   "en": "THE FIGHT",
   "where": [
-   "scenes/BoardScreen.ts:621"
+   "scenes/BoardScreen.ts:622"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15675,7 +15676,7 @@
  {
   "en": "THE GATE WILL STAND OPEN",
   "where": [
-   "scenes/AssaultScreen.ts:223"
+   "scenes/AssaultScreen.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16029,7 +16030,7 @@
  {
   "en": "THE LONGER IT LASTS, THE LESS GOLD YOU FIND",
   "where": [
-   "scenes/AssaultScreen.ts:838"
+   "scenes/AssaultScreen.ts:839"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16203,7 +16204,7 @@
  {
   "en": "THE NIGHT BEFORE",
   "where": [
-   "scenes/AssaultScreen.ts:561"
+   "scenes/AssaultScreen.ts:562"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16492,7 +16493,7 @@
  {
   "en": "THE SEA THIS DAY",
   "where": [
-   "view/gazette.ts:98"
+   "view/gazette.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16520,7 +16521,7 @@
  {
   "en": "THE SHIP FIRES FIRST",
   "where": [
-   "scenes/AssaultScreen.ts:867"
+   "scenes/AssaultScreen.ts:868"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16567,7 +16568,7 @@
  {
   "en": "THE SHIP SAILS ON. AN ENEMY IN SIGHT ENDS THE GAME",
   "where": [
-   "scenes/DiceWindow.ts:245"
+   "scenes/DiceWindow.ts:246"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16612,8 +16613,8 @@
  {
   "en": "THE SHIPS PART",
   "where": [
-   "scenes/BoardScreen.ts:281",
-   "scenes/BoardScreen.ts:282"
+   "scenes/BoardScreen.ts:282",
+   "scenes/BoardScreen.ts:283"
   ],
   "uses": 2,
   "placeholders": [],
@@ -16633,7 +16634,7 @@
  {
   "en": "THE SIEGE GOES ON",
   "where": [
-   "scenes/AssaultScreen.ts:839"
+   "scenes/AssaultScreen.ts:840"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16716,7 +16717,7 @@
  {
   "en": "THE SQUARE, ROUND {0}",
   "where": [
-   "scenes/AssaultScreen.ts:562",
+   "scenes/AssaultScreen.ts:563",
    "scenes/WallsScreen.ts:311"
   ],
   "uses": 2,
@@ -16766,7 +16767,7 @@
  {
   "en": "THE VILLAGE",
   "where": [
-   "scenes/AssaultScreen.ts:240",
+   "scenes/AssaultScreen.ts:241",
    "view/boardingUi.ts:286",
    "view/eventNews.ts:164"
   ],
@@ -16826,7 +16827,7 @@
  {
   "en": "THE VILLAGERS WILL RISE WITH YOUR FIRST SHOT",
   "where": [
-   "scenes/AssaultScreen.ts:223"
+   "scenes/AssaultScreen.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16911,7 +16912,7 @@
  {
   "en": "THE {0} GAZETTE",
   "where": [
-   "view/gazette.ts:95"
+   "view/gazette.ts:102"
   ],
   "uses": 1,
   "placeholders": [
@@ -16957,7 +16958,7 @@
  {
   "en": "THEIR COURAGE",
   "where": [
-   "scenes/AssaultScreen.ts:835"
+   "scenes/AssaultScreen.ts:836"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17110,9 +17111,9 @@
  {
   "en": "THEY",
   "where": [
-   "scenes/AssaultScreen.ts:699",
-   "scenes/BoardScreen.ts:282",
-   "scenes/BoardScreen.ts:289"
+   "scenes/AssaultScreen.ts:700",
+   "scenes/BoardScreen.ts:283",
+   "scenes/BoardScreen.ts:290"
   ],
   "uses": 6,
   "placeholders": [],
@@ -17139,7 +17140,7 @@
  {
   "en": "THEY CAST OFF",
   "where": [
-   "scenes/BoardScreen.ts:288"
+   "scenes/BoardScreen.ts:289"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17184,7 +17185,7 @@
  {
   "en": "THEY CONSIDER YOUR TERMS...{0}",
   "where": [
-   "scenes/AssaultScreen.ts:637"
+   "scenes/AssaultScreen.ts:638"
   ],
   "uses": 1,
   "placeholders": [
@@ -17242,7 +17243,7 @@
  {
   "en": "THEY HIDE GOLD",
   "where": [
-   "scenes/AssaultScreen.ts:838"
+   "scenes/AssaultScreen.ts:839"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17327,8 +17328,8 @@
  {
   "en": "THEY LOST {0}",
   "where": [
-   "scenes/AssaultScreen.ts:705",
-   "scenes/BoardScreen.ts:277",
+   "scenes/AssaultScreen.ts:706",
+   "scenes/BoardScreen.ts:278",
    "scenes/WallsScreen.ts:464"
   ],
   "uses": 3,
@@ -17394,7 +17395,7 @@
  {
   "en": "THEY OFFER {0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:524"
+   "scenes/BoardScreen.ts:525"
   ],
   "uses": 1,
   "placeholders": [
@@ -17405,7 +17406,7 @@
  {
   "en": "THEY OFFER {0}% OF THEIR GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1369"
+   "scenes/BoardScreen.ts:1370"
   ],
   "uses": 1,
   "placeholders": [
@@ -17436,7 +17437,7 @@
  {
   "en": "THEY REFUSE {0}%!",
   "where": [
-   "scenes/BoardScreen.ts:354"
+   "scenes/BoardScreen.ts:355"
   ],
   "uses": 1,
   "placeholders": [
@@ -17447,7 +17448,7 @@
  {
   "en": "THEY REFUSE!",
   "where": [
-   "scenes/BoardScreen.ts:355"
+   "scenes/BoardScreen.ts:356"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17456,7 +17457,7 @@
  {
   "en": "THEY REFUSE! STORM!",
   "where": [
-   "scenes/AssaultScreen.ts:688"
+   "scenes/AssaultScreen.ts:689"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17465,7 +17466,7 @@
  {
   "en": "THEY REFUSED",
   "where": [
-   "scenes/AssaultScreen.ts:926"
+   "scenes/AssaultScreen.ts:927"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17483,7 +17484,7 @@
  {
   "en": "THEY RUN TO ARMS",
   "where": [
-   "scenes/AssaultScreen.ts:915"
+   "scenes/AssaultScreen.ts:916"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17492,7 +17493,7 @@
  {
   "en": "THEY RUN TO ARMS: {0} S",
   "where": [
-   "scenes/AssaultScreen.ts:873"
+   "scenes/AssaultScreen.ts:874"
   ],
   "uses": 1,
   "placeholders": [
@@ -17514,7 +17515,7 @@
  {
   "en": "THEY SHOUT: {0}",
   "where": [
-   "scenes/BoardScreen.ts:659"
+   "scenes/BoardScreen.ts:660"
   ],
   "uses": 1,
   "placeholders": [
@@ -17588,7 +17589,7 @@
  {
   "en": "THEY TAKE YOUR GOLD AND LEAVE",
   "where": [
-   "scenes/AssaultScreen.ts:223"
+   "scenes/AssaultScreen.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17615,7 +17616,7 @@
  {
   "en": "THEY WANT {0}% OF YOUR GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1369"
+   "scenes/BoardScreen.ts:1370"
   ],
   "uses": 1,
   "placeholders": [
@@ -17626,7 +17627,7 @@
  {
   "en": "THEY WANT {0}%: {1} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:524"
+   "scenes/BoardScreen.ts:525"
   ],
   "uses": 1,
   "placeholders": [
@@ -17716,8 +17717,8 @@
  {
   "en": "THROWN",
   "where": [
-   "scenes/BoardScreen.ts:280",
-   "scenes/BoardScreen.ts:286"
+   "scenes/BoardScreen.ts:281",
+   "scenes/BoardScreen.ts:287"
   ],
   "uses": 2,
   "placeholders": [],
@@ -17793,7 +17794,7 @@
  {
   "en": "TIME UP: REFUSED",
   "where": [
-   "scenes/BoardScreen.ts:378"
+   "scenes/BoardScreen.ts:379"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17802,7 +17803,7 @@
  {
   "en": "TIME UP: THE BOSUN FOUGHT THIS WAVE",
   "where": [
-   "scenes/BoardScreen.ts:382"
+   "scenes/BoardScreen.ts:383"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17811,7 +17812,7 @@
  {
   "en": "TIMES",
   "where": [
-   "scenes/DiceWindow.ts:236"
+   "scenes/DiceWindow.ts:237"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17829,7 +17830,7 @@
  {
   "en": "TO ARMS: {0} S",
   "where": [
-   "scenes/AssaultScreen.ts:873"
+   "scenes/AssaultScreen.ts:874"
   ],
   "uses": 1,
   "placeholders": [
@@ -17867,7 +17868,7 @@
  {
   "en": "TO THE BOATS",
   "where": [
-   "scenes/AssaultScreen.ts:947"
+   "scenes/AssaultScreen.ts:948"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17876,7 +17877,7 @@
  {
   "en": "TO THE SHIP",
   "where": [
-   "scenes/AssaultScreen.ts:839",
+   "scenes/AssaultScreen.ts:840",
    "scenes/WallsScreen.ts:338"
   ],
   "uses": 2,
@@ -18081,7 +18082,7 @@
  {
   "en": "TRICKS",
   "where": [
-   "scenes/AssaultScreen.ts:772"
+   "scenes/AssaultScreen.ts:773"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18201,7 +18202,7 @@
  {
   "en": "Take this job",
   "where": [
-   "scenes/PortCard.ts:325"
+   "scenes/PortCard.ts:326"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18266,7 +18267,7 @@
  {
   "en": "The chief",
   "where": [
-   "scenes/PortCard.ts:301"
+   "scenes/PortCard.ts:302"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18419,7 +18420,7 @@
  {
   "en": "UNSEEN",
   "where": [
-   "scenes/AssaultScreen.ts:897"
+   "scenes/AssaultScreen.ts:898"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18510,7 +18511,7 @@
  {
   "en": "VILLAGE OF CAPTAIN {0}",
   "where": [
-   "scenes/AssaultScreen.ts:621"
+   "scenes/AssaultScreen.ts:622"
   ],
   "uses": 1,
   "placeholders": [
@@ -18609,7 +18610,7 @@
  {
   "en": "WAIT FOR YOUR TURN",
   "where": [
-   "scenes/DiceWindow.ts:237"
+   "scenes/DiceWindow.ts:238"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18649,7 +18650,7 @@
  {
   "en": "WANTED",
   "where": [
-   "view/gazette.ts:92"
+   "view/gazette.ts:99"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18723,7 +18724,7 @@
  {
   "en": "WATCH NOT KNOWN",
   "where": [
-   "scenes/AssaultScreen.ts:851"
+   "scenes/AssaultScreen.ts:852"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18732,7 +18733,7 @@
  {
   "en": "WATCH {0}, {1} S{2}",
   "where": [
-   "scenes/AssaultScreen.ts:844"
+   "scenes/AssaultScreen.ts:845"
   ],
   "uses": 1,
   "placeholders": [
@@ -18745,7 +18746,7 @@
  {
   "en": "WATCH {0}{1}",
   "where": [
-   "scenes/AssaultScreen.ts:851"
+   "scenes/AssaultScreen.ts:852"
   ],
   "uses": 1,
   "placeholders": [
@@ -18808,7 +18809,7 @@
  {
   "en": "WAVE {0} OF {1}",
   "where": [
-   "scenes/BoardScreen.ts:1088"
+   "scenes/BoardScreen.ts:1089"
   ],
   "uses": 1,
   "placeholders": [
@@ -18916,7 +18917,7 @@
  {
   "en": "WEATHER",
   "where": [
-   "view/gazette.ts:85"
+   "view/gazette.ts:92"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19053,7 +19054,7 @@
  {
   "en": "WITH TORCHES",
   "where": [
-   "scenes/AssaultScreen.ts:867"
+   "scenes/AssaultScreen.ts:868"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19071,7 +19072,7 @@
  {
   "en": "WITH YOU: {0}",
   "where": [
-   "scenes/LobbyPanel.ts:208"
+   "scenes/LobbyPanel.ts:209"
   ],
   "uses": 1,
   "placeholders": [
@@ -19082,7 +19083,7 @@
  {
   "en": "WITHOUT LIGHTS",
   "where": [
-   "scenes/AssaultScreen.ts:867"
+   "scenes/AssaultScreen.ts:868"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19177,7 +19178,7 @@
  {
   "en": "WRONG CODE ({0} LEFT)",
   "where": [
-   "scenes/CodeDialog.ts:104"
+   "scenes/CodeDialog.ts:105"
   ],
   "uses": 1,
   "placeholders": [
@@ -19252,7 +19253,7 @@
   "en": "YES",
   "where": [
    "scenes/LevelsWindow.ts:210",
-   "scenes/PortCard.ts:499",
+   "scenes/PortCard.ts:500",
    "scenes/TavernWindow.ts:368"
   ],
   "uses": 4,
@@ -19271,8 +19272,8 @@
  {
   "en": "YOU",
   "where": [
-   "scenes/AssaultScreen.ts:698",
-   "scenes/BoardScreen.ts:1251",
+   "scenes/AssaultScreen.ts:699",
+   "scenes/BoardScreen.ts:1252",
    "scenes/WallsScreen.ts:456"
   ],
   "uses": 10,
@@ -19291,7 +19292,7 @@
  {
   "en": "YOU ARE",
   "where": [
-   "scenes/BoardScreen.ts:287"
+   "scenes/BoardScreen.ts:288"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19318,7 +19319,7 @@
  {
   "en": "YOU ARE READY",
   "where": [
-   "scenes/AssaultScreen.ts:935"
+   "scenes/AssaultScreen.ts:936"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19396,7 +19397,7 @@
  {
   "en": "YOU COMMAND AGAIN",
   "where": [
-   "scenes/AssaultScreen.ts:457"
+   "scenes/AssaultScreen.ts:458"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19427,7 +19428,7 @@
  {
   "en": "YOU DEMAND {0}% OF THEIR GOLD",
   "where": [
-   "scenes/BoardScreen.ts:541"
+   "scenes/BoardScreen.ts:542"
   ],
   "uses": 1,
   "placeholders": [
@@ -19447,7 +19448,7 @@
  {
   "en": "YOU FIGHT ON!",
   "where": [
-   "scenes/BoardScreen.ts:530"
+   "scenes/BoardScreen.ts:531"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19514,7 +19515,7 @@
  {
   "en": "YOU HAVE NO GOLD",
   "where": [
-   "scenes/BoardScreen.ts:926"
+   "scenes/BoardScreen.ts:927"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19597,7 +19598,7 @@
  {
   "en": "YOU LEAD",
   "where": [
-   "scenes/AssaultScreen.ts:801"
+   "scenes/AssaultScreen.ts:802"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19626,7 +19627,7 @@
  {
   "en": "YOU LEFT AFTER {0} WAVE{1}",
   "where": [
-   "scenes/BoardScreen.ts:283"
+   "scenes/BoardScreen.ts:284"
   ],
   "uses": 1,
   "placeholders": [
@@ -19667,8 +19668,8 @@
  {
   "en": "YOU LOST {0}",
   "where": [
-   "scenes/AssaultScreen.ts:704",
-   "scenes/BoardScreen.ts:277",
+   "scenes/AssaultScreen.ts:705",
+   "scenes/BoardScreen.ts:278",
    "scenes/WallsScreen.ts:463"
   ],
   "uses": 3,
@@ -19761,7 +19762,7 @@
  {
   "en": "YOU OFFER {0}% OF YOUR GOLD",
   "where": [
-   "scenes/BoardScreen.ts:541"
+   "scenes/BoardScreen.ts:542"
   ],
   "uses": 1,
   "placeholders": [
@@ -19792,7 +19793,7 @@
  {
   "en": "YOU PAY",
   "where": [
-   "scenes/BoardScreen.ts:530"
+   "scenes/BoardScreen.ts:531"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19863,7 +19864,7 @@
  {
   "en": "YOU SEE THEIR WATCH. YOUR SPY STAYS INSIDE",
   "where": [
-   "scenes/AssaultScreen.ts:223"
+   "scenes/AssaultScreen.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19903,7 +19904,7 @@
  {
   "en": "YOU STRIKE YOUR COLOURS",
   "where": [
-   "scenes/BoardScreen.ts:549"
+   "scenes/BoardScreen.ts:550"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19912,7 +19913,7 @@
  {
   "en": "YOU STRUCK",
   "where": [
-   "scenes/BoardScreen.ts:633"
+   "scenes/BoardScreen.ts:634"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19932,7 +19933,7 @@
  {
   "en": "YOU TAKE THE GOLD",
   "where": [
-   "scenes/BoardScreen.ts:530"
+   "scenes/BoardScreen.ts:531"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20005,9 +20006,9 @@
  {
   "en": "YOU {0}",
   "where": [
-   "scenes/AssaultScreen.ts:580",
-   "scenes/BoardScreen.ts:1079",
-   "scenes/BoardScreen.ts:1092"
+   "scenes/AssaultScreen.ts:581",
+   "scenes/BoardScreen.ts:1080",
+   "scenes/BoardScreen.ts:1093"
   ],
   "uses": 4,
   "placeholders": [
@@ -20052,7 +20053,7 @@
  {
   "en": "YOUR BOATS WAIT. YOUR TURN COMES WHEN HIS BATTLE ENDS",
   "where": [
-   "scenes/AssaultScreen.ts:754"
+   "scenes/AssaultScreen.ts:755"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20088,7 +20089,7 @@
  {
   "en": "YOUR COLOURS",
   "where": [
-   "scenes/BoardScreen.ts:633"
+   "scenes/BoardScreen.ts:634"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20110,7 +20111,7 @@
  {
   "en": "YOUR CREW: VETERANS {0}% (+{1})",
   "where": [
-   "scenes/BoardScreen.ts:636"
+   "scenes/BoardScreen.ts:637"
   ],
   "uses": 1,
   "placeholders": [
@@ -20131,7 +20132,7 @@
  {
   "en": "YOUR DICE: ONLY YOU SEE THEM",
   "where": [
-   "scenes/DiceWindow.ts:223"
+   "scenes/DiceWindow.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20185,7 +20186,7 @@
  {
   "en": "YOUR FOREST PARTY WAS SEEN: THEY WAIT FOR IT",
   "where": [
-   "scenes/AssaultScreen.ts:391"
+   "scenes/AssaultScreen.ts:392"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20326,7 +20327,7 @@
  {
   "en": "YOUR MAN MEETS YOU: YOU SEE THEIR TRUE WATCH",
   "where": [
-   "scenes/AssaultScreen.ts:176"
+   "scenes/AssaultScreen.ts:177"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20571,7 +20572,7 @@
  {
   "en": "YOUR TURN COMES WHEN HIS BATTLE ENDS",
   "where": [
-   "scenes/AssaultScreen.ts:754"
+   "scenes/AssaultScreen.ts:755"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20599,7 +20600,7 @@
  {
   "en": "YOUR WORD (TAP THE DIE: ANOTHER FACE)",
   "where": [
-   "scenes/DiceWindow.ts:237"
+   "scenes/DiceWindow.ts:238"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20620,7 +20621,7 @@
  {
   "en": "YOUR {0} GOLD STAYS ON THE TABLE",
   "where": [
-   "scenes/DiceWindow.ts:101"
+   "scenes/DiceWindow.ts:102"
   ],
   "uses": 1,
   "placeholders": [
@@ -20821,15 +20822,15 @@
   "maxLen": 38
  },
  {
-  "en": "\\{{0}\\} (GOLD|MEN|BOW|STERN|SHIPS?|VILLAGES|T|M|S|MIN)\\b",
+  "en": "\\{{0}\\} (GOLD|MEN|BOW|STERN|SHIPS?|VILLAGES|T|M|KM|S|MIN)\\b",
   "where": [
-   "view/lang.ts:141"
+   "view/lang.ts:142"
   ],
   "uses": 1,
   "placeholders": [
    "{0}"
   ],
-  "maxLen": 73
+  "maxLen": 77
  },
  {
   "en": "__DEFAULT",
@@ -21044,7 +21045,7 @@
  {
   "en": "background:#10243c;border:2px solid #cfe6f7;padding:14px;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:90vw",
   "where": [
-   "scenes/CodeDialog.ts:22"
+   "scenes/CodeDialog.ts:23"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21080,7 +21081,7 @@
  {
   "en": "box-sizing:border-box;width:220px;max-width:70vw;text-align:center;text-transform:uppercase;font:16px \"Press Start 2P\",monospace;",
   "where": [
-   "scenes/CodeDialog.ts:34"
+   "scenes/CodeDialog.ts:35"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21145,7 +21146,7 @@
  {
   "en": "color:#ffe066;background:#0a1828;border:2px solid #cfe6f7;outline:none;padding:6px",
   "where": [
-   "scenes/CodeDialog.ts:35"
+   "scenes/CodeDialog.ts:36"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21194,7 +21195,7 @@
  {
   "en": "di-act di-big",
   "where": [
-   "scenes/DiceWindow.ts:193"
+   "scenes/DiceWindow.ts:194"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21203,9 +21204,9 @@
  {
   "en": "di-act di-liar",
   "where": [
-   "scenes/DiceWindow.ts:238",
    "scenes/DiceWindow.ts:239",
-   "scenes/DiceWindow.ts:242"
+   "scenes/DiceWindow.ts:240",
+   "scenes/DiceWindow.ts:243"
   ],
   "uses": 4,
   "placeholders": [],
@@ -21214,7 +21215,7 @@
  {
   "en": "di-act di-raise",
   "where": [
-   "scenes/DiceWindow.ts:237"
+   "scenes/DiceWindow.ts:238"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21223,7 +21224,7 @@
  {
   "en": "di-dice small",
   "where": [
-   "scenes/DiceWindow.ts:203"
+   "scenes/DiceWindow.ts:204"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21232,7 +21233,7 @@
  {
   "en": "di-step di-pick",
   "where": [
-   "scenes/DiceWindow.ts:233"
+   "scenes/DiceWindow.ts:234"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21241,7 +21242,7 @@
  {
   "en": "display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:10px;font:16px {0};text-transform:uppercase;text-align:center;background:#1d5b8f;color:#fff;border:2px solid #ffffff;border-radius:0;outline:none",
   "where": [
-   "scenes/LobbyPanel.ts:57"
+   "scenes/LobbyPanel.ts:58"
   ],
   "uses": 1,
   "placeholders": [
@@ -21252,7 +21253,7 @@
  {
   "en": "display:block;margin:14px auto 0;padding:8px 10px;font:8px {0};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer",
   "where": [
-   "scenes/LobbyPanel.ts:83"
+   "scenes/LobbyPanel.ts:84"
   ],
   "uses": 1,
   "placeholders": [
@@ -21292,7 +21293,7 @@
  {
   "en": "flex:1 1 0;min-width:0;padding:3px 0 2px;background:{0};border:3px solid {1};border-radius:0;cursor:pointer;opacity:{2}",
   "where": [
-   "scenes/LobbyPanel.ts:191"
+   "scenes/LobbyPanel.ts:192"
   ],
   "uses": 1,
   "placeholders": [
@@ -21314,7 +21315,7 @@
  {
   "en": "font:12px \"Press Start 2P\",monospace;color:#cfe6f7",
   "where": [
-   "scenes/CodeDialog.ts:20"
+   "scenes/CodeDialog.ts:21"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21323,7 +21324,7 @@
  {
   "en": "font:12px \"Press Start 2P\",monospace;color:#cfe6f7;background:#1c3a5c;border:2px solid #cfe6f7;padding:8px 12px;cursor:pointer",
   "where": [
-   "scenes/CodeDialog.ts:65"
+   "scenes/CodeDialog.ts:66"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21688,7 +21689,7 @@
  {
   "en": "on red",
   "where": [
-   "scenes/crewDom.ts:33"
+   "scenes/crewDom.ts:34"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21715,7 +21716,7 @@
  {
   "en": "over the town",
   "where": [
-   "view/gazette.ts:84"
+   "view/gazette.ts:91"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21748,7 +21749,7 @@
  {
   "en": "padding:7px 8px;font:8px {0};background:rgba(8,20,32,0.82);color:#d8e4ee;border:1px solid #7fa2bd;border-radius:0;cursor:pointer;text-align:center",
   "where": [
-   "scenes/LanTools.ts:35"
+   "scenes/LanTools.ts:36"
   ],
   "uses": 1,
   "placeholders": [
@@ -21797,7 +21798,7 @@
  {
   "en": "pc-ask-what pc-ask-warn",
   "where": [
-   "scenes/PortCard.ts:491"
+   "scenes/PortCard.ts:492"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21806,7 +21807,7 @@
  {
   "en": "pc-label bad",
   "where": [
-   "scenes/PortCard.ts:317"
+   "scenes/PortCard.ts:318"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21815,7 +21816,7 @@
  {
   "en": "pc-row pc-head",
   "where": [
-   "scenes/PortCard.ts:315"
+   "scenes/PortCard.ts:316"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21824,7 +21825,7 @@
  {
   "en": "pc-row pc-job",
   "where": [
-   "scenes/PortCard.ts:315"
+   "scenes/PortCard.ts:316"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21833,7 +21834,7 @@
  {
   "en": "pc-tab on",
   "where": [
-   "scenes/PortCard.ts:287"
+   "scenes/PortCard.ts:288"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21842,7 +21843,7 @@
  {
   "en": "pc-tab pc-door",
   "where": [
-   "scenes/PortCard.ts:440"
+   "scenes/PortCard.ts:441"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21851,7 +21852,7 @@
  {
   "en": "pc-tile pale",
   "where": [
-   "scenes/PortCard.ts:373"
+   "scenes/PortCard.ts:374"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21860,7 +21861,7 @@
  {
   "en": "pc-tiles nine",
   "where": [
-   "scenes/PortCard.ts:360"
+   "scenes/PortCard.ts:361"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21896,7 +21897,7 @@
  {
   "en": "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;box-sizing:border-box;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:16px;background:#10161c;border:3px solid #ffd24a;color:#ffffff;font:10px/1.8 {0};text-align:center;touch-action:auto;user-select:text;-webkit-user-select:text;",
   "where": [
-   "scenes/LobbyPanel.ts:44"
+   "scenes/LobbyPanel.ts:45"
   ],
   "uses": 1,
   "placeholders": [
@@ -22789,7 +22790,7 @@
  {
   "en": "{0} CHOOSES",
   "where": [
-   "scenes/AssaultScreen.ts:936"
+   "scenes/AssaultScreen.ts:937"
   ],
   "uses": 1,
   "placeholders": [
@@ -22811,7 +22812,7 @@
  {
   "en": "{0} COMMANDS",
   "where": [
-   "scenes/AssaultScreen.ts:618"
+   "scenes/AssaultScreen.ts:619"
   ],
   "uses": 1,
   "placeholders": [
@@ -22936,7 +22937,7 @@
  {
   "en": "{0} GOLD",
   "where": [
-   "scenes/BoardScreen.ts:1345",
+   "scenes/BoardScreen.ts:1346",
    "scenes/TavernWindow.ts:366",
    "scenes/TavernWindow.ts:384"
   ],
@@ -22983,7 +22984,7 @@
  {
   "en": "{0} GOLD OR WE FIGHT",
   "where": [
-   "scenes/BoardScreen.ts:1117"
+   "scenes/BoardScreen.ts:1118"
   ],
   "uses": 1,
   "placeholders": [
@@ -23076,7 +23077,7 @@
  {
   "en": "{0} GUNS|fort",
   "where": [
-   "scenes/PortCard.ts:349"
+   "scenes/PortCard.ts:350"
   ],
   "uses": 1,
   "placeholders": [
@@ -23220,7 +23221,7 @@
  {
   "en": "{0} IS THROWN BACK",
   "where": [
-   "scenes/AssaultScreen.ts:947"
+   "scenes/AssaultScreen.ts:948"
   ],
   "uses": 1,
   "placeholders": [
@@ -23458,7 +23459,7 @@
  {
   "en": "{0} MEN GO",
   "where": [
-   "scenes/AssaultScreen.ts:837"
+   "scenes/AssaultScreen.ts:838"
   ],
   "uses": 1,
   "placeholders": [
@@ -23577,7 +23578,7 @@
  {
   "en": "{0} MEN WAIT",
   "where": [
-   "scenes/AssaultScreen.ts:837"
+   "scenes/AssaultScreen.ts:838"
   ],
   "uses": 1,
   "placeholders": [
@@ -23966,7 +23967,7 @@
  {
   "en": "{0} STORMS IT",
   "where": [
-   "scenes/AssaultScreen.ts:753"
+   "scenes/AssaultScreen.ts:754"
   ],
   "uses": 1,
   "placeholders": [
@@ -23977,7 +23978,7 @@
  {
   "en": "{0} STORMS THIS VILLAGE",
   "where": [
-   "scenes/AssaultScreen.ts:753"
+   "scenes/AssaultScreen.ts:754"
   ],
   "uses": 1,
   "placeholders": [
@@ -24079,7 +24080,7 @@
  {
   "en": "{0} TALK{1} LEFT",
   "where": [
-   "scenes/BoardScreen.ts:1336"
+   "scenes/BoardScreen.ts:1337"
   ],
   "uses": 1,
   "placeholders": [
@@ -24215,7 +24216,7 @@
  {
   "en": "{0} from the {1}.",
   "where": [
-   "view/gazette.ts:56"
+   "view/gazette.ts:57"
   ],
   "uses": 1,
   "placeholders": [
@@ -24329,7 +24330,7 @@
  {
   "en": "{0} km to the {1}",
   "where": [
-   "view/gazette.ts:84"
+   "view/gazette.ts:91"
   ],
   "uses": 1,
   "placeholders": [
@@ -24767,7 +24768,7 @@
  {
   "en": "{0}: CLIFFS",
   "where": [
-   "scenes/AssaultScreen.ts:884",
+   "scenes/AssaultScreen.ts:885",
    "scenes/WallsScreen.ts:346"
   ],
   "uses": 2,

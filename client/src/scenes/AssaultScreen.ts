@@ -2,6 +2,7 @@
 // rounds (hear their shout, choose RUSH / VOLLEY / HOLD, READY) with the square and the strong house, and the end.
 // The pure part (numbers, places) is view/assaultView.ts; the field is scenes/AssaultField.ts. It only sends commands.
 // Keys: Enter = the big button, Esc = back / leave, R V H = the style.
+import { shown } from '../view/lang';
 import Phaser from 'phaser';
 import type { GunNews, AssaultMeans, CitadelChoice, Mind, SimEvent, TrailEnd, VillageDeed, WaveStyle } from '../sim/types';
 import { letters, setLetters } from '../view/letters';
@@ -777,7 +778,7 @@ export class AssaultScreen {
     this.buttons.push({ r: back, act: () => this.host.onWithdraw() });
     u.plate(l.odds, INK.panel, odds === 'BAD' ? 0xff7a5a : odds === 'GOOD' ? 0x7ee06a : INK.gold, 0.92, 2);
     u.icon('swords', l.odds.x + 17, l.odds.y + l.odds.h / 2, 2);
-    u.text('wide', `${bosunParty(v)} ${odds}`, l.odds.x + 34 + (l.odds.w - 38) / 2, l.odds.y + l.odds.h / 2 - 8, odds === 'BAD' ? '#ff9a7a' : odds === 'GOOD' ? '#9be89a' : '#ffe066', 0.5, l.odds.w - 40);
+    u.text('wide', `${bosunParty(v)} ${shown(odds)}`, l.odds.x + 34 + (l.odds.w - 38) / 2, l.odds.y + l.odds.h / 2 - 8, odds === 'BAD' ? '#ff9a7a' : odds === 'GOOD' ? '#9be89a' : '#ffe066', 0.5, l.odds.w - 40);
     this.buttons.push({ r: l.odds, act: lead });
   }
 
@@ -897,8 +898,8 @@ export class AssaultScreen {
         u.text('small', ['PASS UNSEEN', 'UNSEEN', 'PASS'], cx, r.means.y + r.means.h / 2 + 3, '#ffffff', 0.5, r.means.w - 4);
         return;
       }
-      const words = MEANS_WORDS[this.means[i]!].split(' ');
-      this.button(r.means, words[0]!, words[1] ?? '', INK.post, v.items > 0 ? () => (this.means = nextMeans(this.means, i, v.items)) : null);
+      const words = shown(MEANS_WORDS[this.means[i]!]).split(' ');
+      this.button(r.means, words[0]!, words.slice(1).join(' '), INK.post, v.items > 0 ? () => (this.means = nextMeans(this.means, i, v.items)) : null);
     });
     this.drawRelief(v, null, false);
     const used = this.means.filter((m) => m !== 'axes').length;

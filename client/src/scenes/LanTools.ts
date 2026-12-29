@@ -1,3 +1,4 @@
+import { shown } from '../view/lang';
 /**
  * MP-9: a small menu at the bottom edge, in the middle (the corners hold the ship panel and the steering) for a LAN client (a plain HTML overlay, like the lobby panel): LOGS opens the host's /logs page, SEND LOG posts
  * this browser's battle log to the host at once, NEW SEA (tap twice) sends everybody back to the lobby with a new seed (fix list F5).
@@ -31,7 +32,7 @@ export class LanTools {
     root.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column-reverse;align-items:center;gap:4px';
     const button = (label: string): HTMLButtonElement => {
       const b = document.createElement('button');
-      b.textContent = label;
+      b.textContent = shown(label);
       b.style.cssText = `padding:7px 8px;font:8px ${FONT};background:rgba(8,20,32,0.82);color:#d8e4ee;border:1px solid #7fa2bd;border-radius:0;cursor:pointer;text-align:center`;
       return b;
     };
@@ -76,7 +77,7 @@ export class LanTools {
 
   /** A short word under the buttons (LOG SENT ...), gone after 4 s. */
   setNote(text: string): void {
-    this.note.textContent = text;
+    this.note.textContent = shown(text);
     if (this.noteTimer !== undefined) clearTimeout(this.noteTimer);
     this.noteTimer = setTimeout(() => (this.note.textContent = ''), 4000);
   }
@@ -99,14 +100,14 @@ export class LanTools {
     if (this.sureTimer !== undefined) {
       clearTimeout(this.sureTimer);
       this.sureTimer = undefined;
-      this.newSea.textContent = 'NEW SEA';
+      this.newSea.textContent = shown('NEW SEA');
       this.handlers.onNewSea();
       return;
     }
-    this.newSea.textContent = 'SURE? TAP AGAIN';
+    this.newSea.textContent = shown('SURE? TAP AGAIN');
     this.sureTimer = setTimeout(() => {
       this.sureTimer = undefined;
-      this.newSea.textContent = 'NEW SEA';
+      this.newSea.textContent = shown('NEW SEA');
     }, 3000);
   }
 

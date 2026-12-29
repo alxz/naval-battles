@@ -1,11 +1,12 @@
 // FUN-1: small helpers of the two windows of the crew (IncidentCard, DiceWindow): a painted face on a canvas, a die, an element.
+import { shown } from '../view/lang';
 import { FACE_SIZE, facePicture } from '../view/crewPicture';
 import type { FaceKey } from '../view/crewPicture';
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = shown(text); // L10N-4: the windows of the crew are translated here
   return e;
 }
 

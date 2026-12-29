@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { shown } from '../view/lang';
 import tune from '../data/boardScreen.json';
 import type { PostingSettings } from '../view/settings';
 import { letters, setLetters } from '../view/letters';
@@ -1121,7 +1122,7 @@ export class BoardScreen {
     const kind: TextKind = clear ? 'main' : 'small';
     const w = l.big ? Math.min(140, Math.floor(sc.w * 0.215)) : clear ? Math.min(100, Math.floor(sc.w * 0.235)) : Math.min(84, Math.floor(sc.w * 0.2));
     const px = clear ? 8 : 6;
-    const lines = wrapWords(words, w - 14, (s) => s.length * px);
+    const lines = wrapWords(shown(words), w - 14, (s) => s.length * px);
     const lh = l.big ? 12 : 9;
     const h = lines.length * lh + (l.big ? 12 : 8);
     const r = { x: sc.x + sc.w - w - (l.big ? 8 : 4), y: sc.y + Math.round(sc.h * 0.4), w, h };
@@ -1416,7 +1417,7 @@ export class BoardScreen {
       const px = clear ? 8 : 6;
       const kind: TextKind = clear ? 'main' : 'small';
       const lh = big ? 12 : 9;
-      const lines = wrapWords(tipText(this.tip.key), Math.min(big ? 330 : 220, this.width - 28), (s) => s.length * px);
+      const lines = wrapWords(shown(tipText(this.tip.key)), Math.min(big ? 330 : 220, this.width - 28), (s) => s.length * px);
       const w = Math.max(...lines.map((s) => s.length)) * px + 14;
       const b = tipBox(this.tip.rect, w, lines.length * lh + 9, { w: this.width, h: this.height });
       u.plate(b, 0x1a1408, INK.gold, 0.97);

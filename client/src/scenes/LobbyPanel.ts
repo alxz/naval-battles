@@ -3,6 +3,7 @@
  * and only a real input box brings up the keyboard on an iPhone or an iPad. What it says comes from the pure `view/lobbyView.ts`.
  * No game rules and no Phaser in here: only the page.
  */
+import { shown } from '../view/lang';
 import type { SideChoice } from '../net/sideChoice';
 import { bigFlag, BIG_FLAG_H, BIG_FLAG_W } from '../view/bigFlags';
 import type { LobbyView } from '../view/lobbyView';
@@ -63,7 +64,7 @@ export class LobbyPanel {
     this.code = this.input.cloneNode() as HTMLInputElement;
     this.code.maxLength = 6;
     this.code.value = '';
-    this.code.placeholder = 'CODE';
+    this.code.placeholder = shown('CODE');
     this.code.setAttribute('aria-label', 'INVITE CODE');
     this.code.style.background = '#6b4a12';
     for (const type of ['keydown', 'keyup', 'keypress']) this.code.addEventListener(type, (e) => e.stopPropagation());
@@ -81,7 +82,7 @@ export class LobbyPanel {
     this.relation.style.cssText = `font:10px/1.7 ${FONT}`;
     this.newSea = document.createElement('button');
     this.newSea.style.cssText = `display:block;margin:14px auto 0;padding:8px 10px;font:8px ${FONT};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer`;
-    this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
+    this.newSea.textContent = shown('NEW SEA (RESTART THE HOST)');
     this.newSea.addEventListener('click', () => this.askNewSea());
     root.append(this.heading, this.lines, this.roster, this.chosen, this.side, this.relation, this.input, this.code, this.action, this.newSea);
     document.body.appendChild(root);
@@ -144,21 +145,21 @@ export class LobbyPanel {
     if (this.newSeaTimer !== undefined) {
       clearTimeout(this.newSeaTimer);
       this.newSeaTimer = undefined;
-      this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
+      this.newSea.textContent = shown('NEW SEA (RESTART THE HOST)');
       this.handlers.onNewSea();
       return;
     }
-    this.newSea.textContent = 'SURE? TAP AGAIN';
+    this.newSea.textContent = shown('SURE? TAP AGAIN');
     this.newSeaTimer = setTimeout(() => {
       this.newSeaTimer = undefined;
-      this.newSea.textContent = 'NEW SEA (RESTART THE HOST)';
+      this.newSea.textContent = shown('NEW SEA (RESTART THE HOST)');
     }, 3000);
   }
 
   /** NET-3: the host refused the new sea: this browser has not shown the key. */
   ownerOnly(): void {
-    this.newSea.textContent = 'OWNER ONLY: TYPE THE KEY AT /ADMIN';
-    setTimeout(() => (this.newSea.textContent = 'NEW SEA (RESTART THE HOST)'), 5000);
+    this.newSea.textContent = shown('OWNER ONLY: TYPE THE KEY AT /ADMIN');
+    setTimeout(() => (this.newSea.textContent = shown('NEW SEA (RESTART THE HOST)')), 5000);
   }
 
   /** Show what the pure view says (the page is touched only when it changes). */
@@ -168,31 +169,31 @@ export class LobbyPanel {
     this.signature = signature;
     this.shown = view;
     this.current = view.action;
-    this.heading.textContent = view.heading;
+    this.heading.textContent = shown(view.heading);
     this.lines.replaceChildren(...view.lines.map((l) => {
       const d = document.createElement('div');
-      d.textContent = l;
+      d.textContent = shown(l);
       return d;
     }));
-    this.roster.textContent = view.roster.join('\n');
+    this.roster.textContent = view.roster.map(shown).join('\n');
     this.roster.style.display = view.roster.length > 0 ? 'block' : 'none';
     this.input.style.display = view.askName ? 'block' : 'none';
     this.code.style.display = view.askInvite ? 'block' : 'none';
     this.newSea.style.display = view.newSea ? 'block' : 'none';
     this.action.style.display = view.action ? 'block' : 'none';
     this.side.style.display = view.sides.length > 0 ? 'flex' : 'none';
-    this.chosen.textContent = view.chosen;
+    this.chosen.textContent = shown(view.chosen);
     this.chosen.style.display = view.chosen ? 'block' : 'none';
     this.side.replaceChildren(...view.sides.map((o) => {
       // the flag itself is the button: a finger wide, its name under it, the chosen one in gold and bright
       const button = document.createElement('button');
-      button.title = o.label;
+      button.title = shown(o.label);
       button.dataset['side'] = o.choice;
       button.style.cssText = `flex:1 1 0;min-width:0;padding:3px 0 2px;background:${o.on ? '#4a3c12' : 'transparent'};border:3px solid ${o.on ? '#ffd24a' : 'transparent'};border-radius:0;cursor:pointer;opacity:${o.on ? 1 : 0.82}`;
       const flag = this.flagCanvas(o.choice);
       flag.style.cssText = `display:block;margin:0 auto;width:94%;max-height:${this.low ? 36 : 76}px;object-fit:contain;image-rendering:pixelated`;
       const name = document.createElement('div');
-      name.textContent = o.label;
+      name.textContent = shown(o.label);
       name.style.cssText = `margin-top:${this.low ? 2 : 6}px;font:${this.low ? 6 : 8}px/1.2 ${FONT};color:${o.on ? '#ffd24a' : '#cfe6f7'}`;
       button.append(flag, name);
       button.addEventListener('click', () => this.handlers.onSide(o.choice));
@@ -200,13 +201,13 @@ export class LobbyPanel {
     }));
     const line = (text: string, colour: string): HTMLDivElement => {
       const d = document.createElement('div');
-      d.textContent = text;
+      d.textContent = shown(text);
       d.style.color = colour;
       return d;
     };
     const rel = view.relation;
     this.relation.replaceChildren(...(rel ? [...(rel.friends ? [line(`WITH YOU: ${rel.friends}`, '#9fe870')] : []), ...(rel.foes ? [line(`AGAINST YOU: ${rel.foes}`, '#ff8a7a')] : [])] : []));
-    this.action.textContent = view.actionLabel;
+    this.action.textContent = shown(view.actionLabel);
     if (view.askName && document.activeElement !== this.input && this.input.value === '') this.input.focus();
   }
 

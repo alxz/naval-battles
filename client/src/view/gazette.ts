@@ -2,6 +2,7 @@
 // weather and wind round the port, the ships seen in the harbour today, the latest news of fights at sea) and RUMOURS AND NOTICES
 // (outlaws with a price, tavern talk from data/gazette.json chosen by the port and the day). Pure: the scene gives the facts.
 
+import { shown, tr } from './lang';
 import gazetteJson from '../data/gazette.json';
 
 export interface GazetteItem {
@@ -71,6 +72,12 @@ export function rumoursFor(portIndex: number, day: number, count = 3): (readonly
 }
 
 const KIND_WORD: Record<string, string> = { rain: 'Rain', squall: 'A squall', snow: 'Snow' };
+
+/** L10N-5: a line of the gazette in the player's language. The ships in the harbour are a list: each one is told apart. */
+export function gazetteLine(text: string): string {
+  const seen = /^Seen in the harbour today: (.*)\.$/.exec(text);
+  return seen ? tr('Seen in the harbour today: {0}.', seen[1]!.split(', ').map(shown).join(', ')) : shown(text);
+}
 
 export function gazette(input: GazetteInput): Gazette {
   const sea: GazetteItem[] = [];

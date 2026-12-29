@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- L10N-5: L10N-5 29 Dec: Russian and French now cover boarding, village, siege, dice, incidents on board, legends, the port gazette and the LAN lobby; each LAN captain sees his own language; the battle log, arena and tuning panel stay English
 - L10N-3: L10N-3 29 Dec: the shore in Russian and French: port card, jobs, tavern with its talk and rumours, shipyard, governor, captain and his name; villages have translated names; boarding, village and dice come next
 - L10N-2b: L10N-2b 29 Dec: the sea in Russian and French: messages, HUD, goals, chart, orders, squadron, ship card, target card, ports and islands; boarding, port and tavern come next
 - L10N-2a: L10N-2a 29 Dec: a message stays English inside the game (rules, battle log, LAN, saves) and becomes your language only when it is drawn; the English game looks the same

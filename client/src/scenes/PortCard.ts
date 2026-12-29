@@ -11,6 +11,7 @@ import { PORT_CARD_MS, cardTimeLeft, cardUntil } from '../view/portCard';
 import { nightPicture } from '../view/night';
 import type { CardRow, CardTab, CardView } from '../view/portCard';
 import { rewardPicture } from '../view/rewardPicture';
+import { gazetteLine } from '../view/gazette';
 import type { Gazette } from '../view/gazette';
 import { letters, onLetters, setLetters } from '../view/letters';
 import { nextTextSize, stepTextSize } from '../view/textSize';
@@ -523,10 +524,10 @@ export class PortCard {
     root.className = 'pc-gz';
     const mast = document.createElement('div');
     mast.className = 'pc-gz-mast';
-    mast.textContent = g.masthead;
+    mast.textContent = shown(g.masthead);
     const date = document.createElement('div');
     date.className = 'pc-gz-date';
-    date.textContent = g.dateline;
+    date.textContent = shown(g.dateline);
     const cols = document.createElement('div');
     cols.className = 'pc-gz-cols';
     for (const c of g.columns) {
@@ -534,13 +535,13 @@ export class PortCard {
       col.className = 'pc-gz-col';
       const head = document.createElement('div');
       head.className = 'pc-gz-head';
-      head.textContent = c.head;
+      head.textContent = shown(c.head);
       col.append(head);
       for (const it of c.items) {
         const p = document.createElement('p');
         const t = document.createElement('b');
-        t.textContent = `${it.title}. `;
-        p.append(t, document.createTextNode(it.text));
+        t.textContent = `${shown(it.title)}. `;
+        p.append(t, document.createTextNode(gazetteLine(it.text)));
         col.append(p);
       }
       cols.append(col);
