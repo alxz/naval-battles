@@ -34,7 +34,8 @@ Details live in `docs/`; search the Project (`project_search`), do not guess. St
 
 ## Chats
 Only one chat changes code at a time; the next code step starts only after the developer has committed the previous one.
-- **CR-4 "Squadron"** (code): `cr-4-brief-ru.md`; first the plan `cr-4-plan-ru.md` with at most four questions, code after the answers.
-- "Project Code Audit-2": finished (D187-D192). Waiting for a decision: SAVE-1, PK-2 (`audit-2-lan-security-package-2026-12-28-ru.md`).
+- **CR-4 "Squadron"** (code): CR-4a and CR-4b done (D193, D195); waits for the developer's test, then CR-4c (`cr-4-plan-ru.md`, section 4).
+- **L10N "Three languages"** (RU, EN, FR): `l10n-brief-ru.md`; first the plan `l10n-plan-ru.md`, code after the answers. New texts of the game: run `tools/extract_ui_strings.cjs`.
+- "Project Code Audit-2": finished (D187-D192, D194). Waiting for a decision: SAVE-1, PK-2 (`audit-2-lan-security-package-2026-12-28-ru.md`).
 - "Mobile client": waits for the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6.
 - Guide and translations: `docs/translations/README-ru.md`; rebuild the guide or its PDF only on request.

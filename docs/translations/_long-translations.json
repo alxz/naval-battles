@@ -1,0 +1,534 @@
+{
+ "ru": [
+  {
+   "en": "AMMO",
+   "tr": "БОЕЗАПАС",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "BLOCK ROAD",
+   "tr": "ПЕРЕКРЫТЬ ДОРОГУ",
+   "enLen": 10,
+   "trLen": 16
+  },
+  {
+   "en": "BOW GUNS",
+   "tr": "НОСОВЫЕ ОРУДИЯ",
+   "enLen": 8,
+   "trLen": 14
+  },
+  {
+   "en": "DAMAGE",
+   "tr": "ПОВРЕЖДЕНИЯ",
+   "enLen": 6,
+   "trLen": 11
+  },
+  {
+   "en": "DIG",
+   "tr": "КОПАТЬ",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "DUTCH",
+   "tr": "ГОЛЛАНДЦЫ",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "EVADE",
+   "tr": "УКЛОНЯЙСЬ",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "FAR",
+   "tr": "ДАЛЬНО",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "FIGHT ON",
+   "tr": "ДРАТЬСЯ ДАЛЬШЕ",
+   "enLen": 8,
+   "trLen": 14
+  },
+  {
+   "en": "FRENCH",
+   "tr": "ФРАНЦУЗСКИЙ",
+   "enLen": 6,
+   "trLen": 11
+  },
+  {
+   "en": "GOAL DONE",
+   "tr": "ЦЕЛЬ ВЫПОЛНЕНА",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "GOAL LOST",
+   "tr": "ЦЕЛЬ ПРОВАЛЕНА",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "HEADWIND - SLOW",
+   "tr": "ПРОТИВ ВЕТРА: МЕДЛЕННО",
+   "enLen": 15,
+   "trLen": 22
+  },
+  {
+   "en": "HELP",
+   "tr": "НА ПОМОЩЬ",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "LAN",
+   "tr": "СЕТЬ (LAN)",
+   "enLen": 3,
+   "trLen": 10
+  },
+  {
+   "en": "LOAD FILE",
+   "tr": "ЗАГРУЗИТЬ ФАЙЛ",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "LOG",
+   "tr": "ЖУРНАЛ",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "MORE SAIL",
+   "tr": "БОЛЬШЕ ПАРУСОВ",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "MUTED",
+   "tr": "БЕЗ ЗВУКА",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "NEXT",
+   "tr": "СЛЕДУЮЩАЯ",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "NO WAY",
+   "tr": "ПРОХОДА НЕТ",
+   "enLen": 6,
+   "trLen": 11
+  },
+  {
+   "en": "OFFER TERMS",
+   "tr": "ПРЕДЛОЖИТЬ УСЛОВИЯ",
+   "enLen": 11,
+   "trLen": 18
+  },
+  {
+   "en": "PAY PEASANT",
+   "tr": "ПЛАТА КРЕСТЬЯНИНУ",
+   "enLen": 11,
+   "trLen": 17
+  },
+  {
+   "en": "ROYAL",
+   "tr": "КОРОЛЕВСКИЙ",
+   "enLen": 5,
+   "trLen": 11
+  },
+  {
+   "en": "RUN",
+   "tr": "БЕГСТВО",
+   "enLen": 3,
+   "trLen": 7
+  },
+  {
+   "en": "SAVE LOG",
+   "tr": "СОХРАНИТЬ ЛОГ",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "SHIP FIRES FIRST",
+   "tr": "КОРАБЛЬ СТРЕЛЯЕТ ПЕРВЫМ",
+   "enLen": 16,
+   "trLen": 23
+  },
+  {
+   "en": "SIDE GUNS",
+   "tr": "БОРТОВЫЕ ОРУДИЯ",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "SMUGGLERS COVE",
+   "tr": "БУХТА КОНТРАБАНДИСТОВ",
+   "enLen": 14,
+   "trLen": 21
+  },
+  {
+   "en": "SOLO",
+   "tr": "ОДИНОЧНАЯ",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "STRIKE",
+   "tr": "СПУСТИТЬ ФЛАГ",
+   "enLen": 6,
+   "trLen": 13
+  },
+  {
+   "en": "SUNK",
+   "tr": "ПОТОПЛЕН",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "SUNK!",
+   "tr": "ПОТОПЛЕН!",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "TAP TO SET SAIL",
+   "tr": "КОСНИСЬ: ОТДАТЬ ПАРУСА",
+   "enLen": 15,
+   "trLen": 22
+  },
+  {
+   "en": "UNSEEN",
+   "tr": "НЕЗАМЕЧЕННЫМИ",
+   "enLen": 6,
+   "trLen": 13
+  },
+  {
+   "en": "WARSHIP",
+   "tr": "ВОЕННЫЙ КОРАБЛЬ",
+   "enLen": 7,
+   "trLen": 15
+  }
+ ],
+ "fr": [
+  {
+   "en": "< NEWER",
+   "tr": "< PLUS RÉCENT",
+   "enLen": 7,
+   "trLen": 13
+  },
+  {
+   "en": "A BOTTLE",
+   "tr": "UNE BOUTEILLE",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "AMMO",
+   "tr": "MUNITIONS",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "BOW GUNS",
+   "tr": "CANONS DE PROUE",
+   "enLen": 8,
+   "trLen": 15
+  },
+  {
+   "en": "BRIBE GUARD",
+   "tr": "CORROMPRE LE GARDE",
+   "enLen": 11,
+   "trLen": 18
+  },
+  {
+   "en": "CHAIN",
+   "tr": "BOULETS RAMÉS",
+   "enLen": 5,
+   "trLen": 13
+  },
+  {
+   "en": "CREW",
+   "tr": "ÉQUIPAGE",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "CUT ROPES",
+   "tr": "COUPER LES CÂBLES",
+   "enLen": 9,
+   "trLen": 17
+  },
+  {
+   "en": "DIG",
+   "tr": "CREUSER",
+   "enLen": 3,
+   "trLen": 7
+  },
+  {
+   "en": "DUTCH",
+   "tr": "HOLLANDAIS",
+   "enLen": 5,
+   "trLen": 10
+  },
+  {
+   "en": "END GAME",
+   "tr": "FIN DE PARTIE",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "FIELD GUN",
+   "tr": "CANON DE CAMPAGNE",
+   "enLen": 9,
+   "trLen": 17
+  },
+  {
+   "en": "FIGHT",
+   "tr": "COMBATTRE",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "FLAG",
+   "tr": "PAVILLON",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "GOALS",
+   "tr": "OBJECTIFS",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "GRAPE",
+   "tr": "MITRAILLE",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "GUARD ROPES",
+   "tr": "GARDER LES CÂBLES",
+   "enLen": 11,
+   "trLen": 17
+  },
+  {
+   "en": "HELP",
+   "tr": "À L'AIDE",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "HER RUDDER IS HIT",
+   "tr": "SON GOUVERNAIL EST TOUCHÉ",
+   "enLen": 17,
+   "trLen": 25
+  },
+  {
+   "en": "HIT HER",
+   "tr": "TIREZ SUR ELLE",
+   "enLen": 7,
+   "trLen": 14
+  },
+  {
+   "en": "INVITE CODE",
+   "tr": "CODE D'INVITATION",
+   "enLen": 11,
+   "trLen": 17
+  },
+  {
+   "en": "JOBS",
+   "tr": "MISSIONS",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "JOIN",
+   "tr": "REJOINDRE",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "LAMPS",
+   "tr": "LANTERNES",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "LAN",
+   "tr": "RÉSEAU (LAN)",
+   "enLen": 3,
+   "trLen": 12
+  },
+  {
+   "en": "LAND",
+   "tr": "DÉBARQUER",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "LEAK",
+   "tr": "VOIE D'EAU",
+   "enLen": 4,
+   "trLen": 10
+  },
+  {
+   "en": "LET IT GO",
+   "tr": "LAISSER PARTIR",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "LOAD FILE",
+   "tr": "CHARGER FICHIER",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "LOG",
+   "tr": "JOURNAL",
+   "enLen": 3,
+   "trLen": 7
+  },
+  {
+   "en": "MEN",
+   "tr": "HOMMES",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "MID",
+   "tr": "MILIEU",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "MORE SAIL",
+   "tr": "PLUS DE VOILURE",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "NEW CAREER",
+   "tr": "NOUVELLE CARRIÈRE",
+   "enLen": 10,
+   "trLen": 17
+  },
+  {
+   "en": "NEW SEA",
+   "tr": "NOUVELLE MER",
+   "enLen": 7,
+   "trLen": 12
+  },
+  {
+   "en": "NEWS",
+   "tr": "NOUVELLES",
+   "enLen": 4,
+   "trLen": 9
+  },
+  {
+   "en": "NO MESSAGES YET",
+   "tr": "PAS ENCORE DE MESSAGES",
+   "enLen": 15,
+   "trLen": 22
+  },
+  {
+   "en": "NO WAY",
+   "tr": "PAS DE PASSAGE",
+   "enLen": 6,
+   "trLen": 14
+  },
+  {
+   "en": "OFFER TERMS",
+   "tr": "OFFRIR DES CONDITIONS",
+   "enLen": 11,
+   "trLen": 21
+  },
+  {
+   "en": "OLDER >",
+   "tr": "PLUS ANCIEN >",
+   "enLen": 7,
+   "trLen": 13
+  },
+  {
+   "en": "PIRATE HUNTER",
+   "tr": "CHASSEUR DE PIRATES",
+   "enLen": 13,
+   "trLen": 19
+  },
+  {
+   "en": "RUDDER",
+   "tr": "GOUVERNAIL",
+   "enLen": 6,
+   "trLen": 10
+  },
+  {
+   "en": "SAVE LOG",
+   "tr": "SAUVER LE JOURNAL",
+   "enLen": 8,
+   "trLen": 17
+  },
+  {
+   "en": "SIDE GUNS",
+   "tr": "CANONS DE BORD",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "SMUGGLERS COVE",
+   "tr": "CRIQUE DES CONTREBANDIERS",
+   "enLen": 14,
+   "trLen": 25
+  },
+  {
+   "en": "SPY",
+   "tr": "ESPION",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "STRIKE",
+   "tr": "AMENER LE PAVILLON",
+   "enLen": 6,
+   "trLen": 18
+  },
+  {
+   "en": "TERMS",
+   "tr": "CONDITIONS",
+   "enLen": 5,
+   "trLen": 10
+  },
+  {
+   "en": "UNSEEN",
+   "tr": "INVISIBLES",
+   "enLen": 6,
+   "trLen": 10
+  },
+  {
+   "en": "WARSHIP",
+   "tr": "NAVIRE DE GUERRE",
+   "enLen": 7,
+   "trLen": 16
+  },
+  {
+   "en": "YARD",
+   "tr": "CHANTIER",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "YOUR FLAG",
+   "tr": "VOTRE PAVILLON",
+   "enLen": 9,
+   "trLen": 14
+  }
+ ]
+}

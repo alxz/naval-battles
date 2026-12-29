@@ -40,6 +40,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 - **NET-3, the key of the owner** (D194, `dev-log-net-3.md`): the logs, NEW SEA and restart of the LAN host are only for its owner (`host/ownerKey.ts`). A new address of the host that shows the sea or ends a game goes into `forOwner`. The page `/admin` was dead from MOB-5 to CR-4a, mended.
 - **CR-4b, orders and port** (D195, `dev-log-cr-4b.md`): CLOSE / ATTACK / AWAY, the card of the companion, men from ship to ship, the port serves her from the captain's purse, sale and farewell.
 - **Proposed, not decided:** PK-2 (the portable package into the repo), SAVE-1 (checks of the career file): `audit-2-lan-security-package-2026-12-28-ru.md`.
+- **Beside it, not started:** L10N, the interface in Russian and French (`l10n-brief-ru.md`, `translations/`); one chat changes code at a time.
 - **Next:** CR-4c third ship and change of ship (`cr-4-plan-ru.md`; the developer answered A to all four questions). Put off by the developer (27 Dec): ECO-1 wages, food, sharing the plunder (`upkeep-plan-ru.md`). ESLint waits.
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
 - **Start of a new chat:** `next-chat-start-2026-12-28.md`. Each step has its own section at the end of this file.
