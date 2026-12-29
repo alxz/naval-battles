@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import { charWidth, messageSize, setMessageSize, stepMessageSize } from '../view/messageSize';
 import { CANCEL_SURE, CANCEL_SURE_MS, type Ink, type PaperLine } from '../view/paperTable';
 import { INK, drawScroll } from './scrollPaper';
-import { FONT_SMALL, paint, textStyle } from './text';
+import { FONT_SMALL, paint, paintRaw, textStyle } from './text';
+import { shown, tr } from '../view/lang';
 
 const INKS: Record<Ink, string> = { title: INK.title, plain: INK.plain, good: INK.good, bad: INK.bad, dim: '#7a5a34' };
 const ROWS_MAX = 60;
@@ -104,7 +105,7 @@ export class PaperTable {
     });
     this.pageText = text('main', INK.title).setOrigin(0.5);
     this.arrows = [-1, 1].map((step) => {
-      const t = text('main', '#fff4d0').setOrigin(0.5).setText(step < 0 ? '< NEWER' : 'OLDER >');
+      const t = text('main', '#fff4d0').setOrigin(0.5).setText(step < 0 ? tr('< NEWER') : tr('OLDER >'));
       const z = zone(depth + 3);
       z.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
         e.stopPropagation();
@@ -278,14 +279,14 @@ export class PaperTable {
         const b = this.button(used++);
         b.action = line.action;
         const sure = this.sure?.action === line.action && performance.now() < this.sure.until;
-        const words = sure ? CANCEL_SURE : line.cells[1]!.text;
+        const words = sure ? shown(CANCEL_SURE) : line.cells[1]!.text;
         const bx = atX(line.at[1]) - 4;
         const bw = Math.round(words.length * cw) + 8;
         g.fillStyle(sure ? 0x8a2a1a : 0x6a3a1a, 1).fillRect(bx, ly - 2 + strip, bw, this.rowH + 2);
         paint(this.cell(i, 0), '', INKS.dim).setVisible(false);
-        paint(this.cell(i, 1), words, '#fff4d0').setPosition(bx + 4, ly).setVisible(true);
+        paintRaw(this.cell(i, 1), words, '#fff4d0').setPosition(bx + 4, ly).setVisible(true);
         b.zone.setPosition(bx - 4, ly - 6).setSize(bw + 8, this.rowH + 10).setInteractive({ useHandCursor: true });
-      } else line.cells.forEach((c, k) => paint(this.cell(i, k), c.text, INKS[c.ink]).setPosition(atX(line.at[k]), ly).setVisible(c.text !== ''));
+      } else line.cells.forEach((c, k) => paintRaw(this.cell(i, k), c.text, INKS[c.ink]).setPosition(atX(line.at[k]), ly).setVisible(c.text !== ''));
       for (let k = line.cells.length; k < row.length; k++) row[k]!.setVisible(false);
     }
     for (const b of this.buttons.slice(used)) b.zone.disableInteractive();

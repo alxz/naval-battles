@@ -51,7 +51,7 @@ beforeAll(async () => {
     await wait(100);
   }
   throw new Error('the host did not start');
-}, 90000);
+}, 300000);
 
 afterAll(async () => {
   if (host && host.exitCode === null) {

@@ -7,7 +7,8 @@ import { nextTextSize, stepTextSize, TEXT_SIZE_LABELS } from '../view/textSize';
 import type { TextSize } from '../view/textSize';
 import { wrapWords } from '../view/boardingUi';
 import { makeIconTextures } from './iconTextures';
-import { FONT_SMALL, paint, textStyle } from './text';
+import { shown } from '../view/lang';
+import { FONT_SMALL, paint, paintRaw, textStyle } from './text';
 
 const DEPTH = 150;
 const HEAD_H = 32;
@@ -157,7 +158,7 @@ export class PhoneLog {
     this.clear();
     const g = this.g;
     g.fillStyle(0x6a3f1c, 1).fillRect(x, y, w, h).fillStyle(0xe8d3a0, 1).fillRect(x + 4, y + 4, w - 8, h - 8).lineStyle(1, 0x3c2210, 1).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    paint(this.title, this.openRow ? shortMessage(this.openRow).words : 'LOG', INK.plain).setPosition(x + 14, y + 9).setVisible(true);
+    paintRaw(this.title, this.openRow ? shortMessage(this.openRow).words : shown('LOG'), INK.plain).setPosition(x + 14, y + 9).setVisible(true);
     const cs = 26;
     const cx = x + w - 8 - cs;
     g.fillStyle(0x962318, 1).fillRect(cx, y + 5, cs, cs - 2).lineStyle(1, 0x3c2210, 1).strokeRect(cx + 0.5, y + 5.5, cs - 1, cs - 3);
@@ -191,9 +192,9 @@ export class PhoneLog {
           r.valueIcon.setTexture(`bi-${s.value.icon}`).setPosition(vx - 6, cy).setVisible(true);
           vx -= 16;
         }
-        paint(r.value.setFontSize(look.px), s.value.text, s.value.good ? INK.good : INK.bad).setPosition(vx, cy).setVisible(true);
+        paintRaw(r.value.setFontSize(look.px), s.value.text, s.value.good ? INK.good : INK.bad).setPosition(vx, cy).setVisible(true);
       }
-      paint(r.words.setFontSize(look.px).setOrigin(0, 0.5), s.words, m.good ? INK.plain : INK.bad).setPosition(x + side + 19, cy).setVisible(true);
+      paintRaw(r.words.setFontSize(look.px).setOrigin(0, 0.5), s.words, m.good ? INK.plain : INK.bad).setPosition(x + side + 19, cy).setVisible(true);
     });
     if (this.count > this.fit) {
       const th = this.fit * ROW_H - 3;
@@ -206,8 +207,8 @@ export class PhoneLog {
   private drawWhole(m: LogMessage, x: number, y: number, w: number): void {
     const r = this.row(0);
     r.icon.setTexture(`bi-${shortMessage(m).icon}`).setScale(3).setPosition(x + 34, y + HEAD_H + 26).setVisible(true);
-    const lines = wrapWords(`${m.title}. ${m.line}`.toUpperCase(), Math.floor((w - 90) / LETTERS[this.letters].chars));
-    paint(r.words.setFontSize(LETTERS[this.letters].px).setLineSpacing(3), lines.join('\n'), INK.plain).setOrigin(0, 0).setPosition(x + 66, y + HEAD_H + 6).setVisible(true);
+    const lines = wrapWords(`${shown(m.title)}. ${shown(m.line)}`.toUpperCase(), Math.floor((w - 90) / LETTERS[this.letters].chars));
+    paintRaw(r.words.setFontSize(LETTERS[this.letters].px).setLineSpacing(3), lines.join('\n'), INK.plain).setOrigin(0, 0).setPosition(x + 66, y + HEAD_H + 6).setVisible(true);
     this.rows[0]!.time.setVisible(false);
   }
 }

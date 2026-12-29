@@ -27,7 +27,7 @@ export function mateDoes(world: World, ship: ShipState): { word: string; good: b
   if (bot && bot.enemyId >= 0 && !bot.escortRecall && (bot.mode === 'engage' || bot.mode === 'chase' || bot.mode === 'ram')) return { word: 'FIGHTS', good: true };
   if (order === 'attack') return { word: 'ATTACKS', good: true };
   if (far > SQUAD.behindM) return { word: 'FAR BEHIND', good: false };
-  return { word: order === 'close' ? 'CLOSE' : 'WITH YOU', good: true };
+  return { word: order === 'close' ? 'CLOSE|squad' : 'WITH YOU', good: true };
 }
 
 export interface MatePlate {

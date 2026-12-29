@@ -7,6 +7,9 @@ import { loadFonts } from './scenes/text';
 import { BUILD_INFO, TEST_BUILD } from './assets';
 import { hasSession, lastingStorage } from './view/sessionSave';
 import { inviteIn, keepInvite } from './view/playerKey';
+import { lang, watchMissed } from './view/lang';
+
+document.documentElement.lang = lang(); // L10N-1: the browser must not offer to translate the page
 
 // MOB-5: a friend opened the link with the invite code: keep it, and take it out of the address (a screenshot must not show it).
 const invite = inviteIn(window.location.hash);
@@ -39,6 +42,7 @@ function start(): void {
   // Development only: lets automated browser tests reach the game (window.naval). Not in the release build.
   if (import.meta.env.DEV) RemoteSimulation.watchWrites = true; // NET-2: the screen may not write into the world of the host
   if (import.meta.env.DEV) (window as unknown as { naval?: Phaser.Game }).naval = game;
+  if (import.meta.env.DEV) (window as unknown as { missed?: Set<string> }).missed = watchMissed(); // L10N-2a: what the dictionary did not know
   if (TEST_BUILD) showVersion();
 }
 

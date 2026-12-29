@@ -62,13 +62,13 @@ function goalTask(s: GoalState, i: GoalsInput): { text: string; rows: [string, s
     rows.push(['DONE', `${Math.min(s.rescued ?? 0, g.count)} OF ${g.count}`]);
   } else if (g.kind === 'findTreasure') {
     text = 'FIND THE BURIED TREASURE';
-    rows.push(['HOW', 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)']);
+    rows.push(['HOW|task', 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)']);
   } else if (g.kind === 'takeVillage') {
     text = g.count === 1 ? 'STORM A VILLAGE' : `STORM ${g.count} VILLAGES`;
     rows.push(['DONE', `${Math.min(s.villages ?? 0, g.count)} OF ${g.count}`]);
   } else if (g.kind === 'captureShip') {
     text = 'TAKE A SHIP AS A PRIZE';
-    rows.push(['HOW', 'BREAK HER CREW, COME ALONGSIDE, BOARD (KEY G)']);
+    rows.push(['HOW|task', 'BREAK HER CREW, COME ALONGSIDE, BOARD (KEY G)']);
   } else if (g.kind === 'earnGold') {
     text = `EARN ${g.amount} GOLD`;
     rows.push(['EARNED', `${Math.min(s.gold ?? 0, g.amount)} OF ${g.amount}`], ['COUNTS', 'PLUNDER, PRIZES, JOBS, BOUNTIES, FINDS']);
@@ -92,34 +92,34 @@ function jobTask(c: Contract, i: GoalsInput): { text: string; rows: [string, str
     rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU OR A FRIEND']);
   } else if (c.kind === 'warrant') {
     text = `HUNT ${to}`;
-    rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU'], ['HOW', 'THE PIN MOVES WHEN THE GOVERNOR SENDS WORD']);
+    rows.push(['COUNTS', 'SUNK OR TAKEN BY YOU'], ['HOW|task', 'THE PIN MOVES WHEN THE GOVERNOR SENDS WORD']);
   } else if (c.kind === 'guard') {
     text = `GUARD THE MERCHANT TO ${to}`;
-    rows.push(['SHE', i.ward ?? ''], ['HOW', 'KEEP BY HER, STOP THE RAIDERS']);
+    rows.push(['SHE', i.ward ?? ''], ['HOW|task', 'KEEP BY HER, STOP THE RAIDERS']);
   } else if (c.kind === 'blockade') {
     text = `RUN THE BLOCKADE OF ${to}`;
-    rows.push(['WATCHED BY', `${c.guards?.length ?? 0} WARSHIPS OFF THE PORT`], ['HOW', 'INTO THE SAFE WATER; DARK LANTERNS AT NIGHT, FOG, A FAST COURSE']);
+    rows.push(['WATCHED BY', `${c.guards?.length ?? 0} WARSHIPS OFF THE PORT`], ['HOW|task', 'INTO THE SAFE WATER; DARK LANTERNS AT NIGHT, FOG, A FAST COURSE']);
   } else if (c.kind === 'alive') {
     text = `TAKE THE CAPTAIN OF THE ${to} ALIVE`;
     rows.push(['COUNTS', 'BOARD AND TAKE HER YOURSELF'], ['BEWARE', 'IF SHE SINKS, THE JOB IS LOST: CHAIN AND GRAPE']);
   } else if (c.kind === 'relief') {
     text = `RELIEVE ${to}`;
-    rows.push(c.raidTick !== undefined && i.tick < c.raidTick ? ['THEY STORM IN', mmss((c.raidTick - i.tick) / STEPS_PER_SECOND)] : ['NOW', 'THE RAIDER GOES FOR THE PIER'], ['HOW', 'SINK HIM, TAKE HIM, OR LIE AT THE PIER AND COMMAND THE WALLS']);
+    rows.push(c.raidTick !== undefined && i.tick < c.raidTick ? ['THEY STORM IN', mmss((c.raidTick - i.tick) / STEPS_PER_SECOND)] : ['NOW', 'THE RAIDER GOES FOR THE PIER'], ['HOW|task', 'SINK HIM, TAKE HIM, OR LIE AT THE PIER AND COMMAND THE WALLS']);
   } else if (c.kind === 'epicMap') {
     text = c.stage === 'deliver' ? `BRING THE PIRATES MAP TO ${from}` : `FETCH THE PIRATES MAP AT ${to}`;
-    rows.push(c.stage === 'deliver' ? ['BEWARE', 'EVERY PIRATE HUNTS YOU'] : ['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
+    rows.push(c.stage === 'deliver' ? ['BEWARE', 'EVERY PIRATE HUNTS YOU'] : ['HOW|task', 'COME SLOWLY TO THE VILLAGE PIER']);
   } else if (c.kind === 'epicBeak') {
     text = c.stage === 'deliver' ? `BRING THE KRAKEN BEAK TO ${from}` : 'SLAY THE KRAKEN IN THE FAR NORTH';
     if (c.stage !== 'deliver') rows.push(['THEN SAIL TO', from]);
   } else if (c.kind === 'agent') {
     text = `LAND THE AGENT AT ${to}`;
-    rows.push(['HOW', `INTO THE CIRCLE AT THE PORT CENTRE${c.nightOnly ? ', ONLY AT NIGHT' : ''}`]);
+    rows.push(['HOW|task', `INTO THE CIRCLE AT THE PORT CENTRE${c.nightOnly ? ', ONLY AT NIGHT' : ''}`]);
   } else if (c.kind === 'scout') {
     text = `LAND THE SCOUT AT ${to}`;
-    rows.push(['HOW', 'COME SLOWLY TO THE VILLAGE PIER']);
+    rows.push(['HOW|task', 'COME SLOWLY TO THE VILLAGE PIER']);
   } else {
     text = `BRING ${WHAT[c.kind as keyof typeof WHAT]} TO ${to}`;
-    rows.push(['HOW', 'INTO THE SAFE WATER OF THE PORT']);
+    rows.push(['HOW|task', 'INTO THE SAFE WATER OF THE PORT']);
   }
   rows.push(['PAY', `${c.pay}${c.bonus ? `+${c.bonus}` : ''} GOLD FROM ${c.kind === 'guard' ? 'THE GUILD' : c.kind === 'warrant' ? 'THE CROWN' : from}`]);
   if (c.deadlineTick !== undefined) rows.push(['TIME LEFT', mmss((c.deadlineTick - i.tick) / STEPS_PER_SECOND)]);
@@ -145,7 +145,7 @@ export function goalsPage(i: GoalsInput): GoalsPage {
   if (n.job !== null && i.job) add(n.job, i.job.kind === 'guard' ? 'JOB FROM THE DUTCH GUILD' : i.job.kind === 'warrant' ? 'JOB FROM THE GOVERNOR' : 'JOB FROM THE QUEST BOARD', jobTask(i.job, i), false, 'job');
   (i.rumours ?? []).forEach((r, k) => {
     const HOW = { treasure: 'SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)', merchant: 'CATCH HER BEFORE SHE COMES IN', village: 'LAND AT HER PIER AND STORM THE VILLAGE', outlaw: 'SINK OR TAKE HER FOR THE PRICE', informer: 'LAND THERE: HE SHOWS YOU THE GUARD AND WHISPERS' }[r.kind];
-    const rows: [string, string][] = [['HOW', HOW], ['HEARD AT', r.heardAt]];
+    const rows: [string, string][] = [['HOW|task', HOW], ['HEARD AT', r.heardAt]];
     if (r.kind !== 'treasure') rows.push(['GOOD FOR', mmss(r.left)]);
     add((n.job ?? n.goal ?? 0) + 1 + k, 'RUMOUR FROM A TAVERN', { text: r.line, rows }, false, `rumour:${r.id}`);
   });

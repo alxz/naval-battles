@@ -6,7 +6,8 @@ import { FONT_MAIN, FONT_SMALL } from './text';
 import { flagWave, hintPlace } from '../view/boardingUi';
 import type { Box, BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
-import { paint, textStyle } from './text';
+import { shown } from '../view/lang';
+import { paint, paintRaw, textStyle } from './text';
 import type { TextKind } from './text';
 
 /**
@@ -364,7 +365,7 @@ export class BoardingUi {
         g.fillStyle(c.ok ? 0xffe066 : 0x444444, c.ok ? 0.95 : 0.6);
         g.fillRoundedRect(x + 8, ry, w - 16, rowH - 3, 5);
         const colour = c.ok ? '#1b1b1b' : '#9aa4ac';
-        paint(this.labels[i]!, `${touch ? '' : c.key + ' '}${c.label}`, colour).setPosition(x + 14, ry + (tight ? 2 : 5)).setVisible(true);
+        paintRaw(this.labels[i]!, `${touch ? '' : c.key + ' '}${shown(c.label)}`, colour).setPosition(x + 14, ry + (tight ? 2 : 5)).setVisible(true);
         paint(this.notes[i]!, c.note, c.bad ? '#b01818' : c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + (tight ? 12 : 19)).setVisible(true);
         const zone = this.hits[i]!;
         zone.setPosition(x + w / 2, ry + (rowH - 3) / 2).setSize(w - 16, rowH - 3).setInteractive();
@@ -375,7 +376,8 @@ export class BoardingUi {
       // M4-10 (your iPhone test 4 Dec: the message covered the goal and the foes list): on a phone it sits at the bottom,
       // between the broadside buttons, and wraps to two lines.
       // LS-5b (your wish 18 Dec): a big scroll, up to 70% of the width and 60% of the height, with large letters and the [a: A] switch.
-      const box = toastBox(messageSize(), this.width, this.height, toast.title, toast.line);
+      const title = shown(toast.title);
+      const box = toastBox(messageSize(), this.width, this.height, title, shown(toast.line));
       // LS-7 (your note 18 Dec): a message that does not fit scrolls (wheel or a finger drag); touching it keeps it on the screen
       const textKey = `${toast.title}|${toast.line}`;
       if (textKey !== this.toastTextKey) {
@@ -410,8 +412,8 @@ export class BoardingUi {
       const tx = x + Math.round(box.w / 2);
       if (this.toastTitlePx !== box.titlePx) this.toastTitle.setFontFamily(FONT_MAIN).setFontSize(box.titlePx), (this.toastTitlePx = box.titlePx);
       if (this.toastPx !== box.linePx) this.toastLine.setFontFamily(FONT_SMALL).setFontSize(box.linePx), (this.toastPx = box.linePx);
-      paint(this.toastTitle, toast.title, toast.good ? INK.good : INK.bad).setPosition(tx, y + box.titleY).setVisible(true);
-      paint(this.toastLine.setLineSpacing(box.lineSpacing).setAlign('center'), box.lines.join('\n'), INK.plain).setPosition(tx, y + box.lineY).setVisible(true);
+      paintRaw(this.toastTitle, title, toast.good ? INK.good : INK.bad).setPosition(tx, y + box.titleY).setVisible(true);
+      paintRaw(this.toastLine.setLineSpacing(box.lineSpacing).setAlign('center'), box.lines.join('\n'), INK.plain).setPosition(tx, y + box.lineY).setVisible(true);
       const large = messageSize() === 'large';
       paint(this.toastSwitch, large ? 'a:[A]' : '[a]:A', INK.title).setPosition(x + 14, y + box.titleY).setVisible(true);
       this.toastSwitchHit.setPosition(x + 14 + 20, y + box.titleY + 4).setSize(48, 18).setInteractive({ useHandCursor: true });
@@ -451,7 +453,8 @@ export class BoardingUi {
     }
     if (this.hint && this.hint.label !== '') {
       const ok = this.hint.reason === 'ok';
-      const w = Math.min(this.width - 16, this.hint.label.length * 8 + (touch ? 28 : 16));
+      const label = shown(this.hint.label);
+      const w = Math.min(this.width - 16, label.length * 8 + (touch ? 28 : 16));
       const h = touch ? 28 : 18;
       const x = cx - Math.round(w / 2);
       // UI-10 (your test 25 Dec: the hint lay on a parchment): over the message, else under it, else not at all (G still works).
@@ -464,7 +467,7 @@ export class BoardingUi {
         g.lineStyle(1, 0xffffff, 0.4);
         g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 6);
       }
-      paint(this.hintText, this.hint.label, ok ? '#1b1b1b' : '#ffffff').setPosition(cx, y + Math.round((h - 8) / 2)).setVisible(true);
+      paintRaw(this.hintText, label, ok ? '#1b1b1b' : '#ffffff').setPosition(cx, y + Math.round((h - 8) / 2)).setVisible(true);
       if (ok) {
         this.hintHit.setPosition(cx, y + h / 2).setSize(w, h).setInteractive();
         this.hintHit.input?.hitArea.setTo(0, 0, w, h);

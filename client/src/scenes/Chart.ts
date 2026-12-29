@@ -14,6 +14,7 @@ import type { ChartVillage } from '../view/villageUi';
 import type { TaskPin } from '../view/jobPins';
 import { drawPin } from './TaskPins';
 import { paint, textStyle } from './text';
+import { shown as said, tr } from '../view/lang';
 
 const PAPER = 0xe6d5a8;
 const PAPER_EDGE = 0x5a4326;
@@ -112,13 +113,13 @@ export class Chart {
     this.pinG = scene.add.graphics().setScrollFactor(0).setDepth(122.5); // over the names and flags
     const text = (colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle('small', colour)).setScrollFactor(0).setDepth(122);
     this.title = scene.add.text(0, 0, 'CHART', textStyle('main', '#5a4326')).setScrollFactor(0).setDepth(122);
-    this.foot = text('#5a4326').setText(touch ? 'tap the chart to close' : 'C or click: close');
+    this.foot = text('#5a4326').setText(tr(touch ? 'tap the chart to close' : 'C or click: close'));
     this.windText = text('#5a4326');
-    this.scaleText = text('#5a4326').setText('1 km');
+    this.scaleText = text('#5a4326').setText(tr('1 km'));
     // An island named like its port (Tortuga) shows only the port's name (the two would lie on each other).
-    this.names = ISLANDS.map((island) => text('#3d2c17').setText(island.kind === 'reef' || PORTS.some((p) => p.name === island.name) ? '' : island.name).setOrigin(0.5, 0.5));
+    this.names = ISLANDS.map((island) => text('#3d2c17').setText(island.kind === 'reef' || PORTS.some((p) => p.name === island.name) ? '' : said(island.name)).setOrigin(0.5, 0.5));
     // M3b (review 28 Nov): every port with its name and its owner's flag (the flag pictures of scenes/ShipBars.ts).
-    this.portNames = PORTS.map((port) => text('#7a2318').setText(port.name).setOrigin(0, 0.5).setStroke('#ece3c6', 3));
+    this.portNames = PORTS.map((port) => text('#7a2318').setText(said(port.name)).setOrigin(0, 0.5).setStroke('#ece3c6', 3));
     this.portFlags = PORTS.map((port) => {
       const nation = ownerFlag(port.owner);
       return nation ? scene.add.image(0, 0, `flag-${nation}`).setOrigin(0, 1).setScrollFactor(0).setDepth(122) : null;
@@ -181,12 +182,12 @@ export class Chart {
       const pad = touch ? 8 : 3;
       return scene.add.text(0, 0, label, style).setBackgroundColor('#5a4326').setPadding(pad, touch ? 6 : 2, pad, touch ? 6 : 2).setScrollFactor(0).setDepth(123).setInteractive();
     };
-    this.routeButton = button('ROUTE');
+    this.routeButton = button(tr('ROUTE'));
     // DONE closes the chart (your test, 24 Nov); ROUTE turns route mode on.
     this.routeButton.on('pointerdown', () => (this.routeMode ? this.setOpen(false) : this.toggleRouteMode()));
-    this.clearButton = button('CLEAR');
+    this.clearButton = button(tr('CLEAR'));
     this.clearButton.on('pointerdown', () => this.onRouteClear());
-    this.ordersButton = button('ORDERS');
+    this.ordersButton = button(tr('ORDERS'));
     this.ordersButton.on('pointerdown', () => onOrders());
     // Touch (your test, 29 Nov): the chart fills the screen; a cross at the top right closes it.
     this.closeButton = button('X');
@@ -386,7 +387,7 @@ export class Chart {
       const c = at(port);
       const label = this.portNames[i];
       if (!label || !insideRect(c, clip, 8)) return;
-      label.setText(port.name);
+      label.setText(said(port.name));
       const x = Math.round(c.x);
       const y = Math.round(c.y);
       const w = label.width;
@@ -663,7 +664,7 @@ export class Chart {
         flag.setPosition(x + 3, y - 3).setVisible(true);
       } else flag.setVisible(false);
       const words = v.shown === null ? '?' : [v.own && v.men !== undefined ? String(v.men) : '', v.captain ?? ''].filter((w) => w !== '').join(' ');
-      if (mark.text !== words) mark.setText(words).setColor(v.own ? '#1f6e2a' : '#3d2c17');
+      if (mark.text !== said(words)) mark.setText(said(words)).setColor(v.own ? '#1f6e2a' : '#3d2c17');
       mark.setPosition(x + (key ? 16 : 5), y).setVisible(words !== '');
     });
 
@@ -692,7 +693,7 @@ export class Chart {
         mark = this.scene.add.text(0, 0, '', textStyle('small', '#8a2a20')).setScrollFactor(0).setDepth(122);
         this.marks[i] = mark;
       }
-      mark.setText(s.sunk ? 'sunk' : s.friend ? (s.prize ? 'prize' : 'friend') : s.inSight ? '' : '?').setPosition(Math.round(c.x) - 3, Math.round(c.y) - 14).setVisible(true);
+      mark.setText(said(s.sunk ? 'sunk' : s.friend ? (s.prize ? 'prize' : 'friend') : s.inSight ? '' : '?')).setPosition(Math.round(c.x) - 3, Math.round(c.y) - 14).setVisible(true);
     });
     for (let i = state.sightings.length; i < this.marks.length; i++) this.marks[i]?.setVisible(false);
     for (let i = state.sightings.length; i < this.shipFlags.length; i++) this.shipFlags[i]?.setVisible(false);
@@ -756,7 +757,7 @@ export class Chart {
     // Notes: title, wind, scale bar, how to close.
     this.title.setPosition(paper.x + 8, paper.y + 7).setVisible(true);
     const from = headingRadToBearingDeg(wind.fromRad);
-    this.windText.setText(`wind from ${compassPoint(from)}`).setVisible(true);
+    this.windText.setText(said(`wind from ${compassPoint(from)}`)).setVisible(true);
     this.windText.setPosition(paper.x + paper.w - 8 - this.windText.width - (this.touch ? CLOSE_BOX + 6 : 26), paper.y + 7); // E1-4: the cross is on a computer too
     const barX = paper.x + 8;
     const barY = paper.y + paper.h - 9;
@@ -765,7 +766,7 @@ export class Chart {
     g.lineBetween(barX, barY, barX + km, barY);
     g.lineBetween(barX, barY - 2, barX, barY + 2);
     g.lineBetween(barX + km, barY - 2, barX + km, barY + 2);
-    const zoomNote = zoom > 1 ? `1 km  x${zoom}` : '1 km';
+    const zoomNote = zoom > 1 ? `${tr('1 km')}  x${zoom}` : tr('1 km');
     if (this.scaleText.text !== zoomNote) this.scaleText.setText(zoomNote);
     this.scaleText.setPosition(Math.round(barX + km + 4), barY - 5).setVisible(true);
     // [+] and [-]: bottom left on a computer, the right edge on a touch screen.
@@ -776,15 +777,16 @@ export class Chart {
     const verb = this.touch ? 'tap' : 'click';
     const closeHow = !routeAllowed ? 'tap to close' : 'hold: route';
     const howTo = this.routeMode ? (this.picked >= 0 ? `${verb} the new place for point ${this.picked + 1}` : this.touch ? 'tap: new point (4 max) or pick one up' : `${verb}: new point (4 max) or pick one up  M: done`) : this.touch ? closeHow : !routeAllowed ? 'M or click: close' : 'click: route point  M: close';
-    if (this.foot.text !== howTo) this.foot.setText(howTo);
+    if (this.foot.text !== said(howTo)) this.foot.setText(said(howTo));
     this.foot.setVisible(true);
     this.foot.setPosition(paper.x + paper.w - 8 - this.foot.width, paper.y + paper.h - (this.touch ? 11 : 14));
-    this.title.setText(this.routeMode ? 'CHART - ROUTE' : 'CHART');
+    this.title.setText(tr(this.routeMode ? 'CHART - ROUTE' : 'CHART'));
     // E1-4 (your wish 15 Dec): the cross is on a computer too (it was for touch only).
     this.closeButton.setVisible(true);
     this.closeButton.setPosition(Math.round(paper.x + paper.w - this.closeButton.width - 4), paper.y + 3);
     if (routeAllowed && !this.touch) {
-      if (this.routeButton.text !== (this.routeMode ? 'DONE' : 'ROUTE')) this.routeButton.setText(this.routeMode ? 'DONE' : 'ROUTE');
+      const does = this.routeMode ? tr('DONE') : tr('ROUTE');
+      if (this.routeButton.text !== does) this.routeButton.setText(does);
       const bx = Math.round(paper.x + paper.w / 2 - 70);
       const by = Math.round(paper.y + paper.h - 16);
       this.routeButton.setPosition(bx, by).setVisible(true);

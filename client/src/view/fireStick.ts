@@ -48,14 +48,14 @@ export function stickState(aim: boolean, reason: AimReason, settle: number): Sti
   return settle >= 0.98 ? 'settled' : 'hasty';
 }
 
-/** One short word on the knob. */
+/** One short word on the knob (four letters fit on a phone; the mark is never shown). */
 export function stickWord(s: StickState, reloadS: number): string {
-  if (s === 'none') return 'AIM';
-  if (s === 'arc') return 'TURN';
-  if (s === 'range') return 'FAR';
-  if (s === 'crew') return 'MEN!';
+  if (s === 'none') return 'AIM|stick';
+  if (s === 'arc') return 'TURN|stick';
+  if (s === 'range') return 'FAR|stick';
+  if (s === 'crew') return 'MEN!|stick';
   if (s === 'reload') return String(Math.max(1, Math.ceil(reloadS)));
-  return 'FIRE';
+  return 'FIRE|stick';
 }
 
 export const STICK_COLOUR: Record<StickState, number> = { none: 0xc8d7e6, arc: 0xff7a5a, range: 0xff7a5a, crew: 0xff7a5a, reload: 0x9aa5ad, hasty: 0xffe066, settled: 0x7ee06a };

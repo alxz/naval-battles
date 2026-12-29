@@ -7,6 +7,7 @@ import { charWidth, messageSize, setMessageSize } from '../view/messageSize';
 import { makeIconTextures } from './iconTextures';
 import { INK, drawScroll } from './scrollPaper';
 import { snap, textStyle } from './text';
+import { shown } from '../view/lang';
 
 const DEPTH = 138;
 const LABEL = '#6a4a20';
@@ -125,7 +126,7 @@ export class ShipConsole {
     }
     this.textAt++;
     t.setStyle({ ...textStyle('small', colour), fontSize: `${px}px` });
-    t.setText(s).setOrigin(rightAligned ? 1 : 0, 0).setVisible(true);
+    t.setText(shown(s)).setOrigin(rightAligned ? 1 : 0, 0).setVisible(true);
     snap(t, x, y);
     return t;
   }
@@ -146,7 +147,7 @@ export class ShipConsole {
   private widest(words: readonly string[], px: number): number {
     const probe = this.scene.add.text(0, 0, '', { ...textStyle('small'), fontSize: `${px}px` }).setVisible(false);
     let w = 0;
-    for (const s of words) w = Math.max(w, probe.setText(s).width);
+    for (const s of words) w = Math.max(w, probe.setText(shown(s)).width);
     probe.destroy();
     return Math.ceil(w) || Math.ceil(charWidth(px));
   }
@@ -212,7 +213,7 @@ export class ShipConsole {
     this.blocker.setPosition(0, 0).setSize(w, h);
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, w, h);
-    this.title.setText(card.title).setStyle(textStyle(low ? 'main' : 'big', INK.title));
+    this.title.setText(shown(card.title)).setStyle(textStyle(low ? 'main' : 'big', INK.title));
     this.title.setPosition(Math.round(w / 2), top + (low ? 11 : 15)).setVisible(true);
     const headY = top + (low ? 11 : 19);
     this.sizeText.setText(messageSize() === 'large' ? 'a:[A]' : '[a]:A').setPosition(left + 16, headY).setVisible(true);
@@ -247,7 +248,7 @@ export class ShipConsole {
     }
     for (let i = this.textAt; i < this.texts.length; i++) this.texts[i]?.setVisible(false);
     for (let i = this.imageAt; i < this.images.length; i++) this.images[i]?.setVisible(false);
-    this.close.setText(this.pages > 1 && this.page < this.pages - 1 ? `${this.touch ? 'TAP' : 'CLICK'}: NEXT ${this.page + 1}/${this.pages}` : this.touch ? 'TAP TO CLOSE' : 'I OR CLICK TO CLOSE');
+    this.close.setText(shown(this.pages > 1 && this.page < this.pages - 1 ? `${this.touch ? 'TAP' : 'CLICK'}: NEXT ${this.page + 1}/${this.pages}` : this.touch ? 'TAP TO CLOSE' : 'I OR CLICK TO CLOSE'));
     this.close.setPosition(Math.round(w / 2), top + panelH - (low ? 20 : 22)).setVisible(true);
   }
 }

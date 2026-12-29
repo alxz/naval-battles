@@ -4,7 +4,7 @@ import { messageSize, setMessageSize } from '../view/messageSize';
 import { ORDER_NOTES, ORDERS_LAN_SECONDS, SHORT_WORDS, orderRows, ordersLayout, presetButtons } from '../view/ordersTable';
 import type { OrderButton, Orders } from '../view/ordersTable';
 import { INK, drawScroll } from './scrollPaper';
-import { paint, textStyle } from './text';
+import { fitWord, paint, textStyle } from './text';
 
 const DEPTH = 123.5; // over the chart (120-123), under the game messages (125+)
 const PAD = 14;
@@ -126,6 +126,7 @@ export class OrdersWindow {
       g.fillStyle(b.on ? 0x5a4326 : 0xf3e4bc, 1).fillRect(x, y, w, h).lineStyle(1, 0x5a4326, b.on ? 1 : 0.7).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       if (slot.text.style.fontSize !== `${px}px`) slot.text.setFontSize(px);
       paint(slot.text, word(b.label), b.on ? '#fff4d0' : INK.plain).setPosition(Math.round(x + w / 2) + 1, Math.round(y + h / 2)).setVisible(true);
+      fitWord(slot.text, px, w - 2);
       slot.zone.setPosition(x, y - 2).setSize(w, h + 4).setInteractive({ useHandCursor: true });
     };
     presetButtons(o).forEach((b, i) => button(b, l.x + PAD + i * (l.presetW + 4), l.y + l.presetY, l.presetW, l.buttonH));
@@ -135,6 +136,7 @@ export class OrdersWindow {
       const label = (this.labels[i] ??= this.text('small', INK.plain).setOrigin(0, 0.5));
       if (label.style.fontSize !== `${px}px`) label.setFontSize(px);
       paint(label, word(row.label)).setPosition(l.x + PAD, y + Math.round(l.buttonH / 2)).setVisible(true);
+      fitWord(label, px, l.labelW);
       row.buttons.forEach((b, k) => button(b, l.x + PAD + l.labelW + k * (l.buttonW + 4), y, l.buttonW, l.buttonH));
     });
     for (const spare of this.buttons.slice(n)) {

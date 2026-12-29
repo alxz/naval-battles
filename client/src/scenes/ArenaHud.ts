@@ -3,7 +3,7 @@ import { pilotScore } from '../sim/arena';
 import { SHIP_CLASSES } from '../sim/data';
 import type { Pose } from '../sim/simulation';
 import type { World } from '../sim/types';
-import { paint, textStyle } from './text';
+import { paintRaw, textStyle } from './text';
 import { shipLabel } from '../view/wanted';
 import { botTag } from '../view/botTag';
 import { LABEL_SLOTS } from '../view/labelSlots';
@@ -153,7 +153,7 @@ export class ArenaHud {
       // An offender of a port's peace: "WANTED: ..." in red until it is pardoned (M3 step 6c).
       const tag = screen.botEyes ? '' : botTag(world.bots.find((b) => b.shipId === ship.id), arena.pilots); // what it is doing (D75), only for SEE ALL
       const look = shipLabel(ship, `#${pilot.number} ${pilot.name} ${pilot.wins}${screen.speeds ? ` ${ship.speed.toFixed(1)} m/s` : ''}${tag ? ` ${tag}` : ''}${screen.mark?.(ship.id) ? ` ${markTag(screen.mark(ship.id)!)}` : ''}`, ship.id === focusId ? '#ffe066' : '#ffffff');
-      paint(label.setVisible(true), look.text, look.colour);
+      paintRaw(label.setVisible(true), look.text, look.colour);
       // Above the ship's bars (whole pixels: a text centred on a half pixel shimmers).
       const top = params ? shipBar(params, pose.x, pose.y, pose.headingRad, 1, s).y - 3 : Math.round(pose.y * s) - 30;
       label.setPosition(Math.round(pose.x * s - label.width / 2), Math.round(top - label.height));

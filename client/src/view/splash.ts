@@ -3,6 +3,8 @@
 // Pure: no Phaser here, so it can be unit tested. Sizes are logical pixels. The pictures come from tools/make_title.py,
 // their sizes from data/titleArt.json.
 import art from '../data/titleArt.json';
+import { tr } from './lang';
+import { LANG_BUTTON } from './languageLayout';
 import { buttonWidth } from './titleLayout';
 import type { Rect } from './titleLayout';
 
@@ -40,6 +42,7 @@ export interface SplashLayout {
   ghostY: number; // top of the frame
   band: Rect; // the dark strip under the buttons
   buttons: Record<SplashButton, Rect>;
+  lang: Rect; // L10N-1: the button with the two letters of the language
   tapY: number;
   versionY: number;
 }
@@ -94,13 +97,24 @@ export function splashLayout(width: number, height: number, phone: boolean): Spl
   const ghostLane = { min: laneL + ghostHalf, max: Math.max(laneL + ghostHalf, laneR - ghostHalf) };
   // The buttons.
   const bw = phone ? 72 : 92;
-  const gap = phone ? 8 : 14;
+  let gap = phone ? 8 : 14;
   const y0 = height - (phone ? 30 : 40);
   const labels = Object.keys(SPLASH_LABELS) as SplashButton[];
-  const widths = labels.map((k) => Math.max(bw, buttonWidth(SPLASH_LABELS[k])));
-  const rowW = widths.reduce((s, v) => s + v, 0) + gap * (labels.length - 1);
+  let widths = labels.map((k) => Math.max(bw, buttonWidth(tr(SPLASH_LABELS[k]))));
+  const langX = phone ? 6 : 5;
+  const free = langX + LANG_BUTTON.w + 4; // the row stands in the middle; a narrow screen pushes it to the right of the language, closer together
+  const sum = (w: readonly number[]): number => w.reduce((s, v) => s + v, 0);
+  const room = width - 4 - free - 2 * (labels.length - 1);
+  if (sum(widths) > room) {
+    const tight = labels.map((k) => tr(SPLASH_LABELS[k]).length * 8 + 8); // a very narrow screen: thin edges, the rest shared out
+    const more = Math.max(0, Math.floor((room - sum(tight)) / labels.length));
+    widths = tight.map((w) => w + more);
+  }
+  const allW = sum(widths);
+  gap = Math.max(2, Math.min(gap, Math.floor((width - 4 - free - allW) / (labels.length - 1))));
+  const rowW = allW + gap * (labels.length - 1);
   const buttons = {} as Record<SplashButton, Rect>;
-  let x = Math.round((width - rowW) / 2);
+  let x = Math.max(free, Math.round((width - rowW) / 2));
   labels.forEach((k, i) => {
     buttons[k] = { x, y: y0, w: widths[i]!, h: 24 };
     x += widths[i]! + gap;
@@ -122,6 +136,7 @@ export function splashLayout(width: number, height: number, phone: boolean): Spl
     ghostY: horizonY + a.ghost.dy,
     band: { x: 0, y: y0 - 6, w: width, h: height - y0 + 6 },
     buttons,
+    lang: { x: langX, y: y0, ...LANG_BUTTON },
     tapY: y0 + 12,
     versionY: height - 12,
   };
@@ -133,17 +148,19 @@ export interface ScrollWord {
   x: number; // centre
   y: number; // top
   size: 8 | 16;
+  narrow: boolean; // L10N-1: too long for the paper in the wide letters
 }
 
 export function scrollWords(kind: 'pirate' | 'officer', phone: boolean): ScrollWord[] {
   const s = phone ? 0.6 : 1;
   const w = 136;
-  const head = kind === 'pirate' ? 'WANTED' : 'ROYAL';
-  const foot = kind === 'pirate' ? '500 GOLD' : 'PATENT';
+  const head = tr(kind === 'pirate' ? 'WANTED|scroll' : 'ROYAL|scroll');
+  const foot = tr(kind === 'pirate' ? '500 GOLD|scroll' : 'PATENT|scroll');
   const big = !phone;
+  const narrow = (words: string): boolean => phone && words.length > 8;
   return [
-    { text: head, x: Math.round((w / 2) * s), y: Math.round(20 * s), size: big ? 16 : 8 },
-    { text: foot, x: Math.round((w / 2) * s), y: Math.round((phone ? 167 : 170) * s), size: 8 },
+    { text: head, x: Math.round((w / 2) * s), y: Math.round(20 * s), size: big ? 16 : 8, narrow: narrow(head) },
+    { text: foot, x: Math.round((w / 2) * s), y: Math.round((phone ? 167 : 170) * s), size: 8, narrow: narrow(foot) },
   ];
 }
 

@@ -4,6 +4,7 @@ import { wrapWords } from './boardingUi';
 import type { LogMessage } from './messageLog';
 import { clockText } from './messageLog';
 import type { GoalsPage } from './goalsPage';
+import { shown } from './lang';
 
 export type Ink = 'title' | 'plain' | 'good' | 'bad' | 'dim';
 
@@ -46,10 +47,10 @@ export function messageTable(items: readonly LogMessage[], total: number, chars:
     const no = total - (items.length - 1 - k);
     const shade = no % 2 === 0;
     const ink: Ink = m.good ? 'good' : 'bad';
-    wrapWords(m.title, last).forEach((text, i) => {
+    wrapWords(shown(m.title), last).forEach((text, i) => {
       out.push({ kind: 'row', at, shade, rule: i === 0 && out.length > 0, cells: [{ text: i === 0 ? String(no) : '', ink: 'title' }, { text: i === 0 ? clockText(m.atSeconds) : '', ink: 'dim' }, { text, ink }] });
     });
-    for (const text of wrapWords(m.line, last)) out.push({ kind: 'row', at, shade, cells: [{ text: '', ink: 'plain' }, { text: '', ink: 'plain' }, { text, ink: 'plain' }] });
+    for (const text of wrapWords(shown(m.line), last)) out.push({ kind: 'row', at, shade, cells: [{ text: '', ink: 'plain' }, { text: '', ink: 'plain' }, { text, ink: 'plain' }] });
   }
   return out;
 }
@@ -69,17 +70,17 @@ export function goalsTable(page: GoalsPage, chars: number): PaperLine[] {
   const taskW = columnChars(TASK_COLUMNS, chars)[1]!;
   const [labelW, valueW] = columnChars(DETAIL_COLUMNS, chars) as [number, number];
   const out: PaperLine[] = [];
-  if (page.tasks.length === 0) return [{ kind: 'band', at: [0], cells: [{ text: 'NO TASK NOW: SEE THE BOARD OF A PORT', ink: 'plain' }] }];
+  if (page.tasks.length === 0) return [{ kind: 'band', at: [0], cells: [{ text: shown('NO TASK NOW: SEE THE BOARD OF A PORT'), ink: 'plain' }] }];
   page.tasks.forEach((t, k) => {
-    wrapWords(t.text, taskW - 1).forEach((text, i) => out.push({ kind: 'row', at: taskAt, rule: i === 0 && k > 0, cells: [{ text: i === 0 ? `${t.no}.` : '', ink: 'bad' }, { text, ink: 'bad' }] }));
+    wrapWords(shown(t.text), taskW - 1).forEach((text, i) => out.push({ kind: 'row', at: taskAt, rule: i === 0 && k > 0, cells: [{ text: i === 0 ? `${t.no}.` : '', ink: 'bad' }, { text, ink: 'bad' }] }));
   });
   for (const d of page.details) {
     out.push({ kind: 'space', at: [], cells: [] });
-    out.push({ kind: 'band', at: [0], cells: [{ text: `${d.no}. ${d.head}`, ink: 'title' }] });
+    out.push({ kind: 'band', at: [0], cells: [{ text: `${d.no}. ${shown(d.head)}`, ink: 'title' }] });
     d.rows.forEach(([label, value], k) => {
-      wrapWords(value, valueW).forEach((text, i) => out.push({ kind: 'row', at: detailAt, shade: k % 2 === 1, cells: [{ text: i === 0 ? label.slice(0, labelW) : '', ink: 'dim' }, { text, ink: 'plain' }] }));
+      wrapWords(shown(value), valueW).forEach((text, i) => out.push({ kind: 'row', at: detailAt, shade: k % 2 === 1, cells: [{ text: i === 0 ? shown(label).slice(0, labelW) : '', ink: 'dim' }, { text, ink: 'plain' }] }));
     });
-    if (d.cancel) out.push({ kind: 'row', at: detailAt, action: d.cancel, cells: [{ text: '', ink: 'dim' }, { text: CANCEL_WORDS, ink: 'title' }] });
+    if (d.cancel) out.push({ kind: 'row', at: detailAt, action: d.cancel, cells: [{ text: '', ink: 'dim' }, { text: shown(CANCEL_WORDS), ink: 'title' }] });
   }
   return out;
 }

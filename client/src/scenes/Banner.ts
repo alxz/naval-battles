@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { textStyle } from './text';
+import { shown, tr } from '../view/lang';
 import type { TextKind } from './text';
 
 export type BannerKind = 'win' | 'lose' | 'draw'; // draw: a battle ended with END GAME and no winner (M3 step 7c)
@@ -35,12 +36,12 @@ export class Banner {
     this.title = text('big', '#ffe066');
     this.line = text('main', '#ffffff');
     this.stats = text('main', '#cfe6f7').setAlign('center');
-    this.button = text('main', '#1b1b1b').setText('SAIL AGAIN');
+    this.button = text('main', '#1b1b1b').setText(tr('SAIL AGAIN'));
     this.hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(132).setInteractive();
     this.hit.on('pointerdown', () => {
       if (this.isShown()) onAgain();
     });
-    this.logButton = text('main', '#1b1b1b').setText('SAVE LOG');
+    this.logButton = text('main', '#1b1b1b').setText(tr('SAVE LOG'));
     this.logHit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(132).setInteractive();
     this.logHit.on('pointerdown', () => {
       if (this.isShown()) onLog();
@@ -65,10 +66,10 @@ export class Banner {
     if (this.kind !== null) return;
     this.kind = kind;
     this.wait = now ? 0 : SHOW_AFTER_SECONDS; // END GAME (M3 step 7c): at once
-    this.title.setText(title ?? (kind === 'win' ? 'VICTORY!' : kind === 'lose' ? 'YOUR SHIP IS LOST' : 'A DRAW'));
+    this.title.setText(shown(title ?? (kind === 'win' ? 'VICTORY!' : kind === 'lose' ? 'YOUR SHIP IS LOST' : 'A DRAW')));
     this.title.setColor(kind === 'win' ? '#ffe066' : kind === 'lose' ? '#ff8070' : '#cfe6f7');
-    this.line.setText(line);
-    this.stats.setText(stats);
+    this.line.setText(shown(line));
+    this.stats.setText(shown(stats));
   }
 
   hide(): void {
@@ -128,7 +129,7 @@ export class Banner {
     this.title.setPosition(cx, y + 14).setVisible(true);
     this.line.setPosition(cx, y + 42).setVisible(true);
     this.stats.setPosition(cx, y + (touch ? 58 : 62) + lineExtra).setVisible(true);
-    this.button.setText(touch ? this.words : `${this.words} (Enter)`).setPosition(bx + bw / 2, by + 6).setVisible(true);
+    this.button.setText(touch ? shown(this.words) : `${shown(this.words)} (Enter)`).setPosition(bx + bw / 2, by + 6).setVisible(true);
     this.hit.setPosition(bx + bw / 2, by + bh / 2).setSize(bw, bh);
     if (!this.hit.input?.enabled) this.hit.setInteractive();
     this.hit.input?.hitArea.setTo(0, 0, bw, bh);

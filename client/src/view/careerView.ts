@@ -8,6 +8,7 @@ import type { ShipState, SimEvent, World } from '../sim/types';
 import { SHIP_CLASSES } from '../sim/data';
 import { MAX_SAVE_CHARS, clearSession, lastingStorage, loadSession, validSnapshot } from './sessionSave';
 import type { SessionSnapshot, StorageLike } from './sessionSave';
+import { tr } from './lang';
 import { buttonWidth } from './titleLayout';
 import type { Rect } from './titleLayout';
 import type { CardSection } from './shipConsole';
@@ -80,9 +81,14 @@ export const careerDay = (world: Pick<World, 'tick'>): number => 1 + Math.floor(
 export function careerWords(s: SessionSnapshot): string[] {
   const c = s.world.career!;
   const me = s.world.ships.find((x) => x.id === c.shipId);
-  const foes = standings(me ?? {}).filter((x) => x.enemy).map((x) => factionName(x.faction));
+  const foes = standings(me ?? {}).filter((x) => x.enemy).map((x) => tr(factionName(x.faction)));
   const cls = me && !me.sunk ? (SHIP_CLASSES[me.shipClass]?.name ?? me.shipClass).toString().toUpperCase() : 'NO SHIP';
-  return [`${reputation(me ?? {})}, LEVEL ${levelOf(c.xp ?? 0)}, DAY ${careerDay(s.world)}: ${cls}, ${Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0))} GOLD`, `${s.world.jobBook?.done[c.shipId] ?? 0} JOBS, ${c.sunk} SUNK, ${c.taken} TAKEN`, foes.length > 0 ? `ENEMIES: ${foes.join(', ')}` : 'AT PEACE WITH ALL'];
+  const gold = Math.floor(me?.sunk ? (c.purse ?? 0) : (me?.gold ?? 0));
+  return [
+    tr('{0}, LEVEL {1}, DAY {2}: {3}, {4} GOLD', tr(reputation(me ?? {})), levelOf(c.xp ?? 0), careerDay(s.world), tr(cls), gold),
+    tr('{0} JOBS, {1} SUNK, {2} TAKEN', s.world.jobBook?.done[c.shipId] ?? 0, c.sunk, c.taken),
+    foes.length > 0 ? tr('ENEMIES: {0}', foes.join(', ')) : tr('AT PEACE WITH ALL'),
+  ];
 }
 
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -134,7 +140,7 @@ export function careerSection(world: World, me: ShipState): CardSection | null {
   };
 }
 
-export const CAREER_LABELS = { go: 'CONTINUE', fresh: 'NEW CAREER', sure: 'SURE? THE OLD ONE IS LOST', save: 'SAVE TO FILE', load: 'LOAD FILE', back: 'BACK ' } as const;
+export const CAREER_LABELS = { go: 'CONTINUE', fresh: 'NEW CAREER', sure: 'SURE? THE OLD ONE IS LOST', save: 'SAVE TO FILE', load: 'LOAD FILE', back: 'BACK|career' } as const;
 export const CAREER_INTRO = ['A FREE CAPTAIN: A SLOOP, HALF A CREW, A LITTLE GOLD.', 'YOU SERVE NOBODY AND EVERY PORT IS OPEN TO YOU.', 'TAKE JOBS IN THE PORTS. AN UNSEEN ATTACK IS NO CRIME.', 'A LOST SHIP COSTS HALF THE GOLD; THE CAREER GOES ON.', 'IT IS SAVED BY ITSELF IN THIS BROWSER.'] as const;
 
 export interface CareerPanel {
@@ -153,7 +159,7 @@ export interface CareerPanel {
 export function careerPanel(width: number, height: number, lines: number, kept: boolean, sure = false): CareerPanel {
   const h = 24;
   const gap = 8;
-  const bw = (s: string): number => buttonWidth(s);
+  const bw = (s: string): number => buttonWidth(tr(s));
   const freshW = bw(sure ? CAREER_LABELS.sure : CAREER_LABELS.fresh);
   const goW = kept ? bw(CAREER_LABELS.go) : 0;
   const w = Math.min(width - 12, 500);

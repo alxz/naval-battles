@@ -24,6 +24,7 @@ export type WindowKind =
   | 'banner' // the end of a battle
   | 'results' // the results of the arena
   | 'controls' // where the touch buttons stand
+  | 'language' // L10N-1: English, Russian, French
   | 'pause';
 
 export interface SeaWindow {

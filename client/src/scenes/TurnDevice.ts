@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { tr } from '../view/lang';
 import { textStyle } from './text';
 
 /**
@@ -14,7 +15,7 @@ export class TurnDevice {
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(1000).setVisible(false);
     this.text = scene.add
-      .text(0, 0, 'TURN YOUR DEVICE\nSIDEWAYS', { ...textStyle('main', '#ffe066'), align: 'center' })
+      .text(0, 0, tr('TURN YOUR DEVICE\nSIDEWAYS'), { ...textStyle('main', '#ffe066'), align: 'center' })
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(1001)
@@ -52,7 +53,7 @@ export class TurnDevice {
     g.fillStyle(0xffe066, 1);
     g.fillTriangle(end.x + 6, end.y + 1, end.x - 4, end.y - 5, end.x - 1, end.y + 7);
     // M4e-5c: a narrow upright phone gets the words on three lines, so none is cut at the edges.
-    const words = width < 150 ? 'TURN YOUR\nDEVICE\nSIDEWAYS' : 'TURN YOUR DEVICE\nSIDEWAYS';
+    const words = width < 150 ? tr('TURN YOUR\nDEVICE\nSIDEWAYS') : tr('TURN YOUR DEVICE\nSIDEWAYS');
     if (this.text.text !== words) this.text.setText(words);
     this.text.setPosition(cx, cy + 50);
   }

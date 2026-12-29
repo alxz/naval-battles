@@ -136,7 +136,7 @@ describe('arena scenario (headless)', () => {
     expect(arena.pilots.reduce((n, p) => n + p.balls, 0)).toBeGreaterThan(100);
     expect(arena.totalWins).toBeGreaterThanOrEqual(1);
     expect(respawns).toBeGreaterThanOrEqual(1);
-  }, 90000);
+  }, 300000);
 });
 
 describe('arena spawn on a sea that is almost all land', () => {

@@ -23,6 +23,7 @@ import viewJson from '../data/view.json';
 import type { AmmoSlot } from '../view/ammoIcons';
 import { VERSION } from '../view/version';
 import { paint, textStyle } from './text';
+import { shown, tr } from '../view/lang';
 import type { TextKind } from './text';
 
 const SAIL_PIPS = 4; // the sails go 0, 25, 50, 75, 100 %
@@ -198,7 +199,7 @@ export class Hud {
     const text = (kind: TextKind, colour = '#ffffff'): Phaser.GameObjects.Text =>
       scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(104);
     this.speed = text('big');
-    this.unit = text('small', '#cfe6f7').setText('m/s');
+    this.unit = text('small', '#cfe6f7').setText(tr('m/s'));
     this.status = text('main', '#ff8070');
     this.status.setShadow(1, 1, '#000000', 0, false, true); // MOB-1: read on snow and sand too
     this.targetText = text('small');
@@ -539,9 +540,9 @@ export class Hud {
       }
     }
     if (!this.touch) this.gunPanelKeys(d, gn);
-    this.elevation.setText(d.autoElevation ? 'AUTO' : `${ship.elevationDeg.toFixed(1)}°`);
+    this.elevation.setText(d.autoElevation ? tr('AUTO') : `${ship.elevationDeg.toFixed(1)}°`);
     if (!this.touch) this.ammoRow(gg, gn, d.ammoSlots, restMix(viewJson.gunHud.restAmmoAlpha, d.gunHudAlpha));
-    this.range.setText(`${Math.round(d.rangeM)} m`);
+    this.range.setText(shown(`${Math.round(d.rangeM)} m`));
 
     // --- Sound button: a plate on touch screens (like the other buttons), the icon shows on / off. ---
     this.soundIcon.setTexture(d.soundOn ? 'icon-sound-on' : 'icon-sound-off');
@@ -566,7 +567,7 @@ export class Hud {
     // and scrolls with the mouse wheel (or PageUp / PageDown); a line at the bottom says which lines are shown.
     const dx = this.debugBeside ? this.debugBeside.x : this.layoutNow.debugX;
     const dy = this.debugBeside ? this.debugBeside.y : this.layoutNow.debugY;
-    let lines = d.debugLines;
+    let lines = d.debug ? d.debugLines.map((line) => shown(line)) : d.debugLines;
     let first = 0; // index of the first shown line
     this.debugScrollable = false;
     if (d.debug) {
@@ -594,7 +595,7 @@ export class Hud {
       }
       this.debugText.setPosition(dx, dy);
     }
-    this.hint.setVisible(!d.debug && !this.touch && !l.narrow).setText('M map (click: route)   V spyglass   H help');
+    this.hint.setVisible(!d.debug && !this.touch && !l.narrow).setText(tr('M map (click: route)   V spyglass   H help'));
     this.debugBox = null;
     if (d.debug) {
       const b = this.debugText.getBounds();

@@ -4,7 +4,8 @@ import { messageSize, setMessageSize } from '../view/messageSize';
 import { targetBox } from '../view/targetBox';
 import type { TargetAsk } from '../view/targetInfo';
 import { INK, drawScroll } from './scrollPaper';
-import { paint, textStyle } from './text';
+import { paint, paintRaw, textStyle } from './text';
+import { shown } from '../view/lang';
 
 const PAD = 14;
 
@@ -91,10 +92,11 @@ export class TargetWindow {
   }
 
   /** `card`: the target card; the window stands under it on a computer, over it on a phone. Call every frame while it is open. */
-  show(width: number, height: number, card: Rect, above: boolean, d: TargetWindowData): void {
-    const key = JSON.stringify([width, height, card, d, this.large]);
+  show(width: number, height: number, card: Rect, above: boolean, data: TargetWindowData): void {
+    const key = JSON.stringify([width, height, card, data, this.large]);
     if (key === this.key) return;
     this.key = key;
+    const d = { ...data, title: shown(data.title), rows: data.rows.map(([label, value]): [string, string] => [shown(label), shown(value)]) };
     const box = targetBox(width, height, d.rows, d.ask !== null, this.large, d.title);
     const { w, h } = box;
     const x = Math.round(Math.max(4, Math.min(width - w - 4, above ? card.x + card.w / 2 - w / 2 : card.x + card.w - w)));
@@ -102,7 +104,7 @@ export class TargetWindow {
     this.rect = { x, y, w, h };
     const g = this.g.clear().setVisible(true);
     drawScroll(g, x, y, w, h, -1, 5);
-    paint(this.title.setFontSize(box.titlePx), d.title, INK.bad).setPosition(x + PAD, y + 12).setVisible(true);
+    paintRaw(this.title.setFontSize(box.titlePx), d.title, INK.bad).setPosition(x + PAD, y + 12).setVisible(true);
     g.fillStyle(0x7a5a2a, 0.8).fillRect(x + PAD, y + box.ruleY, w - 2 * PAD, 1);
     const cx = x + w - 19;
     g.fillStyle(0x8a2a1a, 1).fillRect(cx - 6, y + 9, 13, 13);
@@ -113,7 +115,7 @@ export class TargetWindow {
     this.sizeZone.setPosition(cx - 42, y + 3).setSize(32, 24).setInteractive({ useHandCursor: true });
     const column = (t: Phaser.GameObjects.Text, words: string, tx: number): void => {
       t.setFontSize(box.textPx).setLineSpacing(box.rowH - box.textPx - 1);
-      paint(t, words).setPosition(tx, y + box.ruleY + 4).setVisible(true);
+      paintRaw(t, words).setPosition(tx, y + box.ruleY + 4).setVisible(true);
     };
     column(this.labels, d.rows.map((r) => r[0]).join('\n'), x + PAD);
     column(this.values, d.rows.map((r) => r[1]).join('\n'), x + PAD + box.valueX);

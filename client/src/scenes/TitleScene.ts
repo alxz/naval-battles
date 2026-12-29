@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import howto from '../data/howto.json';
 import { loadSettings, USUAL_VOLUME } from '../view/settings';
 import { assetUrl } from '../assets';
 import { codeMatches, dayKey } from '../view/arenaCode';
@@ -7,6 +6,10 @@ import { devUnlocked, takeHandOff, unlockDev } from '../view/devUnlock';
 import { lastBattleWords, loadLast } from '../view/sessionSave';
 import sidesJson from '../data/sides.json';
 import viewJson from '../data/view.json';
+import { howto } from '../view/howto';
+import { LANGS, lang, tr } from '../view/lang';
+import { LANG_BUTTON } from '../view/languageLayout';
+import { latinKey } from '../view/latinKey';
 import { MOTION, SPLASH_LABELS, TITLE_LINES, artSize, patrol, randomSide, scrollWords, splashLayout } from '../view/splash';
 import type { SplashLayout } from '../view/splash';
 import { howLayout, inside, sideLayout, wrapText } from '../view/titleLayout';
@@ -19,6 +22,7 @@ import { FilePick } from './FilePick';
 import type { Rect } from '../view/titleLayout';
 import { VERSION } from '../view/version';
 import { CodeBox } from './CodeBox';
+import { LanguageWindow, drawLangButton } from './LanguageWindow';
 import { ScreenFit } from './ScreenFit';
 import { TurnDevice } from './TurnDevice';
 import { isPhoneScreen, isPortraitTouch } from '../view/pixelLayout';
@@ -33,7 +37,7 @@ import { paint, snap, textStyle } from './text';
  * ARENA asks for the code of the day (view/arenaCode.ts) in every build; the right code also opens the gear until the page is reloaded.
  * The pictures are made by tools/make_title.py (public/assets/title/); the words are live pixel-font text; the layout is view/splash.ts.
  */
-type State = 'career' | 'tap' | 'menu' | 'how' | 'code' | 'side' | 'lan';
+type State = 'career' | 'tap' | 'menu' | 'how' | 'code' | 'side' | 'lan' | 'lang';
 
 const BTN_FILL = 0x10243c;
 const BTN_EDGE = 0xcfe6f7;
@@ -41,6 +45,8 @@ const BAND = 0x0b1c2a;
 const GOLD = '#ffe066';
 const INK = { pirate: '#2a1a10', officer: '#1e2e6a' } as const;
 const SIDE_KEYS = sidesJson.sides.filter((x) => x.side !== 'random').map((x) => x.side as PlayerSide);
+/** The four sides in the language of the player. */
+const SIDES = sidesJson.sides.map((x) => ({ ...x, label: tr(x.label), text: tr(x.text) }));
 
 const TITLE_SOUNDS = ['title-wave', 'wave-back', 'wave-splash', 'wave-lap', 'wave-surf', 'ship-bell'] as const;
 type TitleSound = (typeof TITLE_SOUNDS)[number];
@@ -73,6 +79,8 @@ export class TitleScene extends Phaser.Scene {
   private codeHead!: Phaser.GameObjects.Text;
   private codeNote!: Phaser.GameObjects.Text;
   private codeBox!: CodeBox;
+  private langText!: Phaser.GameObjects.Text; // L10N-1
+  private langWindow!: LanguageWindow;
   private touch = false;
   private turn!: TurnDevice; // M4e-5c (your test 6 Dec): the splash also asks to turn an upright phone, over everything
   private turnKey = '';
@@ -154,7 +162,7 @@ export class TitleScene extends Phaser.Scene {
     this.scrolls.push(this.add.image(0, 0, `tsScrollP-${key}`).setOrigin(0, 0).setDepth(5), this.add.image(0, 0, `tsScrollO-${key}`).setOrigin(0, 0).setDepth(5));
     for (const kind of ['pirate', 'officer'] as const) {
       scrollWords(kind, this.phone).forEach((w, index) => {
-        const t = this.add.text(0, 0, w.text, textStyle(w.size === 16 ? 'big' : 'main', INK[kind])).setOrigin(0.5, 0).setDepth(6);
+        const t = this.add.text(0, 0, w.text, textStyle(w.size === 16 ? 'big' : w.narrow ? 'small' : 'main', INK[kind])).setOrigin(0.5, 0).setDepth(6);
         this.scrollTexts.push({ text: t, kind, index });
       });
     }
@@ -162,23 +170,25 @@ export class TitleScene extends Phaser.Scene {
     const text = (kind: 'main' | 'big' | 'huge', colour: string, depth = 12): Phaser.GameObjects.Text => this.add.text(0, 0, '', textStyle(kind, colour)).setDepth(depth);
     // Two title lines, each with a dark copy below it (the shadow).
     for (let i = 0; i < 4; i++) this.titleTexts.push(text('huge', i < 2 ? '#2a1008' : GOLD, i < 2 ? 11 : 12).setOrigin(0.5, 0));
-    for (const k of [...Object.values(SPLASH_LABELS), 'BACK', 'NEXT', 'TOUCH', 'KEYS', 'OK', 'CANCEL', ...Object.values(CAREER_LABELS), ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(k.trim()).setVisible(false));
-    this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText('TAP TO SET SAIL');
+    for (const k of [...Object.values(SPLASH_LABELS), 'BACK', 'NEXT', 'TOUCH|controls', 'KEYS|controls', 'OK|button', 'CANCEL', ...Object.values(CAREER_LABELS), ...sidesJson.sides.map((x) => x.label)]) this.labels.set(k, text('main', '#ffffff').setOrigin(0.5, 0.5).setText(tr(k)).setVisible(false));
+    this.langText = text('main', GOLD).setOrigin(0.5, 0.5).setText(lang().toUpperCase()).setVisible(false);
+    this.langWindow = new LanguageWindow(this, '', () => true, () => this.setState('menu'));
+    this.tapText = text('big', GOLD).setOrigin(0.5, 0.5).setText(tr('TAP TO SET SAIL'));
     this.footer = text('main', GOLD).setOrigin(0.5, 0);
     this.version = text('main', '#8fb0cc').setOrigin(1, 0).setText(`V ${VERSION}`);
     this.howText = text('main', '#ffffff');
     const last = this.lanBackdrop ? null : loadLast();
     this.lastWords = last ? lastBattleWords(last) : '';
-    this.contTitle = text('main', '#ffffff').setOrigin(0.5, 0).setText('CONTINUE YOUR BATTLE').setVisible(false);
+    this.contTitle = text('main', '#ffffff').setOrigin(0.5, 0).setText(tr('CONTINUE YOUR BATTLE')).setVisible(false);
     this.contLine = this.add.text(0, 0, this.lastWords, textStyle('small', '#d8ffd8')).setDepth(12).setOrigin(0.5, 0).setVisible(false);
-    this.sideHead = text('big', GOLD).setOrigin(0.5, 0).setText(sidesJson.header).setVisible(false);
+    this.sideHead = text('big', GOLD).setOrigin(0.5, 0).setText(tr(sidesJson.header)).setVisible(false);
     for (let i = 0; i < sidesJson.sides.length; i++) this.sideTexts.push(text('main', '#cfe6f7').setVisible(false));
-    this.careerHead = text('big', GOLD).setOrigin(0.5, 0).setText('CAREER').setVisible(false);
+    this.careerHead = text('big', GOLD).setOrigin(0.5, 0).setText(tr('CAREER')).setVisible(false);
     this.careerText = text('main', '#cfe6f7').setOrigin(0.5, 0).setAlign('center').setLineSpacing(3).setVisible(false);
     this.careerSure = false;
     this.careerNote = '';
     this.filePick = new FilePick((t) => this.careerFile(t));
-    this.codeHead = text('big', GOLD).setOrigin(0.5, 0).setText('ARENA CODE');
+    this.codeHead = text('big', GOLD).setOrigin(0.5, 0).setText(tr('ARENA CODE'));
     this.codeNote = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.codeBox = new CodeBox();
     this.turn = new TurnDevice(this);
@@ -214,6 +224,7 @@ export class TitleScene extends Phaser.Scene {
     this.scrolls[1]!.setPosition(l.scrollR.x, l.scrollR.y);
     this.layoutTexts();
     this.redraw();
+    this.langWindow.layout();
   }
 
   private layoutTexts(): void {
@@ -235,12 +246,13 @@ export class TitleScene extends Phaser.Scene {
     snap(this.footer, c, l.band.y - 14);
     this.version.setPosition(this.width - 6, l.versionY);
     const how = howLayout(this.width, this.height);
-    const pages = this.howTouch ? howto.touch : howto.pc;
+    const pages = this.howTouch ? howto().touch : howto().pc;
     this.howPage = Math.min(this.howPage, pages.length - 1);
-    const lines = pages[this.howPage]!.concat([''], wrapText(howto.goal, how.maxChars));
+    const lines = pages[this.howPage]!.concat([''], wrapText(howto().goal, how.maxChars));
     this.howText.setText(lines.join('\n')).setLineSpacing(2).setPosition(how.textX, how.textY);
-    const sl = sideLayout(this.width, this.height, sidesJson.sides);
-    this.sideHead.setPosition(c, sl.headY);
+    const sl = sideLayout(this.width, this.height, SIDES);
+    const roomy = c + this.sideHead.text.length * 8 + 4 <= sl.back.x || sl.back.y > sl.headY + 16; // a small phone: BACK stands beside a long header
+    this.sideHead.setFontSize(roomy ? 16 : 8).setPosition(roomy ? c : Math.round(sl.back.x / 2), sl.headY + (roomy ? 0 : 4));
     sl.rows.forEach((r, i) => this.sideTexts[i]!.setText(r.lines.join('\n')).setLineSpacing(2).setPosition(r.textX, r.textY));
     this.codeHead.setPosition(c, Math.round(this.height / 2) - 44);
     this.codeNote.setPosition(c, Math.round(this.height / 2) + 20);
@@ -248,7 +260,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** E1-4b: the next page of the help (after the last, the first). */
   private nextHowPage(): void {
-    const pages = this.howTouch ? howto.touch : howto.pc;
+    const pages = this.howTouch ? howto().touch : howto().pc;
     this.sfx('wave-lap');
     this.howPage = (this.howPage + 1) % pages.length;
     this.layoutTexts();
@@ -273,10 +285,10 @@ export class TitleScene extends Phaser.Scene {
       g.fillStyle(BTN_FILL, 1).fillRect(rect.x, rect.y, rect.w, rect.h);
       g.lineStyle(2, gold ? 0xffe066 : BTN_EDGE, 1).strokeRect(rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2);
       t.setPosition(rect.x + Math.round(rect.w / 2), rect.y + Math.round(rect.h / 2) + 1);
-      paint(t, k === 'KEYS' || k === 'TOUCH' ? k : t.text, gold ? GOLD : '#ffffff');
+      paint(t, t.text, gold ? GOLD : '#ffffff');
     };
     const front = this.state === 'tap' || this.state === 'menu';
-    const named = front || this.state === 'lan'; // MP-8: the LAN lobby shows the name of the game too, as on the Solo splash
+    const named = front || this.state === 'lan' || this.state === 'lang'; // MP-8: the LAN lobby shows the name of the game too, as on the Solo splash
     for (const t of this.titleTexts) t.setVisible(named);
     for (const sc of this.scrolls) sc.setVisible(named || this.state === 'side');
     for (const st of this.scrollTexts) st.text.setVisible(named || this.state === 'side');
@@ -305,6 +317,8 @@ export class TitleScene extends Phaser.Scene {
     show('HOW', l.buttons.how, this.state === 'menu');
     show('ARENA', l.buttons.arena, this.state === 'menu');
     show('LAN', l.buttons.lan, this.state === 'menu');
+    this.langText.setVisible(this.state === 'menu').setPosition(l.lang.x + LANG_BUTTON.w / 2, l.lang.y + LANG_BUTTON.h / 2 + 1);
+    if (this.state === 'menu') drawLangButton(g, l.lang);
     const how = howLayout(this.width, this.height);
     if (this.state === 'how') {
       g.fillStyle(0x08162a, 0.85).fillRect(how.panel.x, how.panel.y, how.panel.w, how.panel.h);
@@ -312,7 +326,7 @@ export class TitleScene extends Phaser.Scene {
     }
     this.drawCareer(g, show);
     const sideOn = this.state === 'side';
-    const sl = sideLayout(this.width, this.height, sidesJson.sides);
+    const sl = sideLayout(this.width, this.height, SIDES);
     if (sideOn) {
       // TS-1: SOLO opens a pop-up over the scene: the picture dims, a dark panel holds the four sides.
       g.fillStyle(0x000000, 0.45).fillRect(0, 0, this.width, this.height);
@@ -325,8 +339,8 @@ export class TitleScene extends Phaser.Scene {
     }
     show('BACK', sideOn ? sl.back : how.back, this.state === 'how' || sideOn);
     show('NEXT', how.next, this.state === 'how');
-    show('TOUCH', how.toggle, this.state === 'how' && !this.howTouch);
-    show('KEYS', how.toggle, this.state === 'how' && this.howTouch);
+    show('TOUCH|controls', how.toggle, this.state === 'how' && !this.howTouch);
+    show('KEYS|controls', how.toggle, this.state === 'how' && this.howTouch);
     this.sideHead.setVisible(sideOn);
     sl.rows.forEach((r, i) => {
       this.sideTexts[i]!.setVisible(sideOn);
@@ -336,10 +350,10 @@ export class TitleScene extends Phaser.Scene {
       const c = this.codeButtons();
       g.fillStyle(0x08162a, 0.9).fillRect(c.field.x - 12, c.field.y - 54, c.field.w + 24, 150);
       g.lineStyle(1, BTN_EDGE, 0.8).strokeRect(c.field.x - 11.5, c.field.y - 53.5, c.field.w + 23, 149);
-      show('OK', c.ok, true, true);
+      show('OK|button', c.ok, true, true);
       show('CANCEL', c.cancel, true);
     } else {
-      this.labels.get('OK')!.setVisible(false);
+      this.labels.get('OK|button')!.setVisible(false);
       if (this.state !== 'how') this.labels.get('CANCEL')!.setVisible(false);
     }
   }
@@ -348,7 +362,8 @@ export class TitleScene extends Phaser.Scene {
 
   private careerLines(): string[] {
     const kept = this.kept;
-    return [...(kept ? careerWords(kept) : CAREER_INTRO), ...(this.careerNote ? [this.careerNote] : [])];
+    const room = Math.floor((Math.min(this.width - 12, 500) - 8) / 8); // the plate of careerPanel()
+    return [...(kept ? careerWords(kept) : CAREER_INTRO.map((l) => tr(l))), ...(this.careerNote ? [this.careerNote] : [])].flatMap((l) => wrapText(l, room));
   }
 
   private careerRects(): CareerPanel {
@@ -421,7 +436,7 @@ export class TitleScene extends Phaser.Scene {
     a.download = careerFileName();
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    this.careerNote = `SAVED: ${careerFileName()}`.toUpperCase();
+    this.careerNote = tr('SAVED: {0}', careerFileName().toUpperCase());
     this.redraw();
   }
 
@@ -429,7 +444,7 @@ export class TitleScene extends Phaser.Scene {
     const s = readCareerFile(text);
     const ok = s !== null && keepLasting(battleText(s), careerStore);
     if (ok) this.kept = s;
-    this.careerNote = ok ? CAREER_NOTES.loaded : s ? CAREER_NOTES.noRoom : CAREER_NOTES.noCareer;
+    this.careerNote = tr(ok ? CAREER_NOTES.loaded : s ? CAREER_NOTES.noRoom : CAREER_NOTES.noCareer);
     this.careerSure = false;
     this.redraw();
   }
@@ -445,7 +460,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private tap(x: number, y: number): void {
-    if (this.state === 'lan') return; // the LAN lobby's HTML panel takes the taps
+    if (this.state === 'lan' || this.state === 'lang') return; // the window of the languages has zones of its own; the LAN lobby's HTML panel takes the taps
     if (this.turn.isShown()) return; // upright: nothing to press until the phone lies sideways
     const l = this.spl;
     if (this.state === 'tap') {
@@ -454,6 +469,7 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.state === 'menu') {
       if (this.lastWords !== '' && inside(this.continueRect(), x, y)) this.startGame(false, undefined, true);
+      else if (inside(l.lang, x, y)) this.setState('lang');
       else if (inside(l.buttons.career, x, y)) this.setState('career');
       else if (inside(l.buttons.solo, x, y)) this.setState('side');
       else if (inside(l.buttons.how, x, y)) this.setState('how');
@@ -461,7 +477,7 @@ export class TitleScene extends Phaser.Scene {
       else if (inside(l.buttons.lan, x, y)) this.openLan();
     } else if (this.state === 'career') this.tapCareer(x, y);
     else if (this.state === 'side') {
-      const sl = sideLayout(this.width, this.height, sidesJson.sides);
+      const sl = sideLayout(this.width, this.height, SIDES);
       const row = sl.rows.find((r) => inside(r.button, x, y));
       if (row) this.startGame(false, row.side === 'random' ? randomSide(SIDE_KEYS, Math.random()) : (row.side as PlayerSide));
       else if (inside(sl.back, x, y)) this.setState('menu');
@@ -485,7 +501,7 @@ export class TitleScene extends Phaser.Scene {
 
   private key(e: KeyboardEvent): void {
     if (this.state === 'code' || this.state === 'lan') return; // the code field (or the LAN lobby's name box) takes the keys
-    const k = e.key.toLowerCase();
+    const k = latinKey(e);
     if (this.state === 'tap') {
       if (k === 'enter' || k === ' ') this.setState('menu');
     } else if (this.state === 'menu') {
@@ -506,6 +522,10 @@ export class TitleScene extends Phaser.Scene {
       const hit = sidesJson.sides.find((x, i) => k === String(i + 1) || (x.side === 'random' ? k === 'x' : k === x.label[0]!.toLowerCase()));
       if (hit) this.startGame(false, hit.side === 'random' ? randomSide(SIDE_KEYS, Math.random()) : (hit.side as PlayerSide));
       else if (k === 'escape' || k === 'backspace') this.setState('menu');
+    } else if (this.state === 'lang') {
+      const l = LANGS[Number(k) - 1];
+      if (l) this.langWindow.choose(l);
+      if (k === 'escape' || k === 'backspace' || !this.langWindow.isOpen()) this.setState('menu');
     } else if (this.state === 'how') {
       if (k === 'escape' || k === 'enter' || k === 'backspace') this.setState('menu');
       else if (k === 'n' || k === 'arrowright' || k === ' ') this.nextHowPage();
@@ -523,9 +543,11 @@ export class TitleScene extends Phaser.Scene {
     // the way back draws the water back; HOW TO PLAY splashes; the arena's code rolls in like surf
     this.sfx(s === 'how' ? 'wave-splash' : s === 'code' ? 'wave-surf' : s === 'menu' && this.state !== 'tap' ? 'wave-back' : 'title-wave');
     this.state = s;
+    if (s === 'lang') this.langWindow.show();
+    else this.langWindow.hide();
     if (s === 'career') {
       this.kept = loadCareer();
-      if (!this.kept && careerUnread()) this.careerNote = CAREER_NOTES.unread;
+      if (!this.kept && careerUnread()) this.careerNote = tr(CAREER_NOTES.unread);
     }
     this.layoutTexts();
     this.redraw();
@@ -543,7 +565,7 @@ export class TitleScene extends Phaser.Scene {
         this.time.delayedCall(this.sound.locked ? 0 : LAN_BELL_MS, () => (window.location.search = '?join')); // the page loads anew: the bell rings first
       })
       .catch(() => {
-        this.footer.setText('NO LAN HOST HERE: RUN npm run serve').setVisible(true);
+        this.footer.setText(tr('NO LAN HOST HERE: RUN {0}', 'npm run serve')).setVisible(true);
         this.time.delayedCall(5000, () => this.footer.setText('').setVisible(false));
       });
   }
@@ -555,7 +577,7 @@ export class TitleScene extends Phaser.Scene {
     }
     this.setState('code');
     this.wrong = 0;
-    this.codeNote.setText("ASK AZAP FOR TODAY'S CODE");
+    this.codeNote.setText(tr("ASK AZAP FOR TODAY'S CODE"));
     const c = this.codeButtons();
     const z = this.fit.layout.cssZoom;
     const r = this.game.canvas.getBoundingClientRect();
@@ -570,7 +592,7 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     this.wrong = 2.5;
-    this.codeNote.setText('WRONG CODE').setColor('#ff8a7a');
+    this.codeNote.setText(tr('WRONG CODE')).setColor('#ff8a7a');
   }
 
   private closeCode(): void {
@@ -614,7 +636,7 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.wrong > 0) {
       this.wrong -= delta / 1000;
-      if (this.wrong <= 0 && this.state === 'code') this.codeNote.setText("ASK AZAP FOR TODAY'S CODE").setColor('#cfe6f7');
+      if (this.wrong <= 0 && this.state === 'code') this.codeNote.setText(tr("ASK AZAP FOR TODAY'S CODE")).setColor('#cfe6f7');
     }
   }
 }

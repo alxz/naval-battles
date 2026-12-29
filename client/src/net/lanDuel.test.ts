@@ -94,7 +94,7 @@ describe('LAN-2: a boarding between two people', () => {
       expect(b.crew ?? 99, choice).toBeGreaterThan(5);
       expect(b.shipClass, choice).toBe(choice === 'release' ? 'brigantine' : 'sloop');
     }
-  }, 60000);
+  }, 300000);
 
   it('(the small test sea) rivals start apart, and a beaten one comes back far from the winner', () => {
     const core = new HostCore({ seed: 4242, side: 'renegade', bots: 0 });

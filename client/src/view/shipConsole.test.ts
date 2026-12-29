@@ -13,7 +13,7 @@ describe('ship card (M4f-2, M4c-3)', () => {
     const card = shipCard(w, w.ships[0]!);
     expect(card.title).toBe('SLOOP');
     const labels = card.sections.flatMap((s) => s.cells.map((c) => c.label));
-    for (const l of ['GOLD', 'HULL', 'SAILS', 'MEN', 'OFFICERS', 'VETERANS', 'BOARDERS', 'SNIPERS', 'RESERVE', 'ROPES', 'ITEMS', 'GRAPE', 'GRENADES', 'ARMOUR', 'RUM', 'NETS', 'ROUND', 'CHAIN', 'GRAPESHOT']) expect(labels, l).toContain(l);
+    for (const l of ['GOLD', 'HULL', 'SAILS', 'MEN', 'OFFICERS', 'VETERANS', 'BOARDERS', 'SNIPERS', 'RESERVE', 'ROPES', 'ITEMS', 'GRAPE', 'GRENADES', 'ARMOUR', 'RUM', 'NETS', 'ROUND|shot', 'CHAIN', 'GRAPESHOT']) expect(labels, l).toContain(l);
     for (const c of cells(w)) expect(ICONS[c.icon], c.label).toBeDefined();
     expect(cells(w).find((c) => c.label === 'MEN')?.value).toMatch(/^\d+\/\d+$/);
   });

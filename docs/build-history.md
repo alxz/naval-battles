@@ -6,6 +6,10 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- L10N-3: L10N-3 29 Dec: the shore in Russian and French: port card, jobs, tavern with its talk and rumours, shipyard, governor, captain and his name; villages have translated names; boarding, village and dice come next
+- L10N-2b: L10N-2b 29 Dec: the sea in Russian and French: messages, HUD, goals, chart, orders, squadron, ship card, target card, ports and islands; boarding, port and tavern come next
+- L10N-2a: L10N-2a 29 Dec: a message stays English inside the game (rules, battle log, LAN, saves) and becomes your language only when it is drawn; the English game looks the same
+- L10N-1: The game speaks English, Russian and French: a button with two letters on the title screen and in the pause window. Translated so far: the title, the sides, the career panel, the pause, the touch controls and the help; the rest is still English and follows step by step. A new language loads the page again and the battle goes on. Russian letters in both fonts.
 - CR-4b: Career: orders to your companion: CLOSE (X), ATTACK (C), AWAY (N), on a phone the button SQUAD. A press on her plate opens her card: hull, sails, shot, her captain, men from ship to ship, sell her or let her go. While you lie in a port she is mended and manned there too, for your gold. She never fires when you are on her line.
 - NET-3: LAN: the logs, a restart and a new sea are only for the owner of the host: his own computer, or a browser where the key was typed once on the admin page. A guest in the same Wi-Fi plays as before. The admin page, dead since MOB-5, opens again.
 - CR-4a: Career: a taken warship can stay with you as a companion (from captain level 3, key 5 in the plunder window). She sails astern, waits and mends with you, fights whom you fight, and what she does is on your name. A plate shows her hull, her men and what she does. If she sinks, she and her men are gone.

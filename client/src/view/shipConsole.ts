@@ -63,7 +63,7 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
         cell('coin', 'GOLD', goldOf(world, ship)),
         cell('hull', 'HULL', `${hull}/${p?.hullPoints ?? hull}`),
         cell('sail', 'SAILS', `${sails}/${p?.sailPoints ?? sails}`),
-        ...(hold > 0 ? [cell('barrel', 'HOLD', `${hold}%`)] : []),
+        ...(hold > 0 ? [cell('barrel', 'HOLD|cargo', `${hold}%`)] : []),
       ],
     },
     {
@@ -104,7 +104,7 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
     },
     {
       title: 'GUNPOWDER (BROADSIDES)',
-      cells: [cell('ball', 'ROUND', 'FREE'), cell('chain', 'CHAIN', ammoLeftOf(ship, 'chain')), cell('grape', 'GRAPESHOT', ammoLeftOf(ship, 'grape'))],
+      cells: [cell('ball', 'ROUND|shot', 'FREE'), cell('chain', 'CHAIN', ammoLeftOf(ship, 'chain')), cell('grape', 'GRAPESHOT', ammoLeftOf(ship, 'grape'))],
     },
   ];
   const refit = refitCells(ship); // SH-1

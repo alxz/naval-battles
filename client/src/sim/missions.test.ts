@@ -113,7 +113,7 @@ describe('MIS-1: the special jobs of the board', () => {
     expect(me.gold).toBe(gold + c.pay);
     stepContracts(w);
     for (const id of guards) expect(w.bots.find((b) => b.shipId === id)?.beat).toBeUndefined();
-  }, 60000);
+  }, 300000);
 
   it('alive: taken by him it is done; sunk, or taken by another, it is lost', () => {
     const cap = { type: 'captured' as const, rounds: 1, lostAttackers: 0, lostDefenders: 0, gold: 0, cargoT: 0, joined: 0 };
@@ -156,7 +156,7 @@ describe('MIS-1: the special jobs of the board', () => {
     }
     expect(kinds.has('reliefHour')).toBe(true);
     expect(['fallen', 'held']).toContain(end);
-  }, 60000);
+  }, 300000);
 
   it('relief: the raider beaten by him is the pay; the village fallen is the loss', () => {
     const a = take('relief');

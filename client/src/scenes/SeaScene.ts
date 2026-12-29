@@ -11,6 +11,8 @@ import { ShipBars } from './ShipBars';
 import { newM4Tally, tallyM4 } from '../view/m4Status';
 import { newRosterMemory } from '../view/roster';
 import { ControlsWindow } from './ControlsWindow';
+import { LanguageWindow } from './LanguageWindow';
+import { tr } from '../view/lang';
 import { FIRE_BUTTONS_RANGE_M } from '../view/doubleTap';
 import { GunArcs } from './GunArcs';
 import { rangeMarkShown } from '../view/gunArcs';
@@ -562,7 +564,9 @@ export class SeaScene extends Phaser.Scene {
         this.panel.openFromButton();
       },
       () => this.houses.openDice(), // FUN-1
+      () => this.languageWindow.show(), // L10N-1
     );
+    this.languageWindow = new LanguageWindow(this, tr('THE GAME LOADS AGAIN AND GOES ON'), () => this.session.readyToReload());
     this.listWindows();
   }
 
@@ -965,6 +969,7 @@ export class SeaScene extends Phaser.Scene {
     this.arenaResults.layout(layout.width, layout.height);
     this.pauseMenu.layout(layout.width, layout.height);
     this.controls?.layout();
+    this.languageWindow.layout();
     this.shipConsole.layout(layout.width, layout.height);
     const buttons = hudLayout(layout.width, layout.height, this.touch !== null).sound;
     this.chart.layout(layout.width, layout.height, buttons.y + buttons.h + 6);
@@ -995,6 +1000,7 @@ export class SeaScene extends Phaser.Scene {
     const cards = [this.legendCard, this.legendStory, this.jobCard, this.mysticCard];
     this.windows.clear();
     this.windows.add(
+      { kind: 'language', isOpen: () => this.languageWindow.isOpen(), back: () => this.languageWindow.hide() }, // L10N-1: it lies over everything
       { kind: 'menu', isOpen: () => !!this.touchMenu?.isOpen(), back: () => this.touchMenu?.close() }, // MOB-1
       ...cards.map((c) => card(c, cards)), // HC-5: ESC melts the cards away, all of them
       { kind: 'toast', isOpen: () => this.boardToast !== null && this.boardToast.until > this.time.now, back: () => this.plates.closeToast() }, // HC-5
@@ -1109,6 +1115,7 @@ export class SeaScene extends Phaser.Scene {
   signTarget: number | null = null;
   signsNow: { s: SeenSign; untilMs: number }[] = [];
   controls: ControlsWindow | null = null;
+  private languageWindow!: LanguageWindow; // L10N-1
 
   /** M4f-2: the ship console (I, a click on the ship panel, a long press on a phone): what is aboard. Solo stops while it is open. */
   toggleConsole(): void {
@@ -1157,14 +1164,15 @@ export class SeaScene extends Phaser.Scene {
     this.pauseMenu.show({
       ...lines,
       head: [...this.session.pauseNote, ...lines.head],
-      ...(this.sim.world.career ? { endLabel: 'SAVE + QUIT' } : {}),
-      diceLabel: fight || this.arena || this.touch !== null ? '' : 'DICE', // FUN-1
-      captainLabel: fight || this.arena || this.touch !== null ? '' : 'CAPTAIN', // (MOB-1: a touch screen has him in the menu)
-      settingsLabel: !fight && this.touch !== null && !this.arena ? 'SETTINGS' : '',
+      ...(this.sim.world.career ? { endLabel: tr('SAVE + QUIT') } : {}),
+      diceLabel: fight || this.arena || this.touch !== null ? '' : tr('DICE'), // FUN-1
+      captainLabel: fight || this.arena || this.touch !== null ? '' : tr('CAPTAIN'), // (MOB-1: a touch screen has him in the menu)
+      settingsLabel: !fight && this.touch !== null && !this.arena ? tr('SETTINGS') : '',
+      language: !fight && !this.arena, // L10N-1
       touch: this.touch !== null,
-      textLabel: fight ? '' : LETTER_WORDS[letters()],
-      fireLabel: fight || this.arena ? '' : this.touch !== null ? 'CONTROLS' : this.aim.fireMode === 'aimed' ? 'FIRE: AIMED' : 'FIRE: SIDE',
-      clickLabel: fight || this.arena || this.touch !== null || this.aim.fireMode !== 'aimed' ? '' : this.course.clickMode === 'course' ? 'CLICK: CTRL' : 'CLICK: FIRE',
+      textLabel: fight ? '' : tr(LETTER_WORDS[letters()]),
+      fireLabel: fight || this.arena ? '' : this.touch !== null ? tr('CONTROLS') : this.aim.fireMode === 'aimed' ? tr('FIRE: AIMED') : tr('FIRE: SIDE'),
+      clickLabel: fight || this.arena || this.touch !== null || this.aim.fireMode !== 'aimed' ? '' : this.course.clickMode === 'course' ? tr('CLICK: CTRL') : tr('CLICK: FIRE'),
     });
   }
 
@@ -1179,6 +1187,7 @@ export class SeaScene extends Phaser.Scene {
       this.pauseMenu.hide();
       this.session.pauseNote = [];
       this.controls?.hide();
+      this.languageWindow.hide();
     }
   }
 

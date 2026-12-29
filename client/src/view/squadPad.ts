@@ -12,7 +12,7 @@ import { touchSetup } from './touchSetup';
 
 export const SQUAD_ORDERS: readonly SquadOrder[] = ['close', 'attack', 'away'];
 export const SQUAD_KEYS: Record<SquadOrder, string> = { close: 'X', attack: 'C', away: 'N' };
-export const SQUAD_WORDS: Record<SquadOrder, string> = { close: 'CLOSE', attack: 'ATTACK', away: 'AWAY' };
+export const SQUAD_WORDS: Record<SquadOrder, string> = { close: 'CLOSE|squad', attack: 'ATTACK|squad', away: 'AWAY' };
 
 /** 11 x 11 signs: two ships side by side; a blade; an arrow out. */
 export const SQUAD_SIGNS: Record<SquadOrder, readonly string[]> = {

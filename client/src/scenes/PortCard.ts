@@ -14,7 +14,9 @@ import { rewardPicture } from '../view/rewardPicture';
 import type { Gazette } from '../view/gazette';
 import { letters, onLetters, setLetters } from '../view/letters';
 import { nextTextSize, stepTextSize } from '../view/textSize';
+import { fitDom } from './fitDom';
 import { onLetterGesture } from './letterGestures';
+import { shown, tr } from '../view/lang';
 import { PAGE_WORDS, portHead, portTiles } from '../view/portTiles';
 import type { PortTile } from '../view/portTiles';
 import { ICONS, ICON_COLOURS, iconSize } from '../view/boardingIcons';
@@ -187,7 +189,7 @@ export class PortCard {
 
   /** A short note over the sea (two seconds), for a key that found nothing. */
   hint(text: string): void {
-    this.toast.textContent = text;
+    this.toast.textContent = shown(text);
     this.toast.style.display = 'block';
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => (this.toast.style.display = 'none'), 2000);
@@ -281,7 +283,7 @@ export class PortCard {
     this.tabs.replaceChildren(
       ...view.tabs.map((t) => {
         const b = document.createElement('button');
-        b.textContent = t.label;
+        b.textContent = shown(`${t.label}|tab`); // (one word, many meanings: 'Port')
         b.className = t.id === this.tab ? 'pc-tab on' : 'pc-tab';
         b.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -300,26 +302,27 @@ export class PortCard {
     if (view.captain) doors.push(this.doorEl(view.captain.star ? 'Captain *' : 'Captain', this.hooks.captain));
     this.tabs.children[0]?.after(...doors);
     if (this.hooks.touch) this.tabs.replaceChildren(...this.pageHead(view)); // MOB-3b
-    this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: a.label, enabled: a.enabled, onTap: () => (a.ask ? this.askYes(a.ask.q, [a.ask.what], a.id) : this.act(a.id)) })) : []);
+    this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: shown(a.label), enabled: a.enabled, onTap: () => (a.ask ? this.askYes(shown(a.ask.q), [shown(a.ask.what)], a.id) : this.act(a.id)) })) : []);
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const rows = view.tabs.find((t) => t.id === this.tab)?.rows ?? [];
     const scroll = this.body.scrollTop;
     if (this.tab === 'news' && view.gazette) this.body.replaceChildren(this.gazetteEl(view.gazette));
-    else this.body.replaceChildren(
+    const say = this.tab === 'dev' ? (text: string): string => text : shown; // the developer's page stays English
+    if (this.tab !== 'news' || !view.gazette) this.body.replaceChildren(
       ...rows.map((r) => {
         const row = document.createElement('div');
         row.className = r.head ? 'pc-row pc-head' : r.act ? 'pc-row pc-job' : 'pc-row';
         const a = document.createElement('div');
         a.className = r.value === '' && r.tone === 'bad' ? 'pc-label bad' : 'pc-label';
         if (r.pay !== undefined) a.append(this.pileCanvas(r.pay, false, 2)); // GN-2d: the doubloons of each job
-        a.append(document.createTextNode(r.label));
+        a.append(document.createTextNode(say(r.label)));
         const b = document.createElement('div');
         b.className = r.tone ? `pc-value ${r.tone}` : 'pc-value';
-        b.textContent = r.value;
+        b.textContent = say(r.value);
         row.append(a, b);
         if (r.act) {
-          row.title = 'Take this job';
+          row.title = tr('Take this job');
           row.addEventListener('click', (e) => {
             e.stopPropagation();
             this.askJob(r);
@@ -340,10 +343,10 @@ export class PortCard {
     line.className = `pc-line ${head.tone}`;
     line.setAttribute('aria-label', 'about the port');
     const words = document.createElement('span');
-    words.textContent = head.words;
+    words.textContent = shown(head.words);
     const guns = document.createElement('span');
     guns.className = 'pc-guns';
-    if (view.guns) guns.append(iconCanvas('ball', 2), document.createTextNode(`${view.guns} GUNS`));
+    if (view.guns) guns.append(iconCanvas('ball', 2), document.createTextNode(tr('{0} GUNS|fort', view.guns)));
     const more = document.createElement('b');
     more.textContent = 'i';
     line.append(words, guns, more);
@@ -358,6 +361,9 @@ export class PortCard {
     grid.append(...portTiles(view).map((t) => this.tileEl(t)));
     this.body.classList.remove('pc-board');
     this.body.replaceChildren(grid);
+    fitDom(grid.querySelectorAll('span'), (e) => (e.parentElement?.clientWidth ?? 0) - 6);
+    // a long word before it pushes the (i) under the X: the number of the guns alone is enough
+    if (more.getBoundingClientRect().right > (this.card.querySelector('.pc-x')?.getBoundingClientRect().left ?? Infinity) && guns.lastChild) guns.lastChild.textContent = String(view.guns);
     this.body.scrollTop = 0;
     this.markMore();
   }
@@ -366,7 +372,7 @@ export class PortCard {
     const b = document.createElement('button');
     b.className = t.on ? 'pc-tile' : 'pc-tile pale';
     const word = document.createElement('span');
-    word.textContent = t.word;
+    word.textContent = shown(t.word);
     const box = document.createElement('div');
     box.className = 'pc-iconbox';
     box.append(iconCanvas(t.icon, isPhone() ? 4 : 7));
@@ -405,14 +411,14 @@ export class PortCard {
   private pageHead(view: CardView): HTMLElement[] {
     const back = document.createElement('button');
     back.className = 'pc-back';
-    back.append(iconCanvas('exit', 2), document.createTextNode('BACK'));
+    back.append(iconCanvas('exit', 2), document.createTextNode(tr('BACK|page')));
     back.addEventListener('click', (e) => {
       e.stopPropagation();
       this.goTo(null);
     });
     const name = document.createElement('span');
     name.className = 'pc-page';
-    name.textContent = PAGE_WORDS[this.tab];
+    name.textContent = shown(PAGE_WORDS[this.tab]);
     const out: HTMLElement[] = [back, name];
     if (this.tab === 'overview' && view.tabs.some((t) => t.id === 'dev')) {
       const dev = document.createElement('button');
@@ -430,7 +436,7 @@ export class PortCard {
   /** A gold button among the tabs: the way into a house of the port. */
   private doorEl(label: string, go?: (index: number) => void): HTMLButtonElement {
     const door = document.createElement('button');
-    door.textContent = label;
+    door.textContent = shown(`${label}|door`);
     door.className = 'pc-tab pc-door';
     door.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -462,7 +468,7 @@ export class PortCard {
 
   /** GN-2d (your test 20 Dec): a tap on a job asks first: TAKE THIS JOB? with the pile of doubloons it pays. */
   private askJob(r: CardRow): void {
-    this.askYes('TAKE THIS JOB?', [`${r.label.replace(/^\d+\.\s*/, '')}: ${r.value}`, ...(r.warn ? [r.warn] : [])], r.act, r.pay ?? 0);
+    this.askYes(tr('TAKE THIS JOB?'), [`${shown(r.label.replace(/^\d+\.\s*/, ''))}: ${shown(r.value)}`, ...(r.warn ? [shown(r.warn)] : [])], r.act, r.pay ?? 0);
   }
 
   /** The order goes out, and the card is painted again at once. */
@@ -473,7 +479,7 @@ export class PortCard {
     this.touch();
   }
 
-  /** YES / NO over the card; `pay`: with the pile of doubloons. */
+  /** YES / NO over the card (its words come in the language of the player); `pay`: with the pile of doubloons. */
   private askYes(question: string, lines: readonly string[], act?: string, pay?: number): void {
     const box = document.createElement('div');
     box.className = 'pc-ask-box';
@@ -490,10 +496,10 @@ export class PortCard {
     buttons.className = 'pc-ask-buttons';
     const yes = document.createElement('button');
     yes.className = 'pc-act';
-    yes.textContent = 'YES';
+    yes.textContent = tr('YES');
     const no = document.createElement('button');
     no.className = 'pc-act';
-    no.textContent = 'NO';
+    no.textContent = tr('NO');
     yes.addEventListener('click', (e) => {
       e.stopPropagation();
       this.ask.style.display = 'none';
@@ -505,7 +511,7 @@ export class PortCard {
       this.touch();
     });
     buttons.append(yes, no);
-    box.append(h, ...(pay !== undefined ? [this.pileCanvas(pay, true, 3)] : []), ...what, buttons);
+    box.append(h, ...(pay !== undefined ? [this.pileCanvas(pay, true, window.innerHeight < 350 ? 2 : 3)] : []), ...what, buttons);
     this.ask.replaceChildren(box);
     this.ask.style.display = 'flex';
     this.touch();
@@ -554,9 +560,9 @@ export class PortCard {
     const ctx = this.picture.getContext('2d');
     const dark = view.dark ?? 0;
     if (ctx) ctx.putImageData(new ImageData(dark > 0.02 ? nightPicture(pic.rgba, dark) : new Uint8ClampedArray(pic.rgba), pic.width, pic.height), 0, 0);
-    this.title.textContent = view.title.toUpperCase();
-    this.sub.textContent = view.ownerName;
-    this.caption.textContent = view.caption;
+    this.title.textContent = shown(view.title).toUpperCase();
+    this.sub.textContent = shown(view.ownerName);
+    this.caption.textContent = shown(view.caption);
     const fctx = this.flag.getContext('2d');
     if (fctx) {
       fctx.clearRect(0, 0, 12, 8);
@@ -668,7 +674,7 @@ const CSS = `
 .pc-tab.pc-door{background:linear-gradient(#e6c35c,#b8902f);color:#2a190c;border-color:#2a190c;font-weight:bold;}
 .pc-tab.on{background:#f4e8c2;color:#2b1d10;font-weight:bold;position:relative;top:3px;}
 .pc-wrap{position:relative;flex:1;min-height:0;display:flex;}
-.pc-wrap.pc-more::after{content:"MORE \\25BC";position:absolute;left:0;right:16px;bottom:0;height:30px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;font:12px Silkscreen,monospace;color:#6a4a20;background:linear-gradient(rgba(234,216,166,0),#e2cd92 80%);pointer-events:none;}
+.pc-wrap.pc-more::after{content:"${tr('MORE')} \\25BC";position:absolute;left:0;right:16px;bottom:0;height:30px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;font:12px Silkscreen,monospace;color:#6a4a20;background:linear-gradient(rgba(234,216,166,0),#e2cd92 80%);pointer-events:none;}
 .pc-body{flex:1;overflow-y:auto;padding:8px 12px;-webkit-overflow-scrolling:touch;scrollbar-width:auto;scrollbar-color:#8a6a34 #d9c286;}
 .pc-body::-webkit-scrollbar{width:14px;}.pc-body::-webkit-scrollbar-track{background:#d9c286;border-left:2px solid #8a6a34;}.pc-body::-webkit-scrollbar-thumb{background:#8a6a34;border:2px solid #d9c286;border-radius:6px;}
 .pc-row{display:flex;gap:12px;padding:7px 0;border-bottom:1px dotted rgba(90,60,20,.45);font-size:16px;line-height:1.35;}

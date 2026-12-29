@@ -11,8 +11,8 @@ describe('MOB-1: one word for the round button', () => {
     expect(actionWord(hint('SLOW DOWN', { reason: 'fast' }))).toBeNull();
   });
   it('boarding, with a red ring when the men are few', () => {
-    expect(actionWord(hint('BOARD BRIGANTINE'))).toEqual({ icon: 'swords', word: 'BOARD', note: '', warn: false });
-    expect(actionWord(hint('BOARD SLOOP (FEW MEN!)'))).toMatchObject({ word: 'BOARD', note: 'FEW MEN!', warn: true });
+    expect(actionWord(hint('BOARD BRIGANTINE'))).toEqual({ icon: 'swords', word: 'BOARD|ship', note: '', warn: false });
+    expect(actionWord(hint('BOARD SLOOP (FEW MEN!)'))).toMatchObject({ word: 'BOARD|ship', note: 'FEW MEN!', warn: true });
     expect(actionWord(hint('BOARD SLOOP (STRUCK)', { struck: true }))).toMatchObject({ note: 'STRUCK', warn: false });
   });
   it('a village, the boats, a hole to dig, a wreck', () => {

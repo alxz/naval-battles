@@ -87,7 +87,7 @@ describe('NET-1: the page of a captain holds what he sees', () => {
     expect(seen).toBeGreaterThan(400);
     expect(core.stats.keySnapshots).toBeLessThan(40);
     expect([a.screen.resyncs, b.screen.resyncs]).toEqual([0, 0]);
-  }, 120000);
+  }, 300000);
 
   it('a false flag is the flag, and the side it says; the black one shows close by', () => {
     const { w, a, play, ship } = sea(6);

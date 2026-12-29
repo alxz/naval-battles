@@ -6,7 +6,7 @@ import type { MenuFacts, MenuId } from '../view/touchMenu';
 import { VERSION } from '../view/version';
 import { makeIconTextures } from './iconTextures';
 import { onTap } from './tapZone';
-import { FONT_SMALL, paint, textStyle } from './text';
+import { FONT_SMALL, fitWord, paint, textStyle } from './text';
 
 const DEPTH = 138;
 const SURE_MS = 3000;
@@ -138,7 +138,7 @@ export class TouchMenu {
       const own = t.icon.startsWith('icon-');
       const cx = Math.round(r.x + r.w / 2);
       c.icon.setTexture(own ? t.icon : `bi-${t.icon}`).setScale(own ? 2 : 3).setPosition(cx, Math.round(r.y + r.h * 0.4)).setAlpha(a).setVisible(true);
-      paint(c.word, t.word).setPosition(cx, Math.round(r.y + r.h - 12)).setAlpha(a).setVisible(true);
+      fitWord(paint(c.word, t.word), 16, r.w - 2).setPosition(cx, Math.round(r.y + r.h - 12)).setAlpha(a).setVisible(true);
       if (t.badge !== '') {
         g.fillStyle(0xd63c32, 1).fillCircle(r.x + r.w - 13, r.y + 13, 10).lineStyle(1, 0xffffff, 1).strokeCircle(r.x + r.w - 13, r.y + 13, 10);
         paint(c.badge, t.badge).setPosition(r.x + r.w - 12, r.y + 13).setVisible(true);
@@ -150,7 +150,7 @@ export class TouchMenu {
       const main = b.id === 'resume';
       const end = b.id === 'end';
       g.fillStyle(main ? 0xffe066 : end ? 0xbe2d23 : 0x2c5a80, 1).fillRect(b.r.x, b.r.y, b.r.w, b.r.h).lineStyle(1, 0xffffff, 0.9).strokeRect(b.r.x + 0.5, b.r.y + 0.5, b.r.w - 1, b.r.h - 1);
-      paint(c.word, end && sure ? 'SURE?' : b.word, main ? '#191923' : '#ffffff').setPosition(Math.round(b.r.x + b.r.w / 2), Math.round(b.r.y + b.r.h / 2)).setAlpha(1).setVisible(true);
+      fitWord(paint(c.word, end && sure ? 'SURE?' : b.word, main ? '#191923' : '#ffffff'), 16, b.r.w - 2).setPosition(Math.round(b.r.x + b.r.w / 2), Math.round(b.r.y + b.r.h / 2)).setAlpha(1).setVisible(true);
       press(8 + i, b.id, b.r);
     });
   }

@@ -1,10 +1,40 @@
 {
  "ru": [
   {
-   "en": "AMMO",
-   "tr": "БОЕЗАПАС",
-   "enLen": 4,
-   "trLen": 8
+   "en": "1/WAVE",
+   "tr": "1 НА ВОЛНУ",
+   "enLen": 6,
+   "trLen": 10
+  },
+  {
+   "en": "A VIP",
+   "tr": "Важный гость",
+   "enLen": 5,
+   "trLen": 12
+  },
+  {
+   "en": "A WRECK DRIFTING",
+   "tr": "В МОРЕ ДРЕЙФУЮТ ОБЛОМКИ",
+   "enLen": 16,
+   "trLen": 23
+  },
+  {
+   "en": "AHEAD",
+   "tr": "ПРЯМО ПО НОСУ",
+   "enLen": 5,
+   "trLen": 13
+  },
+  {
+   "en": "BEWARE",
+   "tr": "БЕРЕГИТЕСЬ",
+   "enLen": 6,
+   "trLen": 10
+  },
+  {
+   "en": "BIGGEST {0}",
+   "tr": "САМЫЙ БОЛЬШОЙ КОРАБЛЬ: {0}",
+   "enLen": 11,
+   "trLen": 26
   },
   {
    "en": "BLOCK ROAD",
@@ -13,16 +43,22 @@
    "trLen": 16
   },
   {
-   "en": "BOW GUNS",
-   "tr": "НОСОВЫЕ ОРУДИЯ",
+   "en": "BOARDED!",
+   "tr": "НАС ВЗЯЛИ НА АБОРДАЖ!",
    "enLen": 8,
-   "trLen": 14
+   "trLen": 21
   },
   {
-   "en": "DAMAGE",
-   "tr": "ПОВРЕЖДЕНИЯ",
-   "enLen": 6,
-   "trLen": 11
+   "en": "BOATS BACK",
+   "tr": "ШЛЮПКИ ВЕРНУЛИСЬ",
+   "enLen": 10,
+   "trLen": 16
+  },
+  {
+   "en": "BRING {0} TO {1}",
+   "tr": "ДОСТАВИТЬ: {0}, ПОРТ «{1}»",
+   "enLen": 16,
+   "trLen": 26
   },
   {
    "en": "DIG",
@@ -37,16 +73,10 @@
    "trLen": 9
   },
   {
-   "en": "EVADE",
-   "tr": "УКЛОНЯЙСЬ",
-   "enLen": 5,
-   "trLen": 9
-  },
-  {
-   "en": "FAR",
-   "tr": "ДАЛЬНО",
-   "enLen": 3,
-   "trLen": 6
+   "en": "EARN {0} GOLD",
+   "tr": "ЗАРАБОТАТЬ ЗОЛОТА: {0}",
+   "enLen": 13,
+   "trLen": 22
   },
   {
    "en": "FIGHT ON",
@@ -62,21 +92,45 @@
   },
   {
    "en": "GOAL DONE",
-   "tr": "ЦЕЛЬ ВЫПОЛНЕНА",
+   "tr": "ЦЕЛЬ ДОСТИГНУТА",
    "enLen": 9,
-   "trLen": 14
+   "trLen": 15
   },
   {
-   "en": "GOAL LOST",
-   "tr": "ЦЕЛЬ ПРОВАЛЕНА",
-   "enLen": 9,
-   "trLen": 14
+   "en": "GOAL DONE!",
+   "tr": "ЦЕЛЬ ДОСТИГНУТА!",
+   "enLen": 10,
+   "trLen": 16
   },
   {
-   "en": "HEADWIND - SLOW",
-   "tr": "ПРОТИВ ВЕТРА: МЕДЛЕННО",
+   "en": "GOAL: EARN {0} GOLD {1}",
+   "tr": "ЦЕЛЬ: ЗАРАБОТАТЬ {0} ЗОЛОТА ({1})",
+   "enLen": 23,
+   "trLen": 33
+  },
+  {
+   "en": "GOAL: REACH {0}",
+   "tr": "ЦЕЛЬ: ДОЙТИ ДО ПОРТА «{0}»",
    "enLen": 15,
-   "trLen": 22
+   "trLen": 26
+  },
+  {
+   "en": "GOLD PAID",
+   "tr": "ЗАПЛАЧЕНО ЗОЛОТОМ",
+   "enLen": 9,
+   "trLen": 17
+  },
+  {
+   "en": "GUARD OUR SHIP TO {0}",
+   "tr": "ПРОВОДИТЬ НАШ КОРАБЛЬ В ПОРТ «{0}»",
+   "enLen": 21,
+   "trLen": 34
+  },
+  {
+   "en": "GUN HIT",
+   "tr": "ПУШКА ПОДБИТА",
+   "enLen": 7,
+   "trLen": 13
   },
   {
    "en": "HELP",
@@ -85,16 +139,46 @@
    "trLen": 9
   },
   {
-   "en": "LAN",
-   "tr": "СЕТЬ (LAN)",
+   "en": "HOW",
+   "tr": "ПОМОЩЬ",
    "enLen": 3,
-   "trLen": 10
+   "trLen": 6
   },
   {
-   "en": "LOAD FILE",
-   "tr": "ЗАГРУЗИТЬ ФАЙЛ",
+   "en": "Has nothing worth your gold today.",
+   "tr": "Сегодня нет ничего, что стоило бы вашего золота.",
+   "enLen": 34,
+   "trLen": 48
+  },
+  {
+   "en": "IT SAILS ON",
+   "tr": "ОН ПОЙДЁТ СВОЕЙ ДОРОГОЙ",
+   "enLen": 11,
+   "trLen": 23
+  },
+  {
+   "en": "JOB",
+   "tr": "ЗАДАНИЕ",
+   "enLen": 3,
+   "trLen": 7
+  },
+  {
+   "en": "JOB DONE",
+   "tr": "ЗАДАНИЕ СДЕЛАНО",
+   "enLen": 8,
+   "trLen": 15
+  },
+  {
+   "en": "JOB LOST",
+   "tr": "ЗАДАНИЕ ПРОВАЛЕНО",
+   "enLen": 8,
+   "trLen": 17
+  },
+  {
+   "en": "LAMPS OUT",
+   "tr": "ФОНАРИ ПОГАШЕНЫ",
    "enLen": 9,
-   "trLen": 14
+   "trLen": 15
   },
   {
    "en": "LOG",
@@ -103,22 +187,46 @@
    "trLen": 6
   },
   {
+   "en": "M OFF",
+   "tr": "М ДО НЕГО",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "MEET {0} AT {1}",
+   "tr": "ВСТРЕТИТЬ: {0}, ПОРТ «{1}»",
+   "enLen": 15,
+   "trLen": 26
+  },
+  {
    "en": "MORE SAIL",
    "tr": "БОЛЬШЕ ПАРУСОВ",
    "enLen": 9,
    "trLen": 14
   },
   {
-   "en": "MUTED",
-   "tr": "БЕЗ ЗВУКА",
-   "enLen": 5,
-   "trLen": 9
+   "en": "NO ENEMY TO STEER BY",
+   "tr": "НЕТ ВРАГА, ПО КОТОРОМУ ПРАВИТЬ",
+   "enLen": 20,
+   "trLen": 30
   },
   {
-   "en": "NEXT",
-   "tr": "СЛЕДУЮЩАЯ",
-   "enLen": 4,
-   "trLen": 9
+   "en": "NO JOBS TODAY",
+   "tr": "СЕГОДНЯ ЗАДАНИЙ НЕТ",
+   "enLen": 13,
+   "trLen": 19
+  },
+  {
+   "en": "NO LAN HOST HERE: RUN {0}",
+   "tr": "ЗДЕСЬ НЕТ ХОСТА СЕТИ: ЗАПУСТИТЕ {0}",
+   "enLen": 25,
+   "trLen": 35
+  },
+  {
+   "en": "NO NEWS YET",
+   "tr": "НОВОСТЕЙ ПОКА НЕТ",
+   "enLen": 11,
+   "trLen": 17
   },
   {
    "en": "NO WAY",
@@ -127,10 +235,46 @@
    "trLen": 11
   },
   {
+   "en": "NOW",
+   "tr": "СЕЙЧАС",
+   "enLen": 3,
+   "trLen": 6
+  },
+  {
+   "en": "No damage",
+   "tr": "Повреждений нет",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "No ship, no talk.",
+   "tr": "Нет корабля, нет и разговора.",
+   "enLen": 17,
+   "trLen": 29
+  },
+  {
+   "en": "No winner",
+   "tr": "Победителя нет",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "OFF {0}",
+   "tr": "У БЕРЕГА: {0}",
+   "enLen": 7,
+   "trLen": 13
+  },
+  {
    "en": "OFFER TERMS",
    "tr": "ПРЕДЛОЖИТЬ УСЛОВИЯ",
    "enLen": 11,
    "trLen": 18
+  },
+  {
+   "en": "PATRON",
+   "tr": "ПОКРОВИТЕЛЬ",
+   "enLen": 6,
+   "trLen": 11
   },
   {
    "en": "PAY PEASANT",
@@ -139,22 +283,40 @@
    "trLen": 17
   },
   {
-   "en": "ROYAL",
-   "tr": "КОРОЛЕВСКИЙ",
-   "enLen": 5,
-   "trLen": 11
+   "en": "PIRATES ONLY!",
+   "tr": "ТОЛЬКО ДЛЯ ПИРАТОВ!",
+   "enLen": 13,
+   "trLen": 19
+  },
+  {
+   "en": "REACH {0}",
+   "tr": "ДОЙТИ ДО ПОРТА «{0}»",
+   "enLen": 9,
+   "trLen": 20
+  },
+  {
+   "en": "ROPES CUT",
+   "tr": "КАНАТЫ СРУБЛЕНЫ",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "ROPES CUT!",
+   "tr": "КАНАТЫ ПЕРЕРУБЛЕНЫ!",
+   "enLen": 10,
+   "trLen": 19
   },
   {
    "en": "RUN",
-   "tr": "БЕГСТВО",
+   "tr": "УХОДИМ",
    "enLen": 3,
-   "trLen": 7
+   "trLen": 6
   },
   {
-   "en": "SAVE LOG",
-   "tr": "СОХРАНИТЬ ЛОГ",
-   "enLen": 8,
-   "trLen": 13
+   "en": "SENT: {0}",
+   "tr": "ОТПРАВЛЕНО: {0}",
+   "enLen": 9,
+   "trLen": 15
   },
   {
    "en": "SHIP FIRES FIRST",
@@ -163,10 +325,10 @@
    "trLen": 23
   },
   {
-   "en": "SIDE GUNS",
-   "tr": "БОРТОВЫЕ ОРУДИЯ",
-   "enLen": 9,
-   "trLen": 15
+   "en": "SLOW DOWN: DIVERS CANNOT WORK",
+   "tr": "СБАВЬТЕ ХОД: НЫРЯЛЬЩИКИ НЕ МОГУТ РАБОТАТЬ",
+   "enLen": 29,
+   "trLen": 41
   },
   {
    "en": "SMUGGLERS COVE",
@@ -175,10 +337,10 @@
    "trLen": 21
   },
   {
-   "en": "SOLO",
-   "tr": "ОДИНОЧНАЯ",
-   "enLen": 4,
-   "trLen": 9
+   "en": "STORM {0} VILLAGES",
+   "tr": "ВЗЯТЬ ШТУРМОМ ДЕРЕВЕНЬ: {0}",
+   "enLen": 18,
+   "trLen": 27
   },
   {
    "en": "STRIKE",
@@ -188,9 +350,9 @@
   },
   {
    "en": "SUNK",
-   "tr": "ПОТОПЛЕН",
+   "tr": "ПОТОПЛЕНО",
    "enLen": 4,
-   "trLen": 8
+   "trLen": 9
   },
   {
    "en": "SUNK!",
@@ -199,10 +361,22 @@
    "trLen": 9
   },
   {
-   "en": "TAP TO SET SAIL",
-   "tr": "КОСНИСЬ: ОТДАТЬ ПАРУСА",
-   "enLen": 15,
-   "trLen": 22
+   "en": "THE VIP",
+   "tr": "ВАЖНЫЙ ГОСТЬ",
+   "enLen": 7,
+   "trLen": 12
+  },
+  {
+   "en": "THEY HUNT YOU",
+   "tr": "ОНИ ОХОТЯТСЯ НА ВАС",
+   "enLen": 13,
+   "trLen": 19
+  },
+  {
+   "en": "UNKNOWN SHIP AHEAD",
+   "tr": "ВПЕРЕДИ НЕИЗВЕСТНЫЙ КОРАБЛЬ",
+   "enLen": 18,
+   "trLen": 27
   },
   {
    "en": "UNSEEN",
@@ -211,18 +385,108 @@
    "trLen": 13
   },
   {
-   "en": "WARSHIP",
-   "tr": "ВОЕННЫЙ КОРАБЛЬ",
-   "enLen": 7,
-   "trLen": 15
+   "en": "YOU TAKE THE {0}",
+   "tr": "ТЕПЕРЬ ВАШ КОРАБЛЬ: {0}",
+   "enLen": 16,
+   "trLen": 23
+  },
+  {
+   "en": "about {0} km to the {1} of {2}",
+   "tr": "примерно в {0} км, направление {1}, от порта «{2}»",
+   "enLen": 30,
+   "trLen": 50
+  },
+  {
+   "en": "hits: no shots yet",
+   "tr": "попадания: выстрелов ещё нет",
+   "enLen": 18,
+   "trLen": 28
+  },
+  {
+   "en": "just off {0}",
+   "tr": "у самого порта «{0}»",
+   "enLen": 12,
+   "trLen": 20
+  },
+  {
+   "en": "nothing passes her stall",
+   "tr": "мимо её прилавка ничего не пройдёт",
+   "enLen": 24,
+   "trLen": 34
+  },
+  {
+   "en": "own flag only",
+   "tr": "только под своим флагом",
+   "enLen": 13,
+   "trLen": 23
+  },
+  {
+   "en": "too fast: slow down",
+   "tr": "слишком быстро: сбавьте ход",
+   "enLen": 19,
+   "trLen": 27
+  },
+  {
+   "en": "{0} CANNOT PAY",
+   "tr": "{0} НЕ МОЖЕТ ЗАПЛАТИТЬ",
+   "enLen": 14,
+   "trLen": 22
+  },
+  {
+   "en": "{0} JOBS, {1} SUNK, {2} TAKEN",
+   "tr": "ЗАДАНИЙ: {0}, ПОТОПЛЕНО: {1}, ВЗЯТО: {2}",
+   "enLen": 29,
+   "trLen": 40
+  },
+  {
+   "en": "{0} LOST",
+   "tr": "ПОТЕРЯНО: {0}",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "{0} SUNK",
+   "tr": "ПОТОПЛЕН: {0}",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "{0} TAKEN!",
+   "tr": "ВЗЯТ КОРАБЛЬ: {0}!",
+   "enLen": 10,
+   "trLen": 18
+  },
+  {
+   "en": "{0} TAKEN! AUTO IN {1} S",
+   "tr": "ВЗЯТ КОРАБЛЬ: {0}! САМО ЧЕРЕЗ {1} С",
+   "enLen": 24,
+   "trLen": 35
+  },
+  {
+   "en": "{0} gold each",
+   "tr": "{0} зол. за каждого",
+   "enLen": 13,
+   "trLen": 19
   }
  ],
  "fr": [
   {
-   "en": "< NEWER",
-   "tr": "< PLUS RÉCENT",
-   "enLen": 7,
-   "trLen": 13
+   "en": "\"A man who owed me died of the fever. This was sewn in his coat. He buried it on {0}, he said, and never got back for it.\"",
+   "tr": "«Un homme qui me devait de l'argent est mort de la fièvre. Ceci était cousu dans son habit. Il l'a enterré ici: {0}, disait-il, et n'est jamais revenu le chercher.»",
+   "enLen": 122,
+   "trLen": 164
+  },
+  {
+   "en": "\"She was last seen {0}.\"",
+   "tr": "«On l'a vu pour la dernière fois {0}.»",
+   "enLen": 24,
+   "trLen": 38
+  },
+  {
+   "en": "\"There is a price on a certain captain. I saw her.\"",
+   "tr": "«La tête d'un certain capitaine est mise à prix. J'ai vu son navire.»",
+   "enLen": 51,
+   "trLen": 69
   },
   {
    "en": "A BOTTLE",
@@ -231,16 +495,124 @@
    "trLen": 13
   },
   {
+   "en": "A FOREIGN WARSHIP",
+   "tr": "UN NAVIRE DE GUERRE ÉTRANGER",
+   "enLen": 17,
+   "trLen": 28
+  },
+  {
+   "en": "A FREE PATCH TO {0}% ONLY",
+   "tr": "RUSTINE GRATUITE JUSQU'À {0}% SEULEMENT",
+   "enLen": 25,
+   "trLen": 39
+  },
+  {
+   "en": "A GHOST SHIP",
+   "tr": "UN VAISSEAU FANTÔME",
+   "enLen": 12,
+   "trLen": 19
+  },
+  {
+   "en": "A HIDDEN COVE. SMUGGLERS MEND A HULL FOR NOTHING",
+   "tr": "UNE CRIQUE CACHÉE. LES CONTREBANDIERS RÉPARENT LA COQUE POUR RIEN",
+   "enLen": 48,
+   "trLen": 65
+  },
+  {
+   "en": "A LETTER IN A BOTTLE",
+   "tr": "UNE LETTRE DANS UNE BOUTEILLE",
+   "enLen": 20,
+   "trLen": 29
+  },
+  {
+   "en": "A MAN INSIDE",
+   "tr": "UN HOMME DANS LA PLACE",
+   "enLen": 12,
+   "trLen": 22
+  },
+  {
+   "en": "A NEW HEAD, SMALLER, AND IN A VERY BAD MOOD",
+   "tr": "UNE NOUVELLE TÊTE, PLUS PETITE, ET DE TRÈS MAUVAISE HUMEUR",
+   "enLen": 43,
+   "trLen": 58
+  },
+  {
+   "en": "A SLOOP AT {0}, {1} GOLD LEFT. NOBODY KNOWS HER",
+   "tr": "UN SLOOP À {0}, IL RESTE {1} PIÈCES D'OR. PERSONNE NE LE CONNAÎT",
+   "enLen": 47,
+   "trLen": 64
+  },
+  {
+   "en": "A VIP",
+   "tr": "Un hôte de marque",
+   "enLen": 5,
+   "trLen": 17
+  },
+  {
+   "en": "A fishwife",
+   "tr": "Une poissonnière",
+   "enLen": 10,
+   "trLen": 16
+  },
+  {
+   "en": "A scout",
+   "tr": "Un éclaireur",
+   "enLen": 7,
+   "trLen": 12
+  },
+  {
+   "en": "A spy",
+   "tr": "Un espion",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
+   "en": "AHEAD",
+   "tr": "DROIT DEVANT",
+   "enLen": 5,
+   "trLen": 12
+  },
+  {
    "en": "AMMO",
    "tr": "MUNITIONS",
    "enLen": 4,
    "trLen": 9
   },
   {
-   "en": "BOW GUNS",
-   "tr": "CANONS DE PROUE",
+   "en": "AS USUAL",
+   "tr": "COMME D'HABITUDE",
+   "enLen": 8,
+   "trLen": 16
+  },
+  {
+   "en": "BEST",
+   "tr": "AU MIEUX",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "BIGGEST {0}",
+   "tr": "LE PLUS GROS: {0}",
+   "enLen": 11,
+   "trLen": 17
+  },
+  {
+   "en": "BOARDED!",
+   "tr": "ON NOUS ABORDE!",
    "enLen": 8,
    "trLen": 15
+  },
+  {
+   "en": "BOATS BACK",
+   "tr": "CANOTS DE RETOUR",
+   "enLen": 10,
+   "trLen": 16
+  },
+  {
+   "en": "BOSUN",
+   "tr": "LE MAÎTRE",
+   "enLen": 5,
+   "trLen": 9
   },
   {
    "en": "BRIBE GUARD",
@@ -249,10 +621,28 @@
    "trLen": 18
   },
   {
-   "en": "CHAIN",
-   "tr": "BOULETS RAMÉS",
+   "en": "By flag",
+   "tr": "Selon le pavillon",
+   "enLen": 7,
+   "trLen": 17
+  },
+  {
+   "en": "CARGO",
+   "tr": "CARGAISON",
    "enLen": 5,
-   "trLen": 13
+   "trLen": 9
+  },
+  {
+   "en": "CARGO SOLD",
+   "tr": "CARGAISON VENDUE",
+   "enLen": 10,
+   "trLen": 16
+  },
+  {
+   "en": "CAST OFF",
+   "tr": "ON SE DÉCROCHE",
+   "enLen": 8,
+   "trLen": 14
   },
   {
    "en": "CREW",
@@ -279,8 +669,38 @@
    "trLen": 10
   },
   {
+   "en": "EARN {0} GOLD",
+   "tr": "GAGNER {0} PIÈCES D'OR",
+   "enLen": 13,
+   "trLen": 22
+  },
+  {
    "en": "END GAME",
    "tr": "FIN DE PARTIE",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "EPIC JOB",
+   "tr": "MISSION ÉPIQUE",
+   "enLen": 8,
+   "trLen": 14
+  },
+  {
+   "en": "East reef",
+   "tr": "Récif de l'Est",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "Entry fee",
+   "tr": "Droit d'entrée",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "FEW MEN!",
+   "tr": "PEU D'HOMMES!",
    "enLen": 8,
    "trLen": 13
   },
@@ -291,22 +711,28 @@
    "trLen": 17
   },
   {
-   "en": "FIGHT",
-   "tr": "COMBATTRE",
-   "enLen": 5,
-   "trLen": 9
-  },
-  {
    "en": "FLAG",
    "tr": "PAVILLON",
    "enLen": 4,
    "trLen": 8
   },
   {
-   "en": "GOALS",
-   "tr": "OBJECTIFS",
+   "en": "Free patch",
+   "tr": "Rapiéçage gratuit",
+   "enLen": 10,
+   "trLen": 17
+  },
+  {
+   "en": "GO ON",
+   "tr": "CONTINUER",
    "enLen": 5,
    "trLen": 9
+  },
+  {
+   "en": "GOAL: EARN {0} GOLD {1}",
+   "tr": "BUT: GAGNER {0} PIÈCES D'OR ({1})",
+   "enLen": 23,
+   "trLen": 33
   },
   {
    "en": "GRAPE",
@@ -315,10 +741,28 @@
    "trLen": 9
   },
   {
+   "en": "GUARD OUR SHIP TO {0}",
+   "tr": "ESCORTER NOTRE NAVIRE VERS {0}",
+   "enLen": 21,
+   "trLen": 30
+  },
+  {
    "en": "GUARD ROPES",
    "tr": "GARDER LES CÂBLES",
    "enLen": 11,
    "trLen": 17
+  },
+  {
+   "en": "GUN HIT",
+   "tr": "CANON TOUCHÉ",
+   "enLen": 7,
+   "trLen": 12
+  },
+  {
+   "en": "GUN SILENCED",
+   "tr": "CANON RÉDUIT AU SILENCE",
+   "enLen": 12,
+   "trLen": 23
   },
   {
    "en": "HELP",
@@ -339,10 +783,52 @@
    "trLen": 14
   },
   {
+   "en": "Hunt the outlaw",
+   "tr": "Chasser le hors-la-loi",
+   "enLen": 15,
+   "trLen": 22
+  },
+  {
    "en": "INVITE CODE",
    "tr": "CODE D'INVITATION",
    "enLen": 11,
    "trLen": 17
+  },
+  {
+   "en": "IT SAILS ON",
+   "tr": "IL REPREND SA ROUTE",
+   "enLen": 11,
+   "trLen": 19
+  },
+  {
+   "en": "JOB",
+   "tr": "MISSION",
+   "enLen": 3,
+   "trLen": 7
+  },
+  {
+   "en": "JOB DONE",
+   "tr": "MISSION ACCOMPLIE",
+   "enLen": 8,
+   "trLen": 17
+  },
+  {
+   "en": "JOB GIVEN UP",
+   "tr": "MISSION ABANDONNÉE",
+   "enLen": 12,
+   "trLen": 18
+  },
+  {
+   "en": "JOB LOST",
+   "tr": "MISSION PERDUE",
+   "enLen": 8,
+   "trLen": 14
+  },
+  {
+   "en": "JOB TAKEN",
+   "tr": "MISSION ACCEPTÉE",
+   "enLen": 9,
+   "trLen": 16
   },
   {
    "en": "JOBS",
@@ -357,34 +843,34 @@
    "trLen": 9
   },
   {
-   "en": "LAMPS",
-   "tr": "LANTERNES",
-   "enLen": 5,
-   "trLen": 9
+   "en": "KEEP BY HER, STOP THE RAIDERS",
+   "tr": "RESTEZ PRÈS DE LUI, ARRÊTEZ LES PILLARDS",
+   "enLen": 29,
+   "trLen": 40
+  },
+  {
+   "en": "LAMPS LIT",
+   "tr": "FANAUX ALLUMÉS",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "LAMPS OUT",
+   "tr": "FANAUX ÉTEINTS",
+   "enLen": 9,
+   "trLen": 14
   },
   {
    "en": "LAN",
-   "tr": "RÉSEAU (LAN)",
+   "tr": "RÉSEAU",
    "enLen": 3,
-   "trLen": 12
-  },
-  {
-   "en": "LAND",
-   "tr": "DÉBARQUER",
-   "enLen": 4,
-   "trLen": 9
+   "trLen": 6
   },
   {
    "en": "LEAK",
    "tr": "VOIE D'EAU",
    "enLen": 4,
    "trLen": 10
-  },
-  {
-   "en": "LET IT GO",
-   "tr": "LAISSER PARTIR",
-   "enLen": 9,
-   "trLen": 14
   },
   {
    "en": "LOAD FILE",
@@ -397,6 +883,12 @@
    "tr": "JOURNAL",
    "enLen": 3,
    "trLen": 7
+  },
+  {
+   "en": "MEET {0} AT {1}",
+   "tr": "RENCONTRER: {0}, PORT {1}",
+   "enLen": 15,
+   "trLen": 25
   },
   {
    "en": "MEN",
@@ -435,10 +927,46 @@
    "trLen": 9
   },
   {
+   "en": "NO ANSWER",
+   "tr": "PAS DE RÉPONSE",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "NO GUNNERS",
+   "tr": "PAS DE CANONNIERS",
+   "enLen": 10,
+   "trLen": 17
+  },
+  {
+   "en": "NO JOBS TODAY",
+   "tr": "PAS DE MISSION AUJOURD'HUI",
+   "enLen": 13,
+   "trLen": 26
+  },
+  {
    "en": "NO MESSAGES YET",
    "tr": "PAS ENCORE DE MESSAGES",
    "enLen": 15,
    "trLen": 22
+  },
+  {
+   "en": "NO NEWS YET",
+   "tr": "PAS ENCORE DE NOUVELLES",
+   "enLen": 11,
+   "trLen": 23
+  },
+  {
+   "en": "NO TARGET: SLIDE TO AIM",
+   "tr": "PAS DE CIBLE: GLISSEZ POUR VISER",
+   "enLen": 23,
+   "trLen": 32
+  },
+  {
+   "en": "NO TERMS",
+   "tr": "PAS DE TERMES",
+   "enLen": 8,
+   "trLen": 13
   },
   {
    "en": "NO WAY",
@@ -447,16 +975,58 @@
    "trLen": 14
   },
   {
+   "en": "NO WAY ON: SET SAIL",
+   "tr": "PAS D'ERRE: HISSEZ LES VOILES",
+   "enLen": 19,
+   "trLen": 29
+  },
+  {
+   "en": "NOW",
+   "tr": "MAINTENANT",
+   "enLen": 3,
+   "trLen": 10
+  },
+  {
+   "en": "New hands",
+   "tr": "Nouveaux matelots",
+   "enLen": 9,
+   "trLen": 17
+  },
+  {
+   "en": "No ship, no talk.",
+   "tr": "Pas de navire, pas de paroles.",
+   "enLen": 17,
+   "trLen": 30
+  },
+  {
+   "en": "No winner",
+   "tr": "Pas de vainqueur",
+   "enLen": 9,
+   "trLen": 16
+  },
+  {
+   "en": "No work here for a cheat. Mend your name first",
+   "tr": "Pas de travail ici pour un tricheur. Refaites d'abord votre nom",
+   "enLen": 46,
+   "trLen": 63
+  },
+  {
+   "en": "OFF {0}",
+   "tr": "AU LARGE: {0}",
+   "enLen": 7,
+   "trLen": 13
+  },
+  {
    "en": "OFFER TERMS",
    "tr": "OFFRIR DES CONDITIONS",
    "enLen": 11,
    "trLen": 21
   },
   {
-   "en": "OLDER >",
-   "tr": "PLUS ANCIEN >",
-   "enLen": 7,
-   "trLen": 13
+   "en": "ONE BLUE LIGHT!",
+   "tr": "UNE SEULE LUEUR BLEUE!",
+   "enLen": 15,
+   "trLen": 22
   },
   {
    "en": "PIRATE HUNTER",
@@ -465,22 +1035,46 @@
    "trLen": 19
   },
   {
+   "en": "Pirate haven",
+   "tr": "Repaire de pirates",
+   "enLen": 12,
+   "trLen": 18
+  },
+  {
+   "en": "ROPES CUT",
+   "tr": "GRAPPINS COUPÉS",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "ROPES CUT!",
+   "tr": "GRAPPINS COUPÉS!",
+   "enLen": 10,
+   "trLen": 16
+  },
+  {
    "en": "RUDDER",
    "tr": "GOUVERNAIL",
    "enLen": 6,
    "trLen": 10
   },
   {
-   "en": "SAVE LOG",
-   "tr": "SAUVER LE JOURNAL",
-   "enLen": 8,
-   "trLen": 17
+   "en": "SANTA'S LOST CARGO",
+   "tr": "LA CARGAISON PERDUE DU PÈRE NOËL",
+   "enLen": 18,
+   "trLen": 32
   },
   {
-   "en": "SIDE GUNS",
-   "tr": "CANONS DE BORD",
-   "enLen": 9,
-   "trLen": 14
+   "en": "SLOW DOWN: DIVERS CANNOT WORK",
+   "tr": "RALENTISSEZ: LES PLONGEURS NE PEUVENT PAS",
+   "enLen": 29,
+   "trLen": 41
+  },
+  {
+   "en": "SLOW DOWN: THE PARTY CANNOT LAND",
+   "tr": "RALENTISSEZ: LE GROUPE NE PEUT PAS DÉBARQUER",
+   "enLen": 32,
+   "trLen": 44
   },
   {
    "en": "SMUGGLERS COVE",
@@ -489,10 +1083,28 @@
    "trLen": 25
   },
   {
+   "en": "SPACE: bow gun",
+   "tr": "SPACE: canon de chasse",
+   "enLen": 14,
+   "trLen": 22
+  },
+  {
    "en": "SPY",
    "tr": "ESPION",
    "enLen": 3,
    "trLen": 6
+  },
+  {
+   "en": "STORM A VILLAGE",
+   "tr": "PRENDRE UN VILLAGE D'ASSAUT",
+   "enLen": 15,
+   "trLen": 27
+  },
+  {
+   "en": "STORM {0} VILLAGES",
+   "tr": "PRENDRE {0} VILLAGES D'ASSAUT",
+   "enLen": 18,
+   "trLen": 29
   },
   {
    "en": "STRIKE",
@@ -501,10 +1113,94 @@
    "trLen": 18
   },
   {
+   "en": "Sail repair",
+   "tr": "Réparer les voiles",
+   "enLen": 11,
+   "trLen": 18
+  },
+  {
+   "en": "TAKE THIS JOB?",
+   "tr": "PRENDRE CETTE MISSION?",
+   "enLen": 14,
+   "trLen": 22
+  },
+  {
    "en": "TERMS",
    "tr": "CONDITIONS",
    "enLen": 5,
    "trLen": 10
+  },
+  {
+   "en": "THE CURSE LIFTS",
+   "tr": "LA MALÉDICTION EST LEVÉE",
+   "enLen": 15,
+   "trLen": 24
+  },
+  {
+   "en": "THE RUDDER WORKS AGAIN",
+   "tr": "LE GOUVERNAIL MARCHE DE NOUVEAU",
+   "enLen": 22,
+   "trLen": 31
+  },
+  {
+   "en": "THE SIRENS LAUGH AND DIVE. WE HAVE A LEAK",
+   "tr": "LES SIRÈNES RIENT ET PLONGENT. NOUS AVONS UNE VOIE D'EAU",
+   "enLen": 41,
+   "trLen": 56
+  },
+  {
+   "en": "THE VALUABLES",
+   "tr": "LES OBJETS PRÉCIEUX",
+   "enLen": 13,
+   "trLen": 19
+  },
+  {
+   "en": "THE VIP",
+   "tr": "L'HÔTE DE MARQUE",
+   "enLen": 7,
+   "trLen": 16
+  },
+  {
+   "en": "THE VIP IS ABOARD",
+   "tr": "L'HÔTE DE MARQUE EST À BORD",
+   "enLen": 17,
+   "trLen": 27
+  },
+  {
+   "en": "THEY FORGET WHAT YOU DID",
+   "tr": "ILS OUBLIENT CE QUE VOUS AVEZ FAIT",
+   "enLen": 24,
+   "trLen": 34
+  },
+  {
+   "en": "THEY KNOW YOU",
+   "tr": "ILS VOUS CONNAISSENT",
+   "enLen": 13,
+   "trLen": 20
+  },
+  {
+   "en": "THEY LEFT",
+   "tr": "ILS SONT PARTIS",
+   "enLen": 9,
+   "trLen": 15
+  },
+  {
+   "en": "TO YOU",
+   "tr": "ENVERS VOUS",
+   "enLen": 6,
+   "trLen": 11
+  },
+  {
+   "en": "TOO FEW MEN TO SAIL YOUR OLD {0} TO PORT:",
+   "tr": "TROP PEU D'HOMMES POUR MENER L'ANCIEN NAVIRE ({0}) AU PORT:",
+   "enLen": 41,
+   "trLen": 59
+  },
+  {
+   "en": "Take this job",
+   "tr": "Prendre cette mission",
+   "enLen": 13,
+   "trLen": 21
   },
   {
    "en": "UNSEEN",
@@ -513,9 +1209,21 @@
    "trLen": 10
   },
   {
-   "en": "WARSHIP",
-   "tr": "NAVIRE DE GUERRE",
+   "en": "WAIT",
+   "tr": "ATTENDEZ",
+   "enLen": 4,
+   "trLen": 8
+  },
+  {
+   "en": "WHY HER",
+   "tr": "POURQUOI LUI",
    "enLen": 7,
+   "trLen": 12
+  },
+  {
+   "en": "West reef",
+   "tr": "Récif de l'Ouest",
+   "enLen": 9,
    "trLen": 16
   },
   {
@@ -525,10 +1233,142 @@
    "trLen": 8
   },
   {
+   "en": "YOU GAVE UP THE JOB",
+   "tr": "VOUS AVEZ ABANDONNÉ LA MISSION",
+   "enLen": 19,
+   "trLen": 30
+  },
+  {
+   "en": "YOU HAVE NO SHIP",
+   "tr": "VOUS N'AVEZ PAS DE NAVIRE",
+   "enLen": 16,
+   "trLen": 25
+  },
+  {
+   "en": "YOU SALVAGE ~{0} GOLD AND A FEW MEN.",
+   "tr": "VOUS RÉCUPÉREZ ~{0} PIÈCES D'OR ET QUELQUES HOMMES.",
+   "enLen": 36,
+   "trLen": 51
+  },
+  {
    "en": "YOUR FLAG",
    "tr": "VOTRE PAVILLON",
    "enLen": 9,
    "trLen": 14
+  },
+  {
+   "en": "YOUR MAN IN {0}",
+   "tr": "VOTRE HOMME SUR PLACE: {0}",
+   "enLen": 15,
+   "trLen": 26
+  },
+  {
+   "en": "You dropped a job here: no work for {0}",
+   "tr": "Vous avez abandonné une mission ici: pas de travail pendant {0}",
+   "enLen": 39,
+   "trLen": 63
+  },
+  {
+   "en": "Your job",
+   "tr": "Votre mission",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
+   "en": "an outlaw",
+   "tr": "un hors-la-loi",
+   "enLen": 9,
+   "trLen": 14
+  },
+  {
+   "en": "chain and grape refilled",
+   "tr": "boulets ramés et mitraille refaits",
+   "enLen": 24,
+   "trLen": 34
+  },
+  {
+   "en": "fences pay {0}%",
+   "tr": "les receleurs paient {0}%",
+   "enLen": 15,
+   "trLen": 25
+  },
+  {
+   "en": "night only",
+   "tr": "la nuit seulement",
+   "enLen": 10,
+   "trLen": 17
+  },
+  {
+   "en": "no enemy to hit",
+   "tr": "aucun ennemi à toucher",
+   "enLen": 15,
+   "trLen": 22
+  },
+  {
+   "en": "nothing passes her stall",
+   "tr": "rien ne passe devant son étal sans être vu",
+   "enLen": 24,
+   "trLen": 42
+  },
+  {
+   "en": "own flag only",
+   "tr": "sous votre pavillon seulement",
+   "enLen": 13,
+   "trLen": 29
+  },
+  {
+   "en": "two warships watch the port",
+   "tr": "deux navires de guerre gardent le port",
+   "enLen": 27,
+   "trLen": 38
+  },
+  {
+   "en": "{0} CANNOT PAY",
+   "tr": "{0} NE PEUT PAS PAYER",
+   "enLen": 14,
+   "trLen": 21
+  },
+  {
+   "en": "{0} MEN SAIL YOUR OLD {1} TO PORT.",
+   "tr": "{0} HOMMES MÈNENT VOTRE ANCIEN NAVIRE ({1}) AU PORT.",
+   "enLen": 34,
+   "trLen": 52
+  },
+  {
+   "en": "{0} TAKEN!",
+   "tr": "NAVIRE PRIS: {0}!",
+   "enLen": 10,
+   "trLen": 17
+  },
+  {
+   "en": "{0} WARSHIPS OFF THE PORT",
+   "tr": "{0} NAVIRES DE GUERRE DEVANT LE PORT",
+   "enLen": 25,
+   "trLen": 36
+  },
+  {
+   "en": "{0} YARD, REPAIR",
+   "tr": "CHANTIER ET RÉPARATION {0}",
+   "enLen": 16,
+   "trLen": 26
+  },
+  {
+   "en": "{0}, NO GOVERNOR'S WORK",
+   "tr": "{0}, PAS DE TRAVAIL DU GOUVERNEUR",
+   "enLen": 23,
+   "trLen": 33
+  },
+  {
+   "en": "{0}, NO WORK",
+   "tr": "{0}, PAS DE TRAVAIL",
+   "enLen": 12,
+   "trLen": 19
+  },
+  {
+   "en": "{0}: {1} of {2} to wreck it",
+   "tr": "{0}: {1} coups sur {2} pour le détruire",
+   "enLen": 27,
+   "trLen": 39
   }
  ]
 }

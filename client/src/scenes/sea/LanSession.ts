@@ -25,6 +25,7 @@ import { playerKey, keptInvite, keepInvite } from '../../view/playerKey';
 import { lastingStorage } from '../../view/sessionSave';
 import { ArenaLog, headerLines, setLogYou } from '../../view/arenaLog';
 import { textStyle } from '../text';
+import { shown } from '../../view/lang';
 import type { SeaScene } from '../SeaScene';
 
 /** What this part takes from the scene. */
@@ -166,7 +167,7 @@ export class LanSession {
   private showLanNote(text: string): void {
     const cam = this.sea.cameras.main;
     if (!this.lanNote) this.lanNote = this.sea.add.text(0, 0, '', textStyle('main', '#ffffff')).setOrigin(0.5).setScrollFactor(0).setDepth(300).setAlign('center').setBackgroundColor('#10161c').setPadding(10, 8, 10, 6);
-    this.lanNote.setText(text).setPosition(Math.round(cam.width / 2), Math.round(cam.height * 0.27)); // above the ship
+    this.lanNote.setText(shown(text)).setPosition(Math.round(cam.width / 2), Math.round(cam.height * 0.27)); // above the ship
   }
 
   /**

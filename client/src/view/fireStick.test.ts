@@ -21,12 +21,12 @@ describe('MOB-3: the fire joystick', () => {
     expect(clampLength({ x: 0, y: 0 }, 5)).toEqual({ x: 0, y: 0 });
   });
   it('the word on the knob is one short word', () => {
-    expect(stickWord(stickState(true, 'ok', 0.2), 0)).toBe('FIRE');
+    expect(stickWord(stickState(true, 'ok', 0.2), 0)).toBe('FIRE|stick');
     expect(stickState(true, 'ok', 1)).toBe('settled');
-    expect(stickWord(stickState(true, 'arc', 1), 0)).toBe('TURN');
-    expect(stickWord(stickState(true, 'range', 1), 0)).toBe('FAR');
+    expect(stickWord(stickState(true, 'arc', 1), 0)).toBe('TURN|stick');
+    expect(stickWord(stickState(true, 'range', 1), 0)).toBe('FAR|stick');
     expect(stickWord(stickState(true, 'reload', 1), 11.2)).toBe('12');
-    expect(stickWord(stickState(false, 'ok', 1), 0)).toBe('AIM');
+    expect(stickWord(stickState(false, 'ok', 1), 0)).toBe('AIM|stick');
   });
   it('NEXT goes round the enemies, the nearest first', () => {
     const foes = [{ id: 7, m: 300 }, { id: 5, m: 100 }, { id: 6, m: 200 }];

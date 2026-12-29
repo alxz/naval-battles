@@ -5,7 +5,7 @@ import { PORTS } from '../sim/port';
 import { sailTint } from '../view/sailColour';
 import { showShip, showSails } from './ShipArt';
 import type { ArtChoice } from './ShipArt';
-import { paint, textStyle, snap } from './text';
+import { paint, paintRaw, textStyle, snap } from './text';
 import { hash01 } from '../view/mapDetail';
 import { showCannon } from './CannonArt';
 import { boatsAt, gullAt, gullCount, gunBearing, houseOf, ownerFlag, ROOFS, sidePiers, storeysOf, townBox, wallHeightM } from '../view/portTown';
@@ -143,7 +143,7 @@ export class PortTowns {
 
   /** UI-6: a poor port's name is written in a warm red (the one state sign left on the field; the rest is on the card). */
   setPoor(poor: ReadonlySet<string>): void {
-    for (const p of this.placed) if (p.label && p.portName) paint(p.label, p.label.text, poor.has(p.portName) ? '#ffb0a0' : '#ffffff'); // (paint: only when the colour changes)
+    for (const p of this.placed) if (p.label && p.portName) paintRaw(p.label, p.label.text, poor.has(p.portName) ? '#ffb0a0' : '#ffffff'); // (paint: only when the colour changes)
   }
 
   /** Two tiny gull pictures (wings up, wings down), made once. */

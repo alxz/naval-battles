@@ -49,6 +49,7 @@ import { skillsText } from '../../sim/skills';
 import { calledShip } from '../../view/arenaLog';
 import type { OwnFrame } from './frame';
 import { prizeWindowOf } from '../../sim/captains';
+import { shown, tr } from '../../view/lang';
 import type { SeaScene } from '../SeaScene';
 
 /** VIL-2: the piers of the villages (landing end and shore end), in the order of world.villages. */
@@ -207,7 +208,7 @@ export class Plates {
     const nameOf = (id: number): string => this.sea.goals.goalNameOf(id);
     const goalFull = this.sea.started ? goalLine(this.sea.goals.shownGoal(), nameOf) : '';
     // A phone: a shorter line (it must stay clear of the top buttons).
-    const goalText = this.sea.touch !== null ? goalFull.replace('GOAL: ', '').replace('THE ', '').replace('GOAL DONE: ', 'DONE: ').replace('GOAL LOST: ', 'LOST: ') : goalFull;
+    const goalText = this.sea.touch !== null ? shown(goalFull).replace(tr('GOAL: '), '').replace('THE ', '').replace(tr('GOAL DONE: '), tr('DONE: ')).replace(tr('GOAL LOST: '), tr('LOST: ')) : goalFull;
     // M4g-5 (your note 9 Dec): GOALS and MESSAGES are two icons in a column, GOALS on top. JOB-1: each opens one parchment page.
     this.sea.roster.update(this.sea.started, this.sea.touch !== null ? goalsButton(this.sea.scale.width, this.sea.scale.height) : goalsIconPc(), worldSeconds(this.sea.sim.world) < this.sea.goals.goalFlashUntil, () =>
       goalsPage({
@@ -430,7 +431,7 @@ export class Plates {
     this.sea.rakeSign.begin();
     if (end) {
       const words = rakeWords(end);
-      const w = words.length * 8 + 14;
+      const w = shown(words).length * 8 + 14;
       const y = Math.round(this.sea.aimNote.y + (this.sea.touch ? -19 : 14)); // (touch: above the word, so that it does not lie on your ship)
       this.sea.rakeSign.plate({ x: Math.round(this.sea.scale.width / 2 - w / 2), y, w, h: 15 }, 0x10161c, 0xffd24a, 0.85);
       this.sea.rakeSign.text('main', words, Math.round(this.sea.scale.width / 2), y + 4, RAKE_COLOUR);

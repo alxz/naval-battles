@@ -37,7 +37,7 @@ describe('CR-4b: he gives an order', () => {
     expect(a).toMatchObject({ command: { type: 'squadOrder', order: 'close' }, good: true });
     applyCommand(w, a.command!);
     expect(orderNow(w)).toBe('close');
-    expect(mateDoes(w, her).word).toBe('CLOSE');
+    expect(mateDoes(w, her).word).toBe('CLOSE|squad');
     expect(askOrder(w, me, 'close', null, null)!.command).toMatchObject({ order: 'own' });
     applyCommand(w, askOrder(w, me, 'away', null, null)!.command!);
     expect(mateDoes(w, her).word).toBe('AWAY');

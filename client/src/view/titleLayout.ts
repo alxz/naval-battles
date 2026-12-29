@@ -1,5 +1,6 @@
 // M4e-1 (D103): the splash screen and the HOW screen, laid out for any screen size. Pure: no Phaser here.
 // Sizes are logical pixels (a computer 400 high, a phone 240 high); the pixel font is 8 px a letter at 8 px, 16 at 16, 24 at 24.
+import { tr } from './lang';
 
 export interface Rect {
   x: number;
@@ -114,9 +115,12 @@ export function howLayout(width: number, height: number): HowLayout {
   const panelW = Math.min(width - 2 * MARGIN, 480);
   const panelH = height - 2 * MARGIN - BUTTON_H - GAP;
   const panel: Rect = { x: Math.round((width - panelW) / 2), y: MARGIN, w: panelW, h: panelH };
-  const back: Rect = { x: panel.x, y: panel.y + panelH + GAP, w: buttonWidth('BACK'), h: BUTTON_H };
-  const toggle: Rect = { x: panel.x + panelW - buttonWidth('TOUCH'), y: back.y, w: buttonWidth('TOUCH'), h: BUTTON_H };
-  const next: Rect = { x: Math.round(panel.x + (panelW - buttonWidth('NEXT')) / 2), y: back.y, w: buttonWidth('NEXT'), h: BUTTON_H }; // E1-4b: the help has pages
+  const backW = buttonWidth(tr('BACK'));
+  const nextW = buttonWidth(tr('NEXT'));
+  const toggleW = Math.max(buttonWidth(tr('TOUCH|controls')), buttonWidth(tr('KEYS|controls')));
+  const back: Rect = { x: panel.x, y: panel.y + panelH + GAP, w: backW, h: BUTTON_H };
+  const toggle: Rect = { x: panel.x + panelW - toggleW, y: back.y, w: toggleW, h: BUTTON_H };
+  const next: Rect = { x: Math.round(panel.x + (panelW - nextW) / 2), y: back.y, w: nextW, h: BUTTON_H }; // E1-4b: the help has pages
   return { panel, textX: panel.x + 8, textY: panel.y + 8, maxChars: Math.floor((panelW - 16) / 8), back, next, toggle };
 }
 
@@ -150,7 +154,8 @@ export function sideLayout(width: number, height: number, items: readonly { side
     y += h + (phone ? 6 : 12);
   }
   // TS-1: four sides do not leave room for BACK under the rows on a phone: it stands at the right end of the header row.
-  const back: Rect = phone ? { x: left + total - buttonWidth('BACK'), y: 4, w: buttonWidth('BACK'), h: BUTTON_H } : { x: left, y, w: buttonWidth('BACK'), h: BUTTON_H };
+  const backW = buttonWidth(tr('BACK'));
+  const back: Rect = phone ? { x: left + total - backW, y: 4, w: backW, h: BUTTON_H } : { x: left, y, w: backW, h: BUTTON_H };
   return { headY: phone ? 8 : 18, rows, back };
 }
 

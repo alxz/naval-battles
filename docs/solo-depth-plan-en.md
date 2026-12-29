@@ -101,6 +101,10 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **CR-4a** (done 28 Dec, D193, `dev-log-cr-4a.md`) | Squadron: one companion | |
 | **NET-3** (done 28 Dec, D194, `dev-log-net-3.md`) | The key of the owner | |
 | **CR-4b** (done 28 Dec, D195, `dev-log-cr-4b.md`) | Squadron: orders and port | |
+| **L10N-1** (done 29 Dec, D196, `dev-log-l10n-1.md`) | Three languages: the base | |
+| **L10N-2a** (done 29 Dec, D197, `dev-log-l10n-2a.md`) | Messages on their way to the screen | |
+| **L10N-2b** (done 29 Dec, D198, `dev-log-l10n-2b.md`) | The sea in three languages | |
+| **L10N-3** (done 29 Dec, D199, `dev-log-l10n-3.md`) | The shore in three languages | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

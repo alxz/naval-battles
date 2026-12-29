@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { edgeMarker } from '../view/edgeMarker';
 import type { Rect } from '../view/hudLayout';
 import { textStyle, snap } from './text';
+import { shown } from '../view/lang';
 
 const MARGIN = 14; // pixels from the screen edge
 const POOL = 8;
@@ -61,7 +62,7 @@ export class EdgeMarkers {
       const ly = m.y - sin * 12;
       const hidden = avoid.some((r) => lx > r.x - 22 && lx < r.x + r.w + 22 && ly > r.y - 6 && ly < r.y + r.h + 6);
       label
-        ?.setText(`${Math.round(c.distance)} m`)
+        ?.setText(shown(`${Math.round(c.distance)} m`))
         .setVisible(!hidden);
       if (label) snap(label, lx, ly);
       used += 1;

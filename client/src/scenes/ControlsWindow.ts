@@ -1,8 +1,9 @@
 import type Phaser from 'phaser';
 import { changeSetup, touchSetup } from '../view/touchSetup';
 import type { TouchSetup } from '../view/touchSetup';
+import { tr } from '../view/lang';
 import { onTap } from './tapZone';
-import { FONT_SMALL, paint, textStyle } from './text';
+import { FONT_SMALL, paintRaw, textStyle } from './text';
 
 const DEPTH = 146;
 const HELP: Record<TouchSetup['help'], string> = { full: 'THE BOSUN AIMS AND FIRES', aim: 'THE GAME AIMS, YOU FIRE', manual: 'YOU AIM, YOU FIRE' };
@@ -14,15 +15,15 @@ interface Choice {
   part: Partial<TouchSetup>;
 }
 const CHOICES: readonly Choice[] = [
-  { row: 0, word: 'FULL', on: (s) => s.help === 'full', part: { help: 'full' } },
-  { row: 0, word: 'AIM', on: (s) => s.help === 'aim', part: { help: 'aim' } },
-  { row: 0, word: 'MANUAL', on: (s) => s.help === 'manual', part: { help: 'manual' } },
-  { row: 1, word: 'RIGHT', on: (s) => s.hand === 'right', part: { hand: 'right' } },
-  { row: 1, word: 'LEFT', on: (s) => s.hand === 'left', part: { hand: 'left' } },
-  { row: 2, word: 'NORMAL', on: (s) => s.size === 'normal', part: { size: 'normal' } },
-  { row: 2, word: 'BIG', on: (s) => s.size === 'big', part: { size: 'big' } },
+  { row: 0, word: 'FULL|help', on: (s) => s.help === 'full', part: { help: 'full' } },
+  { row: 0, word: 'AIM|help', on: (s) => s.help === 'aim', part: { help: 'aim' } },
+  { row: 0, word: 'MANUAL|help', on: (s) => s.help === 'manual', part: { help: 'manual' } },
+  { row: 1, word: 'RIGHT|hand', on: (s) => s.hand === 'right', part: { hand: 'right' } },
+  { row: 1, word: 'LEFT|hand', on: (s) => s.hand === 'left', part: { hand: 'left' } },
+  { row: 2, word: 'NORMAL|size', on: (s) => s.size === 'normal', part: { size: 'normal' } },
+  { row: 2, word: 'BIG|size', on: (s) => s.size === 'big', part: { size: 'big' } },
 ];
-const ROWS = ['HELP', 'GUNS', 'BUTTONS'] as const;
+const ROWS = ['HELP|gunners', 'GUNS|side', 'BUTTONS|size'] as const;
 
 /** MOB-3: the CONTROLS window of a touch screen (from the pause window): the help of the gunners, the hand of the guns, the size of the buttons. */
 export class ControlsWindow {
@@ -93,12 +94,12 @@ export class ControlsWindow {
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, width, height);
     const s = touchSetup();
-    paint(this.title, 'CONTROLS', '#ffe066').setPosition(x + 12, y + 9).setVisible(true);
+    paintRaw(this.title, tr('CONTROLS'), '#ffe066').setPosition(x + 12, y + 9).setVisible(true);
     const headW = 104;
     const bh = 34;
     const put = (i: number, r: { x: number; y: number; w: number; h: number }, word: string, on: boolean): void => {
       g.fillStyle(on ? 0xffe066 : 0x24435f, 1).fillRect(r.x, r.y, r.w, r.h).lineStyle(1, 0xffffff, on ? 0.9 : 0.35).strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      paint(this.words[i]!, word, on ? '#191923' : '#ffffff').setPosition(Math.round(r.x + r.w / 2) + 1, Math.round(r.y + r.h / 2)).setVisible(true);
+      paintRaw(this.words[i]!, tr(word), on ? '#191923' : '#ffffff').setPosition(Math.round(r.x + r.w / 2) + 1, Math.round(r.y + r.h / 2)).setVisible(true);
       const z = this.zones[i]!;
       z.setPosition(r.x, r.y).setSize(r.w, r.h);
       if (!z.input?.enabled) z.setInteractive();
@@ -106,12 +107,12 @@ export class ControlsWindow {
     };
     const rowY = [y + 42, y + 106, y + 148];
     ROWS.forEach((head, row) => {
-      paint(this.heads[row]!, head, '#cfe6f7').setPosition(x + 12, rowY[row]! + 8).setVisible(true);
+      paintRaw(this.heads[row]!, tr(head), '#cfe6f7').setPosition(x + 12, rowY[row]! + 8).setVisible(true);
       const list = CHOICES.map((c, i) => ({ c, i })).filter(({ c }) => c.row === row);
       const bw = Math.floor((w - headW - 12 - (list.length - 1) * 6) / list.length);
       list.forEach(({ c, i }, k) => put(i, { x: x + headW + k * (bw + 6), y: rowY[row]!, w: bw, h: bh }, c.word, c.on(s)));
     });
-    paint(this.hint, HELP[s.help], '#9fe870').setPosition(x + headW, rowY[0]! + bh + 4).setVisible(true);
-    put(CHOICES.length, { x: x + w - 12 - 92, y: y + 6, w: 92, h: 30 }, 'DONE', false);
+    paintRaw(this.hint, tr(HELP[s.help]), '#9fe870').setPosition(x + headW, rowY[0]! + bh + 4).setVisible(true);
+    put(CHOICES.length, { x: x + w - 12 - 92, y: y + 6, w: 92, h: 30 }, 'DONE|button', false);
   }
 }

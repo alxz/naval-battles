@@ -2,6 +2,7 @@ import { STEP_SECONDS, worldSeconds, STEPS_PER_MINUTE } from '../../sim/time';
 import { sailShare, crewShare } from '../../sim/condition';
 import { PORTS } from '../../sim/port';
 import { isChristmasNow } from '../../view/season';
+import { tr } from '../../view/lang';
 import { battleName } from '../../view/wanted';
 import { newM4Tally, m4FinalLines } from '../../view/m4Status';
 import { newRosterMemory } from '../../view/roster';
@@ -243,6 +244,7 @@ export class BattleSession {
   hiddenAtMs = 0; // MOB-4: when the page was hidden the last time, and when it came back (Date.now)
   shownAtMs = 0; // (a line that died in the sleep is noticed a moment after it: the absence is counted from the sleep)
   private leaving = false;
+  private keptForReload = false; // L10N-1: the last save lies where a loaded page looks for it
   private unkeptCareer = ''; // AU2-1a: the career that found no room in the browser
   private noRoomToldAt = -Infinity;
   private careerFiledTick = -Infinity;
@@ -305,10 +307,25 @@ export class BattleSession {
       world: this.sea.sim.world,
       scene: { seed: this.battleSeed, side: this.sea.side, navyNation: this.sea.navyNation, goal: this.sea.goals.goal, battleStartedAt: this.battleStartedAt, charted: [...this.sea.chartState.known], log: this.battleLog.exportLines(), fights: this.battleLog.exportFights(), counts: c },
     }); // AU2-1a: one text for both places
-    keepText(text, browserStorage());
+    this.keptForReload = keepText(text, browserStorage());
     const kept = keepLasting(text, career ? careerStore : lastBattleStore); // CR-0: a career has a place of its own; VB-1f: this one outlives the browser (iPad asleep)
     if (career && !kept) this.careerHasNoRoom(text);
     return kept;
+  }
+
+  /** L10N-1: may the page be loaded again now (a new language)? In LAN the host keeps the ship; a battle here must be kept first. */
+  readyToReload(): boolean {
+    if (this.sea.arena) return false; // the arena is never kept
+    if (this.sea.lan.lanClient) {
+      try {
+        window.sessionStorage.setItem('naval.lanAuto', '1'); // the loaded page goes straight back aboard, as after a NEW SEA (LanSession.openLobby)
+      } catch {
+        // then the lobby asks for the name
+      }
+      return true;
+    }
+    this.saveNow();
+    return this.keptForReload;
   }
 
   /** AU2-1a: the browser has no room for the career: say it, now and every few minutes. */
@@ -385,12 +402,12 @@ export class BattleSession {
       return arenaLines(time, rows, sunk, this.sea.scale.width < 640);
     }
     const { me, foes } = this.battleRows();
-    if (!me) return { head: [`time ${time}`], rows: [] };
+    if (!me) return { head: [tr('time {0}', time)], rows: [] };
     // LIFE-1: the ships you have met; the others are only counted (you do not learn from the list what you have not seen, D68)
     const others = world.ships.filter((sh) => sh.id !== this.sea.myId);
     const met = foes.filter((_, i) => this.sea.rosterMemory.met.has(others[i]!.id));
-    const text = battleLines(time, me, met, `hits: you ${this.sea.counters.myDuelHullHits}  enemy ${this.sea.counters.enemyHullHits}`, foes.length - met.length);
-    return this.sea.lan.lanOn() ? { head: ['LAN RULES: THE SEA DOES NOT WAIT', ...text.head], rows: text.rows } : text; // MP-2
+    const text = battleLines(time, me, met, tr('hits: you {0}  enemy {1}', this.sea.counters.myDuelHullHits, this.sea.counters.enemyHullHits), foes.length - met.length);
+    return this.sea.lan.lanOn() ? { head: [tr('LAN RULES: THE SEA DOES NOT WAIT'), ...text.head], rows: text.rows } : text; // MP-2
   }
 
   private battleRows(): { me: BattleShipRow | null; foes: BattleShipRow[] } {
@@ -424,7 +441,7 @@ export class BattleSession {
         // AU2-1a: nothing is lost without a word: the career goes into a file, and a second press leaves
         this.giveFile(this.unkeptCareer, careerFileName(), 'application/json');
         this.careerFiledTick = world.tick;
-        this.pauseNote = CAREER_IN_FILE;
+        this.pauseNote = CAREER_IN_FILE.map((l) => tr(l));
         this.sea.setPaused(true);
         return;
       }

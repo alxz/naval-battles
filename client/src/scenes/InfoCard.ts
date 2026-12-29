@@ -3,7 +3,8 @@ import { infoCardBox, scrolled } from '../view/infoCardLayout';
 import type { InfoCardBox } from '../view/infoCardLayout';
 import { messageSize, setMessageSize, stepMessageSize, type MessageSize } from '../view/messageSize';
 import { drawScroll } from './scrollPaper';
-import { FONT_MAIN, FONT_SMALL, paint, textStyle } from './text';
+import { FONT_MAIN, FONT_SMALL, paint, paintRaw, textStyle } from './text';
+import { shown } from '../view/lang';
 
 /**
  * LS-7 (your note 18 Dec): the card of the legends. A dark card at the top of the screen: an optional picture on the left, a title
@@ -203,7 +204,8 @@ export class InfoCard {
     const pic = hasPic ? Math.round((o.art ? 176 : 136) * k) : 0;
     const footer = o.onTitle ? (o.footer ?? '[ TAP HERE: READ THE LEGEND ]') : (o.footer ?? '');
     this.letters = messageSize();
-    const box = infoCardBox(messageSize(), this.screen.w, this.screen.h, o.title, o.body, pic, footer !== '', o.tall ? 0.85 : 0.6);
+    const title = shown(o.title);
+    const box = infoCardBox(messageSize(), this.screen.w, this.screen.h, title, shown(o.body), pic, footer !== '', o.tall ? 0.85 : 0.6);
     this.box = box;
     this.offset = scrolled(this.offset, 0, box.lines.length, box.fit);
     const x = Math.round((this.screen.w - box.w) / 2);
@@ -230,9 +232,9 @@ export class InfoCard {
       this.px = box.px;
       this.body.setFontFamily(FONT_SMALL).setFontSize(box.px);
     }
-    paint(this.title, o.onTitle ? `${o.title} [?]` : o.title, o.onTitle ? '#ffffff' : INK_TITLE).setPosition(tx, y + 16).setVisible(true);
+    paintRaw(this.title, o.onTitle ? `${title} [?]` : title, o.onTitle ? '#ffffff' : INK_TITLE).setPosition(tx, y + 16).setVisible(true);
     const slice = box.lines.slice(this.offset, this.offset + box.fit);
-    paint(this.body.setLineSpacing(box.px === 16 ? 4 : 2), slice.join('\n'), INK_BODY).setPosition(tx, y + box.headH).setVisible(true);
+    paintRaw(this.body.setLineSpacing(box.px === 16 ? 4 : 2), slice.join('\n'), INK_BODY).setPosition(tx, y + box.headH).setVisible(true);
     if (box.lines.length > box.fit) {
       const bx = x + box.w - 20;
       const top = y + box.headH;
@@ -259,7 +261,7 @@ export class InfoCard {
     this.switchZone.setPosition(x + box.w - 56 - 5 * 8, y + 10).setSize(swW, 24).setInteractive({ useHandCursor: true });
     this.switchZone.input?.hitArea.setTo(0, 0, swW, 24);
     if (o.onTitle) {
-      const tw = Math.round((o.title.length + 4) * (box.titlePx === 16 ? 16 : 8));
+      const tw = Math.round((title.length + 4) * (box.titlePx === 16 ? 16 : 8));
       this.titleZone.setPosition(tx - 2, y + 10).setSize(tw, box.titlePx + 12).setInteractive({ useHandCursor: true });
       this.titleZone.input?.hitArea.setTo(0, 0, tw, box.titlePx + 12);
       const fh = 28;

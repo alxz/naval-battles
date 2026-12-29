@@ -2,6 +2,7 @@
 // stay in the message itself (a tap opens them) and in the log. Pure: no Phaser (scenes/ShortLine.ts and scenes/PhoneLog.ts draw it).
 import type { IconKey } from './boardingIcons';
 import type { ShipToast } from './boardingUi';
+import { lang, shown } from './lang';
 
 export interface ShortMessage {
   icon: IconKey;
@@ -139,8 +140,15 @@ function cut(words: string, max: number): string {
 }
 
 export const WORDS_MAX = 18;
+const WORDS_MAX_LONG = 22; // Russian and French words are longer
 
+/** The words are in the language of the player (L10N-2a). */
 export function shortMessage(m: ShipToast): ShortMessage {
+  const s = inEnglish(m);
+  return { ...s, words: cut(shown(s.words), lang() === 'en' ? WORDS_MAX : WORDS_MAX_LONG), ...(s.value ? { value: { ...s.value, text: shown(s.value.text) } } : {}) };
+}
+
+function inEnglish(m: ShipToast): ShortMessage {
   const title = m.title.toUpperCase();
   const line = m.line.toUpperCase();
   const value = valueOf(title, line);
@@ -150,12 +158,12 @@ export function shortMessage(m: ShipToast): ShortMessage {
   if (title.startsWith('ON CREDIT')) return { icon: 'coin', words: 'ON CREDIT', value };
   if (title.startsWith('REPELLED AT')) return { icon: 'shield', words: 'THROWN BACK', value };
   if (title === 'LANTERNS') return { icon: 'eye', words: line.startsWith('LIT') ? 'LAMPS LIT' : 'LAMPS OUT', value: null };
-  if (title === 'SHIP CLOCK') return { icon: 'eye', words: cut(line, WORDS_MAX), value: null };
-  if (title === 'LOOKOUT') return { icon: 'eye', words: line.includes('WATERSPOUT') ? 'WATERSPOUT!' : line.includes('AN X ON THE BEACH') ? 'THE X: DIG HERE' : cut(line.split(',')[0]!, WORDS_MAX), value };
+  if (title === 'SHIP CLOCK') return { icon: 'eye', words: line, value: null };
+  if (title === 'LOOKOUT') return { icon: 'eye', words: line.includes('WATERSPOUT') ? 'WATERSPOUT!' : line.includes('AN X ON THE BEACH') ? 'THE X: DIG HERE' : line.split(',')[0]!, value };
   const known = TABLE[title];
   if (known) return { icon: known[0], words: known[1], value };
   for (const [end, icon, words] of ENDINGS) if (title.endsWith(end)) return { icon, words, value };
-  return { icon: fallback, words: cut(title, WORDS_MAX), value };
+  return { icon: fallback, words: title, value };
 }
 
 /** In a fight only what matters for the fight gets on the screen: danger and boarding. The rest waits in the log. */

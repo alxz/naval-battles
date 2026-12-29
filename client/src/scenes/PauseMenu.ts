@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { onTap } from './tapZone';
 import { pauseLayout, pauseThumb } from '../view/pauseLayout';
+import { drawLangButton } from './LanguageWindow';
+import { lang, tr } from '../view/lang';
+import { LANG_BUTTON } from '../view/languageLayout';
 import { textStyle } from './text';
 
 /** What the window shows: `head` lines stay, `rows` scroll. Labels: '' hides that button. */
@@ -14,6 +17,7 @@ export interface PauseContent {
   settingsLabel?: string; // MOB-1: the settings panel (a touch screen; a computer has its own tab)
   captainLabel?: string; // CR-2: the captain's skills (a career)
   diceLabel?: string; // FUN-1: the dice game of the crew
+  language?: boolean; // L10N-1: the button with the two letters of the language, over the column
   endLabel?: string; // CR-0: END GAME, or SAVE + QUIT in a career
 }
 
@@ -32,6 +36,8 @@ export class PauseMenu {
   private readonly title: Phaser.GameObjects.Text;
   private readonly head: Phaser.GameObjects.Text;
   private readonly body: Phaser.GameObjects.Text;
+  private readonly langText: Phaser.GameObjects.Text;
+  private readonly langHit: Phaser.GameObjects.Zone;
   private readonly buttons: { text: Phaser.GameObjects.Text; hit: Phaser.GameObjects.Zone }[] = [];
   private shown = false;
   private raised = false;
@@ -44,12 +50,12 @@ export class PauseMenu {
   private rowH = 12;
   private dragY: number | null = null;
 
-  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onFireMode: () => void = () => undefined, onClickMode: () => void = () => undefined, onCaptain: () => void = () => undefined, onSettings: () => void = () => undefined, onDice: () => void = () => undefined) {
+  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onFireMode: () => void = () => undefined, onClickMode: () => void = () => undefined, onCaptain: () => void = () => undefined, onSettings: () => void = () => undefined, onDice: () => void = () => undefined, onLanguage: () => void = () => undefined) {
     // Above the HUD and the banner; the texts after the plate (see the note about Text after Graphics in RangeRings.ts).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH);
     this.blocker.on('pointerdown', (p: Phaser.Input.Pointer) => (this.dragY = p.y));
-    this.title = scene.add.text(0, 0, 'PAUSED', textStyle('big', '#ffe066')).setScrollFactor(0).setDepth(DEPTH + 1);
+    this.title = scene.add.text(0, 0, tr('PAUSED'), textStyle('big', '#ffe066')).setScrollFactor(0).setDepth(DEPTH + 1);
     const lines = (colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', { ...textStyle('main', colour), lineSpacing: 3 }).setScrollFactor(0).setDepth(DEPTH + 1);
     this.head = lines('#ffe9a8');
     this.body = lines('#cfe6f7');
@@ -64,13 +70,18 @@ export class PauseMenu {
       ['SETTINGS', onSettings],
       ['DICE', onDice],
     ] as const) {
-      const text = scene.add.text(0, 0, label, textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH + 2);
+      const text = scene.add.text(0, 0, tr(label), textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH + 2);
       const hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(DEPTH + 2);
       onTap(scene, hit, () => {
         if (this.shown) action();
       });
       this.buttons.push({ text, hit });
     }
+    this.langText = scene.add.text(0, 0, lang().toUpperCase(), textStyle('main', '#ffe066')).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH + 2);
+    this.langHit = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH + 2);
+    onTap(scene, this.langHit, () => {
+      if (this.shown) onLanguage();
+    });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.shown || this.dragY === null || !p.isDown) return;
       const steps = Math.trunc((p.y - this.dragY) / this.rowH);
@@ -98,6 +109,7 @@ export class PauseMenu {
     for (const o of [this.g, this.blocker]) o.setDepth(d);
     for (const o of [this.title, this.head, this.body]) o.setDepth(d + 1);
     for (const b of this.buttons) for (const o of [b.text, b.hit]) o.setDepth(d + 2);
+    for (const o of [this.langText, this.langHit]) o.setDepth(d + 2);
   }
 
   isShown(): boolean {
@@ -123,7 +135,7 @@ export class PauseMenu {
     if (!this.shown) this.first = 0;
     this.content = content;
     this.shown = true;
-    this.buttons[0]?.text.setText(content.touch ? 'RESUME' : 'RESUME (ESC)');
+    this.buttons[0]?.text.setText(tr(content.touch ? 'RESUME' : 'RESUME (ESC)'));
     this.draw();
   }
 
@@ -133,7 +145,8 @@ export class PauseMenu {
     this.panelRect = null;
     this.g.clear().setVisible(false);
     this.blocker.disableInteractive();
-    for (const o of [this.title, this.head, this.body]) o.setVisible(false);
+    for (const o of [this.title, this.head, this.body, this.langText]) o.setVisible(false);
+    this.langHit.disableInteractive();
     for (const b of this.buttons) {
       b.text.setVisible(false);
       b.hit.disableInteractive();
@@ -142,7 +155,7 @@ export class PauseMenu {
 
   private draw(): void {
     const c = this.content;
-    const labels = [undefined, undefined, c.endLabel ?? 'END GAME', c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? '', c.captainLabel ?? '', c.settingsLabel ?? '', c.diceLabel ?? ''];
+    const labels = [undefined, undefined, c.endLabel ?? tr('END GAME'), c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? '', c.captainLabel ?? '', c.settingsLabel ?? '', c.diceLabel ?? ''];
     const active = this.buttons.filter((b, i) => {
       const label = labels[i];
       if (label) b.text.setText(label);
@@ -171,6 +184,15 @@ export class PauseMenu {
     if (!this.blocker.input?.enabled) this.blocker.setInteractive();
     this.blocker.input?.hitArea.setTo(0, 0, this.width, this.height);
     this.title.setPosition(l.title.x, l.title.y).setVisible(true);
+    this.langText.setVisible(!!c.language);
+    if (c.language) {
+      const r = { x: x + w - 12 - LANG_BUTTON.w, y: y + 6, ...LANG_BUTTON };
+      drawLangButton(g, r);
+      this.langText.setPosition(r.x + r.w / 2, r.y + r.h / 2 + 1);
+      this.langHit.setPosition(r.x, r.y).setSize(r.w, r.h);
+      if (!this.langHit.input?.enabled) this.langHit.setInteractive();
+      this.langHit.input?.hitArea.setTo(0, 0, r.w, r.h);
+    } else this.langHit.disableInteractive();
     // Capitals: the canvas joins a lower-case "fl" into one letter (fluyt), which breaks the columns. A line too long for a small screen is cut.
     const room = Math.floor(l.body.w / 8);
     const text = (lines: readonly string[]): string => lines.map((t) => t.slice(0, room)).join('\n').toUpperCase();

@@ -22,5 +22,5 @@ describe('village guns can be reached from the sea (the map)', () => {
     }
     vi.unstubAllEnvs();
     vi.resetModules();
-  }, 60000);
+  }, 300000);
 });

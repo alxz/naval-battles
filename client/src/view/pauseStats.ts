@@ -2,6 +2,7 @@
 // Pure: no Phaser, so the words and the verdict are tested in pauseStats.test.ts.
 
 import type { ResultRow } from './arenaResults';
+import { tr, trn } from './lang';
 
 /** One ship in a battle, as the pause window shows it. */
 export interface BattleShipRow {
@@ -38,7 +39,7 @@ export function battleVerdict(me: BattleShipRow, foes: readonly BattleShipRow[],
 const NAME_W = 17; // the longest name (16) and a space
 const CLASS_W = 6;
 /** LIFE-1: the class in five letters, beside the ship's own name. */
-export const SHORT_CLASS: Readonly<Record<string, string>> = { sloop: 'sloop', brigantine: 'brig', caravel: 'carav', fluyt: 'fluyt', frigate: 'frig' };
+export const SHORT_CLASS: Readonly<Record<string, string>> = { sloop: 'sloop|short', brigantine: 'brig|short', caravel: 'carav|short', fluyt: 'fluyt|short', frigate: 'frig|short' };
 const pct = (share: number): string => `${Math.round(Math.max(0, share) * 100)}%`.padStart(5);
 
 /** The text of the pause window: `head` stays in place, `rows` scroll. */
@@ -53,16 +54,17 @@ export interface PauseText {
  */
 export function battleLines(time: string, me: BattleShipRow, foes: readonly BattleShipRow[], hitsLine: string, unmet = 0): PauseText {
   const row = (r: BattleShipRow): string => {
-    const bare = r.name.toLowerCase().startsWith(r.shipClass.toLowerCase()) ? r.name.slice(r.shipClass.length).trim() : r.name;
-    const head = `${(SHORT_CLASS[r.shipClass] ?? r.shipClass).slice(0, CLASS_W - 1).padEnd(CLASS_W)}${bare.slice(0, NAME_W - 1).padEnd(NAME_W)}`;
-    if (r.sunk) return `${head} SUNK`;
-    if (r.gone) return `${head} GOT AWAY`;
+    const bare = r === me ? tr('YOU|name') : r.name.toLowerCase().startsWith(r.shipClass.toLowerCase()) ? r.name.slice(r.shipClass.length).trim() : r.name;
+    const head = `${tr(SHORT_CLASS[r.shipClass] ?? r.shipClass).slice(0, CLASS_W - 1).padEnd(CLASS_W)}${bare.slice(0, NAME_W - 1).padEnd(NAME_W)}`;
+    if (r.sunk) return `${head} ${tr('SUNK|column')}`;
+    if (r.gone) return `${head} ${tr('GOT AWAY')}`;
     return `${head}${pct(r.hullShare)}${pct(r.sailShare)}${pct(r.crewShare)}`;
   };
   // A monospaced font (Press Start 2P, 8 px a letter): 38 letters fit beside the buttons on a phone.
   const rows = [row(me), ...foes.map(row)];
-  if (unmet > 0) rows.push('', `${unmet} more ship${unmet > 1 ? 's' : ''} not met yet`);
-  return { head: [`time ${time}  ${hitsLine}`, '', `${''.padEnd(CLASS_W)}${'ship'.padEnd(NAME_W)} hull sail crew`], rows };
+  if (unmet > 0) rows.push('', trn('{0} more ship not met yet', '{0} more ships not met yet', unmet));
+  const columns = [tr('hull|column'), tr('sail|column'), tr('crew|column')].map((w) => w.padStart(5)).join('');
+  return { head: [`${tr('time {0}', time)}  ${hitsLine}`, '', `${''.padEnd(CLASS_W)}${tr('ship|column').padEnd(NAME_W)}${columns}`], rows };
 }
 
 /** The arena table: place, name, class (`compact`: without it, for a phone), wins / escapes / losses, score. */

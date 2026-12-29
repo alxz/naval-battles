@@ -3,6 +3,7 @@
 // TAV-3: each table of the picture is also a thing to press: what is to be had there stands in a little window over it.
 // A name asks YES / NO, and what you paid for unrolls as a scroll. The words are view/tavern.ts, the rules sim/tavern.ts.
 import { letters, onLetters, setLetters } from '../view/letters';
+import { shown, tr } from '../view/lang';
 import { TEXT_SIZE_LABELS, nextTextSize, stepTextSize } from '../view/textSize';
 import type { RumourText, TavernSeller, TavernTable, TavernView } from '../view/tavern';
 import { ROOM_X, ROOM_Y, ROOM_ZOOM_STEP, TABLE_SPOTS, VIEW_H, VIEW_W, clampFit, coverFit, tableAt, zoomFit, type RoomFit } from '../view/tavernStage';
@@ -162,7 +163,7 @@ export class TavernWindow {
     this.stage.marks = [0, 1, 2].map((i) => (this.shown < this.crossUntil[i]! ? 'cross' : this.last?.tables[i]?.state === 'heard' ? 'tick' : null));
     this.stage.draw(this.shown, this.hooks.night());
     this.placeRoom();
-    this.clock.textContent = lan ? `${Math.ceil(this.left)} S` : 'PAUSED';
+    this.clock.textContent = lan ? tr('{0} S', Math.ceil(this.left)) : tr('PAUSED');
     const now = performance.now();
     if (now - this.lastMade < 250) return;
     this.lastMade = now;
@@ -470,7 +471,7 @@ export class TavernWindow {
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = shown(text); // (L10N-3: every text of the window goes through here)
   return e;
 }
 
@@ -518,5 +519,5 @@ const CSS = `
 .tv-paper-title{margin:6px 0 10px;text-align:center;font:bold 1.05em/1.4 "Press Start 2P",monospace;color:#8a2a1a;}
 .tv-paper-text{margin:0 0 10px;}
 .tv-paper-note{margin:0 0 6px;font-size:.85em;color:#7a5a34;text-align:center;}
-@media (max-height:520px){.tv-root{font-size:15px;line-height:1.3;--fr:12px;}.tv-root.tv-s0{font-size:13px;}.tv-root.tv-s2{font-size:18px;}.tv-talk li{margin-bottom:0;}.tv-seller{min-height:40px;padding:5px 10px;margin-bottom:6px;}.tv-page{padding:8px 12px 12px;}.tv-name{font-size:1.1em;margin-right:190px;}.tv-head{margin-top:8px;}}
+@media (max-height:520px){.tv-root{font-size:15px;line-height:1.3;--fr:12px;}.tv-root.tv-s0{font-size:13px;}.tv-root.tv-s2{font-size:18px;}.tv-s2 .tv-keeper{margin-right:110px;}.tv-talk li{margin-bottom:0;}.tv-seller{min-height:40px;padding:5px 10px;margin-bottom:6px;}.tv-page{padding:8px 12px 12px;}.tv-name{font-size:1.1em;margin-right:190px;}.tv-head{margin-top:8px;}}
 `;

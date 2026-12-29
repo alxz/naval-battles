@@ -245,5 +245,9 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | CR-4a | Squadron: one companion | Done 28 Dec, `dev-log-cr-4a.md` |
 | NET-3 | The key of the owner | Done 28 Dec, `dev-log-net-3.md` |
 | CR-4b | Squadron: orders and port | Done 28 Dec, `dev-log-cr-4b.md` |
+| L10N-1 | Three languages: the base | Done 29 Dec, `dev-log-l10n-1.md` |
+| L10N-2a | Messages on their way to the screen | Done 29 Dec, `dev-log-l10n-2a.md` |
+| L10N-2b | The sea in three languages | Done 29 Dec, `dev-log-l10n-2b.md` |
+| L10N-3 | The shore in three languages | Done 29 Dec, `dev-log-l10n-3.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

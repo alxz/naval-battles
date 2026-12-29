@@ -4,7 +4,7 @@ import type { ShipToast } from '../view/boardingUi';
 import type { Rect } from '../view/hudLayout';
 import { shortMessage } from '../view/shortMessage';
 import { makeIconTextures } from './iconTextures';
-import { FONT_SMALL, paint, textStyle } from './text';
+import { FONT_SMALL, paintRaw, textStyle } from './text';
 
 const INK = { good: '#96eb96', bad: '#ff8c78', plain: '#ffffff' };
 
@@ -61,8 +61,8 @@ export class ShortLine {
     if (!on) return void this.zone.disableInteractive();
     const s = shortMessage(toast);
     const ink = toast.good ? INK.good : INK.bad;
-    paint(this.words, s.words, ink).setVisible(true);
-    paint(this.value, s.value?.text ?? '', s.value?.good === false ? INK.bad : INK.plain).setVisible(s.value !== null);
+    paintRaw(this.words, s.words, ink).setVisible(true);
+    paintRaw(this.value, s.value?.text ?? '', s.value?.good === false ? INK.bad : INK.plain).setVisible(s.value !== null);
     const valueW = s.value ? 8 + (s.value.icon ? 16 : 0) + Math.ceil(this.value.width) : 0;
     // too long for this screen: whole words go from the end
     while (26 + this.words.width + valueW + 6 > r.w && this.words.text.includes(' ')) this.words.setText(this.words.text.slice(0, this.words.text.lastIndexOf(' ')));

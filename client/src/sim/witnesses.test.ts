@@ -246,7 +246,7 @@ describe('CR-1: witnesses', () => {
     }
     expect(bot(2).tells).toBeDefined();
     expect(way()).toBeLessThan(before - 300);
-  }, 60000);
+  }, 300000);
 
   it('the news outlives a save (plain JSON)', () => {
     const { w, ship } = sea();

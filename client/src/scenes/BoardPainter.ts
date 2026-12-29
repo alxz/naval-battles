@@ -4,7 +4,7 @@ import { iconSize } from '../view/boardingIcons';
 import type { IconKey } from '../view/boardingIcons';
 import type { Rect } from '../view/boardingLayout';
 import { labelMode } from '../view/labelMode';
-import { paint, textStyle } from './text';
+import { paint, paintRaw, textStyle } from './text';
 import type { TextKind } from './text';
 
 /** The colours of the boarding screen's panels. */
@@ -98,7 +98,7 @@ export class BoardPainter {
     }
     for (let s = t.text; !fits() && s.length > 1; ) {
       s = s.slice(0, -1);
-      paint(t, s, colour);
+      paintRaw(t, s, colour); // (already in the language of the player)
     }
     return t.setPosition(Math.round(x - t.width * originX), Math.round(y + (PX[kind] - PX[used]) / 2)).setVisible(true);
   }

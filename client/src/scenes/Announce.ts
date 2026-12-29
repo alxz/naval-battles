@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { TableRow } from '../sim/captainGoals';
 import { paint, textStyle } from './text';
+import { shown, tr } from '../view/lang';
 import type { TextKind } from './text';
 
 /**
@@ -35,8 +36,8 @@ export class Announce {
     const text = (kind: TextKind, colour: string): Phaser.GameObjects.Text => scene.add.text(0, 0, '', textStyle(kind, colour)).setScrollFactor(0).setDepth(DEPTH + 0.1).setVisible(false);
     this.title = text('main', GOLD).setOrigin(0.5, 0);
     this.line = text('small', PALE).setOrigin(0.5, 0).setAlign('center');
-    for (const label of ['POINTS', 'SUNK', 'GOALS']) this.head.push(text('small', '#c9bfa3').setOrigin(1, 0).setText(label));
-    this.head.unshift(text('small', '#c9bfa3').setText('CAPTAIN'));
+    for (const label of ['POINTS', 'SUNK', 'GOALS']) this.head.push(text('small', '#c9bfa3').setOrigin(1, 0).setText(tr(label)));
+    this.head.unshift(text('small', '#c9bfa3').setText(tr('CAPTAIN')));
     for (let i = 0; i < MAX_ROWS; i++) {
       const row = [text('small', PALE), text('small', PALE).setOrigin(1, 0), text('small', PALE).setOrigin(1, 0), text('small', PALE).setOrigin(1, 0)];
       this.cells.push(row);
@@ -57,8 +58,8 @@ export class Announce {
     this.left = ANNOUNCE_SECONDS;
     this.rows = rows.slice(0, MAX_ROWS);
     this.mine = mine;
-    this.title.setText(title);
-    this.line.setText(line);
+    this.title.setText(shown(title));
+    this.line.setText(shown(line));
   }
 
   close(): void {

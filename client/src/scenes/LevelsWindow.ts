@@ -2,6 +2,8 @@
 // that changes with every level. Right: the rows, what the next level gives (green) and takes (red), a button. YES / NO before it is done.
 // What is in it: view/levels.ts (the shape), view/shipyard.ts and view/captain.ts (the words).
 import { pictureHeight } from '../view/levels';
+import { shown, tr } from '../view/lang';
+import { fitDom } from './fitDom';
 import { LetterSize } from './letterGestures';
 import type { LevelEffect, LevelRow, LevelsView, ScaleRow } from '../view/levels';
 import { LEVEL_NAMES, scaleAt, scaleZones, signed } from '../view/goodName';
@@ -110,7 +112,7 @@ export class LevelsWindow {
       if (this.left <= 0) return this.leave();
     }
     this.clock.classList.toggle('sy-still', !lan);
-    this.clock.textContent = lan ? `${Math.ceil(this.left)} S` : 'PAUSED';
+    this.clock.textContent = lan ? tr('{0} S', Math.ceil(this.left)) : tr('PAUSED');
     const now = performance.now();
     if (now - this.lastMade < REFRESH_MS) return;
     this.lastMade = now;
@@ -141,7 +143,8 @@ export class LevelsWindow {
     if (view.tabs) {
       const tabs = el('div', 'sy-tabs');
       for (const t of view.tabs) {
-        const b = el('button', t.on ? 'sy-tab on' : 'sy-tab', t.alert ? `${t.label} !` : t.label);
+        const b = el('button', t.on ? 'sy-tab on' : 'sy-tab', '');
+        b.textContent = t.alert ? `${shown(t.label)} !` : shown(t.label);
         b.addEventListener('click', () => {
           this.hooks.tab?.(t.key);
           this.lastMade = 0;
@@ -152,10 +155,15 @@ export class LevelsWindow {
       this.head.append(tabs);
     }
     this.root.classList.toggle('sy-talk', view.speech !== undefined);
-    if (view.speech) this.head.append(el('div', 'sy-speech', `"${view.speech}"`));
+    if (view.speech) {
+      const says = el('div', 'sy-speech');
+      says.textContent = `"${shown(view.speech)}"`;
+      this.head.append(says);
+    }
     const at = this.rows.scrollTop;
     this.rows.replaceChildren(...view.rows.map((r) => this.rowEl(r)), ...(view.scales ? [scaleHeadEl(), ...view.scales.map(scaleEl)] : []), ...(view.foot?.length ? [footEl(view.foot)] : []));
     this.rows.scrollTop = at;
+    fitDom(this.rows.querySelectorAll<HTMLElement>('.sy-scalehead .sy-bar span'), (e) => e.clientWidth - 2);
   }
 
   private showPicture(view: LevelsView): void {
@@ -221,7 +229,7 @@ function scaleHeadEl(): HTMLDivElement {
   const row = el('div', 'sy-scale sy-scalehead');
   const bar = el('div', 'sy-bar');
   for (const z of scaleZones()) {
-    const e = el('span', '', LEVEL_NAMES[z.key].split(' ')[0]!); // (BAD NAME is too long for its zone)
+    const e = el('span', '', z.key === 'bad' ? 'BAD|scale' : LEVEL_NAMES[z.key]); // (BAD NAME is too long for its zone)
     e.style.width = `${((z.to - z.from) / 21) * 100}%`;
     bar.append(e);
   }
@@ -242,7 +250,7 @@ function scaleEl(r: ScaleRow): HTMLDivElement {
   mark.style.left = `${scaleAt(r.value) * 100}%`;
   bar.append(mark);
   const says = el('span', `sy-says ${TONE(r.good)}`);
-  says.append(el('b', '', r.word), document.createTextNode(` ${r.text}`));
+  says.append(el('b', '', r.word), document.createTextNode(` ${shown(r.text)}`));
   row.append(flagEl(r.flag), el('b', 'sy-side-name', r.name), bar, says);
   return row;
 }
@@ -279,7 +287,7 @@ function effectsEl(head: string, list: readonly LevelEffect[]): HTMLDivElement {
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = shown(text); // (L10N-3: every text of the window goes through here)
   return e;
 }
 

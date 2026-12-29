@@ -3,7 +3,7 @@ import { clampScroll, RESULT_COLUMNS, RESULT_LEGEND, resultCell, scrollThumb } f
 import type { ResultRow } from '../view/arenaResults';
 import { showShip } from './ShipArt';
 import type { ArtChoice } from './ShipArt';
-import { paint, textStyle } from './text';
+import { paintRaw, textStyle } from './text';
 import type { TextKind } from './text';
 
 const PODIUM = 3;
@@ -277,7 +277,7 @@ export class ArenaResults {
   /** The visible slice of the table and the scroll bar. */
   private fillRows(): void {
     const slice = this.rows.slice(this.offset, this.offset + this.visible);
-    RESULT_COLUMNS.forEach((c, i) => paint(this.cols[i]!, slice.map((r) => this.cell(r, c.key)).join('\n')));
+    RESULT_COLUMNS.forEach((c, i) => paintRaw(this.cols[i]!, slice.map((r) => this.cell(r, c.key)).join('\n')));
     const t = this.table;
     this.bar.clear().setVisible(true);
     if (this.rows.length <= this.visible) return;

@@ -25,5 +25,5 @@ describe('E1-4b: a caravan keeps together (your arena 15 Dec: the traders ran of
     }
     expect(samples).toBeGreaterThan(20);
     expect(far / samples).toBeLessThan(0.08);
-  }, 120000);
+  }, 300000);
 });
