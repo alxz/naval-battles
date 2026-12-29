@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LANGS, speak } from './lang';
 import { patrol, randomSide, scrollWords, splashLayout, TITLE_LINES } from './splash';
 import type { Rect } from './titleLayout';
 
@@ -12,10 +13,21 @@ function overlap(a: Rect, b: Rect): boolean {
 }
 
 describe('TS-1 the splash layout', () => {
+  it('KID-1: the six buttons fit in every language, the longer words too', () => {
+    for (const lang of LANGS) {
+      speak(lang);
+      for (const [w, h, phone] of SIZES) {
+        const all = Object.values(splashLayout(w, h, phone).buttons);
+        expect(all.length).toBe(6);
+        all.forEach((r, i) => expect(r.x + r.w, `${lang} ${w}x${h}`).toBeLessThanOrEqual(all[i + 1]?.x ?? w));
+      }
+    }
+    speak(null);
+  });
   for (const [w, h, phone] of SIZES) {
     it(`${w} x ${h}: buttons inside the screen, clear of each other and of the scrolls' faces`, () => {
       const l = splashLayout(w, h, phone);
-      const keys = ['solo', 'lan', 'arena', 'how'] as const;
+      const keys = ['career', 'solo', 'lan', 'arena', 'how', 'kids'] as const;
       for (const k of keys) {
         expect(l.buttons[k].x).toBeGreaterThanOrEqual(0);
         expect(l.buttons[k].x + l.buttons[k].w).toBeLessThanOrEqual(w);

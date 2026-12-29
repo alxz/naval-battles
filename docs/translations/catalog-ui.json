@@ -500,7 +500,7 @@
   "where": [
    "scenes/HydraView.ts:18",
    "scenes/LanTools.ts:8",
-   "scenes/LobbyPanel.ts:20"
+   "scenes/LobbyPanel.ts:22"
   ],
   "uses": 4,
   "placeholders": [],
@@ -589,7 +589,7 @@
  {
   "en": "& GUNPOWDER",
   "where": [
-   "view/splash.ts:13"
+   "view/splash.ts:14"
   ],
   "uses": 1,
   "placeholders": [],
@@ -940,7 +940,7 @@
  {
   "en": "500 GOLD|scroll",
   "where": [
-   "view/splash.ts:158"
+   "view/splash.ts:159"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1986,7 +1986,7 @@
  {
   "en": "AGAINST YOU: {0}",
   "where": [
-   "scenes/LobbyPanel.ts:209"
+   "scenes/LobbyPanel.ts:221"
   ],
   "uses": 1,
   "placeholders": [
@@ -2338,8 +2338,8 @@
  {
   "en": "ARENA",
   "where": [
-   "scenes/TitleScene.ts:318",
-   "view/splash.ts:12",
+   "scenes/TitleScene.ts:322",
+   "view/splash.ts:13",
    "view/titleLayout.ts:79"
   ],
   "uses": 3,
@@ -2349,7 +2349,7 @@
  {
   "en": "ARENA CODE",
   "where": [
-   "scenes/TitleScene.ts:191"
+   "scenes/TitleScene.ts:193"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2426,8 +2426,8 @@
  {
   "en": "ASK AZAP FOR TODAY'S CODE",
   "where": [
-   "scenes/TitleScene.ts:580",
-   "scenes/TitleScene.ts:639"
+   "scenes/TitleScene.ts:597",
+   "scenes/TitleScene.ts:656"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3592,8 +3592,8 @@
   "en": "CANCEL",
   "where": [
    "scenes/CodeDialog.ts:42",
-   "scenes/TitleScene.ts:173",
-   "scenes/TitleScene.ts:354"
+   "scenes/TitleScene.ts:175",
+   "scenes/TitleScene.ts:358"
   ],
   "uses": 3,
   "placeholders": [],
@@ -3602,7 +3602,7 @@
  {
   "en": "CANE, SALT",
   "where": [
-   "view/splash.ts:13"
+   "view/splash.ts:14"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3707,9 +3707,9 @@
  {
   "en": "CAREER",
   "where": [
-   "scenes/TitleScene.ts:186",
-   "scenes/TitleScene.ts:316",
-   "view/splash.ts:12"
+   "scenes/TitleScene.ts:188",
+   "scenes/TitleScene.ts:319",
+   "view/splash.ts:13"
   ],
   "uses": 3,
   "placeholders": [],
@@ -4130,7 +4130,7 @@
  {
   "en": "CODE",
   "where": [
-   "scenes/LobbyPanel.ts:67"
+   "scenes/LobbyPanel.ts:70"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4277,7 +4277,7 @@
  {
   "en": "CONTINUE YOUR BATTLE",
   "where": [
-   "scenes/TitleScene.ts:182"
+   "scenes/TitleScene.ts:184"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7302,8 +7302,8 @@
  {
   "en": "HOW",
   "where": [
-   "scenes/TitleScene.ts:317",
-   "view/splash.ts:12",
+   "scenes/TitleScene.ts:320",
+   "view/splash.ts:13",
    "view/titleLayout.ts:78"
   ],
   "uses": 3,
@@ -8235,13 +8235,22 @@
  {
   "en": "KEYS|controls",
   "where": [
-   "scenes/TitleScene.ts:173",
-   "scenes/TitleScene.ts:343",
+   "scenes/TitleScene.ts:175",
+   "scenes/TitleScene.ts:347",
    "view/titleLayout.ts:120"
   ],
   "uses": 3,
   "placeholders": [],
   "maxLen": 17
+ },
+ {
+  "en": "KIDS GUIDE",
+  "where": [
+   "view/kidsGuide.ts:4"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 13
  },
  {
   "en": "KRAKEN!",
@@ -8301,8 +8310,8 @@
   "en": "LAN",
   "where": [
    "scenes/LanTools.ts:39",
-   "scenes/TitleScene.ts:319",
-   "view/splash.ts:12"
+   "scenes/TitleScene.ts:323",
+   "view/splash.ts:13"
   ],
   "uses": 5,
   "placeholders": [],
@@ -9640,9 +9649,9 @@
  {
   "en": "NEW SEA (RESTART THE HOST)",
   "where": [
-   "scenes/LobbyPanel.ts:85",
-   "scenes/LobbyPanel.ts:148",
-   "scenes/LobbyPanel.ts:155"
+   "scenes/LobbyPanel.ts:88",
+   "scenes/LobbyPanel.ts:160",
+   "scenes/LobbyPanel.ts:167"
   ],
   "uses": 4,
   "placeholders": [],
@@ -9662,8 +9671,8 @@
   "en": "NEXT",
   "where": [
    "scenes/ArenaHud.ts:101",
-   "scenes/TitleScene.ts:173",
-   "scenes/TitleScene.ts:341"
+   "scenes/TitleScene.ts:175",
+   "scenes/TitleScene.ts:345"
   ],
   "uses": 6,
   "placeholders": [],
@@ -9923,7 +9932,7 @@
  {
   "en": "NO LAN HOST HERE: RUN {0}",
   "where": [
-   "scenes/TitleScene.ts:568"
+   "scenes/TitleScene.ts:585"
   ],
   "uses": 1,
   "placeholders": [
@@ -10824,8 +10833,8 @@
  {
   "en": "OK|button",
   "where": [
-   "scenes/TitleScene.ts:173",
-   "scenes/TitleScene.ts:353"
+   "scenes/TitleScene.ts:175",
+   "scenes/TitleScene.ts:357"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11176,7 +11185,7 @@
  {
   "en": "OWNER ONLY: TYPE THE KEY AT /ADMIN",
   "where": [
-   "scenes/LobbyPanel.ts:161"
+   "scenes/LobbyPanel.ts:173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11250,7 +11259,7 @@
  {
   "en": "PATENT|scroll",
   "where": [
-   "view/splash.ts:158"
+   "view/splash.ts:159"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12331,7 +12340,7 @@
  {
   "en": "ROYAL|scroll",
   "where": [
-   "view/splash.ts:157"
+   "view/splash.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12698,7 +12707,7 @@
  {
   "en": "SAVED: {0}",
   "where": [
-   "scenes/TitleScene.ts:439"
+   "scenes/TitleScene.ts:443"
   ],
   "uses": 1,
   "placeholders": [
@@ -13784,8 +13793,8 @@
  {
   "en": "SOLO",
   "where": [
-   "scenes/TitleScene.ts:305",
-   "view/splash.ts:12"
+   "scenes/TitleScene.ts:308",
+   "view/splash.ts:13"
   ],
   "uses": 2,
   "placeholders": [],
@@ -14542,7 +14551,7 @@
   "en": "SURE? TAP AGAIN",
   "where": [
    "scenes/LanTools.ts:107",
-   "scenes/LobbyPanel.ts:152"
+   "scenes/LobbyPanel.ts:164"
   ],
   "uses": 2,
   "placeholders": [],
@@ -14870,7 +14879,7 @@
  {
   "en": "TAP TO SET SAIL",
   "where": [
-   "scenes/TitleScene.ts:176"
+   "scenes/TitleScene.ts:178"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18032,8 +18041,8 @@
  {
   "en": "TOUCH|controls",
   "where": [
-   "scenes/TitleScene.ts:173",
-   "scenes/TitleScene.ts:342",
+   "scenes/TitleScene.ts:175",
+   "scenes/TitleScene.ts:346",
    "view/titleLayout.ts:120"
   ],
   "uses": 3,
@@ -18678,7 +18687,7 @@
  {
   "en": "WANTED|scroll",
   "where": [
-   "view/splash.ts:157"
+   "view/splash.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19072,7 +19081,7 @@
  {
   "en": "WITH YOU: {0}",
   "where": [
-   "scenes/LobbyPanel.ts:209"
+   "scenes/LobbyPanel.ts:221"
   ],
   "uses": 1,
   "placeholders": [
@@ -19169,7 +19178,7 @@
  {
   "en": "WRONG CODE",
   "where": [
-   "scenes/TitleScene.ts:595"
+   "scenes/TitleScene.ts:612"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21242,7 +21251,7 @@
  {
   "en": "display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:10px;font:16px {0};text-transform:uppercase;text-align:center;background:#1d5b8f;color:#fff;border:2px solid #ffffff;border-radius:0;outline:none",
   "where": [
-   "scenes/LobbyPanel.ts:58"
+   "scenes/LobbyPanel.ts:61"
   ],
   "uses": 1,
   "placeholders": [
@@ -21253,13 +21262,24 @@
  {
   "en": "display:block;margin:14px auto 0;padding:8px 10px;font:8px {0};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer",
   "where": [
-   "scenes/LobbyPanel.ts:84"
+   "scenes/LobbyPanel.ts:87"
   ],
   "uses": 1,
   "placeholders": [
    "{0}"
   ],
   "maxLen": 202
+ },
+ {
+  "en": "display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;width:fit-content;margin:8px auto 0;padding:0 16px;font:10px {0};color:#cfe6f7;border:2px solid #cfe6f7;text-decoration:none",
+  "where": [
+   "scenes/LobbyPanel.ts:96"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 282
  },
  {
   "en": "elder saw",
@@ -21293,7 +21313,7 @@
  {
   "en": "flex:1 1 0;min-width:0;padding:3px 0 2px;background:{0};border:3px solid {1};border-radius:0;cursor:pointer;opacity:{2}",
   "where": [
-   "scenes/LobbyPanel.ts:192"
+   "scenes/LobbyPanel.ts:204"
   ],
   "uses": 1,
   "placeholders": [
@@ -21544,7 +21564,7 @@
  {
   "en": "no host",
   "where": [
-   "scenes/TitleScene.ts:562"
+   "scenes/TitleScene.ts:579"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21680,7 +21700,7 @@
  {
   "en": "npm run serve",
   "where": [
-   "scenes/TitleScene.ts:568"
+   "scenes/TitleScene.ts:585"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21897,7 +21917,7 @@
  {
   "en": "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;box-sizing:border-box;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:16px;background:#10161c;border:3px solid #ffd24a;color:#ffffff;font:10px/1.8 {0};text-align:center;touch-action:auto;user-select:text;-webkit-user-select:text;",
   "where": [
-   "scenes/LobbyPanel.ts:45"
+   "scenes/LobbyPanel.ts:48"
   ],
   "uses": 1,
   "placeholders": [

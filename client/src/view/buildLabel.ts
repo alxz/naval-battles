@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'L10N-5 29 Dec: Russian and French now cover boarding, village, siege, dice, incidents on board, legends, the port gazette and the LAN lobby; each LAN captain sees his own language; the battle log, arena and tuning panel stay English';
+export const BUILD_NOTE = 'KID-1 29 Dec: a KIDS GUIDE button on the title screen and in the LAN lobby opens the children presentation in a new tab (English and French); the LAN host and the single-file test build carry it too';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

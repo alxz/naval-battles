@@ -3,13 +3,15 @@
 // Pure: no Phaser here, so it can be unit tested. Sizes are logical pixels. The pictures come from tools/make_title.py,
 // their sizes from data/titleArt.json.
 import art from '../data/titleArt.json';
+import { KIDS_LABEL } from './kidsGuide';
 import { tr } from './lang';
+import { VERSION } from './version';
 import { LANG_BUTTON } from './languageLayout';
 import { buttonWidth } from './titleLayout';
 import type { Rect } from './titleLayout';
 
-export type SplashButton = 'career' | 'solo' | 'lan' | 'arena' | 'how';
-export const SPLASH_LABELS: Record<SplashButton, string> = { career: 'CAREER', solo: 'SOLO', lan: 'LAN', arena: 'ARENA', how: 'HOW' };
+export type SplashButton = 'career' | 'solo' | 'lan' | 'arena' | 'how' | 'kids';
+export const SPLASH_LABELS: Record<SplashButton, string> = { career: 'CAREER', solo: 'SOLO', lan: 'LAN', arena: 'ARENA', how: 'HOW', kids: KIDS_LABEL };
 export const TITLE_LINES = ['CANE, SALT', '& GUNPOWDER'] as const;
 
 export const MOTION: { fps: number; ghostSpeed: number; ghostTurnS: number } = art.motion;
@@ -106,7 +108,8 @@ export function splashLayout(width: number, height: number, phone: boolean): Spl
   const sum = (w: readonly number[]): number => w.reduce((s, v) => s + v, 0);
   const room = width - 4 - free - 2 * (labels.length - 1);
   if (sum(widths) > room) {
-    const tight = labels.map((k) => tr(SPLASH_LABELS[k]).length * 8 + 8); // a very narrow screen: thin edges, the rest shared out
+    const thin = (edge: number): number[] => labels.map((k) => tr(SPLASH_LABELS[k]).length * 8 + edge); // a very narrow screen: thin edges, the rest shared out
+    const tight = sum(thin(8)) > room ? thin(4) : thin(8); // KID-1: six French words on the narrowest screen need thinner edges yet
     const more = Math.max(0, Math.floor((room - sum(tight)) / labels.length));
     widths = tight.map((w) => w + more);
   }
@@ -138,7 +141,8 @@ export function splashLayout(width: number, height: number, phone: boolean): Spl
     buttons,
     lang: { x: langX, y: y0, ...LANG_BUTTON },
     tapY: y0 + 12,
-    versionY: height - 12,
+    // KID-1: on a phone the longer row can reach the corner: the version then stands just above the dark strip
+    versionY: phone && buttons.kids.x + buttons.kids.w > width - 6 - `V ${VERSION}`.length * 8 ? y0 - 16 : height - 12,
   };
 }
 

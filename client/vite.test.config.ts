@@ -18,7 +18,10 @@ export default defineConfig({
     'import.meta.env.VITE_BUILD_INFO': JSON.stringify(info),
   },
   resolve: {
-    alias: [{ find: /^\.\/assetSource$/, replacement: fileURLToPath(new URL('./src/assetSource.inline.ts', import.meta.url)) }],
+    alias: [
+      { find: /^\.\/assetSource$/, replacement: fileURLToPath(new URL('./src/assetSource.inline.ts', import.meta.url)) },
+      { find: /^\.\/kidsSource$/, replacement: fileURLToPath(new URL('./src/kidsSource.inline.ts', import.meta.url)) }, // KID-1: the guide inside the one file
+    ],
   },
   // The assets are inside the page; the public folder is not copied next to it.
   publicDir: false,

@@ -29,7 +29,8 @@ export class GameFiles {
   }
 
   answer(rel: string, ifNoneMatch: string | undefined, acceptEncoding: string | undefined): FileAnswer {
-    const file = resolve(this.dist, rel);
+    let file = resolve(this.dist, rel);
+    if (file !== resolve(this.dist) && existsSync(file) && statSync(file).isDirectory()) file = resolve(file, 'index.html'); // KID-1: a folder of the game (kids-intro/) gives its page
     if (!file.startsWith(this.dist + sep) || !existsSync(file) || !statSync(file).isFile()) return { code: 404, headers: { 'content-type': 'text/plain' }, body: 'not found' };
     const s = statSync(file);
     const tag = `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`;

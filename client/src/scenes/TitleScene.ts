@@ -9,6 +9,8 @@ import viewJson from '../data/view.json';
 import { howto } from '../view/howto';
 import { LANGS, lang, tr } from '../view/lang';
 import { LANG_BUTTON } from '../view/languageLayout';
+import { KIDS_LABEL, openGuide } from '../view/kidsGuide';
+import { kidsUrl } from '../kids';
 import { latinKey } from '../view/latinKey';
 import { MOTION, SPLASH_LABELS, TITLE_LINES, artSize, patrol, randomSide, scrollWords, splashLayout } from '../view/splash';
 import type { SplashLayout } from '../view/splash';
@@ -195,6 +197,7 @@ export class TitleScene extends Phaser.Scene {
     this.t0 = this.time.now / 1000;
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y));
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.release(p));
     const kb = this.input.keyboard;
     kb?.on('keydown', (e: KeyboardEvent) => this.key(e));
     this.events.once('shutdown', () => {
@@ -315,6 +318,7 @@ export class TitleScene extends Phaser.Scene {
     }
     show('CAREER', l.buttons.career, this.state === 'menu', true);
     show('HOW', l.buttons.how, this.state === 'menu');
+    show(KIDS_LABEL, l.buttons.kids, this.state === 'menu');
     show('ARENA', l.buttons.arena, this.state === 'menu');
     show('LAN', l.buttons.lan, this.state === 'menu');
     this.langText.setVisible(this.state === 'menu').setPosition(l.lang.x + LANG_BUTTON.w / 2, l.lang.y + LANG_BUTTON.h / 2 + 1);
@@ -497,6 +501,19 @@ export class TitleScene extends Phaser.Scene {
       if (inside(c.ok, x, y)) this.submitCode(this.codeBox.value());
       else if (inside(c.cancel, x, y)) this.closeCode();
     }
+  }
+
+  /**
+   * KID-1: the guide opens when the finger or the button goes UP: a phone lets a page open a new tab only then, not at the touch.
+   * The press must have begun on the button too.
+   */
+  private release(p: Phaser.Input.Pointer): void {
+    if (this.state !== 'menu' || this.turn.isShown()) return;
+    const r = this.spl.buttons.kids;
+    if (!inside(r, p.x, p.y) || !inside(r, p.downX, p.downY)) return;
+    if (this.lastWords !== '' && inside(this.continueRect(), p.x, p.y)) return;
+    this.sfx('wave-splash');
+    openGuide(window, kidsUrl());
   }
 
   private key(e: KeyboardEvent): void {

@@ -3,7 +3,9 @@
  * and only a real input box brings up the keyboard on an iPhone or an iPad. What it says comes from the pure `view/lobbyView.ts`.
  * No game rules and no Phaser in here: only the page.
  */
-import { shown } from '../view/lang';
+import { shown, tr } from '../view/lang';
+import { KIDS_LABEL } from '../view/kidsGuide';
+import { kidsUrl } from '../kids';
 import type { SideChoice } from '../net/sideChoice';
 import { bigFlag, BIG_FLAG_H, BIG_FLAG_W } from '../view/bigFlags';
 import type { LobbyView } from '../view/lobbyView';
@@ -28,6 +30,7 @@ export class LobbyPanel {
   private readonly code: HTMLInputElement; // MOB-5: the invite code
   private readonly action: HTMLButtonElement;
   private readonly newSea: HTMLButtonElement;
+  private readonly guide: HTMLAnchorElement; // KID-1
   private readonly side: HTMLDivElement; // LAN-3: a button for every side, and who is with me or against me
   private readonly chosen: HTMLDivElement; // the name of the chosen side over the flags
   private readonly relation: HTMLDivElement;
@@ -84,7 +87,14 @@ export class LobbyPanel {
     this.newSea.style.cssText = `display:block;margin:14px auto 0;padding:8px 10px;font:8px ${FONT};background:transparent;color:#7fa2bd;border:1px solid #7fa2bd;border-radius:0;cursor:pointer`;
     this.newSea.textContent = shown('NEW SEA (RESTART THE HOST)');
     this.newSea.addEventListener('click', () => this.askNewSea());
-    root.append(this.heading, this.lines, this.roster, this.chosen, this.side, this.relation, this.input, this.code, this.action, this.newSea);
+    // KID-1: a guest reads the guide while he waits. A real link: a new tab, and the lobby stays.
+    this.guide = document.createElement('a');
+    this.guide.href = kidsUrl();
+    this.guide.target = '_blank';
+    this.guide.rel = 'noopener';
+    this.guide.textContent = tr(KIDS_LABEL);
+    this.guide.style.cssText = `display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;width:fit-content;margin:8px auto 0;padding:0 16px;font:10px ${FONT};color:#cfe6f7;border:2px solid #cfe6f7;text-decoration:none`;
+    root.append(this.heading, this.lines, this.roster, this.chosen, this.side, this.relation, this.input, this.code, this.action, this.guide, this.newSea);
     document.body.appendChild(root);
     this.root = root;
   }
@@ -116,6 +126,8 @@ export class LobbyPanel {
     this.action.style.margin = low ? '4px 0' : '8px 0';
     this.action.style.minHeight = low ? '36px' : '52px';
     this.side.style.margin = low ? '4px 0' : '8px 0';
+    this.guide.style.minHeight = low ? '32px' : '44px';
+    this.guide.style.margin = low ? '4px auto 0' : '8px auto 0';
     this.low = low;
     this.chosen.style.fontSize = low ? '11px' : '14px';
     this.chosen.style.marginTop = low ? '2px' : '6px';
