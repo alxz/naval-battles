@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Career: a taken warship can stay with you as a companion (from captain level 3, key 5 in the plunder window). She sails astern, waits and mends with you, fights whom you fight, and what she does is on your name. A plate shows her hull, her men and what she does. If she sinks, she and her men are gone.';
+export const BUILD_NOTE = 'LAN: the logs, a restart and a new sea are only for the owner of the host: his own computer, or a browser where the key was typed once on the admin page. A guest in the same Wi-Fi plays as before. The admin page, dead since MOB-5, opens again.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

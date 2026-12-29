@@ -6,13 +6,14 @@ import { cleanKey } from '../src/net/nameKeys';
 import { cleanName } from '../src/net/protocol';
 import { BUILD_LABEL } from '../src/view/buildLabel';
 import { adminHtml } from './adminPage';
-import { adminAllowed, parseSettings } from './adminSettings';
+import { parseSettings } from './adminSettings';
 import { collectLogs, pruneLogs, type ClientLogs } from './clientLogs';
 import { wireBytes } from './clock';
 import { GameFiles } from './files';
 import type { HostConfig } from './hostConfig';
 import type { HostLog } from './hostLog';
 import { decodedPath, requestUrl, sameSite } from './httpGuard';
+import { forOwner, isOwner, ownerCookie, showsKey } from './ownerKey';
 import type { Room } from './room';
 import { visitorOf, whoIs } from './visitor';
 
@@ -90,6 +91,7 @@ export class Pages {
       this.log.add(`REFUSED: ${url.pathname.slice(0, 100)} from a page of another site (${String(req.headers.origin).slice(0, 100)})`);
       return this.send(res, 403, { ...TEXT, ...FRESH }, 'a page of another site may not do this');
     }
+    if (forOwner(url.pathname) && !isOwner(req.socket.remoteAddress, req.headers, this.config.token)) return this.notOwner(req, res, url);
     if (url.pathname === '/log') return this.send(res, 200, { 'content-type': 'text/plain; charset=utf-8', ...FRESH }, this.log.text());
     if (url.pathname === '/clientlog' && post) return this.takeClientLog(req, res, url);
     if (url.pathname === '/logs' || url.pathname.startsWith('/logs/')) return this.showLogs(res, url);
@@ -108,6 +110,13 @@ export class Pages {
       return this.send(res, 200, { ...TEXT, ...FRESH, ...ANY_SITE }, `a new sea, seed ${this.room.seed}\n`);
     }
     this.gameFile(req, res, url);
+  }
+
+  /** NET-3: a captain at home (or a guest in the same Wi-Fi) who has not shown the key: a page sends him to type it, an order is refused. */
+  private notOwner(req: IncomingMessage, res: ServerResponse, url: URL): void {
+    if (req.method === 'GET') return this.send(res, 302, { ...FRESH, location: `/admin?next=${url.pathname === '/log' ? '/log' : '/logs'}` }, '');
+    this.log.add(`REFUSED: ${String(req.method)} ${url.pathname.slice(0, 80)} from ${whoIs(req.socket.remoteAddress, req.headers)}: not the owner`);
+    this.send(res, 403, { ...TEXT, ...FRESH, ...ANY_SITE }, 'only the owner of the host: type the key at /admin');
   }
 
   /** MOB-5: a guest through a tunnel gets the game and may send his log; the admin page, the logs, a restart and a new sea are not for him. True: he has his answer. */
@@ -164,15 +173,16 @@ export class Pages {
   private showLogs(res: ServerResponse, url: URL): void {
     const page = this.clientLogs.page(url.pathname, this.log.text(), Date.now(), url.searchParams.get('dl') === '1', () => this.seaText());
     const disposition: Headers = page?.filename ? { 'content-disposition': `${page.attachment ? 'attachment' : 'inline'}; filename="${page.filename}"` } : {};
-    this.send(res, page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', ...FRESH, ...ANY_SITE, ...disposition }, page?.body ?? 'not found');
+    this.send(res, page ? 200 : 404, { 'content-type': page?.type ?? 'text/plain', ...FRESH, ...disposition }, page?.body ?? 'not found');
   }
 
   // --- E1-5a: the admin page: every call needs the token (this computer does not) ---
 
   private admin(req: IncomingMessage, res: ServerResponse, url: URL): void {
-    const given = req.headers['x-admin-token'];
-    const reply = (code: number, body: unknown): void => this.send(res, code, { 'content-type': 'application/json', ...FRESH }, typeof body === 'string' ? body : JSON.stringify(body));
-    if (!adminAllowed(req.socket.remoteAddress, typeof given === 'string' ? given : null, this.config.token)) {
+    const { token } = this.config;
+    const keep: Headers = showsKey(req.headers, token) ? { 'set-cookie': ownerCookie(token) } : {}; // NET-3: this browser need not type it again
+    const reply = (code: number, body: unknown): void => this.send(res, code, { 'content-type': 'application/json', ...FRESH, ...keep }, typeof body === 'string' ? body : JSON.stringify(body));
+    if (!isOwner(req.socket.remoteAddress, req.headers, token)) {
       this.log.add(`ADMIN REFUSED: ${url.pathname} from ${req.socket.remoteAddress ?? '?'}`);
       return reply(403, 'the token is missing or wrong');
     }

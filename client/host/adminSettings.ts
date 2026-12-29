@@ -84,12 +84,6 @@ export function isLoopback(address: string | undefined): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-/** The admin API answers to this computer, and to anybody who knows the token (printed at the start, kept in a file). */
-export function adminAllowed(address: string | undefined, given: string | null | undefined, token: string): boolean {
-  if (isLoopback(address)) return true;
-  return token.length >= 8 && typeof given === 'string' && given === token;
-}
-
 const DEFAULTS: HostSettings = { bots: 0, speed: null, snap: null, seed: null, choice: 'spain', mode: 'battle', rate: 1, finance: false };
 
 /**

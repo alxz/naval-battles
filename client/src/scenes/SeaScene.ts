@@ -638,7 +638,7 @@ export class SeaScene extends Phaser.Scene {
         onLeaveArena: () => this.arenaMode.leaveArena(),
         onArenaSpeed: (x) => (this.arenaMode.timeScale = x),
         onDownloadLog: () => this.session.downloadLog(),
-        onRestartServer: () => restartServer(),
+        onRestartServer: () => restartServer(() => this.messageLog.add({ atSeconds: worldSeconds(this.sim.world), title: 'NOT RESTARTED', line: 'Only the owner of the host: type the key at /admin', good: false })),
         onPlaceUpwind: (d) => this.testTarget.placeTargetUpwind(d || START_BOT_DISTANCE),
         onResetHits: () => {
           this.counters.ballsFired = 0;

@@ -155,6 +155,12 @@ export class LobbyPanel {
     }, 3000);
   }
 
+  /** NET-3: the host refused the new sea: this browser has not shown the key. */
+  ownerOnly(): void {
+    this.newSea.textContent = 'OWNER ONLY: TYPE THE KEY AT /ADMIN';
+    setTimeout(() => (this.newSea.textContent = 'NEW SEA (RESTART THE HOST)'), 5000);
+  }
+
   /** Show what the pure view says (the page is touched only when it changes). */
   render(view: LobbyView): void {
     const signature = JSON.stringify(view);

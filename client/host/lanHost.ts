@@ -11,6 +11,7 @@
 // Open  http://<this computer's address>:4200/?join  in the browsers (the addresses are printed at the start): a lobby asks the
 // name, lists who is there and the first one presses START. A game already running takes new people at once.
 // A new sea (a new seed, everybody back to the lobby):  curl -X POST http://<address>:4200/new   or the NEW SEA button of the lobby.
+// NET-3: NEW SEA, /restart, /log and /logs obey only the owner: this computer, or a browser that has shown the key at /admin (ownerKey.ts).
 // The log of this host is at  http://<address>:4200/log  and a short status at  /status.
 // E1-5a: the admin page  http://<address>:4200/admin?token=<token>  (this computer needs no token; the token is printed at the start and kept in
 // <dir>/admin-token.txt): bots, speed, seed, side, NEW SEA, restart, stop. The settings are kept in <dir>/host-settings.json, so the next start

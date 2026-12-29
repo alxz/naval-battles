@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { adminAllowed, isLoopback, loadSettings, parseSettings, saveSettings } from './adminSettings';
+import { isLoopback, loadSettings, parseSettings, saveSettings } from './adminSettings';
 import type { HostSettings } from './adminSettings';
 import { adminHtml } from './adminPage';
 
@@ -45,21 +45,7 @@ describe('E1-5a: the settings the admin page may change', () => {
 describe('E1-5a: who may use the admin API', () => {
   it('this computer needs no token', () => {
     for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) expect(isLoopback(a)).toBe(true);
-    expect(adminAllowed('127.0.0.1', null, 'abcdef0123456789')).toBe(true);
-  });
-
-  it('another computer needs the right token', () => {
-    const t = 'abcdef0123456789';
-    expect(adminAllowed('192.168.1.7', null, t)).toBe(false);
-    expect(adminAllowed('192.168.1.7', 'wrong', t)).toBe(false);
-    expect(adminAllowed('192.168.1.7', t, t)).toBe(true);
-    expect(adminAllowed(undefined, t, t)).toBe(true);
-  });
-
-  it('a short token never opens the door', () => {
-    expect(adminAllowed('10.0.0.2', 'abc', 'abc')).toBe(false);
-    expect(adminAllowed('10.0.0.2', '', '')).toBe(false);
-  });
+  }); // (another computer: ownerKey.test.ts)
 });
 
 describe('E1-5a: the settings file', () => {
@@ -104,5 +90,9 @@ describe('E1-5a: the page', () => {
     for (const id of ['mode', 'bots', 'speed', 'snap', 'seed', 'choice', 'save', 'new', 'restart', 'stop']) expect(html).toContain(`id="${id}"`);
     for (const path of ['/admin/state', '/admin/settings', '/admin/new', '/admin/restart', '/admin/stop']) expect(html).toContain(path);
     expect(html).toContain('x-admin-token');
+    // NET-3: the script is a text inside a text: one lost backslash made the whole page dead (MOB-5 .. CR-4a). Reading it is enough, it is not run.
+    const script = html.split('<script>')[1]!.split('</script>')[0]!;
+    expect(() => new Function(script)).not.toThrow();
+    for (const id of ['ask', 'key', 'all']) expect(html).toContain(`id="${id}"`); // NET-3
   });
 });

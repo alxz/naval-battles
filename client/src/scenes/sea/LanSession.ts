@@ -14,6 +14,7 @@ import { takeAway, lineStep, sameBerth, backWords } from '../../net/lineWatch';
 import type { Berth } from '../../net/lineWatch';
 import { LanTools } from '../LanTools';
 import { SignButton } from '../SignButton';
+import { askNewSea } from '../../net/newSea';
 import { isSideChoice } from '../../net/sideChoice';
 import type { SideChoice } from '../../net/sideChoice';
 import { LobbyPanel } from '../LobbyPanel';
@@ -106,7 +107,7 @@ export class LanSession {
             // storage may be refused: it is chosen again next time
           }
         },
-        onNewSea: () => void fetch(`${window.location.protocol}//${this.lanHost}/new`, { method: 'POST' }).catch(() => undefined),
+        onNewSea: () => void askNewSea(`${window.location.protocol}//${this.lanHost}`, () => this.lanPanel?.ownerOnly()),
       },
       asked,
     );
@@ -279,7 +280,7 @@ export class LanSession {
     this.lanTools = new LanTools(!c.guest, {
       onLogs: () => window.open(`${c.httpBase}/logs`, '_blank'),
       onSendLog: () => void this.sendLanLog(),
-      onNewSea: () => void fetch(`${c.httpBase}/new`, { method: 'POST' }).catch(() => undefined),
+      onNewSea: () => void askNewSea(c.httpBase, () => this.lanTools?.setNote('OWNER ONLY: PRESS LOGS, TYPE THE KEY')),
     });
     const onHide = (): void => {
       if (document.visibilityState === 'hidden') void this.sendLanLog(true); // a phone going to sleep: push the log while the page lives

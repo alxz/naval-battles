@@ -1,5 +1,6 @@
 // E1-5a: the page of `/admin`: plain HTML and a little script, no libraries. The script reads `?token=` from the address and sends it
-// in the header x-admin-token (this computer itself needs none). All words are English like the rest of the game.
+// in the header x-admin-token (this computer itself needs none). NET-3: without it the page asks for the key; the host then gives this browser a
+// cookie, so the key is typed once. `?next=/logs`: where to go after that. All words are English like the rest of the game.
 
 export function adminHtml(): string {
   return `<!doctype html>
@@ -19,6 +20,11 @@ table{border-collapse:collapse} td{padding:2px 14px 2px 0}
 </style></head><body>
 <h1>Cane, Salt &amp; Gunpowder: host admin</h1>
 <div class="sub" id="head">loading...</div>
+<form id="ask" hidden><fieldset><legend>Only for the owner of the host</legend>
+<div><label for="key">Key</label><input id="key" type="password" autocomplete="off" autocapitalize="none"> <button>OPEN</button></div>
+<div class="note">The host prints the key when it starts (the admin line, after token=); it is also in host-logs/admin-token.txt. This browser remembers it.</div>
+</fieldset></form>
+<div id="all" hidden>
 <fieldset><legend>Now</legend><table id="now"></table></fieldset>
 <fieldset><legend>Settings (they work from the next new sea)</legend>
 <div><label for="mode">Mode</label><select id="mode"><option value="battle">Battle (captains, lobby)</option><option value="arena">Arena (bots only, people watch)</option></select></div>
@@ -44,15 +50,19 @@ table{border-collapse:collapse} td{padding:2px 14px 2px 0}
 </fieldset>
 <div id="msg"></div>
 <fieldset><legend>Host log (last lines)</legend><pre id="log"></pre> <a href="/log" style="color:#f1c867">whole log</a> | <a href="/logs" style="color:#f1c867">logs of all captains</a></fieldset>
+</div>
 <script>
-const token = new URLSearchParams(location.search).get('token') || '';
-const headers = { 'content-type': 'application/json', 'x-admin-token': token };
+const query = new URLSearchParams(location.search);
+const next = ['/log', '/logs'].find((p) => p === query.get('next'));
+const headers = { 'content-type': 'application/json' };
+if (query.get('token')) headers['x-admin-token'] = query.get('token');
 const $ = (id) => document.getElementById(id);
 let filled = false;
 function say(t){ $('msg').textContent = t; }
 async function call(path, body){
   const r = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await r.text();
+  if (r.status === 403) { $('ask').hidden = false; $('all').hidden = true; }
   if (!r.ok) throw new Error(text || r.status);
   return text ? JSON.parse(text) : {};
 }
@@ -60,6 +70,8 @@ function form(){ return { finance: $('finance').checked, rate: Number($('rate').
 async function refresh(){
   try {
     const s = await call('/admin/state');
+    if (next) { location.replace(next); return; }
+    $('ask').hidden = true; $('all').hidden = false;
     $('head').textContent = s.build + ' | up ' + s.uptimeMin + ' min | port ' + s.port;
     $('now').innerHTML = [['Mode', s.mode], ['Time', 'x' + (s.rate ?? 1)], ['Phase', s.phase], [s.mode === 'arena' ? 'Watching' : 'Captains', s.players.join(', ') || 'nobody'], ['Waiting in the lobby', s.lobby.join(', ') || 'nobody'], ['Lines (snapshots a second)', s.lines || '-'], ['Seed of this sea', s.seed], ['Ships', s.ships], ['Game time', Math.floor(s.tick / 1800) + ' min']].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
     if (!filled) { $('bots').value = s.settings.bots; $('speed').value = s.settings.speed ?? ''; $('snap').value = s.settings.snap ?? ''; $('seed').value = s.settings.seed ?? ''; $('choice').value = s.settings.choice; $('mode').value = s.settings.mode; $('rate').value = String(s.settings.rate ?? 1); $('finance').checked = !!s.settings.finance; filled = true; }
@@ -67,7 +79,7 @@ async function refresh(){
     $('log').textContent = s.log.join('\\n');
   } catch (e) { $('head').textContent = 'no answer: ' + e.message; }
 }
-function link(){ const p = $('pub').value.trim().replace(/\/+$/, ''); return p ? p + '/?join#invite=' + $('invite').textContent : ''; }
+function link(){ const p = $('pub').value.trim().replace(/\\/+$/, ''); return p ? p + '/?join#invite=' + $('invite').textContent : ''; }
 try { $('pub').value = localStorage.getItem('pub') || ''; } catch { }
 $('pub').oninput = () => { try { localStorage.setItem('pub', $('pub').value); } catch { } $('link').textContent = link(); };
 $('copy').onclick = () => { const t = link(); if (!t) return say('type your public address first'); navigator.clipboard ? navigator.clipboard.writeText(t).then(() => say('copied')) : say('mark the link and copy it'); };
@@ -77,7 +89,8 @@ $('save').onclick = () => act('/admin/settings', form(), 'saved');
 $('new').onclick = async () => { if (!confirm('Everybody goes back to the lobby. Make a new sea?')) return; try { await call('/admin/settings', form()); await call('/admin/new', {}); say('a new sea'); } catch (e) { say('REFUSED: ' + e.message); } refresh(); };
 $('restart').onclick = () => { if (confirm('Restart the host process?')) act('/admin/restart', {}, 'restarting: reload this page in a few seconds'); };
 $('stop').onclick = () => { if (confirm('Stop the host for good?')) act('/admin/stop', {}, 'stopped'); };
-refresh(); setInterval(refresh, 3000);
+$('ask').onsubmit = (e) => { e.preventDefault(); headers['x-admin-token'] = $('key').value.trim(); refresh(); };
+refresh(); setInterval(() => { if ($('ask').hidden) refresh(); }, 3000);
 </script></body></html>
 `;
 }

@@ -2,15 +2,16 @@
 // errors that ended it lived between the parts.
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from 'vite';
 import { WebSocket } from 'ws';
 import { LINE } from '../src/net/lineWatch';
+import { isPrivate } from './visitor';
 
 const outDir = resolve('node_modules/.cache/host-test'); // inside the project, so the built file finds `ws`
 const dir = mkdtempSync(join(tmpdir(), 'host-live-'));
@@ -156,6 +157,40 @@ describe('AUD-1a: the running host', () => {
     expect(await (await fetch(`${base}/log`)).text()).toContain('back on his own ship');
     woke.close();
     ws.close();
+  });
+});
+
+/** This computer under its address in the home network: the host sees a caller from there as somebody at home, not as the owner. */
+const homeAddress = Object.values(networkInterfaces()).flat().find((a) => a?.family === 'IPv4' && !a.internal && isPrivate(a.address))?.address;
+
+describe.skipIf(!homeAddress)('NET-3: a guest in the same Wi-Fi', () => {
+  const at = (path: string, init: RequestInit = {}): Promise<Response> => fetch(`http://${homeAddress}:${port}${path}`, { redirect: 'manual', ...init });
+
+  it('plays and sends his log, but reads no logs and ends no game', async () => {
+    for (const path of ['/logs', '/logs/sea', '/logs/all', '/log']) {
+      const r = await at(path);
+      expect(r.status).toBe(302);
+      expect(r.headers.get('location')).toBe(path === '/log' ? '/admin?next=/log' : '/admin?next=/logs');
+    }
+    for (const path of ['/new', '/restart', '/admin/stop', '/admin/invite']) expect((await at(path, { method: 'POST', body: '{}' })).status).toBe(403);
+    expect((await at('/clientlog?name=ANNA', { method: 'POST', body: 'my log' })).status).toBe(200);
+    expect((await at('/status')).status).toBe(200);
+    expect((await at('/admin')).status).toBe(200); // the page that asks for the key
+    await wait(600);
+    expect((await status()).phase).toBeTruthy();
+  });
+
+  it('the owner types the key once: the browser keeps it as a cookie', async () => {
+    const key = readFileSync(join(dir, 'admin-token.txt'), 'utf8').trim();
+    const wrong = await at('/admin/state', { headers: { 'x-admin-token': 'f'.repeat(16) } });
+    expect([wrong.status, wrong.headers.get('set-cookie')]).toEqual([403, null]);
+    const right = await at('/admin/state', { headers: { 'x-admin-token': key } });
+    const cookie = right.headers.get('set-cookie')!.split(';')[0]!;
+    expect((await at('/logs', { headers: { cookie } })).status).toBe(200);
+    expect((await at('/admin/state', { headers: { cookie } })).status).toBe(200);
+    // through a tunnel even the key opens nothing
+    expect((await at('/logs', { headers: { cookie, 'x-forwarded-for': '8.8.8.8' } })).status).toBe(403);
+    expect((await at('/new', { method: 'POST', headers: { cookie } })).status).toBe(200);
   });
 });
 

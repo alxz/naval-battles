@@ -10,9 +10,11 @@ export function nextRestartStep(asked: boolean, statusOk: boolean, askedOk: bool
   return statusOk ? 'reload' : 'wait';
 }
 
-export function restartServer(): void {
+/** `refused`: the host obeys only its owner (NET-3). */
+export function restartServer(refused: () => void): void {
   fetch('/restart', { method: 'POST', cache: 'no-store' })
     .then((r) => {
+      if (r.status === 403) return refused();
       if (nextRestartStep(false, false, r.ok) === 'none') throw new Error('no host here');
       waitForHost(Date.now());
     })
