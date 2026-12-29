@@ -29,7 +29,7 @@ type Sea = Pick<
   'input' | 'cursors' | 'modHeld' | 'events' | 'keys' | 'enterKey' | 'escKey' | 'hud' | 'boardScreen' | 'paused' | 'ordersWindow' | 'targetWindow' |
   'boardingUi' | 'windows' | 'messages' | 'windowRects' | 'chart' | 'houses' | 'spyglassLeft' | 'panel' | 'scale' | 'setTextBig' | 'shipConsole' |
   'thumbs' | 'fightView' | 'fightZoom' | 'announce' | 'touch' | 'aim' | 'arena' | 'ended' | 'time' | 'course' | 'mapBigUntil' | 'screenMode' |
-  'joystick' | 'toWorld' | 'shownZoom' | 'say' | 'villageScreen' | 'choiceNote' | 'sim' | 'counters' | 'myId' | 'fights' | 'ship' | 'plates' |
+  'joystick' | 'squad' | 'toWorld' | 'shownZoom' | 'say' | 'villageScreen' | 'choiceNote' | 'sim' | 'counters' | 'myId' | 'fights' | 'ship' | 'plates' |
   'toggleLanterns' | 'economyWindow' | 'arenaMode' | 'signButton' | 'toggleConsole' | 'session' | 'lastRudder' | 'elevationDeg' | 'gunPokeUntil' |
   'touchMenu' | 'anyCardOpen' | 'uiLockUntil' | 'minimap'
 > & Phaser.Scene;
@@ -282,8 +282,10 @@ export class SeaInput {
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.P) && this.sea.sim.world.economy?.hidden !== true) this.sea.economyWindow.toggle(this.sea.time.now); // E1-4: the economy window, 30 s
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.O)) this.sea.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.T)) this.sea.arenaMode.cycleSoloSpeed();
-    if (Phaser.Input.Keyboard.JustDown(this.sea.keys.N) && this.sea.thumbs.hasMates()) this.sea.signButton?.toggle(); // MOB-5
-    if (Phaser.Input.Keyboard.JustDown(this.sea.keys.C)) this.sea.thumbs.callHelp(); // 13c: call the friends you see
+    if (this.sea.thumbs.hasMates() && Phaser.Input.Keyboard.JustDown(this.sea.keys.N)) this.sea.signButton?.toggle(); // MOB-5
+    for (const [key, order] of [[this.sea.keys.X, 'close'], [this.sea.keys.C, 'attack'], [this.sea.keys.N, 'away']] as const) {
+      if (Phaser.Input.Keyboard.JustDown(key) && !this.sea.squad.order(order) && order === 'attack') this.sea.thumbs.callHelp(); // CR-4b: orders to the companion; without one C calls the friends you see (13c)
+    }
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.M)) this.sea.chart.setOpen(!this.sea.chart.isOpen());
     // M4-10 (your wish 4 Dec): no N any more: M opens and closes the chart, a click on it sets the route (D73).
 

@@ -1,0 +1,91 @@
+// CR-4b: the card of the companion (a press on her plate): how she is, his orders, men from ship to ship, the farewell.
+// Pure: no Phaser (scenes/MateWindow.ts draws it).
+import { ammoLeftOf } from '../sim/ammo';
+import { sailShare, wholeCrew } from '../sim/condition';
+import { SHIP_CLASSES } from '../sim/data';
+import { safePortIndex } from '../sim/law';
+import { isDocked, mateAtPort, PORTS } from '../sim/port';
+import { menProblem, menRoom, mateWorth } from '../sim/squadCare';
+import type { MenProblem } from '../sim/squadCare';
+import type { ShipState, World } from '../sim/types';
+import type { Rect } from './hudLayout';
+import { mateName } from './squadView';
+import { CHARACTER_WORDS } from './targetInfo';
+
+export interface MateCard {
+  name: string;
+  about: string;
+  rows: readonly [label: string, value: string][]; // two columns
+  men: { you: number; her: number; over: number; back: number; note: string };
+  port: { words: string; good: boolean };
+  sell: string;
+}
+
+export const MEN_STEP = 5;
+
+const MEN_NOTES: Record<MenProblem, string> = { far: 'COME ALONGSIDE TO SEND MEN', fast: 'SLOW DOWN TO SEND MEN', fight: 'NOT IN A BOARDING' };
+const percent = (x: number): string => `${Math.round(100 * Math.max(0, Math.min(1, x)))}%`;
+
+export function mateCard(world: World, me: ShipState, mate: ShipState): MateCard {
+  const params = SHIP_CLASSES[mate.shipClass];
+  const character = world.bots.find((b) => b.shipId === mate.id)?.personality.character;
+  const problem = menProblem(world, me, mate);
+  const room = problem ? { over: 0, back: 0 } : menRoom(me, mate);
+  return {
+    name: mateName(mate),
+    about: mate.shipClass.toUpperCase(),
+    rows: [
+      ['HULL', percent(mate.hull / Math.max(1, params?.hullPoints ?? 1))],
+      ['CHAIN', String(ammoLeftOf(mate, 'chain'))],
+      ['SAILS', percent(sailShare(mate))],
+      ['GRAPE', String(ammoLeftOf(mate, 'grape'))],
+      ['CAPTAIN', character ? CHARACTER_WORDS[character] : 'STEADY'],
+    ],
+    men: { you: wholeCrew(me), her: wholeCrew(mate), ...room, note: problem ? MEN_NOTES[problem] : `SHE NEEDS ${params?.sailCrew ?? 1}, HOLDS ${params?.crew ?? 0}` },
+    port: portLine(me, mate),
+    sell: `SELL HER ~${mateWorth(mate)}`,
+  };
+}
+
+function portLine(me: ShipState, mate: ShipState): MateCard['port'] {
+  if (!isDocked(me)) return { words: 'IN PORT SHE IS MENDED FOR YOUR GOLD', good: true };
+  const port = PORTS[safePortIndex(me.x, me.y)];
+  return port && mateAtPort(mate, port) ? { words: 'THE PORT MENDS HER FOR YOUR GOLD', good: true } : { words: 'TOO FAR FROM THE PORT, OR UNDER WAY', good: false };
+}
+
+export interface MateCardLayout {
+  box: Rect;
+  cross: Rect;
+  title: { x: number; y: number };
+  rows: { x: number; y: number; w: number }[]; // five: two columns, the last over the whole width
+  orders: Rect[];
+  men: { less: Rect; words: { x: number; y: number }; note: { x: number; y: number }; more: Rect };
+  port: { x: number; y: number };
+  sell: Rect;
+  free: Rect;
+}
+
+/** A computer: at the right edge over the plate; a touch screen: in the middle. `over`: the upper edge of the plates. */
+export function mateCardLayout(width: number, height: number, touch: boolean, over: number): MateCardLayout {
+  const w = Math.min(width - 12, 250);
+  const h = 184;
+  const x = touch ? Math.round((width - w) / 2) : width - 8 - w;
+  const y = touch ? Math.max(2, Math.round((height - h) / 2)) : Math.max(4, over - 6 - h);
+  const pad = 8;
+  const half = Math.floor((w - 2 * pad) / 2);
+  const inner = { x: x + pad, w: w - 2 * pad };
+  const third = Math.floor((inner.w - 8) / 3);
+  const button = Math.floor((inner.w - 6) / 2);
+  const menY = y + 106;
+  return {
+    box: { x, y, w, h },
+    cross: { x: x + w - 26, y: y + 2, w: 24, h: 22 },
+    title: { x: inner.x, y: y + 9 },
+    rows: [0, 1, 2, 3, 4].map((i) => ({ x: inner.x + (i % 2) * half, y: y + 26 + Math.floor(i / 2) * 12, w: i === 4 ? inner.w : half - 14 })),
+    orders: [0, 1, 2].map((i) => ({ x: inner.x + i * (third + 4), y: y + 66, w: third, h: 34 })),
+    men: { less: { x: inner.x, y: menY, w: 38, h: 28 }, words: { x: x + w / 2, y: menY + 4 }, note: { x: x + w / 2, y: menY + 17 }, more: { x: inner.x + inner.w - 38, y: menY, w: 38, h: 28 } },
+    port: { x: x + w / 2, y: y + 139 },
+    sell: { x: inner.x, y: y + h - 6 - 28, w: button, h: 28 },
+    free: { x: inner.x + inner.w - button, y: y + h - 6 - 28, w: button, h: 28 },
+  };
+}

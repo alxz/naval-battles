@@ -62,7 +62,7 @@ The plan also had **Combat** (reload, accuracy, boarding). Advice: keep it, or f
 | CR-3a Governor (done 27 Dec, `dev-log-cr-3a.md`) | letter and pardon for gold, the agent of the Dutch guild, the chief of the Brotherhood |
 | CR-3b Hunt and escort (done 27 Dec, `dev-log-cr-3b.md`) | the governor pays for a named pirate, the guild for guarding a merchant |
 | REP-1 Reputation (done 27 Dec, `dev-log-rep-1.md`) | a name with five sides, the price of a dropped job, the share of the Crown |
-| CR-4 Squadron | second ship (CR-4a, done 28 Dec, `dev-log-cr-4a.md`), orders and port (4b), then a third (4c) |
+| CR-4 Squadron | second ship (CR-4a, done 28 Dec, `dev-log-cr-4a.md`), orders and port (CR-4b, done 28 Dec, `dev-log-cr-4b.md`), then a third (4c) |
 
 Career is Solo only; LAN stays.
 

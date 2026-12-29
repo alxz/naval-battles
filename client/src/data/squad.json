@@ -15,5 +15,13 @@
   "paceShare": 0.95,
   "slackM": 350,
   "slackPaceShare": 0.7,
-  "minSails": 0.3
+  "minSails": 0.3,
+  "closeGuardM": 500,
+  "attackLeashM": 1600,
+  "awayM": 900,
+  "calmSeconds": 20,
+  "careM": 600,
+  "careMps": 3,
+  "besideM": 250,
+  "besideMps": 3
 }

@@ -16,7 +16,7 @@ export class HelmPad {
   private layout: HelmPadLayout | null = null;
   private openUntil = 0;
 
-  constructor(scene: Phaser.Scene, onPick: (order: HelmOrder) => void) {
+  constructor(scene: Phaser.Scene, onPick: (order: HelmOrder) => void, onOpen: () => void = () => undefined) {
     this.scene = scene;
     this.ui = new BoardPainter(scene, DEPTH);
     const zone = (act: () => void): void => {
@@ -33,10 +33,18 @@ export class HelmPad {
         onPick(o);
       }),
     );
-    zone(() => (this.openUntil = this.isOpen() ? 0 : scene.time.now + OPEN_MS));
+    zone(() => {
+      this.openUntil = this.isOpen() ? 0 : scene.time.now + OPEN_MS;
+      if (this.isOpen()) onOpen(); // CR-4b: the squares of the companion go down
+    });
   }
 
-  private isOpen(): boolean {
+  close(): void {
+    this.openUntil = 0;
+  }
+
+  /** The six squares of a touch screen are up. */
+  isOpen(): boolean {
     return this.scene.time.now < this.openUntil;
   }
 

@@ -12,6 +12,8 @@ export interface MenuFacts {
   goalNews: boolean;
   /** Free points of the captain (a career). */
   points: number;
+  /** CR-4b: a companion sails with him. */
+  squad?: boolean;
   /** The world has night and day. */
   lamps: boolean;
   lampsLit: boolean;
@@ -39,7 +41,7 @@ export function menuTiles(f: MenuFacts): MenuTile[] {
     tile('dice', 'icon-dice', 'DICE'), // FUN-1: with the crew
     tile('ship', 'icon-ship', 'SHIP'),
     tile('orders', 'icon-chart', 'ORDERS'),
-    tile('friends', 'icon-call', 'FRIENDS'),
+    tile('friends', 'icon-call', f.squad ? 'SQUAD' : 'FRIENDS'), // CR-4b: with a companion: her card
     tile('lamp', f.lampsLit ? 'icon-lantern-on' : 'icon-lantern-off', f.lampsLit ? 'LAMPS' : 'DARK', '', f.lamps),
     tile('sound', f.soundOn ? 'icon-sound-on' : 'icon-sound-off', f.soundOn ? 'SOUND' : 'MUTED'),
   ];

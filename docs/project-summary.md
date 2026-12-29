@@ -27,7 +27,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (28 Dec 2026, version `NET-3`, 2542 tests, last decision D194)
+## Status (28 Dec 2026, version `CR-4b`, 2568 tests, last decision D195)
 - **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
 - **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180), CR-3a the governor (D181), CR-3b hunt and guard (D182): CR-3 is complete; REP-1 reputation with five sides, dropped jobs, shipyard prices, the Crown's share (D183); FUN-1 incidents on board, good cheer, the dice game Liar (D184); FUN-2 sirens, St Elmo's fire, requests of passing ships (D185); HYD-1 the hydra (D186): the milestone "Reputation and myths" is complete.
 - **Second audit** (`audit-2-aud-0-2026-12-27-en.md`, order approved by the developer 27 Dec): AU2-1a repairs done (D187, `dev-log-au2-1a.md`), AU2-1b the shore and the purse done (D188, `dev-log-au2-1b.md`). AU2-1c a bot lies still while it digs, done (D189, `dev-log-au2-1c.md`).
@@ -38,8 +38,9 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 - **NET-1 and NET-2, an honest and a thrifty snapshot** (D192, `dev-log-net-1.md`): a LAN page holds only what its captain sees. A new field of `World` needs a row in `FIELDS` (`net/captainView.ts`), a new event a row in `EARS` (`net/captainEars.ts`). Screen code must not write into the world. A window that needs hidden facts in LAN reads `world.told`.
 - **CR-4a, one companion** (D193, `dev-log-cr-4a.md`): in a career a taken warship can stay with the captain. A rule that asks whose deed something is must ask `doerOf(world, shipId)` (`sim/squad.ts`), not compare with the number of the captain.
 - **NET-3, the key of the owner** (D194, `dev-log-net-3.md`): the logs, NEW SEA and restart of the LAN host are only for its owner (`host/ownerKey.ts`). A new address of the host that shows the sea or ends a game goes into `forOwner`. The page `/admin` was dead from MOB-5 to CR-4a, mended.
+- **CR-4b, orders and port** (D195, `dev-log-cr-4b.md`): CLOSE / ATTACK / AWAY, the card of the companion, men from ship to ship, the port serves her from the captain's purse, sale and farewell.
 - **Proposed, not decided:** PK-2 (the portable package into the repo), SAVE-1 (checks of the career file): `audit-2-lan-security-package-2026-12-28-ru.md`.
-- **Next:** CR-4b orders, card and port, then CR-4c third ship and change of ship (`cr-4-plan-ru.md`; the developer answered A to all four questions). Put off by the developer (27 Dec): ECO-1 wages, food, sharing the plunder (`upkeep-plan-ru.md`). ESLint waits.
+- **Next:** CR-4c third ship and change of ship (`cr-4-plan-ru.md`; the developer answered A to all four questions). Put off by the developer (27 Dec): ECO-1 wages, food, sharing the plunder (`upkeep-plan-ru.md`). ESLint waits.
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
 - **Start of a new chat:** `next-chat-start-2026-12-28.md`. Each step has its own section at the end of this file.
 
@@ -414,6 +415,9 @@ D177. `sim/siege.ts`: `reliefFor`, `moveRelief` (real men leave and come home: t
 
 ## NET-3 (28 Dec 2026)
 D194. `host/ownerKey.ts`: `forOwner`, `showsKey`, `isOwner`, `ownerCookie` (cookie `csgp-owner`, HttpOnly, SameSite=Lax). `Pages.notOwner`: GET goes to `/admin?next=`, an order gets 403. `net/newSea.ts`. The script of the admin page is parsed by a test. The server in the guest Wi-Fi and the way to it from the home network: `tailscale-funnel-ru.md`.
+
+## CR-4b (28 Dec 2026)
+D195. `sim/squadList.ts` (`isMate`, `doerOf`, `captainOfMate`, `matesOf`, `mateEntry`: needs only the world). `Mate.order` / `targetId` / `calmTicks`; `orderSquad`, `attackProblem`, `dangerFor` in `sim/squad.ts`; `keepClose`, `keepAway` in `sim/bot.ts`; `sim/squadCare.ts` (`giveMen`, `menRoom`, `partWith`, `mateWorth`); `payer` and `mateAtPort` in `sim/port.ts`. Commands `squadOrder` (own = no order), `squadMen`, `squadLeave`: host only. View `squadPad.ts`, `mateCard.ts`; `scenes/sea/SquadControl.ts` owns `SquadPad` and `MateWindow`. For CR-4c: `orderSquad` takes a `mateId`, the screen still sends one order for all and reads the first companion (`orderNow`).
 
 ## CR-4a (28 Dec 2026)
 D193. `sim/squad.ts`: `doerOf`, `isMate`, `matesOf`, `placesFor`, `keepOffer`, `keepPrize`, `mateFights`, `sailsTogether` (the helmsman on a route waits), `stepSquad` (last in `stepCareer`); numbers `data/squad.json`. `CareerState.squad / quarrels`, prize choice `keep` (refused from LAN), event `squadNews`. `teamOf` keeps a companion in team 0, `isFoe` gives her the foes of her captain, she never boards. `view/squadView.ts`, `scenes/SquadPlate.ts` (computer: over the small map, touch: under it). For CR-4b: the orders go beside the plate; on 568x320 only one plate fits over the pad, so a third ship needs a smaller form.

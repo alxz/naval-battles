@@ -9,8 +9,6 @@ import { assaultView } from '../../view/assaultView';
 import { defenceView } from '../../view/defenceView';
 import { homeView } from '../../view/homeView';
 import { DefenceCard } from '../DefenceCard';
-import { SquadPlate } from '../SquadPlate';
-import { matePlates } from '../../view/squadView';
 import { wallsView } from '../../view/wallsView';
 import { villageHint, hintVillageId } from '../../view/villageUi';
 import type { World, ShipState } from '../../sim/types';
@@ -30,7 +28,7 @@ type Sea = Pick<
   SeaScene,
   'sys' | 'boardingUi' | 'choiceNote' | 'boardScreen' | 'sim' | 'myId' | 'decisionPending' | 'panel' | 'sounds' | 'settings' | 'announce' |
   'villageScreen' | 'arena' | 'ended' | 'lan' | 'started' | 'paused' | 'windows' | 'woundBar' | 'scale' | 'touch' | 'hud' | 'time' | 'stepHelmPad' |
-  'screenFit' | 'pauseMenu' | 'showPauseMenu' | 'ship' | 'mapBigUntil'
+  'screenFit' | 'pauseMenu' | 'showPauseMenu' | 'ship' | 'squad'
 > & Phaser.Scene;
 
 /** AU2-9: boardings and villages: the two full-screen fights, the button BOARD / LAND, the plunder window. Every choice becomes a command; Solo then runs one step to carry it out (`decisionPending`). */
@@ -42,7 +40,6 @@ export class Fights {
   }
 
   private defenceCard!: DefenceCard; // VB-1d
-  private squadPlate!: SquadPlate; // CR-4a
   private wallsAsked = ''; // LAN-4
 
   /** Boarding and villages: the hints, the two full-screen fights, the card of a village under attack. */
@@ -142,7 +139,6 @@ export class Fights {
       onAnswer: (villageId, accept) => this.sea.sim.queueCommand({ type: 'villageAnswer', shipId: this.sea.myId, villageId, accept }),
     });
     // VB-1d: somebody attacks your village while you sail.
-    this.squadPlate = new SquadPlate(this.sea);
     this.defenceCard = new DefenceCard(this.sea, {
       onWatch: (villageId, watch) => this.sea.sim.queueCommand({ type: 'villageWatch', shipId: this.sea.myId, villageId, watch }),
       onArms: (villageId, arms) => this.sea.sim.queueCommand({ type: 'villageArms', shipId: this.sea.myId, villageId, arms }),
@@ -168,7 +164,7 @@ export class Fights {
       }
       const covered = away || this.sea.arena || !this.sea.started || this.sea.paused || this.sea.ended || this.sea.villageScreen.isOpen() || this.sea.windows.any('chart', 'port', 'house', 'list', 'ship', 'banner');
       this.sea.woundBar.update(covered || this.sea.arena ? null : woundRow(myShip, hudLayout(this.sea.scale.width, this.sea.scale.height, this.sea.touch !== null, this.sea.hud.isShipOpen()), this.sea.touch !== null), this.sea.time.now / 1000);
-      this.squadPlate.update(covered || myShip.sunk || this.sea.mapBigUntil > this.sea.time.now ? [] : matePlates(this.sea.sim.world, myShip, hudLayout(this.sea.scale.width, this.sea.scale.height, this.sea.touch !== null, this.sea.hud.isShipOpen()), this.sea.touch !== null)); // CR-4a
+      this.sea.squad.step(myShip, covered); // CR-4a, CR-4b
       this.sea.stepHelmPad(myShip, covered);
       this.defenceCard.update(covered ? null : defenceView(this.sea.sim.world, this.sea.myId), this.sea.scale.width, this.sea.scale.height);
     }

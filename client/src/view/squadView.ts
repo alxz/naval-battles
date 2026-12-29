@@ -2,7 +2,7 @@
 // Pure: no Phaser (scenes/SquadPlate.ts draws it).
 import { wholeCrew } from '../sim/condition';
 import { SHIP_CLASSES } from '../sim/data';
-import { SQUAD, isMate, matesOf } from '../sim/squad';
+import { SQUAD, isMate, mateEntry, matesOf } from '../sim/squad';
 import type { KeepOffer } from '../sim/squad';
 import type { ShipState, SimEvent, World } from '../sim/types';
 import type { HudLayout, Rect } from './hudLayout';
@@ -21,13 +21,17 @@ export function mateDoes(world: World, ship: ShipState): { word: string; good: b
   if (world.boardings?.some((b) => b.attackerId === ship.id || b.defenderId === ship.id)) return { word: 'BOARDED!', good: false };
   if (ship.aground) return { word: 'AGROUND', good: false };
   if (ship.repairing) return { word: 'MENDING', good: true };
+  const order = mateEntry(world, ship.id)?.order; // CR-4b
+  if (order === 'away') return { word: 'AWAY', good: true };
   if (bot?.mode === 'flee' || bot?.mode === 'repair') return { word: 'RUNS', good: false };
   if (bot && bot.enemyId >= 0 && !bot.escortRecall && (bot.mode === 'engage' || bot.mode === 'chase' || bot.mode === 'ram')) return { word: 'FIGHTS', good: true };
+  if (order === 'attack') return { word: 'ATTACKS', good: true };
   if (far > SQUAD.behindM) return { word: 'FAR BEHIND', good: false };
-  return { word: 'WITH YOU', good: true };
+  return { word: order === 'close' ? 'CLOSE' : 'WITH YOU', good: true };
 }
 
 export interface MatePlate {
+  id: number;
   r: Rect;
   name: string;
   about: string; // class; on a touch screen left out
@@ -37,13 +41,14 @@ export interface MatePlate {
   does: { word: string; good: boolean };
 }
 
-/** The plates; none without a companion. A computer: over the minimap, upward. A touch screen: under the minimap, downward (the left side has the status word and the wounds). */
+/** The plates; none without a companion. A computer: over the minimap and the orders (squadPad.ts), upward. A touch screen: under the minimap, downward (the left side has the status word and the wounds). */
 export function matePlates(world: World, me: ShipState, l: Pick<HudLayout, 'minimap'>, touch: boolean): MatePlate[] {
   const w = touch ? 112 : l.minimap.w;
   const h = 34;
   const m = l.minimap;
   return matesOf(world).map((ship, i) => ({
-    r: touch ? { x: m.x + m.w - w, y: m.y + m.h + 10 + i * (h + 3), w, h } : { x: m.x, y: m.y - 20 - (i + 1) * (h + 3), w, h },
+    id: ship.id,
+    r: touch ? { x: m.x + m.w - w, y: m.y + m.h + 10 + i * (h + 3), w, h } : { x: m.x, y: m.y - 20 - 29 - (i + 1) * (h + 3), w, h },
     name: mateName(ship),
     about: ship.shipClass.toUpperCase(),
     metres: `${Math.round(Math.hypot(ship.x - me.x, ship.y - me.y) / 10) * 10} M`,
@@ -84,6 +89,16 @@ export function squadMessage(e: SimEvent, world: World, myId: number): { title: 
       return { title: `${name} IS WITH YOU AGAIN`, line: 'SHE HAS HER PLACE ASTERN', good: true, toast: false };
     case 'lost':
       return { title: `SUNK: ${name}`, line: 'SHE WENT DOWN WITH YOUR MEN. LOOK FOR HER LIFEBOAT', good: false, toast: true };
+    case 'beaten':
+      return { title: `DONE: ${name}`, line: 'THE SHIP YOU SENT HER AGAINST IS BEATEN. SHE IS COMING BACK TO YOU', good: true, toast: false };
+    case 'gone':
+      return { title: `LOST HER: ${name}`, line: 'THE SHIP YOU SENT HER AGAINST IS OUT OF SIGHT. SHE IS COMING BACK TO YOU', good: false, toast: false };
+    case 'calm':
+      return { title: `COMES BACK: ${name}`, line: 'THE SEA IS QUIET: SHE TAKES HER PLACE ASTERN OF YOU AGAIN', good: true, toast: false };
+    case 'sold':
+      return { title: `FOR SALE: ${name}`, line: 'SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE', good: true, toast: true };
+    case 'freed':
+      return { title: `GOES HOME: ${name}`, line: 'SHE HOISTS HER OLD FLAG AND IS NO COMPANION OF YOURS ANY MORE', good: true, toast: true };
     default:
       return { title: `TAKEN: ${name}`, line: 'THE ENEMY SAILS HER NOW. BOARD HER AND SHE IS YOURS AGAIN', good: false, toast: true };
   }

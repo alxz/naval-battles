@@ -8,7 +8,7 @@ import { forgetContact } from '../perception';
 import { protectedByPort } from '../law';
 import { normalizeAngle } from '../angles';
 import { inCare } from '../governorJobs';
-import { isMate } from '../squad';
+import { isMate, mateEntry } from '../squadList';
 import { DAMAGE, SHIP_CLASSES } from '../data';
 import { nextRandom } from '../random';
 import type { BotParams, BotState, Command, DamageParams } from '../types';
@@ -31,7 +31,8 @@ export function decide(d: Duel): Intent | Command[] {
   intent.mine = likedRange(d);
   const waiting = respectPort(d, intent);
   if (!waiting) mayRam(d, intent);
-  if (weighNow && !finishing && !waiting && !intent.goIn && weighChances(d, intent, courage)) return [];
+  const sent = mateEntry(world, ship.id)?.order === 'attack'; // CR-4b: sent by her captain she does not weigh her chances (badly hurt she leaves all the same: updateMode)
+  if (weighNow && !sent && !finishing && !waiting && !intent.goIn && weighChances(d, intent, courage)) return [];
   // M4b step 2: an enemy out of view is sought at the last place it was seen: no broadside, no ram, no finishing blow.
   if (!seen && (bot.mode === 'engage' || bot.mode === 'ram' || bot.mode === 'finish')) {
     bot.mode = 'chase';

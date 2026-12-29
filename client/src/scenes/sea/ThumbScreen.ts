@@ -40,7 +40,7 @@ type Sea = Pick<
   'joystick' | 'controls' | 'arena' | 'knownIds' | 'ship' | 'dangerUntil' | 'time' | 'screenMode' | 'fightZoom' | 'noteTouch' | 'framed' |
   'screenTaken' | 'paused' | 'mapBigUntil' | 'look' | 'scale' | 'strips' | 'minimap' | 'touchMenu' | 'started' | 'ended' | 'lan' | 'messages' |
   'messageLog' | 'goals' | 'shortLine' | 'actionBtn' | 'toastFading' | 'hud' | 'boardToast' | 'signsNow' | 'say' | 'sounds' | 'fights' | 'houses' |
-  'plates' | 'chart' | 'ordersWindow' | 'orders' | 'toggleTextSize' | 'setPaused' | 'session' | 'windows'
+  'plates' | 'squad' | 'chart' | 'ordersWindow' | 'orders' | 'toggleTextSize' | 'setPaused' | 'session' | 'windows'
 > & Phaser.Scene;
 
 /** AU2-9: the screen of a phone or a tablet (MOB-1): a quiet sea or a fight, the menu, the round button, the short line, the signs to friends. */
@@ -70,7 +70,7 @@ export class ThumbScreen {
       () => this.sea.arenaMode.cycleClock(),
       () => this.sea.panel.openFromButton(), // M4e-5c: the gear in the top panel
       () => this.sea.toggleConsole(), // M4c-5b: the ship card
-      () => this.callHelp(), // 13c: call the friends
+      () => (this.sea.squad.has() ? this.sea.squad.openCard() : this.callHelp()), // 13c: call the friends
       () => this.sea.toggleLanterns(), // LS-3b: the lantern button beside the binoculars
     );
     this.sea.joystick.stick = new FireStick(this.sea, { px: viewJson.fireStick.tapPx, seconds: viewJson.fireStick.tapSeconds }, {
@@ -130,6 +130,7 @@ export class ThumbScreen {
       unread: this.sea.messages.unreadCount(this.sea.messageLog),
       goalNews: nowS < this.sea.goals.goalFlashUntil,
       points: career ? freePoints(career) : 0,
+      squad: this.sea.squad.has(),
       lamps: !!world.daylight,
       lampsLit: lanternsLit(me),
       soundOn: this.sea.panel.values.sound,
@@ -214,7 +215,7 @@ export class ThumbScreen {
     else if (id === 'orders') {
       this.sea.chart.setOpen(true);
       this.sea.ordersWindow.show(this.sea.scale.width, this.sea.scale.height, true, this.sea.orders);
-    } else if (id === 'friends') this.callHelp();
+    } else if (id === 'friends') this.sea.squad.has() ? this.sea.squad.openCard() : this.callHelp();
     else if (id === 'lamp') this.sea.toggleLanterns();
     else if (id === 'sound') this.sea.panel.toggleSound();
     else if (id === 'text') this.sea.toggleTextSize();

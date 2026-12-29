@@ -22,7 +22,8 @@ import { nearestPort, portsOf } from './port';
 import { paramsOfCharacter } from './character';
 import { inCare } from './governorJobs';
 import { recallEscort, guideOf, onDuty } from './convoy';
-import { isMate, recallMate } from './squad';
+import { dangerFor, isMate, mateEntry, recallMate } from './squad';
+import { protectedByPort } from './law';
 import { BOTS, DAMAGE, SHIP_CLASSES, SURRENDER, PRIZE } from './data';
 import { nextRandom } from './random';
 import { onPostOrder } from './villageBots';
@@ -212,7 +213,11 @@ function doDuty(captain: Captain, enemy: ShipState | undefined): Command[] | nul
   if (!ship.offender && !finishing && !ship.prizeOf && recallEscort(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
   if (isMate(world, id)) {
     // CR-4a: a companion too far from the captain breaks off; and she never boards: a beaten ship is his
-    if (!ship.offender && recallMate(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
+    if (ship.offender) return null;
+    const order = mateEntry(world, id)?.order; // CR-4b
+    if (order === 'away') return keepAway(captain);
+    if (order === 'close') return keepClose(captain, enemy);
+    if (recallMate(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
     return null;
   }
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
@@ -224,6 +229,40 @@ function doDuty(captain: Captain, enemy: ShipState | undefined): Command[] | nul
     if (guide && !guide.follower && onDuty(world, ship, guide.leader, enemy && !enemy.sunk ? enemy : undefined)) return cruise(world, bot, ship, params, islands, p);
   }
   return null;
+}
+
+/** CR-4b, the order CLOSE: she holds her place beside him whatever comes, and her guns answer from there. */
+function keepClose(captain: Captain, enemy: ShipState | undefined): Command[] {
+  const { world, bot, ship, params, islands, p } = captain;
+  const commands = cruise(world, bot, ship, params, islands, p);
+  if (!enemy || enemy.sunk || enemy.struck) return commands;
+  const duel = { ...measure(captain, enemy), commands };
+  bot.mode = 'engage'; // (a ship on her way does not fire: sim/bot/fire.ts)
+  useGuns(duel, { ramming: false, goIn: false, enemySafe: protectedByPort(enemy, duel.ports), mine: p });
+  bot.mode = 'trade';
+  return commands;
+}
+
+/** CR-4b, the order AWAY: she runs from every enemy near her; with none about she lies to, mends and waits. */
+function keepAway(captain: Captain): Command[] {
+  const { world, bot, ship, commands } = captain;
+  const danger = dangerFor(world, ship, bot);
+  if (danger) {
+    bot.enemyId = danger.id;
+    bot.mode = 'flee';
+    const duel = measure(captain, danger);
+    const intent = { ramming: false, goIn: false, enemySafe: protectedByPort(danger, duel.ports), mine: captain.p };
+    const course = chooseCourse(duel, intent);
+    if (Array.isArray(course)) return course;
+    steerShip(duel, intent, course);
+    useGuns(duel, intent);
+    return commands;
+  }
+  bot.enemyId = -1;
+  bot.mode = 'repair';
+  if (ship.sailLevel !== 0) commands.push({ type: 'setSails', shipId: ship.id, value: 0 });
+  if (ship.rudder !== 0) commands.push({ type: 'setRudder', shipId: ship.id, value: 0 });
+  return commands;
 }
 
 /** No enemy (gone or sunk; or peace in the arena): a hurt ship sails to a port, else it goes on its way, else it lies still. */

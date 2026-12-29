@@ -1,6 +1,7 @@
 // AU2-11: when a bot fires.
 import { STEP_SECONDS } from '../time';
 import { friendOnLine, firesThrough } from '../fireLine';
+import { isMate } from '../squadList';
 import { inTruce } from '../truce';
 import { ammoOf } from '../ammo';
 import { crewOf, menPerGun } from '../condition';
@@ -83,7 +84,7 @@ export function useGuns(d: Duel, intent: Intent): void {
   // while turns a little away from the friend, so that the line opens (or it boards or rams by its own rule).
   const friend = ready && lineClear ? friendOnLine(world, ship, enemy.id, target, FRIEND_FIRE) : null;
   if (friend) {
-    const through = firesThrough(world, bot, ship, friend, FRIEND_FIRE);
+    const through = !isMate(world, id) && firesThrough(world, bot, ship, friend, FRIEND_FIRE); // CR-4b: a companion never takes that risk with her captain
     if (through) world.events.push({ type: 'holdFire', shipId: id, friendId: friend.id, through });
     if (!through) {
       const before = bot.blockedSeconds ?? 0;

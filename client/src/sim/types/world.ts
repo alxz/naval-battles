@@ -67,11 +67,17 @@ export interface Witness {
 export type CaptainSkill = 'combat' | 'navigation' | 'trade' | 'surgeon';
 
 /** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
+/** CR-4b: keep close and fire from your place; attack this ship; out of the fight and wait. */
+export type SquadOrder = 'close' | 'attack' | 'away';
+
 /** CR-4a: a companion of the free captain (sim/squad.ts). */
 export interface Mate {
   shipId: number;
   farTicks?: number; // how long she has been far behind
   told?: boolean; // ... and he was told so
+  order?: SquadOrder; // CR-4b: his order; absent: she judges by herself
+  targetId?: number; // ... whom to attack
+  calmTicks?: number; // ... AWAY: how long the sea has been quiet
 }
 
 export interface CareerState {

@@ -23,6 +23,7 @@ import { TargetWindow } from './TargetWindow';
 import { BoardPainter } from './BoardPainter';
 import { WoundBar } from './WoundBar';
 import { HelmPad } from './HelmPad';
+import { SquadControl } from './sea/SquadControl';
 import { HELM_KEYS, HELM_ORDERS, helmPadLayout } from '../view/helmPad';
 import { nextWound } from '../view/woundView';
 import { OrdersWindow } from './OrdersWindow';
@@ -242,6 +243,7 @@ export class SeaScene extends Phaser.Scene {
   rakeSign!: BoardPainter; // ST-1: the plate RAKE HER STERN! under the short words at the top
   woundBar!: WoundBar; // ST-2
   private helmPad!: HelmPad; // ST-3
+  readonly squad = new SquadControl(this); // CR-4b
   zoomGoal = 1; // the whole zoom step we are heading for
   shownZoom = 1; // the zoom on the screen now (between steps only while changing)
   sales = new Map<number, { t: number; x: number; y: number; reappeared: boolean }>(); // M4d-9 (auction 2): ship id -> the show after its sale
@@ -402,7 +404,8 @@ export class SeaScene extends Phaser.Scene {
     this.spyglass = new Spyglass(this);
     this.rakeSign = new BoardPainter(this, 105);
     this.woundBar = new WoundBar(this, (wound) => this.sim.queueCommand({ type: 'mendFirst', shipId: this.myId, wound }));
-    this.helmPad = new HelmPad(this, (order) => this.course.orderHelm(order));
+    this.helmPad = new HelmPad(this, (order) => this.course.orderHelm(order), () => this.squad.closeSquares());
+    this.squad.create(); // CR-4b
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       const i = (HELM_KEYS as readonly string[]).indexOf(e.key); // ST-3: 5 6 7 8 9 0
       if (i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.screenTaken()) this.course.orderHelm(HELM_ORDERS[i]!);
@@ -983,7 +986,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** HC-4: the screen rectangles of the windows, cards and messages that are up now (a click on them is never a click on the sea). */
   windowRects(): Rect[] {
-    return [this.woundBar.bounds(), ...this.helmPad.bounds(), ...this.windows.bounds()].filter((r): r is Rect => r !== null); // ST-2, ST-3: the plates of the wounds and of the helm
+    return [this.woundBar.bounds(), ...this.helmPad.bounds(), ...this.squad.bounds(), ...this.windows.bounds()].filter((r): r is Rect => r !== null); // ST-2, ST-3: the plates of the wounds and of the helm
   }
 
   /** AU2-4: every window of the scene, once. The order = whose turn it is when ESC is pressed. A new window: one line here. */
@@ -1006,6 +1009,7 @@ export class SeaScene extends Phaser.Scene {
       { kind: 'list', isOpen: () => this.messages.windowOpen(), back: () => this.messages.closeWindow(), bounds: () => this.messages.bounds() },
       { kind: 'list', isOpen: () => this.roster.isExpanded(), back: () => this.roster.collapse() },
       { kind: 'target', isOpen: () => this.targetWindow.isOpen(), back: () => this.plates.closeTargetWindow(), bounds: () => this.targetWindow.bounds() },
+      { kind: 'target', isOpen: () => this.squad.card.isOpen(), back: () => this.squad.card.close(), bounds: () => this.squad.card.bounds() }, // CR-4b
       { kind: 'orders', isOpen: () => this.ordersWindow.isOpen(), back: () => this.ordersWindow.close(), bounds: () => this.ordersWindow.bounds() },
       { kind: 'chart', isOpen: () => this.chart.isOpen(), back: () => this.chart.setOpen(false), bounds: () => this.chart.bounds() },
       { kind: 'results', isOpen: () => this.arenaResults.isShown(), back: () => this.arenaResults.hide() },
@@ -1034,6 +1038,11 @@ export class SeaScene extends Phaser.Scene {
     const open = this.windows.any('menu', 'chart', 'card', 'port', 'house', 'list', 'fight', 'ship', 'pause');
     if (this.uiWasOpen && !open) this.uiLockUntil = this.time.now + 300;
     this.uiWasOpen = open;
+  }
+
+  /** CR-4b: the six squares of the helmsman are up: the companion's button makes way. */
+  helmPadOpen(): boolean {
+    return this.helmPad.isOpen();
   }
 
   /** ST-3: the pad stands there while an enemy is near, or while he is at work. */
