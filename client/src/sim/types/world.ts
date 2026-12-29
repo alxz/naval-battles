@@ -67,6 +67,13 @@ export interface Witness {
 export type CaptainSkill = 'combat' | 'navigation' | 'trade' | 'surgeon';
 
 /** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
+/** CR-4a: a companion of the free captain (sim/squad.ts). */
+export interface Mate {
+  shipId: number;
+  farTicks?: number; // how long she has been far behind
+  told?: boolean; // ... and he was told so
+}
+
 export interface CareerState {
   shipId: number;
   strikes: Record<string, number>; // stray balls that hit a side that is not his enemy yet
@@ -79,6 +86,8 @@ export interface CareerState {
   letter?: { from: string; against: string; paid: number; ships: number; share?: number }; // CR-3a: his letter of marque: whose, against whom, what it brought so far
   pardons?: Record<string, number>; // CR-3a: how often each side forgave him (the next time costs more)
   caught?: Record<number, { faction: string; shipClass: string }>; // CR-3a: ships he holds and has not decided about: the reward waits for that
+  squad?: Mate[]; // CR-4a: the ships that sail with him
+  quarrels?: { id: number; hits: number; untilTick: number }[]; // CR-4a: who fired on him, or whom he fires at: his companions' business for a while
   sunk: number;
   taken: number;
   villages: number;

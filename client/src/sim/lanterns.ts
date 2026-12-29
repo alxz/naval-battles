@@ -5,6 +5,7 @@ import { DAYLIGHT, lanternsLit, lightNow } from './daylight';
 import { isPirate } from './nation';
 import { contactOf } from './perception';
 import { portSees } from './shore';
+import { captainOfMate } from './squad';
 import type { BotState, Command, ShipState, World } from './types';
 
 /** Does this bot want its lanterns lit now? */
@@ -34,6 +35,7 @@ function thinksItIsSeen(world: World, bot: BotState, ship: ShipState): boolean {
 /** The command for this bot's lanterns, or null when they are already as it wants. */
 export function botLanternCommand(world: World, bot: BotState, ship: ShipState, p = DAYLIGHT): Command | null {
   if (ship.sunk) return null;
-  const want = botWantsLanterns(world, bot, ship, p);
+  const captain = captainOfMate(world, ship.id); // CR-4a: a companion shows a light when he does: her lantern must not give him away
+  const want = captain ? lanternsLit(captain) : botWantsLanterns(world, bot, ship, p);
   return want === lanternsLit(ship) ? null : { type: 'setLanterns', shipId: ship.id, on: want };
 }

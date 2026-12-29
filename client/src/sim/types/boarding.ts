@@ -167,7 +167,7 @@ export interface BoardingParams {
 }
 
 /** M4-3 (D94): what a captor does with a ship it has taken. 'take' (move to it) is the player's only, M4-4. */
-export type PrizeChoice = 'take' | 'prize' | 'sink' | 'release';
+export type PrizeChoice = 'take' | 'prize' | 'sink' | 'release' | 'keep'; // keep: CR-4a, a career only
 
 /** M4-3 (D94): prize numbers (data/boarding.json "prize"). */
 export interface PrizeParams {

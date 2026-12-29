@@ -37,6 +37,7 @@ function career(seed: number): Simulation {
   launchFleet(w, { seed, side: 'free', navy, at: port, weights: ENEMY_CLASS_WEIGHTS });
   sim.update(0.05);
   startCareer(w, w.ships[0]!);
+  w.career!.xp = 130; // CR-4a: a captain who may keep a companion
   return sim;
 }
 
@@ -47,8 +48,8 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
   const sim = career(seed);
   const w = sim.world;
   const where = (): string => `seed ${seed} tick ${w.tick}, after ${last.slice(-5).join(' ; ')}`;
-  const give = (type: string): void => {
-    const command = { type, shipId: ME, ...(type === 'newLife' ? { headingRad: 1 } : fieldsFor(type, w, ME, d)) } as unknown as Command;
+  const give = (type: string, more: object = {}): void => {
+    const command = { type, shipId: ME, ...(type === 'newLife' ? { headingRad: 1 } : fieldsFor(type, w, ME, d)), ...more } as unknown as Command;
     last.push(JSON.stringify(command));
     if (last.length > 12) last.shift();
     sim.queueCommand(command);
@@ -61,7 +62,7 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
     const me = w.ships[0]!;
     if (!twin && t % 6 === 0) {
       if (me.sunk) d.yes(0.1) && give('newLife');
-      else if (w.captains?.[0]?.prizeWindow) d.yes(0.2) && give('prizeDecision');
+      else if (w.captains?.[0]?.prizeWindow) d.yes(0.2) && give('prizeDecision', d.yes(0.5) ? { choice: 'keep' } : {});
       else if (fighting()) give(d.yes(0.8) ? 'boardPlan' : 'boardAnswer');
       else give(d.yes(0.003) ? 'abandonContract' : d.pick(ASHORE_AND_AT_SEA));
     }
@@ -70,6 +71,17 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
       const village = d.pick(w.villages!);
       const other = d.pick(w.ships.filter((s) => !s.sunk && s.id !== ME));
       setDown(me, k < 0.4 ? d.pick(PORTS) : k < 0.6 ? { x: village.pierX, y: village.pierY } : { x: other.x + 30, y: other.y + 8 }, d);
+    }
+    if (!twin && t % 900 === 450 && !w.career!.squad?.length && !me.sunk && !fighting()) {
+      // CR-4a: random orders hardly ever win a warship: put a beaten one alongside, and let the captain say what becomes of her
+      const prize = w.ships.find((s) => s.id !== ME && !s.sunk && !s.prizeOf && (s.shipClass === 'sloop' || s.shipClass === 'brigantine') && !w.boardings?.some((b) => b.attackerId === s.id || b.defenderId === s.id));
+      if (prize) {
+        setDown(me, { x: prize.x + 40, y: prize.y + 10 }, d);
+        me.crew = Math.max(me.crew ?? 0, 40);
+        prize.struck = { byShipId: ME, seconds: 0, aloneSeconds: 0 };
+        w.captains![0]!.prizeWindow = { prizeId: prize.id, openedTick: w.tick };
+        give('prizeDecision', { choice: 'keep' });
+      }
     }
     if (!twin && t % TWIN_EVERY === TWIN_EVERY / 2) {
       // from here on both get no orders: the game, and what a save would bring back

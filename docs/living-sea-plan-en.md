@@ -242,5 +242,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | AU2-2 .. AU2-13 | Tools; the big files in parts | Done 28 Dec, `dev-log-au2-split.md` |
 | AU2-14 | Two old bugs | Done 28 Dec, `dev-log-au2-14.md` |
 | NET-1 | Honest and thrifty snapshot | Done 28 Dec, `dev-log-net-1.md` |
+| CR-4a | Squadron: one companion | Done 28 Dec, `dev-log-cr-4a.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

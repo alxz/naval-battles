@@ -23,6 +23,7 @@ import convoyJson from '../data/convoy.json';
 import { SHIP_CLASSES } from './data';
 import { PORTS, portsCached } from './port';
 import { nearestOpenWater } from './spawn';
+import { captainOfMate, isMate } from './squad';
 import type { BotState, Island, ShipState, World } from './types';
 
 export interface ConvoyParams {
@@ -177,6 +178,8 @@ export function stepHold(world: World, lb: BotState, leader: ShipState, inPort =
 
 /** The leader a ship keeps station on: for an escort the leader it guards, for a follower her leader. `follower`: true for a trader. */
 export function guideOf(world: World, bot: BotState): { leader: ShipState; follower: boolean } | undefined {
+  const captain = captainOfMate(world, bot.shipId); // CR-4a: a companion keeps the same place beside the free captain
+  if (captain) return { leader: captain, follower: false };
   const e = escorteeOf(world, bot);
   if (e) return { leader: e, follower: false };
   if (bot.caravanOf === undefined) return undefined;
@@ -371,7 +374,7 @@ export function onDuty(world: World, ship: ShipState, leader: ShipState, enemy: 
 export function canEscort(world: World, ship: ShipState, bot: BotState, p: ConvoyParams = CONVOY): boolean {
   const params = SHIP_CLASSES[ship.shipClass];
   if (!params || params.trader || !alive(ship) || ship.offender || ship.aground || ship.repairing || !inCaravans(world, ship)) return false;
-  if (ship.nation === 'pirates' || bot.renegade || bot.escortOf !== undefined) return false;
+  if (ship.nation === 'pirates' || bot.renegade || bot.escortOf !== undefined || isMate(world, ship.id)) return false;
   if (bot.postId !== undefined && bot.villageId === bot.postId) return false; // VIL-8: sent to take a village
   if (ship.hull < params.hullPoints * p.escortHullShare) return false;
   if (['engage', 'ram', 'finish', 'board', 'flee', 'repair', 'port', 'outlaw', 'breakOff'].includes(bot.mode)) return false;

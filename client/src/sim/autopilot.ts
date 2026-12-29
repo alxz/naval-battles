@@ -11,6 +11,7 @@ import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
 import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
 import { lureOf } from './sirens';
+import { sailsTogether } from './squad';
 import { STEP_SECONDS } from './time';
 import type { AutopilotParams, AutoRoute, BotParams, Command, Island, World } from './types';
 
@@ -151,6 +152,7 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     const clear = clearHeading(world, ship, params, heading, islands, route, undefined, p.clear); // NAV-1: round the ships, too
     if (clear) heading = clear.headingRad;
     if (clear?.cornered) wantSails = Math.min(wantSails, p.clear.corneredSails);
+    if (!route.nearEnemy) wantSails = sailsTogether(world, ship, params, heading, wantSails); // CR-4a: he waits for his companions (your own hand on the sails ends it)
     setSails();
     commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
     keep.push(route);

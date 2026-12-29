@@ -10,6 +10,7 @@ import { raidStep } from '../villageBots';
 import type { BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
 import { contactWith } from './flee';
 import { avoidShips, clearOfShips } from './flee';
+import { SQUAD, isMate } from '../squad';
 import { landAhead, lookSeconds, avoidLand, landLook, onLeeShore } from './land';
 import { portExit, inPortWaters, avoidHarbour, harbourSails, portsForBot, canUseHaven } from './ports';
 import { headingVia, steerWithTacks, closeHauled, sailsForSpeed, narrowSails, rudderFor } from './steering';
@@ -61,11 +62,12 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   // M4-11: a boat of survivors in sight and room for them aboard: sail to it, slowly at the end (the boat is taken at 30 m and 6 m/s).
   const boat = ship.offender ? null : boatToRescue(world, ship, p.rescueSeekM);
   let rescueSlow = false;
+  const mate = isMate(world, ship.id); // CR-4a: flotsam and maps are the captain's: she keeps her place
   if (boat && !inPortWaters(ship, islands)) {
     goal = Math.atan2(boat.y - ship.y, boat.x - ship.x);
     routed = false;
     rescueSlow = Math.hypot(boat.x - ship.x, boat.y - ship.y) < p.rescueSlowM;
-  } else if (!boat && !params.trader && !ship.offender && !inPortWaters(ship, islands)) {
+  } else if (!boat && !mate && !params.trader && !ship.offender && !inPortWaters(ship, islands)) {
     // LS-1 (D110): a find its lookout saw (flotsam, a bottle, castaways): sail to it, slowly at the end, like a boat of survivors.
     const find = findToSeek(world, ship, SEA_EVENTS.botSeekM) ?? treasureToSeek(world, ship, SECRETS.botSeekM); // LS-4: a pirate with a map sails to its circle, then to the beach
     if (find) {
@@ -95,6 +97,7 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
     if (stragglerM(world, ship.id) > CONVOY.regroupM) sails = Math.min(sails, Number.isFinite(pace) ? sailsForSpeed(ship, params, world, pace * (CONVOY.stragglerPaceShare ?? 0.75), CONVOY.slowSails) : CONVOY.slowSails);
     if (bot.hold?.on) sails = Math.min(sails, sailsForSpeed(ship, params, world, CONVOY.holdSpeedMps, 0)); // CV-1: she waits for her guard
   }
+  if (mate && joined && guideNear && guideNear.leader.speed < SQUAD.stopMps) sails = 0; // CR-4a: he lies to: so does she (and mends)
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;

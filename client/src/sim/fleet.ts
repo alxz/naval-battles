@@ -28,6 +28,7 @@ import { nextRandom } from './random';
 import { atWar } from './relations';
 import { RENEGADE, startsHidden } from './renegade';
 import { isFriendOf } from './sides';
+import { captainOfMate, isMate, mateFights } from './squad';
 import type { PlayerSide } from './sides';
 import { rollSkills } from './skills';
 import { openWaterSpot } from './spawn';
@@ -199,6 +200,7 @@ export function captainTeam(world: World, shipId: number, side: PlayerSide | und
 export function teamOf(world: World, ship: ShipState): number {
   const captain = captainOf(world, ship.id);
   if (captain) return captainTeam(world, ship.id, captain.side, captain.navy);
+  if (isMate(world, ship.id)) return 0; // CR-4a: with the free captain
   if (world.bots.some((b) => b.shipId === ship.id && b.renegade)) return RENEGADE_TEAM + ship.id;
   const nation = ship.nation ?? 'pirates';
   if (isFriendOf(world.captainSide ?? 'renegade', (world.fleet?.navy ?? 'spain') as Nation, ship)) return 0;
@@ -210,13 +212,15 @@ export function teamOf(world: World, ship: ShipState): number {
  * and looks, a merchant keeps clear. Pirates are brothers, except a renegade; the nations fight pirates and each other by the war table.
  */
 export function isFoe(world: World, ship: ShipState, bot: BotState, known: ShipState, real: ShipState): boolean {
+  if (isMate(world, ship.id)) return mateFights(world, ship, bot, known, real); // CR-4a: she has the captain's enemies, not those of her flag
   if (bot.hitBy?.id === real.id || bot.foes?.some((f) => f.id === real.id && f.untilTick > world.tick)) return true;
   if (bot.sworn) return false; // MIS-1: he goes for the pier and looks at nobody, until somebody fires on him (above)
   if (bot.beat) return setAgainst(world, ship.id, real.id); // ... on his beat he fights the captain of the job only
   if (setAgainst(world, ship.id, real.id)) return true; // MIS-1: the watch he must run, the raider he must stop
   const flag = known.nation;
   if (flag === undefined) return true;
-  if (isFree(world, real.id)) return !!bot.renegade || !atPeace(real, factionOf(world, ship)) || carriesNews(world, ship.id); // CR-0: a free captain has only the enemies he made
+  const free = isFree(world, real.id) ? real : captainOfMate(world, real.id); // CR-4a: who is at peace with him leaves his companions alone
+  if (free) return !!bot.renegade || !atPeace(free, factionOf(world, ship)) || (free === real && carriesNews(world, ship.id)); // CR-0: a free captain has only the enemies he made
   const outcast = world.bots.some((b) => b.shipId === real.id && b.renegade) || sideOfCaptain(world, real.id) === 'renegade';
   if (bot.renegade) return true;
   if (isPirate(ship)) return flag !== 'pirates' || outcast;

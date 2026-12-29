@@ -123,7 +123,7 @@ export class BoardingUi {
     this.hintHit.on('pointerdown', () => {
       if (this.hint?.reason === 'ok') onBoard();
     });
-    const choices: PrizeChoice[] = ['take', 'prize', 'sink', 'release'];
+    const choices: PrizeChoice[] = ['take', 'prize', 'sink', 'release', 'keep'];
     choices.forEach((choice, i) => {
       this.labels.push(text('main', '#ffffff', 0));
       this.notes.push(text('small', '#cfe6f7', 0));
@@ -136,7 +136,7 @@ export class BoardingUi {
     this.hide();
   }
 
-  private okRows: boolean[] = [false, false, false, false];
+  private okRows: boolean[] = [false, false, false, false, false];
 
   layout(width: number, height: number): void {
     this.width = width;
@@ -287,7 +287,7 @@ export class BoardingUi {
     }
     if (win) {
       const w = Math.min(this.width - 16, 360);
-      const rowH = touch ? 36 : 34; // label at +5, note at +19: nothing is clipped
+      const n = win.choices.length; // CR-4a: a career has a fifth answer
       const big = this.height >= 320; // flags x3 (42 x 30) on a tall screen, x2 on the phone
       const fs = big ? 3 : 2;
       const fh = 10 * fs;
@@ -295,7 +295,9 @@ export class BoardingUi {
       const r = Math.round(fh / 2) + (big ? 13 : 9);
       const len = 5 + fs;
       const head = 2 * (r + len) + 10;
-      const h = head + 14 + rowH * 4 + 10;
+      const rowH = Math.max(26, Math.min(touch ? 36 : 34, Math.floor((this.height - 4 - head - 24) / n))); // label at +5, note at +19: nothing is clipped; five on a phone stand closer
+      const tight = rowH < 32;
+      const h = head + 14 + rowH * n + (tight ? 4 : 10);
       const x = cx - Math.round(w / 2);
       const y = Math.max(2, Math.round(this.height / 2 - h / 2 - 6));
       g.fillStyle(0x000000, 0.85);
@@ -362,8 +364,8 @@ export class BoardingUi {
         g.fillStyle(c.ok ? 0xffe066 : 0x444444, c.ok ? 0.95 : 0.6);
         g.fillRoundedRect(x + 8, ry, w - 16, rowH - 3, 5);
         const colour = c.ok ? '#1b1b1b' : '#9aa4ac';
-        paint(this.labels[i]!, `${touch ? '' : c.key + ' '}${c.label}`, colour).setPosition(x + 14, ry + 5).setVisible(true);
-        paint(this.notes[i]!, c.note, c.bad ? '#b01818' : c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + 19).setVisible(true);
+        paint(this.labels[i]!, `${touch ? '' : c.key + ' '}${c.label}`, colour).setPosition(x + 14, ry + (tight ? 2 : 5)).setVisible(true);
+        paint(this.notes[i]!, c.note, c.bad ? '#b01818' : c.ok ? '#3a3a1a' : '#808a92').setPosition(x + 14, ry + (tight ? 12 : 19)).setVisible(true);
         const zone = this.hits[i]!;
         zone.setPosition(x + w / 2, ry + (rowH - 3) / 2).setSize(w - 16, rowH - 3).setInteractive();
         zone.input?.hitArea.setTo(0, 0, w - 16, rowH - 3);

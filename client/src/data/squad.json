@@ -1,0 +1,19 @@
+{
+  "levels": [3],
+  "crewShare": 0.3333,
+  "guardM": 900,
+  "leashM": 800,
+  "returnM": 400,
+  "answerM": 300,
+  "quarrelSeconds": 60,
+  "quarrelHits": 3,
+  "stopMps": 0.7,
+  "behindM": 800,
+  "behindSeconds": 10,
+  "closeM": 450,
+  "waitM": 4000,
+  "paceShare": 0.95,
+  "slackM": 350,
+  "slackPaceShare": 0.7,
+  "minSails": 0.3
+}

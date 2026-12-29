@@ -12,6 +12,8 @@ import { oldShipPlan, prizeCrewFor, prizeOptions, prizeSecondsLeft, prizeValue }
 import { captainOf, isHuman, prizeWindowOf } from '../sim/captains';
 import { sinksIn } from '../sim/wounds';
 import type { PrizeChoice, ShipState, SimEvent, World } from '../sim/types';
+import { keepOffer } from '../sim/squad';
+import { keepRefusal } from './squadView';
 
 /** M4e-3: BOARD warns "FEW MEN!" below this x the repel line (boarding.repelShare of the full crew). */
 export const FEW_MEN_MARGIN = 1.4;
@@ -116,7 +118,7 @@ export function boardingBar(world: World, meId: number): BoardingBar | null {
 }
 
 export interface PlunderChoice {
-  key: string; // '1'..'4'
+  key: string; // '1'..'5' (5: a career, CR-4a)
   choice: PrizeChoice;
   ok: boolean;
   label: string;
@@ -140,7 +142,8 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
   const prize = world.ships.find((s) => s.id === w.prizeId);
   if (!me || !prize) return null;
   const person = isHuman(world, prize.id); // LAN-2
-  const options = prizeOptions(me, prize, undefined, person);
+  const keep = keepOffer(world, me, prize); // CR-4a: a career only
+  const options = prizeOptions(me, prize, undefined, person, keep);
   const name = prize.shipClass.toUpperCase();
   const worth = prizeValue(prize.shipClass);
   const old = oldShipPlan(me, prize, undefined, person);
@@ -150,12 +153,14 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
     prize: ['SEND AS PRIZE', (n) => `${prizeCrewFor(prize.shipClass)} MEN GO, ${n} STAY. SOLD AT PORT FOR ~${worth} GOLD`],
     sink: ['SINK IT', () => `SALVAGE ~${salvageGold(prize.shipClass, prize.gold)} GOLD`],
     release: ['LET IT GO', () => 'IT SAILS ON'],
+    keep: ['KEEP HER WITH ME', (n) => `${keep?.men ?? 0} MEN GO, ${n} STAY. SHE SAILS BESIDE YOU`],
   };
   const choices = options.map((o, i) => {
     const [label, note] = labels[o.choice];
     // FIX-1: a leak or a fire goes on under your flag: say so before he moves over (log 26 Dec: he went down with her after 21 s).
-    const doomed = o.ok ? doomOf(me, prize, o.choice, o.crewAfter) : null;
+    const doomed = o.ok ? doomOf(me, prize, o.choice, o.choice === 'keep' ? (keep?.men ?? 0) : o.crewAfter) : null;
     if (doomed) return { key: String(i + 1), choice: o.choice, ok: true, label, note: doomed, bad: true };
+    if (o.choice === 'keep' && keep && !o.ok) return { key: String(i + 1), choice: o.choice, ok: false, label, note: keepRefusal(keep) };
     return { key: String(i + 1), choice: o.choice, ok: o.ok, label, note: o.ok ? note(o.crewAfter) : person && o.choice === 'prize' ? 'NOT THE SHIP OF A REAL PLAYER' : o.choice === 'prize' ? 'TOO FEW MEN FOR A PRIZE CREW' : 'NOT POSSIBLE' };
   });
   const bits = plunder ? [`+${plunder.gold} GOLD`, plunder.cargoT > 0 ? `${plunder.cargoT} T CARGO` : '', plunder.joined > 0 ? `${plunder.joined} MEN JOIN` : ''].filter((x) => x !== '') : [];
@@ -166,14 +171,14 @@ export function plunderWindow(world: World, plunder: { gold: number; cargoT: num
 
 /** FIX-1: the prize goes down before her new crew can close the hole: the words for the window (null: she stays afloat, or nobody of yours goes aboard). */
 export function doomOf(me: ShipState, prize: ShipState, choice: PrizeChoice, crewAfter: number): string | null {
-  if (choice !== 'take' && choice !== 'prize') return null;
-  const s = sinksIn(prize, choice === 'take' ? crewAfter : prizeCrewFor(prize.shipClass));
+  if (choice !== 'take' && choice !== 'prize' && choice !== 'keep') return null;
+  const s = sinksIn(prize, choice !== 'prize' ? crewAfter : prizeCrewFor(prize.shipClass));
   if (s === null) return null;
   const hull = (x: ShipState): number => Math.max(1, Math.round((100 * x.hull) / Math.max(1, SHIP_CLASSES[x.shipClass]?.hullPoints ?? 1)));
   return `SHE SINKS IN ~${Math.max(5, Math.round(s / 5) * 5)} S! HULL ${hull(prize)}%, YOURS ${hull(me)}%`;
 }
 
-/** A key '1'..'4' pressed in the window: the choice it stands for (null when that one is not possible). */
+/** A key '1'..'5' pressed in the window: the choice it stands for (null when that one is not possible). */
 export function choiceForKey(window: PlunderWindow, key: string): PrizeChoice | null {
   const c = window.choices.find((x) => x.key === key);
   return c && c.ok ? c.choice : null;
@@ -201,6 +206,11 @@ export function choiceNote(me: ShipState, prize: ShipState, choice: PrizeChoice,
       return {
         title: `${name} SENT AS A PRIZE`,
         lines: [`A PRIZE CREW OF ${prizeCrewFor(prize.shipClass)} SAILS HER TO THE NEAREST PORT.`, `THERE SHE IS SOLD FOR ~${worth} GOLD. A NEW OWNER GETS A NEW SHIP.`, 'THE ENEMY CAN RETAKE HER. DO NOT SHELL HER: -10% PER HIT.', `IF SHE IS NOT SOLD IN ${Math.round(PRIZE.seconds / 60)} MIN, SHE IS LOST.`],
+      };
+    case 'keep':
+      return {
+        title: `${(prize.name ?? name).toUpperCase()} SAILS WITH YOU`,
+        lines: ['SHE KEEPS ASTERN OF YOU AND FIGHTS WHOM YOU FIGHT.', 'SHE BOARDS NOBODY: A BEATEN SHIP IS YOURS TO TAKE.', 'WHAT SHE DOES IS ON YOUR NAME, GOOD OR BAD.', 'LIE TO AWAY FROM ENEMIES, AND BOTH CREWS MEND.', 'IF SHE SINKS, SHE AND HER MEN ARE GONE.'],
       };
     case 'sink':
       return {

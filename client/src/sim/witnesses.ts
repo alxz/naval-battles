@@ -12,6 +12,7 @@ import { lightNow, visibilityForLight } from './daylight';
 import { LIFEBOAT } from './data';
 import { contactOf } from './perception';
 import { PORTS } from './port';
+import { doerOf, isMate } from './squad';
 import type { CareerState, ShipState, Witness, World } from './types';
 
 export type WitnessParams = (typeof careerJson)['witness'];
@@ -53,16 +54,16 @@ function giveNews(world: World, s: ShipState, faction: string, p: WitnessParams,
 /** Survivors in a boat: they tell when a ship takes them up or the boat comes ashore. */
 const boatNews = (world: World, sunkId: number, faction: string): Witness => ({ shipId: sunkId, boat: true, faction, tellTick: world.tick + Math.round(LIFEBOAT.seconds * STEPS_PER_SECOND) });
 
-/** The free captain attacked `target`: who saw it. True: the shore saw it, the side knows at once. */
-export function saw(world: World, c: CareerState, me: ShipState, target: ShipState, faction: string, p: WitnessParams): boolean {
-  if (seenFromShore(world, me, faction, p)) return true;
+/** The free captain attacked `target`: who saw it. True: the shore saw it, the side knows at once. `doer`: the ship that did it (CR-4a: a companion may; who sees only her has seen enough). */
+export function saw(world: World, c: CareerState, me: ShipState, target: ShipState, faction: string, p: WitnessParams, doer: ShipState = me): boolean {
+  if (seenFromShore(world, doer, faction, p)) return true;
   const list = (c.witnesses ??= []);
   const before = list.length;
   for (const s of world.ships) {
-    if (s.id === me.id || !free(s, me.id) || s.nation !== faction || list.some((w) => !w.boat && w.shipId === s.id)) continue;
+    if (s.id === me.id || isMate(world, s.id) || !free(s, me.id) || s.nation !== faction || list.some((w) => !w.boat && w.shipId === s.id)) continue;
     const bot = world.bots.find((b) => b.shipId === s.id);
     if (!bot || bot.renegade) continue;
-    const seen = contactOf(world, s.id, me.id);
+    const seen = contactOf(world, s.id, doer.id);
     if (s.id !== target.id && !(seen?.visible && seen.levelNow >= p.seeLevel)) continue;
     list.push(giveNews(world, s, faction, p, false));
   }
@@ -118,7 +119,7 @@ export function stepWitnesses(world: World, c: CareerState, me: ShipState, p: Wi
       const w = [...list, ...add].find((q) => q.boat && q.shipId === e.shipId);
       if (!w) continue;
       w.shipId = -1; // the boat is empty
-      const s = e.byShipId === me.id ? undefined : world.ships.find((q) => q.id === e.byShipId);
+      const s = doerOf(world, e.byShipId) === me.id ? undefined : world.ships.find((q) => q.id === e.byShipId);
       if (s && !list.some((q) => !q.boat && q.shipId === s.id && q.faction === w.faction)) add.push(giveNews(world, s, w.faction, p, s.nation !== w.faction));
     } else if (e.type === 'lifeboatLost') {
       const w = list.find((q) => q.boat && q.shipId === e.shipId);

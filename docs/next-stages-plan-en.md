@@ -12,7 +12,7 @@ Status: **order approved by the developer 24 Dec**; ST-1 is done (`dev-log-st-1.
 | 6 | SH-1 Shipyard | hull, guns, sails: two levels each, every one with a drawback |
 | 7 | CR-2 Experience | skills |
 | 8 | VB-2 Village strategy | a quick storm for the impatient, a deep plan for the rest |
-| 9 | ST-3 (done 26 Dec, `dev-log-st-3.md`), CR-3 (done), CR-4 next (the second audit is done) | manoeuvre orders, governor, squadron |
+| 9 | ST-3 (done 26 Dec, `dev-log-st-3.md`), CR-3 (done), CR-4a one companion (done 28 Dec, `dev-log-cr-4a.md`), CR-4b orders and port next | manoeuvre orders, governor, squadron |
 
 Why: career stands on the sea fight; upgrades matter once a ship is saved between sessions; the village is playable already.
 

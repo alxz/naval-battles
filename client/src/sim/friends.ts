@@ -7,6 +7,8 @@ import { boardingOf } from './boarding';
 import { FRIENDS, SHIP_CLASSES } from './data';
 import type { FriendParams } from './data';
 import { contactOf, sightOf } from './perception';
+import { isFree, neutralTo } from './career';
+import { isMate, pointAt } from './squad';
 import { STEP_SECONDS } from './time';
 import type { ShipState, SimEvent, World } from './types';
 
@@ -16,6 +18,7 @@ export function fightOf(world: World, me: ShipState, p: FriendParams = FRIENDS):
   let bestD = Infinity;
   for (const o of world.ships) {
     if (o.id === me.id || o.sunk || o.team === me.team || o.prizeOf) continue;
+    if (isFree(world, me.id) && neutralTo(world, me, o)) continue; // CR-4a: a ship at peace with the free captain is no fight of his
     const d = Math.hypot(o.x - me.x, o.y - me.y);
     if (d > p.fightRangeM || d >= bestD) continue;
     if (!contactOf(world, me.id, o.id)?.visible) continue;
@@ -62,6 +65,7 @@ export function callForHelp(world: World, me: ShipState, p: FriendParams = FRIEN
   if (waitTicks > 0) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'cooldown', wait: Math.ceil(waitTicks * STEP_SECONDS) };
   const foe = fightOf(world, me, p);
   if (!foe) return { type: 'helpCalled', shipId: me.id, called: 0, refused: 'noFoe' };
+  pointAt(world, foe.id); // CR-4a: his companions take her for an enemy now
   let called = 0;
   for (const f of helpersOf(world, me, p)) {
     const bot = world.bots.find((b) => b.shipId === f.id);
@@ -93,7 +97,7 @@ export function callFriends(world: World, playerId: number, p: FriendParams = FR
   if (!foe) return 0;
   let called = 0;
   for (const f of world.ships) {
-    if (!canCome(world, f, me, p)) continue;
+    if (isMate(world, f.id) || !canCome(world, f, me, p)) continue; // CR-4a: a companion needs no telling: she judges by herself (mateFights)
     const bot = world.bots.find((b) => b.shipId === f.id);
     if (!bot || !sightOf(world, f.id)) continue;
     const own = contactOf(world, f.id, bot.enemyId);

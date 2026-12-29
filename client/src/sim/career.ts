@@ -15,6 +15,7 @@ import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
 import { setAgainst } from './missions';
 import { PORTS } from './port';
+import { doerOf, isMate, stepSquad } from './squad';
 import { STANDING, addStanding } from './standing';
 import { carriesNews, forgetWitnesses, saw, stepWitnesses } from './witnesses';
 import type { Port } from './port';
@@ -94,8 +95,8 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   if (c.letter) me.patron = c.letter.from;
   else delete me.patron;
   if (!me.sunk) c.bestGold = Math.max(c.bestGold, Math.floor(me.gold ?? 0));
-  const offend = (target: ShipState | undefined, how: 'hit' | 'boarding'): void => {
-    if (!target || target.id === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id)) return;
+  const offend = (target: ShipState | undefined, how: 'hit' | 'boarding', doer: ShipState = me): void => {
+    if (!target || doerOf(world, target.id) === me.id || target.prizeOf?.captorId === me.id || c.struckBy.includes(target.id)) return;
     const faction = factionOf(world, target);
     if (!faction || hired(world, me, target)) {
       c.struckBy.push(target.id); // fair game, at the auction too
@@ -104,21 +105,21 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
     if (me.foes?.includes(faction)) return;
     const n = (c.strikes[faction] = how === 'boarding' ? p.strikes : (c.strikes[faction] ?? 0) + 1);
     if (n >= p.strikes) {
-      if (saw(world, c, me, target, faction, p.witness)) makeEnemy(world, me, c, faction); // under the eyes of a port or a village
+      if (saw(world, c, me, target, faction, p.witness, doer)) makeEnemy(world, me, c, faction); // under the eyes of a port or a village
     } else if (n === 1) world.events.push({ type: 'standing', shipId: me.id, faction, state: 'warned' });
   };
   const ship = (id: number): ShipState | undefined => world.ships.find((s) => s.id === id);
   for (const e of [...world.events]) {
     if (e.type === 'hit') {
-      if (e.byShipId === me.id) offend(ship(e.shipId), 'hit');
-      else if (e.shipId === me.id && !c.struckBy.includes(e.byShipId)) c.struckBy.push(e.byShipId);
+      if (doerOf(world, e.byShipId) === me.id) offend(ship(e.shipId), 'hit', ship(e.byShipId)); // CR-4a: one account
+      else if (doerOf(world, e.shipId) === me.id && !c.struckBy.includes(e.byShipId)) c.struckBy.push(e.byShipId);
     } else if (e.type === 'boarding') {
       if (e.shipId === me.id) {
         const target = ship(e.targetId);
         offend(target, 'boarding');
         if (target?.prizeOf && target.prizeOf.captorId !== me.id && !c.struckBy.includes(target.id)) c.struckBy.push(target.id); // retaken from her captor: her first owner does not mind who sells her
       }
-      else if (e.targetId === me.id && !c.struckBy.includes(e.shipId)) c.struckBy.push(e.shipId);
+      else if (doerOf(world, e.targetId) === me.id && !c.struckBy.includes(e.shipId)) c.struckBy.push(e.shipId);
     } else if (e.type === 'villageRound' && e.shipId === me.id) {
       const owner = world.villages?.find((v) => v.id === e.villageId)?.owner;
       if (e.end !== 'won' && e.end !== 'terms' && isFaction(owner)) makeEnemy(world, me, c, owner);
@@ -128,8 +129,10 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
     } else if (e.type === 'captured') {
       if (e.byShipId === me.id && !e.retaken) noteCaught(world, c, ship(e.shipId)); // CR-3a
     } else if (e.type === 'sunk') {
-      if (e.byShipId === me.id && e.shipId !== me.id) rewardFor(world, me, c, e.shipId, true);
-      if (e.byShipId === me.id && e.shipId !== me.id) c.sunk += 1;
+      if (doerOf(world, e.byShipId) === me.id && doerOf(world, e.shipId) !== me.id) {
+        rewardFor(world, me, c, e.shipId, true);
+        c.sunk += 1;
+      }
       if (e.shipId === me.id) {
         c.lost += 1;
         c.purse = Math.floor((me.gold ?? 0) * p.lossGoldShare);
@@ -147,6 +150,7 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   }
   for (const f of stepWitnesses(world, c, me, p.witness)) if (isFaction(f)) makeEnemy(world, me, c, f);
   stepCaptain(world, c, me);
+  stepSquad(world, c, me); // CR-4a: last: who is lost now was still his when the deeds were counted
 }
 
 /** He moved to a prize: the old hull took the bad name with it, but for the sides that had a ship near enough to see him change. */
@@ -157,7 +161,7 @@ function changeShip(world: World, me: ShipState, old: ShipState | undefined, p: 
     delete old.haggle;
     delete old.patron;
   }
-  const near = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
+  const near = (f: string): boolean => world.ships.some((s) => s.id !== me.id && s.id !== old?.id && !isMate(world, s.id) && !s.sunk && !s.prizeOf && factionOf(world, s) === f && Math.hypot(s.x - me.x, s.y - me.y) <= p.cleanSlateM);
   const still = before.filter(near);
   if (still.length > 0) me.foes = still;
   else delete me.foes;

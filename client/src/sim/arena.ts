@@ -26,6 +26,7 @@ import { portsFor } from './bot';
 import { START_BATTLE_SKILL } from './world';
 import { WIND } from './data';
 import { bearingDegToHeadingRad } from './angles';
+import { isMate } from './squad';
 import type { ArenaState, BotState, Island, Pilot, ShipState, World } from './types';
 
 export type ArenaParams = typeof arenaJson;
@@ -290,9 +291,10 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA, isFoe?: (shi
     // UI 5 (your arena log 1432: pirates shot pirates): ordinary pirates are brothers; only a renegade (black sails, inverted flag) hunts anyone and is hunted by anyone.
     const renegades = new Set(world.bots.filter((b) => b.renegade).map((b) => b.shipId));
     const brothers = (o: ShipState): boolean => isPirate(ship) && isPirate(o) && !renegades.has(ship.id) && !renegades.has(o.id);
+    const mate = isMate(world, ship.id); // CR-4a: a companion flies the neutral flag, and the captain may have enemies under it
     const enemyNow = bot.enemyId >= 0 ? world.ships.find((o) => o.id === bot.enemyId) : undefined;
     if (enemyNow && brothers(enemyNow)) bot.enemyId = -1;
-    if (bot.enemyId >= 0 && sameFlag(ship, believedShip(world, ship.id, bot.enemyId, ship.shipClass))) bot.enemyId = -1; // Squadrons 2 (your arena log 9 Dec): ships of one flag are not enemies
+    if (bot.enemyId >= 0 && !mate && sameFlag(ship, believedShip(world, ship.id, bot.enemyId, ship.shipClass))) bot.enemyId = -1; // Squadrons 2 (your arena log 9 Dec): ships of one flag are not enemies
     if (enemyNow && escortSpares(world, ship, bot, believedShip(world, ship.id, enemyNow.id, ship.shipClass) ?? enemyNow)) bot.enemyId = -1; // LS-4b: by what it believes (a false flag fools it) // VIL-9: an escort lets other merchants be
     if (isFoe && enemyNow) {
       const known = believedShip(world, ship.id, enemyNow.id, ship.shipClass);
@@ -306,7 +308,7 @@ export function chooseTargets(world: World, p: ArenaParams = ARENA, isFoe?: (shi
       if (o.id === ship.id || o.sunk || o.id === ignored) continue;
       if (world.sight && o.id !== bot.enemyId && !contactOf(world, ship.id, o.id)?.visible) continue;
       const known = believedShip(world, ship.id, o.id, ship.shipClass);
-      if (known && (!isFoe || isFoe(ship, bot, known, o)) && !escortSpares(world, ship, bot, known) && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && !sameFlag(ship, known) && !brothers(o) && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
+      if (known && (!isFoe || isFoe(ship, bot, known, o)) && !escortSpares(world, ship, bot, known) && o.prizeOf?.captorId !== ship.id && o.team !== ship.team && (mate || !sameFlag(ship, known)) && !brothers(o) && (!known.struck || o.id === bot.enemyId) && !protectedByPort(known) && (o.id === bot.enemyId || !inSafeFringe(known, BOTS.targetFringeM))) candidates.push(known); // M3b 3l: no NEW target in the fringe of a port's safe water
     }
     const chasers = (o: ShipState): number => world.bots.filter((b) => b !== bot && b.enemyId === o.id).length;
     let best: ShipState | undefined;

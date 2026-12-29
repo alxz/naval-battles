@@ -8,6 +8,7 @@ import { forgetContact } from '../perception';
 import { protectedByPort } from '../law';
 import { normalizeAngle } from '../angles';
 import { inCare } from '../governorJobs';
+import { isMate } from '../squad';
 import { DAMAGE, SHIP_CLASSES } from '../data';
 import { nextRandom } from '../random';
 import type { BotParams, BotState, Command, DamageParams } from '../types';
@@ -109,7 +110,7 @@ function setMode(d: Duel, ramming: boolean, courage: number): void {
     if (bot.mode === 'finish' || bot.mode === 'trade') startChase(bot, distance); // (a cruising ship that finds an enemy gives chase)
     updateMode(bot, distance, thinkSeconds, p, hullShare);
     // Badly hurt and a port is within reach: run for the port instead of the open sea.
-    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && paysAt(world, ship, port.port)) bot.mode = 'port';
+    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && !isMate(world, ship.id) && paysAt(world, ship, port.port)) bot.mode = 'port'; // (CR-4a: a companion does not leave the captain for a port)
   }
 }
 
@@ -133,7 +134,7 @@ function respectPort(d: Duel, intent: Intent): boolean {
   // can its next broadsides sink him (finishPlan)? Then most bots go in; a few go in even when
   // they cannot. Going in makes it an offender: the shore guns fire, and it leaves when done.
   const fighting = bot.mode === 'chase' || bot.mode === 'engage';
-  if (!intent.goIn && intent.enemySafe && fighting && !ship.offender && !bot.finishMemory && distance <= p.engageRange) {
+  if (!intent.goIn && intent.enemySafe && fighting && !ship.offender && !isMate(world, id) && !bot.finishMemory && distance <= p.engageRange) {
     const plan = finishPlan(ship, params, enemy, distance, p);
     intent.goIn = nextRandom(world) < (plan.canFinish ? p.finishChance : p.finishRecklessChance);
     world.events.push({ type: 'finishDecision', shipId: id, enemyId: enemy.id, go: intent.goIn, canFinish: plan.canFinish, expected: plan.expected, enemyHull: enemy.hull });

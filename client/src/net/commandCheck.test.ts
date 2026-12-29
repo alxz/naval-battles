@@ -94,6 +94,10 @@ describe('AUD-1a: the fields of a command from the network', () => {
     }
   });
 
+  it('CR-4a: keeps no companion for a page of the LAN: that is the career alone', () => {
+    expect(commandProblem({ ...GOOD.prizeDecision, choice: 'keep' }, 1)).not.toBeNull();
+  });
+
   it('refuses a command whose needed fields are missing', () => {
     expect(commandProblem({ type: 'setRoute', shipId: 1 }, 1)).toBe('setRoute: points is not a list');
     expect(commandProblem({ type: 'setSails', shipId: 1 }, 1)).toMatch(/value is not a number/);

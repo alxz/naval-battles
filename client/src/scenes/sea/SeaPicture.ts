@@ -63,6 +63,7 @@ import { sailTint } from '../../view/sailColour';
 import { turnAngle, worldToScreen } from '../../view/worldTurn';
 import { portPoor } from '../../view/portCard';
 import { errandPins } from '../../view/aboard';
+import { mateLabel, matePins } from '../../view/squadView';
 import { rumoursOf } from '../../sim/tavern';
 import type { Frame, OwnFrame } from './frame';
 import { prizeWindowOf } from '../../sim/captains';
@@ -242,6 +243,8 @@ export class SeaPicture {
           return { text: character.toUpperCase(), colour: '#9fe8ff' };
         }
       }
+      const mate = sh && known[i]?.shown ? mateLabel(this.sea.sim.world, sh) : null; // CR-4a: her name in green
+      if (mate) return mate;
       const person = sh && this.sea.lan.lanClient ? this.sea.lan.captainNames().get(sh.id) : undefined; // MP 3b: the name of a human captain
       const name = !this.sea.arena && sh && known[i]?.shown && (known[i]?.level ?? 0) >= 3 && isWanted(sh) ? shipLabel(sh, person ?? battleName(sh, this.sea.myId), '#ffffff') : null;
       // MP 3b: a person's name in yellow over his ship (from the silhouette level on, for as long as the ship is drawn); not over your own ship.
@@ -403,7 +406,7 @@ export class SeaPicture {
     this.sea.chart.setTreasure(treasureMarks(this.sea.sim.world, this.sea.arena ? (this.sea.sim.world.ships[this.sea.focusIndex]?.id ?? -1) : this.sea.myId, this.sea.arena && observerSeesAll(this.sea.arena, v.botEyes))); // LS-4
     this.sea.chart.setLegends(legendMarks(this.sea.sim.world, this.sea.ship(this.sea.myId), this.sea.arena && observerSeesAll(this.sea.arena, v.botEyes))); // LS-5b
     this.sea.chart.setWeather(this.sea.arena ? (this.sea.sim.world.weather?.cells ?? []) : [], this.sea.arena ? (this.sea.sim.world.weather?.spouts ?? []) : []);
-    this.sea.pinsNow = this.sea.arena || !this.sea.started ? [] : taskPins({ world: this.sea.sim.world, goal: this.sea.goals.shownGoal(), job: contractOf(this.sea.sim.world, this.sea.myId), rumours: rumoursOf(this.sea.sim.world, this.sea.myId), ports: PORTS, sightings: this.sea.chartState.sightings, me: myShip, ward: this.sea.plates.wardShip() }).concat(witnessPins(this.sea.sim.world, this.sea.chartState.sightings), errandPins(this.sea.sim.world, this.sea.myId)); // JOB-1; CR-1: the witnesses
+    this.sea.pinsNow = this.sea.arena || !this.sea.started ? [] : taskPins({ world: this.sea.sim.world, goal: this.sea.goals.shownGoal(), job: contractOf(this.sea.sim.world, this.sea.myId), rumours: rumoursOf(this.sea.sim.world, this.sea.myId), ports: PORTS, sightings: this.sea.chartState.sightings, me: myShip, ward: this.sea.plates.wardShip() }).concat(witnessPins(this.sea.sim.world, this.sea.chartState.sightings), errandPins(this.sea.sim.world, this.sea.myId), matePins(this.sea.sim.world, myShip)); // JOB-1; CR-1: the witnesses; CR-4a: a companion who is far
     this.sea.pinsNow = this.sea.pinsNow.concat(this.signPins()); // MOB-5
     this.sea.chart.setPins(this.sea.pinsNow);
     this.sea.minimap.setPins(this.sea.pinsNow);

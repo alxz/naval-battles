@@ -21,6 +21,7 @@ import type { Captain } from './types';
  *               when men are left for it, else it is scuttled (M4e-5b).
  *  - `stepPrizes`: a prize that reaches any port's safe water is sold (the captor gets valueShare of its value);
  *    one that is still at sea after `seconds` is lost.
+ *  CR-4a: `keep`: she stays with the free captain (sim/squad.ts).
  *
  * Pure rules: numbers in data/boarding.json "prize".
  */
@@ -37,6 +38,8 @@ import { ECONOMY, crownOf } from './economy';
 import { STANDING, standingKey } from './standing';
 import careerJson from '../data/career.json';
 import type { Port } from './port';
+import { keepPrize } from './squad';
+import type { KeepOffer } from './squad';
 import type { PrizeChoice, PrizeParams, ShipState, World } from './types';
 
 /** The prize crew a prize of this class needs. */
@@ -58,8 +61,8 @@ export function prizeChoiceFor(world: World, captor: ShipState, prize: ShipState
   return 'sink';
 }
 
-/** M4-4: the choices the plunder window offers (the same checks as `applyPrizeChoice`), in the order of keys 1..4. */
-export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE, person = false): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
+/** M4-4: the choices the plunder window offers (the same checks as `applyPrizeChoice`), in the order of keys 1..5. `keep`: CR-4a, the offer of sim/squad.ts (a career only: without it there are four). */
+export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams = PRIZE, person = false, keep: KeepOffer | null = null): { choice: PrizeChoice; ok: boolean; crewAfter: number }[] {
   const crew = wholeCrew(captor);
   const prizeCrew = prizeCrewFor(prize.shipClass, p);
   return [
@@ -67,6 +70,7 @@ export function prizeOptions(captor: ShipState, prize: ShipState, p: PrizeParams
     { choice: 'prize', ok: !person && crew - prizeCrew >= 1, crewAfter: crew - prizeCrew },
     { choice: 'sink', ok: true, crewAfter: crew },
     { choice: 'release', ok: true, crewAfter: crew },
+    ...(keep ? [{ choice: 'keep' as const, ok: keep.ok, crewAfter: keep.left }] : []),
   ];
 }
 
@@ -208,7 +212,10 @@ export function applyPrizeChoice(world: World, captor: ShipState, prize: ShipSta
     return true;
   }
   let prizeCrew = 0;
-  if (choice === 'prize') {
+  if (choice === 'keep') {
+    prizeCrew = keepPrize(world, captor, prize); // CR-4a
+    if (prizeCrew === 0) return false;
+  } else if (choice === 'prize') {
     if (isHuman(world, prize.id)) return false; // LAN-2: a person cannot be sold: his ship is taken, sunk or let go
     prizeCrew = prizeCrewFor(prize.shipClass, p);
     if (wholeCrew(captor) - prizeCrew < 1) return false;

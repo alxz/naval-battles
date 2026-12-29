@@ -72,7 +72,7 @@ export class SeaInput {
     this.raiseKeys = RAISE_KEY_CODES.map((code) => keyboard.addKey(code));
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
-    this.choiceKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE, Phaser.Input.Keyboard.KeyCodes.FOUR].map((code) => keyboard.addKey(code)); // M4-4: the plunder window
+    this.choiceKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE, Phaser.Input.Keyboard.KeyCodes.FOUR, Phaser.Input.Keyboard.KeyCodes.FIVE].map((code) => keyboard.addKey(code)); // M4-4: the plunder window (5: CR-4a)
     this.backspaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
     keyboard.addCapture(Phaser.Input.Keyboard.KeyCodes.TAB); // the browser must not move the focus
     this.sea.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
@@ -242,14 +242,14 @@ export class SeaInput {
       if ((this.sea.enterKey && KD.JustDown(this.sea.enterKey)) || KD.JustDown(this.sea.keys.SPACE)) this.sea.boardScreen.key('ready');
       this.choiceKeys.forEach((k, i) => {
         if (!KD.JustDown(k)) return;
-        this.sea.boardScreen.key(i === 3 ? 'auto' : (i as 0 | 1 | 2));
+        if (i < 4) this.sea.boardScreen.key(i === 3 ? 'auto' : (i as 0 | 1 | 2));
       });
       // BS-1b: Q W E: where the men go
       ([['post0', this.sea.keys.Q], ['post1', this.sea.keys.W], ['post2', this.sea.keys.E]] as const).forEach(([k, key]) => key && KD.JustDown(key) && this.sea.boardScreen.key(k));
       [this.sea.keys.Z, this.sea.keys.S, this.sea.keys.G, this.sea.cursors.up, this.sea.cursors.down].forEach((k) => k && KD.JustDown(k));
       return;
     }
-    // M4-4: the plunder window: keys 1..4 decide; the ship takes no other order meanwhile (the sea waits).
+    // M4-4: the plunder window: keys 1..5 decide; the ship takes no other order meanwhile (the sea waits).
     if (this.sea.choiceNote) {
       // The detail message: Enter, Space or G (or a tap on OK) closes it.
       if ([this.sea.keys.SPACE, this.sea.keys.G, this.sea.enterKey].some((k) => k && Phaser.Input.Keyboard.JustDown(k))) this.sea.choiceNote = null;

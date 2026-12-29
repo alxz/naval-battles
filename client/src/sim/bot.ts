@@ -22,6 +22,7 @@ import { nearestPort, portsOf } from './port';
 import { paramsOfCharacter } from './character';
 import { inCare } from './governorJobs';
 import { recallEscort, guideOf, onDuty } from './convoy';
+import { isMate, recallMate } from './squad';
 import { BOTS, DAMAGE, SHIP_CLASSES, SURRENDER, PRIZE } from './data';
 import { nextRandom } from './random';
 import { onPostOrder } from './villageBots';
@@ -209,6 +210,11 @@ function doDuty(captain: Captain, enemy: ShipState | undefined): Command[] | nul
   }
   // VIL-9: an escort too far from its caravan breaks off and sails back.
   if (!ship.offender && !finishing && !ship.prizeOf && recallEscort(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
+  if (isMate(world, id)) {
+    // CR-4a: a companion too far from the captain breaks off; and she never boards: a beaten ship is his
+    if (!ship.offender && recallMate(world, ship, bot, enemy)) return cruise(world, bot, ship, params, islands, p);
+    return null;
+  }
   // M4-2 (D93): go alongside and board: a struck enemy (any hunter), or a slow, weakly manned one (pirates).
   if (enemy && !enemy.sunk && !(bot.ignore && bot.ignore.enemyId === enemy.id) && wantsToBoard(world, ship, params, enemy)) return boardApproach(world, bot, ship, params, enemy, islands, p);
   if (bot.mode === 'board') bot.mode = 'chase';
@@ -225,6 +231,7 @@ function liveInPeace(captain: Captain): Command[] {
   const { world, bot, ship, params, islands, p, commands } = captain;
   const id = ship.id;
   delete bot.siege;
+  if (isMate(world, id) && !ship.offender) return cruise(world, bot, ship, params, islands, p); // CR-4a: hurt or not, she stays with him: he brings her to a port
   const full = params.hullPoints;
   const port = nearestPortBySea(world, bot, ship, params, islands, portsForBot(bot, portsOf(islands), params, p, canUseHaven(ship, p)), p);
   if (port && !(bot.ward !== undefined && inCare(world, bot, ship)) && ship.hull < full * DAMAGE.port.maxShare - 1e-6 && paysAt(world, ship, port.port) && (world.arena || port.distance <= p.portSeekRange)) return sailToPort(world, bot, ship, params, islands, port, p);
@@ -262,7 +269,7 @@ function mayRescue(captain: Captain, enemy: ShipState): boolean {
   const distance = Math.hypot(enemy.x - ship.x, enemy.y - ship.y);
   const hullShare = ship.hull / params.hullPoints;
   const busy = bot.mode === 'chase' || bot.mode === 'engage' || bot.mode === 'ram' || bot.mode === 'finish';
-  if (busy || distance <= p.rescueEnemyM || ship.offender || hullShare < 0.5) return false;
+  if (busy || distance <= p.rescueEnemyM || ship.offender || hullShare < 0.5 || isMate(world, id)) return false;
   if (boatToRescue(world, ship, p.rescueSeekM)) return true;
   return !params.trader && (!!findToSeek(world, ship, SEA_EVENTS.botSeekM) || !!treasureToSeek(world, ship, SECRETS.botSeekM) || isDigging(world, id));
 }

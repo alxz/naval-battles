@@ -15,6 +15,7 @@ import { isOffenderOf, safePortIndex } from './law';
 import { PORTS } from './port';
 import { serves } from './relations';
 import { sideKey, villageNear } from './villages';
+import { doerOf } from './squad';
 import type { CaptainSkill, CareerState, ShipState, World } from './types';
 
 export type CaptainParams = (typeof careerJson)['captain'];
@@ -74,7 +75,7 @@ function fameOf(world: World, me: ShipState, p: CaptainParams): number {
   let n = 0;
   for (const e of world.events) {
     if (e.type === 'contractDone' && e.shipId === me.id) n += p.xp.job;
-    else if (e.type === 'sunk' && e.byShipId === me.id && e.shipId !== me.id) n += p.xp.sunk;
+    else if (e.type === 'sunk' && doerOf(world, e.byShipId) === me.id && doerOf(world, e.shipId) !== me.id) n += p.xp.sunk;
     else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice !== 'release') n += p.xp.prize;
     else if (e.type === 'villageStormed' && e.shipId === me.id && e.won) n += p.xp.village;
     else if (e.type === 'treasureDug' && e.shipId === me.id && !e.empty) n += p.xp.treasure;

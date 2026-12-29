@@ -27,6 +27,7 @@ import { mythMessage } from './myths';
 import { phaseMessage } from './night';
 import { whereWords } from './placeWords';
 import { refitMessage } from './shipyard';
+import { squadMessage } from './squadView';
 import { rumourText } from './tavern';
 import { toastMs } from './toasts';
 import { treasureMessage } from './treasureUi';
@@ -183,6 +184,10 @@ const SPEAKERS: readonly Speaker[] = [
   (e, { myId }) => {
     const m = captainMessage(e, myId); // CR-2
     return m && maybeToast(m, 7000, `CAPTAIN: ${m.title} ${m.line}`);
+  },
+  (e, { world, myId }) => {
+    const m = squadMessage(e, world, myId); // CR-4a
+    return m && maybeToast(m, 7000, `SQUADRON: ${m.title}`);
   },
   crew,
   (e, { myId }) => {

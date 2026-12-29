@@ -88,6 +88,12 @@ export function troublesOf(w: World): string[] {
   if (twice((w.boardings ?? []).flatMap((b) => [b.attackerId, b.defenderId]))) out.push('a ship in two boardings');
   if (twice((w.landings ?? []).map((l) => l.shipId))) out.push('a ship in two landings');
   if (twice((w.contracts ?? []).map((c) => c.shipId))) out.push('a captain with two jobs');
+  for (const m of w.career?.squad ?? []) {
+    // CR-4a
+    const s = w.ships.find((q) => q.id === m.shipId);
+    if (!s || s.sunk || s.prizeOf || !w.bots.some((b) => b.shipId === m.shipId)) out.push('a companion who is none');
+    else if (s.team !== 0 && w.tick % 30 > 3) out.push('a companion in a strange team');
+  }
   return [...new Set(out)];
 }
 

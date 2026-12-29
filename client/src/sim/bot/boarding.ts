@@ -7,6 +7,7 @@ import { isPirate } from '../nation';
 import { mayFight } from '../peace';
 import { protectedByPort } from '../law';
 import { escortSpares } from '../convoy';
+import { isMate } from '../squad';
 import { BOTS, ORDERS, SHIP_CLASSES, BOARDING } from '../data';
 import type { BoardingParams, BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
 import { avoidLand, landLook, onLeeShore } from './land';
@@ -28,6 +29,7 @@ export function mateOn(world: World, bot: BotState, ship: ShipState, enemy: Ship
  * as this bot knows it) is much smaller. Never in a port's safe water, never with an offence on its name, never in peace.
  */
 export function wantsToBoard(world: World, ship: ShipState, params: ShipParams, enemy: ShipState, b: BoardingParams = BOARDING): boolean {
+  if (isMate(world, ship.id)) return false; // CR-4a: a beaten ship is the captain's
   if (world.arena?.peace || ship.offender || (ship.boardCooldown ?? 0) > 0) return false;
   if (inTruce(world, ship.id, enemy.id)) return false; // M4g-2: no new boarding in the pause after one
   if (inPlunderWindow(world, enemy.id)) return false; // MP-10: a prize waiting for her captor's choice

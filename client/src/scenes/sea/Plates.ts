@@ -23,6 +23,7 @@ import { woundList } from '../../view/woundView';
 import { caravanMarkOf } from '../../sim/convoy';
 import { markColour, markTag } from '../../view/caravanMark';
 import { neutralTo } from '../../sim/career';
+import { isMate } from '../../sim/squad';
 import { gunNotches } from '../../view/strips';
 import { goalsButton, goalsIconPc, starIcon } from '../../view/messageLog';
 import { bosunNote, autoNote } from '../../view/helmNotes';
@@ -94,7 +95,7 @@ export class Plates {
     const aimId = this.sea.joystick.helpOn() ? this.sea.joystick.stickShip() : this.sea.touch ? (this.sea.aim.aimTouch?.targetId ?? null) : this.sea.aim.aimLockPc;
     const chaseId = this.sea.course.chase?.id ?? null;
     const wardId = this.wardShip()?.id; // CR-3b: the merchant in your care is a friend: a raider goes first on the card, no word about raking her
-    const picked = pickTarget(this.sea.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team || sh.id === wardId }])), chaseId, aimId);
+    const picked = pickTarget(this.sea.sim.world.ships.flatMap((sh, i) => (sh.id === myShip.id || sh.sunk || isMate(this.sea.sim.world, sh.id) ? [] : [{ id: sh.id, distanceM: Math.hypot(sh.x - myShip.x, sh.y - myShip.y), shown: known[i]?.shown ?? true, dot: known[i]?.dot ?? false, friend: sh.team === myShip.team || sh.id === wardId }])), chaseId, aimId);
     const target = picked === null ? undefined : this.sea.ship(picked);
     this.sea.signTarget = target && !target.sunk && target.team !== myShip.team && target.id !== wardId ? target.id : null;
     this.sea.signButton?.update(this.sea.started && !this.sea.paused && !myShip.sunk && !this.sea.ended && !this.sea.windows.any('chart', 'menu') && !this.sea.screenTaken() && this.sea.thumbs.hasMates(), this.sea.signTarget !== null, cam.width, cam.height, this.sea.touch !== null);

@@ -12,6 +12,7 @@ import { humanIds, isHuman } from './captains';
 import { applyCommand } from './commands';
 import { ISLANDS, SHIP_CLASSES } from './data';
 import { isOutlaw } from './payouts';
+import { doerOf, isMate } from './squad';
 import type { Port } from './port';
 import { openWaterSpot } from './spawn';
 import type { BotState, Contract, ContractKind, ShipState, Village, World } from './types';
@@ -34,7 +35,7 @@ export const inJob = (world: World, shipId: number): boolean => (world.contracts
 export function sendable(world: World, ship: ShipState): boolean {
   const p = SHIP_CLASSES[ship.shipClass];
   const bot = world.bots.find((b) => b.shipId === ship.id);
-  if (!p || p.trader || !bot || ship.sunk || ship.struck || ship.abandoned || ship.prizeOf || ship.offender || isHuman(world, ship.id)) return false;
+  if (!p || p.trader || !bot || ship.sunk || ship.struck || ship.abandoned || ship.prizeOf || ship.offender || isHuman(world, ship.id) || isMate(world, ship.id)) return false;
   if (bot.renegade || bot.escortOf !== undefined || bot.villageId !== undefined || bot.beat || boardingOf(world, ship.id) || landingOf(world, ship.id)) return false;
   return ship.hull >= p.hullPoints * MISSIONS.minHullShare && !inJob(world, ship.id) && !captainNear(world, ship, MISSIONS.clearOfCaptainM);
 }
@@ -220,8 +221,8 @@ export function missionProgress(world: World, c: Contract, me: ShipState): Missi
   const won = (): MissionProgress => (c.there ? 'done' : 'held');
   for (const e of world.events) {
     if (e.type === 'villageStormed' && e.villageId === v.id) return e.won ? 'fallen' : won();
-    if (e.type === 'sunk' && e.shipId === raiderId) return e.byShipId === me.id ? 'done' : won();
-    if (e.type === 'captured' && e.shipId === raiderId) return e.byShipId === me.id ? 'done' : won();
+    if (e.type === 'sunk' && e.shipId === raiderId) return doerOf(world, e.byShipId) === me.id ? 'done' : won();
+    if (e.type === 'captured' && e.shipId === raiderId) return doerOf(world, e.byShipId) === me.id ? 'done' : won();
   }
   if (raider && !beaten(raider) && v.owner === sideKey(world, raider)) return 'fallen';
   if (beaten(raider)) return won();

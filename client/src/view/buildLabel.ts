@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'LAN: the page of a captain gets only what his lookout sees; far ships, true flags and the dice stay at the host. The host counts the settling of the guns. About three times less data on the line. The battle log tells what you saw; the whole story of the sea is at /logs/sea of the host.';
+export const BUILD_NOTE = 'Career: a taken warship can stay with you as a companion (from captain level 3, key 5 in the plunder window). She sails astern, waits and mends with you, fights whom you fight, and what she does is on your name. A plate shows her hull, her men and what she does. If she sinks, she and her men are gone.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

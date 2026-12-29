@@ -111,7 +111,7 @@ export class BoardingChapter {
       this.log.add(now, `OLD SHIP: ${who(world, e.byShipId)} scuttles its old ${e.shipClass} (too few men to sail her to port)`);
     } else if (e.type === 'prizeChoice') {
       this.prizeChoices[e.choice] = (this.prizeChoices[e.choice] ?? 0) + 1;
-      const what = e.choice === 'prize' ? `sends it as a prize to port (${e.prizeCrew} men)` : e.choice === 'sink' ? 'scuttles it' : e.choice === 'release' ? 'lets it go' : 'moves to it';
+      const what = e.choice === 'prize' ? `sends it as a prize to port (${e.prizeCrew} men)` : e.choice === 'sink' ? 'scuttles it' : e.choice === 'release' ? 'lets it go' : e.choice === 'keep' ? `keeps her as a companion (${e.prizeCrew} men)` : 'moves to it';
       this.log.add(now, `PRIZE: ${who(world, e.byShipId)} ${what}: ${who(world, e.shipId)}`);
     } else if (e.type === 'salvage') {
       this.log.add(now, `SALVAGE: ${who(world, e.byShipId)} sinks the beaten ${who(world, e.shipId)} and salvages ${e.gold} gold and ${e.men} men`);
