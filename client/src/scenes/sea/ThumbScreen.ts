@@ -82,11 +82,11 @@ export class ThumbScreen {
     this.sea.controls = new ControlsWindow(this.sea, () => this.setupChanged());
   }
 
-  /** MOB-1: every frame on a touch screen: a fight or a quiet sea, and what stands on the screen for it. */
+  /** MOB-1 (UI-12: a computer too): every frame: a fight or a quiet sea, and what stands on the screen for it. */
   stepScreen(me: ShipState): void {
-    if (!this.sea.touch) return;
     const world = this.sea.sim.world;
-    if (this.sea.arena) return this.sea.touch.setLook({ guns: true, tools: true, corner: false, stick: false, padAlpha: 1 });
+    if (this.sea.arena && !this.sea.touch) return void (this.sea.look = screenLook('fight', false, false));
+    if (this.sea.arena) return this.sea.touch!.setLook({ guns: true, tools: true, corner: false, stick: false, padAlpha: 1 });
     const nowS = worldSeconds(world);
     let foeM = Infinity;
     const foes: { id: number; m: number }[] = [];
@@ -107,13 +107,14 @@ export class ThumbScreen {
     const beasts = beastParts(world); // HYD-1
     for (const b of beasts) foeM = Math.min(foeM, Math.hypot(b.x - me.x, b.y - me.y));
     if (inSafeWater(me.x, me.y)) foeM = Infinity; // nobody fights in the safe water of a port
-    const danger = nowS < this.sea.dangerUntil || me.offender !== undefined || (this.sea.aim.aimTouch !== null && this.sea.time.now < this.sea.aim.aimTouch.until) || (!!params && !me.sunk && gunsLoading(me, params));
+    const danger = nowS < this.sea.dangerUntil || me.offender !== undefined || (this.sea.aim.aimTouch !== null && this.sea.time.now < this.sea.aim.aimTouch.until) || this.sea.time.now < this.sea.aim.aimShowUntil || (!!params && !me.sunk && gunsLoading(me, params));
     const was = this.sea.screenMode.mode;
     const mode = stepScreenMode(this.sea.screenMode, { foeM, danger }, nowS, viewJson.screenMode);
     if (mode !== was) {
       this.sea.fightZoom = null;
       this.sea.noteTouch(mode === 'fight' ? `the screen of a fight (${foeM < Infinity ? `an enemy at ${Math.round(foeM)} m` : 'danger'})` : 'the screen of a quiet sea');
     }
+    if (!this.sea.touch) return void (this.sea.look = screenLook(mode, false, false));
     const aimed = this.sea.joystick.picked?.kind === 'ship' ? this.sea.joystick.picked.id : this.sea.aim.aimTouch !== null && this.sea.time.now < this.sea.aim.aimTouch.until ? this.sea.aim.aimTouch.targetId : null;
     this.sea.framed = mode === 'fight' ? framedFoe(foes.filter((f) => f.m <= viewJson.screenMode.leaveM), this.sea.framed, aimed, viewJson.fightCamera.switchShare) : null;
     if (this.sea.screenTaken() || this.sea.paused) this.sea.mapBigUntil = 0;

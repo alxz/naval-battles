@@ -76,3 +76,8 @@ export function ammoSlots(ship: ShipState): AmmoSlot[] {
     };
   });
 }
+
+/** UI-12: on a quiet sea only the kind in the guns; all three in a fight and for a moment after you changed it. */
+export function slotsInView(slots: AmmoSlot[], all: boolean): AmmoSlot[] {
+  return all ? slots : slots.filter((s) => s.loaded);
+}

@@ -1,5 +1,5 @@
 // CR-4a: what the captain sees and hears of his companion: the plate, the green name over her, the pin when she is far, the news.
-// Pure: no Phaser (scenes/SquadPlate.ts draws it).
+// Pure: no Phaser (scenes/SquadPad.ts draws it).
 import { wholeCrew } from '../sim/condition';
 import { SHIP_CLASSES } from '../sim/data';
 import { SQUAD, isMate, mateEntry, matesOf } from '../sim/squad';
@@ -11,6 +11,13 @@ import type { TaskPin } from './jobPins';
 export const MATE_GREEN = '#7dff8a';
 
 export const mateName = (ship: Pick<ShipState, 'name' | 'shipClass'> | undefined): string => (ship?.name ?? ship?.shipClass ?? 'SHE').toUpperCase();
+
+/** UI-12: a name from long to short, for a narrow plate; an article alone is no name. */
+export function shortNames(name: string): string[] {
+  const words = name.split(' ');
+  const from = words.length > 1 && /^(THE|LA|LE|EL|LOS|LAS|LES|DE)$/.test(words[0]!) ? 1 : 0;
+  return [name, words.slice(from, from + 2).join(' '), words[from]!].filter((s, i, all) => all.indexOf(s) === i);
+}
 
 /** What she is doing, in one word. */
 export function mateDoes(world: World, ship: ShipState): { word: string; good: boolean } {
@@ -40,16 +47,37 @@ export interface MatePlate {
   men: string;
   hull: number; // 0..1
   does: { word: string; good: boolean };
+  /** UI-12: hull, men and metres too; else only her name and what she does. */
+  full: boolean;
 }
 
-/** The plates; none without a companion. A computer: over the minimap and the orders (squadPad.ts), upward. A touch screen: under the minimap, downward (the left side has the status word and the wounds). */
-export function matePlates(world: World, me: ShipState, l: Pick<HudLayout, 'minimap'>, touch: boolean): MatePlate[] {
+const HURT = 0.75; // (what a crew can mend at sea)
+
+/** UI-12: she needs a look: hurt, short of men, in trouble, in a fight, or not at your side. */
+export function mateNeedsLook(world: World, me: ShipState, ship: ShipState): boolean {
+  const params = SHIP_CLASSES[ship.shipClass];
+  const does = mateDoes(world, ship);
+  return ship.hull < (params?.hullPoints ?? 1) * HURT - 1e-6 || wholeCrew(ship) < (params?.sailCrew ?? 0) || !does.good || mateInFight(world, ship) || Math.hypot(ship.x - me.x, ship.y - me.y) > SQUAD.closeM;
+}
+
+export const mateInFight = (world: World, ship: ShipState): boolean => ['FIGHTS', 'ATTACKS', 'BOARDED!'].includes(mateDoes(world, ship).word);
+
+/** The plates; none without a companion. A computer: over the minimap and (`pad`) the orders (squadPad.ts), upward. A touch screen: under the minimap, downward (the left side has the status word and the wounds).
+ * `fight`: the screen of a fight: everything about her; `low`: the smallest phones have no room for the numbers. */
+export function matePlates(world: World, me: ShipState, l: Pick<HudLayout, 'minimap'>, touch: boolean, now: { fight: boolean; pad: boolean; low?: boolean } = { fight: true, pad: true }): MatePlate[] {
   const w = touch ? 112 : l.minimap.w;
-  const h = 34;
   const m = l.minimap;
-  return matesOf(world).map((ship, i) => ({
+  let y = touch ? m.y + m.h + 10 : m.y - 20 - (now.pad ? 55 : 0);
+  const place = (h: number): Rect => {
+    if (!touch) y -= h + 3;
+    const r = { x: touch ? m.x + m.w - w : m.x, y, w, h };
+    if (touch) y += h + 3;
+    return r;
+  };
+  return matesOf(world).map((ship) => ({ ship, full: now.fight || mateNeedsLook(world, me, ship) })).map(({ ship, full }) => ({
     id: ship.id,
-    r: touch ? { x: m.x + m.w - w, y: m.y + m.h + 10 + i * (h + 3), w, h } : { x: m.x, y: m.y - 20 - 55 - (i + 1) * (h + 3), w, h },
+    full,
+    r: place(touch ? (full && !now.low ? 47 : 34) : full ? 34 : 24),
     name: mateName(ship),
     about: ship.shipClass.toUpperCase(),
     metres: `${Math.round(Math.hypot(ship.x - me.x, ship.y - me.y) / 10) * 10} M`,

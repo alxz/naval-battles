@@ -32,7 +32,7 @@ describe('L10N-1 the phrase in the language of the player', () => {
     expect(tr('PAUSED')).toBe('PAUSE');
   });
   it('a number has its forms: 1 день, 2 дня, 5 дней', () => {
-    const days = (n: number): string => trn('{1} MIN AT SEA, LEFT {0} DAY AGO', '{1} MIN AT SEA, LEFT {0} DAYS AGO', n, 9);
+    const days = (n: number): string => trn('{1} AT SEA, LEFT {0} DAY AGO', '{1} AT SEA, LEFT {0} DAYS AGO', n, '9 MIN');
     expect([days(1), days(2)]).toEqual(['9 MIN AT SEA, LEFT 1 DAY AGO', '9 MIN AT SEA, LEFT 2 DAYS AGO']);
     speak('ru');
     expect([1, 2, 5, 11, 21, 22].map((n) => /\d+ (Д\S+)/.exec(days(n))![1])).toEqual(['ДЕНЬ', 'ДНЯ', 'ДНЕЙ', 'ДНЕЙ', 'ДЕНЬ', 'ДНЯ']);

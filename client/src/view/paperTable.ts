@@ -1,8 +1,8 @@
 // JOB-1 (your test 22 Dec): MESSAGES and GOALS are written as tables on parchment. This file makes the lines of such a table: the words cut to
 // the columns, a header, a section band, a thin rule between two records. Pure: no Phaser (scenes/PaperTable.ts draws the lines).
+import { clockText } from './timeSpan';
 import { wrapWords } from './boardingUi';
 import type { LogMessage } from './messageLog';
-import { clockText } from './messageLog';
 import type { GoalsPage } from './goalsPage';
 import { shown } from './lang';
 
@@ -35,7 +35,7 @@ export function columnStarts(fixed: readonly number[]): number[] {
   return out;
 }
 
-export const MESSAGE_COLUMNS = [4, 6] as const; // NO., TIME
+export const MESSAGE_COLUMNS = [4, 8] as const; // NO., TIME
 
 /** MESSAGES: one record a message, the newest on top, numbered as they came (`total` = every message so far, also those that fell out of the log). */
 export function messageTable(items: readonly LogMessage[], total: number, chars: number): PaperLine[] {

@@ -7,6 +7,7 @@ import { migrateLegacyPlayer } from '../sim/captains';
 import { addNewVillages } from '../sim/villages';
 import type { World } from '../sim/types';
 import { tr, trn } from './lang';
+import { spanWords } from './timeSpan';
 
 export const SESSION_KEY = 'naval.session';
 /** VB-1f: the last Solo battle, in the memory that lives on when the browser itself is closed (an iPad does that in its sleep). */
@@ -85,10 +86,10 @@ export function loadLast(store: StorageLike | null = lastingStorage(), now: numb
 export function lastBattleWords(s: SessionSnapshot, now: number = Date.now()): string {
   const min = Math.floor(s.world.tick / STEPS_PER_MINUTE);
   const ago = Math.max(0, Math.round((now - s.savedAt) / 60000));
-  if (ago < 2) return tr('{0} MIN AT SEA, LEFT JUST NOW', min);
-  if (ago < 90) return tr('{0} MIN AT SEA, LEFT {1} MIN AGO', min, ago);
-  if (ago < 48 * 60) return tr('{0} MIN AT SEA, LEFT {1} H AGO', min, Math.round(ago / 60));
-  return trn('{1} MIN AT SEA, LEFT {0} DAY AGO', '{1} MIN AT SEA, LEFT {0} DAYS AGO', Math.round(ago / 1440), min);
+  const sea = spanWords(min);
+  if (ago < 2) return tr('{0} AT SEA, LEFT JUST NOW', sea);
+  if (ago < 48 * 60) return tr('{0} AT SEA, LEFT {1} AGO', sea, spanWords(ago < 24 * 60 ? ago : ago - (ago % 60)));
+  return trn('{1} AT SEA, LEFT {0} DAY AGO', '{1} AT SEA, LEFT {0} DAYS AGO', Math.round(ago / 1440), sea);
 }
 
 /** The battle as text. The version is written HERE and nowhere else (AUD-1a: the scene wrote 1, the reader wanted 2, and no battle ever came back). AU2-1a: only the end of the log goes with it: the log was 19 parts of 20 of a long career. */

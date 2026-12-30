@@ -74,14 +74,6 @@ export class MessageLog {
   }
 }
 
-/** Game time as MM:SS (minutes may pass 99). */
-export function clockText(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const mm = Math.floor(s / 60);
-  const ss = s % 60;
-  return `${mm < 10 ? '0' : ''}${mm}:${ss < 10 ? '0' : ''}${ss}`;
-}
-
 /** A computer: the icons of GOALS and MESSAGES are 12 x 12 pictures drawn twice as big. */
 const ICON_H_PC = 24;
 /** A computer: the top edge of the icon column (under the icons at 8..24 and the hint line). */

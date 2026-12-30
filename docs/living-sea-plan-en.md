@@ -252,5 +252,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | L10N-5 | Fights, legends, gazette and LAN in three languages | Done 29 Dec, `dev-log-l10n-5.md` |
 | KID-1 | Guide for young sailors | Done 29 Dec, `dev-log-kid-1.md` |
 | CR-4b2 | Companion: rest, repair, distance | Done 30 Dec, `dev-log-cr-4b2.md` |
+| UI-12 | A quiet screen | Done 30 Dec, `dev-log-ui-12.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

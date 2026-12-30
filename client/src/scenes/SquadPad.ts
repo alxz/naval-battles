@@ -4,7 +4,7 @@ import type { SquadOrder } from '../sim/types';
 import type { Rect } from '../view/hudLayout';
 import { SQUAD_KEYS, SQUAD_ORDERS, SQUAD_WORDS } from '../view/squadPad';
 import type { SquadPadLayout } from '../view/squadPad';
-import { MATE_GREEN } from '../view/squadView';
+import { MATE_GREEN, shortNames } from '../view/squadView';
 import type { MatePlate } from '../view/squadView';
 import { BoardPainter, INK } from './BoardPainter';
 import { drawSquadSign, pressZone, setZone } from './squadSign';
@@ -22,6 +22,7 @@ export interface SquadPadHooks {
 export class SquadPad {
   private readonly ui: BoardPainter;
   private readonly scene: Phaser.Scene;
+  private readonly touch: () => boolean;
   private readonly plateZones: Phaser.GameObjects.Zone[];
   private readonly orderZones: Phaser.GameObjects.Zone[];
   private readonly buttonZone: Phaser.GameObjects.Zone;
@@ -30,8 +31,9 @@ export class SquadPad {
   private openUntil = 0;
   private drawn = '';
 
-  constructor(scene: Phaser.Scene, hooks: SquadPadHooks) {
+  constructor(scene: Phaser.Scene, hooks: SquadPadHooks, touch: () => boolean) {
     this.scene = scene;
+    this.touch = touch;
     this.ui = new BoardPainter(scene, DEPTH);
     this.plateZones = [0, 1].map((i) => pressZone(scene, DEPTH + 1, () => this.plates[i] && hooks.onPlate(this.plates[i].id)));
     this.orderZones = SQUAD_ORDERS.map((o) =>
@@ -59,6 +61,11 @@ export class SquadPad {
 
   close(): void {
     this.openUntil = 0;
+  }
+
+  /** Her plate (the first one). */
+  plateRect(): Rect | null {
+    return this.plates[0]?.r ?? null;
   }
 
   /** What it covers now (a press there is no shot). */
@@ -91,12 +98,32 @@ export class SquadPad {
     const { r } = p;
     u.plate(r, INK.panel, 0x54a86a, 0.8);
     const right = r.x + r.w - 5;
-    u.text('small', [p.name, p.name.split(' ')[0]!], r.x + 5, r.y + 4, MATE_GREEN, 0, r.w - 48);
+    const name = shortNames(p.name);
+    const ink = p.does.good ? '#ffe066' : '#ff9a8a';
+    if (this.touch()) {
+      // UI-12: big letters on a phone: her name, what she does; the numbers when they matter
+      u.text('wide', name, r.x + 5, r.y, MATE_GREEN, 0, r.w - 10);
+      u.text('wide', p.does.word, r.x + 5, r.y + (p.full ? 13 : 15), ink, 0, r.w - 10);
+      if (p.full) this.hull(p, r.y + 30 + (r.h < 40 ? 0 : 1));
+      if (r.h < 40) return;
+      u.text('main', p.men.split(' ')[0]!, r.x + 5, r.y + 36, '#cfe6f7', 0);
+      return void u.text('main', p.metres, right, r.y + 36, '#cfe6f7', 1);
+    }
+    if (!p.full) {
+      u.text('small', name, r.x + 5, r.y + 3, MATE_GREEN, 0, r.w - 10);
+      return void u.text('small', p.does.word, r.x + 5, r.y + 13, ink, 0, r.w - 10);
+    }
+    u.text('small', name, r.x + 5, r.y + 4, MATE_GREEN, 0, r.w - 48);
     u.text('small', p.metres, right, r.y + 4, '#cfe6f7', 1);
-    u.g.fillStyle(0x334a5c, 1).fillRect(r.x + 5, r.y + 15, r.w - 10, 3);
-    u.g.fillStyle(p.hull > 0.5 ? 0x5ad05a : p.hull > 0.3 ? 0xffc040 : 0xff6a4a, 1).fillRect(r.x + 5, r.y + 15, Math.max(1, Math.round((r.w - 10) * p.hull)), 3);
+    this.hull(p, r.y + 15);
     u.text('small', p.men, r.x + 5, r.y + 22, '#cfe6f7', 0);
-    u.text('small', p.does.word, right, r.y + 22, p.does.good ? '#ffe066' : '#ff9a8a', 1);
+    u.text('small', p.does.word, right, r.y + 22, ink, 1);
+  }
+
+  private hull(p: MatePlate, y: number): void {
+    const w = p.r.w - 10;
+    this.ui.g.fillStyle(0x334a5c, 1).fillRect(p.r.x + 5, y, w, 3);
+    this.ui.g.fillStyle(p.hull > 0.5 ? 0x5ad05a : p.hull > 0.3 ? 0xffc040 : 0xff6a4a, 1).fillRect(p.r.x + 5, y, Math.max(1, Math.round(w * p.hull)), 3);
   }
 
   private orders(pad: SquadPadLayout, now: SquadOrder | null, open: boolean): void {

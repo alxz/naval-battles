@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Career: ships at peace no longer stop repairs at sea, an enemy does within 350 m, and the screen says why. Your companion lies to beside you and mends, and a port gives her a full crew. New order MEND (key comma). CLOSE at 50, 100 or 300 m: X, or hold the button on a phone.';
+export const BUILD_NOTE = 'A quiet screen: the buttons of a fight come at 250 m, on a computer too. On a calm sea one frame of shot and a small plate of your companion: name and what she does; the rest when she is hurt, fights or falls behind. Large letters on a phone. The ship card stays live while the crew mends at sea, with the time that is left.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -1,5 +1,5 @@
+import { clockText as timeText } from '../view/timeSpan';
 import type Phaser from 'phaser';
-import { clockText } from '../view/messageLog';
 import type { LogMessage } from '../view/messageLog';
 import { shortMessage } from '../view/shortMessage';
 import { letters, setLetters } from '../view/letters';
@@ -185,8 +185,8 @@ export class PhoneLog {
       g.fillStyle(0x2d4868, 1).fillRect(x + 11, ry + 3, side, side);
       r.icon.setTexture(`bi-${s.icon}`).setScale(look.icon).setPosition(x + 11 + Math.floor(side / 2), ry + 3 + Math.floor(side / 2)).setVisible(true);
       const right = x + w - 20;
-      paint(r.time, clockText(m.atSeconds), INK.dim).setPosition(right, cy + 1).setVisible(true);
-      let vx = right - 38;
+      paint(r.time, timeText(m.atSeconds), INK.dim).setPosition(right, cy + 1).setVisible(true);
+      let vx = right - 48;
       if (s.value) {
         if (s.value.icon) {
           r.valueIcon.setTexture(`bi-${s.value.icon}`).setPosition(vx - 6, cy).setVisible(true);

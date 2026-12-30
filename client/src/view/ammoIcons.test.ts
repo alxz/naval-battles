@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../sim/world';
-import { AMMO_ICON_ROWS, ammoIconPixels, ammoIconSize, ammoSlots } from './ammoIcons';
+import { AMMO_ICON_ROWS, ammoIconPixels, ammoIconSize, ammoSlots, slotsInView } from './ammoIcons';
 
 describe('ammoIcons (M3 step 4c)', () => {
   it('every icon is small and uses only known colour letters', () => {
@@ -24,5 +24,11 @@ describe('ammoIcons (M3 step 4c)', () => {
     slots = ammoSlots(ship);
     expect(slots.find((s) => s.type === 'grape')).toMatchObject({ count: '0', empty: true, loaded: false });
     expect(slots.find((s) => s.loaded)?.type).toBe('round');
+  });
+
+  it('UI-12: a quiet sea shows only the kind in the guns', () => {
+    const slots = ammoSlots(createWorld(1).ships[0]!);
+    expect(slotsInView(slots, true)).toHaveLength(3);
+    expect(slotsInView(slots, false).map((s) => s.type)).toEqual(['round']);
   });
 });

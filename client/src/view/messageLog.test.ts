@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlaps } from './hudLayout';
 import { hudLayout, touchButtonRects } from './hudLayout';
-import { goalsButton, goalsIconPc, messagesIcon, paperButton, clockText, LOG_LIMIT, MessageLog, PAGE_SIZE, pageCount, pageOf, keptInLog } from './messageLog';
+import { goalsButton, goalsIconPc, messagesIcon, paperButton, LOG_LIMIT, MessageLog, PAGE_SIZE, pageCount, pageOf, keptInLog } from './messageLog';
 import type { LogMessage } from './messageLog';
 
 const msg = (n: number, line = 'YOU LOST 5 MEN, THEY LOST 8'): LogMessage => ({ atSeconds: n, title: 'BOARDING WON!', line, good: true });
@@ -15,13 +15,6 @@ describe('messageLog', () => {
     expect(log.version).toBe(LOG_LIMIT + 5);
     log.clear();
     expect(log.items.length).toBe(0);
-  });
-
-  it('writes the game time as MM:SS', () => {
-    expect(clockText(0)).toBe('00:00');
-    expect(clockText(75.9)).toBe('01:15');
-    expect(clockText(6000)).toBe('100:00');
-    expect(clockText(-3)).toBe('00:00');
   });
 
 });

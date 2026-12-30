@@ -238,6 +238,12 @@ export class ShipConsole {
         const ty = cy + Math.round((rowH - px) / 2) - (px === 16 ? 2 : 1);
         this.text(c.label, px, c.dim ? GREY : LABEL, cx + ICON_BOX + GAP, ty);
         this.text(c.value, px, c.dim ? GREY : INK.plain, cx + cellW - 12, ty, true);
+        if (c.share !== undefined) {
+          const bar = { x: cx + ICON_BOX + GAP, y: cy + rowH - 2, w: cellW - 12 - ICON_BOX - GAP };
+          const share = Math.max(0, Math.min(1, c.share));
+          g.fillStyle(0x4a3418, 0.35).fillRect(bar.x, bar.y, bar.w, 2);
+          g.fillStyle(share > 0.5 ? 0x2f7d3a : share > 0.3 ? 0xb06a10 : 0xa02a1a, 1).fillRect(bar.x, bar.y, Math.round(bar.w * share), 2);
+        }
       });
       y += Math.ceil(s.cells.length / cols) * rowH;
       if (s.note && noteH > 0) {

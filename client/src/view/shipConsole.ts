@@ -2,6 +2,7 @@
 // In Solo it shows what is aboard as a compact table: a picture, a name and a number for every kind of thing. Pure: it makes the
 // cells; scenes/ShipConsole.ts draws them in as many columns as the screen holds.
 import { cheerWords } from './aboard';
+import { mendWords } from './repairNote';
 import { REFIT_PLACES, refitLevel } from '../sim/refit';
 import { PLACE_NAMES, roman } from './shipyard';
 import { careerSection } from './careerView';
@@ -20,6 +21,7 @@ export interface CardCell {
   label: string; // capitals, short
   value: string;
   dim: boolean; // nothing of it aboard: drawn grey
+  share?: number; // UI-12: 0..1, a thin bar under the line
 }
 
 export interface CardSection {
@@ -55,14 +57,16 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
   const veterans = Math.min(crew, Math.floor((ship.veterancy ?? 0) * crew + 1e-9));
   const items = Math.floor(stock.items);
   const kind = (icon: IconKey, label: string): CardCell => cell(icon, label, items > 0 ? '1/WAVE' : '0', items <= 0);
+  const mend = mendWords(world, ship);
   const hold = Math.round((ship.cargo ?? 0) * 100);
   const sections: CardSection[] = [
     {
       title: 'SHIP',
       cells: [
         cell('coin', 'GOLD', goldOf(world, ship)),
-        cell('hull', 'HULL', `${hull}/${p?.hullPoints ?? hull}`),
-        cell('sail', 'SAILS', `${sails}/${p?.sailPoints ?? sails}`),
+        { ...cell('hull', 'HULL', `${hull}/${p?.hullPoints ?? hull}`), share: ship.hull / Math.max(1, p?.hullPoints ?? 1) },
+        { ...cell('sail', 'SAILS', `${sails}/${p?.sailPoints ?? sails}`), share: sails / Math.max(1, p?.sailPoints ?? 1) },
+        ...(mend === '' ? [] : [cell('check', 'REPAIR', mend)]), // UI-12
         ...(hold > 0 ? [cell('barrel', 'HOLD|cargo', `${hold}%`)] : []),
       ],
     },

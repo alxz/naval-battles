@@ -3,7 +3,8 @@ import { loadableAmmo } from '../../sim/ammo';
 import { seaCause } from '../../sim/causes';
 import { villageOfOwner } from '../../sim/villageGuns';
 import { sailShare, crewShare } from '../../sim/condition';
-import { ammoSlots } from '../../view/ammoIcons';
+import { ammoSlots, slotsInView } from '../../view/ammoIcons';
+import type { AmmoSlot } from '../../view/ammoIcons';
 import { PORTS, inSafeWater } from '../../sim/port';
 import { repairNote } from '../../view/repairNote';
 import { rakeNow, rakeWords, RAKE_COLOUR } from '../../view/rakeView';
@@ -65,7 +66,7 @@ type Sea = Pick<
   'game' | 'xmas' | 'time' | 'pauseMenu' | 'arenaResults' | 'rosterMemory' | 'goals' | 'roster' | 'scale' | 'houses' | 'pinsNow' | 'boardToast' |
   'choiceNote' | 'banner' | 'captainStar' | 'messages' | 'messageLog' | 'strips' | 'ammoMenu' | 'bosun' | 'helmNotes' | 'boardingUi' | 'fights' |
   'toastFading' | 'boardScreen' | 'windowRects' | 'enterKey' | 'anyCardOpen' | 'dim' | 'captainsRead' | 'rakeSign' | 'aimNote' | 'targetWindowId' |
-  'targetWindow' | 'uiLockUntil' | 'say'
+  'targetWindow' | 'uiLockUntil' | 'say' | 'look'
 >;
 
 /** AU2-9: the plates and messages over the sea: your ship, the target card, GOALS and MESSAGES, the word of the bosun, boarding, the banner at the end. */
@@ -74,6 +75,17 @@ export class Plates {
 
   constructor(sea: Sea) {
     this.sea = sea;
+  }
+
+  private shot: { type: string; until: number } | null = null;
+
+  /** UI-12: the frames of shot over the guns panel: one on a quiet sea; all three in a fight, and for a moment after another kind was loaded. */
+  private shotFrames(me: ShipState): AmmoSlot[] {
+    const slots = ammoSlots(me);
+    const type = slots.find((x) => x.loaded)?.type ?? '';
+    const now = this.sea.time.now;
+    if (this.shot?.type !== type) this.shot = { type, until: this.shot ? now + viewJson.screenMode.ammoSeconds * 1000 : 0 };
+    return slotsInView(slots, this.sea.look.guns || now < this.shot.until);
   }
 
   private toastSlot: 'top' | 'bottom' = 'top'; // HC-5
@@ -133,7 +145,7 @@ export class Plates {
       hullMax: params?.hullPoints ?? 1,
       sailShare: sailShare(myShip),
       crewShare: crewShare(myShip),
-      ammoSlots: ammoSlots(myShip),
+      ammoSlots: this.shotFrames(myShip),
       gunHudAlpha: this.sea.gunHudAlpha,
       coveredRightPx: this.sea.panel.openWidthCss() / layout.cssZoom,
       sailing,

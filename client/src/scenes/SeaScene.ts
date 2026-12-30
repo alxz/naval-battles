@@ -253,7 +253,7 @@ export class SeaScene extends Phaser.Scene {
   arena = false; // true: no player ship, every ship is a bot (sim/arena.ts); you watch
   focusIndex = 0; // the ship the camera and the HUD follow (index in world.ships); 0 = yours in a battle
   private soloRun = 1; // the speed that runs now
-  private consoleLive = false; // 13c: the ship card is open in port water: the sea goes on, so the stores fill up before your eyes
+  private consoleLive = false; // 13c: the ship card is open in port water: the sea goes on, so the stores fill up before your eyes; UI-12: also while the crew mends at sea
   private consoleClock = 0;
   arenaHud!: ArenaHud;
   roster!: Roster;
@@ -779,7 +779,8 @@ export class SeaScene extends Phaser.Scene {
     const lan = this.lan.lanOn() || this.lan.watching(); // E1-5b: a watcher of the host's arena follows the host's clock (no pause, no speed)
     if (lan) this.decisionPending = false;
     const meNow = this.ship(this.myId);
-    this.consoleLive = !!meNow && !meNow.sunk && inSafeWater(meNow.x, meNow.y);
+    // UI-12: at sea the open card goes on while the crew mends (and after it, until a fight begins or you close it)
+    this.consoleLive = !!meNow && !meNow.sunk && (inSafeWater(meNow.x, meNow.y) || (!this.look.guns && (meNow.repairing === true || (this.consoleLive && this.shipConsole.isShown()))));
     const paidStep = this.houses.tavernStep;
     this.houses.tavernStep = false;
     const alpha = this.sim.update(lan ? seconds : oneStep || paidStep ? STEP_SECONDS : this.paused || (this.shipConsole.isShown() && !this.consoleLive) || this.windows.any('list', 'orders', 'menu', 'banner') || (this.houses.houseOpen() && !this.houses.dice.playing()) || this.panel.askingCode() || this.ended || asking ? 0 : seconds * (this.arena ? this.arenaMode.timeScale : this.soloRun * this.joystick.stickSlow()));
@@ -848,8 +849,8 @@ export class SeaScene extends Phaser.Scene {
     this.aimNote.setVisible(this.time.now < this.aimNoteUntil).setPosition(Math.round(this.scale.width / 2), Math.round(this.scale.height * (this.touch ? 0.34 : 0.2)));
     const nearFoe = this.sim.world.ships.some((sh) => sh.id !== this.myId && !sh.sunk && sh.team !== myShip.team && !sh.abandoned && (this.knownIds.get(sh.id) ?? false) && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= FIRE_BUTTONS_RANGE_M);
     if (nearFoe) this.aim.contactUntil = Math.max(this.aim.contactUntil, this.time.now + 4000);
+    this.thumbs.stepScreen(myShip);
     if (this.touch) {
-      this.thumbs.stepScreen(myShip);
       const slot = ammoSlots(myShip).find((x) => x.loaded);
       this.touch.setFight(this.time.now < this.aim.contactUntil);
       this.touch.setReload(myShip.reloadPort, myShip.reloadStarboard, myShip.reloadBow ?? 0, myShip.reloadStern ?? 0, (SHIP_CLASSES[myShip.shipClass]?.sternGuns ?? 0) > 0, (SHIP_CLASSES[myShip.shipClass]?.bowGuns ?? 0) > 0);
@@ -1051,12 +1052,12 @@ export class SeaScene extends Phaser.Scene {
     return this.helmPad.isOpen();
   }
 
-  /** ST-3: the pad stands there while an enemy is near, or while he is at work. */
+  /** ST-3: the pad stands there in a fight, or while he is at work (UI-12; the keys work always). */
   stepHelmPad(me: ShipState, covered: boolean): void {
     const man = routeOf(this.sim.world, this.myId)?.man;
     const foe = this.signTarget === null ? undefined : this.ship(this.signTarget);
     const near = !!foe && Math.hypot(foe.x - me.x, foe.y - me.y) <= viewJson.helmPadM && canManoeuvre(this.sim.world, me, foe);
-    const show = !covered && !me.sunk && (man !== undefined || (near && (this.touch === null || this.look.guns)));
+    const show = !covered && !me.sunk && (man !== undefined || (near && this.look.guns));
     const { width, height } = this.scale;
     this.helmPad.update(show ? helmPadLayout(width, height, this.touch !== null, hudLayout(width, height, this.touch !== null, this.hud.isShipOpen())) : null, man?.order ?? null);
   }

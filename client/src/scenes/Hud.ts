@@ -22,7 +22,7 @@ import { restMix } from '../view/gunHud';
 import viewJson from '../data/view.json';
 import type { AmmoSlot } from '../view/ammoIcons';
 import { VERSION } from '../view/version';
-import { paint, textStyle } from './text';
+import { paint, paintRaw, textStyle } from './text';
 import { shown, tr } from '../view/lang';
 import type { TextKind } from './text';
 
@@ -139,6 +139,7 @@ export class Hud {
   private readonly targetFlag: Phaser.GameObjects.Image; // M4c-2: the target's flag on its card
   private readonly targetName: Phaser.GameObjects.Text; // LIFE-1: the ship's name under her class
   private readonly targetZone: Phaser.GameObjects.Zone; // JOB-1: a click on the card opens her window
+  private nameCut = { key: '', words: '' }; // UI-12: a phone: the name as far as the metres leave room
   private readonly targetSpeed: Phaser.GameObjects.Text; // M4d-2: the target's speed at the right of its card (Y)
   private readonly elevation: Phaser.GameObjects.Text;
   private readonly range: Phaser.GameObjects.Text;
@@ -211,7 +212,7 @@ export class Hud {
     });
     this.targetFlag = scene.add.image(0, 0, 'flag-pirates').setOrigin(0, 0).setScrollFactor(0).setDepth(104).setVisible(false);
     this.targetName = text('small', '#ffe9b0');
-    this.targetSpeed = text('small', '#cfe6f7').setOrigin(1, 0);
+    this.targetSpeed = text(this.touch ? 'main' : 'small', '#cfe6f7').setOrigin(1, 0);
     this.elevation = text('main').setOrigin(0.5, 0);
     this.range = text('main', '#cfe6f7').setOrigin(0.5, 0);
     this.gunHint = text('small', '#fff2c8').setDepth(127).setVisible(false);
@@ -503,11 +504,23 @@ export class Hud {
       paint(this.targetText, `${tg.words}${tg.sunk ? ' SUNK' : ''}`, tg.friend ? '#a8f0a0' : '#ffffff').setPosition(t.x + 6, t.y + 3);
       const tgFlag = tg.flag && !tg.sunk && this.scene.textures.exists(`flag-${tg.flag}`) ? tg.flag : null;
       if (tgFlag) this.targetFlag.setTexture(`flag-${tgFlag}`).setPosition(Math.round(this.targetText.x + this.targetText.width + 5), t.y + 4).setAlpha(a).setVisible(true);
-      paint(this.targetName, tg.chased ? 'CHASING HER' : tg.name?.toUpperCase() ?? '').setPosition(t.x + 6, t.y + 12).setAlpha(a).setVisible(true);
+      const words = tg.chased ? 'CHASING HER' : tg.name?.toUpperCase() ?? '';
+      (this.touch ? this.targetName : paint(this.targetName, words)).setPosition(t.x + 6, t.y + 12).setAlpha(a).setVisible(true);
       // a computer: the distance only with the speed option (Y, your note 4 Dec); a phone always has it
       const side = this.touch || tg.speedMs !== undefined ? `${Math.round(tg.distance)} m${tg.repairing ? ' +' : ''}` : tg.repairing ? '+' : '';
       const line = tg.speedMs !== undefined && !tg.sunk ? `${side} ${tg.speedMs.toFixed(1)}m/s` : side;
       paint(this.targetSpeed, line).setPosition(t.x + t.w - 6, t.y + (line.length > 7 ? 12 : 3)).setAlpha(a).setVisible(line !== '');
+      if (this.touch) {
+        // UI-12: the metres in clear letters on a phone, under the flag; a long name makes way for them
+        this.targetSpeed.setY(t.y + 12);
+        const room = t.w - 14 - Math.ceil(this.targetSpeed.width);
+        const key = `${words}|${room}`;
+        if (key !== this.nameCut.key) {
+          paint(this.targetName, words);
+          for (let n = this.targetName.text.length - 1; this.targetName.width > room && n > 0; n--) this.targetName.setText(this.targetName.text.slice(0, n));
+          this.nameCut = { key, words: this.targetName.text };
+        } else paintRaw(this.targetName, this.nameCut.words);
+      }
       const detail = tg.sunk ? 1 : tg.detail ?? 2;
       const row = { x: t.x + 6, y: t.y + t.h - 5, w: t.w - 12, h: 2 };
       if (detail >= 1) {
@@ -735,6 +748,7 @@ export class Hud {
         paint(count, badge.text, badge.empty ? '#ff8070' : '#ffffff').setPosition(Math.round(cx) + 1, frameTop + FRAME - 1).setAlpha(this.fade.guns * k);
       }
     });
+    for (let i = slots.length; i < this.ammoKeys.length; i++) for (const t of [this.ammoKeys[i], this.ammoCounts[i]]) t?.setAlpha(0); // UI-12
   }
 
   /**

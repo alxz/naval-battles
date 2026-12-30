@@ -3,6 +3,7 @@ import { sailShare, crewShare } from '../../sim/condition';
 import { PORTS } from '../../sim/port';
 import { isChristmasNow } from '../../view/season';
 import { tr } from '../../view/lang';
+import { clockText } from '../../view/timeSpan';
 import { battleName } from '../../view/wanted';
 import { newM4Tally, m4FinalLines } from '../../view/m4Status';
 import { newRosterMemory } from '../../view/roster';
@@ -86,7 +87,7 @@ export class BattleSession {
   /** "3:42  hits: you 9  enemy 7" for the banner (fun check 1 wants duel times and hits). */
   duelStats(): string {
     const seconds = Math.round(this.sea.sim.world.tick * STEP_SECONDS);
-    const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const time = clockText(seconds);
     return [`${time}  hits: you ${this.sea.counters.myDuelHullHits}  enemy ${this.sea.counters.enemyHullHits}`, ...m4FinalLines(this.m4)].join('\n');
   }
 

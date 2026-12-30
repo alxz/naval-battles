@@ -1,5 +1,6 @@
 // MOB-1 (your wish 26 Dec): a touch screen knows what you are busy with and shows only what you need now. Two modes: SAIL (a quiet sea: the map,
-// the clock, the binoculars, a pale movement pad) and FIGHT (the guns, a bright pad). Pure: no Phaser. The numbers: data/view.json "screenMode".
+// the clock, the binoculars, a pale movement pad) and FIGHT (the guns, a bright pad). UI-12: a computer does the same, and a fight begins at 250 m.
+// Pure: no Phaser. The numbers: data/view.json "screenMode".
 
 export type ScreenMode = 'sail' | 'fight';
 

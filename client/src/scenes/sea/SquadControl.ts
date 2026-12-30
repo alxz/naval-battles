@@ -7,7 +7,7 @@ import { hudLayout } from '../../view/hudLayout';
 import type { Rect } from '../../view/hudLayout';
 import { mateCard, mateCardLayout } from '../../view/mateCard';
 import { askOrder, distanceNow, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
-import { matePlates } from '../../view/squadView';
+import { mateInFight, matePlates } from '../../view/squadView';
 import { DistanceList } from '../DistanceList';
 import { MateWindow } from '../MateWindow';
 import { SquadPad } from '../SquadPad';
@@ -33,7 +33,7 @@ export class SquadControl {
 
   create(): void {
     this.warned = null;
-    this.pad = new SquadPad(this.sea, { onPlate: (id) => this.card.toggle(id), onOrder: (o) => void this.order(o), onHold: (over) => this.openList(over) });
+    this.pad = new SquadPad(this.sea, { onPlate: (id) => this.card.toggle(id), onOrder: (o) => void this.order(o), onHold: (over) => this.openList(over) }, () => this.sea.touch !== null);
     this.list = new DistanceList(this.sea, (m) => {
       this.order('close', m);
       this.pad.close(); // (the squares of a touch screen have done their work)
@@ -58,7 +58,7 @@ export class SquadControl {
     if (this.list.isOpen()) return this.order('close', nextDistance(distanceNow(world)));
     const fresh = orderNow(world) !== 'close';
     const given = this.order('close', fresh ? SQUAD.closeUsualM : undefined);
-    const over = this.card.orderRect ?? this.pad.closeRect();
+    const over = this.card.orderRect ?? this.pad.closeRect() ?? this.pad.plateRect(); // (UI-12: on a quiet sea the orders are put away)
     if (given && fresh && over) this.list.open(over, false);
     return given;
   }
@@ -107,8 +107,10 @@ export class SquadControl {
     const world = this.sea.sim.world;
     const l = hudLayout(width, height, touch, this.sea.hud.isShipOpen());
     const hidden = covered || me.sunk || this.sea.mapBigUntil > this.sea.time.now;
-    const plates = hidden ? [] : matePlates(world, me, l, touch);
-    const pad = plates.length === 0 || (touch && (!this.sea.look.guns || this.sea.helmPadOpen())) ? null : squadPadLayout(width, height, touch, l, touch ? helmPadLayout(width, height, touch, l) : null);
+    // UI-12: a computer shows the orders in a fight, yours or hers; on a quiet sea a press on her plate opens the card with them
+    const orders = touch ? this.sea.look.guns && !this.sea.helmPadOpen() : this.sea.look.guns || matesOf(world).some((s) => mateInFight(world, s));
+    const plates = hidden ? [] : matePlates(world, me, l, touch, { fight: this.sea.look.guns, pad: orders, low: height < 230 });
+    const pad = plates.length === 0 || !orders ? null : squadPadLayout(width, height, touch, l, touch ? helmPadLayout(width, height, touch, l) : null);
     this.pad.update(plates, pad, orderNow(world));
     if (hidden || plates.length === 0) this.list.close();
     this.list.update(distanceNow(world));
