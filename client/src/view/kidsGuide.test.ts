@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import page from '../../public/kids-intro/index.html?raw';
 import { KIDS_PATH, kidsHash, openGuide } from './kidsGuide';
 
 describe('KID-1: the guide for young sailors', () => {
@@ -9,6 +10,13 @@ describe('KID-1: the guide for young sailors', () => {
 
   it('is French for a French captain, English for the others', () => {
     expect([kidsHash('en'), kidsHash('ru'), kidsHash('fr')]).toEqual(['', '', '#fr']);
+  });
+
+  it('counts only its slides: a style block inside the deck was a tenth page that could not be reached (KID-1a)', () => {
+    const slides = page.match(/<section class="slide/g)!.length;
+    expect(page).toContain("querySelectorAll(':scope > section')");
+    expect(page).not.toContain('slice.call(deck.children)');
+    expect(page).toContain(`id="count">1 / ${slides}</div>`);
   });
 
   it('opens in a new tab and leaves the game where it is', () => {

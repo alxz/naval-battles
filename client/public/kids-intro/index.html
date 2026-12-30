@@ -441,7 +441,7 @@ kbd{font:700 .85em var(--body);background:var(--sand);color:var(--ink);padding:.
   });
 
   /* deck */
-  var deck=document.getElementById('deck'),slides=[].slice.call(deck.children),n=slides.length,cur=0;
+  var deck=document.getElementById('deck'),slides=[].slice.call(deck.querySelectorAll(':scope > section')),n=slides.length,cur=0;
   var dots=document.getElementById('dots'),count=document.getElementById('count'),prev=document.getElementById('prev'),next=document.getElementById('next');
   slides.forEach(function(s,i){
     var b=document.createElement('button'); b.type='button'; b.setAttribute('aria-label','Slide '+(i+1));

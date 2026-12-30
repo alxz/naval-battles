@@ -20,3 +20,6 @@
 
 ## Not checked
 A real iPhone, iPad and Android, and the tunnel.
+
+## KID-1a (30 Dec 2026)
+The developer could not open slide 10. There are 9 slides: a `<style>` block inside the slide strip was counted as a tenth one. The script of the page now takes only the `<section>` elements; a test guards it.
