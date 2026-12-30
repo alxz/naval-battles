@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import mapPicture from '../data/mapPicture.json';
-import { QUAY_SHIPS, SHIP_CLASSES } from '../sim/data';
+import { QUAY_SHIPS } from '../sim/data';
 import { PORTS } from '../sim/port';
 import { sailTint } from '../view/sailColour';
-import { showShip, showSails } from './ShipArt';
+import type { Nation } from '../view/flags';
+import { showFlag, showShip, showSails } from './ShipArt';
 import type { ArtChoice } from './ShipArt';
 import { paint, paintRaw, textStyle, snap } from './text';
 import { hash01 } from '../view/mapDetail';
@@ -55,13 +56,13 @@ interface Placed {
 interface QuayModel {
   hull: Phaser.GameObjects.Image;
   sails: Phaser.GameObjects.Image;
-  flag: Phaser.GameObjects.Image | null;
+  flag: Phaser.GameObjects.Image;
+  nation: Nation | null;
   x: number;
   y: number;
   headingRad: number;
   shipClass: string;
   tint: number;
-  length: number;
 }
 
 /** Where a shore gun stands in the town's picture (a gun in the fort is lifted onto the wall), in metres. */
@@ -109,9 +110,8 @@ export class PortTowns {
           const id = Math.round(Math.abs(q.x * 3 + q.y * 7)) + k * 13; // a number of its own for the sail colour lot
           const hull = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.9);
           const sails = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.91).setVisible(false);
-          const flagKey = nation ? `flag-${nation}` : '';
-          const qflag = flagKey && scene.textures.exists(flagKey) ? scene.add.image(0, 0, flagKey).setOrigin(0.5, 1).setScale(1).setDepth(0.96) : null;
-          this.quay.push({ hull, sails, flag: qflag, x: q.x, y: q.y, headingRad: q.headingRad, shipClass: q.shipClass, tint: sailTint(7, id, true, false), length: SHIP_CLASSES[q.shipClass]?.length ?? 50 });
+          const qflag = scene.add.image(0, 0, `box-${q.shipClass}-enemy`).setDepth(0.92).setVisible(false);
+          this.quay.push({ hull, sails, flag: qflag, nation, x: q.x, y: q.y, headingRad: q.headingRad, shipClass: q.shipClass, tint: sailTint(7, id, true, false) });
         });
       }
       const cannons = guns.map((gun, i) => ({ image: scene.add.image(0, 0, 'cannon_field_1x', 0).setDepth(0.57 + gun.y * 1e-7), ...gunSpot(town, gun), aim: gunBearing(town, i, gun, port) }));
@@ -163,11 +163,7 @@ export class PortTowns {
     for (const m of this.quay) {
       showShip(m.hull, m.shipClass, 'enemy', art, detailAtZoom, m.x, m.y, m.headingRad, s, turnRad);
       showSails(m.sails, m.hull, m.shipClass, art, detailAtZoom, s, m.tint, false);
-      if (m.flag) {
-        // the flag at the stern, a little above the deck: stern = behind the middle along the heading
-        const back = m.length * 0.42;
-        m.flag.setPosition(Math.round((m.x - Math.cos(m.headingRad) * back) * s), Math.round((m.y - Math.sin(m.headingRad) * back) * s - 3 * s));
-      }
+      showFlag(m.flag, m.hull, m.shipClass, art, detailAtZoom, s, m.nation); // FLAG-1: on her staff (it was a small sign at the stern)
     }
     for (const p of this.placed) {
       p.gulls.forEach((gull, k) => {

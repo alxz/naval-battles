@@ -58,7 +58,7 @@ import { cellAt, spoutNear } from '../../sim/weather';
 import { knownFinds, relativeWords } from '../../view/finds';
 import { treasureMarks } from '../../view/treasureUi';
 import { RangeRings } from '../RangeRings';
-import { showShip, showSails } from '../ShipArt';
+import { showFlag, showShip, showSails } from '../ShipArt';
 import { sailTint } from '../../view/sailColour';
 import { turnAngle, worldToScreen } from '../../view/worldTurn';
 import { portPoor } from '../../view/portCard';
@@ -77,7 +77,7 @@ type Sea = Pick<
   SeaScene,
   'xmas' | 'rings' | 'markers2' | 'neon' | 'auction' | 'cannonballs' | 'lifeboats' | 'tellTime' | 'mythView' | 'hydraView' | 'legendCard' |
   'legendStory' | 'jobCard' | 'mysticCard' | 'panel' | 'cameras' | 'shownZoom' | 'sim' | 'focusIndex' | 'turn' | 'arena' | 'arenaMode' | 'myId' |
-  'shipImages' | 'sales' | 'hitFlash' | 'sailImages' | 'arenaSeed' | 'islands' | 'xmasShips' | 'ship' | 'spyglassLeft' | 'captainsRead' | 'lan' |
+  'shipImages' | 'sales' | 'hitFlash' | 'sailImages' | 'flagImages' | 'arenaSeed' | 'islands' | 'xmasShips' | 'ship' | 'spyglassLeft' | 'captainsRead' | 'lan' |
   'shipBars' | 'portTowns' | 'economyWindow' | 'time' | 'houses' | 'arenaLog' | 'session' | 'portMarks' | 'villageMarks' | 'pendingToast' |
   'choiceNote' | 'boardToast' | 'minimap' | 'cameraCentre' | 'scale' | 'ordersWindow' | 'sounds' | 'touch' | 'framed' | 'fightView' | 'zoomGoal' |
   'water' | 'chartState' | 'knownIds' | 'chart' | 'pinsNow' | 'started' | 'goals' | 'plates' | 'toScreen' | 'thumbs' | 'endCardsShown' | 'taskPins' |
@@ -187,6 +187,8 @@ export class SeaPicture {
         showSails(sails, image, ship.shipClass, v.shipArt, v.detailAtZoom, s, sailTint(this.sea.arenaSeed, ship.id, trader, blackSails.has(ship.id)), flash > 0);
         sails.setAlpha(saleK);
       }
+      const flag = this.sea.flagImages[i];
+      if (flag) showFlag(flag, image, ship.shipClass, v.shipArt, v.detailAtZoom, s, this.flagOn(f, i)); // FLAG-1: the flag you can make out, true or false; none: too far to tell
     });
   }
 

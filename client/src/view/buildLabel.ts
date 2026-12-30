@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'A quiet screen: the buttons of a fight come at 250 m, on a computer too. On a calm sea one frame of shot and a small plate of your companion: name and what she does; the rest when she is hurt, fights or falls behind. Large letters on a phone. The ship card stays live while the crew mends at sea, with the time that is left.';
+export const BUILD_NOTE = 'Every ship carries her own flag on the mast. Before, all pictures had the same black one painted in. You see it when she is near enough to tell; a false flag looks like the true one until you know better; a ship that has struck shows white. Farther off the staff is empty. The ships at the quays wear the flag of the port.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

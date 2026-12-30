@@ -75,6 +75,7 @@ WOOD_DARK = (84, 54, 32)
 SAIL = (250, 244, 224)
 SAIL_SEAM = (232, 222, 196)
 SAIL_JIB = (240, 232, 208)
+FLAT: set[tuple[int, int, int]] = set()  # colours that are never shaded (tools/make_flags.py puts the colours of the flags here)
 BRIGHT = {SAIL, SAIL_SEAM, SAIL_JIB}  # cloth stays light even when turned away from the sun
 PORT_HOLE = (26, 18, 14)
 FLAG = (30, 30, 34)
@@ -93,6 +94,7 @@ class Model:
 
     def __init__(self) -> None:
         self.triangles: list[Triangle] = []
+        self.flag_at: tuple[float, float, float] | None = None  # FLAG-1: the foot of the flag (x, height) and its size, metres
         # Set to 2 before adding fine parts (ropes, planks): they are left out of the small pictures,
         # where they would only make broken dots.
         self.min_detail = 1
@@ -292,8 +294,7 @@ def build_sloop(band: tuple[int, int, int]) -> Model:
     m.spar((mast_x, 0, mast_top - 0.5), bowsprit_end, 0.25, ROPE)
     m.min_detail = 1
 
-    # A black flag at the mast top.
-    m.quad((mast_x, 0, mast_top - 0.2), (mast_x, 0, mast_top + 2.4), (mast_x - 3.6, 1.0, mast_top + 2.0), (mast_x - 3.6, 1.0, mast_top + 0.4), FLAG)
+    flag(m, mast_x, mast_top, 3.6)
     return m
 
 
@@ -522,7 +523,9 @@ def shrouds(m: Model, hull: Hull, x: float, top: float) -> None:
 
 
 def flag(m: Model, x: float, top: float, size: float) -> None:
-    m.quad((x, 0, top - 0.2), (x, 0, top + size * 0.7), (x - size, size * 0.28, top + size * 0.55), (x - size, size * 0.28, top + size * 0.1), FLAG)
+    """FLAG-1: only the staff. The flag itself is a picture of its own (tools/make_flags.py): the game lays the flag you can see over the ship."""
+    m.flag_at = (x, top, size)
+    m.spar((x, 0, top - 0.5), (x, 0, top + size * 1.15), 0.5, WOOD)
 
 
 def build_brigantine(band: tuple[int, int, int]) -> Model:
@@ -731,7 +734,7 @@ def render_frame(model: Model, heading_rad: float, frame: int, anchor: tuple[flo
         length = np.linalg.norm(normal)
         if length < 1e-9:
             continue
-        shaded = shade(colour, normal / length)
+        shaded = colour if colour in FLAT else shade(colour, normal / length)
         cloth = colour in BRIGHT
         entry = next((k for k in range(1, len(palette)) if palette[k] == shaded and is_sail[k] == cloth), 0)
         if entry == 0:

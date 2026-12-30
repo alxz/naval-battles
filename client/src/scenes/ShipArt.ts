@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { assetUrl } from '../assets';
 import artJson from '../data/shipArt.json';
 import { SHIP_CLASSES } from '../sim/data';
+import { FLAG_CLASSES, flagPlace, flagSheet, flagTile } from '../view/flagArt';
+import type { FlagKey } from '../view/flags';
 import { directionFrame } from '../view/shipFrame';
 
 /** Hull colours of the plain placeholder boxes: your ship brown, the target dark red. */
@@ -34,6 +36,12 @@ function boxKey(shipClass: string, owner: Owner): string {
 
 /** Call from the scene's preload(): loads every sprite sheet listed in data/shipArt.json. */
 export function loadShipSheets(scene: Phaser.Scene): void {
+  for (const shipClass of FLAG_CLASSES) {
+    for (const detail of artJson.details) {
+      const t = flagTile(shipClass, detail); // FLAG-1
+      if (t) scene.load.spritesheet(flagSheet(shipClass, detail), assetUrl(`assets/ships/${flagSheet(shipClass, detail)}.png`), { frameWidth: t.w, frameHeight: t.h });
+    }
+  }
   for (const shipClass of artJson.classes) {
     for (const owner of artJson.owners) {
       for (const directions of artJson.directions) {
@@ -166,4 +174,15 @@ export function showSails(
     .setVisible(hull.visible);
   if (flash) sails.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
   else sails.setTint(tint).setTintMode(Phaser.TintModes.MULTIPLY);
+}
+
+/** FLAG-1: the flag on her staff, over the hull and the cloth, in the same place and size. `key` null: nobody can tell her flag from here (or the ships are boxes): an empty staff. */
+export function showFlag(flag: Phaser.GameObjects.Image, hull: Phaser.GameObjects.Image, shipClass: string, art: ArtChoice, detailAtZoom: boolean, s: number, key: FlagKey | null): void {
+  const detail = detailAtZoom && s >= 1.5 && artJson.details.includes(2) ? 2 : 1;
+  const size = frameSize(shipClass) * detail;
+  const place = key === null || art === 0 || !hull.visible ? null : flagPlace(shipClass, detail, key, Number(hull.frame.name), art, { x: size * artJson.anchorX, y: size * artJson.anchorY });
+  if (!place) return void flag.setVisible(false);
+  const sheet = flagSheet(shipClass, detail);
+  if (flag.texture.key !== sheet || flag.frame.name !== String(place.frame)) flag.setTexture(sheet, place.frame);
+  flag.setOrigin(place.originX, place.originY).setRotation(hull.rotation).setScale(hull.scaleX, hull.scaleY).setPosition(hull.x, hull.y).setAlpha(hull.alpha).setVisible(true);
 }

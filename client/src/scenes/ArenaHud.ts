@@ -155,7 +155,7 @@ export class ArenaHud {
       const look = shipLabel(ship, `#${pilot.number} ${pilot.name} ${pilot.wins}${screen.speeds ? ` ${ship.speed.toFixed(1)} m/s` : ''}${tag ? ` ${tag}` : ''}${screen.mark?.(ship.id) ? ` ${markTag(screen.mark(ship.id)!)}` : ''}`, ship.id === focusId ? '#ffe066' : '#ffffff');
       paintRaw(label.setVisible(true), look.text, look.colour);
       // Above the ship's bars (whole pixels: a text centred on a half pixel shimmers).
-      const top = params ? shipBar(params, pose.x, pose.y, pose.headingRad, 1, s).y - 3 : Math.round(pose.y * s) - 30;
+      const top = params ? shipBar(params, pose.x, pose.y, pose.headingRad, 1, s, ship.shipClass).y - 3 : Math.round(pose.y * s) - 30;
       label.setPosition(Math.round(pose.x * s - label.width / 2), Math.round(top - label.height));
     });
 

@@ -253,5 +253,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | KID-1 | Кнопка «Для юнг» | Сделано 29 дек, `dev-log-kid-1-ru.md` |
 | CR-4b2 | Спутник: стоянка, ремонт, расстояние | Сделано 30 дек, `dev-log-cr-4b2-ru.md` |
 | UI-12 | Тихий экран | Сделано 30 дек, `dev-log-ui-12-ru.md` |
+| FLAG-1 | Флаги на кораблях | Сделано 30 дек, `dev-log-flag-1-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

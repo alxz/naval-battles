@@ -92,7 +92,7 @@ export class ShipBars {
         t.setVisible(false);
         return;
       }
-      const bar = shipBar(params, pose.x, pose.y, pose.headingRad, 1, s);
+      const bar = shipBar(params, pose.x, pose.y, pose.headingRad, 1, s, ship.shipClass);
       paint(t.setVisible(true), look.text, look.colour);
       t.setPosition(Math.round(bar.x + bar.width / 2 - t.width / 2), Math.round(bar.y - 3 - t.height));
     });
@@ -108,7 +108,7 @@ export class ShipBars {
       if (!pose || !params || ship.sunk || hidden(i) || level === 0) return;
       // M4b step 5a: from 200-450 m only the overall look of the ship (quarters), as the bots see it.
       const share = level === 1 ? roughHull(ship.hull / params.hullPoints) : ship.hull / params.hullPoints;
-      const bar = shipBar(params, pose.x, pose.y, pose.headingRad, share, s);
+      const bar = shipBar(params, pose.x, pose.y, pose.headingRad, share, s, ship.shipClass);
       g.fillStyle(0x10161c, 0.75).fillRect(bar.x - 1, bar.y - 1, bar.width + 2, BAR_HEIGHT_PX + 2);
       if (bar.filled > 0) g.fillStyle(barColour(share), 1).fillRect(bar.x, bar.y, bar.filled, BAR_HEIGHT_PX);
       if (level === 2) {

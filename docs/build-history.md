@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- FLAG-1: Every ship carries her own flag on the mast. Before, all pictures had the same black one painted in. You see it when she is near enough to tell; a false flag looks like the true one until you know better; a ship that has struck shows white. Farther off the staff is empty. The ships at the quays wear the flag of the port.
 - UI-12: A quiet screen: the buttons of a fight come at 250 m, on a computer too. On a calm sea one frame of shot and a small plate of your companion: name and what she does; the rest when she is hurt, fights or falls behind. Large letters on a phone. The ship card stays live while the crew mends at sea, with the time that is left.
 - CR-4b2: Career: ships at peace no longer stop repairs at sea, an enemy does within 350 m, and the screen says why. Your companion lies to beside you and mends, and a port gives her a full crew. New order MEND (key comma). CLOSE at 50, 100 or 300 m: X, or hold the button on a phone.
 - KID-1a: KID-1a 30 Dec: the kids guide counts 9 slides, not 10; a style block inside the slide strip was counted as a last page that could not be opened

@@ -167,6 +167,7 @@ export class SeaScene extends Phaser.Scene {
   screenFit!: ScreenFit;
   panel!: TuningPanel;
   shipImages: Phaser.GameObjects.Image[] = [];
+  flagImages: Phaser.GameObjects.Image[] = []; // FLAG-1: the flag on each ship's staff
   sailImages: Phaser.GameObjects.Image[] = []; // D78: the cloth layer over each ship's picture
   water!: Phaser.GameObjects.TileSprite;
   wake!: Wake;
@@ -1196,12 +1197,14 @@ export class SeaScene extends Phaser.Scene {
   rebuildShipImages(): void {
     for (const image of this.shipImages) image.destroy();
     for (const image of this.sailImages) image.destroy();
+    for (const image of this.flagImages) image.destroy();
     this.shipImages = this.sim.world.ships.map((ship) => {
       const owner = ship.id === this.myId ? 'player' : 'enemy';
       return this.add.image(0, 0, `box-${ship.shipClass}-${owner}`).setDepth(2);
     });
     // D78: a second picture per ship, just above the hull, with the cloth only. Hidden until it has a sheet.
     this.sailImages = this.sim.world.ships.map((ship) => this.add.image(0, 0, `box-${ship.shipClass}-enemy`).setDepth(2.01).setVisible(false));
+    this.flagImages = this.sim.world.ships.map((ship) => this.add.image(0, 0, `box-${ship.shipClass}-enemy`).setDepth(2.02).setVisible(false));
   }
 
   // ---------------------------------------------------------------- the auto-bot arena (M3 step 2)
