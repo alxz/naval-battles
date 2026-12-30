@@ -5,6 +5,7 @@ import { villageOfOwner } from '../../sim/villageGuns';
 import { sailShare, crewShare } from '../../sim/condition';
 import { ammoSlots } from '../../view/ammoIcons';
 import { PORTS, inSafeWater } from '../../sim/port';
+import { repairNote } from '../../view/repairNote';
 import { rakeNow, rakeWords, RAKE_COLOUR } from '../../view/rakeView';
 import { characterOf } from '../../sim/character';
 import { m4TallyLines, shipM4Tag } from '../../view/m4Status';
@@ -123,6 +124,7 @@ export class Plates {
       repairSeaShare: DAMAGE.repair.seaMaxShare,
       repairPortShare: PORTS.length > 0 ? DAMAGE.port.maxShare : 0,
       safeWater: inSafeWater(myShip.x, myShip.y),
+      repairNote: repairNote(this.sea.sim.world, myShip),
       offender: !myShip.offender ? 'no' : myShip.offender.forgiveLeft < DAMAGE.port.law.forgiveSeconds ? 'outside' : 'inside',
       pardonSeconds: myShip.offender?.forgiveLeft ?? 0,
       ships: shipsOnScreen,

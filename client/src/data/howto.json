@@ -20,7 +20,7 @@
       "               LAND AT A PIER, DIG AT AN X",
       "5 6 7 8 9 0    HELM: 80 140 250 M, STERN, RUN, STOP",
       "C              CALL THE FRIENDS YOU SEE",
-      "X C N          COMPANION: CLOSE, ATTACK, AWAY",
+      "X C N ,        COMPANION: CLOSE, ATTACK, AWAY, MEND",
       "B              AIMED FIRE OR BROADSIDE",
       "TAB / SH+TAB   GOALS / MESSAGES",
       "ESC            PAUSE (THE LANGUAGE TOO), CLOSES A WINDOW"

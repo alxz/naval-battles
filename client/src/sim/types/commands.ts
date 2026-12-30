@@ -75,7 +75,7 @@ export type Command =
   | { type: 'diceLeave'; shipId: number }
   | { type: 'mendName'; shipId: number; side: string } // REP-1: in a port: gold for one point of a bad name
   | { type: 'learnSkill'; shipId: number; skill: CaptainSkill } // CR-2: the free captain spends a point
-  | { type: 'squadOrder'; shipId: number; order: SquadOrder | 'own'; targetId?: number; mateId?: number } // CR-4b: to his companions (or to one); own: judge by yourself
+  | { type: 'squadOrder'; shipId: number; order: SquadOrder | 'own'; targetId?: number; mateId?: number; distM?: number } // CR-4b: to his companions (or to one); own: judge by yourself
   | { type: 'squadMen'; shipId: number; mateId: number; men: number } // CR-4b: so many men go over to her (less than 0: come back)
   | { type: 'squadLeave'; shipId: number; mateId: number; how: 'sell' | 'free' } // CR-4b: she leaves him
   | { type: 'governor'; shipId: number; deal: GovernorDeal; faction: string } // CR-3a: in a port: buy a letter against this side, give it back, or pay for peace with this side

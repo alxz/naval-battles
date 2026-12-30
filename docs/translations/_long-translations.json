@@ -1425,6 +1425,12 @@
    "trLen": 23
   },
   {
+   "en": "NO REPAIR: ENEMY NEAR",
+   "tr": "PAS DE RÉPARATION: ENNEMI PROCHE",
+   "enLen": 21,
+   "trLen": 32
+  },
+  {
    "en": "NO ROPES YET",
    "tr": "PAS ENCORE DE CORDES",
    "enLen": 12,

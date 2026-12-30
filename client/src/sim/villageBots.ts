@@ -22,6 +22,7 @@ import { contactOf, sightOf } from './perception';
 import { sameFlag } from './nation';
 import type { Assault, BotState, Command, Mind, Nature, ShipState, Village, VillageParams, World } from './types';
 import { isHuman } from './captains';
+import { isMate } from './squadList';
 import { normalizeAngle } from './angles';
 import { nextRandom } from './random';
 import { VILLAGES, landProblem, landingOf, menToLand, minAboard, sideKey } from './villages';
@@ -257,7 +258,7 @@ export function onPostOrder(bot: BotState): boolean {
 /** A warship that may be sent: sound, with men to land, not escorting, not running or fighting for its life. */
 function freeForPost(world: World, ship: ShipState, bot: BotState, p: VillageParams): boolean {
   const params = SHIP_CLASSES[ship.shipClass];
-  if (!params || params.trader || ship.sunk || ship.struck || ship.prizeOf || ship.offender || ship.aground || isHuman(world, ship.id)) return false;
+  if (!params || params.trader || ship.sunk || ship.struck || ship.prizeOf || ship.offender || ship.aground || isHuman(world, ship.id) || isMate(world, ship.id)) return false;
   if (bot.renegade || bot.escortOf !== undefined || (bot.villageId !== undefined && bot.villageId !== bot.collectId) || boardingOf(world, ship.id)) return false;
   if (['engage', 'ram', 'finish', 'board', 'flee', 'repair', 'port', 'outlaw', 'breakOff'].includes(bot.mode)) return false;
   return ship.hull >= params.hullPoints * 0.6 && menToLand(ship, p) >= p.toll.minLandMen;

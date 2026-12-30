@@ -13,7 +13,9 @@ import { launchFleet, stepFleet } from './fleet';
 import { stepPerception } from './perception';
 import { mateAtPort, PORTS, stepPortRepair } from './port';
 import { prizeCrewFor, prizeValue } from './prize';
-import { SQUAD, attackProblem, dangerFor, isMate, mateFights, orderSquad, recallMate, sailsTogether } from './squad';
+import { canRepair, repairStopper } from './repair';
+import { newEconomy, stepEconomy } from './economy';
+import { SQUAD, attackProblem, closeStationM, dangerFor, isMate, mateFights, mayRest, orderSquad, recallMate, sailsTogether } from './squad';
 import { giveMen, menProblem, menRoom, partWith } from './squadCare';
 import { Simulation } from './simulation';
 import type { BotState, Command, Contract, Mate, ShipState, World } from './types';
@@ -300,5 +302,98 @@ describe('CR-4b: in the living sea', () => {
       for (const e of sim.takeEvents()) if (e.type === 'prizeSold' && e.shipId === her.id) sold = e.gold;
     }
     expect(sold).toBeGreaterThan(0);
+  });
+});
+
+// CR-4b2: the log of 30 Dec: they lay to for four minutes and nobody mended; 56 minutes in port and she had 68 men of 180.
+describe('CR-4b2: at rest beside him, MEND, the distance', () => {
+  const still = (s: Sea): void => void Object.assign(s.me, { speed: 0, sailLevel: 0 });
+
+  it('a ship at peace does not keep a crew from mending; an enemy does, within 350 m', () => {
+    const s = sea();
+    s.w.fleet = { seed: 1, navy: 'england', due: [], lives: 0 };
+    still(s);
+    s.me.hull = 100;
+    Object.assign(s.foe, { x: s.me.x + 400, y: s.me.y });
+    Object.assign(s.other, { x: s.me.x + 200, y: s.me.y });
+    s.w.bots = s.w.bots.filter((b) => b.shipId !== s.other.id).concat(newBot(s.other.id, -1, s.w));
+    expect(repairStopper(s.me, s.w)).toBeUndefined();
+    expect(canRepair(s.me, s.w, 0.75)).toBe(true);
+    s.foe.x = s.me.x + 300;
+    expect(repairStopper(s.me, s.w)?.id).toBe(s.foe.id);
+    s.foe.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
+    expect(repairStopper(s.me, s.w)).toBeUndefined();
+    delete s.foe.struck;
+    delete s.w.fleet; // the arena: every other team counts, from 500 m
+    s.foe.x = s.me.x + 5000;
+    expect(repairStopper(s.me, s.w)?.id).toBe(s.other.id);
+  });
+
+  it('he lies to: she lies to near him, a hurt one from farther off; he makes sail: so does she', () => {
+    const s = sea();
+    still(s);
+    s.her.hull = 260;
+    s.her.crew = 60;
+    s.her.x = s.me.x - 330;
+    expect(mayRest(s.w, s.me, s.her, false)).toBe(true);
+    s.her.x = s.me.x - 450;
+    expect(mayRest(s.w, s.me, s.her, false)).toBe(false);
+    s.her.hull = 80;
+    expect(mayRest(s.w, s.me, s.her, false)).toBe(true);
+    s.me.sailLevel = 0.5;
+    expect(mayRest(s.w, s.me, s.her, false)).toBe(false);
+  });
+
+  it('a big ship with few men comes to rest and mends (before, she turned for ever and never did)', () => {
+    const sim = new Simulation(createWorld(5, 2));
+    const w = sim.world;
+    addCaptain(w, 1, 'YOU', true);
+    const [me, her] = w.ships as [ShipState, ShipState];
+    me.shipClass = 'brigantine';
+    startCareer(w, me);
+    Object.assign(me, { x: -2231, y: 1813, hull: 384, speed: 0, sailLevel: 0 });
+    Object.assign(her, { nation: 'netherlands', team: 0, shipClass: 'frigate', hull: 86, crew: 30, gold: 0, x: -2619, y: 2039, speed: 2, sailLevel: 0.5, headingRad: 0 });
+    w.bots = [newBot(her.id, -1, w)];
+    w.career!.squad = [{ shipId: her.id }];
+    for (let i = 0; i < 30 * 120; i++) sim.update(1 / 30);
+    expect(Math.abs(her.speed)).toBeLessThan(0.7);
+    expect(her.hull).toBeGreaterThan(300);
+  });
+
+  it('MEND: she lies to where she is, runs from an enemy, and is done at 75%', () => {
+    const s = sea();
+    s.foe.x = s.me.x + 5000;
+    s.her.hull = 100;
+    s.her.sailLevel = 1;
+    applyCommand(s.w, { type: 'squadOrder', shipId: 1, order: 'mend' });
+    expect(s.mate()?.order).toBe('mend');
+    expect(thinks(s)).toContainEqual({ type: 'setSails', shipId: s.her.id, value: 0 });
+    expect(sailsTogether(s.w, s.me, SHIP_CLASSES['brigantine']!, 0, 1)).toBe(1); // nobody waits for her
+    s.her.hull = 264 * 0.75;
+    expect(news(run(s))).toContain('mended');
+    expect(s.mate()?.order).toBeUndefined();
+  });
+
+  it('CLOSE keeps the metres he chose, 100 if he chose none he may', () => {
+    const s = sea();
+    orderSquad(s.w, s.me, 'close', undefined, undefined, 50);
+    expect(s.mate()).toMatchObject({ order: 'close', distM: 50 });
+    expect(closeStationM(s.w, s.me, s.her)).toBeGreaterThan(80); // from middle to middle: the hulls come on top
+    orderSquad(s.w, s.me, 'close', undefined, undefined, 7);
+    expect(s.mate()?.distM).toBe(100);
+    orderSquad(s.w, s.me, 'own');
+    expect(s.mate()?.distM).toBeUndefined();
+  });
+
+  it('a companion pays no fee and takes no order of a crown', () => {
+    const s = sea();
+    const port = PORTS.find((q) => q.name === 'Leogane')!;
+    s.w.economy = newEconomy(PORTS.length);
+    Object.assign(s.her, { x: port.x + 1000, y: port.y });
+    stepEconomy(s.w, PORTS);
+    Object.assign(s.her, { x: port.x, y: port.y });
+    s.w.events = [];
+    stepEconomy(s.w, PORTS);
+    expect(s.w.events.filter((e) => 'shipId' in e && e.shipId === s.her.id)).toEqual([]);
   });
 });

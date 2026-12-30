@@ -68,7 +68,7 @@ export type CaptainSkill = 'combat' | 'navigation' | 'trade' | 'surgeon';
 
 /** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
 /** CR-4b: keep close and fire from your place; attack this ship; out of the fight and wait. */
-export type SquadOrder = 'close' | 'attack' | 'away';
+export type SquadOrder = 'close' | 'attack' | 'away' | 'mend'; // CR-4b2: mend = lie to and mend, wherever she is
 
 /** CR-4a: a companion of the free captain (sim/squad.ts). */
 export interface Mate {
@@ -76,6 +76,7 @@ export interface Mate {
   farTicks?: number; // how long she has been far behind
   told?: boolean; // ... and he was told so
   order?: SquadOrder; // CR-4b: his order; absent: she judges by herself
+  distM?: number; // CR-4b2, CLOSE: metres of water between the two hulls
   targetId?: number; // ... whom to attack
   calmTicks?: number; // ... AWAY: how long the sea has been quiet
 }

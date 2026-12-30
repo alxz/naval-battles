@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
 import type { ShipState, SquadOrder } from '../../sim/types';
+import { SQUAD } from '../../sim/squad';
 import { matesOf } from '../../sim/squadList';
 import { helmPadLayout } from '../../view/helmPad';
 import { hudLayout } from '../../view/hudLayout';
+import type { Rect } from '../../view/hudLayout';
 import { mateCard, mateCardLayout } from '../../view/mateCard';
-import { askOrder, orderNow, squadPadLayout } from '../../view/squadPad';
+import { askOrder, distanceNow, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
 import { matePlates } from '../../view/squadView';
+import { DistanceList } from '../DistanceList';
 import { MateWindow } from '../MateWindow';
 import { SquadPad } from '../SquadPad';
 import type { SeaScene } from '../SeaScene';
@@ -19,7 +22,9 @@ const WARNED_MS = 5000;
 export class SquadControl {
   private readonly sea: Sea;
   private pad!: SquadPad;
+  private list!: DistanceList;
   card!: MateWindow;
+  private inKey = false;
   private warned: { id: number; until: number } | null = null; // the peaceful ship he was asked about
 
   constructor(sea: Sea) {
@@ -28,19 +33,47 @@ export class SquadControl {
 
   create(): void {
     this.warned = null;
-    this.pad = new SquadPad(this.sea, { onPlate: (id) => this.card.toggle(id), onOrder: (o) => void this.order(o) });
+    this.pad = new SquadPad(this.sea, { onPlate: (id) => this.card.toggle(id), onOrder: (o) => void this.order(o), onHold: (over) => this.openList(over) });
+    this.list = new DistanceList(this.sea, (m) => {
+      this.order('close', m);
+      this.pad.close(); // (the squares of a touch screen have done their work)
+    });
     this.card = new MateWindow(this.sea, {
       onOrder: (o) => void this.order(o),
+      onHold: (over) => this.openList(over),
       onMen: (mateId, men) => this.sea.sim.queueCommand({ type: 'squadMen', shipId: this.sea.myId, mateId, men }),
       onLeave: (mateId, how) => this.sea.sim.queueCommand({ type: 'squadLeave', shipId: this.sea.myId, mateId, how }),
     });
   }
 
+  /** CR-4b2: the distances over the button CLOSE; the order itself is given with them. */
+  private openList(over: Rect): void {
+    this.list.open(over, this.sea.touch !== null);
+    if (orderNow(this.sea.sim.world) !== 'close') this.order('close', distanceNow(this.sea.sim.world) ?? SQUAD.closeUsualM);
+  }
+
+  /** The key X (and a click on CLOSE with a mouse): the order and the list; again while the list is open: the next distance; later: the order taken back. */
+  private closeKey(): boolean {
+    const world = this.sea.sim.world;
+    if (this.list.isOpen()) return this.order('close', nextDistance(distanceNow(world)));
+    const fresh = orderNow(world) !== 'close';
+    const given = this.order('close', fresh ? SQUAD.closeUsualM : undefined);
+    const over = this.card.orderRect ?? this.pad.closeRect();
+    if (given && fresh && over) this.list.open(over, false);
+    return given;
+  }
+
   /** A button or a key. False: he has no companion (the key may mean something else then). */
-  order(order: SquadOrder): boolean {
+  order(order: SquadOrder, distM?: number): boolean {
+    if (order === 'close' && distM === undefined && this.sea.touch === null && !this.inKey) {
+      this.inKey = true;
+      const done = this.closeKey();
+      this.inKey = false;
+      return done;
+    }
     const me = this.sea.ship(this.sea.myId);
     if (!me || me.sunk || this.sea.windows.any('fight', 'chart', 'house', 'port')) return false;
-    const answer = askOrder(this.sea.sim.world, me, order, this.sea.signTarget, this.warned && this.sea.time.now < this.warned.until ? this.warned.id : null);
+    const answer = askOrder(this.sea.sim.world, me, order, this.sea.signTarget, this.warned && this.sea.time.now < this.warned.until ? this.warned.id : null, distM);
     if (!answer) return false;
     this.warned = answer.warned === undefined ? null : { id: answer.warned, until: this.sea.time.now + WARNED_MS };
     if (answer.command) this.sea.sim.queueCommand(answer.command);
@@ -60,10 +93,11 @@ export class SquadControl {
 
   closeSquares(): void {
     this.pad.close();
+    this.list.close();
   }
 
   bounds(): ReturnType<SquadPad['bounds']> {
-    return this.pad.bounds();
+    return [...this.pad.bounds(), ...this.list.bounds()];
   }
 
   /** Every frame. `covered`: a window has the screen. */
@@ -76,6 +110,8 @@ export class SquadControl {
     const plates = hidden ? [] : matePlates(world, me, l, touch);
     const pad = plates.length === 0 || (touch && (!this.sea.look.guns || this.sea.helmPadOpen())) ? null : squadPadLayout(width, height, touch, l, touch ? helmPadLayout(width, height, touch, l) : null);
     this.pad.update(plates, pad, orderNow(world));
+    if (hidden || plates.length === 0) this.list.close();
+    this.list.update(distanceNow(world));
     const mate = this.card.isOpen() ? matesOf(world).find((s) => s.id === this.card.shipId) : undefined;
     if (!mate || covered || me.sunk) return this.card.close();
     this.card.show(mateCardLayout(width, height, touch, plates[plates.length - 1]?.r.y ?? l.minimap.y), mateCard(world, me, mate), orderNow(world));

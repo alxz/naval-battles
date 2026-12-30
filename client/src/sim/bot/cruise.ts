@@ -10,7 +10,7 @@ import { raidStep } from '../villageBots';
 import type { BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
 import { contactWith } from './flee';
 import { avoidShips, clearOfShips } from './flee';
-import { SQUAD, isMate } from '../squad';
+import { SQUAD, closePlace, closeStationM, isMate } from '../squad';
 import { landAhead, lookSeconds, avoidLand, landLook, onLeeShore } from './land';
 import { portExit, inPortWaters, avoidHarbour, harbourSails, portsForBot, canUseHaven } from './ports';
 import { headingVia, steerWithTacks, closeHauled, sailsForSpeed, narrowSails, rudderFor } from './steering';
@@ -39,13 +39,16 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   const guideDistance = guide ? Math.hypot(guide.leader.x - ship.x, guide.leader.y - ship.y) : Infinity;
   const guideNear = guide && guideDistance <= CONVOY.seekM ? guide : undefined;
   const seeking = guide && !guideNear && (!guide.follower || guideDistance <= CONVOY.awaitM) ? guide.leader : undefined; // an escort (or a follower of the caravan) far from the leader sails to her
-  const station = guideNear ? stationPoint(guideNear.leader, ship.id, CONVOY, guideNear.follower) : undefined;
+  const closeM = guideNear && isMate(world, ship.id) ? closeStationM(world, guideNear.leader, ship) : undefined; // CR-4b2: his CLOSE at 50, 100 or 300 m
+  const place = guideNear && closeM !== undefined ? closePlace(guideNear.leader, ship, closeM) : undefined;
+  const station = place ?? (guideNear ? stationPoint(guideNear.leader, ship.id, CONVOY, guideNear.follower) : undefined);
   if (!station && !seeking && bot.villageId === undefined && (!bot.tradeTo || Math.hypot(bot.tradeTo.x - ship.x, bot.tradeTo.y - ship.y) < arriveRadius(bot.tradeTo, islands, p))) pickRouteStop(world, bot, ship, params, islands, p);
   let routed = false;
   let goal = ship.headingRad;
-  const joined = !!(guideNear && station && Math.hypot(station.x - ship.x, station.y - ship.y) <= CONVOY.joinM);
+  const atRest = !!(guideNear && place && Math.abs(guideNear.leader.speed) < SQUAD.stopMps); // (nobody to keep pace with: straight to her place, and there she lies to: sim/bot.ts keepStation)
+  const joined = !!(guideNear && station && !atRest && Math.hypot(station.x - ship.x, station.y - ship.y) <= CONVOY.joinM);
   if (station && guideNear) {
-    goal = joined ? guideNear.leader.headingRad : headingVia(bot, ship, islands, station, p);
+    goal = joined ? (place ? place.headingRad : guideNear.leader.headingRad) : headingVia(bot, ship, islands, station, p);
     if (!joined && bot.route) routed = true;
   } else if (seeking) {
     goal = headingVia(bot, ship, islands, seeking, p);
@@ -78,7 +81,8 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   }
   if (!routed) delete bot.route;
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
-  let steer = towed ? goal : steerWithTacks(goal, params, world.wind, bot, p);
+  const tacks = mate ? { ...p, tackCooldownSeconds: SQUAD.tackSeconds } : p; // CR-4b2: a heavy ship with few men needs more than 20 s to go about: she turned for ever and came no nearer
+  let steer = towed ? goal : steerWithTacks(goal, params, world.wind, bot, tacks);
   if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * lookSeconds(world, p)))) {
     bot.tack = bot.tack === 1 ? -1 : 1;
     bot.tackSeconds = 0;
@@ -87,6 +91,7 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   // M3b 3k (your test 30 Nov: the arena looked slow): a warship on patrol sails under full sail; only a trader eases them.
   let sails = params.trader ? p.traderCruiseSails : p.warshipCruiseSails;
   if (joined && guideNear && station) sails = sailsForSpeed(ship, params, world, Math.max(guideNear.leader.speed, 1) * CONVOY.speedMargin + Math.hypot(station.x - ship.x, station.y - ship.y) * 0.02, p.minSails); // keep the trader's pace (a little more when behind the station)
+  if (joined && guideNear && place) sails = sailsForSpeed(ship, params, world, Math.max(0, guideNear.leader.speed + place.gainMps), 0);
   // Squadrons 3c (your question 9 Dec): the leader of a caravan waits for her stragglers: with an escort or a follower farther than
   // regroupM behind (and still in reach), she eases her sails so that it can catch up.
   // E2-1b (your arena test 16 Dec: everybody crept at 3/4 sail): a leader with followers sails at the pace of her slowest follower
@@ -99,7 +104,7 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   }
   if (mate && joined && guideNear && guideNear.leader.speed < SQUAD.stopMps) sails = 0; // CR-4a: he lies to: so does she (and mends)
   if (rescueSlow) sails = Math.min(sails, p.minSails);
-  const clear = avoidShips(ship, params, world.ships, steer, p);
+  const clear = avoidShips(ship, params, world.ships, steer, p, place && guideNear ? guideNear.leader.id : -1); // (told to keep 50 m, she must not shy at 150; clearOfShips below looks after the hulls)
   if (clear !== null) steer = clear;
   steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
   const touched = contactWith(world, ship.id);

@@ -72,7 +72,7 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
       const other = d.pick(w.ships.filter((s) => !s.sunk && s.id !== ME));
       setDown(me, k < 0.4 ? d.pick(PORTS) : k < 0.6 ? { x: village.pierX, y: village.pierY } : { x: other.x + 30, y: other.y + 8 }, d);
     }
-    if (!twin && t % 900 === 450 && !w.career!.squad?.length && !me.sunk && !fighting()) {
+    if (!twin && t % 900 === 450 && !w.career!.squad?.length && !me.sunk && !fighting() && !w.landings?.some((l) => l.shipId === ME)) { // (with a party ashore the 40 men below would be too many when it comes back)
       // CR-4a: random orders hardly ever win a warship: put a beaten one alongside, and let the captain say what becomes of her
       const prize = w.ships.find((s) => s.id !== ME && !s.sunk && !s.prizeOf && (s.shipClass === 'sloop' || s.shipClass === 'brigantine') && !w.boardings?.some((b) => b.attackerId === s.id || b.defenderId === s.id));
       if (prize) {

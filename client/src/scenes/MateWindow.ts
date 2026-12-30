@@ -14,6 +14,8 @@ const SURE_MS = 4000; // the second press on SELL or LET GO must come within thi
 
 export interface MateWindowHooks {
   onOrder(order: SquadOrder): void;
+  /** A long press on CLOSE: the list of distances over it. */
+  onHold(over: Rect): void;
   onMen(shipId: number, men: number): void;
   onLeave(shipId: number, how: 'sell' | 'free'): void;
 }
@@ -27,6 +29,8 @@ export class MateWindow {
   private readonly scene: Phaser.Scene;
   private readonly hooks: MateWindowHooks;
   private box: Rect | null = null;
+  /** Where CLOSE stands while the card is open. */
+  orderRect: Rect | null = null;
   private drawn = '';
   private sure: { how: 'sell' | 'free'; until: number } | null = null;
   /** Whose card is open. */
@@ -36,7 +40,7 @@ export class MateWindow {
     this.scene = scene;
     this.hooks = hooks;
     this.ui = new BoardPainter(scene, DEPTH);
-    this.zones = BUTTONS.map((b) => pressZone(scene, DEPTH + (b === 'body' ? 1 : 2), () => this.press(b)));
+    this.zones = BUTTONS.map((b) => pressZone(scene, DEPTH + (b === 'body' ? 1 : 2), () => this.press(b), b === 'close' ? () => this.hooks.onHold(this.orderRect!) : undefined));
   }
 
   isOpen(): boolean {
@@ -56,6 +60,7 @@ export class MateWindow {
     this.shipId = null;
     this.sure = null;
     this.box = null;
+    this.orderRect = null;
     if (this.drawn === '') return;
     this.drawn = '';
     for (const z of this.zones) z.disableInteractive();
@@ -86,7 +91,8 @@ export class MateWindow {
     if (key === this.drawn) return;
     this.drawn = key;
     this.box = l.box;
-    const rects: Record<Button, Rect | null> = { body: l.box, cross: l.cross, close: l.orders[0]!, attack: l.orders[1]!, away: l.orders[2]!, less: c.men.back > 0 ? l.men.less : null, more: c.men.over > 0 ? l.men.more : null, sell: l.sell, free: l.free };
+    this.orderRect = l.orders[0]!;
+    const rects: Record<Button, Rect | null> = { body: l.box, cross: l.cross, close: l.orders[0]!, attack: l.orders[1]!, away: l.orders[2]!, mend: l.orders[3]!, less: c.men.back > 0 ? l.men.less : null, more: c.men.over > 0 ? l.men.more : null, sell: l.sell, free: l.free };
     BUTTONS.forEach((b, i) => setZone(this.zones[i]!, rects[b]));
     const u = this.ui;
     u.begin();

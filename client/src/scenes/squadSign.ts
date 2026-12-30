@@ -15,13 +15,33 @@ export function drawSquadSign(g: Phaser.GameObjects.Graphics, o: SquadOrder, r: 
   });
 }
 
-/** A press zone on the screen; `act` gets every press, the sea under it none. */
-export function pressZone(scene: Phaser.Scene, depth: number, act: () => void): Phaser.GameObjects.Zone {
+const HOLD_MS = 450;
+
+/** A press zone on the screen; `act` gets every press, the sea under it none. With `hold` (touch) `act` waits until the finger goes up, and a long press is `hold`. */
+export function pressZone(scene: Phaser.Scene, depth: number, act: () => void, hold?: () => void): Phaser.GameObjects.Zone {
   const z = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(depth);
-  z.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+  let timer: Phaser.Time.TimerEvent | null = null;
+  z.on('pointerdown', (p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
     e.stopPropagation();
-    act();
+    if (!hold || !p.wasTouch) return act();
+    timer?.remove();
+    timer = scene.time.delayedCall(HOLD_MS, () => {
+      timer = null;
+      hold();
+    });
   });
+  if (hold) {
+    z.on('pointerup', () => {
+      if (!timer) return;
+      timer.remove();
+      timer = null;
+      act();
+    });
+    z.on('pointerout', () => {
+      timer?.remove();
+      timer = null;
+    });
+  }
   return z;
 }
 

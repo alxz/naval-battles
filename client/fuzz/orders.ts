@@ -50,7 +50,7 @@ export function fieldsFor(type: string, world: World, me: number, d: Dice): obje
     buyRefit: () => ({ place: d.pick(['hull', 'guns', 'sails']) }),
     mendName: () => ({ side: d.pick(FACTIONS) }),
     governor: () => ({ deal: d.pick(['letter', 'return', 'pardon', 'job', 'job']), faction: d.pick(FACTIONS) }),
-    squadOrder: () => ({ order: d.pick(['close', 'attack', 'attack', 'away', 'own']), targetId: foe() }),
+    squadOrder: () => ({ order: d.pick(['close', 'attack', 'attack', 'away', 'mend', 'own']), targetId: foe(), distM: d.pick([50, 100, 300, -7]) }),
     squadMen: () => ({ mateId: world.career?.squad?.[0]?.shipId ?? foe(), men: men(60) - 30 }),
     squadLeave: () => ({ mateId: world.career?.squad?.[0]?.shipId ?? foe(), how: d.pick(['sell', 'free']) }),
     learnSkill: () => ({ skill: d.pick(['combat', 'navigation', 'trade', 'surgeon']) }),

@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- CR-4b2: Career: ships at peace no longer stop repairs at sea, an enemy does within 350 m, and the screen says why. Your companion lies to beside you and mends, and a port gives her a full crew. New order MEND (key comma). CLOSE at 50, 100 or 300 m: X, or hold the button on a phone.
 - KID-1a: KID-1a 30 Dec: the kids guide counts 9 slides, not 10; a style block inside the slide strip was counted as a last page that could not be opened
 - KID-1: KID-1 29 Dec: a KIDS GUIDE button on the title screen and in the LAN lobby opens the children presentation in a new tab (English and French); the LAN host and the single-file test build carry it too
 - L10N-5: L10N-5 29 Dec: Russian and French now cover boarding, village, siege, dice, incidents on board, legends, the port gazette and the LAN lobby; each LAN captain sees his own language; the battle log, arena and tuning panel stay English

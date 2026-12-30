@@ -15,6 +15,8 @@ const OPEN_MS = 6000; // the squares of a touch screen close by themselves
 export interface SquadPadHooks {
   onPlate(shipId: number): void;
   onOrder(order: SquadOrder): void;
+  /** A long press on CLOSE: the list of distances over it. */
+  onHold(over: Rect): void;
 }
 
 export class SquadPad {
@@ -36,7 +38,10 @@ export class SquadPad {
       pressZone(scene, DEPTH + 4, () => {
         this.openUntil = 0;
         hooks.onOrder(o);
-      }),
+      }, o === 'close' ? () => {
+        this.openUntil = scene.time.now + OPEN_MS;
+        hooks.onHold(this.closeRect()!);
+      } : undefined),
     );
     this.buttonZone = pressZone(scene, DEPTH + 4, () => {
       this.openUntil = this.isOpen() ? 0 : scene.time.now + OPEN_MS;
@@ -45,6 +50,11 @@ export class SquadPad {
 
   private isOpen(): boolean {
     return this.scene.time.now < this.openUntil;
+  }
+
+  /** Where CLOSE stands now (null: it is not shown). */
+  closeRect(): Rect | null {
+    return this.pad && (this.pad.button === null || this.isOpen()) ? this.pad.cells[0]! : null;
   }
 
   close(): void {

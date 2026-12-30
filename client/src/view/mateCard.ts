@@ -48,9 +48,9 @@ export function mateCard(world: World, me: ShipState, mate: ShipState): MateCard
 }
 
 function portLine(me: ShipState, mate: ShipState): MateCard['port'] {
-  if (!isDocked(me)) return { words: 'IN PORT SHE IS MENDED FOR YOUR GOLD', good: true };
+  if (!isDocked(me)) return { words: 'A PORT MENDS HER AND FILLS HER CREW FOR YOUR GOLD', good: true };
   const port = PORTS[safePortIndex(me.x, me.y)];
-  return port && mateAtPort(mate, port) ? { words: 'THE PORT MENDS HER FOR YOUR GOLD', good: true } : { words: 'TOO FAR FROM THE PORT, OR UNDER WAY', good: false };
+  return port && mateAtPort(mate, port) ? { words: 'THE PORT MENDS HER, NEW HANDS SIGN ON: YOUR GOLD', good: true } : { words: 'TOO FAR FROM THE PORT, OR UNDER WAY', good: false };
 }
 
 export interface MateCardLayout {
@@ -74,7 +74,7 @@ export function mateCardLayout(width: number, height: number, touch: boolean, ov
   const pad = 8;
   const half = Math.floor((w - 2 * pad) / 2);
   const inner = { x: x + pad, w: w - 2 * pad };
-  const third = Math.floor((inner.w - 8) / 3);
+  const cell = Math.floor((inner.w - 4 * 3) / 4);
   const button = Math.floor((inner.w - 6) / 2);
   const menY = y + 106;
   return {
@@ -82,7 +82,7 @@ export function mateCardLayout(width: number, height: number, touch: boolean, ov
     cross: { x: x + w - 26, y: y + 2, w: 24, h: 22 },
     title: { x: inner.x, y: y + 9 },
     rows: [0, 1, 2, 3, 4].map((i) => ({ x: inner.x + (i % 2) * half, y: y + 26 + Math.floor(i / 2) * 12, w: i === 4 ? inner.w : half - 14 })),
-    orders: [0, 1, 2].map((i) => ({ x: inner.x + i * (third + 4), y: y + 66, w: third, h: 34 })),
+    orders: [0, 1, 2, 3].map((i) => ({ x: inner.x + i * (cell + 4), y: y + 66, w: cell, h: 34 })),
     men: { less: { x: inner.x, y: menY, w: 38, h: 28 }, words: { x: x + w / 2, y: menY + 4 }, note: { x: x + w / 2, y: menY + 17 }, more: { x: inner.x + inner.w - 38, y: menY, w: 38, h: 28 } },
     port: { x: x + w / 2, y: y + 139 },
     sell: { x: inner.x, y: y + h - 6 - 28, w: button, h: 28 },

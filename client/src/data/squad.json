@@ -23,5 +23,15 @@
   "careM": 600,
   "careMps": 3,
   "besideM": 250,
-  "besideMps": 3
+  "besideMps": 3,
+  "closeSteps": [50, 100, 300],
+  "closeUsualM": 100,
+  "restM": 350,
+  "restHurtM": 500,
+  "tackSeconds": 60,
+  "mendDangerM": 600,
+  "quarterRad": 0.7,
+  "leanM": 120,
+  "gainPerM": 0.05,
+  "gainMps": 3
 }

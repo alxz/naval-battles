@@ -6,12 +6,27 @@
 
 import { sailShare, sailsOf } from './condition';
 import { cheerMend } from './aboard';
+import { FLEET, atOdds } from './fleet';
 import { DAMAGE, SHIP_CLASSES } from './data';
 import type { DamageParams, ShipState, World } from './types';
 
 /** Is an enemy (a ship of another team, afloat) within `range` metres? */
 export function enemyWithin(ship: ShipState, world: World, range: number): boolean {
   return world.ships.some((o) => o.team !== ship.team && !o.sunk && Math.hypot(o.x - ship.x, o.y - ship.y) <= range);
+}
+
+/**
+ * CR-4b2 (your log 30 Dec): in the living sea every flag is a team of its own, so a peaceful trader 400 m off kept everybody from mending.
+ * There only a ship that is an enemy counts, and from `repairSafeM` (data/fleet.json); the arena keeps the old rule.
+ */
+export function repairStopper(ship: ShipState, world: World, d: DamageParams = DAMAGE): ShipState | undefined {
+  const range = world.fleet ? FLEET.repairSafeM : d.repair.safeRange;
+  return world.ships.find((o) => o.team !== ship.team && !o.sunk && Math.hypot(o.x - ship.x, o.y - ship.y) <= range && (!world.fleet || (!o.struck && atOdds(world, ship, o))));
+}
+
+/** Is there anything her crew can mend at sea? */
+export function seaWork(ship: ShipState, maxShare: number = DAMAGE.repair.seaMaxShare, d: DamageParams = DAMAGE): boolean {
+  return ship.hull < (SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 0) * maxShare - 1e-6 || sailShare(ship) < d.repair.sailsMaxShare - 1e-9;
 }
 
 /** HYD-1: nobody goes over the side with a hammer while the hydra is about. */
@@ -29,7 +44,7 @@ export function canRepair(ship: ShipState, world: World, maxShare: number, d: Da
   const full = SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 0;
   if (ship.offender) return false; // port law: no mending while the shore guns are after you (sim/law.ts)
   const work = ship.hull < full * maxShare || sailShare(ship) < d.repair.sailsMaxShare;
-  return !ship.sunk && ship.sailLevel <= d.repair.maxSails + 1e-9 && work && !enemyWithin(ship, world, d.repair.safeRange) && !hydraWithin(ship, world, d.repair.safeRange);
+  return !ship.sunk && ship.sailLevel <= d.repair.maxSails + 1e-9 && work && !repairStopper(ship, world, d) && !hydraWithin(ship, world, d.repair.safeRange);
 }
 
 /** One step of repair for every ship. Sets `ship.repairing` (the HUD shows it). */

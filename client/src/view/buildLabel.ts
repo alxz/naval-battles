@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'KID-1a 30 Dec: the kids guide counts 9 slides, not 10; a style block inside the slide strip was counted as a last page that could not be opened';
+export const BUILD_NOTE = 'Career: ships at peace no longer stop repairs at sea, an enemy does within 350 m, and the screen says why. Your companion lies to beside you and mends, and a port gives her a full crew. New order MEND (key comma). CLOSE at 50, 100 or 300 m: X, or hold the button on a phone.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

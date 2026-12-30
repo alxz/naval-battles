@@ -20,7 +20,7 @@
       "               DÉBARQUER AU QUAI, CREUSER À LA CROIX",
       "5 6 7 8 9 0    BARRE: 80 140 250 M, POUPE, FUIR, STOP",
       "C              APPELER LES AMIS EN VUE",
-      "X C N          COMPAGNON: PRÈS, ATTAQUE, AU LOIN",
+      "X C N ,        COMPAGNON: PRÈS, ATTAQUE, LOIN, RÉPARER",
       "B              TIR VISÉ OU BORDÉE",
       "TAB / SH+TAB   OBJECTIFS / MESSAGES",
       "ESC            PAUSE (LANGUE AUSSI), FERME LA FENÊTRE"

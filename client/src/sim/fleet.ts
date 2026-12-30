@@ -28,7 +28,7 @@ import { nextRandom } from './random';
 import { atWar } from './relations';
 import { RENEGADE, startsHidden } from './renegade';
 import { isFriendOf } from './sides';
-import { captainOfMate, isMate, mateFights } from './squad';
+import { captainOfMate, isEnemyOf, isMate, mateFights } from './squad';
 import type { PlayerSide } from './sides';
 import { rollSkills } from './skills';
 import { openWaterSpot } from './spawn';
@@ -226,6 +226,15 @@ export function isFoe(world: World, ship: ShipState, bot: BotState, known: ShipS
   if (isPirate(ship)) return flag !== 'pirates' || outcast;
   if (flag === 'pirates') return true;
   return !!ship.nation && atWar(ship.nation, flag);
+}
+
+/** CR-4b2: would either of the two fire on the other, as things stand between them (their true flags)? */
+export function atOdds(world: World, a: ShipState, b: ShipState): boolean {
+  const wants = (x: ShipState, y: ShipState): boolean => {
+    const bot = world.bots.find((q) => q.shipId === x.id);
+    return bot ? isFoe(world, x, bot, y, y) : isHuman(world, x.id) && (isHuman(world, y.id) || (isFree(world, x.id) && isEnemyOf(world, x, y, y)));
+  };
+  return wants(a, b) || wants(b, a);
 }
 
 // --- every step ---------------------------------------------------------------------------------------------------------

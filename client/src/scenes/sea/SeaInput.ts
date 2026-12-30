@@ -47,6 +47,7 @@ export class SeaInput {
   private ringDown: { x: number; y: number } | null = null; // UI-6: where a press began (a tap on a port's ring is a press and a release in one place)
   private readonly pinch = new PinchTracker();
   private readonly doubleTap = new DoubleTap(); // M4d-6
+  private mendKey!: Phaser.Input.Keyboard.Key;
   private backspaceKey?: Phaser.Input.Keyboard.Key;
   private choiceKeys: Phaser.Input.Keyboard.Key[] = [];
   private raiseKeys: Phaser.Input.Keyboard.Key[] = [];
@@ -73,6 +74,7 @@ export class SeaInput {
     this.lowerKeys = LOWER_KEY_CODES.map((code) => keyboard.addKey(code));
     this.ammoKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE].map((code) => keyboard.addKey(code));
     this.choiceKeys = [Phaser.Input.Keyboard.KeyCodes.ONE, Phaser.Input.Keyboard.KeyCodes.TWO, Phaser.Input.Keyboard.KeyCodes.THREE, Phaser.Input.Keyboard.KeyCodes.FOUR, Phaser.Input.Keyboard.KeyCodes.FIVE].map((code) => keyboard.addKey(code)); // M4-4: the plunder window (5: CR-4a)
+    this.mendKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.COMMA); // CR-4b2
     this.backspaceKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
     keyboard.addCapture(Phaser.Input.Keyboard.KeyCodes.TAB); // the browser must not move the focus
     this.sea.enterKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
@@ -283,7 +285,7 @@ export class SeaInput {
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.O)) this.sea.panel.toggleSound(); // M4-6: O = sound off / on (M is the map now)
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.T)) this.sea.arenaMode.cycleSoloSpeed();
     if (this.sea.thumbs.hasMates() && Phaser.Input.Keyboard.JustDown(this.sea.keys.N)) this.sea.signButton?.toggle(); // MOB-5
-    for (const [key, order] of [[this.sea.keys.X, 'close'], [this.sea.keys.C, 'attack'], [this.sea.keys.N, 'away']] as const) {
+    for (const [key, order] of [[this.sea.keys.X, 'close'], [this.sea.keys.C, 'attack'], [this.sea.keys.N, 'away'], [this.mendKey, 'mend']] as const) {
       if (Phaser.Input.Keyboard.JustDown(key) && !this.sea.squad.order(order) && order === 'attack') this.sea.thumbs.callHelp(); // CR-4b: orders to the companion; without one C calls the friends you see (13c)
     }
     if (Phaser.Input.Keyboard.JustDown(this.sea.keys.M)) this.sea.chart.setOpen(!this.sea.chart.isOpen());

@@ -13,6 +13,7 @@ import { DAMAGE } from './data';
 import { isOffenderOf, safePortIndex } from './law';
 import { feeFor } from './relations';
 import { isHuman } from './captains';
+import { isMate } from './squadList';
 import type { Port } from './port';
 import type { Economy, EconomyParams, PortCall, ShipState, PortMoney, World } from './types';
 
@@ -58,6 +59,10 @@ export function stepEconomy(world: World, ports: readonly Port[], p: EconomyPara
   const eco = (world.economy ??= newEconomy(ports.length, p));
   const free = Math.round(p.freeSeconds * STEPS_PER_SECOND);
   for (const ship of world.ships) {
+    if (isMate(world, ship.id)) {
+      delete eco.calls[ship.id]; // CR-4b2: a companion pays no fee: the port asks her captain (sim/port.ts)
+      continue;
+    }
     if (ship.sunk) {
       delete eco.calls[ship.id]; // a new life starts afresh
       continue;

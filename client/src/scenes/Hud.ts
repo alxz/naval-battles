@@ -90,6 +90,7 @@ export interface HudData {
   ordersOpen: boolean; // the orders window takes every press: no chart button over it
   repairSeaShare: number; // repair at sea mends up to this share of the hull (a tick on the bar)
   repairPortShare: number; // a port mends up to this share (a second tick); 0 = the sea has no port
+  repairNote: string; // CR-4b2: why his crew does not mend ('' = nothing to say)
   safeWater: boolean; // my ship is in the safe water of a port
   /** Port law: 'inside' = I am an offender within reach of the shore guns; 'outside' = out of reach, waiting for the pardon. */
   offender: 'no' | 'inside' | 'outside';
@@ -485,7 +486,7 @@ export class Hud {
     }
     const inIrons = sailing.twaDeg < sailing.noGoDeg;
     const law = d.offender === 'inside' ? 'OFFENDER!' : d.offender === 'outside' ? `PARDON ${Math.ceil(d.pardonSeconds)}s` : '';
-    const status = ship.sunk ? 'SUNK!' : ship.aground ? 'AGROUND!' : law !== '' ? law : ship.repairing ? 'REPAIRING' : d.safeWater ? 'SAFE WATER' : inIrons ? (this.touch ? 'HEADWIND' : 'HEADWIND - SLOW') : '';
+    const status = ship.sunk ? 'SUNK!' : ship.aground ? 'AGROUND!' : law !== '' ? law : ship.repairing ? 'REPAIRING' : d.safeWater ? 'SAFE WATER' : d.repairNote !== '' ? d.repairNote : inIrons ? (this.touch ? 'HEADWIND' : 'HEADWIND - SLOW') : '';
     const colour = status === 'REPAIRING' || status === 'SAFE WATER' ? '#7be07a' : d.offender === 'outside' && status === law ? '#ffd24a' : '#ff8070';
     paint(this.status, status, colour);
 

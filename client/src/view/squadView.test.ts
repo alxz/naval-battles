@@ -53,7 +53,7 @@ describe('CR-4a: the companion on the screen', () => {
     expect(matePlates(w, me, hudLayout(640, 360, false), false)).toEqual([]);
     expect(mateLabel(w, her)).toBeNull();
     w.career!.squad = [{ shipId: her.id }];
-    expect(matePlates(w, me, hudLayout(640, 360, false), false)[0]).toMatchObject({ name: 'HOPE', metres: '300 M', men: '20 MEN', hull: 0.5, does: { word: 'WITH YOU' } });
+    expect(matePlates(w, me, hudLayout(640, 360, false), false)[0]).toMatchObject({ name: 'HOPE', metres: '300 M', men: '20/60 MEN', hull: 0.5, does: { word: 'WITH YOU' } });
     expect(mateLabel(w, her)).toMatchObject({ text: 'HOPE' });
     expect(matePins(w, me)).toEqual([]);
     her.x = 1200;

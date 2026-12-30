@@ -289,7 +289,7 @@ describe('CR-4a: at his side', () => {
     s.w.sight ??= [];
     s.ship(2).hull = 100;
     for (s.w.tick = 0; s.w.tick < 12; s.w.tick++) thinkBot(s.w, s.bot(2), ISLANDS);
-    expect(s.bot(2).mode).toBe('trade');
+    expect(['trade', 'idle']).toContain(s.bot(2).mode); // (idle: he lies to, so she lies to and mends: CR-4b2)
   });
 
   it('the helmsman eases the sails for a slow companion, not for one who is lost', () => {

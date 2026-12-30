@@ -23,6 +23,7 @@ export function mateDoes(world: World, ship: ShipState): { word: string; good: b
   if (ship.repairing) return { word: 'MENDING', good: true };
   const order = mateEntry(world, ship.id)?.order; // CR-4b
   if (order === 'away') return { word: 'AWAY', good: true };
+  if (order === 'mend' && bot?.mode !== 'flee') return { word: 'MEND|squad', good: true }; // CR-4b2
   if (bot?.mode === 'flee' || bot?.mode === 'repair') return { word: 'RUNS', good: false };
   if (bot && bot.enemyId >= 0 && !bot.escortRecall && (bot.mode === 'engage' || bot.mode === 'chase' || bot.mode === 'ram')) return { word: 'FIGHTS', good: true };
   if (order === 'attack') return { word: 'ATTACKS', good: true };
@@ -48,11 +49,11 @@ export function matePlates(world: World, me: ShipState, l: Pick<HudLayout, 'mini
   const m = l.minimap;
   return matesOf(world).map((ship, i) => ({
     id: ship.id,
-    r: touch ? { x: m.x + m.w - w, y: m.y + m.h + 10 + i * (h + 3), w, h } : { x: m.x, y: m.y - 20 - 29 - (i + 1) * (h + 3), w, h },
+    r: touch ? { x: m.x + m.w - w, y: m.y + m.h + 10 + i * (h + 3), w, h } : { x: m.x, y: m.y - 20 - 55 - (i + 1) * (h + 3), w, h },
     name: mateName(ship),
     about: ship.shipClass.toUpperCase(),
     metres: `${Math.round(Math.hypot(ship.x - me.x, ship.y - me.y) / 10) * 10} M`,
-    men: `${wholeCrew(ship)} MEN`,
+    men: `${wholeCrew(ship)}/${SHIP_CLASSES[ship.shipClass]?.crew ?? 0} MEN`,
     hull: Math.max(0, Math.min(1, ship.hull / Math.max(1, SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 1))),
     does: mateDoes(world, ship),
   }));
@@ -95,6 +96,10 @@ export function squadMessage(e: SimEvent, world: World, myId: number): { title: 
       return { title: `LOST HER: ${name}`, line: 'THE SHIP YOU SENT HER AGAINST IS OUT OF SIGHT. SHE IS COMING BACK TO YOU', good: false, toast: false };
     case 'calm':
       return { title: `COMES BACK: ${name}`, line: 'THE SEA IS QUIET: SHE TAKES HER PLACE ASTERN OF YOU AGAIN', good: true, toast: false };
+    case 'mended':
+      return { title: `MENDED: ${name}`, line: 'HER CREW DID WHAT CAN BE DONE AT SEA (HULL 75%). SHE COMES BACK TO YOU', good: true, toast: true };
+    case 'ordered':
+      return null; // (only for the log)
     case 'sold':
       return { title: `FOR SALE: ${name}`, line: 'SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE', good: true, toast: true };
     case 'freed':
