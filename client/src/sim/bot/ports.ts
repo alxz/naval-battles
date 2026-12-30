@@ -12,8 +12,8 @@ import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGrid
 import type { Point } from '../path';
 import type { BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
 import { avoidShips, clearOfShips } from './flee';
-import { landAhead, avoidLand, landLook, onLeeShore, shoreGuard, landBetween } from './land';
-import { sailsForSpeed, headingVia, steerWithTacks, rudderFor, type SailingSea } from './steering';
+import { landAhead, avoidLand, landLook, shoreGuard, landBetween } from './land';
+import { sailsForSpeed, headingVia, windwardCourse, rudderFor, type SailingSea } from './steering';
 
 /**
  * The ports this ship can use (M3 step 6c): a small round harbour up an inlet takes only ships not
@@ -141,14 +141,14 @@ export function leavePort(world: World, bot: BotState, ship: ShipState, params: 
   bot.side = null;
   // Away from the port; out of a harbour up an inlet: out through the inlet's mouth (sim/path.ts).
   const outGoal = headingVia(bot, ship, islands, portExit(port, ship, 400), p);
-  let steer = inHarbour(ship.x, ship.y, [port]) ? outGoal : steerWithTacks(outGoal, params, world.wind, bot, p);
+  let steer = inHarbour(ship.x, ship.y, [port]) ? outGoal : windwardCourse(outGoal, ship, params, world, bot, p);
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
   steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
-  const away = avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p), world.wind);
+  const away = avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p));
   if (away !== null) steer = away;
   const commands: Command[] = [];
-  const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
+  const rudder = rudderFor(ship, params, steer, world.wind, p, true);
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
   const sails = harbourSails(ship, params, world, islands, 1, p);
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
@@ -252,21 +252,21 @@ export function sailToPort(
   // M3b 3d: where the harbour boats tow the ship it needs no tacks: it heads straight for the anchorage
   // (a bot beating in irons inside the safe water never reached the dock range).
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
-  let steer = towed ? course.goal : steerWithTacks(course.goal, params, world.wind, bot, p);
+  let steer = towed ? course.goal : windwardCourse(course.goal, ship, params, world, bot, p);
   if (towed) bot.tack = 0;
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
   steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
-  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p), world.wind);
+  const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p));
   if (away !== null) steer = away;
   // M3b 3l (log 1 Dec: a fluyt ran aground 40 times at the same bend on its way to Leogane, 31 m off a 32.5 m reach, on its route): the shore guard on the way into a port too.
   if (!course.nearPort) {
-    const guard = shoreGuard(ship, params, islands, steer, p, world.wind);
+    const guard = shoreGuard(ship, params, islands, steer, p);
     if (guard !== null) steer = guard;
   }
   const sails = course.sails;
   const commands: Command[] = [];
-  const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
+  const rudder = rudderFor(ship, params, steer, world.wind, p, true);
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
   return commands;

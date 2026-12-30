@@ -40,7 +40,7 @@ import { useGuns } from './bot/fire';
 import type { Captain, Duel } from './bot/situation';
 
 // AU2-11: the skills of a bot stand by subject in ./bot/; who imports from `sim/bot` finds them here as before.
-export { sailsForSpeed, steerWithTacks, windwardCourse, slowCourseHeading, closeHauled, interceptBearing, rudderFor, shapeRudder, headingVia, narrowSails } from './bot/steering';
+export { sailsForSpeed, steerWithTacks, windwardCourse, fightHeading, FIGHT_STEER_M, slowCourseHeading, closeHauled, interceptBearing, rudderFor, shapeRudder, headingVia, narrowSails } from './bot/steering';
 export { shoreGuard, avoidLand, landAhead, unstickHeading, shoreDirection, finishPlan, landBetween, onLeeShore } from './bot/land';
 export { broadsideHeading, sternSide, aimElevation, reachTable, aimPoint, shotClear, chooseAmmo, bystanderNear } from './bot/gunnery';
 export { fleeHeading, seaRoom, avoidShips, contactWith } from './bot/flee';

@@ -255,5 +255,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | UI-12 | Тихий экран | Сделано 30 дек, `dev-log-ui-12-ru.md` |
 | FLAG-1 | Флаги на кораблях | Сделано 30 дек, `dev-log-flag-1-ru.md` |
 | NAV-2 | Спутник не отстаёт | Сделано 30 дек, `dev-log-nav-2-ru.md` |
+| NAV-3 | Новая лавировка всем ботам | Сделано 30 дек, `dev-log-nav-3-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

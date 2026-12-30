@@ -10,8 +10,8 @@ import { escortSpares } from '../convoy';
 import { isMate } from '../squad';
 import { BOTS, ORDERS, SHIP_CLASSES, BOARDING } from '../data';
 import type { BoardingParams, BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
-import { avoidLand, landLook, onLeeShore } from './land';
-import { interceptBearing, sailsForSpeed, steerWithTacks, rudderFor } from './steering';
+import { avoidLand, landLook } from './land';
+import { interceptBearing, sailsForSpeed, windwardCourse, rudderFor } from './steering';
 
 /** ST-3: does a friend nearer to her fight the same enemy broadside on? (Once I go for her stern I keep at it while he fights.) */
 export function mateOn(world: World, bot: BotState, ship: ShipState, enemy: ShipState, distance: number): boolean {
@@ -79,13 +79,13 @@ export function boardApproach(world: World, bot: BotState, ship: ShipState, para
   let sails = d < 250 ? sailsForSpeed(ship, params, world, enemy.speed + closing, 0.05) : 1;
   // M4c-2 (your arena log 7 Dec: #9 circled two struck sloops for 15 minutes): the struck ships lay to windward and the
   // approach steered straight at them, so the brigantine sat in irons. It beats against the wind like a chase does.
-  steer = steerWithTacks(steer, params, world.wind, bot, p);
+  steer = windwardCourse(steer, ship, params, world, bot, p);
   // A ship beating to windward needs way on to come about: it keeps its sails full until the last stretch.
   if (bot.tack !== 0 && d > reach + 60) sails = 1;
-  const away = avoidLand(ship, params, islands, steer, landLook(world, false, bot, p), world.wind);
+  const away = avoidLand(ship, params, islands, steer, landLook(world, false, bot, p));
   if (away !== null) steer = away;
   const commands: Command[] = [];
-  const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
+  const rudder = rudderFor(ship, params, steer, world.wind, p, true);
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });
   // The bot sees the other hull right beside it: the rules (sim/boarding.ts) decide whether the grapple holds.

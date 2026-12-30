@@ -111,6 +111,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **UI-12** (done 30 Dec, D203, `dev-log-ui-12.md`) | A quiet screen | |
 | **FLAG-1** (done 30 Dec, D204, `dev-log-flag-1.md`) | Flags on the ships | |
 | **NAV-2** (done 30 Dec, D205, `dev-log-nav-2.md`) | The companion keeps up | |
+| **NAV-3** (done 30 Dec, D206, `dev-log-nav-3.md`) | Every bot beats to windward the new way | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

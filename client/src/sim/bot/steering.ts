@@ -86,6 +86,20 @@ export function windwardCourse(goalRad: number, ship: ShipState, params: ShipPar
   return normalizeAngle(goalRad + degToRad(best));
 }
 
+/**
+ * NAV-3: a course in a fight. Near the enemy the heading is an aim (the broadside, across her wake), not a place to get to: a detour that is
+ * faster "towards the goal" spoils it (measured: the order "astern of her" with the wind ahead never got into her wake). So within
+ * `FIGHT_STEER_M` the ship steers exactly what was asked; farther off she beats like everybody.
+ */
+export function fightHeading(goalRad: number, distance: number, ship: ShipState, params: ShipParams, sea: SailingSea, bot: Pick<BotState, 'tack' | 'tackSeconds'>, p: BotParams): number {
+  if (distance > FIGHT_STEER_M) return windwardCourse(goalRad, ship, params, sea, bot, p);
+  bot.tack = 0;
+  return goalRad;
+}
+
+/** NAV-3: metres to the enemy within which a heading is an aim (the longest gun station, 250 m, and some). */
+export const FIGHT_STEER_M = 300;
+
 /** NAV-2: a course off the goal must bring her so much nearer than the one she has. */
 const DETOUR_GAIN = 1.15;
 

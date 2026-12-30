@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- NAV-3: Every bot beats to windward by the course that really brings her nearer. More merchants reach their ports. Near an enemy a ship steers exactly for her shot, so a frigate, too, gets ASTERN of her foe. With a shore ahead she takes in sail before a long turn.
 - NAV-2: A companion keeps up: against the wind she now takes the course that really brings her nearer, and so does your own helmsman; he waits longer for one far behind and is not afraid of warships at peace. CLOSE remembers its distance. On a calm sea the shot in the guns is a small sign beside each battery. The flag of GOALS is your own.
 - FLAG-1: Every ship carries her own flag on the mast. Before, all pictures had the same black one painted in. You see it when she is near enough to tell; a false flag looks like the true one until you know better; a ship that has struck shows white. Farther off the staff is empty. The ships at the quays wear the flag of the port.
 - UI-12: A quiet screen: the buttons of a fight come at 250 m, on a computer too. On a calm sea one frame of shot and a small plate of your companion: name and what she does; the rest when she is hurt, fights or falls behind. Large letters on a phone. The ship card stays live while the crew mends at sea, with the time that is left.

@@ -9,7 +9,7 @@ import { clearHeading } from './clearance';
 import { stepManoeuvre } from './manoeuvre';
 import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
-import { avoidLand, rudderFor, shoreGuard, steerWithTacks, windwardCourse } from './bot';
+import { avoidLand, rudderFor, shoreGuard, fightHeading, windwardCourse } from './bot';
 import { lureOf } from './sirens';
 import { sailsTogether } from './squad';
 import { STEP_SECONDS } from './time';
@@ -94,13 +94,15 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       if (order.act === 'evade' || order.act === 'attack') {
         const beat = route.man ?? route.meet ?? route; // her own tacks: those of the route wait
         beat.tackSeconds += thinkSeconds;
-        let away = steerWithTacks(order.headingRad, params, world.wind, beat, bp);
-        away = avoidLand(ship, params, islands, away, bp, world.wind) ?? away;
-        away = shoreGuard(ship, params, islands, away, bp, world.wind) ?? away;
+        const foe = world.ships.find((s) => s.id === (route.man?.targetId ?? route.meet?.id));
+        const reach = order.act === 'evade' || !foe ? 0 : Math.hypot(foe.x - ship.x, foe.y - ship.y); // (a heading to get away on is exact, too)
+        let away = fightHeading(order.headingRad, reach, ship, params, world, beat, bp);
+        away = avoidLand(ship, params, islands, away, bp) ?? away;
+        away = shoreGuard(ship, params, islands, away, bp) ?? away;
         const clear = clearHeading(world, ship, params, away, islands, route, order.act === 'attack' && !man ? route.meet?.id : undefined, p.clear); // NAV-1
         if (clear) away = clear.headingRad;
         if (clear?.cornered) level = Math.min(level, p.clear.corneredSails);
-        rudder = rudderFor(ship, params, away, world.wind, bp);
+        rudder = rudderFor(ship, params, away, world.wind, bp, true);
       }
       if (!route.handSails && Math.abs(ship.sailLevel - level) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: level, auto: true });
       commands.push({ type: 'setRudder', shipId: ship.id, value: rudder, auto: true });

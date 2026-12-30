@@ -1,17 +1,17 @@
-// NAV-2: the course that really brings a ship nearer to a goal in the wind's eye.
+// NAV-2: the course that really brings a ship nearer to a goal in the wind's eye. NAV-3: all bots sail by it.
 import { describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   import.meta.env.VITE_SEA = 'caribbean';
 });
-import { newBot, steerWithTacks, windwardCourse } from './bot';
+import { FIGHT_STEER_M, fightHeading, newBot, steerWithTacks, thinkBots, windwardCourse } from './bot';
 import { addCaptain } from './captains';
 import { startCareer } from './career';
 import { BOTS, SHIP_CLASSES } from './data';
 import { enemyNear } from './helm';
 import { Simulation } from './simulation';
 import { targetSpeed } from './step';
-import type { ShipState, World } from './types';
+import type { Island, ShipState, World } from './types';
 import { createWorld } from './world';
 
 const wind = { fromRad: 0, strength: 0.7 };
@@ -43,6 +43,37 @@ describe('NAV-2: windwardCourse', () => {
     const held = { tack: 1 as const, tackSeconds: 1 };
     windwardCourse(-0.1, shipOfClass('sloop'), SHIP_CLASSES.sloop!, { wind }, held, BOTS);
     expect(held.tack).toBe(1);
+  });
+});
+
+describe('NAV-3: the new course for every bot', () => {
+  it('near the enemy a heading is an aim: no detour; farther off she beats', () => {
+    const sloop = shipOfClass('sloop');
+    const near = { tack: 1 as 0 | 1 | -1, tackSeconds: 1 };
+    expect(fightHeading(0, FIGHT_STEER_M - 1, sloop, SHIP_CLASSES.sloop!, { wind }, near, BOTS)).toBe(0);
+    expect(near.tack).toBe(0);
+    const far = fresh();
+    expect(fightHeading(0, FIGHT_STEER_M + 1, sloop, SHIP_CLASSES.sloop!, { wind }, far, BOTS)).not.toBe(0);
+    expect(far.tack).not.toBe(0);
+  });
+
+  it('a shore ahead and more than a quarter of the circle to turn: she takes in sail first', () => {
+    const wall: Island = { name: 'wall', points: [{ x: -3000, y: 50 }, { x: 3000, y: 50 }, { x: 3000, y: 900 }, { x: -3000, y: 900 }] };
+    const sails = (islands: Island[]): number => {
+      const w = createWorld(5, 1);
+      const [her, foe] = w.ships as [ShipState, ShipState];
+      Object.assign(her, { shipClass: 'frigate', hull: 640, crew: 150, team: 1, x: 0, y: 0, headingRad: Math.PI, speed: 9, sailLevel: 1 });
+      Object.assign(foe, { shipClass: 'sloop', team: 2, x: 500, y: 0, speed: 6, sailLevel: 1, headingRad: Math.PI / 2 });
+      Object.assign(w.wind, { fromRad: -Math.PI / 2, strength: 0.8, baseFromRad: -Math.PI / 2 });
+      const bot = newBot(her.id, foe.id, w);
+      bot.mode = 'chase';
+      w.bots = [bot];
+      w.tick = 2;
+      const c = thinkBots(w, islands).find((x) => x.type === 'setSails');
+      return c?.type === 'setSails' ? c.value : her.sailLevel;
+    };
+    expect(sails([])).toBe(1);
+    expect(sails([wall])).toBeLessThan(0.9);
   });
 });
 

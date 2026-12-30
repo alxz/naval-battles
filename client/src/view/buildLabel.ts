@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'A companion keeps up: against the wind she now takes the course that really brings her nearer, and so does your own helmsman; he waits longer for one far behind and is not afraid of warships at peace. CLOSE remembers its distance. On a calm sea the shot in the guns is a small sign beside each battery. The flag of GOALS is your own.';
+export const BUILD_NOTE = 'Every bot beats to windward by the course that really brings her nearer. More merchants reach their ports. Near an enemy a ship steers exactly for her shot, so a frigate, too, gets ASTERN of her foe. With a shore ahead she takes in sail before a long turn.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

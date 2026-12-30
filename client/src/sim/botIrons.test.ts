@@ -1,6 +1,9 @@
 // M3b 3c (your log 29 Nov: a frigate lay 4 minutes in irons among the Pedro Bank rocks; headless seed 777: the same
 // on the Cuba shore): the shore turn does not point the bow into the wind, and a repeated working free is longer.
 import { describe, expect, it } from 'vitest';
+import { applyCommand } from './commands';
+import { STEP_SECONDS } from './time';
+import { stepWorld } from './step';
 import { avoidLand, newBot, thinkBots, unstickHeading } from './bot';
 import { twaDeg } from './angles';
 import { BOTS, polarOf, SHIP_CLASSES } from './data';
@@ -130,13 +133,15 @@ describe('port approach (M3b 3d)', () => {
     expect(bot.tack).toBe(0);
   });
 
-  it('outside the harbour, upwind of the port, it beats on a tack at full sail', () => {
-    const { world, bot } = approach(-250);
-    thinkBots(world, [island]); // the first think takes the tack ...
-    world.tick += 3;
-    const cmds = thinkBots(world, [island]); // ... the next gives full sail on it
-    expect(bot.tack).not.toBe(0);
-    const sails = cmds.find((c) => c.type === 'setSails');
-    expect(sails && sails.type === 'setSails' ? sails.value : world.ships[0]!.sailLevel).toBeGreaterThan(0.9);
+  it('outside the harbour, with the port dead upwind, it makes for it at full sail and comes nearer (NAV-3: by tacks or straight, whichever is faster)', () => {
+    const { world } = approach(-600);
+    const ship = world.ships[0]!;
+    for (let t = 0; t < 60 * 30; t++) {
+      world.events = [];
+      if (t % 3 === 0) for (const c of thinkBots(world, [island])) applyCommand(world, c);
+      stepWorld(world, STEP_SECONDS, undefined, [island], world.events);
+      if (t === 300) expect(ship.sailLevel).toBeGreaterThan(0.9);
+    }
+    expect(Math.hypot(ship.x, ship.y)).toBeLessThan(600 - 100);
   });
 });

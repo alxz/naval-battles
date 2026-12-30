@@ -12,8 +12,8 @@ import { mateOn } from './boarding';
 import { cruise } from './cruise';
 import { fleeHeading, pursuerOf, avoidShips, clearOfShips, contactWith } from './flee';
 import { aimPoint, broadsideHeading, SIDES, sternSide } from './gunnery';
-import { landBetween, landAhead, lookSeconds, avoidLand, landLook, shoreGuard, onLeeShore } from './land';
-import { headingVia, sailsForSpeed, interceptBearing, steerWithTacks, closeHauled, rudderFor } from './steering';
+import { landBetween, landAhead, lookSeconds, avoidLand, landLook, shoreGuard } from './land';
+import { headingVia, sailsForSpeed, interceptBearing, fightHeading, windwardCourse, rudderFor } from './steering';
 import { arriveRadius, pickRouteStop } from './trade';
 import { portCourse, waitSpotOf, escapeGoal, portExit, avoidHarbour, harbourSails } from './ports';
 import type { Course, Duel, Intent } from './situation';
@@ -168,12 +168,15 @@ export function steerShip(d: Duel, intent: Intent, course: Course): void {
   // M3 step 8: where the harbour boats tow (a harbour, the inlet) a ship needs no tacks: it heads straight for its
   // goal and the boats pull it (tacking in the narrow inlet put it on the banks again and again).
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
-  let steer = towed ? course.goal : steerWithTacks(course.goal, params, world.wind, bot, p);
+  // NAV-3: in the fight itself the heading is an aim: no detours near her.
+  const fights = bot.mode === 'engage' || bot.mode === 'finish' || bot.mode === 'ram';
+  const reach = fights ? d.distance : Infinity;
+  let steer = towed ? course.goal : fightHeading(course.goal, reach, ship, params, world, bot, p);
   // Beating along a shore (M3 step 6c): go about early when land is ahead on this tack.
   if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * lookSeconds(world, p)))) {
     bot.tack = bot.tack === 1 ? -1 : 1;
     bot.tackSeconds = 0;
-    steer = closeHauled(params, world.wind, bot.tack, p);
+    steer = windwardCourse(course.goal, ship, params, world, bot, p); // (she keeps the side just chosen)
   }
   const clear = avoidShips(ship, params, world.ships, steer, p, intent.ramming ? enemy.id : -1);
   if (clear !== null) steer = clear;
@@ -190,11 +193,16 @@ export function steerShip(d: Duel, intent: Intent, course: Course): void {
     }
   }
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
-  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p), world.wind);
+  const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p));
   if (away !== null) steer = away;
+  // NAV-3 (arena, seed 777: a frigate at 9 m/s had no room to turn round before a quay): land ahead and more than a quarter of the
+  // circle to turn: she takes in sail first, for a tight turn.
+  if (away !== null && !intent.ramming && Math.abs(normalizeAngle(away - ship.headingRad)) > Math.PI / 2) {
+    sails = Math.min(sails, sailsForSpeed(ship, params, world, p.harbourSpeedMps, p.minSails));
+  }
   // M3b 3k/3l: a ship keeps its hull off the shore (also on a planned way: a bend cut too close grounded a fluyt 40 times; not near a port, not when intent.ramming).
   if (!nearPort && !intent.ramming && bot.mode !== 'port') {
-    const guard = shoreGuard(ship, params, islands, steer, p, world.wind);
+    const guard = shoreGuard(ship, params, islands, steer, p);
     if (guard !== null) steer = guard;
   }
   // M3 step 6d: a harbour is no place to fight or to run to: unless it is going to port (or finishing
@@ -203,7 +211,7 @@ export function steerShip(d: Duel, intent: Intent, course: Course): void {
     const keepOut = avoidHarbour(ship, islands, steer, params);
     if (keepOut !== null) steer = keepOut;
   }
-  const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
+  const rudder = rudderFor(ship, params, steer, world.wind, p, true);
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: id, value: rudder });
   // In a harbour (M3 step 6d, your test: bots circling in the Isla Verde harbour): no faster than harbourSpeedMps.
   if (!intent.ramming && !finishing) sails = harbourSails(ship, params, world, islands, sails, p);
