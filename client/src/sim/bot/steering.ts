@@ -56,6 +56,40 @@ export function steerWithTacks(goalRad: number, params: ShipParams, wind: WindNo
 }
 
 /**
+ * NAV-2 (your log 30 Dec: the companion lost for ten minutes in the Windward Passage). Since MP-15 every ship makes 4 to 6 m/s with her bow in the
+ * wind, and steerWithTacks does not know it: a frigate beat at 65 degrees off the wind, 1.7 m/s towards her goal, where straight at it makes 3.5. In a
+ * passage between two shores she got nowhere at all, and so did the captain's own helmsman in a frigate. Here the course is the one that brings her
+ * nearest to the goal, by the speed she really makes on each; a detour must be worth it, and she keeps its side for `tackCooldownSeconds`.
+ */
+export function windwardCourse(goalRad: number, ship: ShipState, params: ShipParams, sea: SailingSea, bot: Pick<BotState, 'tack' | 'tackSeconds'>, p: BotParams): number {
+  if (twaDeg(goalRad, sea.wind.fromRad) >= 90) return steerWithTacks(goalRad, params, sea.wind, bot, p);
+  const pace = paceOf(sea);
+  const way = (off: number): number => targetSpeed({ ...ship, headingRad: normalizeAngle(goalRad + degToRad(off)), sailLevel: 1 }, params, sea.wind, pace) * Math.cos(degToRad(off));
+  const keep = bot.tack !== 0 && bot.tackSeconds < p.tackCooldownSeconds ? bot.tack : 0;
+  let best = 0;
+  let most = keep !== 0 ? -Infinity : way(0) * DETOUR_GAIN;
+  for (const side of [1, -1] as const) {
+    if (keep !== 0 && side !== keep) continue;
+    for (let off = 5; off <= p.slowOffDeg; off += 5) {
+      const w = way(side * off) * (side === bot.tack ? DETOUR_GAIN : 1);
+      if (w > most) {
+        most = w;
+        best = side * off;
+      }
+    }
+  }
+  const tack = Math.sign(best) as -1 | 0 | 1;
+  if (tack !== bot.tack) {
+    bot.tack = tack;
+    bot.tackSeconds = 0;
+  }
+  return normalizeAngle(goalRad + degToRad(best));
+}
+
+/** NAV-2: a course off the goal must bring her so much nearer than the one she has. */
+const DETOUR_GAIN = 1.15;
+
+/**
  * M3c (your log 2 Dec: ships crawl along a course that is poor for the wind): when the straight course to the goal gives less
  * than `slowShare` of the top speed, a course up to `slowOffDeg` to one side is taken if the way it makes towards the goal
  * (speed x cosine of the angle off the goal) is `slowGain` times better. It keeps the side for `tackCooldownSeconds`.

@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Every ship carries her own flag on the mast. Before, all pictures had the same black one painted in. You see it when she is near enough to tell; a false flag looks like the true one until you know better; a ship that has struck shows white. Farther off the staff is empty. The ships at the quays wear the flag of the port.';
+export const BUILD_NOTE = 'A companion keeps up: against the wind she now takes the course that really brings her nearer, and so does your own helmsman; he waits longer for one far behind and is not afraid of warships at peace. CLOSE remembers its distance. On a calm sea the shot in the guns is a small sign beside each battery. The flag of GOALS is your own.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

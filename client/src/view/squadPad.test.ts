@@ -10,7 +10,7 @@ import { helmPadLayout } from './helmPad';
 import { crossRects, hudLayout, overlaps } from './hudLayout';
 import type { Rect } from './hudLayout';
 import { mateCard, mateCardLayout } from './mateCard';
-import { SQUAD_SIGNS, askOrder, orderNow, squadPadLayout } from './squadPad';
+import { SQUAD_SIGNS, askOrder, distanceList, orderNow, squadPadLayout } from './squadPad';
 import { mateDoes, matePlates, squadMessage } from './squadView';
 import { changeSetup, touchSetup } from './touchSetup';
 
@@ -134,5 +134,19 @@ describe('CR-4b: her card', () => {
   it('every news of hers has its words', () => {
     const { w, her } = sea();
     for (const what of ['beaten', 'gone', 'calm', 'sold', 'freed'] as const) expect(squadMessage({ type: 'squadNews', shipId: 1, otherId: her.id, what }, w, 1)?.title).toContain('HOPE');
+  });
+});
+
+describe('NAV-2: the list of distances', () => {
+  it('has four rows and stays on the screen, over the card and over the button', () => {
+    for (const [w, h, touch] of [[640, 360, false], [563, 260, true], [379, 214, true], [590, 410, true]] as const) {
+      const card = mateCardLayout(w, h, touch, h - 130).orders[0]!;
+      for (const over of [card, { x: w - 60, y: h - 40, w: 50, h: 30 }]) {
+        const rows = distanceList(over, touch, w, h);
+        expect(rows).toHaveLength(4);
+        for (const r of rows) expect(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h, `${w}x${h}`).toBe(true);
+        expect(overlaps(rows[0]!, rows[1]!)).toBe(false);
+      }
+    }
   });
 });

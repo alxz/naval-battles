@@ -36,6 +36,7 @@ import { SHIP_CLASSES, DAMAGE } from '../../sim/data';
 import { villageHint } from '../../view/villageUi';
 import { sailingInfo } from '../../sim/step';
 import { GUNS } from '../../sim/data';
+import type { FlagKey } from '../../view/flags';
 import type { ShipState } from '../../sim/types';
 import { RENEGADE } from '../../sim/renegade';
 import { flagSeen } from '../../view/knownShips';
@@ -240,6 +241,7 @@ export class Plates {
         },
       }),
       this.sea.touch === null,
+      sideOfCaptain(this.sea.sim.world, myShip.id) === 'renegade' ? 'renegade' : ((myShip.nation as FlagKey | undefined) ?? null), // NAV-2: his own flag
     );
     // A phone: the strip and its list step aside while a boarding message, the plunder window or a banner needs the place (your screenshots 4 Dec).
     const crowded = (this.sea.touch !== null && ((this.sea.boardToast !== null && this.sea.boardToast.until > this.sea.time.now) || this.sea.choiceNote !== null || prizeWindowOf(this.sea.sim.world, this.sea.myId) !== undefined || this.sea.banner.isShown() || this.sea.ended)) || (this.sea.touch === null && v.debugText); // a computer: the help / debug text (H) takes the strip's place

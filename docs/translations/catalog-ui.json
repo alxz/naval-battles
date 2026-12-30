@@ -44,7 +44,7 @@
  {
   "en": "   = {0} per salvo of {1}",
   "where": [
-   "scenes/Hud.ts:873"
+   "scenes/Hud.ts:891"
   ],
   "uses": 1,
   "placeholders": [
@@ -598,7 +598,7 @@
  {
   "en": "+ / -: raise or lower the guns",
   "where": [
-   "view/gunDots.ts:51"
+   "view/gunDots.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -883,7 +883,7 @@
  {
   "en": "1 2 3 ammo   + / - guns up / down",
   "where": [
-   "scenes/Hud.ts:862"
+   "scenes/Hud.ts:880"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1040,7 +1040,7 @@
  {
   "en": "A / D rudder     W / S sails",
   "where": [
-   "scenes/Hud.ts:858"
+   "scenes/Hud.ts:876"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1468,7 +1468,7 @@
   "en": "A NEW SHIP",
   "where": [
    "scenes/sea/BattleSession.ts:126",
-   "scenes/sea/Plates.ts:315",
+   "scenes/sea/Plates.ts:317",
    "view/shortMessage.ts:99"
   ],
   "uses": 3,
@@ -1724,7 +1724,7 @@
  {
   "en": "A WATERSPOUT, {0}, {1} M! KEEP CLEAR",
   "where": [
-   "scenes/sea/SeaPicture.ts:489"
+   "scenes/sea/SeaPicture.ts:491"
   ],
   "uses": 1,
   "placeholders": [
@@ -2490,7 +2490,7 @@
  {
   "en": "AT PEACE WITH YOU ({0}). ATTACK AGAIN = WAR",
   "where": [
-   "view/squadPad.ts:111"
+   "view/squadPad.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -2608,7 +2608,7 @@
  {
   "en": "All {0} enemies sunk",
   "where": [
-   "scenes/sea/Plates.ts:322"
+   "scenes/sea/Plates.ts:324"
   ],
   "uses": 1,
   "placeholders": [
@@ -2637,7 +2637,7 @@
  {
   "en": "Angle: automatic (B: by hand)",
   "where": [
-   "view/gunDots.ts:51"
+   "view/gunDots.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2646,7 +2646,7 @@
  {
   "en": "B aimed / whole side",
   "where": [
-   "scenes/Hud.ts:860"
+   "scenes/Hud.ts:878"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2655,7 +2655,7 @@
  {
   "en": "B bot view  + / - zoom  ESC pause",
   "where": [
-   "scenes/sea/Plates.ts:179"
+   "scenes/sea/Plates.ts:180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3623,7 +3623,7 @@
   "where": [
    "scenes/Announce.ts:40",
    "scenes/PauseMenu.ts:69",
-   "scenes/SeaScene.ts:1170"
+   "scenes/SeaScene.ts:1171"
   ],
   "uses": 8,
   "placeholders": [],
@@ -3681,7 +3681,7 @@
  {
   "en": "CAPTAIN: {0} {1}",
   "where": [
-   "view/eventNews.ts:186"
+   "view/eventNews.ts:193"
   ],
   "uses": 1,
   "placeholders": [
@@ -3737,7 +3737,7 @@
  {
   "en": "CAREER: {0}. {1}",
   "where": [
-   "view/eventNews.ts:171"
+   "view/eventNews.ts:178"
   ],
   "uses": 1,
   "placeholders": [
@@ -3930,7 +3930,7 @@
  {
   "en": "CHASE STOPPED",
   "where": [
-   "scenes/sea/Plates.ts:479"
+   "scenes/sea/Plates.ts:481"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4065,7 +4065,7 @@
  {
   "en": "CLICK the sea: aimed fire, 2x = volley",
   "where": [
-   "scenes/Hud.ts:859"
+   "scenes/Hud.ts:877"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4083,7 +4083,7 @@
  {
   "en": "CLICK: CTRL",
   "where": [
-   "scenes/SeaScene.ts:1176"
+   "scenes/SeaScene.ts:1177"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4092,7 +4092,7 @@
  {
   "en": "CLICK: FIRE",
   "where": [
-   "scenes/SeaScene.ts:1176"
+   "scenes/SeaScene.ts:1177"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4199,7 +4199,7 @@
   "where": [
    "view/goodName.ts:114",
    "view/governor.ts:36",
-   "view/shipyard.ts:43"
+   "view/shipyard.ts:45"
   ],
   "uses": 3,
   "placeholders": [],
@@ -4296,7 +4296,7 @@
  {
   "en": "CONTRACT: {0} {1}",
   "where": [
-   "view/eventNews.ts:149"
+   "view/eventNews.ts:156"
   ],
   "uses": 1,
   "placeholders": [
@@ -4309,7 +4309,7 @@
   "en": "CONTROLS",
   "where": [
    "scenes/ControlsWindow.ts:97",
-   "scenes/SeaScene.ts:1175"
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4489,7 +4489,7 @@
  {
   "en": "DAY",
   "where": [
-   "scenes/SeaScene.ts:1150"
+   "scenes/SeaScene.ts:1151"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4576,7 +4576,7 @@
   "en": "DICE",
   "where": [
    "scenes/PauseMenu.ts:71",
-   "scenes/SeaScene.ts:1169",
+   "scenes/SeaScene.ts:1170",
    "view/touchMenu.ts:41"
   ],
   "uses": 3,
@@ -4698,7 +4698,7 @@
  {
   "en": "DONE: ",
   "where": [
-   "scenes/sea/Plates.ts:225"
+   "scenes/sea/Plates.ts:226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4985,7 +4985,7 @@
  {
   "en": "EVENING",
   "where": [
-   "scenes/SeaScene.ts:1150"
+   "scenes/SeaScene.ts:1151"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5306,7 +5306,7 @@
   "en": "FIRE: AIMED",
   "where": [
    "scenes/PauseMenu.ts:67",
-   "scenes/SeaScene.ts:1175"
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5315,7 +5315,7 @@
  {
   "en": "FIRE: SIDE",
   "where": [
-   "scenes/SeaScene.ts:1175"
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5572,15 +5572,13 @@
   "maxLen": 16
  },
  {
-  "en": "FRIENDS ONLY: NAME +{0}",
+  "en": "FRIENDS ONLY",
   "where": [
-   "view/shipyard.ts:47"
+   "view/shipyard.ts:49"
   ],
   "uses": 1,
-  "placeholders": [
-   "{0}"
-  ],
-  "maxLen": 30
+  "placeholders": [],
+  "maxLen": 16
  },
  {
   "en": "FROM A SHIP",
@@ -5717,7 +5715,7 @@
  {
   "en": "G board (close, slow)  window: 1-4",
   "where": [
-   "scenes/Hud.ts:863"
+   "scenes/Hud.ts:881"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5964,7 +5962,7 @@
  {
   "en": "GOAL DONE!",
   "where": [
-   "scenes/sea/Plates.ts:324"
+   "scenes/sea/Plates.ts:326"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5973,7 +5971,7 @@
  {
   "en": "GOAL DONE: ",
   "where": [
-   "scenes/sea/Plates.ts:225"
+   "scenes/sea/Plates.ts:226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6110,7 +6108,7 @@
  {
   "en": "GOAL LOST: ",
   "where": [
-   "scenes/sea/Plates.ts:225"
+   "scenes/sea/Plates.ts:226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6202,7 +6200,7 @@
  {
   "en": "GOAL: ",
   "where": [
-   "scenes/sea/Plates.ts:225"
+   "scenes/sea/Plates.ts:226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6745,7 +6743,7 @@
  {
   "en": "H hide this",
   "where": [
-   "scenes/sea/Plates.ts:179"
+   "scenes/sea/Plates.ts:180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6781,7 +6779,7 @@
  {
   "en": "HALF THE GOLD IS SAVED: {0}",
   "where": [
-   "scenes/sea/Plates.ts:316"
+   "scenes/sea/Plates.ts:318"
   ],
   "uses": 1,
   "placeholders": [
@@ -7057,7 +7055,7 @@
  {
   "en": "HEAVY GUNS",
   "where": [
-   "view/shipyard.ts:13"
+   "view/shipyard.ts:14"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8127,7 +8125,7 @@
  {
   "en": "JOB: {0} {1}",
   "where": [
-   "view/eventNews.ts:154"
+   "view/eventNews.ts:161"
   ],
   "uses": 1,
   "placeholders": [
@@ -8486,7 +8484,7 @@
  {
   "en": "LANTERNS",
   "where": [
-   "view/eventNews.ts:84",
+   "view/eventNews.ts:91",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -8752,7 +8750,7 @@
   "en": "LEVEL {0}",
   "where": [
    "view/shipConsole.ts:45",
-   "view/shipyard.ts:69"
+   "view/shipyard.ts:71"
   ],
   "uses": 2,
   "placeholders": [
@@ -8904,7 +8902,7 @@
  {
   "en": "LIT: YOU ARE SEEN FAR OFF AT NIGHT",
   "where": [
-   "view/eventNews.ts:84"
+   "view/eventNews.ts:91"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9000,7 +8998,7 @@
  {
   "en": "LOOKOUT",
   "where": [
-   "scenes/sea/SeaPicture.ts:489",
+   "scenes/sea/SeaPicture.ts:491",
    "view/finds.ts:30",
    "view/messageLog.ts:41"
   ],
@@ -9057,7 +9055,7 @@
  {
   "en": "LOST: ",
   "where": [
-   "scenes/sea/Plates.ts:225"
+   "scenes/sea/Plates.ts:226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9102,7 +9100,7 @@
  {
   "en": "M map (click: route)   V spyglass   H help",
   "where": [
-   "scenes/Hud.ts:612"
+   "scenes/Hud.ts:617"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9445,7 +9443,7 @@
  {
   "en": "MISSION: {0}",
   "where": [
-   "view/eventNews.ts:165"
+   "view/eventNews.ts:172"
   ],
   "uses": 1,
   "placeholders": [
@@ -9475,7 +9473,7 @@
  {
   "en": "MORE SAIL",
   "where": [
-   "view/shipyard.ts:13"
+   "view/shipyard.ts:14"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9484,7 +9482,7 @@
  {
   "en": "MORNING",
   "where": [
-   "scenes/SeaScene.ts:1150"
+   "scenes/SeaScene.ts:1151"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9580,7 +9578,7 @@
  {
   "en": "MYTH: {0} {1}",
   "where": [
-   "view/eventNews.ts:174"
+   "view/eventNews.ts:181"
   ],
   "uses": 1,
   "placeholders": [
@@ -9608,9 +9606,22 @@
   "maxLen": 5
  },
  {
+  "en": "NAME WITH {0}: +{1} NEEDED, NOW {2}",
+  "where": [
+   "view/shipyard.ts:72"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}",
+   "{2}"
+  ],
+  "maxLen": 46
+ },
+ {
   "en": "NAME: {0}: {1}",
   "where": [
-   "view/eventNews.ts:195"
+   "view/eventNews.ts:203"
   ],
   "uses": 1,
   "placeholders": [
@@ -9750,7 +9761,7 @@
   "en": "NIGHT",
   "where": [
    "scenes/AssaultScreen.ts:60",
-   "scenes/SeaScene.ts:1150",
+   "scenes/SeaScene.ts:1151",
    "view/shortMessage.ts:40"
   ],
   "uses": 3,
@@ -10074,6 +10085,15 @@
   "maxLen": 14
  },
  {
+  "en": "NO ORDER|squad",
+  "where": [
+   "scenes/DistanceList.ts:63"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 18
+ },
+ {
   "en": "NO POINTS NOW",
   "where": [
    "view/captain.ts:63"
@@ -10184,7 +10204,7 @@
  {
   "en": "NO SHIP TO ATTACK ON YOUR CARD",
   "where": [
-   "view/squadPad.ts:82"
+   "view/squadPad.ts:84"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10493,7 +10513,7 @@
   "where": [
    "view/goodName.ts:114",
    "view/governor.ts:42",
-   "view/shipyard.ts:48"
+   "view/shipyard.ts:50"
   ],
   "uses": 3,
   "placeholders": [],
@@ -10588,7 +10608,7 @@
  {
   "en": "NOT RESTARTED",
   "where": [
-   "scenes/SeaScene.ts:648"
+   "scenes/SeaScene.ts:649"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10660,7 +10680,7 @@
  {
   "en": "NOTHING TO MEND AT SEA: THE REST IS WORK FOR A PORT",
   "where": [
-   "view/squadPad.ts:107"
+   "view/squadPad.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10790,7 +10810,7 @@
  {
   "en": "O sound  M map + route  Y speeds  U ports  ESC",
   "where": [
-   "scenes/Hud.ts:865"
+   "scenes/Hud.ts:883"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10966,7 +10986,7 @@
  {
   "en": "ON BOARD: {0} {1}",
   "where": [
-   "view/eventNews.ts:118"
+   "view/eventNews.ts:125"
   ],
   "uses": 1,
   "placeholders": [
@@ -11290,7 +11310,7 @@
  {
   "en": "Only the owner of the host: type the key at /admin",
   "where": [
-   "scenes/SeaScene.ts:648"
+   "scenes/SeaScene.ts:649"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11597,7 +11617,7 @@
  {
   "en": "PLANKING",
   "where": [
-   "view/shipyard.ts:13"
+   "view/shipyard.ts:14"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11842,7 +11862,7 @@
  {
   "en": "PUT OUT: YOU SAIL DARK, AT NIGHT {0}% SLOWER",
   "where": [
-   "view/eventNews.ts:84"
+   "view/eventNews.ts:91"
   ],
   "uses": 1,
   "placeholders": [
@@ -12467,8 +12487,8 @@
  {
   "en": "RUMOUR",
   "where": [
-   "view/eventNews.ts:127",
-   "view/eventNews.ts:132"
+   "view/eventNews.ts:134",
+   "view/eventNews.ts:139"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12736,7 +12756,7 @@
  {
   "en": "SAVE + QUIT",
   "where": [
-   "scenes/SeaScene.ts:1168"
+   "scenes/SeaScene.ts:1169"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12940,7 +12960,7 @@
   "en": "SETTINGS",
   "where": [
    "scenes/PauseMenu.ts:70",
-   "scenes/SeaScene.ts:1171"
+   "scenes/SeaScene.ts:1172"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12977,7 +12997,7 @@
  {
   "en": "SHE ATTACKS YOUR TARGET",
   "where": [
-   "view/squadPad.ts:112"
+   "view/squadPad.ts:117"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13022,7 +13042,7 @@
  {
   "en": "SHE HAS STRUCK: BOARD HER",
   "where": [
-   "view/squadPad.ts:85"
+   "view/squadPad.ts:87"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13049,7 +13069,7 @@
  {
   "en": "SHE IS ONE OF OURS",
   "where": [
-   "view/squadPad.ts:83"
+   "view/squadPad.ts:85"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13098,9 +13118,10 @@
  {
   "en": "SHE JUDGES BY HERSELF NOW",
   "where": [
-   "view/squadPad.ts:104"
+   "view/squadPad.ts:100",
+   "view/squadPad.ts:109"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 33
  },
@@ -13125,7 +13146,7 @@
  {
   "en": "SHE KEEPS HER PLACE BESIDE YOU",
   "where": [
-   "view/squadPad.ts:105"
+   "view/squadPad.ts:110"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13134,7 +13155,7 @@
  {
   "en": "SHE KEEPS {0} M FROM YOU",
   "where": [
-   "view/squadPad.ts:102"
+   "view/squadPad.ts:107"
   ],
   "uses": 1,
   "placeholders": [
@@ -13145,7 +13166,7 @@
  {
   "en": "SHE LEAVES THE FIGHT AND WAITS",
   "where": [
-   "view/squadPad.ts:106"
+   "view/squadPad.ts:111"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13154,7 +13175,7 @@
  {
   "en": "SHE LIES TO AND MENDS",
   "where": [
-   "view/squadPad.ts:107"
+   "view/squadPad.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13284,7 +13305,7 @@
  {
   "en": "SHIFT + SPACE: stern gun",
   "where": [
-   "view/gunDots.ts:53"
+   "view/gunDots.ts:61"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13304,7 +13325,7 @@
  {
   "en": "SHIP CLOCK",
   "where": [
-   "scenes/SeaScene.ts:1151",
+   "scenes/SeaScene.ts:1152",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -13384,7 +13405,7 @@
  {
   "en": "SHIPYARD",
   "where": [
-   "view/shipyard.ts:79"
+   "view/shipyard.ts:81"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13393,7 +13414,7 @@
  {
   "en": "SHIPYARD, {0}",
   "where": [
-   "view/shipyard.ts:57"
+   "view/shipyard.ts:59"
   ],
   "uses": 1,
   "placeholders": [
@@ -13404,7 +13425,7 @@
  {
   "en": "SHIPYARD: {0}",
   "where": [
-   "view/eventNews.ts:199"
+   "view/eventNews.ts:207"
   ],
   "uses": 1,
   "placeholders": [
@@ -14046,7 +14067,7 @@
  {
   "en": "SPACE next ship  T speed  L log",
   "where": [
-   "scenes/sea/Plates.ts:179"
+   "scenes/sea/Plates.ts:180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14055,7 +14076,7 @@
  {
   "en": "SPACE: bow gun",
   "where": [
-   "view/gunDots.ts:52"
+   "view/gunDots.ts:60"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14142,15 +14163,29 @@
   "maxLen": 7
  },
  {
-  "en": "SQUADRON: {0}",
+  "en": "SQUADRON: ORDER {0}{1} ({2})",
   "where": [
-   "view/eventNews.ts:190"
+   "view/eventNews.ts:196"
   ],
   "uses": 1,
   "placeholders": [
-   "{0}"
+   "{0}",
+   "{1}",
+   "{2}"
   ],
-  "maxLen": 17
+  "maxLen": 36
+ },
+ {
+  "en": "SQUADRON: {0} ({1})",
+  "where": [
+   "view/eventNews.ts:198"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 25
  },
  {
   "en": "SQUALL",
@@ -14716,7 +14751,7 @@
  {
   "en": "Shift + / - or wheel: zoom",
   "where": [
-   "scenes/Hud.ts:864"
+   "scenes/Hud.ts:882"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14745,7 +14780,7 @@
  {
   "en": "Sunk by the shore guns",
   "where": [
-   "scenes/sea/Plates.ts:317"
+   "scenes/sea/Plates.ts:319"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14754,7 +14789,7 @@
  {
   "en": "Sunk by the village guns",
   "where": [
-   "scenes/sea/Plates.ts:317"
+   "scenes/sea/Plates.ts:319"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14763,8 +14798,8 @@
  {
   "en": "Sunk by {0}",
   "where": [
-   "scenes/sea/Plates.ts:317",
-   "scenes/sea/Plates.ts:317"
+   "scenes/sea/Plates.ts:319",
+   "scenes/sea/Plates.ts:319"
   ],
   "uses": 2,
   "placeholders": [
@@ -14784,7 +14819,7 @@
  {
   "en": "TAB goals, SHIFT+TAB messages",
   "where": [
-   "scenes/Hud.ts:861"
+   "scenes/Hud.ts:879"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15025,8 +15060,8 @@
  {
   "en": "TAVERN: {0}",
   "where": [
-   "view/eventNews.ts:127",
-   "view/eventNews.ts:132"
+   "view/eventNews.ts:134",
+   "view/eventNews.ts:139"
   ],
   "uses": 2,
   "placeholders": [
@@ -15064,7 +15099,7 @@
  {
   "en": "TEST: \"bots hunt me\" is ON: warships and pirates are told where you are every 20 s",
   "where": [
-   "scenes/SeaScene.ts:637"
+   "scenes/SeaScene.ts:638"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15073,7 +15108,7 @@
  {
   "en": "TEST: \"bots hunt me\" is off",
   "where": [
-   "scenes/SeaScene.ts:637"
+   "scenes/SeaScene.ts:638"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15184,7 +15219,7 @@
  {
   "en": "THE BEAK IS YOURS: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:142"
+   "view/eventNews.ts:149"
   ],
   "uses": 1,
   "placeholders": [
@@ -15196,7 +15231,7 @@
   "en": "THE BEST THERE IS",
   "where": [
    "view/captain.ts:63",
-   "view/shipyard.ts:46"
+   "view/shipyard.ts:48"
   ],
   "uses": 2,
   "placeholders": [],
@@ -15414,7 +15449,7 @@
  {
   "en": "THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE",
   "where": [
-   "view/eventNews.ts:144"
+   "view/eventNews.ts:151"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15720,7 +15755,7 @@
  {
   "en": "THE FLYING DUTCHMAN",
   "where": [
-   "scenes/SeaScene.ts:1092",
+   "scenes/SeaScene.ts:1093",
    "sim/orders.ts:113"
   ],
   "uses": 2,
@@ -15775,7 +15810,7 @@
  {
   "en": "THE GAME LOADS AGAIN AND GOES ON",
   "where": [
-   "scenes/SeaScene.ts:569"
+   "scenes/SeaScene.ts:570"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16281,7 +16316,7 @@
  {
   "en": "THE NEWS OF {0} IS STALE NOW",
   "where": [
-   "view/eventNews.ts:131"
+   "view/eventNews.ts:138"
   ],
   "uses": 1,
   "placeholders": [
@@ -16425,7 +16460,7 @@
  {
   "en": "THE PORT DOES NOT FORGIVE YOU YET",
   "where": [
-   "view/shipyard.ts:44"
+   "view/shipyard.ts:46"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16472,7 +16507,7 @@
  {
   "en": "THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS",
   "where": [
-   "view/eventNews.ts:165"
+   "view/eventNews.ts:172"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16886,7 +16921,7 @@
   "where": [
    "scenes/AssaultScreen.ts:241",
    "view/boardingUi.ts:286",
-   "view/eventNews.ts:164"
+   "view/eventNews.ts:171"
   ],
   "uses": 4,
   "placeholders": [],
@@ -17000,7 +17035,7 @@
  {
   "en": "THE WORK STAYS WITH THIS {0}: IF YOU LOSE HER OR TAKE ANOTHER SHIP, IT IS GONE.",
   "where": [
-   "view/shipyard.ts:71"
+   "view/shipyard.ts:73"
   ],
   "uses": 1,
   "placeholders": [
@@ -17313,7 +17348,7 @@
  {
   "en": "THEY DO NOT WORK FOR AN ENEMY",
   "where": [
-   "view/shipyard.ts:45"
+   "view/shipyard.ts:47"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17340,7 +17375,7 @@
  {
   "en": "THEY GO FOR {0}!",
   "where": [
-   "view/eventNews.ts:165"
+   "view/eventNews.ts:172"
   ],
   "uses": 1,
   "placeholders": [
@@ -18328,7 +18363,7 @@
  {
   "en": "Taken by the {0}'s boarders",
   "where": [
-   "scenes/sea/Plates.ts:309"
+   "scenes/sea/Plates.ts:311"
   ],
   "uses": 1,
   "placeholders": [
@@ -19505,7 +19540,7 @@
  {
   "en": "YOU CANNOT SEE HER",
   "where": [
-   "view/squadPad.ts:86"
+   "view/squadPad.ts:88"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19594,7 +19629,7 @@
  {
   "en": "YOU GIVE UP {0}",
   "where": [
-   "view/eventNews.ts:131"
+   "view/eventNews.ts:138"
   ],
   "uses": 1,
   "placeholders": [
@@ -19643,7 +19678,7 @@
   "where": [
    "view/governor.ts:35",
    "view/portTiles.ts:34",
-   "view/shipyard.ts:42"
+   "view/shipyard.ts:44"
   ],
   "uses": 3,
   "placeholders": [],
@@ -19652,7 +19687,7 @@
  {
   "en": "YOU HAVE THE MAP: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:142"
+   "view/eventNews.ts:149"
   ],
   "uses": 1,
   "placeholders": [
@@ -19859,7 +19894,7 @@
  {
   "en": "YOU NEED HIM ALIVE: BOARD HIM YOURSELF",
   "where": [
-   "view/squadPad.ts:84"
+   "view/squadPad.ts:86"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20726,7 +20761,7 @@
  {
   "en": "YOUR {0}   PURSE: {1} GOLD",
   "where": [
-   "view/shipyard.ts:58"
+   "view/shipyard.ts:60"
   ],
   "uses": 1,
   "placeholders": [
@@ -20961,7 +20996,7 @@
  {
   "en": "a Solo battle",
   "where": [
-   "scenes/SeaScene.ts:1217"
+   "scenes/SeaScene.ts:1220"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21281,7 +21316,7 @@
  {
   "en": "could not open a new tab (the browser blocked it)",
   "where": [
-   "scenes/SeaScene.ts:1217"
+   "scenes/SeaScene.ts:1220"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21548,7 +21583,7 @@
  {
   "en": "hits: no shots yet",
   "where": [
-   "scenes/Hud.ts:872"
+   "scenes/Hud.ts:890"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21826,7 +21861,7 @@
  {
   "en": "opened in a new tab",
   "where": [
-   "scenes/SeaScene.ts:1217"
+   "scenes/SeaScene.ts:1220"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22065,7 +22100,7 @@
  {
   "en": "screen {0} x {1}, pixel x{2}",
   "where": [
-   "scenes/Hud.ts:875"
+   "scenes/Hud.ts:893"
   ],
   "uses": 1,
   "placeholders": [
@@ -22205,7 +22240,7 @@
  {
   "en": "the arena",
   "where": [
-   "scenes/SeaScene.ts:1217"
+   "scenes/SeaScene.ts:1220"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22587,7 +22622,7 @@
  {
   "en": "view {0} x {1} m, zoom x{2}",
   "where": [
-   "scenes/Hud.ts:874"
+   "scenes/Hud.ts:892"
   ],
   "uses": 1,
   "placeholders": [
@@ -22609,7 +22644,7 @@
  {
   "en": "white: she struck",
   "where": [
-   "scenes/sea/Plates.ts:430"
+   "scenes/sea/Plates.ts:432"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22618,7 +22653,7 @@
  {
   "en": "wind angle {0}, sail power {1}%",
   "where": [
-   "scenes/Hud.ts:870"
+   "scenes/Hud.ts:888"
   ],
   "uses": 1,
   "placeholders": [
@@ -22641,7 +22676,7 @@
  {
   "en": "wind from {0} {1}, strength {2}",
   "where": [
-   "scenes/Hud.ts:869"
+   "scenes/Hud.ts:887"
   ],
   "uses": 1,
   "placeholders": [
@@ -22751,7 +22786,7 @@
  {
   "en": "{0} (PAID {1} GOLD)",
   "where": [
-   "view/eventNews.ts:126"
+   "view/eventNews.ts:133"
   ],
   "uses": 1,
   "placeholders": [
@@ -23274,7 +23309,7 @@
  {
   "en": "{0} HARM FROM BALLS",
   "where": [
-   "view/shipyard.ts:25"
+   "view/shipyard.ts:27"
   ],
   "uses": 1,
   "placeholders": [
@@ -23285,7 +23320,7 @@
  {
   "en": "{0} HARM TO HULLS",
   "where": [
-   "view/shipyard.ts:31"
+   "view/shipyard.ts:33"
   ],
   "uses": 1,
   "placeholders": [
@@ -23296,7 +23331,7 @@
  {
   "en": "{0} HARM TO SAILS",
   "where": [
-   "view/shipyard.ts:37"
+   "view/shipyard.ts:39"
   ],
   "uses": 1,
   "placeholders": [
@@ -23396,7 +23431,7 @@
  {
   "en": "{0} IS NO MORE TO BE HAD",
   "where": [
-   "view/eventNews.ts:131"
+   "view/eventNews.ts:138"
   ],
   "uses": 1,
   "placeholders": [
@@ -23536,7 +23571,7 @@
  {
   "en": "{0} LOADING, {1} MEN A GUN",
   "where": [
-   "view/shipyard.ts:32"
+   "view/shipyard.ts:34"
   ],
   "uses": 1,
   "placeholders": [
@@ -23570,7 +23605,7 @@
  {
   "en": "{0} M",
   "where": [
-   "scenes/DistanceList.ts:59"
+   "scenes/DistanceList.ts:63"
   ],
   "uses": 1,
   "placeholders": [
@@ -24102,7 +24137,7 @@
  {
   "en": "{0} SPEED",
   "where": [
-   "view/shipyard.ts:36"
+   "view/shipyard.ts:38"
   ],
   "uses": 1,
   "placeholders": [
@@ -24114,7 +24149,7 @@
   "en": "{0} SPEED, {1} TURN",
   "where": [
    "view/captain.ts:29",
-   "view/shipyard.ts:26"
+   "view/shipyard.ts:28"
   ],
   "uses": 2,
   "placeholders": [
@@ -24545,6 +24580,24 @@
   "maxLen": 31
  },
  {
+  "en": "{0} m off, {1} m/s at ({2}, {3}), {4}; you {5} m/s at ({6}, {7})",
+  "where": [
+   "view/eventNews.ts:84"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}",
+   "{2}",
+   "{3}",
+   "{4}",
+   "{5}",
+   "{6}",
+   "{7}"
+  ],
+  "maxLen": 83
+ },
+ {
   "en": "{0} m: no fighting",
   "where": [
    "view/portCard.ts:205"
@@ -24581,7 +24634,7 @@
  {
   "en": "{0} sunk, {1} trader{2} got away",
   "where": [
-   "scenes/sea/Plates.ts:322"
+   "scenes/sea/Plates.ts:324"
   ],
   "uses": 1,
   "placeholders": [
@@ -24619,7 +24672,7 @@
  {
   "en": "{0} {1} AT {2}: {3} GOLD",
   "where": [
-   "view/shipyard.ts:79"
+   "view/shipyard.ts:81"
   ],
   "uses": 1,
   "placeholders": [
@@ -24633,7 +24686,7 @@
  {
   "en": "{0} {1} FOR {2} GOLD?",
   "where": [
-   "view/shipyard.ts:70"
+   "view/shipyard.ts:72"
   ],
   "uses": 1,
   "placeholders": [
@@ -25105,7 +25158,7 @@
  {
   "en": "{0}: fire the {1} guns ({2} of {3} loaded)",
   "where": [
-   "view/gunDots.ts:50"
+   "view/gunDots.ts:58"
   ],
   "uses": 1,
   "placeholders": [
@@ -25167,7 +25220,7 @@
  {
   "en": "{0}: {1} WAS FASTER",
   "where": [
-   "view/eventNews.ts:131"
+   "view/eventNews.ts:138"
   ],
   "uses": 1,
   "placeholders": [

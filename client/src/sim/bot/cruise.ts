@@ -13,7 +13,7 @@ import { avoidShips, clearOfShips } from './flee';
 import { SQUAD, closePlace, closeStationM, isMate } from '../squad';
 import { landAhead, lookSeconds, avoidLand, landLook, onLeeShore } from './land';
 import { portExit, inPortWaters, avoidHarbour, harbourSails, portsForBot, canUseHaven } from './ports';
-import { headingVia, steerWithTacks, closeHauled, sailsForSpeed, narrowSails, rudderFor } from './steering';
+import { headingVia, steerWithTacks, windwardCourse, closeHauled, sailsForSpeed, narrowSails, rudderFor } from './steering';
 import { arriveRadius, pickRouteStop, caravanPace } from './trade';
 
 export function cruise(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): Command[] {
@@ -82,8 +82,8 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   if (!routed) delete bot.route;
   const towed = inHarbour(ship.x, ship.y, portsCached(islands));
   const tacks = mate ? { ...p, tackCooldownSeconds: SQUAD.tackSeconds } : p; // CR-4b2: a heavy ship with few men needs more than 20 s to go about: she turned for ever and came no nearer
-  let steer = towed ? goal : steerWithTacks(goal, params, world.wind, bot, tacks);
-  if (!towed && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * lookSeconds(world, p)))) {
+  let steer = towed ? goal : mate ? windwardCourse(goal, ship, params, world, bot, tacks) : steerWithTacks(goal, params, world.wind, bot, tacks);
+  if (!towed && !mate && bot.tack !== 0 && bot.tackSeconds >= p.shoreTackSeconds && landAhead(ship, params, islands, steer, Math.max(p.landLookaheadMinM, ship.speed * lookSeconds(world, p)))) {
     bot.tack = bot.tack === 1 ? -1 : 1;
     bot.tackSeconds = 0;
     steer = closeHauled(params, world.wind, bot.tack, p);
@@ -116,13 +116,13 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
       sails = Math.min(sails, p.minSails);
     }
   }
-  const away = avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p), world.wind);
+  const away = avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p), mate ? undefined : world.wind); // (NAV-2: a companion makes way in the wind's eye too)
   if (!towed) sails = narrowSails(ship, params, world, islands, bot, steer, away, sails, p);
   if (away !== null) steer = away;
   const keepOut = avoidHarbour(ship, islands, steer, params);
   if (keepOut !== null) steer = keepOut;
   const commands: Command[] = [];
-  const rudder = rudderFor(ship, params, steer, world.wind, p, onLeeShore(ship, params, islands, world.wind));
+  const rudder = rudderFor(ship, params, steer, world.wind, p, mate || onLeeShore(ship, params, islands, world.wind)); // (a companion never wears the long way round)
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });
   sails = harbourSails(ship, params, world, islands, sails, p);
   if (Math.abs(sails - ship.sailLevel) > 0.01) commands.push({ type: 'setSails', shipId: ship.id, value: sails });

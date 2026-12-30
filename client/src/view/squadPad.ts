@@ -64,12 +64,14 @@ export function squadPadLayout(width: number, height: number, touch: boolean, l:
 /** CR-4b2: the short list of distances over the button CLOSE: 50, 100, 300 m of water. It goes away by itself (LIST_MS). */
 export const LIST_MS = 4000;
 export const CLOSE_STEPS: readonly number[] = SQUAD.closeSteps;
-export function distanceList(over: Rect, touch: boolean, width: number): Rect[] {
-  const w = Math.max(over.w, touch ? 60 : 44);
+/** NAV-2: three distances, and the last row takes the order back. */
+export function distanceList(over: Rect, touch: boolean, width: number, height: number): Rect[] {
+  const rows = [...CLOSE_STEPS, null];
+  const w = Math.max(over.w, touch ? 72 : 60);
   const h = touch ? 30 : 16;
   const x = Math.max(2, Math.min(over.x, width - 2 - w));
-  const below = over.y - CLOSE_STEPS.length * (h + 2) < 2; // no room over it: under it
-  return CLOSE_STEPS.map((_, i) => ({ x, y: below ? over.y + over.h + 2 + i * (h + 2) : over.y - (CLOSE_STEPS.length - i) * (h + 2), w, h }));
+  const below = over.y - rows.length * (h + 2) < 2; // no room over it: under it
+  return rows.map((_, i) => ({ x, y: below ? Math.min(over.y + over.h + 2, height - 2 - rows.length * (h + 2)) + i * (h + 2) : over.y - (rows.length - i) * (h + 2), w, h }));
 }
 /** The distance at work, and the next one of the list. */
 export const distanceNow = (world: World): number | null => (orderNow(world) === 'close' ? world.career?.squad?.[0]?.distM ?? null : null);
@@ -93,6 +95,9 @@ export interface OrderAnswer {
   /** The target he was warned of: the same press again means it. */
   warned?: number;
 }
+
+/** NAV-2: he takes his order back. */
+export const freeOrder = (me: ShipState): OrderAnswer => ({ command: { type: 'squadOrder', shipId: me.id, order: 'own' }, words: 'SHE JUDGES BY HERSELF NOW', good: true });
 
 /** He presses an order. `targetId`: the ship on his card; `warned`: the peaceful ship he was just asked about. Null: he has no companion. */
 export function askOrder(world: World, me: ShipState, order: SquadOrder, targetId: number | null, warned: number | null, distM?: number): OrderAnswer | null {

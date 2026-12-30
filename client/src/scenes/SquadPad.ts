@@ -38,7 +38,7 @@ export class SquadPad {
     this.plateZones = [0, 1].map((i) => pressZone(scene, DEPTH + 1, () => this.plates[i] && hooks.onPlate(this.plates[i].id)));
     this.orderZones = SQUAD_ORDERS.map((o) =>
       pressZone(scene, DEPTH + 4, () => {
-        this.openUntil = 0;
+        this.openUntil = o === 'close' ? scene.time.now + OPEN_MS : 0; // (the list of distances stands over CLOSE)
         hooks.onOrder(o);
       }, o === 'close' ? () => {
         this.openUntil = scene.time.now + OPEN_MS;

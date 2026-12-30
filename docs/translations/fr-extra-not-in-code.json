@@ -27,5 +27,7 @@
   "other": "{1} MIN EN MER, QUITTÉ IL Y A {0} JOURS"
  },
  "{0}D {1}H|clock": "{0}J {1}H",
- "{0}H {1}M|clock": "{0}H {1}M"
+ "{0}H {1}M|clock": "{0}H {1}M",
+ "FRIENDS ONLY: NAME +{0}": "AMIS SEULEMENT: NOM +{0}",
+ "SQUADRON: {0}": "ESCADRE: {0}"
 }

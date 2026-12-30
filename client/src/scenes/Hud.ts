@@ -3,7 +3,7 @@ import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
 import { crewOf, menPerGun } from '../sim/condition';
 import { gunReloadLeft } from '../sim/aim';
-import { GUN_DOT_R, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts } from '../view/gunDots';
+import { GUN_DOT_R, SHOT_W, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts, shotSpots } from '../view/gunDots';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
 import Phaser from 'phaser';
 import { compassPoint, headingRadToBearingDeg } from '../sim/angles';
@@ -555,7 +555,12 @@ export class Hud {
     }
     if (!this.touch) this.gunPanelKeys(d, gn);
     this.elevation.setText(d.autoElevation ? tr('AUTO') : `${ship.elevationDeg.toFixed(1)}°`);
-    if (!this.touch) this.ammoRow(gg, gn, d.ammoSlots, restMix(viewJson.gunHud.restAmmoAlpha, d.gunHudAlpha));
+    if (!this.touch) {
+      // NAV-2: on a quiet sea no frame stands over the panel: a small sign of the shot beside each battery (by hand + and - stand there: then the frame)
+      const small = d.ammoSlots.length === 1 && d.autoElevation === true;
+      this.ammoRow(gg, gn, small ? [] : d.ammoSlots, restMix(viewJson.gunHud.restAmmoAlpha, d.gunHudAlpha));
+      if (small) this.shotSigns(gg, gn, d.ammoSlots[0]!);
+    }
     this.range.setText(shown(`${Math.round(d.rangeM)} m`));
 
     // --- Sound button: a plate on touch screens (like the other buttons), the icon shows on / off. ---
@@ -749,6 +754,19 @@ export class Hud {
       }
     });
     for (let i = slots.length; i < this.ammoKeys.length; i++) for (const t of [this.ammoKeys[i], this.ammoCounts[i]]) t?.setAlpha(0); // UI-12
+  }
+
+  /** NAV-2: the kind in the guns, small, beside each battery; under it how many broadsides are left (round shot: nothing). */
+  private shotSigns(g: Phaser.GameObjects.Graphics, gn: Rect, slot: AmmoSlot): void {
+    const size = ammoIconSize(slot.type);
+    shotSpots(gn).forEach((at, i) => {
+      g.fillStyle(0xcfd8dc, 0.3).fillRect(at.x - SHOT_W / 2, at.y - 7, SHOT_W, 14);
+      const x = Math.round(at.x - size.w);
+      const y = Math.round(at.y - size.h);
+      for (const p of ammoIconPixels(slot.type)) g.fillStyle(p.colour, 1).fillRect(x + p.x * 2, y + p.y * 2, 2, 2);
+      const count = this.ammoCounts[i];
+      if (count) paint(count, slot.count, '#ffffff').setPosition(Math.round(at.x) + 1, gn.y + gn.h - 1).setAlpha(this.fade.guns);
+    });
   }
 
   /**

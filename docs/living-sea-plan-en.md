@@ -254,5 +254,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | CR-4b2 | Companion: rest, repair, distance | Done 30 Dec, `dev-log-cr-4b2.md` |
 | UI-12 | A quiet screen | Done 30 Dec, `dev-log-ui-12.md` |
 | FLAG-1 | Flags on the ships | Done 30 Dec, `dev-log-flag-1.md` |
+| NAV-2 | The companion keeps up | Done 30 Dec, `dev-log-nav-2.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

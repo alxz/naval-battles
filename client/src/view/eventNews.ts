@@ -77,6 +77,13 @@ const toast = (m: Words | null, ms: number, log?: (m: Words) => string): News | 
 /** The messages that say themselves if they need a parchment. */
 const maybeToast = (m: (Words & { toast: boolean }) | null, ms: number, log: string): News | null => m && { title: m.title, line: m.line, good: m.good, log, ...(m.toast ? { show: { as: 'toast', ms: toastMs(ms) } as const } : {}) };
 
+/** NAV-2: how the companion does at this moment, for the battle log only. */
+const mateState = (world: World, myId: number, mateId: number): string => {
+  const [me, her, bot] = [world.ships.find((s) => s.id === myId), world.ships.find((s) => s.id === mateId), world.bots.find((b) => b.shipId === mateId)];
+  if (!me || !her) return 'gone';
+  return `${Math.round(Math.hypot(me.x - her.x, me.y - her.y))} m off, ${her.speed.toFixed(1)} m/s at (${Math.round(her.x)}, ${Math.round(her.y)}), ${bot?.mode ?? '-'}; you ${me.speed.toFixed(1)} m/s at (${Math.round(me.x)}, ${Math.round(me.y)})`;
+};
+
 /** LS-2: night falls, dawn breaks; your lanterns lit or dark. */
 const light: Speaker = (e, { me, myId }) => {
   if (e.type === 'daylight') return toast(phaseMessage(e.phase, me ? lanternsLit(me) : null), 6000);
@@ -186,8 +193,9 @@ const SPEAKERS: readonly Speaker[] = [
     return m && maybeToast(m, 7000, `CAPTAIN: ${m.title} ${m.line}`);
   },
   (e, { world, myId }) => {
+    if (e.type === 'squadNews' && e.shipId === myId && e.what === 'ordered') return { title: '', line: '', good: true, log: `SQUADRON: ORDER ${(e.order ?? 'own').toUpperCase()}${e.distM !== undefined ? ` ${e.distM} M` : ''} (${mateState(world, myId, e.otherId)})`, unlisted: true };
     const m = squadMessage(e, world, myId); // CR-4a
-    return m && maybeToast(m, 7000, `SQUADRON: ${m.title}`);
+    return m && maybeToast(m, 7000, `SQUADRON: ${m.title} (${mateState(world, myId, e.type === 'squadNews' ? e.otherId : -1)})`);
   },
   crew,
   (e, { myId }) => {

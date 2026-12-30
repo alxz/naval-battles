@@ -8,6 +8,9 @@ import { pressZone, setZone } from './squadSign';
 
 const DEPTH = 134; // over the plates and over her card
 
+/** null: the order is taken back. */
+const ROWS: readonly (number | null)[] = [...CLOSE_STEPS, null];
+
 export class DistanceList {
   private readonly ui: BoardPainter;
   private readonly zones: Phaser.GameObjects.Zone[];
@@ -16,10 +19,10 @@ export class DistanceList {
   private until = 0;
   private drawn = '';
 
-  constructor(scene: Phaser.Scene, onPick: (metres: number) => void) {
+  constructor(scene: Phaser.Scene, onPick: (metres: number | null) => void) {
     this.scene = scene;
     this.ui = new BoardPainter(scene, DEPTH);
-    this.zones = CLOSE_STEPS.map((m) =>
+    this.zones = ROWS.map((m) =>
       pressZone(scene, DEPTH + 1, () => {
         onPick(m);
         this.until = Math.min(this.until, scene.time.now + 700); // (he sees his choice, then it goes)
@@ -28,7 +31,7 @@ export class DistanceList {
   }
 
   open(over: Rect, touch: boolean): void {
-    this.cells = distanceList(over, touch, this.scene.scale.width);
+    this.cells = distanceList(over, touch, this.scene.scale.width, this.scene.scale.height);
     this.until = this.scene.time.now + LIST_MS;
   }
 
@@ -53,10 +56,11 @@ export class DistanceList {
     this.zones.forEach((z, i) => setZone(z, open ? this.cells[i]! : null));
     if (!open) return this.ui.hide();
     this.ui.begin();
-    CLOSE_STEPS.forEach((m, i) => {
+    ROWS.forEach((m, i) => {
       const r = this.cells[i]!;
-      this.ui.plate(r, m === now ? 0x2f7d3a : 0x183454, m === now ? 0xffffff : 0x9fe870, 0.96);
-      this.ui.text(r.h > 20 ? 'main' : 'small', tr('{0} M', m), r.x + r.w / 2, r.y + Math.round(r.h / 2) - 4, '#ffffff', 0.5, r.w - 4);
+      const on = m !== null && m === now;
+      this.ui.plate(r, on ? 0x2f7d3a : 0x183454, on ? 0xffffff : m === null ? 0x96b4c8 : 0x9fe870, 0.96);
+      this.ui.text(r.h > 20 ? 'main' : 'small', m === null ? 'NO ORDER|squad' : tr('{0} M', m), r.x + r.w / 2, r.y + Math.round(r.h / 2) - 4, '#ffffff', 0.5, r.w - 4);
     });
     this.ui.end();
   }

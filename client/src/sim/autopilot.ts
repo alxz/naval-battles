@@ -9,7 +9,7 @@ import { clearHeading } from './clearance';
 import { stepManoeuvre } from './manoeuvre';
 import { circlesFor, orderStep } from './orders';
 import { lineIsOpen } from './path';
-import { avoidLand, rudderFor, shoreGuard, steerWithTacks } from './bot';
+import { avoidLand, rudderFor, shoreGuard, steerWithTacks, windwardCourse } from './bot';
 import { lureOf } from './sirens';
 import { sailsTogether } from './squad';
 import { STEP_SECONDS } from './time';
@@ -66,9 +66,9 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
         continue;
       }
       route.tackSeconds += thinkSeconds;
-      const course = steerWithTacks(route.course, params, world.wind, route, bp);
+      const course = windwardCourse(route.course, ship, params, world, route, bp);
       const heading = clearHeading(world, ship, params, course, islands, route, undefined, p.clear)?.headingRad ?? course; // NAV-1: not into a ship
-      commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
+      commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp, true), auto: true }); // (NAV-2: true = he never wears: her bow may go through the wind)
       keep.push(route);
       continue;
     }
@@ -133,7 +133,7 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
       continue;
     }
     const goal = Math.atan2(h.target.y - ship.y, h.target.x - ship.x);
-    let heading = steerWithTacks(goal, params, world.wind, route, bp);
+    let heading = windwardCourse(goal, ship, params, world, route, bp); // NAV-2
     // M4g: beating to windward, the tack must not run onto a shore he knows: look ahead along the heading, turn to the other tack.
     if (route.tack !== 0 && route.tackSeconds >= p.helm.flipHoldSeconds) {
       const reach = Math.max(p.helm.lookaheadMinM, params.length * p.helm.lookaheadLengths);
@@ -143,7 +143,7 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
         const was = { tack: route.tack, tackSeconds: route.tackSeconds };
         route.tack = route.tack === 1 ? -1 : 1;
         route.tackSeconds = 0;
-        const other = steerWithTacks(goal, params, world.wind, route, bp);
+        const other = windwardCourse(goal, ship, params, world, route, bp);
         const ahead2 = { x: ship.x + Math.cos(other) * look, y: ship.y + Math.sin(other) * look };
         if (lineIsOpen(h.grid, ship, ahead2, p.helm.skipM)) heading = other; // go about
         else Object.assign(route, was); // both tacks run onto land: keep this one (the plan's legs bring it clear)
@@ -154,7 +154,7 @@ export function thinkAutopilot(world: World, p: AutopilotParams = AUTOPILOT, bp:
     if (clear?.cornered) wantSails = Math.min(wantSails, p.clear.corneredSails);
     if (!route.nearEnemy) wantSails = sailsTogether(world, ship, params, heading, wantSails); // CR-4a: he waits for his companions (your own hand on the sails ends it)
     setSails();
-    commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp), auto: true });
+    commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, heading, world.wind, bp, true), auto: true }); // (NAV-2: true = he never wears: her bow may go through the wind)
     keep.push(route);
   }
   world.routes = keep;

@@ -15,6 +15,7 @@
   "paceShare": 0.95,
   "slackM": 350,
   "slackPaceShare": 0.7,
+  "farPaceShare": 0.45,
   "minSails": 0.3,
   "closeGuardM": 500,
   "attackLeashM": 1600,

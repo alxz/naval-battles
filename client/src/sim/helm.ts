@@ -11,6 +11,7 @@
 // The grids of the known land are made from one mask per island (cut once, kept), so learning an island costs a copy
 // of the sea's cells, not a new grid. Pure rules: no Phaser, no randomness.
 import { AUTOPILOT, SHIP_CLASSES, WORLD } from './data';
+import { atOdds } from './fleet';
 import { edgeDistance } from './storm';
 import { fogAt, fogVisibility } from './fog';
 import { COARSE_CELL_M, isOpenAt, STORM_ROUTE_MARGIN_M, COARSE_CLEARANCE_M, GRID_CELL_M, lineIsOpen, planRouteGrids, rasterIsland, routeClearanceM, waterPieces } from './path';
@@ -243,6 +244,7 @@ export function enemyNear(world: World, ship: ShipState, p: HelmParams = AUTOPIL
     if (o.id === ship.id || o.sunk || o.team === ship.team || o.struck || o.prizeOf) return false;
     if (SHIP_CLASSES[o.shipClass]?.trader) return false;
     if (Math.hypot(o.x - ship.x, o.y - ship.y) > p.enemyM) return false;
+    if (world.fleet && !atOdds(world, ship, o)) return false; // NAV-2: a warship at peace with him: he keeps all his sails, and waits for his companion
     return !world.sight || !!contactOf(world, ship.id, o.id)?.visible;
   });
 }

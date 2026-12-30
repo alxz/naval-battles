@@ -6,7 +6,7 @@ import { helmPadLayout } from '../../view/helmPad';
 import { hudLayout } from '../../view/hudLayout';
 import type { Rect } from '../../view/hudLayout';
 import { mateCard, mateCardLayout } from '../../view/mateCard';
-import { askOrder, distanceNow, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
+import { askOrder, distanceNow, freeOrder, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
 import { mateInFight, matePlates } from '../../view/squadView';
 import { DistanceList } from '../DistanceList';
 import { MateWindow } from '../MateWindow';
@@ -35,7 +35,8 @@ export class SquadControl {
     this.warned = null;
     this.pad = new SquadPad(this.sea, { onPlate: (id) => this.card.toggle(id), onOrder: (o) => void this.order(o), onHold: (over) => this.openList(over) }, () => this.sea.touch !== null);
     this.list = new DistanceList(this.sea, (m) => {
-      this.order('close', m);
+      if (m === null) this.free();
+      else this.order('close', m);
       this.pad.close(); // (the squares of a touch screen have done their work)
     });
     this.card = new MateWindow(this.sea, {
@@ -49,23 +50,35 @@ export class SquadControl {
   /** CR-4b2: the distances over the button CLOSE; the order itself is given with them. */
   private openList(over: Rect): void {
     this.list.open(over, this.sea.touch !== null);
-    if (orderNow(this.sea.sim.world) !== 'close') this.order('close', distanceNow(this.sea.sim.world) ?? SQUAD.closeUsualM);
+    if (orderNow(this.sea.sim.world) !== 'close') this.order('close', this.lastDistance());
   }
 
-  /** The key X (and a click on CLOSE with a mouse): the order and the list; again while the list is open: the next distance; later: the order taken back. */
+  /** NAV-2: the distance he chose last (it is kept with the career). */
+  private lastDistance(): number {
+    return this.sea.sim.world.career?.closeM ?? SQUAD.closeUsualM;
+  }
+
+  private free(): void {
+    const me = this.sea.ship(this.sea.myId);
+    if (!me || orderNow(this.sea.sim.world) === null) return;
+    const answer = freeOrder(me);
+    this.sea.sim.queueCommand(answer.command!);
+    this.sea.say(answer.words, answer.good, 2500);
+  }
+
+  /** The key X, a click or a tap on CLOSE: the order at the distance he chose last, and the list; the order stands already: only the list; again while the list is open: the next distance. NAV-2: before, a second press later took the order back, and the third began at 100 m again. */
   private closeKey(): boolean {
     const world = this.sea.sim.world;
     if (this.list.isOpen()) return this.order('close', nextDistance(distanceNow(world)));
-    const fresh = orderNow(world) !== 'close';
-    const given = this.order('close', fresh ? SQUAD.closeUsualM : undefined);
     const over = this.card.orderRect ?? this.pad.closeRect() ?? this.pad.plateRect(); // (UI-12: on a quiet sea the orders are put away)
-    if (given && fresh && over) this.list.open(over, false);
+    const given = orderNow(world) === 'close' || this.order('close', this.lastDistance());
+    if (given && over) this.list.open(over, this.sea.touch !== null);
     return given;
   }
 
   /** A button or a key. False: he has no companion (the key may mean something else then). */
   order(order: SquadOrder, distM?: number): boolean {
-    if (order === 'close' && distM === undefined && this.sea.touch === null && !this.inKey) {
+    if (order === 'close' && distM === undefined && !this.inKey) {
       this.inKey = true;
       const done = this.closeKey();
       this.inKey = false;

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { GoalsPage } from '../view/goalsPage';
 import { GoalsScroll } from './GoalsScroll';
+import type { FlagKey } from '../view/flags';
 import { CornerIcon } from './CornerIcon';
 
 /**
@@ -34,8 +35,9 @@ export class Roster {
   }
 
   /** `icon` false (MOB-1, a touch screen): no icon on the sea, the menu opens the page. `at`: the icon's place; `flash`: the goal has just ended (the flag turns gold for a while). `page` is asked for only while the page is open. */
-  update(shown: boolean, at: { x: number; y: number; w: number; h: number }, flash: boolean, page: () => GoalsPage, icon = true): void {
+  update(shown: boolean, at: { x: number; y: number; w: number; h: number }, flash: boolean, page: () => GoalsPage, icon = true, flag: FlagKey | null = null): void {
     if (!shown) return this.hide();
+    this.icon.wear(flag);
     this.box = { ...at };
     if (icon) {
       this.icon.place(at, at.w > at.h ? 'left' : 'centre', flash || this.expanded ? 0xffe066 : 0xffffff);

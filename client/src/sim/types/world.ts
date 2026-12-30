@@ -94,6 +94,7 @@ export interface CareerState {
   pardons?: Record<string, number>; // CR-3a: how often each side forgave him (the next time costs more)
   caught?: Record<number, { faction: string; shipClass: string }>; // CR-3a: ships he holds and has not decided about: the reward waits for that
   squad?: Mate[]; // CR-4a: the ships that sail with him
+  closeM?: number; // NAV-2: the distance of his last order CLOSE
   quarrels?: { id: number; hits: number; untilTick: number }[]; // CR-4a: who fired on him, or whom he fires at: his companions' business for a while
   sunk: number;
   taken: number;

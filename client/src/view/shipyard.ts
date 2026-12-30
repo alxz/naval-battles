@@ -5,12 +5,14 @@ import { PORTS } from '../sim/port';
 import type { Port } from '../sim/port';
 import { REFIT_PLACES, SHIPYARD, maxLevel, refitLevel } from '../sim/refit';
 import { refitPrice, refitProblem } from '../sim/shipyard';
+import { standingOf } from '../sim/standing';
 import type { RefitRefusal } from '../sim/shipyard';
 import type { RefitPlace, ShipState, SimEvent, World } from '../sim/types';
 import type { LevelEffect, LevelsView } from './levels';
 import { YARD_H, YARD_W, yardPicture } from './shipyardPicture';
 
 export const PLACE_NAMES: Record<RefitPlace, string> = { hull: 'PLANKING', guns: 'HEAVY GUNS', sails: 'MORE SAIL' };
+const signed = (n: number): string => (n > 0 ? `+${n}` : String(n));
 export const roman = (n: number): string => ['-', 'I', 'II', 'III'][n] ?? String(n);
 
 /** A factor as a change in percent: 0.88 -> -12%. */
@@ -44,7 +46,7 @@ const REFUSED: Record<RefitRefusal, string> = {
   offender: 'THE PORT DOES NOT FORGIVE YOU YET',
   closed: 'THEY DO NOT WORK FOR AN ENEMY',
   done: 'THE BEST THERE IS',
-  name: `FRIENDS ONLY: NAME +${SHIPYARD.levelTwoStanding}`,
+  name: 'FRIENDS ONLY',
   gold: 'NOT ENOUGH GOLD',
 };
 
@@ -67,7 +69,7 @@ export function shipyardView(world: World, me: ShipState, index: number, ports: 
       const price = refitPrice(me, place, port);
       return {
         key: place, name: PLACE_NAMES[place], level, max, now: refitEffects(place, level), next: level < max ? refitEffects(place, level + 1) : [], nextName: `LEVEL ${roman(level + 1)}`,
-        button: `${price} GOLD`, canBuy: problem === null, note: problem ? REFUSED[problem] : '', question: `${PLACE_NAMES[place]} ${roman(level + 1)} FOR ${price} GOLD?`,
+        button: `${price} GOLD`, canBuy: problem === null, note: problem === 'name' ? `NAME WITH ${port.owner!.toUpperCase()}: +${SHIPYARD.levelTwoStanding} NEEDED, NOW ${signed(standingOf(me, port.owner))}` : problem ? REFUSED[problem] : '', question: `${PLACE_NAMES[place]} ${roman(level + 1)} FOR ${price} GOLD?`,
         warning: `THE WORK STAYS WITH THIS ${ship}: IF YOU LOSE HER OR TAKE ANOTHER SHIP, IT IS GONE.`,
       };
     }),

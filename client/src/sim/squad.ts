@@ -209,7 +209,10 @@ export function orderSquad(world: World, me: ShipState, order: SquadOrder | 'own
   for (const m of mates) {
     dropOrder(m);
     if (order !== 'own') m.order = order;
-    if (order === 'close') m.distM = SQUAD.closeSteps.includes(distM ?? -1) ? distM! : SQUAD.closeUsualM;
+    if (order === 'close') {
+      m.distM = SQUAD.closeSteps.includes(distM ?? -1) ? distM! : (world.career.closeM ?? SQUAD.closeUsualM);
+      world.career.closeM = m.distM; // NAV-2: the next CLOSE is at the distance he chose last
+    }
     world.events.push({ type: 'squadNews', shipId: me.id, otherId: m.shipId, what: 'ordered', order, ...(m.distM !== undefined ? { distM: m.distM } : {}) });
     const bot = world.bots.find((b) => b.shipId === m.shipId);
     if (!bot) continue;
@@ -278,8 +281,8 @@ export function sailsTogether(world: World, me: ShipState, params: ShipParams, h
   const near = matesOf(world).filter((m) => !m.struck && !staysBehind(mateEntry(world, m.id)) && apart(m, me) <= p.waitM); // (one who is lost is not waited for)
   if (near.length === 0) return wanted;
   const pace = Math.min(...near.map((m) => targetSpeed({ ...m, headingRad, sailLevel: 1 }, SHIP_CLASSES[m.shipClass]!, world.wind, { speedScale: world.speedScale ?? 1, windDrift: true })));
-  const slack = near.some((m) => apart(m, me) > p.slackM);
-  return Math.min(wanted, sailsForSpeed(me, params, world, pace * (slack ? p.slackPaceShare : p.paceShare), p.minSails));
+  const gap = Math.max(...near.map((m) => apart(m, me)));
+  return Math.min(wanted, sailsForSpeed(me, params, world, pace * (gap > p.behindM ? p.farPaceShare : gap > p.slackM ? p.slackPaceShare : p.paceShare), p.minSails));
 }
 
 // --- every step -----------------------------------------------------------------------------------------------------------

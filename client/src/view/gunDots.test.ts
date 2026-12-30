@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUN_DOT_R, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts } from './gunDots';
+import { SHOT_W, GUN_DOT_R, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts, shotSpots } from './gunDots';
 
 const panel = { x: 100, y: 300, w: 210, h: 30 };
 
@@ -35,5 +35,17 @@ describe('HC-6b: the thin gun strip', () => {
     expect(gunPanelHint('port', 3, 4, true, 1, 0)).toEqual(['Q: fire the port guns (3 of 4 loaded)']);
     expect(gunPanelHint('middle', 0, 0, false, 1, 0)).toEqual(['+ / -: raise or lower the guns', 'SPACE: bow gun']);
     expect(gunPanelHint('middle', 0, 0, true, 0, 2)).toEqual(['Angle: automatic (B: by hand)', 'SHIFT + SPACE: stern gun']);
+  });
+});
+
+describe('NAV-2: the shot in the guns', () => {
+  it('stands beside each battery, clear of the batteries and of the numbers in the middle', () => {
+    const panel = { x: 100, y: 300, w: 212, h: 30 };
+    const { middle } = gunPanelParts(panel);
+    const spots = shotSpots(panel);
+    const [port, starboard] = [spots[0]!, spots[1]!];
+    expect(port.x - SHOT_W / 2).toBeGreaterThanOrEqual(middle.x);
+    expect(starboard.x + SHOT_W / 2).toBeLessThanOrEqual(middle.x + middle.w);
+    expect(starboard.x - port.x - SHOT_W).toBeGreaterThanOrEqual(44);
   });
 });

@@ -45,6 +45,14 @@ export function batteryDots(part: Rect, guns: number): { x: number; y: number }[
   return out;
 }
 
+/** NAV-2 (your idea 30 Dec): what is in the guns, a small sign beside each battery: right of the port cannon, left of the starboard one. The middles of the two signs. */
+export function shotSpots(panel: Rect): { x: number; y: number }[] {
+  const { middle } = gunPanelParts(panel);
+  const y = panel.y + 13;
+  return [{ x: middle.x + SHOT_W / 2 + 1, y }, { x: middle.x + middle.w - SHOT_W / 2 - 1, y }];
+}
+export const SHOT_W = 22;
+
 /** The words of the hint over a part of the strip. `loaded` / `guns`: of that battery; `auto`: the guns lay themselves (aimed fire). */
 export function gunPanelHint(part: GunPanelPart, loaded: number, guns: number, auto: boolean, bow: number, stern: number): string[] {
   if (part !== 'middle') return [`${part === 'port' ? 'Q' : 'E'}: fire the ${part} guns (${loaded} of ${guns} loaded)`];

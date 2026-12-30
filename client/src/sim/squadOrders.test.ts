@@ -86,6 +86,16 @@ describe('CR-4b: the three orders', () => {
     expect(mateFights(s.w, s.her, s.bot, s.foe, s.foe)).toBe(true);
   });
 
+  it('NAV-2: CLOSE comes back at the distance he chose last', () => {
+    const s = sea();
+    applyCommand(s.w, { type: 'squadOrder', shipId: 1, order: 'close', distM: 50 });
+    applyCommand(s.w, { type: 'squadOrder', shipId: 1, order: 'own' });
+    expect(s.mate()?.distM).toBeUndefined();
+    applyCommand(s.w, { type: 'squadOrder', shipId: 1, order: 'close' });
+    expect(s.mate()).toMatchObject({ order: 'close', distM: 50 });
+    expect(s.w.career!.closeM).toBe(50);
+  });
+
   it('ATTACK gives her a longer leash', () => {
     const s = sea();
     s.her.x = s.me.x - 1200;
@@ -379,6 +389,9 @@ describe('CR-4b2: at rest beside him, MEND, the distance', () => {
     orderSquad(s.w, s.me, 'close', undefined, undefined, 50);
     expect(s.mate()).toMatchObject({ order: 'close', distM: 50 });
     expect(closeStationM(s.w, s.me, s.her)).toBeGreaterThan(80); // from middle to middle: the hulls come on top
+    orderSquad(s.w, s.me, 'close', undefined, undefined, 7);
+    expect(s.mate()?.distM).toBe(50); // (NAV-2: no such distance: the last one he chose)
+    delete s.w.career!.closeM;
     orderSquad(s.w, s.me, 'close', undefined, undefined, 7);
     expect(s.mate()?.distM).toBe(100);
     orderSquad(s.w, s.me, 'own');
