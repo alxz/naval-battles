@@ -25,7 +25,7 @@ export type UpkeepParams = typeof upkeepJson;
 export const UPKEEP: UpkeepParams = upkeepJson;
 
 /** His ships afloat, his own first. */
-const shipsOf = (world: World, me: ShipState): ShipState[] => [me, ...matesOf(world)];
+export const shipsOf = (world: World, me: ShipState): ShipState[] => [me, ...matesOf(world)];
 
 /** The men he pays and feeds. */
 export function mouths(world: World, me: ShipState): number {
@@ -51,7 +51,7 @@ export function crewWanted(world: World, shipId: number, full: number, sailCrew:
 }
 
 /** An angry or a hungry crew loads slower. */
-export const grimReload = (ship: Pick<ShipState, 'grim'>, p: UpkeepParams = UPKEEP): number => (ship.grim?.unpaid ? p.angryReload : 1) * (ship.grim?.hungry ? p.hungryReload : 1);
+export const grimReload = (ship: Pick<ShipState, 'grim'>, p: UpkeepParams = UPKEEP): number => (ship.grim?.unpaid || ship.grim?.greedy ? p.angryReload : 1) * (ship.grim?.hungry ? p.hungryReload : 1);
 
 /** The command `setStores`: the days of food a port fills up to, and how full the crews are kept. */
 export function setStores(world: World, me: ShipState, days: number | undefined, crew: number | undefined, p: UpkeepParams = UPKEEP): boolean {
@@ -64,7 +64,7 @@ export function setStores(world: World, me: ShipState, days: number | undefined,
 }
 
 /** So many of a crew are gone; the men who sail her stay. Returns how many went. */
-function loseMen(ship: ShipState, share: number): number {
+export function loseMen(ship: ShipState, share: number): number {
   const men = wholeCrew(ship);
   const n = Math.max(0, Math.min(Math.ceil(men * share), men - (SHIP_CLASSES[ship.shipClass]?.sailCrew ?? 1)));
   if (n > 0) ship.crew = men - n;
@@ -172,7 +172,8 @@ export function stepUpkeep(world: World, c: CareerState, me: ShipState, p: Upkee
 /** The guns read it on the ship. */
 function markGrim(world: World, u: Upkeep, me: ShipState): void {
   const mine = new Set(shipsOf(world, me).map((s) => s.id));
-  const grim = u.unpaid > 0 || u.hungry ? { ...(u.unpaid > 0 ? { unpaid: true as const } : {}), ...(u.hungry ? { hungry: true as const } : {}) } : null;
+  const greedy = world.career?.shares?.angryUntil !== undefined; // ECO-1b: he kept all the plunder
+  const grim = u.unpaid > 0 || u.hungry || greedy ? { ...(greedy ? { greedy: true as const } : {}), ...(u.unpaid > 0 ? { unpaid: true as const } : {}), ...(u.hungry ? { hungry: true as const } : {}) } : null;
   for (const s of world.ships) {
     if (grim && mine.has(s.id)) s.grim = { ...grim };
     else if (s.grim) delete s.grim;

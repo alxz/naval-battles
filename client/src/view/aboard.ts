@@ -11,19 +11,22 @@ import type { IncidentAnswer, IncidentKind, ShipState, SimEvent, World } from '.
 import type { FaceKey } from './crewPicture';
 import type { TaskPin } from './jobPins';
 
-export interface AnswerView {
-  key: IncidentAnswer;
+export interface AnswerView<K extends string = IncidentAnswer> {
+  key: K;
   label: string;
   does: string;
   on: boolean;
 }
-export interface IncidentView {
-  kind: IncidentKind;
+/** A card that asks: ECO-1b shares its plunder with it too. */
+export interface AskView<K extends string = IncidentAnswer> {
   title: string;
   story: string;
   speech: string;
   face: FaceKey;
-  answers: AnswerView[];
+  answers: AnswerView<K>[];
+}
+export interface IncidentView extends AskView {
+  kind: IncidentKind;
 }
 
 const TELL: Record<IncidentKind, { title: string; story: string; speech: string }> = {

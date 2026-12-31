@@ -37,7 +37,7 @@ describe('ECO-1a: the words of wages and food', () => {
     expect(view().serviceActions).toBeUndefined();
     startCareer(w, me);
     stepUpkeep(w, w.career!, me);
-    expect(view().serviceActions?.map((a) => a.id)).toEqual(['food:10', 'crew:0.5']);
+    expect(view().serviceActions?.map((a) => a.id)).toEqual(['food:10', 'crew:0.5', 'share:always']);
     expect(view().tabs.find((t) => t.id === 'services')?.rows[0]).toMatchObject({ label: 'Food aboard' });
     expect(portTiles(view()).find((t) => t.id === 'repair')?.badge).toBe('');
     w.career!.upkeep!.rations = 0;

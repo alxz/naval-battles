@@ -885,6 +885,12 @@
    "trLen": 12
   },
   {
+   "en": "ALL MINE",
+   "tr": "TOUT POUR MOI",
+   "enLen": 8,
+   "trLen": 13
+  },
+  {
    "en": "ALL ROPES ARE CUT",
    "tr": "TOUTES LES CORDES SONT COUPÉES",
    "enLen": 17,
@@ -1593,6 +1599,12 @@
    "trLen": 20
   },
   {
+   "en": "PRIZES {0} GOLD",
+   "tr": "PRISES {0} PIÈCES D'OR",
+   "enLen": 15,
+   "trLen": 22
+  },
+  {
    "en": "Pirate haven",
    "tr": "Repaire de pirates",
    "enLen": 12,
@@ -1603,6 +1615,12 @@
    "tr": "PRENEZ SON {0} EN ENFILADE!",
    "enLen": 13,
    "trLen": 27
+  },
+  {
+   "en": "RANSOMS {0} GOLD",
+   "tr": "RANÇONS {0} PIÈCES D'OR",
+   "enLen": 16,
+   "trLen": 23
   },
   {
    "en": "ROPES CUT",
@@ -1885,6 +1903,12 @@
    "tr": "ATTENDEZ",
    "enLen": 4,
    "trLen": 8
+  },
+  {
+   "en": "WE CAN COUNT TOO, CAPTAIN. UP TO TEN. BUT TOGETHER WE HAVE MANY FINGERS.",
+   "tr": "NOUS AUSSI SAVONS COMPTER, CAPITAINE. JUSQU'À DIX. MAIS À NOUS TOUS, ÇA FAIT BEAUCOUP DE DOIGTS.",
+   "enLen": 72,
+   "trLen": 96
   },
   {
    "en": "WHY HER",

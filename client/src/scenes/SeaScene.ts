@@ -1015,6 +1015,7 @@ export class SeaScene extends Phaser.Scene {
       { kind: 'house', isOpen: () => this.houses.tavern.isOpen(), back: () => this.houses.tavern.back() }, // TAV-1
       { kind: 'house', isOpen: () => this.houses.dice.isOpen() }, // FUN-1: the dice and the incident hear ESC themselves
       { kind: 'house', isOpen: () => this.houses.incident.isOpen() },
+      { kind: 'house', isOpen: () => this.houses.shares.isOpen() }, // ECO-1b
       { kind: 'port', isOpen: () => this.houses.portCard.isOpen(), back: () => this.houses.portCard.close() },
       { kind: 'ship', isOpen: () => this.shipConsole.isShown(), back: () => this.toggleConsole() },
       { kind: 'list', isOpen: () => this.messages.windowOpen(), back: () => this.messages.closeWindow(), bounds: () => this.messages.bounds() },

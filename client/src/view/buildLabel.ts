@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'TWO SETS OF RULES: before a new Solo battle or career choose CABIN BOY or CAPTAIN. A cabin boy pays for nothing in a port: entry, repair, powder, men. No wages, no food; a dropped job and a lost ship cost no gold. A captain plays as before. In a game that runs you can go over to the cabin boy once (pause window, RULES), never back.';
+export const BUILD_NOTE = 'THE PLUNDER IS SHARED, career only: from 100 gold of prizes, holds, ransoms and treasure on, in a quiet hour, the crew asks for its part. Like brothers: a half, two days of good cheer. By the custom: a quarter. All mine: an angry crew for a day, and the third time in a row men leave in the next port. You can have it always by the custom, unasked. A cabin boy is not asked.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

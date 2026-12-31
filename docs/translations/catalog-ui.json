@@ -132,7 +132,7 @@
  {
   "en": " (NOT ENOUGH GOLD)",
   "where": [
-   "view/aboard.ts:79"
+   "view/aboard.ts:82"
   ],
   "uses": 1,
   "placeholders": [],
@@ -639,8 +639,8 @@
   "en": "+{0} GOLD",
   "where": [
    "scenes/BoardScreen.ts:283",
-   "view/aboard.ts:53",
-   "view/aboard.ts:107"
+   "view/aboard.ts:56",
+   "view/aboard.ts:110"
   ],
   "uses": 4,
   "placeholders": [
@@ -699,8 +699,8 @@
  {
   "en": "+{0} MAN",
   "where": [
-   "view/aboard.ts:55",
-   "view/aboard.ts:105"
+   "view/aboard.ts:58",
+   "view/aboard.ts:108"
   ],
   "uses": 2,
   "placeholders": [
@@ -861,7 +861,7 @@
   "en": "-{0} GOLD",
   "where": [
    "scenes/BoardScreen.ts:289",
-   "view/aboard.ts:54"
+   "view/aboard.ts:57"
   ],
   "uses": 2,
   "placeholders": [
@@ -892,7 +892,7 @@
  {
   "en": "1 DAY",
   "where": [
-   "view/upkeep.ts:10"
+   "view/upkeep.ts:11"
   ],
   "uses": 1,
   "placeholders": [],
@@ -910,9 +910,10 @@
  {
   "en": "1 MAN",
   "where": [
-   "view/upkeep.ts:11"
+   "view/shares.ts:47",
+   "view/upkeep.ts:12"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 7
  },
@@ -958,7 +959,7 @@
  {
   "en": "3 OF 4",
   "where": [
-   "view/upkeep.ts:53"
+   "view/upkeep.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1049,7 +1050,7 @@
  {
   "en": "<div class=\"in-card\"><div class=\"in-page\"></div><div class=\"in-clock\"></div><button class=\"in-fs\" aria-label=\"text size\"></button><button class=\"in-x\" aria-label=\"close\">X</button></div>",
   "where": [
-   "scenes/IncidentCard.ts:34"
+   "scenes/IncidentCard.ts:35"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1393,7 +1394,7 @@
  {
   "en": "A LETTER ON BOARD",
   "where": [
-   "view/aboard.ts:98"
+   "view/aboard.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1476,7 +1477,7 @@
  {
   "en": "A NEW DAY: THE CREW IS PAID AND FED",
   "where": [
-   "view/upkeep.ts:21"
+   "view/upkeep.ts:22"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1606,6 +1607,15 @@
   "maxLen": 33
  },
  {
+  "en": "A QUARTER, BY THE CUSTOM OF THE SEA",
+  "where": [
+   "view/shares.ts:51"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 46
+ },
+ {
   "en": "A RAIDER COMES OUT!",
   "where": [
    "view/missionWords.ts:28"
@@ -1617,7 +1627,7 @@
  {
   "en": "A RAT IN THE SOUP!",
   "where": [
-   "view/aboard.ts:31"
+   "view/aboard.ts:34"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1673,9 +1683,9 @@
  {
   "en": "A SHIP HAILS US",
   "where": [
-   "view/aboard.ts:33",
-   "view/aboard.ts:34",
-   "view/aboard.ts:35"
+   "view/aboard.ts:36",
+   "view/aboard.ts:37",
+   "view/aboard.ts:38"
   ],
   "uses": 3,
   "placeholders": [],
@@ -1714,7 +1724,7 @@
  {
   "en": "A STOWAWAY!",
   "where": [
-   "view/aboard.ts:30"
+   "view/aboard.ts:33"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1821,7 +1831,7 @@
  {
   "en": "A WOMAN AT THE RAIL WAVES HER SHAWL.",
   "where": [
-   "view/aboard.ts:35"
+   "view/aboard.ts:38"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2178,7 +2188,7 @@
  {
   "en": "ALIVE, AND VERY HUNGRY. HIS SISTER SENDS {0} GOLD",
   "where": [
-   "view/aboard.ts:117"
+   "view/aboard.ts:120"
   ],
   "uses": 1,
   "placeholders": [
@@ -2247,6 +2257,15 @@
   "maxLen": 61
  },
  {
+  "en": "ALL MINE",
+  "where": [
+   "view/shares.ts:39"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 10
+ },
+ {
   "en": "ALL ROPES ARE CUT",
   "where": [
    "scenes/BoardScreen.ts:288"
@@ -2267,9 +2286,18 @@
   "maxLen": 34
  },
  {
+  "en": "ALL THE PLUNDER IS YOURS",
+  "where": [
+   "view/shares.ts:49"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 31
+ },
+ {
   "en": "ALL YOUR MEN",
   "where": [
-   "view/upkeep.ts:46"
+   "view/upkeep.ts:48"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2283,6 +2311,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 5
+ },
+ {
+  "en": "ALWAYS BY THE CUSTOM",
+  "where": [
+   "view/shares.ts:40"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 26
  },
  {
   "en": "AMBUSH",
@@ -2388,7 +2425,7 @@
  {
   "en": "ANOTHER SHIP WAS THERE FIRST. LET US HOPE HE LIKES HER COOK",
   "where": [
-   "view/aboard.ts:118"
+   "view/aboard.ts:121"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2415,7 +2452,7 @@
  {
   "en": "ARE YOU BOUND THAT WAY? IT IS FOR MY WIFE. DO NOT READ PAGE TWO.",
   "where": [
-   "view/aboard.ts:34"
+   "view/aboard.ts:37"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2498,6 +2535,15 @@
    "{1}"
   ],
   "maxLen": 18
+ },
+ {
+  "en": "AS IT SHOULD BE. NOTHING FOLLOWS",
+  "where": [
+   "view/shares.ts:38"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 42
  },
  {
   "en": "AS USUAL",
@@ -3311,7 +3357,7 @@
  {
   "en": "BOUGHT IN THE PORT FOR {0} GOLD",
   "where": [
-   "view/upkeep.ts:26"
+   "view/upkeep.ts:27"
   ],
   "uses": 1,
   "placeholders": [
@@ -3360,7 +3406,7 @@
  {
   "en": "BREAD FOR ONE DAY",
   "where": [
-   "view/upkeep.ts:25"
+   "view/upkeep.ts:26"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3629,6 +3675,17 @@
   "maxLen": 12
  },
  {
+  "en": "BY THE CUSTOM: {0} GOLD TO THE CREW",
+  "where": [
+   "view/shares.ts:38"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 46
+ },
+ {
   "en": "Better news, {0} (your purse: {1} gold)",
   "where": [
    "scenes/TavernWindow.ts:433"
@@ -3680,7 +3737,7 @@
  {
   "en": "CABIN BOY FOR GOOD?",
   "where": [
-   "scenes/SeaScene.ts:1174"
+   "scenes/SeaScene.ts:1175"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3729,7 +3786,7 @@
   "where": [
    "scenes/Announce.ts:40",
    "scenes/PauseMenu.ts:70",
-   "scenes/SeaScene.ts:1175"
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 8,
   "placeholders": [],
@@ -3769,7 +3826,7 @@
  {
   "en": "CAPTAIN! HAVE YOU A CASK OF WATER? OURS HAS FROGS IN IT.",
   "where": [
-   "view/aboard.ts:33"
+   "view/aboard.ts:36"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3787,7 +3844,7 @@
  {
   "en": "CAPTAIN: {0} {1}",
   "where": [
-   "view/eventNews.ts:194"
+   "view/eventNews.ts:195"
   ],
   "uses": 1,
   "placeholders": [
@@ -3843,7 +3900,7 @@
  {
   "en": "CAREER: {0}. {1}",
   "where": [
-   "view/eventNews.ts:179"
+   "view/eventNews.ts:180"
   ],
   "uses": 1,
   "placeholders": [
@@ -3901,7 +3958,7 @@
  {
   "en": "CARGO SOLD",
   "where": [
-   "view/shortMessage.ts:173"
+   "view/shortMessage.ts:177"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4198,7 +4255,7 @@
  {
   "en": "CLICK: CTRL",
   "where": [
-   "scenes/SeaScene.ts:1181"
+   "scenes/SeaScene.ts:1182"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4207,7 +4264,7 @@
  {
   "en": "CLICK: FIRE",
   "where": [
-   "scenes/SeaScene.ts:1181"
+   "scenes/SeaScene.ts:1182"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4323,7 +4380,7 @@
  {
   "en": "COME INTO THE PORT TO BE RECEIVED",
   "where": [
-   "scenes/sea/Houses.ts:293"
+   "scenes/sea/Houses.ts:309"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4332,7 +4389,7 @@
  {
   "en": "COME INTO THE PORT TO USE THE SHIPYARD",
   "where": [
-   "scenes/sea/Houses.ts:284"
+   "scenes/sea/Houses.ts:300"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4341,7 +4398,7 @@
  {
   "en": "COME INTO THE PORT TO VISIT THE TAVERN",
   "where": [
-   "scenes/sea/Houses.ts:316"
+   "scenes/sea/Houses.ts:332"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4411,7 +4468,7 @@
  {
   "en": "CONTRACT: {0} {1}",
   "where": [
-   "view/eventNews.ts:157"
+   "view/eventNews.ts:158"
   ],
   "uses": 1,
   "placeholders": [
@@ -4424,7 +4481,7 @@
   "en": "CONTROLS",
   "where": [
    "scenes/ControlsWindow.ts:97",
-   "scenes/SeaScene.ts:1180"
+   "scenes/SeaScene.ts:1181"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4471,6 +4528,15 @@
   "uses": 3,
   "placeholders": [],
   "maxLen": 5
+ },
+ {
+  "en": "CREW IS ANGRY",
+  "where": [
+   "view/shortMessage.ts:157"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 17
  },
  {
   "en": "CURRENT GOALS",
@@ -4604,7 +4670,7 @@
  {
   "en": "DAY",
   "where": [
-   "scenes/SeaScene.ts:1154"
+   "scenes/SeaScene.ts:1155"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4691,7 +4757,7 @@
   "en": "DICE",
   "where": [
    "scenes/PauseMenu.ts:72",
-   "scenes/SeaScene.ts:1173",
+   "scenes/SeaScene.ts:1174",
    "view/touchMenu.ts:41"
   ],
   "uses": 3,
@@ -4791,9 +4857,18 @@
   "maxLen": 7
  },
  {
+  "en": "DO NOT ASK AGAIN. (A PORT, REPAIR: ASK AGAIN)",
+  "where": [
+   "view/shares.ts:40"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 59
+ },
+ {
   "en": "DO NOT THROW ME OUT, SIR! I CAN CLIMB, AND I EAT VERY LITTLE.",
   "where": [
-   "view/aboard.ts:30"
+   "view/aboard.ts:33"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5100,7 +5175,7 @@
  {
   "en": "EVENING",
   "where": [
-   "scenes/SeaScene.ts:1154"
+   "scenes/SeaScene.ts:1155"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5368,7 +5443,7 @@
  {
   "en": "FILL FOOD UP TO: {0} DAYS",
   "where": [
-   "view/upkeep.ts:69"
+   "view/upkeep.ts:72"
   ],
   "uses": 1,
   "placeholders": [
@@ -5434,7 +5509,7 @@
   "en": "FIRE: AIMED",
   "where": [
    "scenes/PauseMenu.ts:68",
-   "scenes/SeaScene.ts:1180"
+   "scenes/SeaScene.ts:1181"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5443,7 +5518,7 @@
  {
   "en": "FIRE: SIDE",
   "where": [
-   "scenes/SeaScene.ts:1180"
+   "scenes/SeaScene.ts:1181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5519,7 +5594,7 @@
  {
   "en": "FOOD",
   "where": [
-   "view/upkeep.ts:44"
+   "view/upkeep.ts:46"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5528,7 +5603,7 @@
  {
   "en": "FOOD ABOARD: {0}",
   "where": [
-   "view/upkeep.ts:26"
+   "view/upkeep.ts:27"
   ],
   "uses": 1,
   "placeholders": [
@@ -5539,7 +5614,7 @@
  {
   "en": "FOOD FOR 1 DAY ONLY",
   "where": [
-   "view/upkeep.ts:20"
+   "view/upkeep.ts:21"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5548,7 +5623,7 @@
  {
   "en": "FOOD IS OUT!",
   "where": [
-   "view/shortMessage.ts:160"
+   "view/shortMessage.ts:164"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5557,7 +5632,7 @@
  {
   "en": "FOOD: 1 DAY!",
   "where": [
-   "view/shortMessage.ts:159"
+   "view/shortMessage.ts:163"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5577,7 +5652,7 @@
  {
   "en": "FOOD: {0} DAYS",
   "where": [
-   "view/shortMessage.ts:155"
+   "view/shortMessage.ts:159"
   ],
   "uses": 1,
   "placeholders": [
@@ -5694,7 +5769,7 @@
  {
   "en": "FREE BREAD",
   "where": [
-   "view/shortMessage.ts:162"
+   "view/shortMessage.ts:166"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5703,7 +5778,7 @@
  {
   "en": "FREE CAPTAIN",
   "where": [
-   "sim/career.ts:214"
+   "sim/career.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5797,6 +5872,17 @@
   "maxLen": 33
  },
  {
+  "en": "FROM HOLDS {0} GOLD",
+  "where": [
+   "view/shares.ts:19"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 25
+ },
+ {
   "en": "FROM THE NEXT VILLAGE",
   "where": [
    "view/siegeView.ts:81",
@@ -5882,7 +5968,7 @@
  {
   "en": "Food aboard",
   "where": [
-   "view/upkeep.ts:65"
+   "view/upkeep.ts:68"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6061,7 +6147,7 @@
  {
   "en": "GIVE THEM A CASK",
   "where": [
-   "view/aboard.ts:42"
+   "view/aboard.ts:45"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6070,7 +6156,7 @@
  {
   "en": "GIVE THEM THE OFFICERS' DINNER",
   "where": [
-   "view/aboard.ts:40"
+   "view/aboard.ts:43"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6653,7 +6739,7 @@
  {
   "en": "GOOD CHEER: {0}",
   "where": [
-   "view/aboard.ts:135"
+   "view/aboard.ts:138"
   ],
   "uses": 1,
   "placeholders": [
@@ -6927,13 +7013,25 @@
  {
   "en": "GUNS LOAD {0}% FASTER",
   "where": [
-   "view/aboard.ts:45"
+   "view/aboard.ts:48"
   ],
   "uses": 1,
   "placeholders": [
    "{0}"
   ],
   "maxLen": 27
+ },
+ {
+  "en": "GUNS LOAD {0}% FASTER, REPAIRS TOO, FOR {1} DAYS. THE BROTHERHOOD HEARS OF IT",
+  "where": [
+   "view/shares.ts:37"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 100
  },
  {
   "en": "GUNS SILENT",
@@ -6974,7 +7072,7 @@
  {
   "en": "HALF",
   "where": [
-   "view/upkeep.ts:53"
+   "view/upkeep.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7039,7 +7137,7 @@
  {
   "en": "HANDS OFF, YOU SEA COWS! (THAT WAS THE PARROT)",
   "where": [
-   "view/aboard.ts:32"
+   "view/aboard.ts:35"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7084,7 +7182,7 @@
  {
   "en": "HE DROPS SOMETHING SHINY ON YOUR BOOT: +{0} GOLD",
   "where": [
-   "view/aboard.ts:114"
+   "view/aboard.ts:117"
   ],
   "uses": 1,
   "placeholders": [
@@ -7095,7 +7193,7 @@
  {
   "en": "HE GIVES YOU {0} GOLD HE FOUND",
   "where": [
-   "view/aboard.ts:107"
+   "view/aboard.ts:110"
   ],
   "uses": 1,
   "placeholders": [
@@ -7117,7 +7215,7 @@
  {
   "en": "HE IS CALLED THE ADMIRAL AND HAS HIS OWN HAMMOCK",
   "where": [
-   "view/aboard.ts:93"
+   "view/aboard.ts:96"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7135,7 +7233,7 @@
  {
   "en": "HE KNOWS OF A WRECK",
   "where": [
-   "view/aboard.ts:56"
+   "view/aboard.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7171,7 +7269,7 @@
  {
   "en": "HE SHALL HELP THE COOK",
   "where": [
-   "view/aboard.ts:39"
+   "view/aboard.ts:42"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7180,7 +7278,7 @@
  {
   "en": "HE SLEEPS IN THE SAIL LOCKER UNTIL THE NEXT PORT",
   "where": [
-   "view/aboard.ts:92"
+   "view/aboard.ts:95"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7200,7 +7298,7 @@
  {
   "en": "HE STAYS, AND TALKS WITHOUT END",
   "where": [
-   "view/aboard.ts:92"
+   "view/aboard.ts:95"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7465,7 +7563,7 @@
  {
   "en": "HER MASTER HOLDS UP A SEALED LETTER.",
   "where": [
-   "view/aboard.ts:34"
+   "view/aboard.ts:37"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8074,7 +8172,7 @@
  {
   "en": "IT COSTS NOTHING",
   "where": [
-   "view/aboard.ts:74"
+   "view/aboard.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8083,7 +8181,7 @@
  {
   "en": "IT GOES TO {0}",
   "where": [
-   "view/aboard.ts:106"
+   "view/aboard.ts:109"
   ],
   "uses": 1,
   "placeholders": [
@@ -8103,7 +8201,7 @@
  {
   "en": "IT IS PIERRE'S. HE IS A CARPENTER",
   "where": [
-   "view/aboard.ts:41"
+   "view/aboard.ts:44"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8121,7 +8219,7 @@
  {
   "en": "IT IS THE SHIP'S PARROT NOW",
   "where": [
-   "view/aboard.ts:41"
+   "view/aboard.ts:44"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8130,7 +8228,7 @@
  {
   "en": "IT IS TOM'S. HE IS A GUNNER",
   "where": [
-   "view/aboard.ts:41"
+   "view/aboard.ts:44"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8158,7 +8256,7 @@
  {
   "en": "IT SITS ON THE WHEEL AND GIVES ORDERS",
   "where": [
-   "view/aboard.ts:94"
+   "view/aboard.ts:97"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8397,7 +8495,7 @@
  {
   "en": "JOB: {0} {1}",
   "where": [
-   "view/eventNews.ts:162"
+   "view/eventNews.ts:163"
   ],
   "uses": 1,
   "placeholders": [
@@ -8599,7 +8697,7 @@
  {
   "en": "LAMPS LIT",
   "where": [
-   "view/shortMessage.ts:176"
+   "view/shortMessage.ts:180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8608,7 +8706,7 @@
  {
   "en": "LAMPS OUT",
   "where": [
-   "view/shortMessage.ts:176"
+   "view/shortMessage.ts:180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8756,7 +8854,7 @@
  {
   "en": "LANTERNS",
   "where": [
-   "view/eventNews.ts:92",
+   "view/eventNews.ts:93",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -8804,7 +8902,7 @@
  {
   "en": "LAUGH ABOUT IT",
   "where": [
-   "view/aboard.ts:40"
+   "view/aboard.ts:43"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8929,7 +9027,7 @@
  {
   "en": "LET HIM STAY",
   "where": [
-   "view/aboard.ts:39"
+   "view/aboard.ts:42"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8958,7 +9056,7 @@
  {
   "en": "LETTER DELIVERED",
   "where": [
-   "view/aboard.ts:115"
+   "view/aboard.ts:118"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9126,6 +9224,17 @@
   "maxLen": 36
  },
  {
+  "en": "LIKE BROTHERS: {0} GOLD TO THE CREW",
+  "where": [
+   "view/shares.ts:37"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 46
+ },
+ {
   "en": "LIKES TO LIE",
   "where": [
    "view/dice.ts:13"
@@ -9174,7 +9283,7 @@
  {
   "en": "LIT: YOU ARE SEEN FAR OFF AT NIGHT",
   "where": [
-   "view/eventNews.ts:92"
+   "view/eventNews.ts:93"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9523,7 +9632,7 @@
  {
   "en": "MEN LEFT!",
   "where": [
-   "view/shortMessage.ts:161"
+   "view/shortMessage.ts:165"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9724,7 +9833,7 @@
  {
   "en": "MISSION: {0}",
   "where": [
-   "view/eventNews.ts:173"
+   "view/eventNews.ts:174"
   ],
   "uses": 1,
   "placeholders": [
@@ -9763,7 +9872,7 @@
  {
   "en": "MORNING",
   "where": [
-   "scenes/SeaScene.ts:1154"
+   "scenes/SeaScene.ts:1155"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9837,9 +9946,29 @@
   "maxLen": 7
  },
  {
+  "en": "MUTINY!",
+  "where": [
+   "view/shortMessage.ts:156"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 9
+ },
+ {
+  "en": "MUTINY: {0} GONE",
+  "where": [
+   "view/shares.ts:47"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 21
+ },
+ {
   "en": "MY BROTHER'S SHIP WAS LOST NEAR HERE. SMOKE WAS SEEN ON A BEACH! WILL YOU LOOK?",
   "where": [
-   "view/aboard.ts:35"
+   "view/aboard.ts:38"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9859,7 +9988,7 @@
  {
   "en": "MYTH: {0} {1}",
   "where": [
-   "view/eventNews.ts:182"
+   "view/eventNews.ts:183"
   ],
   "uses": 1,
   "placeholders": [
@@ -9902,7 +10031,7 @@
  {
   "en": "NAME: {0}: {1}",
   "where": [
-   "view/eventNews.ts:209"
+   "view/eventNews.ts:214"
   ],
   "uses": 1,
   "placeholders": [
@@ -10042,7 +10171,7 @@
   "en": "NIGHT",
   "where": [
    "scenes/AssaultScreen.ts:60",
-   "scenes/SeaScene.ts:1154",
+   "scenes/SeaScene.ts:1155",
    "view/shortMessage.ts:40"
   ],
   "uses": 3,
@@ -10189,7 +10318,7 @@
  {
   "en": "NO FOOD ABOARD",
   "where": [
-   "view/upkeep.ts:18"
+   "view/upkeep.ts:19"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10207,7 +10336,7 @@
  {
   "en": "NO FOOD!",
   "where": [
-   "view/shortMessage.ts:158"
+   "view/shortMessage.ts:162"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10216,7 +10345,7 @@
  {
   "en": "NO FOOD: THE CREW LOADS {0}% SLOWER",
   "where": [
-   "view/upkeep.ts:31"
+   "view/upkeep.ts:32"
   ],
   "uses": 1,
   "placeholders": [
@@ -10227,7 +10356,7 @@
  {
   "en": "NO FOOD: {0} LOST",
   "where": [
-   "view/upkeep.ts:18"
+   "view/upkeep.ts:19"
   ],
   "uses": 1,
   "placeholders": [
@@ -10453,7 +10582,7 @@
  {
   "en": "NO PORT IN SIGHT",
   "where": [
-   "scenes/sea/Houses.ts:193"
+   "scenes/sea/Houses.ts:205"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10498,7 +10627,7 @@
  {
   "en": "NO ROOM IN THE CREW",
   "where": [
-   "view/aboard.ts:55"
+   "view/aboard.ts:58"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10617,7 +10746,7 @@
  {
   "en": "NO TIME, FAIR WINDS!",
   "where": [
-   "view/aboard.ts:42"
+   "view/aboard.ts:45"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10626,7 +10755,7 @@
  {
   "en": "NO WAGES FOR TWO DAYS: THEY WENT ASHORE AND DID NOT COME BACK",
   "where": [
-   "view/upkeep.ts:24"
+   "view/upkeep.ts:25"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10635,7 +10764,7 @@
  {
   "en": "NO WAGES!",
   "where": [
-   "view/shortMessage.ts:156"
+   "view/shortMessage.ts:160"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10644,7 +10773,7 @@
  {
   "en": "NO WAGES: THE CREW LOADS {0}% SLOWER",
   "where": [
-   "view/upkeep.ts:32"
+   "view/upkeep.ts:33"
   ],
   "uses": 1,
   "placeholders": [
@@ -10814,6 +10943,15 @@
   "maxLen": 13
  },
  {
+  "en": "NOBODY SAYS A WORD. SOME PACK THEIR SEA CHESTS",
+  "where": [
+   "view/shares.ts:49"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 60
+ },
+ {
   "en": "NOBODY SPEAKS OF YOU YET. A JOB DONE IS THE FIRST GOOD WORD",
   "where": [
    "view/goodName.ts:69"
@@ -10825,7 +10963,7 @@
  {
   "en": "NOBODY WAITS FOR IT NOW. THE COOK WRAPS FISH IN IT",
   "where": [
-   "view/aboard.ts:116"
+   "view/aboard.ts:119"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11204,6 +11342,28 @@
   "maxLen": 60
  },
  {
+  "en": "OF IT TO THE CROWN {0}",
+  "where": [
+   "view/shares.ts:18"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 29
+ },
+ {
+  "en": "OF IT TO THE PORT {0}",
+  "where": [
+   "view/shares.ts:17"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 27
+ },
+ {
   "en": "OF THEIR GOLD",
   "where": [
    "scenes/BoardScreen.ts:1346"
@@ -11337,7 +11497,7 @@
  {
   "en": "OLD TOM AND ONE-EYED PIERRE BOTH HOLD THE BIRD AND WILL NOT LET GO.",
   "where": [
-   "view/aboard.ts:32"
+   "view/aboard.ts:35"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11373,7 +11533,7 @@
  {
   "en": "ON BOARD: {0} {1}",
   "where": [
-   "view/eventNews.ts:126"
+   "view/eventNews.ts:127"
   ],
   "uses": 1,
   "placeholders": [
@@ -11385,7 +11545,7 @@
  {
   "en": "ON CREDIT",
   "where": [
-   "view/shortMessage.ts:174"
+   "view/shortMessage.ts:178"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11649,7 +11809,7 @@
  {
   "en": "OUTCAST",
   "where": [
-   "sim/career.ts:212"
+   "sim/career.ts:214"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11670,7 +11830,7 @@
  {
   "en": "OWED",
   "where": [
-   "view/upkeep.ts:47"
+   "view/upkeep.ts:49"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11733,7 +11893,7 @@
  {
   "en": "PAID AT EVERY DAWN; A PORT FILLS THE STORE",
   "where": [
-   "view/upkeep.ts:49"
+   "view/upkeep.ts:51"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11799,7 +11959,7 @@
   "en": "PAUSED",
   "where": [
    "scenes/DiceWindow.ts:114",
-   "scenes/IncidentCard.ts:74",
+   "scenes/IncidentCard.ts:75",
    "scenes/LevelsWindow.ts:115"
   ],
   "uses": 6,
@@ -11934,7 +12094,7 @@
  {
   "en": "PIERRE TEACHES IT TO SAW. IT LEARNS THE NOISE",
   "where": [
-   "view/aboard.ts:94"
+   "view/aboard.ts:97"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11963,7 +12123,7 @@
   "en": "PIRATE",
   "where": [
    "view/ordersTable.ts:59",
-   "sim/career.ts:214"
+   "sim/career.ts:216"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11972,7 +12132,7 @@
  {
   "en": "PIRATE HUNTER",
   "where": [
-   "sim/career.ts:212"
+   "sim/career.ts:214"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12065,6 +12225,15 @@
   "maxLen": 9
  },
  {
+  "en": "PLUNDER SHARED LIKE BROTHERS",
+  "where": [
+   "view/goodName.ts:38"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 36
+ },
+ {
   "en": "PLUNDER {0} GOLD",
   "where": [
    "scenes/BoardScreen.ts:280",
@@ -12096,6 +12265,24 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 49
+ },
+ {
+  "en": "PLUNDER: A QUARTER",
+  "where": [
+   "view/shares.ts:58"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 23
+ },
+ {
+  "en": "PLUNDER: ASK ME",
+  "where": [
+   "view/shares.ts:58"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 20
  },
  {
   "en": "POINTS",
@@ -12225,7 +12412,7 @@
  {
   "en": "PRIVATEER",
   "where": [
-   "sim/career.ts:213"
+   "sim/career.ts:215"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12283,9 +12470,20 @@
   "maxLen": 46
  },
  {
+  "en": "PRIZES {0} GOLD",
+  "where": [
+   "view/shares.ts:16"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 20
+ },
+ {
   "en": "PUT HIM ASHORE AT THE NEXT PORT",
   "where": [
-   "view/aboard.ts:39"
+   "view/aboard.ts:42"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12294,7 +12492,7 @@
  {
   "en": "PUT OUT: YOU SAIL DARK, AT NIGHT {0}% SLOWER",
   "where": [
-   "view/eventNews.ts:92"
+   "view/eventNews.ts:93"
   ],
   "uses": 1,
   "placeholders": [
@@ -12412,7 +12610,7 @@
  {
   "en": "RAIDER",
   "where": [
-   "sim/career.ts:214"
+   "sim/career.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12479,9 +12677,20 @@
   "maxLen": 30
  },
  {
+  "en": "RANSOMS {0} GOLD",
+  "where": [
+   "view/shares.ts:20"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 21
+ },
+ {
   "en": "RATS FIND THINGS. WAIT AND SEE",
   "where": [
-   "view/aboard.ts:58"
+   "view/aboard.ts:61"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12641,7 +12850,7 @@
  {
   "en": "REPAIRS {0}% FASTER",
   "where": [
-   "view/aboard.ts:45"
+   "view/aboard.ts:48"
   ],
   "uses": 1,
   "placeholders": [
@@ -12898,7 +13107,7 @@
  {
   "en": "RULES: CABIN BOY",
   "where": [
-   "scenes/SeaScene.ts:1171",
+   "scenes/SeaScene.ts:1172",
    "view/careerView.ts:91"
   ],
   "uses": 2,
@@ -12909,7 +13118,7 @@
   "en": "RULES: CAPTAIN",
   "where": [
    "scenes/PauseMenu.ts:73",
-   "scenes/SeaScene.ts:1174"
+   "scenes/SeaScene.ts:1175"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12939,8 +13148,8 @@
  {
   "en": "RUMOUR",
   "where": [
-   "view/eventNews.ts:135",
-   "view/eventNews.ts:140"
+   "view/eventNews.ts:136",
+   "view/eventNews.ts:141"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13055,7 +13264,7 @@
  {
   "en": "SAFE {0} MIN",
   "where": [
-   "view/shortMessage.ts:172"
+   "view/shortMessage.ts:176"
   ],
   "uses": 1,
   "placeholders": [
@@ -13209,7 +13418,7 @@
  {
   "en": "SAVE + QUIT",
   "where": [
-   "scenes/SeaScene.ts:1172"
+   "scenes/SeaScene.ts:1173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13365,7 +13574,7 @@
  {
   "en": "SELL THEM A CASK",
   "where": [
-   "view/aboard.ts:42"
+   "view/aboard.ts:45"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13422,7 +13631,7 @@
   "en": "SETTINGS",
   "where": [
    "scenes/PauseMenu.ts:71",
-   "scenes/SeaScene.ts:1176"
+   "scenes/SeaScene.ts:1177"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13445,6 +13654,39 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 12
+ },
+ {
+  "en": "SHARED",
+  "where": [
+   "view/shortMessage.ts:155"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 8
+ },
+ {
+  "en": "SHARED: {0} GOLD TO THE CREW",
+  "where": [
+   "view/shares.ts:50",
+   "view/shares.ts:51"
+  ],
+  "uses": 2,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 36
+ },
+ {
+  "en": "SHARES: {0}. {1}",
+  "where": [
+   "view/eventNews.ts:199"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 21
  },
  {
   "en": "SHE",
@@ -13698,7 +13940,7 @@
  {
   "en": "SHE READS IT TWICE AND LAUGHS AT PAGE TWO: +{0} GOLD",
   "where": [
-   "view/aboard.ts:115"
+   "view/aboard.ts:118"
   ],
   "uses": 1,
   "placeholders": [
@@ -13787,7 +14029,7 @@
  {
   "en": "SHIP CLOCK",
   "where": [
-   "scenes/SeaScene.ts:1155",
+   "scenes/SeaScene.ts:1156",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -13898,7 +14140,7 @@
  {
   "en": "SHIPYARD: {0}",
   "where": [
-   "view/eventNews.ts:213"
+   "view/eventNews.ts:218"
   ],
   "uses": 1,
   "placeholders": [
@@ -13971,7 +14213,7 @@
  {
   "en": "SIGN ON A CREW: {0}",
   "where": [
-   "view/upkeep.ts:70"
+   "view/upkeep.ts:73"
   ],
   "uses": 1,
   "placeholders": [
@@ -14319,7 +14561,7 @@
  {
   "en": "SMOKE ON A BEACH: IT IS ON YOUR CHART",
   "where": [
-   "view/aboard.ts:95"
+   "view/aboard.ts:98"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14649,7 +14891,7 @@
  {
   "en": "SQUADRON: ORDER {0}{1} ({2})",
   "where": [
-   "view/eventNews.ts:201"
+   "view/eventNews.ts:206"
   ],
   "uses": 1,
   "placeholders": [
@@ -14662,7 +14904,7 @@
  {
   "en": "SQUADRON: TEMPER {0}",
   "where": [
-   "view/eventNews.ts:202"
+   "view/eventNews.ts:207"
   ],
   "uses": 1,
   "placeholders": [
@@ -14673,7 +14915,7 @@
  {
   "en": "SQUADRON: {0} ({1})",
   "where": [
-   "view/eventNews.ts:204"
+   "view/eventNews.ts:209"
   ],
   "uses": 1,
   "placeholders": [
@@ -15394,7 +15636,7 @@
  {
   "en": "TAKE THE LETTER",
   "where": [
-   "view/aboard.ts:42"
+   "view/aboard.ts:45"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15556,8 +15798,8 @@
  {
   "en": "TAVERN: {0}",
   "where": [
-   "view/eventNews.ts:135",
-   "view/eventNews.ts:140"
+   "view/eventNews.ts:136",
+   "view/eventNews.ts:141"
   ],
   "uses": 2,
   "placeholders": [
@@ -15658,7 +15900,7 @@
  {
   "en": "THAT ONE IS NOT IN THE RECIPE, CAPTAIN.",
   "where": [
-   "view/aboard.ts:31"
+   "view/aboard.ts:34"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15694,7 +15936,7 @@
  {
   "en": "THE BEACH IS EMPTY",
   "where": [
-   "view/aboard.ts:118"
+   "view/aboard.ts:121"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15703,7 +15945,7 @@
  {
   "en": "THE BEACH IS MARKED. FOUND: {0} GOLD, YOUR NAME WITH {1} +1",
   "where": [
-   "view/aboard.ts:73"
+   "view/aboard.ts:76"
   ],
   "uses": 1,
   "placeholders": [
@@ -15715,7 +15957,7 @@
  {
   "en": "THE BEAK IS YOURS: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:150"
+   "view/eventNews.ts:151"
   ],
   "uses": 1,
   "placeholders": [
@@ -15832,7 +16074,7 @@
  {
   "en": "THE BOY IS ASHORE",
   "where": [
-   "view/aboard.ts:113"
+   "view/aboard.ts:116"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15850,7 +16092,7 @@
  {
   "en": "THE BROTHER",
   "where": [
-   "view/aboard.ts:127"
+   "view/aboard.ts:130"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15859,7 +16101,7 @@
  {
   "en": "THE BROTHER IS FOUND!",
   "where": [
-   "view/aboard.ts:117"
+   "view/aboard.ts:120"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15877,7 +16119,7 @@
  {
   "en": "THE BURIED GOLD",
   "where": [
-   "view/eventNews.ts:75"
+   "view/eventNews.ts:76"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15963,7 +16205,7 @@
  {
   "en": "THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE",
   "where": [
-   "view/eventNews.ts:152"
+   "view/eventNews.ts:153"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15972,7 +16214,7 @@
  {
   "en": "THE COOK FOUND A BOY BEHIND THE BISCUITS.",
   "where": [
-   "view/aboard.ts:30"
+   "view/aboard.ts:33"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15981,7 +16223,7 @@
  {
   "en": "THE COOK LIFTED THE LID, AND THE DINNER LOOKED BACK AT HIM.",
   "where": [
-   "view/aboard.ts:31"
+   "view/aboard.ts:34"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15999,7 +16241,7 @@
  {
   "en": "THE CREW",
   "where": [
-   "view/aboard.ts:119"
+   "view/aboard.ts:122"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16008,7 +16250,7 @@
  {
   "en": "THE CREW EATS LIKE ADMIRALS. THE OFFICERS EAT SOUP",
   "where": [
-   "view/aboard.ts:93"
+   "view/aboard.ts:96"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16026,9 +16268,20 @@
   "maxLen": 34
  },
  {
+  "en": "THE CREW IS ANGRY AND LOADS {0}% SLOWER FOR A DAY",
+  "where": [
+   "view/shares.ts:49"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 64
+ },
+ {
   "en": "THE CREW IS ANGRY AND LOADS {0}% SLOWER. TOMORROW SOME GO ASHORE IN A PORT. IT IS PAID AS SOON AS YOU HAVE THE GOLD",
   "where": [
-   "view/upkeep.ts:19"
+   "view/upkeep.ts:20"
   ],
   "uses": 1,
   "placeholders": [
@@ -16037,9 +16290,29 @@
   "maxLen": 150
  },
  {
+  "en": "THE CREW IS ANGRY: GUNS LOAD {0}% SLOWER FOR A DAY",
+  "where": [
+   "view/shares.ts:39"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 65
+ },
+ {
+  "en": "THE CREW IS AT THE END OF ITS PATIENCE: MEN WILL LEAVE IN THE NEXT PORT",
+  "where": [
+   "view/shares.ts:39"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 92
+ },
+ {
   "en": "THE CREW IS CALM AGAIN",
   "where": [
-   "view/upkeep.ts:23"
+   "view/upkeep.ts:24"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16048,7 +16321,7 @@
  {
   "en": "THE CREW IS ILL AND LOADS {0}% SLOWER. ANY PORT SELLS FOOD; YOUR OWN VILLAGE GIVES IT",
   "where": [
-   "view/upkeep.ts:18"
+   "view/upkeep.ts:19"
   ],
   "uses": 1,
   "placeholders": [
@@ -16059,7 +16332,7 @@
  {
   "en": "THE CREW LAUGHS. THE COOK DOES NOT",
   "where": [
-   "view/aboard.ts:93"
+   "view/aboard.ts:96"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16300,7 +16573,7 @@
  {
   "en": "THE FLYING DUTCHMAN",
   "where": [
-   "scenes/SeaScene.ts:1096",
+   "scenes/SeaScene.ts:1097",
    "sim/orders.ts:113"
   ],
   "uses": 2,
@@ -16319,7 +16592,7 @@
  {
   "en": "THE FULL CHEST",
   "where": [
-   "view/eventNews.ts:75"
+   "view/eventNews.ts:76"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16382,7 +16655,7 @@
  {
   "en": "THE GOOD CHEER IS OVER. BACK TO WORK AS USUAL",
   "where": [
-   "view/aboard.ts:119"
+   "view/aboard.ts:122"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16637,7 +16910,7 @@
  {
   "en": "THE LADEN MERCHANT",
   "where": [
-   "view/eventNews.ts:75"
+   "view/eventNews.ts:76"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16655,7 +16928,7 @@
  {
   "en": "THE LAST FOOD IS EATEN",
   "where": [
-   "view/upkeep.ts:20"
+   "view/upkeep.ts:21"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16673,7 +16946,7 @@
  {
   "en": "THE LETTER",
   "where": [
-   "view/aboard.ts:127"
+   "view/aboard.ts:130"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16700,7 +16973,7 @@
  {
   "en": "THE LETTER IS IN YOUR CABIN. IT SMELLS OF ROSES",
   "where": [
-   "view/aboard.ts:95"
+   "view/aboard.ts:98"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16709,7 +16982,7 @@
  {
   "en": "THE LETTER IS OLD",
   "where": [
-   "view/aboard.ts:116"
+   "view/aboard.ts:119"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16767,7 +17040,7 @@
  {
   "en": "THE LOST BROTHER",
   "where": [
-   "view/aboard.ts:98"
+   "view/aboard.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16870,7 +17143,7 @@
  {
   "en": "THE NEWS OF {0} IS STALE NOW",
   "where": [
-   "view/eventNews.ts:139"
+   "view/eventNews.ts:140"
   ],
   "uses": 1,
   "placeholders": [
@@ -16939,7 +17212,7 @@
  {
   "en": "THE OUTLAW",
   "where": [
-   "view/eventNews.ts:75"
+   "view/eventNews.ts:76"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16948,7 +17221,7 @@
  {
   "en": "THE PARROT",
   "where": [
-   "view/aboard.ts:98"
+   "view/aboard.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17001,11 +17274,22 @@
   "maxLen": 20
  },
  {
+  "en": "THE PLUNDER: {0} GOLD",
+  "where": [
+   "view/shares.ts:32"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 27
+ },
+ {
   "en": "THE PORT",
   "where": [
-   "view/aboard.ts:72",
-   "view/aboard.ts:106",
-   "view/aboard.ts:113"
+   "view/aboard.ts:75",
+   "view/aboard.ts:109",
+   "view/aboard.ts:116"
   ],
   "uses": 8,
   "placeholders": [],
@@ -17023,7 +17307,7 @@
  {
   "en": "THE PORT GAVE IT FOR NOTHING: YOU HAVE NO GOLD FOR MORE",
   "where": [
-   "view/upkeep.ts:25"
+   "view/upkeep.ts:26"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17070,7 +17354,7 @@
  {
   "en": "THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS",
   "where": [
-   "view/eventNews.ts:173"
+   "view/eventNews.ts:174"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17079,7 +17363,7 @@
  {
   "en": "THE RAT",
   "where": [
-   "view/aboard.ts:98"
+   "view/aboard.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17097,7 +17381,7 @@
  {
   "en": "THE RAT JOINS THE CREW",
   "where": [
-   "view/aboard.ts:40"
+   "view/aboard.ts:43"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17319,7 +17603,7 @@
  {
   "en": "THE SHIP'S RAT",
   "where": [
-   "view/aboard.ts:114"
+   "view/aboard.ts:117"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17403,7 +17687,7 @@
  {
   "en": "THE SOUP HAS A TASTE FOR THE FIRST TIME",
   "where": [
-   "view/aboard.ts:92"
+   "view/aboard.ts:95"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17444,7 +17728,7 @@
  {
   "en": "THE STOWAWAY",
   "where": [
-   "view/aboard.ts:98"
+   "view/aboard.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17484,7 +17768,7 @@
   "where": [
    "scenes/AssaultScreen.ts:241",
    "view/boardingUi.ts:286",
-   "view/eventNews.ts:172"
+   "view/eventNews.ts:173"
   ],
   "uses": 4,
   "placeholders": [],
@@ -17618,7 +17902,7 @@
  {
   "en": "THE X: DIG HERE",
   "where": [
-   "view/shortMessage.ts:178"
+   "view/shortMessage.ts:182"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17768,7 +18052,7 @@
  {
   "en": "THEIR WATER HAS GONE GREEN, AND THE NEXT PORT IS FAR.",
   "where": [
-   "view/aboard.ts:33"
+   "view/aboard.ts:36"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17777,8 +18061,8 @@
  {
   "en": "THEM",
   "where": [
-   "view/aboard.ts:48",
-   "view/aboard.ts:69"
+   "view/aboard.ts:51",
+   "view/aboard.ts:72"
   ],
   "uses": 2,
   "placeholders": [],
@@ -17920,7 +18204,7 @@
  {
   "en": "THEY DRINK TO YOUR HEALTH. IN WATER",
   "where": [
-   "view/aboard.ts:95"
+   "view/aboard.ts:98"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17938,7 +18222,7 @@
  {
   "en": "THEY GO FOR {0}!",
   "where": [
-   "view/eventNews.ts:173"
+   "view/eventNews.ts:174"
   ],
   "uses": 1,
   "placeholders": [
@@ -18132,7 +18416,7 @@
  {
   "en": "THEY PAY, AND COUNT IT TWICE",
   "where": [
-   "view/aboard.ts:95"
+   "view/aboard.ts:98"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18237,6 +18521,18 @@
    "{0}"
   ],
   "maxLen": 20
+ },
+ {
+  "en": "THEY SING, LOUD AND WRONG. GUNS LOAD {0}% FASTER, REPAIRS TOO, FOR {1} DAYS",
+  "where": [
+   "view/shares.ts:50"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 98
  },
  {
   "en": "THEY STILL CHOOSE",
@@ -18354,7 +18650,7 @@
  {
   "en": "THEY WILL THANK YOU: YOUR NAME THERE +1",
   "where": [
-   "view/aboard.ts:57"
+   "view/aboard.ts:60"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18443,7 +18739,7 @@
   "en": "THROWN BACK",
   "where": [
    "view/shortMessage.ts:72",
-   "view/shortMessage.ts:175",
+   "view/shortMessage.ts:179",
    "view/siegeView.ts:102"
   ],
   "uses": 3,
@@ -18638,7 +18934,7 @@
  {
   "en": "TO {0} IN {1} MIN: {2} GOLD, YOUR NAME WITH {3} +1",
   "where": [
-   "view/aboard.ts:72"
+   "view/aboard.ts:75"
   ],
   "uses": 1,
   "placeholders": [
@@ -18661,7 +18957,7 @@
  {
   "en": "TOM TEACHES IT TO COUNT GUNS",
   "where": [
-   "view/aboard.ts:94"
+   "view/aboard.ts:97"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18801,6 +19097,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 16
+ },
+ {
+  "en": "TREASURE {0} GOLD",
+  "where": [
+   "view/shares.ts:21"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 22
  },
  {
   "en": "TREASURE!",
@@ -19171,7 +19478,7 @@
  {
   "en": "UPKEEP: {0}. {1}",
   "where": [
-   "view/eventNews.ts:198"
+   "view/eventNews.ts:203"
   ],
   "uses": 1,
   "placeholders": [
@@ -19345,7 +19652,7 @@
  {
   "en": "WAGES A DAY",
   "where": [
-   "view/upkeep.ts:45"
+   "view/upkeep.ts:47"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19354,7 +19661,7 @@
  {
   "en": "WAGES AND FOOD",
   "where": [
-   "view/upkeep.ts:42"
+   "view/upkeep.ts:44"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19363,7 +19670,7 @@
  {
   "en": "WAGES NOT PAID: {0} GOLD SHORT",
   "where": [
-   "view/upkeep.ts:19"
+   "view/upkeep.ts:20"
   ],
   "uses": 1,
   "placeholders": [
@@ -19374,7 +19681,7 @@
  {
   "en": "WAGES PAID",
   "where": [
-   "view/shortMessage.ts:157"
+   "view/shortMessage.ts:161"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19383,7 +19690,7 @@
  {
   "en": "WAGES PAID: {0} GOLD",
   "where": [
-   "view/upkeep.ts:23"
+   "view/upkeep.ts:24"
   ],
   "uses": 1,
   "placeholders": [
@@ -19394,7 +19701,7 @@
  {
   "en": "WAGES PAID: {0} GOLD. MAKE FOR A PORT BEFORE THE NEXT DAWN",
   "where": [
-   "view/upkeep.ts:20"
+   "view/upkeep.ts:21"
   ],
   "uses": 1,
   "placeholders": [
@@ -19405,7 +19712,7 @@
  {
   "en": "WAGES {0} GOLD, FOOD FOR {1}",
   "where": [
-   "view/upkeep.ts:21"
+   "view/upkeep.ts:22"
   ],
   "uses": 1,
   "placeholders": [
@@ -19605,7 +19912,7 @@
  {
   "en": "WATER",
   "where": [
-   "view/aboard.ts:98",
+   "view/aboard.ts:101",
    "view/defenceView.ts:15"
   ],
   "uses": 2,
@@ -19616,7 +19923,7 @@
   "en": "WATERSPOUT!",
   "where": [
    "view/shortMessage.ts:46",
-   "view/shortMessage.ts:178",
+   "view/shortMessage.ts:182",
    "view/weather.ts:14"
   ],
   "uses": 3,
@@ -19677,6 +19984,15 @@
   "maxLen": 12
  },
  {
+  "en": "WE CAN COUNT TOO, CAPTAIN. UP TO TEN. BUT TOGETHER WE HAVE MANY FINGERS.",
+  "where": [
+   "view/shares.ts:34"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 94
+ },
+ {
   "en": "WE HELD!",
   "where": [
    "view/shortMessage.ts:73"
@@ -19725,7 +20041,7 @@
  {
   "en": "WE WILL LOOK FOR HIM",
   "where": [
-   "view/aboard.ts:42"
+   "view/aboard.ts:45"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19844,8 +20160,8 @@
  {
   "en": "WHOLE",
   "where": [
-   "view/upkeep.ts:53",
-   "view/upkeep.ts:70"
+   "view/upkeep.ts:55",
+   "view/upkeep.ts:73"
   ],
   "uses": 2,
   "placeholders": [],
@@ -19863,7 +20179,7 @@
  {
   "en": "WHOSE PARROT IS IT?",
   "where": [
-   "view/aboard.ts:32"
+   "view/aboard.ts:35"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20322,7 +20638,7 @@
  {
   "en": "YOU GIVE UP {0}",
   "where": [
-   "view/eventNews.ts:139"
+   "view/eventNews.ts:140"
   ],
   "uses": 1,
   "placeholders": [
@@ -20380,7 +20696,7 @@
  {
   "en": "YOU HAVE THE MAP: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:150"
+   "view/eventNews.ts:151"
   ],
   "uses": 1,
   "placeholders": [
@@ -20448,6 +20764,26 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 30
+ },
+ {
+  "en": "YOU KEPT ALL THE PLUNDER THREE TIMES. THEY FOUND A CAPTAIN WHO CAN DIVIDE",
+  "where": [
+   "view/shares.ts:47"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 95
+ },
+ {
+  "en": "YOU KEPT THE PLUNDER: THE CREW LOADS {0}% SLOWER",
+  "where": [
+   "view/upkeep.ts:34"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 62
  },
  {
   "en": "YOU LEAD",
@@ -21143,7 +21479,7 @@
  {
   "en": "YOUR MAN IN THE VILLAGE",
   "where": [
-   "view/eventNews.ts:75"
+   "view/eventNews.ts:76"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21317,7 +21653,7 @@
  {
   "en": "YOUR NAME WITH {0} +1",
   "where": [
-   "view/aboard.ts:52"
+   "view/aboard.ts:55"
   ],
   "uses": 1,
   "placeholders": [
@@ -21716,7 +22052,7 @@
  {
   "en": "a Solo battle",
   "where": [
-   "scenes/SeaScene.ts:1224"
+   "scenes/SeaScene.ts:1225"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22036,7 +22372,7 @@
  {
   "en": "could not open a new tab (the browser blocked it)",
   "where": [
-   "scenes/SeaScene.ts:1224"
+   "scenes/SeaScene.ts:1225"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22581,7 +22917,7 @@
  {
   "en": "opened in a new tab",
   "where": [
-   "scenes/SeaScene.ts:1224"
+   "scenes/SeaScene.ts:1225"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22960,7 +23296,7 @@
  {
   "en": "the arena",
   "where": [
-   "scenes/SeaScene.ts:1224"
+   "scenes/SeaScene.ts:1225"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23506,7 +23842,7 @@
  {
   "en": "{0} (PAID {1} GOLD)",
   "where": [
-   "view/eventNews.ts:134"
+   "view/eventNews.ts:135"
   ],
   "uses": 1,
   "placeholders": [
@@ -23752,7 +24088,7 @@
  {
   "en": "{0} DAYS",
   "where": [
-   "view/upkeep.ts:10"
+   "view/upkeep.ts:11"
   ],
   "uses": 1,
   "placeholders": [
@@ -23830,8 +24166,8 @@
  {
   "en": "{0} FOR {1} MIN",
   "where": [
-   "view/aboard.ts:59",
-   "view/aboard.ts:108"
+   "view/aboard.ts:62",
+   "view/aboard.ts:111"
   ],
   "uses": 2,
   "placeholders": [
@@ -24162,7 +24498,7 @@
  {
   "en": "{0} IS NO MORE TO BE HAD",
   "where": [
-   "view/eventNews.ts:139"
+   "view/eventNews.ts:140"
   ],
   "uses": 1,
   "placeholders": [
@@ -24268,7 +24604,7 @@
  {
   "en": "{0} LEFT YOU",
   "where": [
-   "view/upkeep.ts:24"
+   "view/upkeep.ts:25"
   ],
   "uses": 1,
   "placeholders": [
@@ -24398,10 +24734,11 @@
  {
   "en": "{0} MEN",
   "where": [
-   "view/upkeep.ts:11",
+   "view/shares.ts:47",
+   "view/upkeep.ts:12",
    "view/villageUi.ts:26"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [
    "{0}"
   ],
@@ -24574,7 +24911,7 @@
  {
   "en": "{0} MIN",
   "where": [
-   "view/aboard.ts:134",
+   "view/aboard.ts:137",
    "view/goodName.ts:92"
   ],
   "uses": 2,
@@ -25053,7 +25390,7 @@
  {
   "en": "{0} THANKS YOU. HE WAVES A STOLEN BISCUIT",
   "where": [
-   "view/aboard.ts:113"
+   "view/aboard.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -25164,7 +25501,7 @@
  {
   "en": "{0} days, {1} gold a day here",
   "where": [
-   "view/upkeep.ts:65"
+   "view/upkeep.ts:68"
   ],
   "uses": 1,
   "placeholders": [
@@ -25237,7 +25574,7 @@
  {
   "en": "{0} gold every dawn, {1} men",
   "where": [
-   "view/upkeep.ts:66"
+   "view/upkeep.ts:69"
   ],
   "uses": 1,
   "placeholders": [
@@ -25249,7 +25586,7 @@
  {
   "en": "{0} gold owed!",
   "where": [
-   "view/upkeep.ts:66"
+   "view/upkeep.ts:69"
   ],
   "uses": 1,
   "placeholders": [
@@ -25360,7 +25697,7 @@
  {
   "en": "{0} m off, {1} m/s at ({2}, {3}), {4}; you {5} m/s at ({6}, {7})",
   "where": [
-   "view/eventNews.ts:85"
+   "view/eventNews.ts:86"
   ],
   "uses": 1,
   "placeholders": [
@@ -25489,7 +25826,7 @@
  {
   "en": "{0} {1} MIN",
   "where": [
-   "view/aboard.ts:127"
+   "view/aboard.ts:130"
   ],
   "uses": 1,
   "placeholders": [
@@ -26011,7 +26348,7 @@
  {
   "en": "{0}: {1} WAS FASTER",
   "where": [
-   "view/eventNews.ts:139"
+   "view/eventNews.ts:140"
   ],
   "uses": 1,
   "placeholders": [

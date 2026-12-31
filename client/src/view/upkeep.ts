@@ -3,6 +3,7 @@ import { UPKEEP, daysOfFood, mouths, wagesADay } from '../sim/upkeep';
 import { priceFactor } from '../sim/relations';
 import type { Port } from '../sim/port';
 import type { ShipState, SimEvent, World } from '../sim/types';
+import { shareAction } from './shares';
 import type { CardRow } from './portCard';
 import type { CardSection } from './shipConsole';
 
@@ -29,7 +30,8 @@ export function upkeepMessage(e: SimEvent, myId: number): { title: string; line:
 /** Why the crew is slow, for the ship card. */
 export function grimWords(me: Pick<ShipState, 'grim'>): string | null {
   if (me.grim?.hungry) return `NO FOOD: THE CREW LOADS ${slower(UPKEEP.hungryReload)}% SLOWER`;
-  return me.grim?.unpaid ? `NO WAGES: THE CREW LOADS ${slower(UPKEEP.angryReload)}% SLOWER` : null;
+  if (me.grim?.unpaid) return `NO WAGES: THE CREW LOADS ${slower(UPKEEP.angryReload)}% SLOWER`;
+  return me.grim?.greedy ? `YOU KEPT THE PLUNDER: THE CREW LOADS ${slower(UPKEEP.angryReload)}% SLOWER` : null; // ECO-1b
 }
 
 /** The ship card: food, wages, what is owed. */
@@ -60,6 +62,7 @@ export function upkeepRows(world: World, me: ShipState, port: Port): { rows: Car
   const men = mouths(world, me);
   const days = daysOfFood(u.rations, men);
   const share = String(u.crew);
+  const plunder = shareAction(world, me); // ECO-1b
   return {
     rows: [
       { label: 'Food aboard', value: `${days} days, ${Math.max(1, Math.round(men * UPKEEP.food * priceFactor(me, port)))} gold a day here`, ...(days <= UPKEEP.lowDays ? { tone: 'bad' as const } : {}) },
@@ -68,6 +71,7 @@ export function upkeepRows(world: World, me: ShipState, port: Port): { rows: Car
     actions: [
       { id: `food:${next(UPKEEP.stockDays, u.stock)}`, label: `FILL FOOD UP TO: ${u.stock} DAYS`, enabled: true },
       { id: `crew:${next(UPKEEP.crewShares, u.crew)}`, label: `SIGN ON A CREW: ${SHARES[share] ?? 'WHOLE'}`, enabled: true },
+      ...(plunder ? [plunder] : []),
     ],
   };
 }

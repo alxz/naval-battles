@@ -1,31 +1,32 @@
 // FUN-1: the card of a small incident on board: a picture, a few words, two or three answers with what they bring (view/aboard.ts). In Solo and in
 // a career the sea stands still under it. On a LAN it does not: a button knocks first, and the card covers only its own place.
 import { shown } from '../view/lang';
-import type { IncidentView } from '../view/aboard';
-import type { IncidentAnswer } from '../sim/types';
+import type { AskView } from '../view/aboard';
 import { WindowKeys, button, el, faceEl, keepTouches } from './crewDom';
 import { LetterSize } from './letterGestures';
 
 /** The card comes by itself: a press that was meant for the sea must not answer it. */
 const DEAF_MS = 600;
 
-export interface IncidentHooks {
-  answer: (answer: IncidentAnswer) => void;
+export interface IncidentHooks<K extends string> {
+  answer: (answer: K) => void;
+  shut: K; // what shutting the card means
 }
 
-export class IncidentCard {
+/** `K`: the answers it can bring. ECO-1b: the plunder is shared on the same card. */
+export class IncidentCard<K extends string> {
   private readonly root: HTMLDivElement;
   private readonly page: HTMLDivElement;
   private readonly clock: HTMLDivElement;
   private readonly knock: HTMLButtonElement;
   private readonly letters: LetterSize;
   private readonly keys: WindowKeys;
-  private readonly hooks: IncidentHooks;
+  private readonly hooks: IncidentHooks<K>;
   private opened = 0; // when (ms); 0: closed
   private key = '';
-  private view: IncidentView | null = null;
+  private view: AskView<K> | null = null;
 
-  constructor(hooks: IncidentHooks) {
+  constructor(hooks: IncidentHooks<K>) {
     this.hooks = hooks;
     const css = document.createElement('style');
     css.textContent = CSS;
@@ -35,7 +36,7 @@ export class IncidentCard {
     this.root = root;
     this.page = root.querySelector('.in-page') as HTMLDivElement;
     this.clock = root.querySelector('.in-clock') as HTMLDivElement;
-    (root.querySelector('.in-x') as HTMLButtonElement).addEventListener('click', () => this.give('none'));
+    (root.querySelector('.in-x') as HTMLButtonElement).addEventListener('click', () => this.give(this.hooks.shut));
     keepTouches(root.firstElementChild as HTMLElement, () => undefined);
     root.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.letters = new LetterSize(root.querySelector('.in-fs') as HTMLButtonElement, root.firstElementChild as HTMLElement, this.page, (size) => {
@@ -46,7 +47,7 @@ export class IncidentCard {
     keepTouches(this.knock, () => undefined);
     document.body.append(root, this.knock);
     this.keys = new WindowKeys((k) => {
-      if (k === 'Escape') this.give('none');
+      if (k === 'Escape') this.give(this.hooks.shut);
       const a = this.view?.answers[Number(k) - 1];
       if (a?.on) this.give(a.key);
     });
@@ -57,7 +58,7 @@ export class IncidentCard {
   }
 
   /** Every frame. `view`: the incident that waits (null: none); `covered`: something else has the screen; `left`: seconds until it goes away (a LAN), else null. */
-  update(view: IncidentView | null, covered: boolean, left: number | null): void {
+  update(view: AskView<K> | null, covered: boolean, left: number | null): void {
     this.view = view;
     if (!view || (covered && !this.isOpen())) {
       this.close();
@@ -100,7 +101,7 @@ export class IncidentCard {
     this.keys.hold(true);
   }
 
-  private give(answer: IncidentAnswer): void {
+  private give(answer: K): void {
     if (!this.opened || performance.now() - this.opened < DEAF_MS) return;
     this.close();
     this.hooks.answer(answer);
@@ -111,11 +112,12 @@ export class IncidentCard {
     if (e.style.display !== d) e.style.display = d;
   }
 
-  private paint(v: IncidentView): void {
+  private paint(v: AskView<K>): void {
     const words = el('div', 'in-words');
     words.append(el('p', '', v.story), el('p', 'in-speech', `"${shown(v.speech)}"`));
     const top = el('div', 'in-top');
     top.append(faceEl(v.face, 'in-face'), words);
+    this.root.classList.toggle('in-four', v.answers.length > 3);
     this.page.replaceChildren(el('h1', 'in-title', v.title), top, ...v.answers.map((a) => {
       const b = button('in-answer', '', () => this.give(a.key), a.on);
       b.append(el('b', '', a.label), el('span', '', a.does));
@@ -153,5 +155,7 @@ const CSS = `
 .in-answer{grid-column:2;min-height:50px;padding:5px 10px;line-height:1.15;align-self:center;}
 .in-title{margin-right:190px;}.in-x{width:40px;height:40px;top:6px;right:8px;}.in-fs{top:7px;right:54px;height:38px;}.in-clock{top:20px;right:130px;font-size:11px;}
 .in-s2 .in-top{width:250px;}.in-s2 .in-face{flex-basis:72px;width:72px;height:72px;}
+.in-four .in-page{grid-template-rows:auto repeat(4,max-content) 1fr;}.in-four .in-top{grid-row:2/7;align-self:start;}.in-four .in-answer{min-height:44px;height:auto;overflow:visible;}
 .in-knock{top:calc(46px + env(safe-area-inset-top,0px));font-size:13px;}}
+@media (max-height:340px){.in-four .in-speech{display:none;}.in-four .in-face{flex-basis:80px;width:80px;height:80px;}.in-four .in-top{width:150px;}}
 `;

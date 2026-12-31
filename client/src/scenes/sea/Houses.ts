@@ -21,6 +21,8 @@ import { LevelsWindow } from '../LevelsWindow';
 import { IncidentCard } from '../IncidentCard';
 import { DiceWindow } from '../DiceWindow';
 import { incidentView } from '../../view/aboard';
+import { shareView } from '../../view/shares';
+import type { IncidentAnswer, ShareAnswer } from '../../sim/types';
 import { NO_DICE } from '../../view/dice';
 import { gameOf, diceProblem } from '../../sim/dice';
 import { dropWords } from '../../view/goodName';
@@ -62,7 +64,8 @@ export class Houses {
   tavern!: TavernWindow; // TAV-1: the room over the whole screen
   governor!: LevelsWindow; // CR-3a: the governor of the port, the Dutch agent, the chief of the Brotherhood
   private governorHost = ''; // who of them
-  incident!: IncidentCard; // FUN-1: something small happens on board
+  shares!: IncidentCard<ShareAnswer>; // ECO-1b: the crew wants its part of the plunder
+  incident!: IncidentCard<IncidentAnswer>; // FUN-1: something small happens on board
   dice!: DiceWindow; // FUN-1: the dice game of the crew
   captainWindow!: LevelsWindow; // CR-2: the free captain's skills
   private captainFrom = -1; // UI-10: the port card he came from
@@ -127,7 +130,16 @@ export class Houses {
       },
     });
     this.sea.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.captainWindow.destroy());
-    this.incident = new IncidentCard({
+    this.shares = new IncidentCard<ShareAnswer>({
+      answer: (how) => {
+        this.sea.sim.queueCommand({ type: 'shareOut', shipId: this.sea.myId, how });
+        this.tavernStep = true;
+      },
+      shut: 'fair',
+    });
+    this.sea.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shares.destroy());
+    this.incident = new IncidentCard<IncidentAnswer>({
+      shut: 'none',
       answer: (answer) => {
         this.sea.sim.queueCommand({ type: 'incident', shipId: this.sea.myId, answer });
         this.tavernStep = true;
@@ -213,6 +225,7 @@ export class Houses {
   private boardAct(id: string): void {
     if (this.sea.arena) return;
     if (id === 'abandon') this.sea.sim.queueCommand({ type: 'abandonContract', shipId: this.sea.myId });
+    else if (id.startsWith('share:')) this.sea.sim.queueCommand({ type: 'shareOut', shipId: this.sea.myId, how: id === 'share:ask' ? 'ask' : 'always' }); // ECO-1b
     else if (id.startsWith('food:')) this.sea.sim.queueCommand({ type: 'setStores', shipId: this.sea.myId, days: Number(id.slice(5)) }); // ECO-1a
     else if (id.startsWith('crew:')) this.sea.sim.queueCommand({ type: 'setStores', shipId: this.sea.myId, crew: Number(id.slice(5)) });
     else if (id.startsWith('mend:')) this.sea.sim.queueCommand({ type: 'mendName', shipId: this.sea.myId, side: id.slice(5) }); // REP-1
@@ -267,6 +280,9 @@ export class Houses {
     const covered = this.sea.paused || this.dice.isOpen() || this.sea.windows.any('menu', 'target', 'card') || (!this.incident.isOpen() && this.sea.screenTaken());
     if (this.sea.paused || this.sea.ended) this.incident.close();
     this.incident.update(me && card && !this.sea.ended ? incidentView(this.sea.sim.world, me) : null, covered, this.sea.lan.lanOn() && card ? Math.max(0, (card.untilTick - this.sea.sim.world.tick) / STEPS_PER_SECOND) : null);
+    // ECO-1b: never two cards at once (a career only: the sea stands still under it)
+    if (this.sea.paused || this.sea.ended) this.shares.close();
+    this.shares.update(me && !me.sunk && !this.sea.ended && !card ? shareView(this.sea.sim.world, me) : null, covered || (!this.shares.isOpen() && this.sea.screenTaken()), null);
     if (this.sea.paused || this.sea.ended || !me || me.sunk) this.dice.close();
     this.dice.update(this.sea.game.loop.delta / 1000, this.sea.lan.lanOn());
   }

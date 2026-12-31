@@ -90,9 +90,10 @@ export function quietAboard(world: World, me: ShipState): boolean {
 }
 
 /** FUN-2: good cheer from elsewhere (a good sign on the masts): the gunners, for so many seconds. */
-export function cheerCrew(world: World, me: ShipState, seconds: number): void {
+export function cheerCrew(world: World, me: ShipState, seconds: number, mend = false): void {
   const a = ((world.aboard ??= {})[me.id] ??= newAboard(world, me.id));
   cheer(world, a, 'guns', seconds);
+  if (mend) cheer(world, a, 'mend', seconds);
   markCheer(world, me, a);
 }
 

@@ -1,0 +1,10 @@
+{
+  "least": 100,
+  "brothers": 0.5,
+  "fair": 0.25,
+  "cheerDays": 2,
+  "brothersName": 1,
+  "greedyDays": 1,
+  "mutinyAfter": 3,
+  "mutinyShare": 0.1
+}

@@ -99,9 +99,27 @@ export interface Upkeep {
   wrecked?: true; // his ship is lost: a new life begins with food
 }
 
+/** ECO-1b: where shared gold came from. */
+export type HeapKind = 'prize' | 'hold' | 'ransom' | 'chest';
+export type Heap = Partial<Record<HeapKind | 'duty' | 'crown', number>>; // duty, crown: taken before it came to him (told, not shared)
+export type ShareHow = 'brothers' | 'fair' | 'mine';
+export type ShareAnswer = ShareHow | 'always' | 'ask';
+
+/** ECO-1b: the plunder and the crew (sim/shares.ts). */
+export interface Shares {
+  heap?: Heap; // not shared yet
+  card?: true; // the crew asks
+  always?: true; // by the custom, unasked
+  greed?: number; // times in a row he kept all
+  angryUntil?: number; // tick
+  mutiny?: true; // some leave in the next port
+  brothersDay?: number; // the day the Brotherhood last heard of it
+}
+
 export interface CareerState {
   shipId: number;
   upkeep?: Upkeep; // ECO-1a
+  shares?: Shares; // ECO-1b
   strikes: Record<string, number>; // stray balls that hit a side that is not his enemy yet
   struckBy: number[]; // ships that fired on him first: he may answer
   xp?: number; // CR-2: his fame, from deeds; the level follows from it (absent: a career older than CR-2)

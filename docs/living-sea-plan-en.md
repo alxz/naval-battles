@@ -261,5 +261,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | CR-4c | Change of ships | Done 31 Dec, `dev-log-cr-4c.md` |
 | ECO-1a | Wages and food | Done 31 Dec, `dev-log-eco-1a.md` |
 | EASY-1 | Rules of the cabin boy | Done 31 Dec, `dev-log-easy-1.md` |
+| ECO-1b | Sharing the plunder | Done 31 Dec, `dev-log-eco-1b.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

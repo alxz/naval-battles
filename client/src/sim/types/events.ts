@@ -58,6 +58,8 @@ export type SimEvent =
   | { type: 'spoutGone'; spoutId: number } // LS-3
   | { type: 'captainLevel'; shipId: number; level: number } // CR-2: his fame grew: a point to spend
   | { type: 'upkeep'; shipId: number; what: 'dawn' | 'paid' | 'left' | 'stores'; gold?: number; owed?: number; days?: number; men?: number; hungry?: boolean; alms?: boolean } // ECO-1a
+  | { type: 'shareOut'; shipId: number; how: 'brothers' | 'fair' | 'mine'; heap: number; gold: number; auto?: boolean; mutiny?: boolean } // ECO-1b: the plunder is shared
+  | { type: 'mutiny'; shipId: number; men: number } // ECO-1b: men leave a captain who keeps all
   | { type: 'squadNews'; shipId: number; otherId: number; what: 'joined' | 'behind' | 'back' | 'lost' | 'taken' | 'beaten' | 'gone' | 'calm' | 'sold' | 'freed' | 'mended' | 'ordered' | 'temper' | 'swapped' | 'aboard'; temper?: SquadTemper; order?: SquadOrder | 'own'; distM?: number } // CR-4a: `otherId` = the companion
   | { type: 'learned'; shipId: number; skill: CaptainSkill; points: number } // CR-2
   | { type: 'surgeon'; shipId: number; men: number } // CR-2: after a fight: so many of the lost are on their feet again

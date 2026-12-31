@@ -151,6 +151,10 @@ export function shortMessage(m: ShipToast): ShortMessage {
 /** ECO-1a: the bill of the day: the food left, and what the wages cost. */
 function upkeepShort(title: string, line: string): ShortMessage | null {
   const less = (icon: IconKey, n: string | undefined): ShortMessage['value'] => (n ? { icon, text: `-${n}`, good: false } : null);
+  const shared = /^SHARED: (\d+) GOLD/.exec(title); // ECO-1b
+  if (shared) return { icon: 'coin', words: 'SHARED', value: less('coin', shared[1]) };
+  if (title.startsWith('MUTINY')) return { icon: 'man', words: 'MUTINY!', value: less('man', /(\d+)/.exec(title)?.[1]) };
+  if (title === 'ALL THE PLUNDER IS YOURS') return { icon: 'coin', words: 'CREW IS ANGRY', value: null };
   const day = /^WAGES (\d+) GOLD, FOOD FOR (\d+)/.exec(title);
   if (day) return { icon: 'barrel', words: `FOOD: ${day[2]} DAYS`, value: less('coin', day[1]) };
   if (title.startsWith('WAGES NOT PAID')) return { icon: 'coin', words: 'NO WAGES!', value: less('coin', /(\d+)/.exec(title)?.[1]) };

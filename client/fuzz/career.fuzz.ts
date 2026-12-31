@@ -19,7 +19,7 @@ const STEP = 1 / 30 + 1e-9;
 const STEPS = 30;
 const TWIN_EVERY = 180 * STEPS;
 const TWIN_FOR = 50 * STEPS;
-const ASHORE_AND_AT_SEA = ['squadOrder', 'squadOrder', 'squadTemper', 'squadMen', 'squadSwap', 'setStores', 'governor', 'learnSkill', 'acceptContract', 'setAmmo', 'mendName', 'buyRefit', 'buyRumour', 'incident', 'diceStart', 'diceBid', 'diceCall', 'diceNext', 'board', 'fireAt', 'setRoute', 'dig', 'villageLand', 'villageAttack', 'villageRound', 'villageDeed', 'villageSiege', 'villageCrew'] as const;
+const ASHORE_AND_AT_SEA = ['squadOrder', 'squadOrder', 'squadTemper', 'squadMen', 'squadSwap', 'setStores', 'shareOut', 'shareOut', 'governor', 'learnSkill', 'acceptContract', 'setAmmo', 'mendName', 'buyRefit', 'buyRumour', 'incident', 'diceStart', 'diceBid', 'diceCall', 'diceNext', 'board', 'fireAt', 'setRoute', 'dig', 'villageLand', 'villageAttack', 'villageRound', 'villageDeed', 'villageSiege', 'villageCrew'] as const;
 
 /** A career as the game begins it (SeaScene.restart). */
 function career(seed: number): Simulation {

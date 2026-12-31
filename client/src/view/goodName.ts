@@ -35,7 +35,7 @@ export const goodLevel = (key: StandingKey): boolean | null => (key === 'strange
 
 const WHY: Record<ReputeWhy, string> = {
   job: 'JOB DONE', service: 'A SERVICE DONE', dropped: 'JOB DROPPED', theft: 'THE LOAD NOT PAID FOR', cheat: 'NOBODY BELIEVES YOU NOW', attack: 'THEY KNOW OF YOUR ATTACK', hunt: 'YOU HUNT A BROTHER',
-  huntOff: 'THE HUNT IS OFF', warship: 'A WARSHIP TAKEN', havenSale: 'A PRIZE SOLD IN THE HAVEN', ransom: 'RANSOM TAKEN, WORD KEPT', dutchSaved: 'A MERCHANT SAVED FROM PIRATES', peace: 'PEACE MADE', gold: 'GOLD PAID', boy: 'A BOY PUT ASHORE', helped: 'A SHIP HELPED AT SEA',
+  huntOff: 'THE HUNT IS OFF', warship: 'A WARSHIP TAKEN', havenSale: 'A PRIZE SOLD IN THE HAVEN', ransom: 'RANSOM TAKEN, WORD KEPT', shared: 'PLUNDER SHARED LIKE BROTHERS', dutchSaved: 'A MERCHANT SAVED FROM PIRATES', peace: 'PEACE MADE', gold: 'GOLD PAID', boy: 'A BOY PUT ASHORE', helped: 'A SHIP HELPED AT SEA',
 };
 
 const SHORT: Record<string, string> = { netherlands: 'DUTCH GUILD', pirates: 'BROTHERHOOD' };

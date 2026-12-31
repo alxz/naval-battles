@@ -50,7 +50,7 @@ export interface Polar {
 export type RefitPlace = 'hull' | 'guns' | 'sails';
 
 /** REP-1: why a side thinks better or worse of him. */
-export type ReputeWhy = 'job' | 'service' | 'dropped' | 'theft' | 'cheat' | 'attack' | 'hunt' | 'huntOff' | 'warship' | 'havenSale' | 'ransom' | 'dutchSaved' | 'peace' | 'gold' | 'boy' | 'helped'; // FUN-1: boy: a stowaway put ashore
+export type ReputeWhy = 'job' | 'service' | 'dropped' | 'theft' | 'cheat' | 'attack' | 'hunt' | 'huntOff' | 'warship' | 'havenSale' | 'ransom' | 'dutchSaved' | 'peace' | 'gold' | 'boy' | 'helped' | 'shared'; // FUN-1: boy: a stowaway put ashore
 
 /** REP-1: a captain's name with the five sides (sim/standing.ts). It goes with the man, not with the ship. */
 export interface Repute {
@@ -91,7 +91,7 @@ export interface ShipState {
   sunk: boolean; // a sunk ship stays in the list (for the picture) but takes no part any more
   haggle?: number; // CR-2: the free captain's skill in trade: what yards and repair cost him, a factor (absent = 1)
   cheer?: { guns?: boolean; mend?: boolean }; // FUN-1: a cheerful crew loads or mends faster now (written by sim/aboard.ts)
-  grim?: { unpaid?: true; hungry?: true }; // ECO-1a: his crew is angry or hungry: it loads slower (written by sim/upkeep.ts)
+  grim?: { unpaid?: true; hungry?: true; greedy?: true }; // ECO-1a: his crew is angry or hungry: it loads slower (written by sim/upkeep.ts)
   repute?: Repute; // REP-1: what each side thinks of her captain (a person only; absent = a stranger to all)
   battleSkill: number; // the captain's Battle skill 0..10 (plan 4.4 and 4.7); 4 for everyone until captains come (M6)
   team: number; // ships of different teams are enemies (0 = you, 1 = the bots, for now)
