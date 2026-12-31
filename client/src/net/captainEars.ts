@@ -31,7 +31,7 @@ export const EARS: Readonly<Record<SimEvent['type'], Ears>> = {
   // his own papers, purse and people
   portFee: 'own', portUnpaid: 'own', cargoSold: 'own', debt: 'own', debtPaid: 'own', patched: 'own', bounty: 'mine', bountyRaised: 'own', prizeMoney: 'mine', convoyReward: 'own', toll: 'own', tollRefused: 'own',
   contractAccepted: 'own', contractDone: 'own', contractStage: 'own', contractWait: 'own', contractFailed: 'own', jobNews: 'own', rumourBought: 'own', rumourOver: 'own', refitted: 'own', repute: 'own', bargain: 'own', helpCalled: 'own',
-  incident: 'own', incidentDone: 'own', aboardNews: 'own', dice: 'own', captainLevel: 'own', learned: 'own', squadNews: 'own', surgeon: 'own', letter: 'own', peaceBought: 'own', standing: 'own',
+  incident: 'own', incidentDone: 'own', aboardNews: 'own', dice: 'own', captainLevel: 'own', learned: 'own', squadNews: 'own', upkeep: 'own', surgeon: 'own', letter: 'own', peaceBought: 'own', standing: 'own',
   happeningSeen: 'own', happeningTaken: 'own', rumour: 'own', treasureMap: 'own', treasureX: 'own', treasureDug: 'own', digStart: 'own', digStop: 'own', secretFound: 'own', salvaged: 'own', coveRepair: 'own',
   helm: 'own', manoeuvre: 'own', routePoint: 'own', routePlanned: 'own', sighted: 'own', lostSight: 'own', forgotten: 'own',
   // what the others do and think

@@ -15,6 +15,7 @@ import { SHIP_CLASSES } from './data';
 import { refillAmmo } from './ammo';
 import { setAgainst } from './missions';
 import { PORTS } from './port';
+import { stepUpkeep } from './upkeep';
 import { doerOf, isMate, stepSquad } from './squad';
 import { STANDING, addStanding } from './standing';
 import { carriesNews, forgetWitnesses, saw, stepWitnesses } from './witnesses';
@@ -150,6 +151,7 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
   }
   for (const f of stepWitnesses(world, c, me, p.witness)) if (isFaction(f)) makeEnemy(world, me, c, f);
   stepCaptain(world, c, me);
+  stepUpkeep(world, c, me); // ECO-1a
   stepSquad(world, c, me); // CR-4a: last: who is lost now was still his when the deeds were counted
 }
 

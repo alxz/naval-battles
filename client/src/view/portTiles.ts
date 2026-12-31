@@ -28,7 +28,7 @@ export function portTiles(v: CardView): PortTile[] {
     tile('tavern', 'bottle', 'TAVERN', v.tavern === true, { why: 'NO TAVERN HERE' }),
     tile('yard', 'hull', 'YARD', v.shipyard === true, { why: 'NO SHIPYARD HERE' }),
     tile('trade', 'barrel', 'TRADE', page('trade'), { page: 'trade' }),
-    tile('repair', 'rope', 'REPAIR', page('services'), { page: 'services' }),
+    tile('repair', 'rope', 'REPAIR', page('services'), { page: 'services', badge: v.serviceActions && v.tabs.find((t) => t.id === 'services')?.rows.slice(0, 2).some((r) => r.tone === 'bad') ? '!' : '' }) /* ECO-1a: food is low or wages are owed */,
     tile('jobs', 'paper', 'JOBS', page('board') && (jobs > 0 || mine), { page: 'board', badge: mine ? '!' : jobs > 0 ? String(jobs) : '', why: 'NO JOBS TODAY' }),
     tile('news', 'news', 'NEWS', page('news'), { page: 'news', why: 'NO NEWS YET' }),
     tile('captain', 'veteran', 'CAPTAIN', v.captain !== undefined, { badge: v.captain?.star ? '!' : '', why: 'YOU HAVE NO SHIP' }),

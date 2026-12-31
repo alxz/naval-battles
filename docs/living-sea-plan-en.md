@@ -259,5 +259,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | CR-4b3 | The temper of the companion | Done 30 Dec, `dev-log-cr-4b3.md` |
 | NAV-4 | Ships give way | Done 30 Dec, `dev-log-nav-4.md` |
 | CR-4c | Change of ships | Done 31 Dec, `dev-log-cr-4c.md` |
+| ECO-1a | Wages and food | Done 31 Dec, `dev-log-eco-1a.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

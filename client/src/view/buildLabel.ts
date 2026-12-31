@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'CHANGE SHIPS: the card of your companion has a new button. Side by side, slow and with no enemy near you take her ship and her captain takes yours; crews and guns stay, your gold and your name go with you. When your ship is lost you choose: a new sloop that nobody knows, or aboard your companion, where she is, with your old enemies. Half the gold is lost either way.';
+export const BUILD_NOTE = 'WAGES AND FOOD, career only: at every dawn each man of your ships wants 1 gold and a meal. A port fills the store up to 3, 5 or 10 days (port card, REPAIR), your own village does it free. No gold: the crew is angry, then some leave in a port. No food: men are lost and the guns load slower. You choose how full a crew a port signs on. The first dawn is free.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -141,7 +141,7 @@
  {
   "en": " (RACE: ",
   "where": [
-   "view/portCard.ts:272"
+   "view/portCard.ts:277"
   ],
   "uses": 1,
   "placeholders": [],
@@ -416,7 +416,7 @@
  {
   "en": " colonial port",
   "where": [
-   "view/portCard.ts:198"
+   "view/portCard.ts:201"
   ],
   "uses": 1,
   "placeholders": [],
@@ -833,7 +833,7 @@
  {
   "en": ", a fort",
   "where": [
-   "view/portCard.ts:297"
+   "view/portCard.ts:302"
   ],
   "uses": 1,
   "placeholders": [],
@@ -842,7 +842,7 @@
  {
   "en": ", a watch tower",
   "where": [
-   "view/portCard.ts:297"
+   "view/portCard.ts:302"
   ],
   "uses": 1,
   "placeholders": [],
@@ -890,6 +890,15 @@
   "maxLen": 43
  },
  {
+  "en": "1 DAY",
+  "where": [
+   "view/upkeep.ts:10"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 7
+ },
+ {
   "en": "1 DIE LEFT",
   "where": [
    "view/dice.ts:54"
@@ -897,6 +906,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 13
+ },
+ {
+  "en": "1 MAN",
+  "where": [
+   "view/upkeep.ts:11"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 7
  },
  {
   "en": "1 MAN IS ON HIS FEET AGAIN",
@@ -931,7 +949,16 @@
  {
   "en": "1/WAVE",
   "where": [
-   "view/shipConsole.ts:59"
+   "view/shipConsole.ts:60"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 8
+ },
+ {
+  "en": "3 OF 4",
+  "where": [
+   "view/upkeep.ts:53"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1447,6 +1474,15 @@
   "maxLen": 52
  },
  {
+  "en": "A NEW DAY: THE CREW IS PAID AND FED",
+  "where": [
+   "view/upkeep.ts:21"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 46
+ },
+ {
   "en": "A NEW GOAL",
   "where": [
    "scenes/sea/GoalKeeper.ts:153"
@@ -1716,7 +1752,7 @@
  {
   "en": "A VIP",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1848,7 +1884,7 @@
  {
   "en": "A scout",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1857,7 +1893,7 @@
  {
   "en": "A spy",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1895,7 +1931,7 @@
  {
   "en": "ABANDON",
   "where": [
-   "view/portCard.ts:256"
+   "view/portCard.ts:261"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2220,6 +2256,15 @@
   "maxLen": 22
  },
  {
+  "en": "ALL YOUR MEN",
+  "where": [
+   "view/upkeep.ts:46"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 16
+ },
+ {
   "en": "ALSO",
   "where": [
    "view/gazette.ts:97"
@@ -2412,7 +2457,7 @@
  {
   "en": "ARMOUR",
   "where": [
-   "view/shipConsole.ts:92"
+   "view/shipConsole.ts:93"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2640,7 +2685,7 @@
  {
   "en": "An agent abroad",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2744,7 +2789,7 @@
  {
   "en": "BACK|page",
   "where": [
-   "scenes/PortCard.ts:415"
+   "scenes/PortCard.ts:416"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3038,7 +3083,7 @@
   "en": "BOARDERS",
   "where": [
    "scenes/BoardScreen.ts:1297",
-   "view/shipConsole.ts:79"
+   "view/shipConsole.ts:80"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3047,7 +3092,7 @@
  {
   "en": "BOARDERS + SNIPERS: {0} MEN AT MOST",
   "where": [
-   "view/shipConsole.ts:83"
+   "view/shipConsole.ts:84"
   ],
   "uses": 1,
   "placeholders": [
@@ -3096,7 +3141,7 @@
  {
   "en": "BOARDING STORES",
   "where": [
-   "view/shipConsole.ts:86"
+   "view/shipConsole.ts:87"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3253,6 +3298,17 @@
   "maxLen": 23
  },
  {
+  "en": "BOUGHT IN THE PORT FOR {0} GOLD",
+  "where": [
+   "view/upkeep.ts:26"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 40
+ },
+ {
   "en": "BOUGHT WITHOUT A SHOT",
   "where": [
    "view/assaultView.ts:441"
@@ -3275,7 +3331,7 @@
  {
   "en": "BOW GUNS",
   "where": [
-   "view/shipConsole.ts:103"
+   "view/shipConsole.ts:104"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3289,6 +3345,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 13
+ },
+ {
+  "en": "BREAD FOR ONE DAY",
+  "where": [
+   "view/upkeep.ts:25"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 22
  },
  {
   "en": "BREAK HER CREW, COME ALONGSIDE, BOARD (KEY G)",
@@ -3576,7 +3641,7 @@
  {
   "en": "Brethren purse",
   "where": [
-   "view/portCard.ts:333"
+   "view/portCard.ts:338"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3585,8 +3650,8 @@
  {
   "en": "By flag",
   "where": [
-   "view/portCard.ts:221",
-   "view/portCard.ts:300"
+   "view/portCard.ts:224",
+   "view/portCard.ts:305"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3702,7 +3767,7 @@
  {
   "en": "CAPTAIN: {0} {1}",
   "where": [
-   "view/eventNews.ts:193"
+   "view/eventNews.ts:194"
   ],
   "uses": 1,
   "placeholders": [
@@ -3758,7 +3823,7 @@
  {
   "en": "CAREER: {0}. {1}",
   "where": [
-   "view/eventNews.ts:178"
+   "view/eventNews.ts:179"
   ],
   "uses": 1,
   "placeholders": [
@@ -3816,7 +3881,7 @@
  {
   "en": "CARGO SOLD",
   "where": [
-   "view/shortMessage.ts:157"
+   "view/shortMessage.ts:173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3905,7 +3970,7 @@
   "en": "CHAIN",
   "where": [
    "view/mateCard.ts:45",
-   "view/shipConsole.ts:111"
+   "view/shipConsole.ts:112"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4238,7 +4303,7 @@
  {
   "en": "COME INTO THE PORT TO BE RECEIVED",
   "where": [
-   "scenes/sea/Houses.ts:291"
+   "scenes/sea/Houses.ts:293"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4247,7 +4312,7 @@
  {
   "en": "COME INTO THE PORT TO USE THE SHIPYARD",
   "where": [
-   "scenes/sea/Houses.ts:282"
+   "scenes/sea/Houses.ts:284"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4256,7 +4321,7 @@
  {
   "en": "COME INTO THE PORT TO VISIT THE TAVERN",
   "where": [
-   "scenes/sea/Houses.ts:314"
+   "scenes/sea/Houses.ts:316"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4326,7 +4391,7 @@
  {
   "en": "CONTRACT: {0} {1}",
   "where": [
-   "view/eventNews.ts:156"
+   "view/eventNews.ts:157"
   ],
   "uses": 1,
   "placeholders": [
@@ -4381,7 +4446,7 @@
   "where": [
    "view/legendUi.ts:39",
    "view/messageLog.ts:41",
-   "view/shipConsole.ts:74"
+   "view/shipConsole.ts:75"
   ],
   "uses": 3,
   "placeholders": [],
@@ -4453,7 +4518,7 @@
  {
   "en": "Crown aid / tax",
   "where": [
-   "view/portCard.ts:329"
+   "view/portCard.ts:334"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4462,7 +4527,7 @@
  {
   "en": "Crown purse",
   "where": [
-   "view/portCard.ts:333"
+   "view/portCard.ts:338"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4547,7 +4612,7 @@
  {
   "en": "DEFENCE",
   "where": [
-   "view/portCard.ts:290"
+   "view/portCard.ts:295"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4968,7 +5033,7 @@
  {
   "en": "EPIC: the kraken beak",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4977,7 +5042,7 @@
  {
   "en": "EPIC: the pirates map",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5094,8 +5159,8 @@
  {
   "en": "Entry fee",
   "where": [
-   "view/portCard.ts:211",
-   "view/portCard.ts:299"
+   "view/portCard.ts:214",
+   "view/portCard.ts:304"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5104,7 +5169,7 @@
  {
   "en": "Entry fees",
   "where": [
-   "view/portCard.ts:320"
+   "view/portCard.ts:325"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5113,7 +5178,7 @@
  {
   "en": "Escorts / tolls paid",
   "where": [
-   "view/portCard.ts:324"
+   "view/portCard.ts:329"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5280,9 +5345,20 @@
   "maxLen": 8
  },
  {
+  "en": "FILL FOOD UP TO: {0} DAYS",
+  "where": [
+   "view/upkeep.ts:69"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 33
+ },
+ {
   "en": "FINANCE",
   "where": [
-   "view/portCard.ts:307"
+   "view/portCard.ts:312"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5420,6 +5496,53 @@
   "maxLen": 12
  },
  {
+  "en": "FOOD",
+  "where": [
+   "view/upkeep.ts:44"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 5
+ },
+ {
+  "en": "FOOD ABOARD: {0}",
+  "where": [
+   "view/upkeep.ts:26"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 21
+ },
+ {
+  "en": "FOOD FOR 1 DAY ONLY",
+  "where": [
+   "view/upkeep.ts:20"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 25
+ },
+ {
+  "en": "FOOD IS OUT!",
+  "where": [
+   "view/shortMessage.ts:160"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 16
+ },
+ {
+  "en": "FOOD: 1 DAY!",
+  "where": [
+   "view/shortMessage.ts:159"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 16
+ },
+ {
   "en": "FOOD: {0}",
   "where": [
    "view/siegeView.ts:115"
@@ -5429,6 +5552,17 @@
    "{0}"
   ],
   "maxLen": 12
+ },
+ {
+  "en": "FOOD: {0} DAYS",
+  "where": [
+   "view/shortMessage.ts:155"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 18
  },
  {
   "en": "FOR SALE: {0}",
@@ -5530,16 +5664,25 @@
  {
   "en": "FREE",
   "where": [
-   "view/shipConsole.ts:111"
+   "view/shipConsole.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
   "maxLen": 5
  },
  {
+  "en": "FREE BREAD",
+  "where": [
+   "view/shortMessage.ts:162"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 13
+ },
+ {
   "en": "FREE CAPTAIN",
   "where": [
-   "sim/career.ts:212"
+   "sim/career.ts:214"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5655,7 +5798,7 @@
  {
   "en": "FROM THE SHIPYARD",
   "where": [
-   "view/shipConsole.ts:115"
+   "view/shipConsole.ts:116"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5709,17 +5852,26 @@
  {
   "en": "Fighting ships called",
   "where": [
-   "view/portCard.ts:287"
+   "view/portCard.ts:292"
   ],
   "uses": 1,
   "placeholders": [],
   "maxLen": 27
  },
  {
+  "en": "Food aboard",
+  "where": [
+   "view/upkeep.ts:65"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 14
+ },
+ {
   "en": "For Europe",
   "where": [
-   "view/portCard.ts:229",
-   "view/portCard.ts:304"
+   "view/portCard.ts:234",
+   "view/portCard.ts:309"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5728,7 +5880,7 @@
  {
   "en": "Free patch",
   "where": [
-   "view/portCard.ts:216"
+   "view/portCard.ts:219"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5915,7 +6067,7 @@
  {
   "en": "GIVE UP THE JOB?",
   "where": [
-   "view/portCard.ts:256"
+   "view/portCard.ts:261"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6519,7 +6671,7 @@
   "en": "GRAPE",
   "where": [
    "view/mateCard.ts:47",
-   "view/shipConsole.ts:90"
+   "view/shipConsole.ts:91"
   ],
   "uses": 2,
   "placeholders": [],
@@ -6528,7 +6680,7 @@
  {
   "en": "GRAPESHOT",
   "where": [
-   "view/shipConsole.ts:111"
+   "view/shipConsole.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6573,7 +6725,7 @@
   "where": [
    "scenes/BoardScreen.ts:1316",
    "view/assaultView.ts:26",
-   "view/shipConsole.ts:91"
+   "view/shipConsole.ts:92"
   ],
   "uses": 3,
   "placeholders": [],
@@ -6734,7 +6886,7 @@
  {
   "en": "GUNPOWDER (BROADSIDES)",
   "where": [
-   "view/shipConsole.ts:110"
+   "view/shipConsole.ts:111"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6744,7 +6896,7 @@
   "en": "GUNS",
   "where": [
    "view/ordersTable.ts:66",
-   "view/shipConsole.ts:99",
+   "view/shipConsole.ts:100",
    "view/targetInfo.ts:77"
   ],
   "uses": 4,
@@ -6797,6 +6949,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 14
+ },
+ {
+  "en": "HALF",
+  "where": [
+   "view/upkeep.ts:53"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 5
  },
  {
   "en": "HALF A POST HIDES IN THE BUSHES",
@@ -7376,7 +7537,7 @@
  {
   "en": "HOLD|cargo",
   "where": [
-   "view/shipConsole.ts:70"
+   "view/shipConsole.ts:71"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7419,7 +7580,7 @@
   "en": "HULL",
   "where": [
    "view/mateCard.ts:44",
-   "view/shipConsole.ts:67",
+   "view/shipConsole.ts:68",
    "view/targetInfo.ts:84"
   ],
   "uses": 3,
@@ -7614,7 +7775,7 @@
  {
   "en": "Hull repair",
   "where": [
-   "view/portCard.ts:212"
+   "view/portCard.ts:215"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7623,7 +7784,7 @@
  {
   "en": "Hunt the outlaw",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8015,7 +8176,7 @@
  {
   "en": "ITEMS",
   "where": [
-   "view/shipConsole.ts:89"
+   "view/shipConsole.ts:90"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8048,7 +8209,7 @@
  {
   "en": "If you give it up: {0}",
   "where": [
-   "view/portCard.ts:255"
+   "view/portCard.ts:260"
   ],
   "uses": 1,
   "placeholders": [
@@ -8059,7 +8220,7 @@
  {
   "en": "In the race",
   "where": [
-   "view/portCard.ts:247"
+   "view/portCard.ts:252"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8068,7 +8229,7 @@
  {
   "en": "In the safe water",
   "where": [
-   "view/portCard.ts:284"
+   "view/portCard.ts:289"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8077,7 +8238,7 @@
  {
   "en": "Insurance / prize money",
   "where": [
-   "view/portCard.ts:328"
+   "view/portCard.ts:333"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8214,7 +8375,7 @@
  {
   "en": "JOB: {0} {1}",
   "where": [
-   "view/eventNews.ts:161"
+   "view/eventNews.ts:162"
   ],
   "uses": 1,
   "placeholders": [
@@ -8279,7 +8440,7 @@
  {
   "en": "Jobs you have done",
   "where": [
-   "view/portCard.ts:242"
+   "view/portCard.ts:247"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8416,7 +8577,7 @@
  {
   "en": "LAMPS LIT",
   "where": [
-   "view/shortMessage.ts:160"
+   "view/shortMessage.ts:176"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8425,7 +8586,7 @@
  {
   "en": "LAMPS OUT",
   "where": [
-   "view/shortMessage.ts:160"
+   "view/shortMessage.ts:176"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8573,7 +8734,7 @@
  {
   "en": "LANTERNS",
   "where": [
-   "view/eventNews.ts:91",
+   "view/eventNews.ts:92",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -8838,7 +8999,7 @@
  {
   "en": "LEVEL {0}",
   "where": [
-   "view/shipConsole.ts:45",
+   "view/shipConsole.ts:46",
    "view/shipyard.ts:71"
   ],
   "uses": 2,
@@ -8991,7 +9152,7 @@
  {
   "en": "LIT: YOU ARE SEEN FAR OFF AT NIGHT",
   "where": [
-   "view/eventNews.ts:91"
+   "view/eventNews.ts:92"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9302,7 +9463,7 @@
   "en": "MEN",
   "where": [
    "scenes/BoardScreen.ts:1245",
-   "view/shipConsole.ts:76"
+   "view/shipConsole.ts:77"
   ],
   "uses": 2,
   "placeholders": [],
@@ -9336,6 +9497,15 @@
    "{0}"
   ],
   "maxLen": 23
+ },
+ {
+  "en": "MEN LEFT!",
+  "where": [
+   "view/shortMessage.ts:161"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 12
  },
  {
   "en": "MEN RESCUED",
@@ -9433,7 +9603,7 @@
  {
   "en": "MEND YOUR NAME: {0} GOLD",
   "where": [
-   "view/portCard.ts:267"
+   "view/portCard.ts:272"
   ],
   "uses": 1,
   "placeholders": [
@@ -9532,7 +9702,7 @@
  {
   "en": "MISSION: {0}",
   "where": [
-   "view/eventNews.ts:172"
+   "view/eventNews.ts:173"
   ],
   "uses": 1,
   "placeholders": [
@@ -9543,7 +9713,7 @@
  {
   "en": "MORE",
   "where": [
-   "scenes/PortCard.ts:678",
+   "scenes/PortCard.ts:679",
    "view/touchMenu.ts:82"
   ],
   "uses": 2,
@@ -9667,7 +9837,7 @@
  {
   "en": "MYTH: {0} {1}",
   "where": [
-   "view/eventNews.ts:181"
+   "view/eventNews.ts:182"
   ],
   "uses": 1,
   "placeholders": [
@@ -9710,7 +9880,7 @@
  {
   "en": "NAME: {0}: {1}",
   "where": [
-   "view/eventNews.ts:204"
+   "view/eventNews.ts:209"
   ],
   "uses": 1,
   "placeholders": [
@@ -9752,7 +9922,7 @@
  {
   "en": "NETS",
   "where": [
-   "view/shipConsole.ts:94"
+   "view/shipConsole.ts:95"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9906,7 +10076,7 @@
  {
   "en": "NO",
   "where": [
-   "scenes/PortCard.ts:503"
+   "scenes/PortCard.ts:504"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9995,6 +10165,15 @@
   "maxLen": 26
  },
  {
+  "en": "NO FOOD ABOARD",
+  "where": [
+   "view/upkeep.ts:18"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 18
+ },
+ {
   "en": "NO FOOD LEFT",
   "where": [
    "view/siegeView.ts:115"
@@ -10002,6 +10181,37 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 16
+ },
+ {
+  "en": "NO FOOD!",
+  "where": [
+   "view/shortMessage.ts:158"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 10
+ },
+ {
+  "en": "NO FOOD: THE CREW LOADS {0}% SLOWER",
+  "where": [
+   "view/upkeep.ts:31"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 46
+ },
+ {
+  "en": "NO FOOD: {0} LOST",
+  "where": [
+   "view/upkeep.ts:18"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 22
  },
  {
   "en": "NO FRIEND SHIP IN SIGHT WITHIN 1000 M",
@@ -10392,6 +10602,35 @@
   "maxLen": 26
  },
  {
+  "en": "NO WAGES FOR TWO DAYS: THEY WENT ASHORE AND DID NOT COME BACK",
+  "where": [
+   "view/upkeep.ts:24"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 79
+ },
+ {
+  "en": "NO WAGES!",
+  "where": [
+   "view/shortMessage.ts:156"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 12
+ },
+ {
+  "en": "NO WAGES: THE CREW LOADS {0}% SLOWER",
+  "where": [
+   "view/upkeep.ts:32"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 47
+ },
+ {
   "en": "NO WAY",
   "where": [
    "view/villageScenery.ts:129",
@@ -10648,7 +10887,7 @@
   "en": "NOT HERE",
   "where": [
    "scenes/AssaultScreen.ts:59",
-   "scenes/PortCard.ts:390",
+   "scenes/PortCard.ts:391",
    "view/goodName.ts:114"
   ],
   "uses": 4,
@@ -10833,7 +11072,7 @@
  {
   "en": "New hands",
   "where": [
-   "view/portCard.ts:215"
+   "view/portCard.ts:218"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10926,7 +11165,7 @@
  {
   "en": "Nothing today: the port has no work (or no money)",
   "where": [
-   "view/portCard.ts:263"
+   "view/portCard.ts:268"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11002,7 +11241,7 @@
  {
   "en": "OFFENDER: the shore guns fire at you",
   "where": [
-   "view/portCard.ts:203"
+   "view/portCard.ts:206"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11047,7 +11286,7 @@
  {
   "en": "OFFICERS",
   "where": [
-   "view/shipConsole.ts:77"
+   "view/shipConsole.ts:78"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11111,7 +11350,7 @@
  {
   "en": "ON BOARD: {0} {1}",
   "where": [
-   "view/eventNews.ts:125"
+   "view/eventNews.ts:126"
   ],
   "uses": 1,
   "placeholders": [
@@ -11123,7 +11362,7 @@
  {
   "en": "ON CREDIT",
   "where": [
-   "view/shortMessage.ts:158"
+   "view/shortMessage.ts:174"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11387,7 +11626,7 @@
  {
   "en": "OUTCAST",
   "where": [
-   "sim/career.ts:210"
+   "sim/career.ts:212"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11404,6 +11643,15 @@
    "{1}"
   ],
   "maxLen": 26
+ },
+ {
+  "en": "OWED",
+  "where": [
+   "view/upkeep.ts:47"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 5
  },
  {
   "en": "OWNER ONLY: PRESS LOGS, TYPE THE KEY",
@@ -11426,7 +11674,7 @@
  {
   "en": "On the board",
   "where": [
-   "view/portCard.ts:261"
+   "view/portCard.ts:266"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11435,7 +11683,7 @@
  {
   "en": "On the board (sail into the port to take a job)",
   "where": [
-   "view/portCard.ts:261"
+   "view/portCard.ts:266"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11458,6 +11706,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 5
+ },
+ {
+  "en": "PAID AT EVERY DAWN; A PORT FILLS THE STORE",
+  "where": [
+   "view/upkeep.ts:49"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 55
  },
  {
   "en": "PARDON {0}s",
@@ -11547,7 +11804,7 @@
  {
   "en": "PAY FOR A BETTER NAME?",
   "where": [
-   "view/portCard.ts:267"
+   "view/portCard.ts:272"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11683,7 +11940,7 @@
   "en": "PIRATE",
   "where": [
    "view/ordersTable.ts:59",
-   "sim/career.ts:212"
+   "sim/career.ts:214"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11692,7 +11949,7 @@
  {
   "en": "PIRATE HUNTER",
   "where": [
-   "sim/career.ts:210"
+   "sim/career.ts:212"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11945,7 +12202,7 @@
  {
   "en": "PRIVATEER",
   "where": [
-   "sim/career.ts:211"
+   "sim/career.ts:213"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12014,7 +12271,7 @@
  {
   "en": "PUT OUT: YOU SAIL DARK, AT NIGHT {0}% SLOWER",
   "where": [
-   "view/eventNews.ts:91"
+   "view/eventNews.ts:92"
   ],
   "uses": 1,
   "placeholders": [
@@ -12025,7 +12282,7 @@
  {
   "en": "Paid for cargo",
   "where": [
-   "view/portCard.ts:322"
+   "view/portCard.ts:327"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12034,7 +12291,7 @@
  {
   "en": "Paid for prizes",
   "where": [
-   "view/portCard.ts:323"
+   "view/portCard.ts:328"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12067,7 +12324,7 @@
  {
   "en": "Pirate haven",
   "where": [
-   "view/portCard.ts:198"
+   "view/portCard.ts:201"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12076,7 +12333,7 @@
  {
   "en": "Poor: slow guns, no repair for its fleet",
   "where": [
-   "view/portCard.ts:204"
+   "view/portCard.ts:207"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12132,7 +12389,7 @@
  {
   "en": "RAIDER",
   "where": [
-   "sim/career.ts:212"
+   "sim/career.ts:214"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12292,7 +12549,7 @@
  {
   "en": "RELIEVE A VILLAGE",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12343,7 +12600,7 @@
   "where": [
    "view/portTiles.ts:31",
    "view/portTiles.ts:56",
-   "view/shipConsole.ts:69"
+   "view/shipConsole.ts:70"
   ],
   "uses": 3,
   "placeholders": [],
@@ -12393,7 +12650,7 @@
  {
   "en": "RESERVE",
   "where": [
-   "view/shipConsole.ts:81"
+   "view/shipConsole.ts:82"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12492,7 +12749,7 @@
   "where": [
    "scenes/BoardScreen.ts:282",
    "scenes/BoardScreen.ts:1297",
-   "view/shipConsole.ts:88"
+   "view/shipConsole.ts:89"
   ],
   "uses": 3,
   "placeholders": [],
@@ -12572,7 +12829,7 @@
  {
   "en": "ROUND|shot",
   "where": [
-   "view/shipConsole.ts:111"
+   "view/shipConsole.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12618,7 +12875,7 @@
  {
   "en": "RUM",
   "where": [
-   "view/shipConsole.ts:93"
+   "view/shipConsole.ts:94"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12639,8 +12896,8 @@
  {
   "en": "RUMOUR",
   "where": [
-   "view/eventNews.ts:134",
-   "view/eventNews.ts:139"
+   "view/eventNews.ts:135",
+   "view/eventNews.ts:140"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12676,7 +12933,7 @@
  {
   "en": "RUN THE BLOCKADE",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12726,7 +12983,7 @@
  {
   "en": "Reach of the law",
   "where": [
-   "view/portCard.ts:294"
+   "view/portCard.ts:299"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12735,8 +12992,8 @@
  {
   "en": "Refused: at war with you",
   "where": [
-   "view/portCard.ts:214",
-   "view/portCard.ts:215"
+   "view/portCard.ts:217",
+   "view/portCard.ts:218"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12754,7 +13011,7 @@
  {
   "en": "SAFE {0} MIN",
   "where": [
-   "view/shortMessage.ts:156"
+   "view/shortMessage.ts:172"
   ],
   "uses": 1,
   "placeholders": [
@@ -12843,7 +13100,7 @@
   "en": "SAILS",
   "where": [
    "view/mateCard.ts:46",
-   "view/shipConsole.ts:68"
+   "view/shipConsole.ts:69"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13102,7 +13359,7 @@
  {
   "en": "SERVICES",
   "where": [
-   "view/portCard.ts:298"
+   "view/portCard.ts:303"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13597,7 +13854,7 @@
  {
   "en": "SHIPYARD: {0}",
   "where": [
-   "view/eventNews.ts:208"
+   "view/eventNews.ts:213"
   ],
   "uses": 1,
   "placeholders": [
@@ -13608,7 +13865,7 @@
  {
   "en": "SIDE GUNS",
   "where": [
-   "view/shipConsole.ts:102"
+   "view/shipConsole.ts:103"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13617,7 +13874,7 @@
  {
   "en": "SIDE GUNS: PORT + STARBOARD",
   "where": [
-   "view/shipConsole.ts:107"
+   "view/shipConsole.ts:108"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13666,6 +13923,17 @@
    "{0}"
   ],
   "maxLen": 16
+ },
+ {
+  "en": "SIGN ON A CREW: {0}",
+  "where": [
+   "view/upkeep.ts:70"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 25
  },
  {
   "en": "SILENCE",
@@ -14054,7 +14322,7 @@
   "where": [
    "scenes/BoardScreen.ts:1297",
    "scenes/BoardScreen.ts:1297",
-   "view/shipConsole.ts:80"
+   "view/shipConsole.ts:81"
   ],
   "uses": 3,
   "placeholders": [],
@@ -14337,7 +14605,7 @@
  {
   "en": "SQUADRON: ORDER {0}{1} ({2})",
   "where": [
-   "view/eventNews.ts:196"
+   "view/eventNews.ts:201"
   ],
   "uses": 1,
   "placeholders": [
@@ -14350,7 +14618,7 @@
  {
   "en": "SQUADRON: TEMPER {0}",
   "where": [
-   "view/eventNews.ts:197"
+   "view/eventNews.ts:202"
   ],
   "uses": 1,
   "placeholders": [
@@ -14361,7 +14629,7 @@
  {
   "en": "SQUADRON: {0} ({1})",
   "where": [
-   "view/eventNews.ts:199"
+   "view/eventNews.ts:204"
   ],
   "uses": 1,
   "placeholders": [
@@ -14549,7 +14817,7 @@
  {
   "en": "STERN GUNS",
   "where": [
-   "view/shipConsole.ts:104"
+   "view/shipConsole.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14904,7 +15172,7 @@
  {
   "en": "Safe water",
   "where": [
-   "view/portCard.ts:205"
+   "view/portCard.ts:208"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14913,7 +15181,7 @@
  {
   "en": "Sail repair",
   "where": [
-   "view/portCard.ts:213"
+   "view/portCard.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14943,9 +15211,9 @@
  {
   "en": "Shore guns",
   "where": [
-   "view/portCard.ts:206",
-   "view/portCard.ts:291",
-   "view/portCard.ts:293"
+   "view/portCard.ts:209",
+   "view/portCard.ts:296",
+   "view/portCard.ts:298"
   ],
   "uses": 3,
   "placeholders": [],
@@ -14993,7 +15261,7 @@
  {
   "en": "Supplies / repair sold",
   "where": [
-   "view/portCard.ts:326"
+   "view/portCard.ts:331"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15020,7 +15288,7 @@
  {
   "en": "TAKE HIM ALIVE",
   "where": [
-   "view/portCard.ts:154"
+   "view/portCard.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15117,7 +15385,7 @@
  {
   "en": "TAKE THIS JOB?",
   "where": [
-   "scenes/PortCard.ts:472"
+   "scenes/PortCard.ts:473"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15243,8 +15511,8 @@
  {
   "en": "TAVERN: {0}",
   "where": [
-   "view/eventNews.ts:134",
-   "view/eventNews.ts:139"
+   "view/eventNews.ts:135",
+   "view/eventNews.ts:140"
   ],
   "uses": 2,
   "placeholders": [
@@ -15402,7 +15670,7 @@
  {
   "en": "THE BEAK IS YOURS: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:149"
+   "view/eventNews.ts:150"
   ],
   "uses": 1,
   "placeholders": [
@@ -15555,7 +15823,7 @@
  {
   "en": "THE BURIED GOLD",
   "where": [
-   "view/eventNews.ts:74"
+   "view/eventNews.ts:75"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15641,7 +15909,7 @@
  {
   "en": "THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE",
   "where": [
-   "view/eventNews.ts:151"
+   "view/eventNews.ts:152"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15702,6 +15970,37 @@
    "{0}"
   ],
   "maxLen": 34
+ },
+ {
+  "en": "THE CREW IS ANGRY AND LOADS {0}% SLOWER. TOMORROW SOME GO ASHORE IN A PORT. IT IS PAID AS SOON AS YOU HAVE THE GOLD",
+  "where": [
+   "view/upkeep.ts:19"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 150
+ },
+ {
+  "en": "THE CREW IS CALM AGAIN",
+  "where": [
+   "view/upkeep.ts:23"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 29
+ },
+ {
+  "en": "THE CREW IS ILL AND LOADS {0}% SLOWER. ANY PORT SELLS FOOD; YOUR OWN VILLAGE GIVES IT",
+  "where": [
+   "view/upkeep.ts:18"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 111
  },
  {
   "en": "THE CREW LAUGHS. THE COOK DOES NOT",
@@ -15966,7 +16265,7 @@
  {
   "en": "THE FULL CHEST",
   "where": [
-   "view/eventNews.ts:74"
+   "view/eventNews.ts:75"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16284,7 +16583,7 @@
  {
   "en": "THE LADEN MERCHANT",
   "where": [
-   "view/eventNews.ts:74"
+   "view/eventNews.ts:75"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16298,6 +16597,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 10
+ },
+ {
+  "en": "THE LAST FOOD IS EATEN",
+  "where": [
+   "view/upkeep.ts:20"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 29
  },
  {
   "en": "THE LEAK IS STOPPED",
@@ -16508,7 +16816,7 @@
  {
   "en": "THE NEWS OF {0} IS STALE NOW",
   "where": [
-   "view/eventNews.ts:138"
+   "view/eventNews.ts:139"
   ],
   "uses": 1,
   "placeholders": [
@@ -16577,7 +16885,7 @@
  {
   "en": "THE OUTLAW",
   "where": [
-   "view/eventNews.ts:74"
+   "view/eventNews.ts:75"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16659,6 +16967,15 @@
   "maxLen": 43
  },
  {
+  "en": "THE PORT GAVE IT FOR NOTHING: YOU HAVE NO GOLD FOR MORE",
+  "where": [
+   "view/upkeep.ts:25"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 72
+ },
+ {
   "en": "THE PORT MENDS HER, NEW HANDS SIGN ON: YOUR GOLD",
   "where": [
    "view/mateCard.ts:61"
@@ -16699,7 +17016,7 @@
  {
   "en": "THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS",
   "where": [
-   "view/eventNews.ts:172"
+   "view/eventNews.ts:173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17113,7 +17430,7 @@
   "where": [
    "scenes/AssaultScreen.ts:241",
    "view/boardingUi.ts:286",
-   "view/eventNews.ts:171"
+   "view/eventNews.ts:172"
   ],
   "uses": 4,
   "placeholders": [],
@@ -17247,7 +17564,7 @@
  {
   "en": "THE X: DIG HERE",
   "where": [
-   "view/shortMessage.ts:162"
+   "view/shortMessage.ts:178"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17567,7 +17884,7 @@
  {
   "en": "THEY GO FOR {0}!",
   "where": [
-   "view/eventNews.ts:172"
+   "view/eventNews.ts:173"
   ],
   "uses": 1,
   "placeholders": [
@@ -18072,7 +18389,7 @@
   "en": "THROWN BACK",
   "where": [
    "view/shortMessage.ts:72",
-   "view/shortMessage.ts:159",
+   "view/shortMessage.ts:175",
    "view/siegeView.ts:102"
   ],
   "uses": 3,
@@ -18406,7 +18723,7 @@
   "en": "TRADE",
   "where": [
    "view/captain.ts:14",
-   "view/portCard.ts:303",
+   "view/portCard.ts:308",
    "view/portTiles.ts:30"
   ],
   "uses": 4,
@@ -18416,7 +18733,7 @@
  {
   "en": "TRAFFIC",
   "where": [
-   "view/portCard.ts:282"
+   "view/portCard.ts:287"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18564,7 +18881,7 @@
  {
   "en": "Take this job",
   "where": [
-   "scenes/PortCard.ts:326"
+   "scenes/PortCard.ts:327"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18602,7 +18919,7 @@
  {
   "en": "The Brethren of the Coast",
   "where": [
-   "view/portCard.ts:105"
+   "view/portCard.ts:108"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18611,7 +18928,7 @@
  {
   "en": "The Crown takes",
   "where": [
-   "view/portCard.ts:232"
+   "view/portCard.ts:237"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18620,7 +18937,7 @@
  {
   "en": "The Netherlands",
   "where": [
-   "view/portCard.ts:105"
+   "view/portCard.ts:108"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18674,7 +18991,7 @@
  {
   "en": "They storm in",
   "where": [
-   "view/portCard.ts:252"
+   "view/portCard.ts:257"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18692,7 +19009,7 @@
  {
   "en": "Time left",
   "where": [
-   "view/portCard.ts:252"
+   "view/portCard.ts:257"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18710,7 +19027,7 @@
  {
   "en": "To you",
   "where": [
-   "view/portCard.ts:200"
+   "view/portCard.ts:203"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18737,7 +19054,7 @@
  {
   "en": "Trade earned",
   "where": [
-   "view/portCard.ts:321"
+   "view/portCard.ts:326"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18746,7 +19063,7 @@
  {
   "en": "Traders called",
   "where": [
-   "view/portCard.ts:286"
+   "view/portCard.ts:291"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18798,9 +19115,21 @@
   "maxLen": 27
  },
  {
+  "en": "UPKEEP: {0}. {1}",
+  "where": [
+   "view/eventNews.ts:198"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 21
+ },
+ {
   "en": "Upkeep / own fleet",
   "where": [
-   "view/portCard.ts:327"
+   "view/portCard.ts:332"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18809,7 +19138,7 @@
  {
   "en": "VETERANS",
   "where": [
-   "view/shipConsole.ts:78"
+   "view/shipConsole.ts:79"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18958,6 +19287,78 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 133
+ },
+ {
+  "en": "WAGES A DAY",
+  "where": [
+   "view/upkeep.ts:45"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 14
+ },
+ {
+  "en": "WAGES AND FOOD",
+  "where": [
+   "view/upkeep.ts:42"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 18
+ },
+ {
+  "en": "WAGES NOT PAID: {0} GOLD SHORT",
+  "where": [
+   "view/upkeep.ts:19"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 39
+ },
+ {
+  "en": "WAGES PAID",
+  "where": [
+   "view/shortMessage.ts:157"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 13
+ },
+ {
+  "en": "WAGES PAID: {0} GOLD",
+  "where": [
+   "view/upkeep.ts:23"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 26
+ },
+ {
+  "en": "WAGES PAID: {0} GOLD. MAKE FOR A PORT BEFORE THE NEXT DAWN",
+  "where": [
+   "view/upkeep.ts:20"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 75
+ },
+ {
+  "en": "WAGES {0} GOLD, FOOD FOR {1}",
+  "where": [
+   "view/upkeep.ts:21"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 36
  },
  {
   "en": "WAIT",
@@ -19161,7 +19562,7 @@
   "en": "WATERSPOUT!",
   "where": [
    "view/shortMessage.ts:46",
-   "view/shortMessage.ts:162",
+   "view/shortMessage.ts:178",
    "view/weather.ts:14"
   ],
   "uses": 3,
@@ -19385,6 +19786,16 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 68
+ },
+ {
+  "en": "WHOLE",
+  "where": [
+   "view/upkeep.ts:53",
+   "view/upkeep.ts:70"
+  ],
+  "uses": 2,
+  "placeholders": [],
+  "maxLen": 7
  },
  {
   "en": "WHOM THE MEN IN THE TOPS SHOOT AT. AN OFFICER DOWN: HIS CREW FIGHTS WORSE TO THE END.",
@@ -19615,7 +20026,7 @@
   "en": "YES",
   "where": [
    "scenes/LevelsWindow.ts:210",
-   "scenes/PortCard.ts:500",
+   "scenes/PortCard.ts:501",
    "scenes/TavernWindow.ts:368"
   ],
   "uses": 4,
@@ -19857,7 +20268,7 @@
  {
   "en": "YOU GIVE UP {0}",
   "where": [
-   "view/eventNews.ts:138"
+   "view/eventNews.ts:139"
   ],
   "uses": 1,
   "placeholders": [
@@ -19915,7 +20326,7 @@
  {
   "en": "YOU HAVE THE MAP: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:149"
+   "view/eventNews.ts:150"
   ],
   "uses": 1,
   "placeholders": [
@@ -20678,7 +21089,7 @@
  {
   "en": "YOUR MAN IN THE VILLAGE",
   "where": [
-   "view/eventNews.ts:74"
+   "view/eventNews.ts:75"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21149,7 +21560,7 @@
  {
   "en": "Your job",
   "where": [
-   "view/portCard.ts:244"
+   "view/portCard.ts:249"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21167,7 +21578,7 @@
  {
   "en": "Your name",
   "where": [
-   "view/portCard.ts:202"
+   "view/portCard.ts:205"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21186,7 +21597,7 @@
  {
   "en": "Your price factor",
   "where": [
-   "view/portCard.ts:301"
+   "view/portCard.ts:306"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21204,7 +21615,7 @@
  {
   "en": "Your standing",
   "where": [
-   "view/portCard.ts:203"
+   "view/portCard.ts:206"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21280,7 +21691,7 @@
  {
   "en": "a friend",
   "where": [
-   "view/portCard.ts:111"
+   "view/portCard.ts:114"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21298,7 +21709,7 @@
  {
   "en": "a neutral",
   "where": [
-   "view/portCard.ts:111"
+   "view/portCard.ts:114"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21374,7 +21785,7 @@
  {
   "en": "an ENEMY",
   "where": [
-   "view/portCard.ts:111"
+   "view/portCard.ts:114"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21432,7 +21843,7 @@
  {
   "en": "at most {0}% of the purse",
   "where": [
-   "view/portCard.ts:305"
+   "view/portCard.ts:310"
   ],
   "uses": 1,
   "placeholders": [
@@ -21443,7 +21854,7 @@
  {
   "en": "at the port centre",
   "where": [
-   "view/portCard.ts:169"
+   "view/portCard.ts:172"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21461,7 +21872,7 @@
  {
   "en": "be there before the raider storms",
   "where": [
-   "view/portCard.ts:163"
+   "view/portCard.ts:166"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21470,7 +21881,7 @@
  {
   "en": "board her, do not sink her",
   "where": [
-   "view/portCard.ts:163"
+   "view/portCard.ts:166"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21479,7 +21890,7 @@
  {
   "en": "bought for gold, if the port is rich",
   "where": [
-   "view/portCard.ts:230"
+   "view/portCard.ts:235"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21700,7 +22111,7 @@
  {
   "en": "fences pay {0}%",
   "where": [
-   "view/portCard.ts:230"
+   "view/portCard.ts:235"
   ],
   "uses": 1,
   "placeholders": [
@@ -21769,7 +22180,7 @@
  {
   "en": "free for {0} min after paying",
   "where": [
-   "view/portCard.ts:299"
+   "view/portCard.ts:304"
   ],
   "uses": 1,
   "placeholders": [
@@ -21944,7 +22355,7 @@
  {
   "en": "night only",
   "where": [
-   "view/portCard.ts:169"
+   "view/portCard.ts:172"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22034,7 +22445,7 @@
  {
   "en": "none: nobody is attacked in a haven",
   "where": [
-   "view/portCard.ts:291"
+   "view/portCard.ts:296"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22143,7 +22554,7 @@
  {
   "en": "own flag only",
   "where": [
-   "view/portCard.ts:220"
+   "view/portCard.ts:223"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22152,8 +22563,8 @@
  {
   "en": "own x{0}, friend x{1}, neutral x{2}, enemy x{3}",
   "where": [
-   "view/portCard.ts:221",
-   "view/portCard.ts:300"
+   "view/portCard.ts:224",
+   "view/portCard.ts:305"
   ],
   "uses": 2,
   "placeholders": [
@@ -22216,7 +22627,7 @@
  {
   "en": "pc-ask-what pc-ask-warn",
   "where": [
-   "scenes/PortCard.ts:492"
+   "scenes/PortCard.ts:493"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22225,7 +22636,7 @@
  {
   "en": "pc-label bad",
   "where": [
-   "scenes/PortCard.ts:318"
+   "scenes/PortCard.ts:319"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22234,7 +22645,7 @@
  {
   "en": "pc-row pc-head",
   "where": [
-   "scenes/PortCard.ts:316"
+   "scenes/PortCard.ts:317"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22243,7 +22654,7 @@
  {
   "en": "pc-row pc-job",
   "where": [
-   "scenes/PortCard.ts:316"
+   "scenes/PortCard.ts:317"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22261,7 +22672,7 @@
  {
   "en": "pc-tab pc-door",
   "where": [
-   "scenes/PortCard.ts:441"
+   "scenes/PortCard.ts:442"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22270,7 +22681,7 @@
  {
   "en": "pc-tile pale",
   "where": [
-   "scenes/PortCard.ts:374"
+   "scenes/PortCard.ts:375"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22279,7 +22690,7 @@
  {
   "en": "pc-tiles nine",
   "where": [
-   "scenes/PortCard.ts:361"
+   "scenes/PortCard.ts:362"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22326,7 +22737,7 @@
  {
   "en": "prizes and plunder",
   "where": [
-   "view/portCard.ts:227"
+   "view/portCard.ts:232"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22399,7 +22810,7 @@
  {
   "en": "slow (poor port)",
   "where": [
-   "view/portCard.ts:295"
+   "view/portCard.ts:300"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22475,7 +22886,7 @@
  {
   "en": "the Crown takes {0}%",
   "where": [
-   "view/portCard.ts:304"
+   "view/portCard.ts:309"
   ],
   "uses": 1,
   "placeholders": [
@@ -22798,7 +23209,7 @@
  {
   "en": "two warships watch the port",
   "where": [
-   "view/portCard.ts:163"
+   "view/portCard.ts:166"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22854,7 +23265,7 @@
  {
   "en": "up to {0} gold (debt {1})",
   "where": [
-   "view/portCard.ts:220"
+   "view/portCard.ts:223"
   ],
   "uses": 1,
   "placeholders": [
@@ -22866,7 +23277,7 @@
  {
   "en": "up to {0}% of hull and sails",
   "where": [
-   "view/portCard.ts:216"
+   "view/portCard.ts:219"
   ],
   "uses": 1,
   "placeholders": [
@@ -22953,7 +23364,7 @@
  {
   "en": "your own flag",
   "where": [
-   "view/portCard.ts:111"
+   "view/portCard.ts:114"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22962,7 +23373,7 @@
  {
   "en": "your patron",
   "where": [
-   "view/portCard.ts:200"
+   "view/portCard.ts:203"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23041,7 +23452,7 @@
  {
   "en": "{0} (PAID {1} GOLD)",
   "where": [
-   "view/eventNews.ts:133"
+   "view/eventNews.ts:134"
   ],
   "uses": 1,
   "placeholders": [
@@ -23285,6 +23696,17 @@
   "maxLen": 21
  },
  {
+  "en": "{0} DAYS",
+  "where": [
+   "view/upkeep.ts:10"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 10
+ },
+ {
   "en": "{0} DICE LEFT",
   "where": [
    "view/dice.ts:54"
@@ -23504,7 +23926,7 @@
  {
   "en": "{0} GOLD: {1} {2} BECOMES {3}",
   "where": [
-   "view/portCard.ts:267"
+   "view/portCard.ts:272"
   ],
   "uses": 1,
   "placeholders": [
@@ -23541,7 +23963,7 @@
  {
   "en": "{0} GUNS|fort",
   "where": [
-   "scenes/PortCard.ts:350"
+   "scenes/PortCard.ts:351"
   ],
   "uses": 1,
   "placeholders": [
@@ -23686,7 +24108,7 @@
  {
   "en": "{0} IS NO MORE TO BE HAD",
   "where": [
-   "view/eventNews.ts:138"
+   "view/eventNews.ts:139"
   ],
   "uses": 1,
   "placeholders": [
@@ -23788,6 +24210,17 @@
    "{0}"
   ],
   "maxLen": 10
+ },
+ {
+  "en": "{0} LEFT YOU",
+  "where": [
+   "view/upkeep.ts:24"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 16
  },
  {
   "en": "{0} LET GO",
@@ -23911,9 +24344,10 @@
  {
   "en": "{0} MEN",
   "where": [
+   "view/upkeep.ts:11",
    "view/villageUi.ts:26"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [
    "{0}"
   ],
@@ -24674,6 +25108,18 @@
   "maxLen": 21
  },
  {
+  "en": "{0} days, {1} gold a day here",
+  "where": [
+   "view/upkeep.ts:65"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 38
+ },
+ {
   "en": "{0} for ship {1}, not yours ({2})",
   "where": [
    "net/protocol.ts:52"
@@ -24714,8 +25160,8 @@
  {
   "en": "{0} gold a point",
   "where": [
-   "view/portCard.ts:212",
-   "view/portCard.ts:213"
+   "view/portCard.ts:215",
+   "view/portCard.ts:216"
   ],
   "uses": 2,
   "placeholders": [
@@ -24726,13 +25172,36 @@
  {
   "en": "{0} gold each",
   "where": [
-   "view/portCard.ts:215"
+   "view/portCard.ts:218"
   ],
   "uses": 1,
   "placeholders": [
    "{0}"
   ],
   "maxLen": 17
+ },
+ {
+  "en": "{0} gold every dawn, {1} men",
+  "where": [
+   "view/upkeep.ts:66"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 36
+ },
+ {
+  "en": "{0} gold owed!",
+  "where": [
+   "view/upkeep.ts:66"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 18
  },
  {
   "en": "{0} is an unknown word",
@@ -24826,7 +25295,7 @@
  {
   "en": "{0} m from the anchorage",
   "where": [
-   "view/portCard.ts:294"
+   "view/portCard.ts:299"
   ],
   "uses": 1,
   "placeholders": [
@@ -24837,7 +25306,7 @@
  {
   "en": "{0} m off, {1} m/s at ({2}, {3}), {4}; you {5} m/s at ({6}, {7})",
   "where": [
-   "view/eventNews.ts:84"
+   "view/eventNews.ts:85"
   ],
   "uses": 1,
   "placeholders": [
@@ -24855,7 +25324,7 @@
  {
   "en": "{0} m: no fighting",
   "where": [
-   "view/portCard.ts:205"
+   "view/portCard.ts:208"
   ],
   "uses": 1,
   "placeholders": [
@@ -24914,7 +25383,7 @@
  {
   "en": "{0} traders ({1} loaded), {2} fighting ships",
   "where": [
-   "view/portCard.ts:284"
+   "view/portCard.ts:289"
   ],
   "uses": 1,
   "placeholders": [
@@ -25068,7 +25537,7 @@
  {
   "en": "{0}% of your prizes sold here (your letter)",
   "where": [
-   "view/portCard.ts:232"
+   "view/portCard.ts:237"
   ],
   "uses": 1,
   "placeholders": [
@@ -25451,7 +25920,7 @@
  {
   "en": "{0}: the first one is paid",
   "where": [
-   "view/portCard.ts:247"
+   "view/portCard.ts:252"
   ],
   "uses": 1,
   "placeholders": [
@@ -25488,7 +25957,7 @@
  {
   "en": "{0}: {1} WAS FASTER",
   "where": [
-   "view/eventNews.ts:138"
+   "view/eventNews.ts:139"
   ],
   "uses": 1,
   "placeholders": [

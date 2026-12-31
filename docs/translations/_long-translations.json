@@ -55,6 +55,12 @@
    "trLen": 16
   },
   {
+   "en": "1 MAN",
+   "tr": "1 ЧЕЛОВЕК",
+   "enLen": 5,
+   "trLen": 9
+  },
+  {
    "en": "1/WAVE",
    "tr": "1 НА ВОЛНУ",
    "enLen": 6,
@@ -233,6 +239,12 @@
    "tr": "ПУШКИ ЗАРЯЖАЮТ НА {0}% БЫСТРЕЕ",
    "enLen": 21,
    "trLen": 30
+  },
+  {
+   "en": "HALF",
+   "tr": "ПОЛОВИНА",
+   "enLen": 4,
+   "trLen": 8
   },
   {
    "en": "HELP",
@@ -653,6 +665,12 @@
    "tr": "ЗАДАНИЙ: {0}, ПОТОПЛЕНО: {1}, ВЗЯТО: {2}",
    "enLen": 29,
    "trLen": 40
+  },
+  {
+   "en": "{0} LEFT YOU",
+   "tr": "УШЛИ С КОРАБЛЯ: {0}",
+   "enLen": 12,
+   "trLen": 19
   },
   {
    "en": "{0} LOST",
@@ -1851,6 +1869,18 @@
    "trLen": 33
   },
   {
+   "en": "WAGES PAID: {0} GOLD",
+   "tr": "SOLDE VERSÉE : {0} PIÈCES D'OR",
+   "enLen": 20,
+   "trLen": 30
+  },
+  {
+   "en": "WAGES {0} GOLD, FOOD FOR {1}",
+   "tr": "AUBE : SOLDE {0} PIÈCES D'OR, VIVRES {1}",
+   "enLen": 28,
+   "trLen": 40
+  },
+  {
    "en": "WAIT",
    "tr": "ATTENDEZ",
    "enLen": 4,
@@ -2077,6 +2107,12 @@
    "tr": "CHANTIER ET RÉPARATION {0}",
    "enLen": 16,
    "trLen": 26
+  },
+  {
+   "en": "{0} gold owed!",
+   "tr": "{0} pièces d'or dues !",
+   "enLen": 14,
+   "trLen": 22
   },
   {
    "en": "{0} men walk to your next village",

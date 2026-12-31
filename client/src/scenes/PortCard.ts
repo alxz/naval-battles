@@ -275,7 +275,7 @@ export class PortCard {
     }
     this.dark = view.dark ?? 0;
     if (!view.tabs.some((t) => t.id === this.tab)) this.tab = 'overview'; // (finance went away)
-    const key = JSON.stringify([this.home, view.relation, view.wanted, view.guns, view.tabs.find((t) => t.id === 'board')?.rows.length, this.tab, view.tavern, view.shipyard, view.captain, view.governor, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
+    const key = JSON.stringify([this.home, view.relation, view.wanted, view.guns, view.tabs.find((t) => t.id === 'board')?.rows.length, this.tab, view.tavern, view.shipyard, view.captain, view.governor, view.tabs.map((t) => t.id), view.tabs.find((t) => t.id === this.tab)?.rows, this.tab === 'board' ? view.boardActions : this.tab === 'services' ? view.serviceActions : null, this.tab === 'news' ? view.gazette : null, this.dark >= 0.5]);
     if (key === this.lastKey) return;
     this.lastKey = key;
     this.card.classList.toggle('pc-home', this.home);
@@ -303,7 +303,8 @@ export class PortCard {
     if (view.captain) doors.push(this.doorEl(view.captain.star ? 'Captain *' : 'Captain', this.hooks.captain));
     this.tabs.children[0]?.after(...doors);
     if (this.hooks.touch) this.tabs.replaceChildren(...this.pageHead(view)); // MOB-3b
-    this.setActions(this.tab === 'board' ? (view.boardActions ?? []).map((a) => ({ label: shown(a.label), enabled: a.enabled, onTap: () => (a.ask ? this.askYes(shown(a.ask.q), [shown(a.ask.what)], a.id) : this.act(a.id)) })) : []);
+    const actions: NonNullable<CardView['boardActions']> = (this.tab === 'board' ? view.boardActions : this.tab === 'services' ? view.serviceActions : undefined) ?? [];
+    this.setActions(actions.map((a) => ({ label: shown(a.label), enabled: a.enabled, onTap: () => (a.ask ? this.askYes(shown(a.ask.q), [shown(a.ask.what)], a.id) : this.act(a.id)) })));
     this.tabs.scrollLeft = tabScroll;
     this.tabs.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const rows = view.tabs.find((t) => t.id === this.tab)?.rows ?? [];

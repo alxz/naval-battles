@@ -27,6 +27,7 @@ import { mythMessage } from './myths';
 import { phaseMessage } from './night';
 import { whereWords } from './placeWords';
 import { refitMessage } from './shipyard';
+import { upkeepMessage } from './upkeep';
 import { squadMessage } from './squadView';
 import { rumourText } from './tavern';
 import { toastMs } from './toasts';
@@ -191,6 +192,10 @@ const SPEAKERS: readonly Speaker[] = [
   (e, { myId }) => {
     const m = captainMessage(e, myId); // CR-2
     return m && maybeToast(m, 7000, `CAPTAIN: ${m.title} ${m.line}`);
+  },
+  (e, { myId }) => {
+    const m = upkeepMessage(e, myId); // ECO-1a
+    return m && maybeToast(m, 7000, `UPKEEP: ${m.title}. ${m.line}`);
   },
   (e, { world, myId }) => {
     if (e.type === 'squadNews' && e.shipId === myId && e.what === 'ordered') return { title: '', line: '', good: true, log: `SQUADRON: ORDER ${(e.order ?? 'own').toUpperCase()}${e.distM !== undefined ? ` ${e.distM} M` : ''} (${mateState(world, myId, e.otherId)})`, unlisted: true };

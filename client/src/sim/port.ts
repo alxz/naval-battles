@@ -12,6 +12,7 @@ import { crewOf, sailsOf } from './condition';
 import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
 import { ECONOMY, creditLeft, crownNationOf, crownOf, payForService, portServes, spendTreasury } from './economy';
 import { goldOf } from './purse';
+import { crewWanted } from './upkeep';
 import { RELATIONS, feeFor, priceFactor, serves } from './relations';
 import { nearestOpenWater } from './spawn';
 import { captainOfMate, isMate } from './squadList';
@@ -315,8 +316,9 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
     }
     const crew = crewOf(ship);
     // E1-4: a port of a nation at war with hers (and a nation's port for a pirate) mends her but sells no powder and signs on no hands.
-    if (crew < params.crew && serves(ship, port, 'crew')) {
-      let next = Math.min(params.crew, crew + d.port.crewPerSecond * dt);
+    const hands = crewWanted(world, ship.id, params.crew, params.sailCrew); // ECO-1a
+    if (crew < hands && serves(ship, port, 'crew')) {
+      let next = Math.min(hands, crew + d.port.crewPerSecond * dt);
       const price = money ? feeFor(asks, port, ECONOMY.crewPrice ?? 0, { ...RELATIONS, classFee: {} }) : 0;
       if (money && price > 0) {
         // whole hands are paid for as each one signs on; with less gold than that she gets fewer

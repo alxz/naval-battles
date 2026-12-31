@@ -84,8 +84,24 @@ export interface Mate {
   temper?: SquadTemper; // CR-4b3: absent = peaceful
 }
 
+/** ECO-1a: what his crews cost him (sim/upkeep.ts). */
+export interface Upkeep {
+  day: number; // the last day whose bill was made (or let off)
+  rations: number; // food aboard: one man, one day; one store for all his ships
+  stock: number; // the days of food a port fills up to
+  crew: number; // how full a port keeps his crews (a share of the full crew)
+  unpaid: number; // days in a row without full wages
+  owed: number; // what the last day lacked
+  hungry?: true;
+  leftDay?: number; // the day men last went ashore for good
+  foodOwed?: number; // a fraction of a gold piece
+  bought?: { gold: number; alms?: true }; // this stay in port
+  wrecked?: true; // his ship is lost: a new life begins with food
+}
+
 export interface CareerState {
   shipId: number;
+  upkeep?: Upkeep; // ECO-1a
   strikes: Record<string, number>; // stray balls that hit a side that is not his enemy yet
   struckBy: number[]; // ships that fired on him first: he may answer
   xp?: number; // CR-2: his fame, from deeds; the level follows from it (absent: a career older than CR-2)

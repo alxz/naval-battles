@@ -2,6 +2,7 @@ import { accuracyInputs, gunSigmaDeg, salvoSigmaDeg } from './accuracy';
 import { ammoGuns, ammoParams, loadableAmmo, spendAmmo } from './ammo';
 import { checkSurrender } from './surrender';
 import { cheerReload } from './aboard';
+import { grimReload } from './upkeep';
 import { reloadWeatherFactor } from './weather';
 import { crewExposure, crewOf, damageSails, gunsManned, killCrew, menPerGun, reloadFactor } from './condition';
 import { degToRad } from './angles';
@@ -173,12 +174,12 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
 
 /** Seconds one gun takes to load again: a short crew loads slower, skilled gunners faster, damp powder (LS-3) and the ghost (LS-5) slower. */
 export function batteryReloadSeconds(world: World, ship: ShipState, params: ShipParams, g: GunParams = GUNS): number {
-  return params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * refitReload(ship) * cheerReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
+  return params.reloadSeconds * reloadFactor(ship, g) * gunneryReload(ship) * refitReload(ship) * cheerReload(ship) * grimReload(ship) * (world.weather ? reloadWeatherFactor(world, ship.x, ship.y) : 1) * (world.legends?.ghost ? ghostReloadFactor(world, ship) : 1); // M3 step 7c: skilled gunners load faster; LS-3: damp powder in rain and squalls
 }
 
 /** The reload time this ship would get now (the HUD draws the pie against it). */
 export function reloadSecondsOf(ship: ShipState, g: GunParams = GUNS): number {
-  return (SHIP_CLASSES[ship.shipClass]?.reloadSeconds ?? 0) * reloadFactor(ship, g) * gunneryReload(ship) * refitReload(ship) * cheerReload(ship);
+  return (SHIP_CLASSES[ship.shipClass]?.reloadSeconds ?? 0) * reloadFactor(ship, g) * gunneryReload(ship) * refitReload(ship) * cheerReload(ship) * grimReload(ship);
 }
 
 /** Fire the guns whose time has come, move every ball, and make splashes. */

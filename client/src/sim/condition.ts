@@ -158,7 +158,7 @@ const LOST_WITH_THE_SHIP = [
   'wounds', 'mendFirst', 'woundedBy',
   'refit', // SH-1: the work of the shipyard goes down with her
   'struck', 'prizeOf', 'boardCooldown', 'boardRopes', 'boardItems', 'boardPikes', 'abandoned',
-  'lanterns', 'groundedSteps',
+  'lanterns', 'groundedSteps', 'grim',
 ] as const satisfies readonly (keyof ShipState)[];
 
 /** Back to new (a placed ship, a respawn). The captain is the same man: his debt and the price on his head stay. */

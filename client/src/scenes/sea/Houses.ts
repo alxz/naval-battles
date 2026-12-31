@@ -213,6 +213,8 @@ export class Houses {
   private boardAct(id: string): void {
     if (this.sea.arena) return;
     if (id === 'abandon') this.sea.sim.queueCommand({ type: 'abandonContract', shipId: this.sea.myId });
+    else if (id.startsWith('food:')) this.sea.sim.queueCommand({ type: 'setStores', shipId: this.sea.myId, days: Number(id.slice(5)) }); // ECO-1a
+    else if (id.startsWith('crew:')) this.sea.sim.queueCommand({ type: 'setStores', shipId: this.sea.myId, crew: Number(id.slice(5)) });
     else if (id.startsWith('mend:')) this.sea.sim.queueCommand({ type: 'mendName', shipId: this.sea.myId, side: id.slice(5) }); // REP-1
     else if (id.startsWith('accept:')) this.sea.sim.queueCommand({ type: 'acceptContract', shipId: this.sea.myId, offer: Number(id.slice(7)) });
   }

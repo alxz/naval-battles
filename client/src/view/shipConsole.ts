@@ -2,6 +2,7 @@
 // In Solo it shows what is aboard as a compact table: a picture, a name and a number for every kind of thing. Pure: it makes the
 // cells; scenes/ShipConsole.ts draws them in as many columns as the screen holds.
 import { cheerWords } from './aboard';
+import { grimWords, upkeepSection } from './upkeep';
 import { mendWords } from './repairNote';
 import { REFIT_PLACES, refitLevel } from '../sim/refit';
 import { PLACE_NAMES, roman } from './shipyard';
@@ -80,7 +81,7 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
         cell('sight', 'SNIPERS', `<=${send}`, send <= 0),
         cell('shield', 'RESERVE', Math.max(0, crew - send)),
       ],
-      note: cheerWords(world, ship) ?? `BOARDERS + SNIPERS: ${send} MEN AT MOST`,
+      note: grimWords(ship) ?? cheerWords(world, ship) ?? `BOARDERS + SNIPERS: ${send} MEN AT MOST`,
     },
     {
       title: 'BOARDING STORES',
@@ -113,6 +114,8 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
   ];
   const refit = refitCells(ship); // SH-1
   if (refit.length > 0) sections.splice(1, 0, { title: 'FROM THE SHIPYARD', cells: refit });
+  const upkeep = upkeepSection(world, ship); // ECO-1a
+  if (upkeep) sections.unshift(upkeep);
   const career = careerSection(world, ship); // CR-0
   if (career) sections.unshift(career);
   return { title: (p?.name ?? ship.shipClass).toUpperCase(), sections };

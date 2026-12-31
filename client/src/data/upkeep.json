@@ -1,0 +1,15 @@
+{
+  "wage": 1,
+  "food": 0.5,
+  "freeDays": 1,
+  "startDays": 5,
+  "stockDays": [3, 5, 10],
+  "usualStock": 5,
+  "crewShares": [0.5, 0.75, 1],
+  "lowDays": 1,
+  "angryReload": 1.15,
+  "hungryReload": 1.25,
+  "hungryShare": 0.05,
+  "leaveFromDays": 2,
+  "leaveShare": 0.1
+}

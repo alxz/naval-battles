@@ -3,6 +3,7 @@
 // The counters that used to hang under every port name on the field now live here.
 
 import { STEPS_PER_SECOND } from '../sim/time';
+import { upkeepRows } from './upkeep';
 import type { Gazette } from './gazette';
 import { boardShut, dropWords, fencePercent, nameRow, promiseWords, sideName, signed } from './goodName';
 import { mendPrice, mendProblem } from '../sim/goodName';
@@ -92,6 +93,8 @@ export interface CardView {
   tabs: CardTabView[];
   /** LS-6: the buttons of the BOARD tab (ACCEPT 1..3, ABANDON); `id` goes back to the scene. */
   boardActions?: { id: string; label: string; enabled: boolean; ask?: { q: string; what: string } }[]; // REP-1: `ask`: YES / NO first
+  /** ECO-1a: the buttons of the services: food and crew. */
+  serviceActions?: { id: string; label: string; enabled: boolean }[];
   /** LS-2: how dark it is (0 day .. 1 night): the picture follows the world clock. */
   dark?: number;
   /** GN-2d: the GAZETTE tab. */
@@ -219,6 +222,8 @@ export function portCardView(input: CardInput): CardView {
     const limit = Math.floor((SHIP_CLASSES[viewer.shipClass]?.valueGold ?? 0) * (ECONOMY.creditShare ?? 0));
     services.push({ label: 'Credit', value: credit ? `up to ${limit} gold (debt ${viewer.debt ?? 0})` : 'own flag only' });
   } else services.push({ label: 'By flag', value: `own x${factor('own')}, friend x${factor('friend')}, neutral x${factor('neutral')}, enemy x${factor('enemy')}` });
+  const upkeep = viewer && upkeepRows(world, viewer, port); // ECO-1a: first: it is asked for every day
+  if (upkeep) services.unshift(...upkeep.rows);
   tabs.push({ id: 'services', label: 'Services', rows: services });
 
   // ---- trade
@@ -310,7 +315,7 @@ export function portCardView(input: CardInput): CardView {
     tabs.push({ id: 'dev', label: 'Dev', rows: dev });
   }
 
-  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, guns: port.haven ? 0 : guns, ...(relation ? { relation } : {}), ...(viewer?.offender?.port === index ? { wanted: true } : {}), ...(boardActions ? { boardActions } : {}), ...(input.gazette ? { gazette: input.gazette } : {}) };
+  return { title: port.name, nation: owner ?? 'struck', ownerName: nationName(owner), caption: styleOf(port.name).caption ?? '', tabs, dark: input.dark ?? 0, guns: port.haven ? 0 : guns, ...(relation ? { relation } : {}), ...(viewer?.offender?.port === index ? { wanted: true } : {}), ...(boardActions ? { boardActions } : {}), ...(upkeep ? { serviceActions: upkeep.actions } : {}), ...(input.gazette ? { gazette: input.gazette } : {}) };
 }
 
 function financeRows(world: World, port: Port, m: PortMoney): CardRow[] {

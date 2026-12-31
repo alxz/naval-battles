@@ -148,11 +148,27 @@ export function shortMessage(m: ShipToast): ShortMessage {
   return { ...s, words: cut(shown(s.words), lang() === 'en' ? WORDS_MAX : WORDS_MAX_LONG), ...(s.value ? { value: { ...s.value, text: shown(s.value.text) } } : {}) };
 }
 
+/** ECO-1a: the bill of the day: the food left, and what the wages cost. */
+function upkeepShort(title: string, line: string): ShortMessage | null {
+  const less = (icon: IconKey, n: string | undefined): ShortMessage['value'] => (n ? { icon, text: `-${n}`, good: false } : null);
+  const day = /^WAGES (\d+) GOLD, FOOD FOR (\d+)/.exec(title);
+  if (day) return { icon: 'barrel', words: `FOOD: ${day[2]} DAYS`, value: less('coin', day[1]) };
+  if (title.startsWith('WAGES NOT PAID')) return { icon: 'coin', words: 'NO WAGES!', value: less('coin', /(\d+)/.exec(title)?.[1]) };
+  if (title.startsWith('WAGES PAID')) return { icon: 'coin', words: 'WAGES PAID', value: less('coin', /(\d+)/.exec(title)?.[1]) };
+  if (title.startsWith('NO FOOD')) return { icon: 'barrel', words: 'NO FOOD!', value: less('man', /(\d+)/.exec(title)?.[1]) };
+  if (title === 'FOOD FOR 1 DAY ONLY') return { icon: 'barrel', words: 'FOOD: 1 DAY!', value: less('coin', /(\d+) GOLD/.exec(line)?.[1]) };
+  if (title === 'THE LAST FOOD IS EATEN') return { icon: 'barrel', words: 'FOOD IS OUT!', value: less('coin', /(\d+) GOLD/.exec(line)?.[1]) };
+  if (title.endsWith(' LEFT YOU')) return { icon: 'man', words: 'MEN LEFT!', value: less('man', /(\d+)/.exec(title)?.[1]) };
+  return title === 'BREAD FOR ONE DAY' ? { icon: 'barrel', words: 'FREE BREAD', value: null } : null;
+}
+
 function inEnglish(m: ShipToast): ShortMessage {
   const title = m.title.toUpperCase();
   const line = m.line.toUpperCase();
   const value = valueOf(title, line);
   const fallback: IconKey = m.good ? 'check' : 'cross';
+  const daily = upkeepShort(title, line);
+  if (daily) return daily;
   if (title.startsWith('PORT FEE')) return { icon: 'shield', words: `SAFE ${/FOR (\d+) MIN/.exec(line)?.[1] ?? ''} MIN`.replace('SAFE  MIN', 'SAFE'), value };
   if (title.startsWith('CARGO SOLD')) return { icon: 'barrel', words: 'CARGO SOLD', value };
   if (title.startsWith('ON CREDIT')) return { icon: 'coin', words: 'ON CREDIT', value };
