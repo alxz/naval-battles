@@ -10,7 +10,7 @@ import type { Point } from '../path';
 import type { BotParams, Command, Side } from '../types';
 import { mateOn } from './boarding';
 import { cruise } from './cruise';
-import { fleeHeading, pursuerOf, avoidShips, clearOfShips, contactWith } from './flee';
+import { fleeHeading, pursuerOf, avoidShips, clearOfShips, contactWith, partFrom } from './flee';
 import { aimPoint, broadsideHeading, SIDES, sternSide } from './gunnery';
 import { landBetween, landAhead, lookSeconds, avoidLand, landLook, shoreGuard } from './land';
 import { headingVia, sailsForSpeed, interceptBearing, fightHeading, windwardCourse, rudderFor } from './steering';
@@ -180,17 +180,13 @@ export function steerShip(d: Duel, intent: Intent, course: Course): void {
   }
   const clear = avoidShips(ship, params, world.ships, steer, p, intent.ramming ? enemy.id : -1);
   if (clear !== null) steer = clear;
-  steer = clearOfShips(world, bot, ship, params, steer, islands, intent.ramming || finishing || bot.mode === 'chase' ? enemy.id : undefined); // NAV-1: whom it hunts it wants to come close to
+  steer = clearOfShips(world, bot, ship, params, steer, islands, intent.ramming || finishing || bot.mode === 'chase' ? enemy.id : undefined, bot.mode === 'flee' || bot.mode === 'breakOff' || bot.mode === 'repair' || bot.mode === 'port'); // NAV-1: whom it hunts it wants to come close to
   // Just collided (D45): turn away from that ship and ease sail for a few seconds (avoidSeconds),
   // unless it was the ship we meant to ram.
   const touched = contactWith(world, id);
   if (touched !== null && !(intent.ramming && touched === enemy.id)) {
     const other = world.ships.find((s) => s.id === touched);
-    if (other) {
-      const off = normalizeAngle(Math.atan2(other.y - ship.y, other.x - ship.x) - ship.headingRad);
-      steer = normalizeAngle(ship.headingRad + (off >= 0 ? -1 : 1) * degToRad(p.contactTurnDeg));
-      sails = Math.min(sails, p.minSails);
-    }
+    if (other) ({ steer, sails } = partFrom(ship, other)); // NAV-4
   }
   // On a planned way round the land the way itself keeps clear of the shore: look only a short way ahead.
   const away = nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p));

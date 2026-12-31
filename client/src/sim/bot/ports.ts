@@ -11,7 +11,7 @@ import { BOTS, DAMAGE, SHIP_CLASSES } from '../data';
 import { isOpenAt, landClearM, lineIsOpen, planRoute, routeClearanceM, waterGridFor } from '../path';
 import type { Point } from '../path';
 import type { BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
-import { avoidShips, clearOfShips } from './flee';
+import { amongShips, avoidShips, clearOfShips, contactWith, partFrom } from './flee';
 import { landAhead, avoidLand, landLook, shoreGuard, landBetween } from './land';
 import { sailsForSpeed, headingVia, windwardCourse, rudderFor, type SailingSea } from './steering';
 
@@ -92,18 +92,30 @@ export function avoidHarbour(ship: ShipState, islands: readonly Island[], headin
   const enters = (h: number): boolean =>
     [0.5, 1].some((k) => inHarbour(ship.x + Math.cos(h) * HARBOUR_LOOK_M * k, ship.y + Math.sin(h) * HARBOUR_LOOK_M * k, ports));
   if (!enters(headingRad)) return null;
+  // NAV-4 (arenas, seeds 777 and 5150: a frigate turned to starboard off Santo Domingo, into a pocket of 60 m beside the quay, with the open sea
+  // to port): of the two turns of one size the one with more water ahead comes first, and one that leads where she has no room to turn round, last.
+  const g = waterGridFor(islands);
+  const water = (turn: number): number => {
+    const h = headingRad + degToRad(turn);
+    return landClearM(g, ship.x + Math.cos(h) * HARBOUR_ROOM_M, ship.y + Math.sin(h) * HARBOUR_ROOM_M);
+  };
   let firstFree: number | null = null;
-  for (const turn of [45, -45, 90, -90, 135, -135]) {
+  let tight: number | null = null;
+  for (const turn of [45, 90, 135].flatMap((t) => (water(t) >= water(-t) ? [t, -t] : [-t, t]))) {
     const h = normalizeAngle(headingRad + degToRad(turn));
     if (enters(h)) continue;
-    if (!params || !landAhead(ship, params, islands, h, HARBOUR_LOOK_M)) return h;
-    firstFree ??= h;
+    if (!params) return h;
+    if (landAhead(ship, params, islands, h, HARBOUR_LOOK_M)) firstFree ??= h;
+    else if (water(turn) >= params.length) return h;
+    else tight ??= h;
   }
-  return firstFree;
+  return tight ?? firstFree;
 }
 
 /** How far ahead a bot looks for a harbour it should not enter, metres. */
 const HARBOUR_LOOK_M = 100;
+/** ... and where it looks for the side with more water. */
+const HARBOUR_ROOM_M = 180;
 
 /** Is the enemy up an inlet or in the harbour of a port this ship is too big to use? */
 export function enemyInSmallHarbour(enemy: ShipState, params: ShipParams, ports: readonly Port[], p: BotParams = BOTS): boolean {
@@ -122,11 +134,22 @@ export function inPortWaters(ship: ShipState, islands: readonly Island[]): boole
   return inHarbour(ship.x, ship.y, portsCached(islands));
 }
 
-/** Squadrons 2: a trader waiting in port: sails down, rudder midships. */
-export function holdInPort(bot: BotState, ship: ShipState): Command[] {
+/**
+ * Squadrons 2: a trader waiting in port: sails down, rudder midships. NAV-4 (your arena of 30 Dec, and seed 31: a caravel waited for her escort
+ * in the fairway of Santiago, and everybody who came in ran into her for minutes): who is touched makes sail and moves out of the way.
+ */
+export function holdInPort(world: World, bot: BotState, ship: ShipState, params: ShipParams, islands: readonly Island[], p: BotParams): Command[] {
   bot.mode = 'idle';
   bot.side = null;
   const commands: Command[] = [];
+  const touched = inHarbour(ship.x, ship.y, portsCached(islands)) ? null : contactWith(world, ship.id);
+  const other = touched === null ? undefined : world.ships.find((s) => s.id === touched);
+  const way = other && partFrom(ship, other);
+  if (way?.sails) {
+    commands.push({ type: 'setSails', shipId: ship.id, value: 1 });
+    commands.push({ type: 'setRudder', shipId: ship.id, value: rudderFor(ship, params, avoidLand(ship, params, islands, way.steer, p) ?? way.steer, world.wind, p, true) });
+    return commands;
+  }
   if (ship.sailLevel !== 0) commands.push({ type: 'setSails', shipId: ship.id, value: 0 });
   if (ship.rudder !== 0) commands.push({ type: 'setRudder', shipId: ship.id, value: 0 });
   return commands;
@@ -256,7 +279,8 @@ export function sailToPort(
   if (towed) bot.tack = 0;
   const clear = avoidShips(ship, params, world.ships, steer, p);
   if (clear !== null) steer = clear;
-  steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
+  let sails = course.sails;
+  ({ steer, sails } = amongShips(world, bot, ship, params, steer, sails, islands)); // NAV-1, NAV-4
   const away = course.nearPort ? null : avoidLand(ship, params, islands, steer, landLook(world, bot.route !== undefined, bot, p));
   if (away !== null) steer = away;
   // M3b 3l (log 1 Dec: a fluyt ran aground 40 times at the same bend on its way to Leogane, 31 m off a 32.5 m reach, on its route): the shore guard on the way into a port too.
@@ -264,7 +288,6 @@ export function sailToPort(
     const guard = shoreGuard(ship, params, islands, steer, p);
     if (guard !== null) steer = guard;
   }
-  const sails = course.sails;
   const commands: Command[] = [];
   const rudder = rudderFor(ship, params, steer, world.wind, p, true);
   if (Math.abs(rudder - ship.rudder) > 0.02) commands.push({ type: 'setRudder', shipId: ship.id, value: rudder });

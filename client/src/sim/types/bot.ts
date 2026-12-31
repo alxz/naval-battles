@@ -183,7 +183,7 @@ export interface BotParams {
   wearBelowMps: number; // a mixed rig wears (turns through downwind) instead of tacking when slower than this; a square rig always wears
   abeamBerthM: number; // water kept between its side and a ship alongside (other than a ram target)
   abeamTurnDeg: number; // how far it bears away from a ship too close alongside
-  contactTurnDeg: number; // after a collision: turn this far away from the other ship and ease sail, for the pause
+  contactTurnDeg: number; // (not used since NAV-4, `partFrom`; kept so that the fingerprint of bots.json in the logs stays) after a collision: turn this far away from the other ship and ease sail, for the pause
   ramRangeM: number; // a ram is weighed only within this distance...
   ramMassShare: number; // ...against a ship at most 1 / this heavier, or a crippled one...
   ramChance: number; // ...and then tried with this chance (a personal roll; it is not always wise)

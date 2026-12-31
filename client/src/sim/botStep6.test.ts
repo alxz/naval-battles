@@ -68,7 +68,7 @@ describe('avoidShips alongside', () => {
 });
 
 describe('after a collision and ramming (thinkBot)', () => {
-  it('just collided with a ship it did not mean to ram: turns away and eases sail', () => {
+  it('just collided with a ship it did not mean to ram: turns away and sails clear (NAV-4: with way on her; before, under a rag of sail)', () => {
     const me = at(1, 0, -900, 0, 0); // the bot's enemy, far away
     const bot = at(2, 0, 0, 0, 6);
     const other = at(3, 0, 18, 0, 6); // the ship it touched, to starboard
@@ -79,7 +79,7 @@ describe('after a collision and ramming (thinkBot)', () => {
     const rudder = c.find((x) => x.type === 'setRudder');
     const sails = c.find((x) => x.type === 'setSails');
     expect(rudder && rudder.type === 'setRudder' && rudder.value).toBeLessThan(0); // to port, away
-    expect(sails && sails.type === 'setSails' && sails.value).toBeLessThanOrEqual(BOTS.minSails);
+    expect(sails && sails.type === 'setSails' ? sails.value : bot.sailLevel).toBe(1); // the other lies on her beam: she goes
   });
 
   it('a heavy, faster bot close to a slow enemy weighs a ram; with the roll it goes for it bow first', () => {

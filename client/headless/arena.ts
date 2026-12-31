@@ -6,6 +6,7 @@
 // night and you fetch the logs from any browser.
 //
 //   npm run headless-arena                          runs of 60 game minutes, forever, page on port 4180
+//   npm run headless-arena -- --calm --minutes 60   nobody fights: only the traffic of the sea (collisions, groundings)
 //   npm run headless-arena -- --minutes 120 --runs 4 --seed 7 --port 4180 --dir arena-logs
 //
 // The simulation is done one game minute at a time, so the web page still answers during a run.
@@ -29,6 +30,7 @@ interface Options {
   seed: number; // the first run's seed; each run adds 1
   port: number; // 0 = no web page
   dir: string;
+  calm: boolean; // NAV-4: nobody ever chooses a target: only traffic, to measure how ships get along
 }
 
 function options(argv: readonly string[]): Options {
@@ -42,6 +44,7 @@ function options(argv: readonly string[]): Options {
     seed: Number(get('seed', String(Date.now() % 100000))),
     port: Number(get('port', '4180')),
     dir: resolve(get('dir', 'arena-logs')),
+    calm: argv.includes('--calm'),
   };
 }
 
@@ -60,6 +63,7 @@ function stamp(d = new Date()): string {
 function run(seed: number, index: number): Promise<string> {
   return new Promise((done) => {
     const sim = new Simulation(createArenaWorld(seed));
+    if (opt.calm && sim.world.arena) sim.world.arena.retargetSeconds = 1e12;
     sim.world.fog = makeFog(seed); // M4b step 5a: fog banks for the rules, as in the game
     startDaylight(sim.world, seed); // LS-2: night and day
     startWeather(sim.world, seed, true); // LS-3 (snow on, so the log shows it in every run)

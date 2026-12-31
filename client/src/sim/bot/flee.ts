@@ -2,7 +2,7 @@
 import { clearHeading } from '../clearance';
 import { inHarbour, portsCached } from '../port';
 import { degToRad, normalizeAngle } from '../angles';
-import { SHIP_CLASSES, SKILLS, WORLD } from '../data';
+import { AUTOPILOT, SHIP_CLASSES, SKILLS, WORLD } from '../data';
 import { targetSpeed } from '../step';
 import type { BotParams, BotState, Island, ShipParams, ShipState, WindNow, World } from '../types';
 import { landAhead, unstickHeading, ENEMY_BERTH_M } from './land';
@@ -111,11 +111,45 @@ export function avoidShips(ship: ShipState, params: ShipParams, ships: readonly 
   return null;
 }
 
+/** A ship within this angle of the bow is "ahead": sailing on would only press the bow into her. */
+const TOUCH_AHEAD = Math.PI / 3;
+/** The course off her after a touch: her side a little abaft the beam. */
+const TOUCH_OFF = degToRad(110);
+
+/**
+ * NAV-4: two hulls have touched: one gives way, the other sails clear. Before, each turned 50 degrees off its own heading, which changed as she
+ * turned, and both took in sail: without way on her a ship does not answer the helm, so they lay and rubbed for a minute or two.
+ *   she lies ahead of me, and she is under way    I take in all sail and let her pass (both bow to bow: the ship with the lower number goes);
+ *   else                                          full sail on the nearest course that leads off her (`TOUCH_OFF` from the bearing to her).
+ */
+export function partFrom(ship: ShipState, other: ShipState): { steer: number; sails: 0 | 1 } {
+  const bearing = Math.atan2(other.y - ship.y, other.x - ship.x);
+  const off = normalizeAngle(ship.headingRad - bearing); // my bow, seen from the line to her
+  const steer = Math.abs(off) >= TOUCH_OFF ? ship.headingRad : normalizeAngle(bearing + (off >= 0 ? 1 : -1) * TOUCH_OFF);
+  const ahead = Math.abs(off) < TOUCH_AHEAD;
+  const herAhead = Math.abs(normalizeAngle(other.headingRad - bearing - Math.PI)) < TOUCH_AHEAD; // ... and I lie ahead of her
+  const goes = !ahead || other.sailLevel < 0.05 || (herAhead && ship.id < other.id);
+  return { steer, sails: goes ? 1 : 0 };
+}
+
+/**
+ * NAV-4: on her way (no fight) a ship finds her way among others as your helmsman does: with no clear course she takes the one with the most
+ * room and eases her sails (before, she went on as she was, at full speed). After a touch: `partFrom`. Not where the harbour boats tow.
+ */
+export function amongShips(world: World, bot: BotState, ship: ShipState, params: ShipParams, steer: number, sails: number, islands: readonly Island[]): { steer: number; sails: number } {
+  if (inHarbour(ship.x, ship.y, portsCached(islands))) return { steer, sails };
+  const touched = contactWith(world, ship.id);
+  const other = touched === null ? undefined : world.ships.find((s) => s.id === touched);
+  if (other) return partFrom(ship, other);
+  const clear = clearHeading(world, ship, params, steer, islands, bot);
+  return clear ? { steer: clear.headingRad, sails: clear.cornered ? Math.min(sails, AUTOPILOT.clear.corneredSails) : sails } : { steer, sails };
+}
+
 /** NAV-1: a bot looks where both ships WILL be, like your helmsman (sim/clearance.ts). Not where the harbour boats tow: there is no room to turn. */
-export function clearOfShips(world: World, bot: BotState, ship: ShipState, params: ShipParams, steer: number, islands: readonly Island[], ignoreId?: number): number {
+export function clearOfShips(world: World, bot: BotState, ship: ShipState, params: ShipParams, steer: number, islands: readonly Island[], ignoreId?: number, squeeze = false): number {
   if (inHarbour(ship.x, ship.y, portsCached(islands))) return steer;
   const clear = clearHeading(world, ship, params, steer, islands, bot, ignoreId);
-  return clear && !clear.cornered ? clear.headingRad : steer; // no way out: it keeps its course (its own look at land and ships goes on)
+  return clear && (squeeze || !clear.cornered) ? clear.headingRad : steer; // no way out: in a fight it keeps its course; NAV-4: a ship that runs (`squeeze`) takes the course with the most room
 }
 
 /**

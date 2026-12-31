@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Your companion has a temper: PEACEFUL (the usual one: answers fire, starts nothing), GUARD (helps where you fight, stays near) or HUNTER (goes for your enemies). Press her plate. A hunted captain taken by somebody else ends the job. ATTACK works against a prize too. The log tells at whom she fires and why.';
+export const BUILD_NOTE = 'Ships give way. After a touch the one whose bow is in the other waits, the other sails clear: no more rubbing for minutes. In a crowd a ship eases her sails and takes the course with the most room. Off a foreign harbour she turns to the side with more water, not into a pocket beside the quay.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -3,13 +3,11 @@ import { SEA_EVENTS, findToSeek } from '../happenings';
 import { SECRETS, isDigging, treasureToSeek } from '../treasure';
 import { boatToRescue } from '../lifeboat';
 import { inHarbour, nearestPort, portsCached, portsOf } from '../port';
-import { degToRad, normalizeAngle } from '../angles';
 import { CONVOY, guideOf, stationPoint, stragglerM } from '../convoy';
 import { BOTS, DAMAGE, SHIP_CLASSES } from '../data';
 import { raidStep } from '../villageBots';
 import type { BotParams, BotState, Command, Island, ShipParams, ShipState, World } from '../types';
-import { contactWith } from './flee';
-import { avoidShips, clearOfShips } from './flee';
+import { amongShips, avoidShips } from './flee';
 import { SQUAD, closePlace, closeStationM, isMate } from '../squad';
 import { landAhead, lookSeconds, avoidLand, landLook } from './land';
 import { portExit, inPortWaters, avoidHarbour, harbourSails, portsForBot, canUseHaven } from './ports';
@@ -106,16 +104,7 @@ export function cruise(world: World, bot: BotState, ship: ShipState, params: Shi
   if (rescueSlow) sails = Math.min(sails, p.minSails);
   const clear = avoidShips(ship, params, world.ships, steer, p, place && guideNear ? guideNear.leader.id : -1); // (told to keep 50 m, she must not shy at 150; clearOfShips below looks after the hulls)
   if (clear !== null) steer = clear;
-  steer = clearOfShips(world, bot, ship, params, steer, islands); // NAV-1
-  const touched = contactWith(world, ship.id);
-  if (touched !== null) {
-    const other = world.ships.find((s) => s.id === touched);
-    if (other) {
-      const off = normalizeAngle(Math.atan2(other.y - ship.y, other.x - ship.x) - ship.headingRad);
-      steer = normalizeAngle(ship.headingRad + (off >= 0 ? -1 : 1) * degToRad(p.contactTurnDeg));
-      sails = Math.min(sails, p.minSails);
-    }
-  }
+  ({ steer, sails } = amongShips(world, bot, ship, params, steer, sails, islands)); // NAV-1, NAV-4
   const away = avoidLand(ship, params, islands, steer, landLook(world, routed, bot, p)); // (NAV-3: no wind given: every heading can be sailed since MP-15)
   if (!towed) sails = narrowSails(ship, params, world, islands, bot, steer, away, sails, p);
   if (away !== null) steer = away;

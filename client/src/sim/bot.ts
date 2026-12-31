@@ -43,7 +43,7 @@ import type { Captain, Duel } from './bot/situation';
 export { sailsForSpeed, steerWithTacks, windwardCourse, fightHeading, FIGHT_STEER_M, slowCourseHeading, closeHauled, interceptBearing, rudderFor, shapeRudder, headingVia, narrowSails } from './bot/steering';
 export { shoreGuard, avoidLand, landAhead, unstickHeading, shoreDirection, finishPlan, landBetween, onLeeShore } from './bot/land';
 export { broadsideHeading, sternSide, aimElevation, reachTable, aimPoint, shotClear, chooseAmmo, bystanderNear } from './bot/gunnery';
-export { fleeHeading, seaRoom, avoidShips, contactWith } from './bot/flee';
+export { fleeHeading, seaRoom, avoidShips, contactWith, amongShips, partFrom } from './bot/flee';
 export { portsFor, portsForBot, notePortTrouble, harbourSails, avoidHarbour, enemyInSmallHarbour, portExit, escapePoint, waitSpotOf, canPayRepair, nearestPortBySea } from './bot/ports';
 export { updateMode } from './bot/decide';
 export { caravanPace, arriveRadius } from './bot/trade';
@@ -94,7 +94,7 @@ export function thinkBot(world: World, bot: BotState, islands: readonly Island[]
   // Squadrons 2: a trader lying in port for an escort holds still (a hit ends the wait: she runs like any trader).
   if (bot.wait) {
     if (bot.hitBy) delete bot.wait;
-    else return holdInPort(bot, ship);
+    else return holdInPort(world, bot, ship, params, islands, p);
   }
   ageMemory(bot, thinkSeconds);
   forgetFriend(world, bot, ship);

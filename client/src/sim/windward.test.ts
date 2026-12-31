@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   import.meta.env.VITE_SEA = 'caribbean';
 });
-import { FIGHT_STEER_M, fightHeading, newBot, steerWithTacks, thinkBots, windwardCourse } from './bot';
+import { FIGHT_STEER_M, amongShips, avoidHarbour, fightHeading, newBot, partFrom, steerWithTacks, thinkBots, windwardCourse } from './bot';
 import { addCaptain } from './captains';
 import { startCareer } from './career';
-import { BOTS, SHIP_CLASSES } from './data';
+import { BOTS, ISLANDS, SHIP_CLASSES } from './data';
 import { enemyNear } from './helm';
 import { Simulation } from './simulation';
 import { targetSpeed } from './step';
@@ -117,5 +117,70 @@ describe('NAV-2: through the Windward Passage against the wind (the log of 30 De
     expect(enemyNear(p.w, p.me)).toBe(false);
     p.me.foes = ['england'];
     expect(enemyNear(p.w, p.me)).toBe(true);
+  });
+});
+
+describe('NAV-4: ships among ships', () => {
+  const pair = (): { w: World; a: ShipState; b: ShipState } => {
+    const w = createWorld(5, 1);
+    const [a, b] = w.ships as [ShipState, ShipState];
+    for (const s of [a, b]) Object.assign(s, { shipClass: 'caravel', hull: 300, crew: 30, speed: 1, sailLevel: 0.5, headingRad: 0, x: 0, y: 0 });
+    return { w, a, b };
+  };
+
+  it('after a touch the one whose bow is in her side waits, the other sails clear', () => {
+    const { a, b } = pair();
+    Object.assign(b, { x: 40, headingRad: Math.PI / 2 }); // a's bow at b's side
+    expect(partFrom(a, b).sails).toBe(0);
+    expect(partFrom(b, a).sails).toBe(1);
+    const off = (s: ShipState, o: ShipState): number => Math.cos(partFrom(s, o).steer - Math.atan2(o.y - s.y, o.x - s.x));
+    expect(off(a, b)).toBeLessThan(0); // both courses lead off the other
+    expect(off(b, a)).toBeLessThan(0);
+  });
+
+  it('bow to bow exactly one goes; nobody waits for a ship that lies still; side by side both go', () => {
+    const { a, b } = pair();
+    Object.assign(b, { x: 40, headingRad: Math.PI });
+    expect([partFrom(a, b).sails, partFrom(b, a).sails].sort()).toEqual([0, 1]);
+    b.sailLevel = 0;
+    expect(partFrom(a, b).sails).toBe(1);
+    Object.assign(b, { x: 0, y: 14, headingRad: 0, sailLevel: 0.5 });
+    expect([partFrom(a, b).sails, partFrom(b, a).sails]).toEqual([1, 1]);
+  });
+
+  it('a trader who waits for her escort moves out of the way when somebody touches her', () => {
+    const { w, a, b } = pair();
+    Object.assign(b, { x: 0, y: 14 });
+    const bot = newBot(a.id, -1, w);
+    bot.wait = { left: 100 } as unknown as NonNullable<typeof bot.wait>;
+    Object.assign(a, { speed: 0, sailLevel: 0 });
+    w.bots = [bot];
+    w.tick = 2;
+    const sails = (): number => {
+      const c = [0, 1, 2].flatMap(() => (w.tick++, thinkBots(w, []))).find((x) => x.type === 'setSails');
+      return c?.type === 'setSails' ? c.value : a.sailLevel;
+    };
+    expect(sails()).toBe(0);
+    w.contacts = [{ a: a.id, b: b.id, untilTick: w.tick + 90, avoidUntilTick: w.tick + 180 }];
+    expect(sails()).toBe(1);
+  });
+
+  it('with no clear course she eases her sails on her way', () => {
+    const w = createWorld(5, 12);
+    const me = w.ships[0]!;
+    Object.assign(me, { shipClass: 'fluyt', x: 0, y: 0, headingRad: 0, speed: 8, sailLevel: 1 });
+    w.ships.slice(1).forEach((s, i) => Object.assign(s, { shipClass: 'frigate', x: 75 * Math.cos((i * Math.PI) / 6), y: 75 * Math.sin((i * Math.PI) / 6), headingRad: 0, speed: 0, sailLevel: 0 }));
+    const bot = newBot(me.id, -1, w);
+    expect(amongShips(w, bot, me, SHIP_CLASSES.fluyt!, 0, 1, []).sails).toBeLessThan(0.5);
+    w.ships.slice(1).forEach((s) => (s.x += 5000));
+    expect(amongShips(w, bot, me, SHIP_CLASSES.fluyt!, 0, 1, [])).toEqual({ steer: 0, sails: 1 });
+  });
+
+  it('off a harbour she turns to the side with more water (a frigate off Santo Domingo)', () => {
+    const { a } = pair();
+    Object.assign(a, { shipClass: 'frigate', x: 3214, y: 1626, headingRad: -2.5, speed: 14 });
+    const h = avoidHarbour(a, ISLANDS, 3.05, SHIP_CLASSES.frigate!);
+    expect(h).not.toBeNull();
+    expect(Math.sin(h!)).toBeGreaterThan(0); // south: the open sea; north is the pocket beside the quay
   });
 });
