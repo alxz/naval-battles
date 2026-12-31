@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Every bot beats to windward by the course that really brings her nearer. More merchants reach their ports. Near an enemy a ship steers exactly for her shot, so a frigate, too, gets ASTERN of her foe. With a shore ahead she takes in sail before a long turn.';
+export const BUILD_NOTE = 'Your companion has a temper: PEACEFUL (the usual one: answers fire, starts nothing), GUARD (helps where you fight, stays near) or HUNTER (goes for your enemies). Press her plate. A hunted captain taken by somebody else ends the job. ATTACK works against a prize too. The log tells at whom she fires and why.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

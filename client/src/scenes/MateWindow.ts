@@ -1,13 +1,14 @@
 // CR-4b: draws the card of the companion (view/mateCard.ts) and takes its presses. The game goes on behind it.
 import type Phaser from 'phaser';
-import type { SquadOrder } from '../sim/types';
+import type { SquadOrder, SquadTemper } from '../sim/types';
 import type { Rect } from '../view/hudLayout';
 import { MEN_STEP } from '../view/mateCard';
 import type { MateCard, MateCardLayout } from '../view/mateCard';
-import { SQUAD_ORDERS, SQUAD_WORDS } from '../view/squadPad';
+import { TEMPERS } from '../sim/squad';
+import { SQUAD_ORDERS, SQUAD_WORDS, TEMPER_WORDS } from '../view/squadPad';
 import { MATE_GREEN } from '../view/squadView';
 import { BoardPainter, INK } from './BoardPainter';
-import { drawSquadSign, pressZone, setZone } from './squadSign';
+import { drawSquadSign, drawTemperSign, pressZone, setZone } from './squadSign';
 
 const DEPTH = 128;
 const SURE_MS = 4000; // the second press on SELL or LET GO must come within this time
@@ -16,12 +17,13 @@ export interface MateWindowHooks {
   onOrder(order: SquadOrder): void;
   /** A long press on CLOSE: the list of distances over it. */
   onHold(over: Rect): void;
+  onTemper(shipId: number, temper: SquadTemper): void;
   onMen(shipId: number, men: number): void;
   onLeave(shipId: number, how: 'sell' | 'free'): void;
 }
 
-type Button = 'body' | 'cross' | SquadOrder | 'less' | 'more' | 'sell' | 'free';
-const BUTTONS: readonly Button[] = ['body', 'cross', ...SQUAD_ORDERS, 'less', 'more', 'sell', 'free'];
+type Button = 'body' | 'cross' | SquadOrder | SquadTemper | 'less' | 'more' | 'sell' | 'free';
+const BUTTONS: readonly Button[] = ['body', 'cross', ...SQUAD_ORDERS, ...TEMPERS, 'less', 'more', 'sell', 'free'];
 
 export class MateWindow {
   private readonly ui: BoardPainter;
@@ -80,6 +82,7 @@ export class MateWindow {
       this.sure = { how: b, until: this.scene.time.now + SURE_MS };
       return;
     }
+    if (b === 'peaceful' || b === 'guard' || b === 'hunter') return this.hooks.onTemper(id, b);
     this.hooks.onOrder(b);
   }
 
@@ -92,7 +95,7 @@ export class MateWindow {
     this.drawn = key;
     this.box = l.box;
     this.orderRect = l.orders[0]!;
-    const rects: Record<Button, Rect | null> = { body: l.box, cross: l.cross, close: l.orders[0]!, attack: l.orders[1]!, away: l.orders[2]!, mend: l.orders[3]!, less: c.men.back > 0 ? l.men.less : null, more: c.men.over > 0 ? l.men.more : null, sell: l.sell, free: l.free };
+    const rects: Record<Button, Rect | null> = { body: l.box, cross: l.cross, close: l.orders[0]!, attack: l.orders[1]!, away: l.orders[2]!, mend: l.orders[3]!, peaceful: l.tempers[0]!, guard: l.tempers[1]!, hunter: l.tempers[2]!, less: c.men.back > 0 ? l.men.less : null, more: c.men.over > 0 ? l.men.more : null, sell: l.sell, free: l.free };
     BUTTONS.forEach((b, i) => setZone(this.zones[i]!, rects[b]));
     const u = this.ui;
     u.begin();
@@ -105,7 +108,8 @@ export class MateWindow {
     c.rows.forEach(([label, value], i) => {
       const r = l.rows[i]!;
       u.text('small', label, r.x, r.y, '#8fa8bc', 0, 60);
-      u.text('small', value, r.x + r.w, r.y, '#ffffff', 1, r.w - 62);
+      if (i === 4) u.text('small', value, r.x, r.y + 12, '#ffffff', 0, r.w); // (the word for her master is long: under its label)
+      else u.text('small', value, r.x + r.w, r.y, '#ffffff', 1, r.w - 62);
     });
     SQUAD_ORDERS.forEach((o, i) => {
       const r = l.orders[i]!;
@@ -113,6 +117,15 @@ export class MateWindow {
       u.plate(r, on ? 0x2f7d3a : 0x183454, on ? 0xffffff : 0x7896af);
       drawSquadSign(u.g, o, { ...r, y: r.y + 3, h: 16 }, 1);
       u.text('small', SQUAD_WORDS[o], r.x + r.w / 2, r.y + r.h - 12, '#ffffff', 0.5, r.w - 4);
+    });
+    u.text('small', 'ORDER NOW', l.heads[0].x, l.heads[0].y, '#8fa8bc', 0, 4 * l.orders[0]!.w);
+    u.text('small', 'HER TEMPER: ALWAYS', l.heads[1].x, l.heads[1].y, '#8fa8bc', 0, l.box.x + l.box.w - l.heads[1].x - 6);
+    TEMPERS.forEach((t, i) => {
+      const r = l.tempers[i]!;
+      const on = t === c.temper;
+      u.plate(r, on ? 0x6a4a1c : 0x183454, on ? 0xffe066 : 0x7896af);
+      drawTemperSign(u.g, t, { ...r, y: r.y + 3, h: 16 }, 1);
+      u.text('small', TEMPER_WORDS[t], r.x + r.w / 2, r.y + r.h - 12, '#ffffff', 0.5, r.w - 4);
     });
     const step = (r: Rect, words: string, on: boolean): void => {
       u.plate(r, on ? INK.blue : INK.dim, on ? 0xcfe6f7 : INK.edge);

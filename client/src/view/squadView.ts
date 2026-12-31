@@ -2,9 +2,9 @@
 // Pure: no Phaser (scenes/SquadPad.ts draws it).
 import { wholeCrew } from '../sim/condition';
 import { SHIP_CLASSES } from '../sim/data';
-import { SQUAD, isMate, mateEntry, matesOf } from '../sim/squad';
+import { SQUAD, isMate, mateEntry, mateFights, matesOf, temperOf } from '../sim/squad';
 import type { KeepOffer } from '../sim/squad';
-import type { ShipState, SimEvent, World } from '../sim/types';
+import type { BotState, ShipState, SimEvent, SquadTemper, World } from '../sim/types';
 import type { HudLayout, Rect } from './hudLayout';
 import type { TaskPin } from './jobPins';
 
@@ -33,9 +33,16 @@ export function mateDoes(world: World, ship: ShipState): { word: string; good: b
   if (order === 'mend' && bot?.mode !== 'flee') return { word: 'MEND|squad', good: true }; // CR-4b2
   if (bot?.mode === 'flee' || bot?.mode === 'repair') return { word: 'RUNS', good: false };
   if (bot && bot.enemyId >= 0 && !bot.escortRecall && (bot.mode === 'engage' || bot.mode === 'chase' || bot.mode === 'ram')) return { word: 'FIGHTS', good: true };
+  if (bot && order !== 'attack' && firesFromHerPlace(world, ship, bot)) return { word: 'FIGHTS', good: true };
   if (order === 'attack') return { word: 'ATTACKS', good: true };
   if (far > SQUAD.behindM) return { word: 'FAR BEHIND', good: false };
   return { word: order === 'close' ? 'CLOSE|squad' : 'WITH YOU', good: true };
+}
+
+/** CR-4b3: she keeps her place (CLOSE, or peaceful) and has a foe near enough to fire at. */
+function firesFromHerPlace(world: World, ship: ShipState, bot: BotState): boolean {
+  const foe = bot.enemyId < 0 ? undefined : world.ships.find((s) => s.id === bot.enemyId);
+  return !!foe && !foe.sunk && !foe.struck && Math.hypot(foe.x - ship.x, foe.y - ship.y) <= SQUAD.answerM && mateFights(world, ship, bot, foe, foe);
 }
 
 export interface MatePlate {
@@ -49,6 +56,7 @@ export interface MatePlate {
   does: { word: string; good: boolean };
   /** UI-12: hull, men and metres too; else only her name and what she does. */
   full: boolean;
+  temper: SquadTemper; // CR-4b3: a small sign beside her name
 }
 
 const HURT = 0.75; // (what a crew can mend at sea)
@@ -84,6 +92,7 @@ export function matePlates(world: World, me: ShipState, l: Pick<HudLayout, 'mini
     men: `${wholeCrew(ship)}/${SHIP_CLASSES[ship.shipClass]?.crew ?? 0} MEN`,
     hull: Math.max(0, Math.min(1, ship.hull / Math.max(1, SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 1))),
     does: mateDoes(world, ship),
+    temper: temperOf(mateEntry(world, ship.id)),
   }));
 }
 
@@ -111,7 +120,7 @@ export function squadMessage(e: SimEvent, world: World, myId: number): { title: 
   const name = mateName(world.ships.find((s) => s.id === e.otherId));
   switch (e.what) {
     case 'joined':
-      return { title: `${name} SAILS WITH YOU`, line: 'SHE KEEPS ASTERN OF YOU AND FIGHTS WHOM YOU FIGHT. WHAT SHE DOES IS ON YOUR NAME', good: true, toast: false }; // (the card of the choice says it at length)
+      return { title: `${name} SAILS WITH YOU`, line: 'SHE KEEPS ASTERN OF YOU. PRESS HER PLATE TO CHOOSE HER TEMPER: PEACEFUL, GUARD OR HUNTER. WHAT SHE DOES IS ON YOUR NAME', good: true, toast: false }; // (the card of the choice says it at length)
     case 'behind':
       return { title: `FALLS BEHIND: ${name}`, line: 'EASE YOUR SAILS OR LIE TO UNTIL SHE IS UP. ON A ROUTE YOUR HELMSMAN DOES IT HIMSELF', good: false, toast: true };
     case 'back':
@@ -127,6 +136,7 @@ export function squadMessage(e: SimEvent, world: World, myId: number): { title: 
     case 'mended':
       return { title: `MENDED: ${name}`, line: 'HER CREW DID WHAT CAN BE DONE AT SEA (HULL 75%). SHE COMES BACK TO YOU', good: true, toast: true };
     case 'ordered':
+    case 'temper':
       return null; // (only for the log)
     case 'sold':
       return { title: `FOR SALE: ${name}`, line: 'SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE', good: true, toast: true };

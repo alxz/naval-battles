@@ -256,5 +256,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | FLAG-1 | Флаги на кораблях | Сделано 30 дек, `dev-log-flag-1-ru.md` |
 | NAV-2 | Спутник не отстаёт | Сделано 30 дек, `dev-log-nav-2-ru.md` |
 | NAV-3 | Новая лавировка всем ботам | Сделано 30 дек, `dev-log-nav-3-ru.md` |
+| CR-4b3 | Характер спутника | Сделано 30 дек, `dev-log-cr-4b3-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

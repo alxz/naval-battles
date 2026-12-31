@@ -10,7 +10,7 @@ import { helmPadLayout } from './helmPad';
 import { crossRects, hudLayout, overlaps } from './hudLayout';
 import type { Rect } from './hudLayout';
 import { mateCard, mateCardLayout } from './mateCard';
-import { SQUAD_SIGNS, askOrder, distanceList, orderNow, squadPadLayout } from './squadPad';
+import { SQUAD_SIGNS, TEMPER_SIGNS, askOrder, distanceList, orderNow, squadPadLayout } from './squadPad';
 import { mateDoes, matePlates, squadMessage } from './squadView';
 import { changeSetup, touchSetup } from './touchSetup';
 
@@ -64,6 +64,10 @@ describe('CR-4b: he gives an order', () => {
     expect(askOrder(w, me, 'attack', foe.id, null)!.command).toBeNull();
     delete w.career!.squad;
     expect(askOrder(w, me, 'close', null, null)).toBeNull(); // no companion: the key C calls friends as before
+  });
+
+  it('CR-4b3: the signs of the tempers are 11 x 11 too', () => {
+    for (const s of Object.values(TEMPER_SIGNS)) expect(s.length === 11 && s.every((x) => x.length === 11)).toBe(true);
   });
 
   it('the signs are 11 x 11', () => {
@@ -122,7 +126,7 @@ describe('CR-4b: her card', () => {
     for (const [width, height, touch] of [[640, 360, false], [563, 260, true], [422, 195, true], [379, 214, true], [590, 410, true]] as const) {
       const l = mateCardLayout(width, height, touch, height - 130);
       expect(inside(l.box, width, height), `${width}x${height}`).toBe(true);
-      const parts = [l.cross, ...l.orders, l.men.less, l.men.more, l.sell, l.free];
+      const parts = [l.cross, ...l.orders, ...l.tempers, l.men.less, l.men.more, l.sell, l.free];
       parts.forEach((a, i) => {
         expect(a.x >= l.box.x && a.y >= l.box.y && a.x + a.w <= l.box.x + l.box.w && a.y + a.h <= l.box.y + l.box.h).toBe(true);
         parts.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false));

@@ -8,12 +8,17 @@ import { headingRadToBearingDeg, twaDeg } from '../../sim/angles';
 import { SHIP_CLASSES, BOTS, ISLANDS } from '../../sim/data';
 import { distanceToLand } from '../../sim/land';
 import { PORTS } from '../../sim/port';
+import { isMate, mateEntry, mateReason, temperOf } from '../../sim/squad';
+import type { MateReason } from '../../sim/squad';
 import type { ShipState, SimEvent, World } from '../../sim/types';
 import { who, hullOf, clock, placeText, portName, conditionText, helmOrderWords, youShipId } from './words';
 import type { ArenaLog } from '../arenaLog';
 
 /** A ship that spawns closer to land than this gets a WARNING line. */
 export const SPAWN_LAND_WARN_M = 60;
+
+const MATE_WHY: Record<MateReason, string> = { order: 'the captain ordered it', fired: 'she fired on us', helps: 'the captain fights her', job: 'a job of the captain', name: 'an enemy of the captain by his name' };
+const MATE_AGAIN_SECONDS = 30;
 
 /** What this chapter takes from the book. */
 type Book = Pick<
@@ -66,6 +71,22 @@ export class FightChapter {
   private shots = new Map<number, { balls: number; hits: number; hullLost: number }>();
   sunkShips: string[] = [];
 
+  private mateFire = new Map<number, { at: number; targetId: number }>();
+
+  /** CR-4b3: at whom a companion fires, and why; one line for each target, again after a while. */
+  private mateShot(now: number, world: World, shipId: number): void {
+    const ship = world.ships.find((s) => s.id === shipId);
+    const bot = world.bots.find((b) => b.shipId === shipId);
+    if (!ship || !bot) return;
+    const last = this.mateFire.get(shipId);
+    if (last?.targetId === bot.enemyId && now - last.at < MATE_AGAIN_SECONDS) return;
+    this.mateFire.set(shipId, { at: now, targetId: bot.enemyId });
+    const foe = world.ships.find((s) => s.id === bot.enemyId);
+    const why = foe ? mateReason(world, ship, bot, foe, foe) : null;
+    const temper = temperOf(mateEntry(world, shipId)).toUpperCase();
+    this.log.add(now, `SQUADRON: ${who(world, shipId)} (${temper}) FIRES at ${foe ? `${who(world, foe.id)}, ${Math.round(Math.hypot(foe.x - ship.x, foe.y - ship.y))} m` : 'a ship that is gone'}: ${why ? MATE_WHY[why] : 'the last shots of a fight that is over'}`);
+  }
+
   /** M3 step 7c: count a win or a loss for the skill levels of this ship (ships without skills are left out). */
   private skillTally(ship: ShipState | undefined, what: 'wins' | 'losses'): void {
     if (!ship || ship.seamanship === undefined) return;
@@ -112,6 +133,7 @@ export class FightChapter {
     }
     if (e.type === 'gunFired') {
       this.shotsOf(e.shipId).balls += e.balls ?? 1;
+      if (isMate(world, e.shipId)) this.mateShot(now, world, e.shipId);
       if (e.side === 'stern') this.sternSalvos++;
       if (e.side === 'bow') this.bowShots++;
     }

@@ -6,7 +6,7 @@ import { helmPadLayout } from '../../view/helmPad';
 import { hudLayout } from '../../view/hudLayout';
 import type { Rect } from '../../view/hudLayout';
 import { mateCard, mateCardLayout } from '../../view/mateCard';
-import { askOrder, distanceNow, freeOrder, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
+import { TEMPER_SAYS, askOrder, distanceNow, freeOrder, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
 import { mateInFight, matePlates } from '../../view/squadView';
 import { DistanceList } from '../DistanceList';
 import { MateWindow } from '../MateWindow';
@@ -42,6 +42,10 @@ export class SquadControl {
     this.card = new MateWindow(this.sea, {
       onOrder: (o) => void this.order(o),
       onHold: (over) => this.openList(over),
+      onTemper: (mateId, temper) => {
+        this.sea.sim.queueCommand({ type: 'squadTemper', shipId: this.sea.myId, temper, mateId });
+        this.sea.say(TEMPER_SAYS[temper], true, 4000);
+      },
       onMen: (mateId, men) => this.sea.sim.queueCommand({ type: 'squadMen', shipId: this.sea.myId, mateId, men }),
       onLeave: (mateId, how) => this.sea.sim.queueCommand({ type: 'squadLeave', shipId: this.sea.myId, mateId, how }),
     });

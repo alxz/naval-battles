@@ -47,6 +47,7 @@ function sea(keep = true): Sea {
     beat(w, me, ship(2));
     expect(applyPrizeChoice(w, me, ship(2), 'keep')).toBe(true);
     step({ w }, ...w.events);
+    w.career!.squad![0]!.temper = 'hunter'; // CR-4b3: the way of CR-4a; the other tempers: squadTemper.test.ts
   }
   return { w, me, ship, bot: (id) => w.bots.find((b) => b.shipId === id)! };
 }

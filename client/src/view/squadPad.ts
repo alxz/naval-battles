@@ -6,7 +6,7 @@ import { factionOf, neutralTo } from '../sim/career';
 import { SQUAD, attackProblem, matesOf } from '../sim/squad';
 import { seaWork } from '../sim/repair';
 import type { AttackProblem } from '../sim/squad';
-import type { Command, ShipState, SquadOrder, World } from '../sim/types';
+import type { Command, ShipState, SquadOrder, SquadTemper, World } from '../sim/types';
 import type { HelmPadLayout } from './helmPad';
 import { crossRects } from './hudLayout';
 import type { HudLayout, Rect } from './hudLayout';
@@ -79,6 +79,23 @@ export const nextDistance = (now: number | null): number => CLOSE_STEPS[(CLOSE_S
 
 /** The order at work (of the first companion: one order for all). */
 export const orderNow = (world: World): SquadOrder | null => world.career?.squad?.[0]?.order ?? null;
+
+// --- CR-4b3: her temper ---------------------------------------------------------------------------------------------------
+
+export const TEMPER_WORDS: Record<SquadTemper, string> = { peaceful: 'PEACEFUL', guard: 'GUARD|temper', hunter: 'HUNTER|temper' };
+/** What a temper means, said when he chooses it. */
+export const TEMPER_SAYS: Record<SquadTemper, string> = {
+  peaceful: 'PEACEFUL: SHE ANSWERS FIRE, STARTS NOTHING',
+  guard: 'GUARD: SHE HELPS WHERE YOU FIGHT, STAYS NEAR YOU',
+  hunter: `HUNTER: SHE GOES FOR YOUR ENEMIES WITHIN ${SQUAD.guardM} M`,
+};
+/** 11 x 11 signs: a white flag; a shield; a sword and a target. */
+export const TEMPER_SIGNS: Record<SquadTemper, readonly string[]> = {
+  peaceful: ['.b.........', '.bwwwwwww..', '.bwwwwwwww.', '.bwwwwwwww.', '.bwwwwwwww.', '.bwwwwwww..', '.b.........', '.b.........', '.b.........', '.b.........', '.b.........'],
+  guard: ['.ggggggggg.', '.gGGGwGGGg.', '.gGGGwGGGg.', '.gGwwwwwGg.', '.gGGGwGGGg.', '.gGGGwGGGg.', '.gGGGwGGGg.', '..gGGwGGg..', '..gGGGGGg..', '...gGGGg...', '....ggg....'],
+  hunter: ['...rrrrr...', '..r.....r..', '.r...r...r.', 'r....r....r', 'r...rrr...r', 'r.rrrwrrr.r', 'r...rrr...r', 'r....r....r', '.r...r...r.', '..r.....r..', '...rrrrr...'],
+};
+export const TEMPER_INK: Readonly<Record<string, number>> = { b: 0xb08050, w: 0xffffff, g: 0xcfe6f7, G: 0x2f6fae, r: 0xff7a5a };
 
 const REFUSED: Record<AttackProblem, string> = {
   noTarget: 'NO SHIP TO ATTACK ON YOUR CARD',

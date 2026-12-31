@@ -43,7 +43,7 @@ function sea(): Sea {
   Object.assign(foe, { nation: 'spain', team: 2, shipClass: 'sloop', hull: 264, crew: 40, x: 6200, y: -3000, speed: 0 });
   Object.assign(other, { nation: 'england', team: 1, shipClass: 'sloop', hull: 264, crew: 40, x: 6000, y: -3200, speed: 0 });
   w.bots = [her, foe, other].map((s) => newBot(s.id, -1, w));
-  w.career!.squad = [{ shipId: her.id }];
+  w.career!.squad = [{ shipId: her.id, temper: 'hunter' }]; // CR-4b3: the way of CR-4a
   me.foes = ['spain'];
   her.foes = ['spain'];
   w.events = [];
@@ -129,7 +129,7 @@ describe('CR-4b: the three orders', () => {
     expect(news(run(s))).toEqual([]);
     s.foe.struck = { byShipId: 2, seconds: 0, aloneSeconds: 0 };
     expect(news(run(s))).toEqual(['beaten']);
-    expect(s.mate()).toEqual({ shipId: s.her.id });
+    expect(s.mate()).toEqual({ shipId: s.her.id, temper: 'hunter' });
     delete s.foe.struck;
     orderSquad(s.w, s.me, 'attack', s.foe.id);
     for (const x of s.w.sight!) x.contacts = [];

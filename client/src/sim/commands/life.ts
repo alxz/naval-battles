@@ -3,7 +3,7 @@ import { governorDeal } from '../governor';
 import { giveMap, startDig } from '../treasure';
 import { abandonContract, acceptContract } from '../contracts';
 import { buyRefit } from '../shipyard';
-import { orderSquad } from '../squad';
+import { orderSquad, setTemper } from '../squad';
 import { giveMen, partWith } from '../squadCare';
 import { mendName } from '../goodName';
 import { answerIncident } from '../aboard';
@@ -16,6 +16,7 @@ export const lifeCommands = {
   learnSkill: (world, ship, command) => learnSkill(world, ship, command.skill),
   governor: (world, ship, command) => governorDeal(world, ship, command.deal, command.faction),
   squadOrder: (world, ship, command) => void orderSquad(world, ship, command.order, command.targetId, command.mateId, command.distM),
+  squadTemper: (world, ship, command) => void setTemper(world, ship, command.temper, command.mateId),
   squadMen: (world, ship, command) => void giveMen(world, ship, command.mateId, command.men),
   squadLeave: (world, ship, command) => void partWith(world, ship, command.mateId, command.how),
   acceptContract: (world, ship, command) => acceptContract(world, ship, command.offer),

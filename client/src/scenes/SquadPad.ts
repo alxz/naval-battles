@@ -7,7 +7,7 @@ import type { SquadPadLayout } from '../view/squadPad';
 import { MATE_GREEN, shortNames } from '../view/squadView';
 import type { MatePlate } from '../view/squadView';
 import { BoardPainter, INK } from './BoardPainter';
-import { drawSquadSign, pressZone, setZone } from './squadSign';
+import { drawSquadSign, drawTemperSign, pressZone, setZone } from './squadSign';
 
 const DEPTH = 106; // with the HUD, under every card and window
 const OPEN_MS = 6000; // the squares of a touch screen close by themselves
@@ -102,7 +102,8 @@ export class SquadPad {
     const ink = p.does.good ? '#ffe066' : '#ff9a8a';
     if (this.touch()) {
       // UI-12: big letters on a phone: her name, what she does; the numbers when they matter
-      u.text('wide', name, r.x + 5, r.y, MATE_GREEN, 0, r.w - 10);
+      drawTemperSign(u.g, p.temper, { x: right - 11, y: r.y + 3, w: 11, h: 11 }, 1);
+      u.text('wide', name, r.x + 5, r.y, MATE_GREEN, 0, r.w - 24);
       u.text('wide', p.does.word, r.x + 5, r.y + (p.full ? 13 : 15), ink, 0, r.w - 10);
       if (p.full) this.hull(p, r.y + 30 + (r.h < 40 ? 0 : 1));
       if (r.h < 40) return;
@@ -110,10 +111,12 @@ export class SquadPad {
       return void u.text('main', p.metres, right, r.y + 36, '#cfe6f7', 1);
     }
     if (!p.full) {
-      u.text('small', name, r.x + 5, r.y + 3, MATE_GREEN, 0, r.w - 10);
-      return void u.text('small', p.does.word, r.x + 5, r.y + 13, ink, 0, r.w - 10);
+      drawTemperSign(u.g, p.temper, { x: right - 11, y: r.y + 6, w: 11, h: 11 }, 1);
+      u.text('small', name, r.x + 5, r.y + 3, MATE_GREEN, 0, r.w - 24);
+      return void u.text('small', p.does.word, r.x + 5, r.y + 13, ink, 0, r.w - 24);
     }
-    u.text('small', name, r.x + 5, r.y + 4, MATE_GREEN, 0, r.w - 48);
+    drawTemperSign(u.g, p.temper, { x: r.x + 4, y: r.y + 2, w: 11, h: 11 }, 1);
+    u.text('small', name, r.x + 18, r.y + 4, MATE_GREEN, 0, r.w - 61);
     u.text('small', p.metres, right, r.y + 4, '#cfe6f7', 1);
     this.hull(p, r.y + 15);
     u.text('small', p.men, r.x + 5, r.y + 22, '#cfe6f7', 0);

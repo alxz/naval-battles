@@ -22,7 +22,7 @@ import { nearestPort, portsOf } from './port';
 import { paramsOfCharacter } from './character';
 import { inCare } from './governorJobs';
 import { recallEscort, guideOf, onDuty } from './convoy';
-import { SQUAD, captainOfMate, dangerFor, isMate, mateEntry, mayRest, recallMate } from './squad';
+import { SQUAD, captainOfMate, dangerFor, isMate, mateEntry, mateFights, mayRest, recallMate, temperOf } from './squad';
 import { protectedByPort } from './law';
 import { BOTS, DAMAGE, SHIP_CLASSES, SURRENDER, PRIZE } from './data';
 import { nextRandom } from './random';
@@ -217,7 +217,7 @@ function doDuty(captain: Captain, enemy: ShipState | undefined): Command[] | nul
     const order = mateEntry(world, id)?.order; // CR-4b
     if (order === 'away') return keepAway(captain);
     if (order === 'mend') return keepAway(captain, SQUAD.mendDangerM); // CR-4b2: the same, but nearer enemies only
-    if (order === 'close') return keepClose(captain, enemy);
+    if (order === 'close' || (order === undefined && temperOf(mateEntry(world, id)) === 'peaceful')) return keepClose(captain, enemy); // CR-4b3: a peaceful one leaves her place for nobody
     if (recallMate(world, ship, bot, enemy)) return keepStation(captain);
     return null;
   }
@@ -232,11 +232,12 @@ function doDuty(captain: Captain, enemy: ShipState | undefined): Command[] | nul
   return null;
 }
 
-/** CR-4b, the order CLOSE: she holds her place beside him whatever comes, and her guns answer from there. */
+/** CR-4b, the order CLOSE (CR-4b3: and a peaceful companion): she holds her place beside him whatever comes, and her guns answer from there. */
 function keepClose(captain: Captain, enemy: ShipState | undefined): Command[] {
-  const { bot, ship, p } = captain;
+  const { world, bot, ship, p } = captain;
   const commands = keepStation(captain);
-  if (!enemy || enemy.sunk || enemy.struck) return commands;
+  const real = enemy && world.ships.find((s) => s.id === enemy.id);
+  if (!enemy || !real || enemy.sunk || enemy.struck || !mateFights(world, ship, bot, enemy, real)) return commands; // (who runs, or was called a foe a moment ago, gets no more fire)
   const duel = { ...measure(captain, enemy), commands };
   bot.mode = 'engage'; // (a ship on her way does not fire: sim/bot/fire.ts)
   useGuns(duel, { ramming: false, goIn: false, enemySafe: protectedByPort(enemy, duel.ports), mine: p });

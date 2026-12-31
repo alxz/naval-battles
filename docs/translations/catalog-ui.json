@@ -1404,7 +1404,7 @@
  {
   "en": "A MERCHANT CANNOT FIGHT BESIDE YOU",
   "where": [
-   "view/squadView.ts:104"
+   "view/squadView.ts:113"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1524,7 +1524,7 @@
  {
   "en": "A PORT MENDS HER AND FILLS HER CREW FOR YOUR GOLD",
   "where": [
-   "view/mateCard.ts:51"
+   "view/mateCard.ts:54"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2490,7 +2490,7 @@
  {
   "en": "AT PEACE WITH YOU ({0}). ATTACK AGAIN = WAR",
   "where": [
-   "view/squadPad.ts:116"
+   "view/squadPad.ts:133"
   ],
   "uses": 1,
   "placeholders": [
@@ -2530,8 +2530,8 @@
  {
   "en": "ATTACKS",
   "where": [
-   "view/squadView.ts:36",
-   "view/squadView.ts:63"
+   "view/squadView.ts:37",
+   "view/squadView.ts:71"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3883,7 +3883,7 @@
  {
   "en": "CHAIN",
   "where": [
-   "view/mateCard.ts:39",
+   "view/mateCard.ts:41",
    "view/shipConsole.ts:111"
   ],
   "uses": 2,
@@ -4131,7 +4131,7 @@
   "en": "CLOSE|squad",
   "where": [
    "view/squadPad.ts:17",
-   "view/squadView.ts:38"
+   "view/squadView.ts:39"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4179,7 +4179,7 @@
  {
   "en": "COME ALONGSIDE TO SEND MEN",
   "where": [
-   "view/mateCard.ts:26"
+   "view/mateCard.ts:28"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4245,7 +4245,7 @@
  {
   "en": "COMES BACK: {0}",
   "where": [
-   "view/squadView.ts:126"
+   "view/squadView.ts:135"
   ],
   "uses": 1,
   "placeholders": [
@@ -4707,7 +4707,7 @@
  {
   "en": "DONE: {0}",
   "where": [
-   "view/squadView.ts:122"
+   "view/squadView.ts:131"
   ],
   "uses": 1,
   "placeholders": [
@@ -4766,7 +4766,7 @@
  {
   "en": "EASE YOUR SAILS OR LIE TO UNTIL SHE IS UP. ON A ROUTE YOUR HELMSMAN DOES IT HIMSELF",
   "where": [
-   "view/squadView.ts:116"
+   "view/squadView.ts:125"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5101,7 +5101,7 @@
  {
   "en": "FALLS BEHIND: {0}",
   "where": [
-   "view/squadView.ts:116"
+   "view/squadView.ts:125"
   ],
   "uses": 1,
   "placeholders": [
@@ -5135,7 +5135,7 @@
  {
   "en": "FAR BEHIND",
   "where": [
-   "view/squadView.ts:37"
+   "view/squadView.ts:38"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5242,9 +5242,10 @@
   "en": "FIGHTS",
   "where": [
    "view/squadView.ts:35",
-   "view/squadView.ts:63"
+   "view/squadView.ts:36",
+   "view/squadView.ts:71"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 8
  },
@@ -5402,7 +5403,7 @@
  {
   "en": "FOR SALE: {0}",
   "where": [
-   "view/squadView.ts:132"
+   "view/squadView.ts:142"
   ],
   "uses": 1,
   "placeholders": [
@@ -5593,7 +5594,7 @@
  {
   "en": "FROM CAPTAIN LEVEL {0} ON",
   "where": [
-   "view/squadView.ts:102"
+   "view/squadView.ts:111"
   ],
   "uses": 1,
   "placeholders": [
@@ -6390,7 +6391,7 @@
  {
   "en": "GOES HOME: {0}",
   "where": [
-   "view/squadView.ts:134"
+   "view/squadView.ts:144"
   ],
   "uses": 1,
   "placeholders": [
@@ -6487,7 +6488,7 @@
  {
   "en": "GRAPE",
   "where": [
-   "view/mateCard.ts:41",
+   "view/mateCard.ts:43",
    "view/shipConsole.ts:90"
   ],
   "uses": 2,
@@ -6631,6 +6632,24 @@
    "{1}"
   ],
   "maxLen": 51
+ },
+ {
+  "en": "GUARD: SHE HELPS WHERE YOU FIGHT, STAYS NEAR YOU",
+  "where": [
+   "view/squadPad.ts:89"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 62
+ },
+ {
+  "en": "GUARD|temper",
+  "where": [
+   "view/squadPad.ts:85"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 16
  },
  {
   "en": "GUIDE",
@@ -7195,7 +7214,7 @@
  {
   "en": "HER CREW DID WHAT CAN BE DONE AT SEA (HULL 75%). SHE COMES BACK TO YOU",
   "where": [
-   "view/squadView.ts:128"
+   "view/squadView.ts:137"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7248,6 +7267,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 22
+ },
+ {
+  "en": "HER TEMPER: ALWAYS",
+  "where": [
+   "scenes/MateWindow.ts:122"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 23
  },
  {
   "en": "HERO",
@@ -7360,7 +7388,7 @@
  {
   "en": "HULL",
   "where": [
-   "view/mateCard.ts:38",
+   "view/mateCard.ts:40",
    "view/shipConsole.ts:67",
    "view/targetInfo.ts:84"
   ],
@@ -7476,6 +7504,26 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 8
+ },
+ {
+  "en": "HUNTER: SHE GOES FOR YOUR ENEMIES WITHIN {0} M",
+  "where": [
+   "view/squadPad.ts:90"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 60
+ },
+ {
+  "en": "HUNTER|temper",
+  "where": [
+   "view/squadPad.ts:85"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 17
  },
  {
   "en": "HYDRA SINKS!",
@@ -8636,7 +8684,7 @@
  {
   "en": "LET HER GO",
   "where": [
-   "scenes/MateWindow.ts:132",
+   "scenes/MateWindow.ts:145",
    "view/shortMessage.ts:66"
   ],
   "uses": 2,
@@ -9019,7 +9067,7 @@
  {
   "en": "LOST HER: {0}",
   "where": [
-   "view/squadView.ts:124"
+   "view/squadView.ts:133"
   ],
   "uses": 1,
   "placeholders": [
@@ -9332,7 +9380,7 @@
  {
   "en": "MEN: YOU {0}, SHE {1}",
   "where": [
-   "scenes/MateWindow.ts:124"
+   "scenes/MateWindow.ts:137"
   ],
   "uses": 1,
   "placeholders": [
@@ -9355,7 +9403,7 @@
  {
   "en": "MENDED: {0}",
   "where": [
-   "view/squadView.ts:128"
+   "view/squadView.ts:137"
   ],
   "uses": 1,
   "placeholders": [
@@ -9621,7 +9669,7 @@
  {
   "en": "NAME: {0}: {1}",
   "where": [
-   "view/eventNews.ts:203"
+   "view/eventNews.ts:204"
   ],
   "uses": 1,
   "placeholders": [
@@ -10204,7 +10252,7 @@
  {
   "en": "NO SHIP TO ATTACK ON YOUR CARD",
   "where": [
-   "view/squadPad.ts:84"
+   "view/squadPad.ts:101"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10533,7 +10581,7 @@
  {
   "en": "NOT IN A BOARDING",
   "where": [
-   "view/mateCard.ts:26"
+   "view/mateCard.ts:28"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10680,7 +10728,7 @@
  {
   "en": "NOTHING TO MEND AT SEA: THE REST IS WORK FOR A PORT",
   "where": [
-   "view/squadPad.ts:112"
+   "view/squadPad.ts:129"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11196,6 +11244,15 @@
   "maxLen": 14
  },
  {
+  "en": "ORDER NOW",
+  "where": [
+   "scenes/MateWindow.ts:121"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 12
+ },
+ {
   "en": "ORDERS",
   "where": [
    "scenes/Chart.ts:190",
@@ -11498,6 +11555,24 @@
    "{1}"
   ],
   "maxLen": 36
+ },
+ {
+  "en": "PEACEFUL",
+  "where": [
+   "view/squadPad.ts:85"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 10
+ },
+ {
+  "en": "PEACEFUL: SHE ANSWERS FIRE, STARTS NOTHING",
+  "where": [
+   "view/squadPad.ts:88"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 55
  },
  {
   "en": "PIERRE TEACHES IT TO SAW. IT LEARNS THE NOISE",
@@ -12690,7 +12765,7 @@
  {
   "en": "SAILS",
   "where": [
-   "view/mateCard.ts:40",
+   "view/mateCard.ts:42",
    "view/shipConsole.ts:68"
   ],
   "uses": 2,
@@ -12892,7 +12967,7 @@
  {
   "en": "SELL HER ~{0}",
   "where": [
-   "view/mateCard.ts:46"
+   "view/mateCard.ts:48"
   ],
   "uses": 1,
   "placeholders": [
@@ -12997,7 +13072,7 @@
  {
   "en": "SHE ATTACKS YOUR TARGET",
   "where": [
-   "view/squadPad.ts:117"
+   "view/squadPad.ts:134"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13033,7 +13108,7 @@
  {
   "en": "SHE HAS HER PLACE ASTERN",
   "where": [
-   "view/squadView.ts:118"
+   "view/squadView.ts:127"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13042,7 +13117,7 @@
  {
   "en": "SHE HAS STRUCK: BOARD HER",
   "where": [
-   "view/squadPad.ts:87"
+   "view/squadPad.ts:104"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13051,7 +13126,7 @@
  {
   "en": "SHE HOISTS HER OLD FLAG AND IS NO COMPANION OF YOURS ANY MORE",
   "where": [
-   "view/squadView.ts:134"
+   "view/squadView.ts:144"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13069,7 +13144,7 @@
  {
   "en": "SHE IS ONE OF OURS",
   "where": [
-   "view/squadPad.ts:85"
+   "view/squadPad.ts:102"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13118,8 +13193,8 @@
  {
   "en": "SHE JUDGES BY HERSELF NOW",
   "where": [
-   "view/squadPad.ts:100",
-   "view/squadPad.ts:109"
+   "view/squadPad.ts:117",
+   "view/squadPad.ts:126"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13135,18 +13210,18 @@
   "maxLen": 65
  },
  {
-  "en": "SHE KEEPS ASTERN OF YOU AND FIGHTS WHOM YOU FIGHT. WHAT SHE DOES IS ON YOUR NAME",
+  "en": "SHE KEEPS ASTERN OF YOU. PRESS HER PLATE TO CHOOSE HER TEMPER: PEACEFUL, GUARD OR HUNTER. WHAT SHE DOES IS ON YOUR NAME",
   "where": [
-   "view/squadView.ts:114"
+   "view/squadView.ts:123"
   ],
   "uses": 1,
   "placeholders": [],
-  "maxLen": 104
+  "maxLen": 155
  },
  {
   "en": "SHE KEEPS HER PLACE BESIDE YOU",
   "where": [
-   "view/squadPad.ts:110"
+   "view/squadPad.ts:127"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13155,7 +13230,7 @@
  {
   "en": "SHE KEEPS {0} M FROM YOU",
   "where": [
-   "view/squadPad.ts:107"
+   "view/squadPad.ts:124"
   ],
   "uses": 1,
   "placeholders": [
@@ -13166,7 +13241,7 @@
  {
   "en": "SHE LEAVES THE FIGHT AND WAITS",
   "where": [
-   "view/squadPad.ts:111"
+   "view/squadPad.ts:128"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13175,7 +13250,7 @@
  {
   "en": "SHE LIES TO AND MENDS",
   "where": [
-   "view/squadPad.ts:112"
+   "view/squadPad.ts:129"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13213,7 +13288,7 @@
  {
   "en": "SHE NEEDS {0}, HOLDS {1}",
   "where": [
-   "view/mateCard.ts:44"
+   "view/mateCard.ts:46"
   ],
   "uses": 1,
   "placeholders": [
@@ -13256,7 +13331,7 @@
  {
   "en": "SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE",
   "where": [
-   "view/squadView.ts:132"
+   "view/squadView.ts:142"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13287,7 +13362,7 @@
  {
   "en": "SHE WENT DOWN WITH YOUR MEN. LOOK FOR HER LIFEBOAT",
   "where": [
-   "view/squadView.ts:120"
+   "view/squadView.ts:129"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13425,7 +13500,7 @@
  {
   "en": "SHIPYARD: {0}",
   "where": [
-   "view/eventNews.ts:207"
+   "view/eventNews.ts:208"
   ],
   "uses": 1,
   "placeholders": [
@@ -13706,7 +13781,7 @@
  {
   "en": "SLOW DOWN TO SEND MEN",
   "where": [
-   "view/mateCard.ts:26"
+   "view/mateCard.ts:28"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14155,7 +14230,7 @@
  {
   "en": "SQUAD",
   "where": [
-   "scenes/SquadPad.ts:136",
+   "scenes/SquadPad.ts:139",
    "view/touchMenu.ts:44"
   ],
   "uses": 2,
@@ -14176,9 +14251,20 @@
   "maxLen": 36
  },
  {
+  "en": "SQUADRON: TEMPER {0}",
+  "where": [
+   "view/eventNews.ts:197"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 26
+ },
+ {
   "en": "SQUADRON: {0} ({1})",
   "where": [
-   "view/eventNews.ts:198"
+   "view/eventNews.ts:199"
   ],
   "uses": 1,
   "placeholders": [
@@ -14334,7 +14420,7 @@
  {
   "en": "STEADY",
   "where": [
-   "view/mateCard.ts:42"
+   "view/mateCard.ts:44"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14634,7 +14720,7 @@
  {
   "en": "SUNK: {0}",
   "where": [
-   "view/squadView.ts:120"
+   "view/squadView.ts:129"
   ],
   "uses": 1,
   "placeholders": [
@@ -14665,7 +14751,7 @@
  {
   "en": "SURE? AGAIN",
   "where": [
-   "scenes/MateWindow.ts:129"
+   "scenes/MateWindow.ts:142"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14674,7 +14760,7 @@
  {
   "en": "SURE? PRESS AGAIN",
   "where": [
-   "scenes/MateWindow.ts:129",
+   "scenes/MateWindow.ts:142",
    "view/paperTable.ts:62"
   ],
   "uses": 2,
@@ -14983,7 +15069,7 @@
  {
   "en": "TAKEN: {0}",
   "where": [
-   "view/squadView.ts:136"
+   "view/squadView.ts:146"
   ],
   "uses": 1,
   "placeholders": [
@@ -15701,7 +15787,7 @@
  {
   "en": "THE ENEMY SAILS HER NOW. BOARD HER AND SHE IS YOURS AGAIN",
   "where": [
-   "view/squadView.ts:136"
+   "view/squadView.ts:146"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16469,7 +16555,7 @@
  {
   "en": "THE PORT MENDS HER, NEW HANDS SIGN ON: YOUR GOLD",
   "where": [
-   "view/mateCard.ts:53"
+   "view/mateCard.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16627,7 +16713,7 @@
  {
   "en": "THE SEA IS QUIET: SHE TAKES HER PLACE ASTERN OF YOU AGAIN",
   "where": [
-   "view/squadView.ts:126"
+   "view/squadView.ts:135"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16738,7 +16824,7 @@
  {
   "en": "THE SHIP YOU SENT HER AGAINST IS BEATEN. SHE IS COMING BACK TO YOU",
   "where": [
-   "view/squadView.ts:122"
+   "view/squadView.ts:131"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16747,7 +16833,7 @@
  {
   "en": "THE SHIP YOU SENT HER AGAINST IS OUT OF SIGHT. SHE IS COMING BACK TO YOU",
   "where": [
-   "view/squadView.ts:124"
+   "view/squadView.ts:133"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18108,7 +18194,7 @@
  {
   "en": "TOO FAR FROM THE PORT, OR UNDER WAY",
   "where": [
-   "view/mateCard.ts:53"
+   "view/mateCard.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18155,7 +18241,7 @@
  {
   "en": "TOO FEW MEN: SHE NEEDS {0}",
   "where": [
-   "view/squadView.ts:105"
+   "view/squadView.ts:114"
   ],
   "uses": 1,
   "placeholders": [
@@ -19215,7 +19301,7 @@
  {
   "en": "WITH YOU",
   "where": [
-   "view/squadView.ts:38"
+   "view/squadView.ts:39"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19540,7 +19626,7 @@
  {
   "en": "YOU CANNOT SEE HER",
   "where": [
-   "view/squadPad.ts:88"
+   "view/squadPad.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19640,7 +19726,7 @@
  {
   "en": "YOU HAVE A COMPANION ALREADY",
   "where": [
-   "view/squadView.ts:103"
+   "view/squadView.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19894,7 +19980,7 @@
  {
   "en": "YOU NEED HIM ALIVE: BOARD HIM YOURSELF",
   "where": [
-   "view/squadPad.ts:86"
+   "view/squadPad.ts:103"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20171,7 +20257,7 @@
  {
   "en": "YOU {0}, SHE {1}",
   "where": [
-   "scenes/MateWindow.ts:124"
+   "scenes/MateWindow.ts:137"
   ],
   "uses": 1,
   "placeholders": [
@@ -23464,7 +23550,7 @@
  {
   "en": "{0} IS WITH YOU AGAIN",
   "where": [
-   "view/squadView.ts:118"
+   "view/squadView.ts:127"
   ],
   "uses": 1,
   "placeholders": [
@@ -24092,7 +24178,7 @@
   "en": "{0} SAILS WITH YOU",
   "where": [
    "view/boardingUi.ts:212",
-   "view/squadView.ts:114"
+   "view/squadView.ts:123"
   ],
   "uses": 2,
   "placeholders": [

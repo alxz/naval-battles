@@ -1,7 +1,7 @@
 // AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
 import type { IncidentAnswer } from './aboard';
 import type { RefitPlace, WoundKind } from './ship';
-import type { CaptainSkill, SquadOrder } from './world';
+import type { CaptainSkill, SquadOrder, SquadTemper } from './world';
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
 import type { AssaultMeans, CitadelChoice, ArmsKind, VillageDeed, VillageTrick, WatchKind } from './village';
 import type { AmmoType, Side } from './guns';
@@ -76,6 +76,7 @@ export type Command =
   | { type: 'mendName'; shipId: number; side: string } // REP-1: in a port: gold for one point of a bad name
   | { type: 'learnSkill'; shipId: number; skill: CaptainSkill } // CR-2: the free captain spends a point
   | { type: 'squadOrder'; shipId: number; order: SquadOrder | 'own'; targetId?: number; mateId?: number; distM?: number } // CR-4b: to his companions (or to one); own: judge by yourself
+  | { type: 'squadTemper'; shipId: number; temper: SquadTemper; mateId?: number } // CR-4b3: whom she fights when he gives no order
   | { type: 'squadMen'; shipId: number; mateId: number; men: number } // CR-4b: so many men go over to her (less than 0: come back)
   | { type: 'squadLeave'; shipId: number; mateId: number; how: 'sell' | 'free' } // CR-4b: she leaves him
   | { type: 'governor'; shipId: number; deal: GovernorDeal; faction: string } // CR-3a: in a port: buy a letter against this side, give it back, or pay for peace with this side

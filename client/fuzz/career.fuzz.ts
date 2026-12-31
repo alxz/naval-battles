@@ -10,6 +10,7 @@ import { Simulation } from '../src/sim/simulation';
 import { startWeather } from '../src/sim/weather';
 import { ENEMY_CLASS_WEIGHTS, createWorld, enemiesFor } from '../src/sim/world';
 import type { Command } from '../src/sim/types';
+import { crewCap } from '../src/sim/data';
 import { MINUTES, SEEDS, Troubles, copy, dice, differences, setDown, troublesOf } from './lib';
 import { fieldsFor } from './orders';
 
@@ -18,7 +19,7 @@ const STEP = 1 / 30 + 1e-9;
 const STEPS = 30;
 const TWIN_EVERY = 180 * STEPS;
 const TWIN_FOR = 50 * STEPS;
-const ASHORE_AND_AT_SEA = ['squadOrder', 'squadOrder', 'squadMen', 'governor', 'learnSkill', 'acceptContract', 'setAmmo', 'mendName', 'buyRefit', 'buyRumour', 'incident', 'diceStart', 'diceBid', 'diceCall', 'diceNext', 'board', 'fireAt', 'setRoute', 'dig', 'villageLand', 'villageAttack', 'villageRound', 'villageDeed', 'villageSiege', 'villageCrew'] as const;
+const ASHORE_AND_AT_SEA = ['squadOrder', 'squadOrder', 'squadTemper', 'squadMen', 'governor', 'learnSkill', 'acceptContract', 'setAmmo', 'mendName', 'buyRefit', 'buyRumour', 'incident', 'diceStart', 'diceBid', 'diceCall', 'diceNext', 'board', 'fireAt', 'setRoute', 'dig', 'villageLand', 'villageAttack', 'villageRound', 'villageDeed', 'villageSiege', 'villageCrew'] as const;
 
 /** A career as the game begins it (SeaScene.restart). */
 function career(seed: number): Simulation {
@@ -77,7 +78,7 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
       const prize = w.ships.find((s) => s.id !== ME && !s.sunk && !s.prizeOf && (s.shipClass === 'sloop' || s.shipClass === 'brigantine') && !w.boardings?.some((b) => b.attackerId === s.id || b.defenderId === s.id));
       if (prize) {
         setDown(me, { x: prize.x + 40, y: prize.y + 10 }, d);
-        me.crew = Math.max(me.crew ?? 0, 40);
+        me.crew = Math.max(me.crew ?? 0, Math.min(40, crewCap(me.shipClass))); // (a fluyt holds 18)
         prize.struck = { byShipId: ME, seconds: 0, aloneSeconds: 0 };
         w.captains![0]!.prizeWindow = { prizeId: prize.id, openedTick: w.tick };
         give('prizeDecision', { choice: 'keep' });

@@ -25,7 +25,7 @@ import { addGold } from './purse';
 import { seaWork } from './repair';
 import { captainOfMate, isMate, mateEntry, matesOf, shipOf } from './squadList';
 import { STEPS_PER_SECOND } from './time';
-import type { BotState, CareerState, Mate, ShipParams, ShipState, SquadOrder, World } from './types';
+import type { BotState, CareerState, Mate, ShipParams, ShipState, SquadOrder, SquadTemper, World } from './types';
 
 export type SquadParams = typeof squadJson;
 export const SQUAD: SquadParams = squadJson;
@@ -88,31 +88,80 @@ export function keepPrize(world: World, captor: ShipState, prize: ShipState, p: 
   world.bots = [...world.bots.filter((b) => b.shipId !== prize.id), bot];
   for (const b of world.bots) if (b.enemyId === prize.id && b.shipId !== prize.id && b.hitBy?.id !== prize.id) b.enemyId = -1;
   const c = world.career!;
-  c.squad = [...(c.squad ?? []), { shipId: prize.id }];
+  c.squad = [...(c.squad ?? []), { shipId: prize.id, ...(c.temper ? { temper: c.temper } : {}) }];
   world.events.push({ type: 'squadNews', shipId: captor.id, otherId: prize.id, what: 'joined' });
   return offer.men;
 }
 
 // --- whom she fights ------------------------------------------------------------------------------------------------------
 
-/** Is `real` (as the companion sees her: `known`) somebody to fire at? She starts nothing with a ship at peace with the captain. */
-export function mateFights(world: World, ship: ShipState, bot: BotState, known: ShipState, real: ShipState, p: SquadParams = SQUAD): boolean {
+export const temperOf = (m: Pick<Mate, 'temper'> | undefined): SquadTemper => m?.temper ?? 'peaceful';
+
+/** CR-4b3: why she fires at a ship: his order; who fired on them; whom he fires at; his enemy by a job, by his name. */
+export type MateReason = 'order' | 'fired' | 'helps' | 'job' | 'name';
+
+/**
+ * Is `real` (as the companion sees her: `known`) somebody to fire at, and why? She starts nothing with a ship at peace with the captain.
+ * CR-4b3: without an order her temper decides (absent = peaceful).
+ *   peaceful  answers who hit him or a companion (`answerHits`: one stray ball is no attack), within `answerM`, not one who runs away;
+ *   guard     that, and helps against whom he fires at, and against his enemies within `guardNearM` of him;
+ *   hunter    his enemies within `guardM` of him, and chases them (the way of CR-4a).
+ */
+export function mateReason(world: World, ship: ShipState, bot: BotState, known: ShipState, real: ShipState, p: SquadParams = SQUAD): MateReason | null {
   const c = world.career!;
-  if (real.id === c.shipId || isMate(world, real.id) || real.prizeOf?.captorId === c.shipId) return false;
-  if (world.contracts?.some((j) => j.shipId === c.shipId && j.kind === 'alive' && j.targetId === real.id)) return false; // he must take her alive: her sinking would lose the job
+  if (real.id === c.shipId || isMate(world, real.id) || real.prizeOf?.captorId === c.shipId) return null;
+  if (world.contracts?.some((j) => j.shipId === c.shipId && j.kind === 'alive' && j.targetId === real.id)) return null; // he must take her alive: her sinking would lose the job
   const mine = mateEntry(world, ship.id);
-  if (mine?.order === 'attack') return real.id === mine.targetId || bot.hitBy?.id === real.id; // CR-4b: her order, and who fires on her
-  if (bot.hitBy?.id === real.id) return true;
-  if (c.quarrels?.some((q) => q.id === real.id && q.hits >= p.quarrelHits && q.untilTick > world.tick)) return true;
+  if (mine?.order === 'attack') return real.id === mine.targetId ? 'order' : bot.hitBy?.id === real.id ? 'fired' : null; // CR-4b: her order, and who fires on her
+  const q = c.quarrels?.find((x) => x.id === real.id && x.untilTick > world.tick);
   const me = captainOfMate(world, ship.id);
-  if (!me || apart(known, me) > (mine?.order === 'close' ? p.closeGuardM : p.guardM)) return false;
-  return isEnemyOf(world, me, known, real);
+  const temper = temperOf(mine);
+  if (temper === 'hunter') {
+    if (bot.hitBy?.id === real.id) return 'fired';
+    if (q && q.hits >= p.quarrelHits) return q.fired ? 'fired' : 'helps';
+    if (!me || apart(known, me) > (mine?.order === 'close' ? p.closeGuardM : p.guardM)) return null;
+    return enemyBy(world, me, known, real);
+  }
+  if (Math.min(apart(known, ship), me ? apart(known, me) : Infinity) > p.answerM) return null;
+  if (temper === 'guard' && q && (q.his ?? 0) >= p.quarrelHits) return 'helps';
+  if (runsAway(known, me ?? ship, p)) return null;
+  if (q && (q.fired ?? 0) >= p.answerHits) return 'fired';
+  return temper === 'guard' && me && apart(known, me) <= p.guardNearM ? enemyBy(world, me, known, real) : null;
 }
+
+export const mateFights = (world: World, ship: ShipState, bot: BotState, known: ShipState, real: ShipState, p: SquadParams = SQUAD): boolean => mateReason(world, ship, bot, known, real, p) !== null;
+
+/** She has had enough: she sails away from him and is clear of his side already. */
+function runsAway(foe: ShipState, me: ShipState, p: SquadParams): boolean {
+  return apart(foe, me) > p.runFromM && foe.speed >= p.runMps && Math.cos(foe.headingRad - Math.atan2(foe.y - me.y, foe.x - me.x)) >= p.runCos;
+}
+
+const enemyBy = (world: World, me: ShipState, known: ShipState, real: ShipState): MateReason | null => (!isEnemyOf(world, me, known, real) ? null : hasJobOn(world, me, real) ? 'job' : 'name');
+
+/** A job of the captain is about this ship. */
+function hasJobOn(world: World, me: ShipState, real: ShipState): boolean {
+  return setAgainst(world, real.id, me.id) || !!world.contracts?.some((j) => j.shipId === me.id && (j.kind === 'hunt' || j.kind === 'warrant') && j.targetId === real.id);
+}
+
+/** CR-4b3: he chooses her temper (all his companions, or one); the next companion begins with it. */
+export function setTemper(world: World, me: ShipState, temper: SquadTemper, mateId?: number): boolean {
+  const c = world.career;
+  if (c?.shipId !== me.id || me.sunk || !TEMPERS.includes(temper)) return false;
+  const mates = (c.squad ?? []).filter((m) => mateId === undefined || m.shipId === mateId);
+  if (mates.length === 0) return false;
+  c.temper = temper;
+  for (const m of mates) {
+    m.temper = temper;
+    world.events.push({ type: 'squadNews', shipId: me.id, otherId: m.shipId, what: 'temper', temper });
+  }
+  return true;
+}
+
+export const TEMPERS: readonly SquadTemper[] = ['peaceful', 'guard', 'hunter'];
 
 /** Is she the captain's enemy, by his name, his jobs or her black sails? */
 export function isEnemyOf(world: World, me: ShipState, known: Pick<ShipState, 'nation'>, real: ShipState): boolean {
-  if (setAgainst(world, real.id, me.id)) return true;
-  if (world.contracts?.some((j) => j.shipId === me.id && (j.kind === 'hunt' || j.kind === 'warrant') && j.targetId === real.id)) return true;
+  if (hasJobOn(world, me, real)) return true;
   if (world.bots.some((b) => b.shipId === real.id && b.renegade)) return true;
   return known.nation !== undefined && !atPeace(me, factionOf(world, { ...real, nation: known.nation }));
 }
@@ -120,17 +169,20 @@ export function isEnemyOf(world: World, me: ShipState, known: Pick<ShipState, 'n
 /** The captain points at her (the call for help): for a while she is the companions' business. */
 export function pointAt(world: World, foeId: number, p: SquadParams = SQUAD): void {
   const c = world.career;
-  if (c) quarrel(world, c, foeId, p.quarrelHits, p);
+  if (c) quarrel(world, c, foeId, p.quarrelHits, p, 'his');
 }
 
-function quarrel(world: World, c: CareerState, id: number, hits: number, p: SquadParams): void {
-  const untilTick = world.tick + p.quarrelSeconds * STEPS_PER_SECOND;
-  const q = (c.quarrels ??= []).find((x) => x.id === id);
-  if (!q) c.quarrels.push({ id, hits, untilTick });
-  else {
-    q.hits = (q.untilTick > world.tick ? q.hits : 0) + hits;
-    q.untilTick = untilTick;
+/** `whose`: she fired on them (one hit counts one), or he fires at her. */
+function quarrel(world: World, c: CareerState, id: number, hits: number, p: SquadParams, whose: 'fired' | 'his'): void {
+  let q = (c.quarrels ??= []).find((x) => x.id === id);
+  if (q && q.untilTick <= world.tick) {
+    c.quarrels = c.quarrels.filter((x) => x !== q);
+    q = undefined;
   }
+  if (!q) c.quarrels.push((q = { id, hits: 0, untilTick: 0 }));
+  q.hits += hits;
+  q[whose] = (q[whose] ?? 0) + (whose === 'fired' ? 1 : hits);
+  q.untilTick = world.tick + p.quarrelSeconds * STEPS_PER_SECOND;
 }
 
 /**
@@ -141,8 +193,10 @@ export function recallMate(world: World, ship: ShipState, bot: BotState, enemy: 
   const me = captainOfMate(world, ship.id);
   if (!me) return false;
   const far = apart(ship, me);
-  if (far > (mateEntry(world, ship.id)?.order === 'attack' ? p.attackLeashM : p.leashM)) bot.escortRecall = true;
-  else if (far <= p.returnM) delete bot.escortRecall;
+  const mine = mateEntry(world, ship.id);
+  const guards = mine?.order !== 'attack' && temperOf(mine) === 'guard'; // CR-4b3: a guard stays near him
+  if (far > (mine?.order === 'attack' ? p.attackLeashM : guards ? p.guardLeashM : p.leashM)) bot.escortRecall = true;
+  else if (far <= (guards ? p.guardReturnM : p.returnM)) delete bot.escortRecall;
   if (!bot.escortRecall) return false;
   if (!enemy || enemy.sunk) return true;
   if ((bot.mode === 'flee' || bot.mode === 'repair') && ship.hull < (SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 0) * 0.5) return false;
@@ -221,6 +275,7 @@ export function orderSquad(world: World, me: ShipState, order: SquadOrder | 'own
     if (bot.mode === 'finish' || bot.mode === 'ram') bot.mode = 'chase';
     if (order === 'attack') {
       m.targetId = targetId!;
+      if (shipOf(world, targetId!)?.prizeOf) m.wasPrize = true; // CR-4b3: to win her back; before, the order was over at once
       delete bot.escortRecall;
       delete bot.fear;
       const hull = shipOf(world, m.shipId);
@@ -236,6 +291,7 @@ function dropOrder(m: Mate): void {
   delete m.order;
   delete m.distM;
   delete m.targetId;
+  delete m.wasPrize;
   delete m.calmTicks;
 }
 
@@ -263,7 +319,7 @@ function stepOrder(world: World, m: Mate, me: ShipState, ship: ShipState, p: Squ
     if (!seaWork(ship)) over('mended');
   } else if (m.order === 'attack') {
     const foe = shipOf(world, m.targetId ?? -1);
-    if (!foe || foe.sunk || foe.struck || foe.prizeOf || isMate(world, foe.id)) over('beaten');
+    if (!foe || foe.sunk || foe.struck || (foe.prizeOf && !m.wasPrize) || isMate(world, foe.id)) over('beaten');
     else if (world.sight && !contactOf(world, ship.id, foe.id) && !contactOf(world, me.id, foe.id)) over('gone');
   } else if (m.order === 'away') {
     const bot = world.bots.find((b) => b.shipId === ship.id);
@@ -296,8 +352,9 @@ export function stepSquad(world: World, c: CareerState, me: ShipState, p: SquadP
   }
   for (const e of world.events) {
     if (e.type !== 'hit' || e.byShipId < 0) continue;
-    if (e.shipId === me.id && !isMate(world, e.byShipId)) quarrel(world, c, e.byShipId, p.quarrelHits, p); // who fires on him is hers at once
-    else if (e.byShipId === me.id && !isMate(world, e.shipId) && e.shipId !== me.id) quarrel(world, c, e.shipId, 1, p); // a stray ball of his is no order
+    const ours = e.byShipId === me.id || isMate(world, e.byShipId);
+    if (!ours && (e.shipId === me.id || isMate(world, e.shipId))) quarrel(world, c, e.byShipId, p.quarrelHits, p, 'fired'); // who fires on him is hers at once
+    else if (e.byShipId === me.id && !isMate(world, e.shipId) && e.shipId !== me.id) quarrel(world, c, e.shipId, 1, p, 'his'); // a stray ball of his is no order
   }
   if (c.quarrels) c.quarrels = c.quarrels.filter((q) => q.untilTick > world.tick && !shipOf(world, q.id)?.sunk);
 

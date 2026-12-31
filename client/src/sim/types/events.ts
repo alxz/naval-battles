@@ -1,7 +1,7 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
 import type { IncidentAnswer, IncidentKind } from './aboard';
 import type { RefitPlace, ReputeWhy, WoundKind } from './ship';
-import type { CaptainSkill, SquadOrder } from './world';
+import type { CaptainSkill, SquadOrder, SquadTemper } from './world';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
 import type { BattleReport } from './report';
 import type { ReliefNews, SiegeNews, GunNews, TrailEnd, VillageDeed } from './village';
@@ -57,7 +57,7 @@ export type SimEvent =
   | { type: 'spoutHit'; shipId: number; spoutId: number; sails: number; hull: number; men: number } // LS-3
   | { type: 'spoutGone'; spoutId: number } // LS-3
   | { type: 'captainLevel'; shipId: number; level: number } // CR-2: his fame grew: a point to spend
-  | { type: 'squadNews'; shipId: number; otherId: number; what: 'joined' | 'behind' | 'back' | 'lost' | 'taken' | 'beaten' | 'gone' | 'calm' | 'sold' | 'freed' | 'mended' | 'ordered'; order?: SquadOrder | 'own'; distM?: number } // CR-4a: `otherId` = the companion
+  | { type: 'squadNews'; shipId: number; otherId: number; what: 'joined' | 'behind' | 'back' | 'lost' | 'taken' | 'beaten' | 'gone' | 'calm' | 'sold' | 'freed' | 'mended' | 'ordered' | 'temper'; temper?: SquadTemper; order?: SquadOrder | 'own'; distM?: number } // CR-4a: `otherId` = the companion
   | { type: 'learned'; shipId: number; skill: CaptainSkill; points: number } // CR-2
   | { type: 'surgeon'; shipId: number; men: number } // CR-2: after a fight: so many of the lost are on their feet again
   | { type: 'bargain'; shipId: number; gold: number; port: number; of: 'job' | 'prize' } // CR-2: he talked the port into paying more

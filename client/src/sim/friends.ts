@@ -8,7 +8,7 @@ import { FRIENDS, SHIP_CLASSES } from './data';
 import type { FriendParams } from './data';
 import { contactOf, sightOf } from './perception';
 import { isFree, neutralTo } from './career';
-import { isMate, pointAt } from './squad';
+import { isMate, mateEntry, pointAt, temperOf } from './squad';
 import { STEP_SECONDS } from './time';
 import type { ShipState, SimEvent, World } from './types';
 
@@ -78,7 +78,7 @@ export function callForHelp(world: World, me: ShipState, p: FriendParams = FRIEN
 
 /** The friends a call for help would reach now: able to come, close enough, seen by you. */
 export function helpersOf(world: World, me: ShipState, p: FriendParams = FRIENDS): ShipState[] {
-  return world.ships.filter((f) => canCome(world, f, me, { ...p, callRangeM: p.helpRangeM }) && (!world.sight || !!contactOf(world, me.id, f.id)?.visible) && world.bots.some((b) => b.shipId === f.id) && !!sightOf(world, f.id));
+  return world.ships.filter((f) => !(isMate(world, f.id) && temperOf(mateEntry(world, f.id)) === 'peaceful') && canCome(world, f, me, { ...p, callRangeM: p.helpRangeM }) && (!world.sight || !!contactOf(world, me.id, f.id)?.visible) && world.bots.some((b) => b.shipId === f.id) && !!sightOf(world, f.id));
 }
 
 /** Would a call send anyone now (the wait is over, a fight in view, a friend to reach)? The helmsman asks before he calls. */

@@ -194,6 +194,7 @@ const SPEAKERS: readonly Speaker[] = [
   },
   (e, { world, myId }) => {
     if (e.type === 'squadNews' && e.shipId === myId && e.what === 'ordered') return { title: '', line: '', good: true, log: `SQUADRON: ORDER ${(e.order ?? 'own').toUpperCase()}${e.distM !== undefined ? ` ${e.distM} M` : ''} (${mateState(world, myId, e.otherId)})`, unlisted: true };
+    if (e.type === 'squadNews' && e.shipId === myId && e.what === 'temper') return { title: '', line: '', good: true, log: `SQUADRON: TEMPER ${(e.temper ?? 'peaceful').toUpperCase()}`, unlisted: true };
     const m = squadMessage(e, world, myId); // CR-4a
     return m && maybeToast(m, 7000, `SQUADRON: ${m.title} (${mateState(world, myId, e.type === 'squadNews' ? e.otherId : -1)})`);
   },

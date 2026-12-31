@@ -419,6 +419,9 @@ function progress(world: World, c: Contract, ship: ShipState, ports: readonly Po
       const by = byId === undefined ? undefined : world.ships.find((s) => s.id === byId);
       return by && by.team === ship.team ? 'done' : 'gone';
     }
+    // CR-4b3 (your log 30 Dec: the French took the pirate he hunted, sold her, she sailed on as PETIT MOUSSE, and his job and his companion were still after her)
+    const captor = target.prizeOf && world.ships.find((s) => s.id === target.prizeOf!.captorId);
+    if (target.prizeOf && target.prizeOf.captorId !== ship.id && captor?.team !== ship.team) return 'gone';
     return 'going';
   }
   if (c.kind === 'epicMap' || c.kind === 'epicBeak') {

@@ -68,6 +68,7 @@ export type CaptainSkill = 'combat' | 'navigation' | 'trade' | 'surgeon';
 
 /** CR-0: the career of a free captain (his enemies are written on his ship: `ShipState.foes`). */
 /** CR-4b: keep close and fire from your place; attack this ship; out of the fight and wait. */
+export type SquadTemper = 'peaceful' | 'guard' | 'hunter'; // CR-4b3: whom she fights when he gives no order
 export type SquadOrder = 'close' | 'attack' | 'away' | 'mend'; // CR-4b2: mend = lie to and mend, wherever she is
 
 /** CR-4a: a companion of the free captain (sim/squad.ts). */
@@ -79,6 +80,8 @@ export interface Mate {
   distM?: number; // CR-4b2, CLOSE: metres of water between the two hulls
   targetId?: number; // ... whom to attack
   calmTicks?: number; // ... AWAY: how long the sea has been quiet
+  wasPrize?: boolean; // ... ATTACK: she was somebody's prize already when he gave the order (to win her back)
+  temper?: SquadTemper; // CR-4b3: absent = peaceful
 }
 
 export interface CareerState {
@@ -95,7 +98,8 @@ export interface CareerState {
   caught?: Record<number, { faction: string; shipClass: string }>; // CR-3a: ships he holds and has not decided about: the reward waits for that
   squad?: Mate[]; // CR-4a: the ships that sail with him
   closeM?: number; // NAV-2: the distance of his last order CLOSE
-  quarrels?: { id: number; hits: number; untilTick: number }[]; // CR-4a: who fired on him, or whom he fires at: his companions' business for a while
+  temper?: SquadTemper; // CR-4b3: the temper he chose last: a new companion begins with it
+  quarrels?: { id: number; hits: number; untilTick: number; fired?: number; his?: number }[]; // CR-4a: who fired on him, or whom he fires at: his companions' business for a while. CR-4b3: `fired` = her hits on him or his companions, `his` = his hits on her
   sunk: number;
   taken: number;
   villages: number;

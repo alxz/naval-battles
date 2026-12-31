@@ -1,19 +1,23 @@
 import type Phaser from 'phaser';
-import type { SquadOrder } from '../sim/types';
+import type { SquadOrder, SquadTemper } from '../sim/types';
 import type { Rect } from '../view/hudLayout';
-import { SQUAD_INK, SQUAD_SIGNS } from '../view/squadPad';
+import { SQUAD_INK, SQUAD_SIGNS, TEMPER_INK, TEMPER_SIGNS } from '../view/squadPad';
 
-/** CR-4b: the 11 x 11 sign of an order in the middle of `r`, `k` pixels a dot. */
-export function drawSquadSign(g: Phaser.GameObjects.Graphics, o: SquadOrder, r: Rect, k: number): void {
+/** An 11 x 11 sign in the middle of `r`, `k` pixels a dot. */
+function drawSign(g: Phaser.GameObjects.Graphics, sign: readonly string[], inks: Readonly<Record<string, number>>, r: Rect, k: number): void {
   const x0 = Math.round(r.x + (r.w - 11 * k) / 2);
   const y0 = Math.round(r.y + (r.h - 11 * k) / 2);
-  SQUAD_SIGNS[o].forEach((line, j) => {
+  sign.forEach((line, j) => {
     for (let i = 0; i < line.length; i++) {
-      const ink = SQUAD_INK[line[i]!];
+      const ink = inks[line[i]!];
       if (ink !== undefined) g.fillStyle(ink, 1).fillRect(x0 + i * k, y0 + j * k, k, k);
     }
   });
 }
+/** CR-4b: the sign of an order. */
+export const drawSquadSign = (g: Phaser.GameObjects.Graphics, o: SquadOrder, r: Rect, k: number): void => drawSign(g, SQUAD_SIGNS[o], SQUAD_INK, r, k);
+/** CR-4b3: the sign of a temper. */
+export const drawTemperSign = (g: Phaser.GameObjects.Graphics, t: SquadTemper, r: Rect, k: number): void => drawSign(g, TEMPER_SIGNS[t], TEMPER_INK, r, k);
 
 const HOLD_MS = 450;
 
