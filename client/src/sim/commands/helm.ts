@@ -1,5 +1,6 @@
 import { startManoeuvre } from '../manoeuvre';
 import { newLife } from '../career';
+import { boardMate } from '../changeShip';
 import { callForHelp } from '../friends';
 import { callBoats } from '../towFree';
 import { normalizeAngle } from '../angles';
@@ -88,5 +89,5 @@ export const helmCommands = {
   callHelp: (world, ship) => world.events.push(callForHelp(world, ship)),
   /** AG-1 */
   callBoats: (world, ship) => callBoats(world, ship),
-  newLife: (world, ship, command) => newLife(world, ship, command.headingRad),
+  newLife: (world, ship, command) => command.aboard === undefined ? newLife(world, ship, command.headingRad) : boardMate(world, ship, command.aboard),
 } satisfies Partial<CommandHandlers>;

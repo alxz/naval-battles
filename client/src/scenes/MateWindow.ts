@@ -11,7 +11,8 @@ import { BoardPainter, INK } from './BoardPainter';
 import { drawSquadSign, drawTemperSign, pressZone, setZone } from './squadSign';
 
 const DEPTH = 128;
-const SURE_MS = 4000; // the second press on SELL or LET GO must come within this time
+const WHY_MS = 4000;
+const SURE_MS = 4000; // the second press on CHANGE SHIPS, SELL or LET GO must come within this time
 
 export interface MateWindowHooks {
   onOrder(order: SquadOrder): void;
@@ -20,10 +21,12 @@ export interface MateWindowHooks {
   onTemper(shipId: number, temper: SquadTemper): void;
   onMen(shipId: number, men: number): void;
   onLeave(shipId: number, how: 'sell' | 'free'): void;
+  /** CR-4c: he changes ships with her. */
+  onSwap(shipId: number): void;
 }
 
-type Button = 'body' | 'cross' | SquadOrder | SquadTemper | 'less' | 'more' | 'sell' | 'free';
-const BUTTONS: readonly Button[] = ['body', 'cross', ...SQUAD_ORDERS, ...TEMPERS, 'less', 'more', 'sell', 'free'];
+type Button = 'body' | 'cross' | SquadOrder | SquadTemper | 'less' | 'more' | 'swap' | 'sell' | 'free';
+const BUTTONS: readonly Button[] = ['body', 'cross', ...SQUAD_ORDERS, ...TEMPERS, 'less', 'more', 'swap', 'sell', 'free'];
 
 export class MateWindow {
   private readonly ui: BoardPainter;
@@ -34,7 +37,9 @@ export class MateWindow {
   /** Where CLOSE stands while the card is open. */
   orderRect: Rect | null = null;
   private drawn = '';
-  private sure: { how: 'sell' | 'free'; until: number } | null = null;
+  private refused: string | null = null; // CR-4c: why no change of ships now; told on the card when he asks
+  private whyUntil = 0;
+  private sure: { how: 'swap' | 'sell' | 'free'; until: number } | null = null;
   /** Whose card is open. */
   shipId: number | null = null;
 
@@ -61,6 +66,7 @@ export class MateWindow {
   close(): void {
     this.shipId = null;
     this.sure = null;
+    this.whyUntil = 0;
     this.box = null;
     this.orderRect = null;
     if (this.drawn === '') return;
@@ -74,10 +80,14 @@ export class MateWindow {
     if (id === null || b === 'body') return;
     if (b === 'cross') return this.close();
     if (b === 'less' || b === 'more') return this.hooks.onMen(id, b === 'more' ? MEN_STEP : -MEN_STEP);
-    if (b === 'sell' || b === 'free') {
+    if (b === 'swap' && this.refused) {
+      this.whyUntil = this.scene.time.now + WHY_MS;
+      return;
+    }
+    if (b === 'swap' || b === 'sell' || b === 'free') {
       if (this.sure?.how === b && this.scene.time.now < this.sure.until) {
         this.close();
-        return this.hooks.onLeave(id, b);
+        return b === 'swap' ? this.hooks.onSwap(id) : this.hooks.onLeave(id, b);
       }
       this.sure = { how: b, until: this.scene.time.now + SURE_MS };
       return;
@@ -89,13 +99,15 @@ export class MateWindow {
   /** Every frame while it is open. */
   show(l: MateCardLayout, c: MateCard, now: SquadOrder | null): void {
     if (this.sure && this.scene.time.now >= this.sure.until) this.sure = null;
+    this.refused = c.swap;
     const sure = this.sure?.how ?? null;
-    const key = JSON.stringify([l, c, now, sure]);
+    const why = c.swap && this.scene.time.now < this.whyUntil ? c.swap : null;
+    const key = JSON.stringify([l, c, now, sure, why]);
     if (key === this.drawn) return;
     this.drawn = key;
     this.box = l.box;
     this.orderRect = l.orders[0]!;
-    const rects: Record<Button, Rect | null> = { body: l.box, cross: l.cross, close: l.orders[0]!, attack: l.orders[1]!, away: l.orders[2]!, mend: l.orders[3]!, peaceful: l.tempers[0]!, guard: l.tempers[1]!, hunter: l.tempers[2]!, less: c.men.back > 0 ? l.men.less : null, more: c.men.over > 0 ? l.men.more : null, sell: l.sell, free: l.free };
+    const rects: Record<Button, Rect | null> = { body: l.box, cross: l.cross, close: l.orders[0]!, attack: l.orders[1]!, away: l.orders[2]!, mend: l.orders[3]!, peaceful: l.tempers[0]!, guard: l.tempers[1]!, hunter: l.tempers[2]!, less: c.men.back > 0 ? l.men.less : null, more: c.men.over > 0 ? l.men.more : null, swap: l.swap, sell: l.sell, free: l.free };
     BUTTONS.forEach((b, i) => setZone(this.zones[i]!, rects[b]));
     const u = this.ui;
     u.begin();
@@ -136,11 +148,12 @@ export class MateWindow {
     const room = l.men.more.x - l.men.less.x - l.men.less.w - 8;
     u.text('main', [`MEN: YOU ${c.men.you}, SHE ${c.men.her}`, `YOU ${c.men.you}, SHE ${c.men.her}`], l.men.words.x, l.men.words.y, '#ffe066', 0.5, room);
     u.text('small', c.men.note, l.men.note.x, l.men.note.y, '#cfe6f7', 0.5, room);
-    u.text('small', c.port.words, l.port.x, l.port.y, c.port.good ? '#9fe870' : '#ff9a8a', 0.5, l.box.w - 12);
-    const leave = (r: Rect, words: string, asked: boolean): void => {
-      u.plate(r, asked ? INK.red : 0x3a2c1c, asked ? 0xffffff : 0xc0a070);
+    u.text('small', why ?? c.port.words, l.port.x, l.port.y, !why && c.port.good ? '#9fe870' : '#ff9a8a', 0.5, l.box.w - 12);
+    const leave = (r: Rect, words: string, asked: boolean, ink = 0x3a2c1c, edge = 0xc0a070): void => {
+      u.plate(r, asked ? INK.red : ink, asked ? 0xffffff : edge);
       u.text('small', asked ? ['SURE? PRESS AGAIN', 'SURE? AGAIN'] : words, r.x + r.w / 2, r.y + 10, '#fff4d0', 0.5, r.w - 6);
     };
+    leave(l.swap, 'CHANGE SHIPS', sure === 'swap' && !c.swap, c.swap ? INK.dim : INK.blue, c.swap ? INK.edge : 0xcfe6f7);
     leave(l.sell, c.sell, sure === 'sell');
     leave(l.free, 'LET HER GO', sure === 'free');
     u.end();

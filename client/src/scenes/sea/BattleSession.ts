@@ -114,20 +114,48 @@ export class BattleSession {
     const sloop = SHIP_CLASSES['sloop'];
     const blocked = (x: number, y: number): boolean => !!sloop && touchesLand({ ...me, x, y, headingRad: 0 }, sloop, ISLANDS);
     this.sea.sim.queueCommand({ type: 'newLife', shipId: this.sea.myId, headingRad: seaHeading(port.x, port.y, blocked) });
-    this.sea.banner.hide();
-    this.sea.sim.update(STEP_SECONDS);
-    this.sea.counters.sunkBy = 0;
-    this.sea.counters.capturedBy = 0;
-    this.sea.cameraCentre = null;
-    this.sea.elevationDeg = this.sea.ship(this.sea.myId)?.elevationDeg ?? 5;
-    this.sea.wake.clear();
-    this.sea.rebuildShipImages();
+    this.otherShip();
     const at = PORTS.find((p) => Math.hypot(p.x - port.x, p.y - port.y) < 5)?.name ?? 'PORT';
     const m = { title: 'A NEW SHIP', line: `A SLOOP AT ${at.toUpperCase()}, ${Math.floor(this.sea.ship(this.sea.myId)?.gold ?? 0)} GOLD LEFT. NOBODY KNOWS HER`, good: true };
     this.sea.messageLog.add({ atSeconds: worldSeconds(this.sea.sim.world), ...m });
     this.sea.boardToast = { toast: m, until: this.sea.time.now + toastMs(9000) };
     this.battleLog.add(this.sea.sim.world.tick * STEP_SECONDS, `CAREER: ${m.line}`);
     this.saveNow();
+  }
+
+  /** CR-4c: the career goes on aboard his companion. (She was lost in the last moment: the banner stays, with the sloop alone.) */
+  boardMate(mateId: number): void {
+    const me = this.sea.ship(this.sea.myId);
+    if (!me?.sunk) return;
+    this.sea.sim.queueCommand({ type: 'newLife', shipId: this.sea.myId, headingRad: 0, aboard: mateId });
+    this.sea.sim.update(STEP_SECONDS);
+    if (this.sea.ship(this.sea.myId)?.sunk) return;
+    this.freshEyes();
+    this.battleLog.add(this.sea.sim.world.tick * STEP_SECONDS, `CAREER: GOES ON ABOARD THE COMPANION, ${Math.floor(me.gold ?? 0)} GOLD LEFT`);
+    this.saveNow();
+  }
+
+  /** CR-4c: he and her master change ships. */
+  changeShips(mateId: number): void {
+    this.sea.sim.queueCommand({ type: 'squadSwap', shipId: this.sea.myId, mateId });
+    this.otherShip();
+    this.saveNow();
+  }
+
+  private otherShip(): void {
+    this.sea.sim.update(STEP_SECONDS);
+    this.freshEyes();
+  }
+
+  /** Another ship under his number: the camera, the guns and the pictures begin anew. */
+  private freshEyes(): void {
+    this.sea.banner.hide();
+    this.sea.counters.sunkBy = 0;
+    this.sea.counters.capturedBy = 0;
+    this.sea.cameraCentre = null;
+    this.sea.elevationDeg = this.sea.ship(this.sea.myId)?.elevationDeg ?? 5;
+    this.sea.wake.clear();
+    this.sea.rebuildShipImages();
   }
 
   /**

@@ -126,7 +126,7 @@ describe('CR-4b: her card', () => {
     for (const [width, height, touch] of [[640, 360, false], [563, 260, true], [422, 195, true], [379, 214, true], [590, 410, true]] as const) {
       const l = mateCardLayout(width, height, touch, height - 130);
       expect(inside(l.box, width, height), `${width}x${height}`).toBe(true);
-      const parts = [l.cross, ...l.orders, ...l.tempers, l.men.less, l.men.more, l.sell, l.free];
+      const parts = [l.cross, ...l.orders, ...l.tempers, l.men.less, l.men.more, l.swap, l.sell, l.free];
       parts.forEach((a, i) => {
         expect(a.x >= l.box.x && a.y >= l.box.y && a.x + a.w <= l.box.x + l.box.w && a.y + a.h <= l.box.y + l.box.h).toBe(true);
         parts.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false));
@@ -137,7 +137,7 @@ describe('CR-4b: her card', () => {
 
   it('every news of hers has its words', () => {
     const { w, her } = sea();
-    for (const what of ['beaten', 'gone', 'calm', 'sold', 'freed'] as const) expect(squadMessage({ type: 'squadNews', shipId: 1, otherId: her.id, what }, w, 1)?.title).toContain('HOPE');
+    for (const what of ['beaten', 'gone', 'calm', 'sold', 'freed', 'swapped'] as const) expect(squadMessage({ type: 'squadNews', shipId: 1, otherId: her.id, what }, w, 1)?.title).toContain('HOPE');
   });
 });
 

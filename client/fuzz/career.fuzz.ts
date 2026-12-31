@@ -19,7 +19,7 @@ const STEP = 1 / 30 + 1e-9;
 const STEPS = 30;
 const TWIN_EVERY = 180 * STEPS;
 const TWIN_FOR = 50 * STEPS;
-const ASHORE_AND_AT_SEA = ['squadOrder', 'squadOrder', 'squadTemper', 'squadMen', 'governor', 'learnSkill', 'acceptContract', 'setAmmo', 'mendName', 'buyRefit', 'buyRumour', 'incident', 'diceStart', 'diceBid', 'diceCall', 'diceNext', 'board', 'fireAt', 'setRoute', 'dig', 'villageLand', 'villageAttack', 'villageRound', 'villageDeed', 'villageSiege', 'villageCrew'] as const;
+const ASHORE_AND_AT_SEA = ['squadOrder', 'squadOrder', 'squadTemper', 'squadMen', 'squadSwap', 'governor', 'learnSkill', 'acceptContract', 'setAmmo', 'mendName', 'buyRefit', 'buyRumour', 'incident', 'diceStart', 'diceBid', 'diceCall', 'diceNext', 'board', 'fireAt', 'setRoute', 'dig', 'villageLand', 'villageAttack', 'villageRound', 'villageDeed', 'villageSiege', 'villageCrew'] as const;
 
 /** A career as the game begins it (SeaScene.restart). */
 function career(seed: number): Simulation {
@@ -50,7 +50,7 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
   const w = sim.world;
   const where = (): string => `seed ${seed} tick ${w.tick}, after ${last.slice(-5).join(' ; ')}`;
   const give = (type: string, more: object = {}): void => {
-    const command = { type, shipId: ME, ...(type === 'newLife' ? { headingRad: 1 } : fieldsFor(type, w, ME, d)), ...more } as unknown as Command;
+    const command = { type, shipId: ME, ...(type === 'newLife' ? { headingRad: 1, ...(d.yes() && w.career?.squad?.[0] ? { aboard: w.career.squad[0].shipId } : {}) } : fieldsFor(type, w, ME, d)), ...more } as unknown as Command;
     last.push(JSON.stringify(command));
     if (last.length > 12) last.shift();
     sim.queueCommand(command);

@@ -186,7 +186,7 @@
  {
   "en": " (seed mod 6 = {0})",
   "where": [
-   "scenes/sea/BattleSession.ts:493"
+   "scenes/sea/BattleSession.ts:521"
   ],
   "uses": 1,
   "placeholders": [
@@ -263,7 +263,7 @@
  {
   "en": " FALSE FLAG {0} beyond {1} m",
   "where": [
-   "scenes/sea/BattleSession.ts:496"
+   "scenes/sea/BattleSession.ts:524"
   ],
   "uses": 1,
   "placeholders": [
@@ -1160,7 +1160,7 @@
  {
   "en": "A DRAW",
   "where": [
-   "scenes/Banner.ts:69",
+   "scenes/Banner.ts:93",
    "view/pauseStats.ts:86"
   ],
   "uses": 2,
@@ -1438,6 +1438,15 @@
   "maxLen": 38
  },
  {
+  "en": "A MERCHANT SHIP CANNOT BE YOUR COMPANION",
+  "where": [
+   "view/changeShip.ts:17"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 52
+ },
+ {
   "en": "A NEW GOAL",
   "where": [
    "scenes/sea/GoalKeeper.ts:153"
@@ -1467,8 +1476,8 @@
  {
   "en": "A NEW SHIP",
   "where": [
-   "scenes/sea/BattleSession.ts:126",
-   "scenes/sea/Plates.ts:317",
+   "scenes/sea/BattleSession.ts:119",
+   "scenes/sea/Plates.ts:318",
    "view/shortMessage.ts:99"
   ],
   "uses": 3,
@@ -1479,9 +1488,10 @@
   "en": "A NEW SLOOP",
   "where": [
    "scenes/sea/LanSession.ts:405",
-   "scenes/sea/LanSession.ts:425"
+   "scenes/sea/LanSession.ts:425",
+   "view/changeShip.ts:34"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 14
  },
@@ -1524,7 +1534,7 @@
  {
   "en": "A PORT MENDS HER AND FILLS HER CREW FOR YOUR GOLD",
   "where": [
-   "view/mateCard.ts:54"
+   "view/mateCard.ts:59"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1647,7 +1657,7 @@
  {
   "en": "A SLOOP AT {0}, {1} GOLD LEFT. NOBODY KNOWS HER",
   "where": [
-   "scenes/sea/BattleSession.ts:126"
+   "scenes/sea/BattleSession.ts:119"
   ],
   "uses": 1,
   "placeholders": [
@@ -1899,6 +1909,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 16
+ },
+ {
+  "en": "ABOARD: {0}",
+  "where": [
+   "view/changeShip.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 14
  },
  {
   "en": "ABOUT ",
@@ -2608,7 +2629,7 @@
  {
   "en": "All {0} enemies sunk",
   "where": [
-   "scenes/sea/Plates.ts:324"
+   "scenes/sea/Plates.ts:326"
   ],
   "uses": 1,
   "placeholders": [
@@ -2655,7 +2676,7 @@
  {
   "en": "B bot view  + / - zoom  ESC pause",
   "where": [
-   "scenes/sea/Plates.ts:180"
+   "scenes/sea/Plates.ts:181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3883,12 +3904,21 @@
  {
   "en": "CHAIN",
   "where": [
-   "view/mateCard.ts:41",
+   "view/mateCard.ts:45",
    "view/shipConsole.ts:111"
   ],
   "uses": 2,
   "placeholders": [],
   "maxLen": 7
+ },
+ {
+  "en": "CHANGE SHIPS",
+  "where": [
+   "scenes/MateWindow.ts:156"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 16
  },
  {
   "en": "CHART",
@@ -3930,7 +3960,7 @@
  {
   "en": "CHASE STOPPED",
   "where": [
-   "scenes/sea/Plates.ts:481"
+   "scenes/sea/Plates.ts:483"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4179,7 +4209,7 @@
  {
   "en": "COME ALONGSIDE TO SEND MEN",
   "where": [
-   "view/mateCard.ts:28"
+   "view/mateCard.ts:31"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4698,7 +4728,7 @@
  {
   "en": "DONE: ",
   "where": [
-   "scenes/sea/Plates.ts:226"
+   "scenes/sea/Plates.ts:227"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5403,7 +5433,7 @@
  {
   "en": "FOR SALE: {0}",
   "where": [
-   "view/squadView.ts:142"
+   "view/squadView.ts:146"
   ],
   "uses": 1,
   "placeholders": [
@@ -5963,7 +5993,7 @@
  {
   "en": "GOAL DONE!",
   "where": [
-   "scenes/sea/Plates.ts:326"
+   "scenes/sea/Plates.ts:328"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5972,7 +6002,7 @@
  {
   "en": "GOAL DONE: ",
   "where": [
-   "scenes/sea/Plates.ts:226"
+   "scenes/sea/Plates.ts:227"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6109,7 +6139,7 @@
  {
   "en": "GOAL LOST: ",
   "where": [
-   "scenes/sea/Plates.ts:226"
+   "scenes/sea/Plates.ts:227"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6201,7 +6231,7 @@
  {
   "en": "GOAL: ",
   "where": [
-   "scenes/sea/Plates.ts:226"
+   "scenes/sea/Plates.ts:227"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6391,7 +6421,7 @@
  {
   "en": "GOES HOME: {0}",
   "where": [
-   "view/squadView.ts:144"
+   "view/squadView.ts:148"
   ],
   "uses": 1,
   "placeholders": [
@@ -6488,7 +6518,7 @@
  {
   "en": "GRAPE",
   "where": [
-   "view/mateCard.ts:43",
+   "view/mateCard.ts:47",
    "view/shipConsole.ts:90"
   ],
   "uses": 2,
@@ -6762,7 +6792,7 @@
  {
   "en": "H hide this",
   "where": [
-   "scenes/sea/Plates.ts:180"
+   "scenes/sea/Plates.ts:181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6798,7 +6828,7 @@
  {
   "en": "HALF THE GOLD IS SAVED: {0}",
   "where": [
-   "scenes/sea/Plates.ts:318"
+   "scenes/sea/Plates.ts:320"
   ],
   "uses": 1,
   "placeholders": [
@@ -7271,7 +7301,7 @@
  {
   "en": "HER TEMPER: ALWAYS",
   "where": [
-   "scenes/MateWindow.ts:122"
+   "scenes/MateWindow.ts:134"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7388,7 +7418,7 @@
  {
   "en": "HULL",
   "where": [
-   "view/mateCard.ts:40",
+   "view/mateCard.ts:44",
    "view/shipConsole.ts:67",
    "view/targetInfo.ts:84"
   ],
@@ -7781,6 +7811,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 9
+ },
+ {
+  "en": "IN PORT: {0}",
+  "where": [
+   "view/changeShip.ts:34"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 16
  },
  {
   "en": "IN SIGHT",
@@ -8431,7 +8472,7 @@
  {
   "en": "LAN RULES: THE SEA DOES NOT WAIT",
   "where": [
-   "scenes/sea/BattleSession.ts:411"
+   "scenes/sea/BattleSession.ts:439"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8684,7 +8725,7 @@
  {
   "en": "LET HER GO",
   "where": [
-   "scenes/MateWindow.ts:145",
+   "scenes/MateWindow.ts:158",
    "view/shortMessage.ts:66"
   ],
   "uses": 2,
@@ -9103,7 +9144,7 @@
  {
   "en": "LOST: ",
   "where": [
-   "scenes/sea/Plates.ts:226"
+   "scenes/sea/Plates.ts:227"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9380,7 +9421,7 @@
  {
   "en": "MEN: YOU {0}, SHE {1}",
   "where": [
-   "scenes/MateWindow.ts:137"
+   "scenes/MateWindow.ts:149"
   ],
   "uses": 1,
   "placeholders": [
@@ -9879,6 +9920,33 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 12
+ },
+ {
+  "en": "NO CHANGE OF SHIPS IN A BOARDING",
+  "where": [
+   "view/changeShip.ts:14"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 42
+ },
+ {
+  "en": "NO CHANGE OF SHIPS: AN ENEMY IS NEAR",
+  "where": [
+   "view/changeShip.ts:15"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 47
+ },
+ {
+  "en": "NO COMPANION ANY MORE",
+  "where": [
+   "view/changeShip.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 27
  },
  {
   "en": "NO CONNECTION",
@@ -10449,6 +10517,15 @@
   "maxLen": 38
  },
  {
+  "en": "NOBODY KNOWS HER",
+  "where": [
+   "view/changeShip.ts:34"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 21
+ },
+ {
   "en": "NOBODY MINDS IN THE FIRST MINUTE",
   "where": [
    "view/goodName.ts:103"
@@ -10581,7 +10658,7 @@
  {
   "en": "NOT IN A BOARDING",
   "where": [
-   "view/mateCard.ts:28"
+   "view/mateCard.ts:31"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10765,7 +10842,7 @@
  {
   "en": "No battle log yet.\n",
   "where": [
-   "scenes/sea/BattleSession.ts:527"
+   "scenes/sea/BattleSession.ts:555"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11228,7 +11305,7 @@
  {
   "en": "OPEN THE PORT (THE ROUND i) AND TAKE A JOB FROM ITS BOARD. NOBODY IS YOUR ENEMY YET",
   "where": [
-   "scenes/sea/BattleSession.ts:236"
+   "scenes/sea/BattleSession.ts:264"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11246,7 +11323,7 @@
  {
   "en": "ORDER NOW",
   "where": [
-   "scenes/MateWindow.ts:121"
+   "scenes/MateWindow.ts:133"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11752,11 +11829,11 @@
  {
   "en": "PORT",
   "where": [
-   "scenes/sea/BattleSession.ts:125",
+   "scenes/sea/BattleSession.ts:118",
    "view/actionWord.ts:28",
    "view/boardingUi.ts:260"
   ],
-  "uses": 4,
+  "uses": 5,
   "placeholders": [],
   "maxLen": 5
  },
@@ -12697,8 +12774,8 @@
  {
   "en": "SAIL AGAIN",
   "where": [
-   "scenes/Banner.ts:39",
-   "scenes/Banner.ts:62"
+   "scenes/Banner.ts:52",
+   "scenes/Banner.ts:86"
   ],
   "uses": 2,
   "placeholders": [],
@@ -12765,7 +12842,7 @@
  {
   "en": "SAILS",
   "where": [
-   "view/mateCard.ts:42",
+   "view/mateCard.ts:46",
    "view/shipConsole.ts:68"
   ],
   "uses": 2,
@@ -12850,7 +12927,7 @@
   "en": "SAVE LOG",
   "where": [
    "scenes/ArenaResults.ts:118",
-   "scenes/Banner.ts:44",
+   "scenes/Banner.ts:57",
    "scenes/PauseMenu.ts:64"
   ],
   "uses": 3,
@@ -12877,6 +12954,15 @@
    "{1}"
   ],
   "maxLen": 143
+ },
+ {
+  "en": "SAVED: ABOARD YOUR COMPANION",
+  "where": [
+   "view/squadView.ts:144"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 36
  },
  {
   "en": "SAVED: {0}",
@@ -12967,7 +13053,7 @@
  {
   "en": "SELL HER ~{0}",
   "where": [
-   "view/mateCard.ts:48"
+   "view/mateCard.ts:53"
   ],
   "uses": 1,
   "placeholders": [
@@ -13126,7 +13212,7 @@
  {
   "en": "SHE HOISTS HER OLD FLAG AND IS NO COMPANION OF YOURS ANY MORE",
   "where": [
-   "view/squadView.ts:144"
+   "view/squadView.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13288,7 +13374,7 @@
  {
   "en": "SHE NEEDS {0}, HOLDS {1}",
   "where": [
-   "view/mateCard.ts:46"
+   "view/mateCard.ts:50"
   ],
   "uses": 1,
   "placeholders": [
@@ -13331,7 +13417,7 @@
  {
   "en": "SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE",
   "where": [
-   "view/squadView.ts:142"
+   "view/squadView.ts:146"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13467,6 +13553,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 42
+ },
+ {
+  "en": "SHIPS CHANGED: {0} FOLLOWS",
+  "where": [
+   "view/squadView.ts:142"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 34
  },
  {
   "en": "SHIPS, PORTS, VILLAGES LET YOU PASS",
@@ -13781,7 +13878,7 @@
  {
   "en": "SLOW DOWN TO SEND MEN",
   "where": [
-   "view/mateCard.ts:28"
+   "view/mateCard.ts:31"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14142,7 +14239,7 @@
  {
   "en": "SPACE next ship  T speed  L log",
   "where": [
-   "scenes/sea/Plates.ts:180"
+   "scenes/sea/Plates.ts:181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14420,7 +14517,7 @@
  {
   "en": "STEADY",
   "where": [
-   "view/mateCard.ts:44"
+   "view/mateCard.ts:48"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14751,7 +14848,7 @@
  {
   "en": "SURE? AGAIN",
   "where": [
-   "scenes/MateWindow.ts:142"
+   "scenes/MateWindow.ts:154"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14760,7 +14857,7 @@
  {
   "en": "SURE? PRESS AGAIN",
   "where": [
-   "scenes/MateWindow.ts:142",
+   "scenes/MateWindow.ts:154",
    "view/paperTable.ts:62"
   ],
   "uses": 2,
@@ -14866,7 +14963,7 @@
  {
   "en": "Sunk by the shore guns",
   "where": [
-   "scenes/sea/Plates.ts:319"
+   "scenes/sea/Plates.ts:321"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14875,7 +14972,7 @@
  {
   "en": "Sunk by the village guns",
   "where": [
-   "scenes/sea/Plates.ts:319"
+   "scenes/sea/Plates.ts:321"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14884,8 +14981,8 @@
  {
   "en": "Sunk by {0}",
   "where": [
-   "scenes/sea/Plates.ts:319",
-   "scenes/sea/Plates.ts:319"
+   "scenes/sea/Plates.ts:321",
+   "scenes/sea/Plates.ts:321"
   ],
   "uses": 2,
   "placeholders": [
@@ -15069,7 +15166,7 @@
  {
   "en": "TAKEN: {0}",
   "where": [
-   "view/squadView.ts:146"
+   "view/squadView.ts:150"
   ],
   "uses": 1,
   "placeholders": [
@@ -15203,7 +15300,7 @@
  {
   "en": "TEST: \"pirates hide\" is ON: bot pirates show a false flag beyond 300 m",
   "where": [
-   "scenes/sea/BattleSession.ts:481"
+   "scenes/sea/BattleSession.ts:509"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15212,7 +15309,7 @@
  {
   "en": "TEST: \"pirates hide\" is off",
   "where": [
-   "scenes/sea/BattleSession.ts:481"
+   "scenes/sea/BattleSession.ts:509"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15340,6 +15437,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 26
+ },
+ {
+  "en": "THE BOATS BROUGHT YOU ABOARD WITH HALF YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU",
+  "where": [
+   "view/squadView.ts:144"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 126
  },
  {
   "en": "THE BOATS PULL HER OFF: {0} S",
@@ -15787,7 +15893,7 @@
  {
   "en": "THE ENEMY SAILS HER NOW. BOARD HER AND SHE IS YOURS AGAIN",
   "where": [
-   "view/squadView.ts:146"
+   "view/squadView.ts:150"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16555,7 +16661,7 @@
  {
   "en": "THE PORT MENDS HER, NEW HANDS SIGN ON: YOUR GOLD",
   "where": [
-   "view/mateCard.ts:56"
+   "view/mateCard.ts:61"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18086,6 +18192,24 @@
   "maxLen": 13
  },
  {
+  "en": "TO CHANGE SHIPS BOTH MUST SLOW DOWN",
+  "where": [
+   "view/changeShip.ts:13"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 46
+ },
+ {
+  "en": "TO CHANGE SHIPS COME ALONGSIDE HER",
+  "where": [
+   "view/changeShip.ts:12"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 44
+ },
+ {
   "en": "TO MEND A BAD NAME: DO JOBS, OR PAY AT THE BOARD OF THEIR PORT",
   "where": [
    "view/goodName.ts:70"
@@ -18194,7 +18318,7 @@
  {
   "en": "TOO FAR FROM THE PORT, OR UNDER WAY",
   "where": [
-   "view/mateCard.ts:56"
+   "view/mateCard.ts:61"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18449,7 +18573,7 @@
  {
   "en": "Taken by the {0}'s boarders",
   "where": [
-   "scenes/sea/Plates.ts:311"
+   "scenes/sea/Plates.ts:312"
   ],
   "uses": 1,
   "placeholders": [
@@ -18694,7 +18818,7 @@
  {
   "en": "VICTORY!",
   "where": [
-   "scenes/Banner.ts:69",
+   "scenes/Banner.ts:93",
    "view/pauseStats.ts:86"
   ],
   "uses": 2,
@@ -19613,6 +19737,15 @@
   "maxLen": 46
  },
  {
+  "en": "YOU CANNOT CHANGE SHIPS NOW",
+  "where": [
+   "view/changeShip.ts:18"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 35
+ },
+ {
   "en": "YOU CANNOT PAY {0} GOLD FOR THE LOAD: THEFT. ",
   "where": [
    "view/goodName.ts:104"
@@ -19640,6 +19773,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 22
+ },
+ {
+  "en": "YOU COMMAND HER SHIP NOW. THE CREWS AND THE GUNS STAYED WHERE THEY WERE; YOUR GOLD CAME WITH YOU",
+  "where": [
+   "view/squadView.ts:142"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 125
  },
  {
   "en": "YOU CRY",
@@ -19832,6 +19974,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 21
+ },
+ {
+  "en": "YOU KEEP YOUR COMPANION",
+  "where": [
+   "view/changeShip.ts:34"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 30
  },
  {
   "en": "YOU LEAD",
@@ -20257,7 +20408,7 @@
  {
   "en": "YOU {0}, SHE {1}",
   "where": [
-   "scenes/MateWindow.ts:137"
+   "scenes/MateWindow.ts:149"
   ],
   "uses": 1,
   "placeholders": [
@@ -20309,7 +20460,7 @@
  {
   "en": "YOUR CAREER BEGINS",
   "where": [
-   "scenes/sea/BattleSession.ts:236"
+   "scenes/sea/BattleSession.ts:264"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20375,6 +20526,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 36
+ },
+ {
+  "en": "YOUR ENEMIES KNOW YOU",
+  "where": [
+   "view/changeShip.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 27
  },
  {
   "en": "YOUR ENEMY",
@@ -20595,6 +20755,15 @@
   "maxLen": 35
  },
  {
+  "en": "YOUR MEN ARE ASHORE: WAIT FOR THEM",
+  "where": [
+   "view/changeShip.ts:16"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 44
+ },
+ {
   "en": "YOUR MEN STAND ROUND THE VILLAGE",
   "where": [
    "view/siegeView.ts:98"
@@ -20771,7 +20940,7 @@
  {
   "en": "YOUR SHIP IS LOST",
   "where": [
-   "scenes/Banner.ts:69",
+   "scenes/Banner.ts:93",
    "scenes/sea/LanSession.ts:413"
   ],
   "uses": 2,
@@ -21678,7 +21847,7 @@
  {
   "en": "hits: you {0}  enemy {1}",
   "where": [
-   "scenes/sea/BattleSession.ts:410"
+   "scenes/sea/BattleSession.ts:438"
   ],
   "uses": 1,
   "placeholders": [
@@ -22541,7 +22710,7 @@
  {
   "en": "time {0}",
   "where": [
-   "scenes/sea/BattleSession.ts:406",
+   "scenes/sea/BattleSession.ts:434",
    "view/pauseStats.ts:67"
   ],
   "uses": 2,
@@ -22730,7 +22899,7 @@
  {
   "en": "white: she struck",
   "where": [
-   "scenes/sea/Plates.ts:432"
+   "scenes/sea/Plates.ts:434"
   ],
   "uses": 1,
   "placeholders": [],
@@ -24720,7 +24889,7 @@
  {
   "en": "{0} sunk, {1} trader{2} got away",
   "where": [
-   "scenes/sea/Plates.ts:324"
+   "scenes/sea/Plates.ts:326"
   ],
   "uses": 1,
   "placeholders": [
@@ -24858,6 +25027,19 @@
    "{2}"
   ],
   "maxLen": 46
+ },
+ {
+  "en": "{0} {1}%, {2} MEN",
+  "where": [
+   "view/changeShip.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}",
+   "{2}"
+  ],
+  "maxLen": 22
  },
  {
   "en": "{0} {1}, {2} GOLD PAID",

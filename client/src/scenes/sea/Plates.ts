@@ -3,6 +3,7 @@ import { loadableAmmo } from '../../sim/ammo';
 import { seaCause } from '../../sim/causes';
 import { villageOfOwner } from '../../sim/villageGuns';
 import { sailShare, crewShare } from '../../sim/condition';
+import { lossChoice } from '../../view/changeShip';
 import { ammoSlots, slotsInView } from '../../view/ammoIcons';
 import type { AmmoSlot } from '../../view/ammoIcons';
 import { PORTS, inSafeWater } from '../../sim/port';
@@ -315,6 +316,7 @@ export class Plates {
       this.sea.lan.lanRespawn(myShip); // MP-2: no end banner in a LAN game: a new sloop after a delay; the sea goes on
     } else if (myShip.sunk && this.sea.sim.world.career) {
       this.sea.banner.setButton('A NEW SHIP');
+      this.sea.banner.setChoice(lossChoice(this.sea.sim.world, myShip)); // CR-4c: or aboard his companion
       this.sea.banner.request('lose', takenLine !== '' ? takenLine : `HALF THE GOLD IS SAVED: ${this.sea.sim.world.career.purse ?? 0}`, this.sea.session.duelStats());
     } else if (myShip.sunk) this.sea.banner.request('lose', takenLine !== '' ? takenLine : this.sea.counters.sunkBy < 0 ? (seaCause(this.sea.counters.sunkBy) ? `Sunk by ${seaCause(this.sea.counters.sunkBy)}` : villageOfOwner(this.sea.counters.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sea.sim.world, this.sea.counters.sunkBy)}`, this.sea.session.duelStats());
     else if (!this.sea.sim.world.fleet && v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.sea.session.traderGone(sh, myShip))) {

@@ -2,6 +2,7 @@
 // Pure: no Phaser (scenes/MateWindow.ts draws it).
 import { ammoLeftOf } from '../sim/ammo';
 import { sailShare, wholeCrew } from '../sim/condition';
+import { swapProblem } from '../sim/changeShip';
 import { SHIP_CLASSES } from '../sim/data';
 import { safePortIndex } from '../sim/law';
 import { isDocked, mateAtPort, PORTS } from '../sim/port';
@@ -9,6 +10,7 @@ import { menProblem, menRoom, mateWorth } from '../sim/squadCare';
 import type { MenProblem } from '../sim/squadCare';
 import { mateEntry, temperOf } from '../sim/squad';
 import type { ShipState, SquadTemper, World } from '../sim/types';
+import { SWAP_REFUSALS } from './changeShip';
 import type { Rect } from './hudLayout';
 import { mateName } from './squadView';
 import { CHARACTER_WORDS } from './targetInfo';
@@ -19,6 +21,7 @@ export interface MateCard {
   rows: readonly [label: string, value: string][]; // two columns
   men: { you: number; her: number; over: number; back: number; note: string };
   port: { words: string; good: boolean };
+  swap: string | null; // CR-4c: why he cannot change ships with her now
   sell: string;
   temper: SquadTemper; // CR-4b3
 }
@@ -32,6 +35,7 @@ export function mateCard(world: World, me: ShipState, mate: ShipState): MateCard
   const params = SHIP_CLASSES[mate.shipClass];
   const character = world.bots.find((b) => b.shipId === mate.id)?.personality.character;
   const problem = menProblem(world, me, mate);
+  const refused = swapProblem(world, me, mate.id);
   const room = problem ? { over: 0, back: 0 } : menRoom(me, mate);
   return {
     name: mateName(mate),
@@ -45,6 +49,7 @@ export function mateCard(world: World, me: ShipState, mate: ShipState): MateCard
     ],
     men: { you: wholeCrew(me), her: wholeCrew(mate), ...room, note: problem ? MEN_NOTES[problem] : `SHE NEEDS ${params?.sailCrew ?? 1}, HOLDS ${params?.crew ?? 0}` },
     port: portLine(me, mate),
+    swap: refused && SWAP_REFUSALS[refused],
     sell: `SELL HER ~${mateWorth(mate)}`,
     temper: temperOf(mateEntry(world, mate.id)),
   };
@@ -66,6 +71,7 @@ export interface MateCardLayout {
   tempers: Rect[]; // CR-4b3: peaceful, guard, hunter
   men: { less: Rect; words: { x: number; y: number }; note: { x: number; y: number }; more: Rect };
   port: { x: number; y: number };
+  swap: Rect; // CR-4c
   sell: Rect;
   free: Rect;
 }
@@ -81,7 +87,7 @@ export function mateCardLayout(width: number, height: number, touch: boolean, ov
   const third = Math.floor(inner.w / 3);
   const cell = Math.floor((inner.w - 10 - 4 * 5) / 7); // four orders, a gap, three tempers
   const temperX = inner.x + 4 * (cell + 4) + 6;
-  const button = Math.floor((inner.w - 6) / 2);
+  const button = Math.floor((inner.w - 12) / 3);
   const menY = y + 106;
   return {
     box: { x, y, w, h },
@@ -93,7 +99,8 @@ export function mateCardLayout(width: number, height: number, touch: boolean, ov
     orders: [0, 1, 2, 3].map((i) => ({ x: inner.x + i * (cell + 4), y: y + 66, w: cell, h: 34 })),
     men: { less: { x: inner.x, y: menY, w: 38, h: 28 }, words: { x: x + w / 2, y: menY + 4 }, note: { x: x + w / 2, y: menY + 17 }, more: { x: inner.x + inner.w - 38, y: menY, w: 38, h: 28 } },
     port: { x: x + w / 2, y: y + 139 },
-    sell: { x: inner.x, y: y + h - 6 - 28, w: button, h: 28 },
+    swap: { x: inner.x, y: y + h - 6 - 28, w: button, h: 28 },
+    sell: { x: inner.x + button + 6, y: y + h - 6 - 28, w: button, h: 28 },
     free: { x: inner.x + inner.w - button, y: y + h - 6 - 28, w: button, h: 28 },
   };
 }

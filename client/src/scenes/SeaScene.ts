@@ -529,7 +529,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** The banner, the results of the arena, the ship card, the pause. */
   private createEnds(): void {
-    this.banner = new Banner(this, () => this.session.sailAgain(), () => this.session.downloadLog()); // last: drawn on top of everything
+    this.banner = new Banner(this, () => this.session.sailAgain(), () => this.session.downloadLog(), (id) => this.session.boardMate(id)); // last: drawn on top of everything
     this.turnDevice = new TurnDevice(this);
     this.arenaResults = new ArenaResults(
       this,

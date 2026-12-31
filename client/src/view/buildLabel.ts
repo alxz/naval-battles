@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Ships give way. After a touch the one whose bow is in the other waits, the other sails clear: no more rubbing for minutes. In a crowd a ship eases her sails and takes the course with the most room. Off a foreign harbour she turns to the side with more water, not into a pocket beside the quay.';
+export const BUILD_NOTE = 'CHANGE SHIPS: the card of your companion has a new button. Side by side, slow and with no enemy near you take her ship and her captain takes yours; crews and guns stay, your gold and your name go with you. When your ship is lost you choose: a new sloop that nobody knows, or aboard your companion, where she is, with your old enemies. Half the gold is lost either way.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

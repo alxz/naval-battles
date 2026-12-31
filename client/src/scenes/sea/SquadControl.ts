@@ -14,7 +14,7 @@ import { SquadPad } from '../SquadPad';
 import type { SeaScene } from '../SeaScene';
 
 /** What this part takes from the scene. */
-type Sea = Pick<SeaScene, 'sim' | 'myId' | 'ship' | 'signTarget' | 'say' | 'scale' | 'touch' | 'hud' | 'time' | 'mapBigUntil' | 'look' | 'windows' | 'helmPadOpen'> & Phaser.Scene;
+type Sea = Pick<SeaScene, 'sim' | 'myId' | 'ship' | 'signTarget' | 'say' | 'scale' | 'touch' | 'hud' | 'time' | 'mapBigUntil' | 'look' | 'windows' | 'helmPadOpen' | 'session'> & Phaser.Scene;
 
 const WARNED_MS = 5000;
 
@@ -48,6 +48,7 @@ export class SquadControl {
       },
       onMen: (mateId, men) => this.sea.sim.queueCommand({ type: 'squadMen', shipId: this.sea.myId, mateId, men }),
       onLeave: (mateId, how) => this.sea.sim.queueCommand({ type: 'squadLeave', shipId: this.sea.myId, mateId, how }),
+      onSwap: (mateId) => this.sea.session.changeShips(mateId),
     });
   }
 
