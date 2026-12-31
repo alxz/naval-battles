@@ -66,7 +66,7 @@ type Sea = Pick<
   SeaScene,
   'sim' | 'counters' | 'arena' | 'ended' | 'ship' | 'myId' | 'banner' | 'cameraCentre' | 'elevationDeg' | 'wake' | 'rebuildShipImages' | 'messageLog' |
   'boardToast' | 'time' | 'lan' | 'arenaMode' | 'panel' | 'started' | 'pendingToast' | 'rosterMemory' | 'captainsRead' | 'bosun' | 'navyNation' |
-  'startCareerNow' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'testTarget' | 'setPaused' | 'hitFlash' | 'chartState' | 'joystick' | 'input' |
+  'startCareerNow' | 'startEasy' | 'showPauseMenu' | 'side' | 'goals' | 'choiceNote' | 'lastRudder' | 'testTarget' | 'setPaused' | 'hitFlash' | 'chartState' | 'joystick' | 'input' |
   'settings' | 'touch' | 'paused' | 'boardScreen' | 'scale' | 'arenaLog'
 >;
 
@@ -135,6 +135,32 @@ export class BattleSession {
     this.saveNow();
   }
 
+  private easyUntil = 0;
+
+  /** EASY-1: may he still go over to the rules of the cabin boy? */
+  mayGoEasy(): boolean {
+    const w = this.sea.sim.world;
+    return !this.sea.arena && !this.sea.lan.lanOn() && !w.easy && !w.arena && !w.net;
+  }
+
+  easySure(): boolean {
+    return this.sea.time.now < this.easyUntil;
+  }
+
+  /** The button RULES of the pause window: the second press does it, and there is no way back. */
+  pressRules(): void {
+    if (!this.mayGoEasy()) return;
+    if (!this.easySure()) this.easyUntil = this.sea.time.now + 5000;
+    else {
+      this.easyUntil = 0;
+      this.sea.sim.queueCommand({ type: 'goEasy', shipId: this.sea.myId });
+      this.sea.sim.update(STEP_SECONDS);
+      this.battleLog.add(this.sea.sim.world.tick * STEP_SECONDS, 'RULES: CABIN BOY FROM NOW ON');
+      this.saveNow();
+    }
+    this.sea.showPauseMenu();
+  }
+
   /** CR-4c: he and her master change ships. */
   changeShips(mateId: number): void {
     this.sea.sim.queueCommand({ type: 'squadSwap', shipId: this.sea.myId, mateId });
@@ -190,6 +216,7 @@ export class BattleSession {
     this.sea.navyNation = navyNationFor(seed);
     const career = this.sea.startCareerNow; // CR-0
     this.sea.startCareerNow = false;
+    if (this.sea.startEasy) this.sea.sim.world.easy = true; // EASY-1
     if (career) this.sea.side = 'free';
     if (botMode) applySide(this.sea.sim.world.ships, [this.sea.myId], this.sea.side, this.sea.navyNation, seed); // M4c-1 (D97): your flag by side (LIFE-1: the bots' flags and sides come with launchFleet below)
     this.sea.sim.world.captainSide = this.sea.side; // VIL-1: who holds villages for whom

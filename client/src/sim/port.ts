@@ -12,6 +12,7 @@ import { crewOf, sailsOf } from './condition';
 import { AMMO, DAMAGE, ISLANDS, SHIP_CLASSES } from './data';
 import { ECONOMY, creditLeft, crownNationOf, crownOf, payForService, portServes, spendTreasury } from './economy';
 import { goldOf } from './purse';
+import { isEasy } from './easy';
 import { crewWanted } from './upkeep';
 import { RELATIONS, feeFor, priceFactor, serves } from './relations';
 import { nearestOpenWater } from './spawn';
@@ -272,7 +273,7 @@ export function stepPortRepair(world: World, dt: number, ports: readonly Port[] 
     if (mate && !mateAtPort(ship, ports[at]!)) continue;
     const asks = mate ? { ...ship, repute: payer.repute, haggle: payer.haggle } : ship;
     const port = ports[at]!;
-    const money = world.economy?.ports[at]; // E1-5: powder and new hands are sold; a world without money (old tests) gives them as before
+    const money = isEasy(world, payer.id) ? undefined : world.economy?.ports[at]; // EASY-1: a cabin boy gets it for nothing. E1-5: powder and new hands are sold; a world without money (old tests) gives them as before
     if (!portServes(world, payer.id, at)) {
       // E1-1: no fee paid: no repair and no powder; a few hands sign on all the same. E2-3: and the free patch to stay afloat.
       const most = Math.floor(params.crew * ECONOMY.unpaidCrewShare);

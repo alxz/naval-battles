@@ -65,7 +65,7 @@ it.each(SEEDS)('career, seed %i: random orders leave the world whole, and a save
       if (me.sunk) d.yes(0.1) && give('newLife');
       else if (w.captains?.[0]?.prizeWindow) d.yes(0.2) && give('prizeDecision', d.yes(0.5) ? { choice: 'keep' } : {});
       else if (fighting()) give(d.yes(0.8) ? 'boardPlan' : 'boardAnswer');
-      else give(d.yes(0.003) ? 'abandonContract' : d.yes(0.002) ? 'squadLeave' : d.pick(ASHORE_AND_AT_SEA));
+      else give(d.yes(0.003) ? 'abandonContract' : d.yes(0.002) ? 'squadLeave' : d.yes(0.0001) ? 'goEasy' : d.pick(ASHORE_AND_AT_SEA));
     }
     if (!twin && t % 400 === 0 && !me.sunk && !fighting() && !w.landings?.some((l) => l.shipId === ME)) {
       const k = d.next();

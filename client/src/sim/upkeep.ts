@@ -56,7 +56,7 @@ export const grimReload = (ship: Pick<ShipState, 'grim'>, p: UpkeepParams = UPKE
 /** The command `setStores`: the days of food a port fills up to, and how full the crews are kept. */
 export function setStores(world: World, me: ShipState, days: number | undefined, crew: number | undefined, p: UpkeepParams = UPKEEP): boolean {
   const c = world.career;
-  if (!c || c.shipId !== me.id || me.sunk) return false;
+  if (!c || world.easy || c.shipId !== me.id || me.sunk) return false;
   const u = upkeepOf(world, c, me, p);
   if (days !== undefined && p.stockDays.includes(days)) u.stock = days;
   if (crew !== undefined && p.crewShares.includes(crew)) u.crew = crew;
@@ -122,6 +122,11 @@ function buyFood(world: World, u: Upkeep, me: ShipState, port: Port, at: number,
 
 /** Once a second, from stepCareer; the events of a step are looked at every step. */
 export function stepUpkeep(world: World, c: CareerState, me: ShipState, p: UpkeepParams = UPKEEP, ports: readonly Port[] = PORTS): void {
+  if (world.easy) {
+    delete c.upkeep; // EASY-1: no wages, no food
+    for (const s of shipsOf(world, me)) delete s.grim;
+    return;
+  }
   const u = upkeepOf(world, c, me, p);
   // his own village gives food as it gives powder: for nothing
   if (world.events.some((e) => e.type === 'villageLanded' && e.shipId === me.id && e.relation === 'own')) u.rations = Math.max(u.rations, u.stock * mouths(world, me));

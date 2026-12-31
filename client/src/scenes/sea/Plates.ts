@@ -317,7 +317,7 @@ export class Plates {
     } else if (myShip.sunk && this.sea.sim.world.career) {
       this.sea.banner.setButton('A NEW SHIP');
       this.sea.banner.setChoice(lossChoice(this.sea.sim.world, myShip)); // CR-4c: or aboard his companion
-      this.sea.banner.request('lose', takenLine !== '' ? takenLine : `HALF THE GOLD IS SAVED: ${this.sea.sim.world.career.purse ?? 0}`, this.sea.session.duelStats());
+      this.sea.banner.request('lose', takenLine !== '' ? takenLine : this.sea.sim.world.easy ? `ALL THE GOLD IS SAVED: ${this.sea.sim.world.career.purse ?? 0}` : `HALF THE GOLD IS SAVED: ${this.sea.sim.world.career.purse ?? 0}`, this.sea.session.duelStats());
     } else if (myShip.sunk) this.sea.banner.request('lose', takenLine !== '' ? takenLine : this.sea.counters.sunkBy < 0 ? (seaCause(this.sea.counters.sunkBy) ? `Sunk by ${seaCause(this.sea.counters.sunkBy)}` : villageOfOwner(this.sea.counters.sunkBy) > 0 ? 'Sunk by the village guns' : 'Sunk by the shore guns') : `Sunk by ${calledShip(this.sea.sim.world, this.sea.counters.sunkBy)}`, this.sea.session.duelStats());
     else if (!this.sea.sim.world.fleet && v.targetBehaviour === 'bot' && foes.length > 0 && foes.every((sh) => sh.sunk || this.sea.session.traderGone(sh, myShip))) {
       // M3 step 7d: a trader that got clean away (beyond TRADER_GONE_M) does not keep the battle going.

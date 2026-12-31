@@ -273,6 +273,7 @@ const FIELDS: Readonly<Record<keyof World, Rule>> = {
   rngState: () => 0, // with it a page could tell the fall of the dice beforehand
   nextBallId: () => 0,
   career: 'host', // (Solo only)
+  easy: 'host', // (Solo and career only)
   arena: 'host',
   convoyStats: 'host',
   convoyDue: 'host',

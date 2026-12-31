@@ -12,6 +12,7 @@ import { goldOf } from './purse';
 import { DAMAGE } from './data';
 import { isOffenderOf, safePortIndex } from './law';
 import { feeFor } from './relations';
+import { isEasy } from './easy';
 import { isHuman } from './captains';
 import { isMate } from './squadList';
 import type { Port } from './port';
@@ -82,7 +83,7 @@ export function stepEconomy(world: World, ports: readonly Port[], p: EconomyPara
     if (at < 0 || call.served) continue;
     const money = eco.ports[at];
     if (!money || isOffenderOf(ship, at)) continue; // a port does not serve who broke its peace
-    if (ship.prizeOf || (call.until[at] ?? 0) > world.tick) {
+    if (ship.prizeOf || isEasy(world, ship.id) || (call.until[at] ?? 0) > world.tick) {
       call.served = true;
       continue;
     }

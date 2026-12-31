@@ -136,7 +136,7 @@ export function stepCareer(world: World, p: CareerParams = CAREER): void {
       }
       if (e.shipId === me.id) {
         c.lost += 1;
-        c.purse = Math.floor((me.gold ?? 0) * p.lossGoldShare);
+        c.purse = Math.floor((me.gold ?? 0) * (world.easy ? 1 : p.lossGoldShare)); // EASY-1
       }
     } else if (e.type === 'prizeChoice' && e.byShipId === me.id && e.choice === 'release') {
       delete c.caught?.[e.shipId]; // let go: no reward

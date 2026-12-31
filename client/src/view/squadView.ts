@@ -141,7 +141,7 @@ export function squadMessage(e: SimEvent, world: World, myId: number): { title: 
     case 'swapped':
       return { title: `SHIPS CHANGED: ${name} FOLLOWS`, line: 'YOU COMMAND HER SHIP NOW. THE CREWS AND THE GUNS STAYED WHERE THEY WERE; YOUR GOLD CAME WITH YOU', good: true, toast: true };
     case 'aboard':
-      return { title: 'SAVED: ABOARD YOUR COMPANION', line: 'THE BOATS BROUGHT YOU ABOARD WITH HALF YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU', good: true, toast: true };
+      return { title: 'SAVED: ABOARD YOUR COMPANION', line: world.easy ? 'THE BOATS BROUGHT YOU ABOARD WITH ALL YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU' : 'THE BOATS BROUGHT YOU ABOARD WITH HALF YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU', good: true, toast: true };
     case 'sold':
       return { title: `FOR SALE: ${name}`, line: 'SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE', good: true, toast: true };
     case 'freed':

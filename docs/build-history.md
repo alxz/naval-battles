@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- EASY-1: TWO SETS OF RULES: before a new Solo battle or career choose CABIN BOY or CAPTAIN. A cabin boy pays for nothing in a port: entry, repair, powder, men. No wages, no food; a dropped job and a lost ship cost no gold. A captain plays as before. In a game that runs you can go over to the cabin boy once (pause window, RULES), never back.
 - ECO-1a: WAGES AND FOOD, career only: at every dawn each man of your ships wants 1 gold and a meal. A port fills the store up to 3, 5 or 10 days (port card, REPAIR), your own village does it free. No gold: the crew is angry, then some leave in a port. No food: men are lost and the guns load slower. You choose how full a crew a port signs on. The first dawn is free.
 - CR-4c: CHANGE SHIPS: the card of your companion has a new button. Side by side, slow and with no enemy near you take her ship and her captain takes yours; crews and guns stay, your gold and your name go with you. When your ship is lost you choose: a new sloop that nobody knows, or aboard your companion, where she is, with your old enemies. Half the gold is lost either way.
 - NAV-4: Ships give way. After a touch the one whose bow is in the other waits, the other sails clear: no more rubbing for minutes. In a crowd a ship eases her sails and takes the course with the most room. Off a foreign harbour she turns to the side with more water, not into a pocket beside the quay.

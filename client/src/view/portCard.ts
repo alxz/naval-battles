@@ -3,6 +3,7 @@
 // The counters that used to hang under every port name on the field now live here.
 
 import { STEPS_PER_SECOND } from '../sim/time';
+import { isEasy } from '../sim/easy';
 import { upkeepRows } from './upkeep';
 import type { Gazette } from './gazette';
 import { boardShut, dropWords, fencePercent, nameRow, promiseWords, sideName, signed } from './goodName';
@@ -211,17 +212,23 @@ export function portCardView(input: CardInput): CardView {
 
   // ---- services: what the port asks of YOU (or the table, with no ship of your own)
   const services: CardRow[] = [];
-  if (viewer) services.push({ label: 'Entry fee', value: `${feeFor(viewer, port, ECONOMY.entryFee)} gold` });
-  services.push({ label: 'Hull repair', value: `${gold((ECONOMY.repairPricePerHull ?? 0) * mend)} gold a point` });
-  services.push({ label: 'Sail repair', value: `${gold((ECONOMY.repairPricePerSail ?? 0) * mend)} gold a point` });
-  services.push({ label: 'Chain / grape', value: ammoOk ? `${price(ECONOMY.chainPrice)} / ${price(ECONOMY.grapePrice)} gold` : 'Refused: at war with you', tone: ammoOk ? undefined : 'bad' });
-  services.push({ label: 'New hands', value: crewOk ? `${gold(Math.max(1, Math.round((ECONOMY.crewPrice ?? 0) * f)))} gold each` : 'Refused: at war with you', tone: crewOk ? undefined : 'bad' });
-  services.push({ label: 'Free patch', value: `up to ${Math.round((ECONOMY.patchShare ?? 0) * 100)}% of hull and sails` });
-  if (viewer) {
-    const credit = viewer.nation && viewer.nation !== 'pirates' && !port.haven && port.owner === viewer.nation;
-    const limit = Math.floor((SHIP_CLASSES[viewer.shipClass]?.valueGold ?? 0) * (ECONOMY.creditShare ?? 0));
-    services.push({ label: 'Credit', value: credit ? `up to ${limit} gold (debt ${viewer.debt ?? 0})` : 'own flag only' });
-  } else services.push({ label: 'By flag', value: `own x${factor('own')}, friend x${factor('friend')}, neutral x${factor('neutral')}, enemy x${factor('enemy')}` });
+  if (viewer && isEasy(world, viewer.id)) {
+    // EASY-1: a cabin boy pays for nothing here
+    const sold = (ok: boolean): Pick<CardRow, 'value' | 'tone'> => (ok ? { value: 'free', tone: 'good' } : { value: 'Refused: at war with you', tone: 'bad' });
+    services.push({ label: 'Entry fee', ...sold(true) }, { label: 'Hull repair', ...sold(true) }, { label: 'Sail repair', ...sold(true) }, { label: 'Chain / grape', ...sold(ammoOk) }, { label: 'New hands', ...sold(crewOk) });
+  } else {
+    if (viewer) services.push({ label: 'Entry fee', value: `${feeFor(viewer, port, ECONOMY.entryFee)} gold` });
+    services.push({ label: 'Hull repair', value: `${gold((ECONOMY.repairPricePerHull ?? 0) * mend)} gold a point` });
+    services.push({ label: 'Sail repair', value: `${gold((ECONOMY.repairPricePerSail ?? 0) * mend)} gold a point` });
+    services.push({ label: 'Chain / grape', value: ammoOk ? `${price(ECONOMY.chainPrice)} / ${price(ECONOMY.grapePrice)} gold` : 'Refused: at war with you', tone: ammoOk ? undefined : 'bad' });
+    services.push({ label: 'New hands', value: crewOk ? `${gold(Math.max(1, Math.round((ECONOMY.crewPrice ?? 0) * f)))} gold each` : 'Refused: at war with you', tone: crewOk ? undefined : 'bad' });
+    services.push({ label: 'Free patch', value: `up to ${Math.round((ECONOMY.patchShare ?? 0) * 100)}% of hull and sails` });
+    if (viewer) {
+      const credit = viewer.nation && viewer.nation !== 'pirates' && !port.haven && port.owner === viewer.nation;
+      const limit = Math.floor((SHIP_CLASSES[viewer.shipClass]?.valueGold ?? 0) * (ECONOMY.creditShare ?? 0));
+      services.push({ label: 'Credit', value: credit ? `up to ${limit} gold (debt ${viewer.debt ?? 0})` : 'own flag only' });
+    } else services.push({ label: 'By flag', value: `own x${factor('own')}, friend x${factor('friend')}, neutral x${factor('neutral')}, enemy x${factor('enemy')}` });
+  }
   const upkeep = viewer && upkeepRows(world, viewer, port); // ECO-1a: first: it is asked for every day
   if (upkeep) services.unshift(...upkeep.rows);
   tabs.push({ id: 'services', label: 'Services', rows: services });

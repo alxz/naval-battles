@@ -27,7 +27,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (31 Dec 2026, version `ECO-1a`, 2702 tests, last decision D210)
+## Status (31 Dec 2026, version `EASY-1`, 2712 tests, last decision D211)
 - **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
 - **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180), CR-3a the governor (D181), CR-3b hunt and guard (D182): CR-3 is complete; REP-1 reputation with five sides, dropped jobs, shipyard prices, the Crown's share (D183); FUN-1 incidents on board, good cheer, the dice game Liar (D184); FUN-2 sirens, St Elmo's fire, requests of passing ships (D185); HYD-1 the hydra (D186): the milestone "Reputation and myths" is complete.
 - **Second audit** (`audit-2-aud-0-2026-12-27-en.md`, order approved by the developer 27 Dec): AU2-1a repairs done (D187, `dev-log-au2-1a.md`), AU2-1b the shore and the purse done (D188, `dev-log-au2-1b.md`). AU2-1c a bot lies still while it digs, done (D189, `dev-log-au2-1c.md`).
@@ -52,6 +52,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 - **NAV-4, ships give way** (D208, `dev-log-nav-4.md`): `partFrom` and `amongShips` (`sim/bot/flee.ts`). Open: the straits and the roads of the ports, where ships still crowd.
 - **CR-4c, change of ships** (D209, `dev-log-cr-4c.md`): `sim/changeShip.ts`; aboard the companion by a button of her card, or after his own ship is lost.
 - **ECO-1a, wages and food** (D210, `dev-log-eco-1a.md`): `sim/upkeep.ts`, a career only; one bill at dawn.
+- **EASY-1, cabin boy or captain** (D211, `dev-log-easy-1.md`): `World.easy`; a new cost or penalty must ask `isEasy(world, shipId)` (`sim/easy.ts`).
 - **Next:** ECO-1b sharing the plunder, ECO-1c the village from its chest (`upkeep-plan-ru.md`). Put off by the developer: a third ship (31 Dec; the rules are ready for a list, see `dev-log-cr-4c.md`). ESLint waits.
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
 - **Start of a new chat:** `next-chat-start-2026-12-28.md`. Each step has its own section at the end of this file.
@@ -489,6 +490,9 @@ D180. `view/letters.ts` is the only setting of the letter size (`csg.letters` 0,
 ## VB-2f (26 Dec 2026)
 
 D178. `sim/spies.ts`: `whisperOf`, `listen` (called after `shout` and at the first `villageDefend` of a round), `strawAt` / `strawSeen`, `mayRevolt`, `revoltChance`, `hiredFor`, `watchSpies`. `VillageDeeds.insider / informer / turned / revolt`, `Landing.counter`, `Assault.whisper / misheard / straw / revolt`; `setStage` takes `straw`, `revolt`. `styleOdds` in `sim/assaultBrain.ts` weighs shout and whisper; `Belief.insider / whisper / revolt`; `deedOfNeed` in `sim/villageBots.ts`. Commands `villageCounter`, deed `revolt`, trick `dummies`; event `villageCounter`; `hideSpies` in `net/lanBattle.ts`. Rumour kind `informer` (`sim/tavern.ts`). Views `view/spyView.ts`, `deedRow`, layouts `whisper`, `spies`. Numbers `spies` in `data/assault.json`. See `docs/dev-log-vb-2f.md`.
+
+## EASY-1 (31 Dec 2026)
+D211. `sim/easy.ts` (`isEasy`, command `goEasy`, one way), `World.easy`; asked in `stepEconomy`, `stepPortRepair`, `dropCost`, `brokeWord`, `stepUpkeep`, the purse of a lost ship. Not in LAN and the arena. Title: state `rules`, `view/easyMode.ts`, `data/rules.json`; `TitleScene.questions()` lists the questions of a new game. Idea put off: EASY-2 (help in a fight, less text for children).
 
 ## ECO-1a (31 Dec 2026)
 D210. `CareerState.upkeep` (rations = one man, one day; one store for the squadron), `stepUpkeep` from `stepCareer`, numbers `data/upkeep.json`. `ShipState.grim` (angry, hungry) is written there and read by `grimReload`. `crewWanted` caps the hiring of a port. Command `setStores`, event `upkeep`. A new thing that takes gold every day belongs into `dawn()`; the port leaves the gold of the next wages (`buyFood`). Phone: a title with GOLD shows a plus sign unless `view/shortMessage.ts` knows it.

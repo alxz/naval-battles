@@ -79,6 +79,7 @@ export type Command =
   | { type: 'squadTemper'; shipId: number; temper: SquadTemper; mateId?: number } // CR-4b3: whom she fights when he gives no order
   | { type: 'squadMen'; shipId: number; mateId: number; men: number } // CR-4b: so many men go over to her (less than 0: come back)
   | { type: 'setStores'; shipId: number; days?: number; crew?: number } // ECO-1a: food up to so many days, crews so full
+  | { type: 'goEasy'; shipId: number } // EASY-1: from the captain's rules to the cabin boy's, for good
   | { type: 'squadSwap'; shipId: number; mateId: number } // CR-4c: he and her master change ships
   | { type: 'squadLeave'; shipId: number; mateId: number; how: 'sell' | 'free' } // CR-4b: she leaves him
   | { type: 'governor'; shipId: number; deal: GovernorDeal; faction: string } // CR-3a: in a port: buy a letter against this side, give it back, or pay for peace with this side

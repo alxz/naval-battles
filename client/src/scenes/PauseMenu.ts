@@ -16,6 +16,7 @@ export interface PauseContent {
   clickLabel?: string; // CLICK: CTRL / FIRE
   settingsLabel?: string; // MOB-1: the settings panel (a touch screen; a computer has its own tab)
   captainLabel?: string; // CR-2: the captain's skills (a career)
+  rulesLabel?: string; // EASY-1: from the captain's rules to the cabin boy's
   diceLabel?: string; // FUN-1: the dice game of the crew
   language?: boolean; // L10N-1: the button with the two letters of the language, over the column
   endLabel?: string; // CR-0: END GAME, or SAVE + QUIT in a career
@@ -23,7 +24,7 @@ export interface PauseContent {
 
 const DEPTH = 140;
 const RAISED_DEPTH = 240;
-const COLOURS = [0xffe066, 0xcfe6f7, 0xff9d8a, 0xb8e0b0, 0xe8d5a8, 0xbfe8ff, 0xffd08a, 0xd8c8ff, 0xf0dca0] as const;
+const COLOURS = [0xffe066, 0xcfe6f7, 0xff9d8a, 0xb8e0b0, 0xe8d5a8, 0xbfe8ff, 0xffd08a, 0xd8c8ff, 0xf0dca0, 0xa8e0c8] as const;
 
 /**
  * The pause window (M3 step 7c): ESC on a computer, the "II" button on a touch screen. LIFE-1 (your note 22 Dec): the statistics on the
@@ -50,7 +51,7 @@ export class PauseMenu {
   private rowH = 12;
   private dragY: number | null = null;
 
-  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onFireMode: () => void = () => undefined, onClickMode: () => void = () => undefined, onCaptain: () => void = () => undefined, onSettings: () => void = () => undefined, onDice: () => void = () => undefined, onLanguage: () => void = () => undefined) {
+  constructor(scene: Phaser.Scene, onResume: () => void, onSave: () => void, onEnd: () => void, onTextSize: () => void = () => undefined, onFireMode: () => void = () => undefined, onClickMode: () => void = () => undefined, onCaptain: () => void = () => undefined, onSettings: () => void = () => undefined, onDice: () => void = () => undefined, onLanguage: () => void = () => undefined, onRules: () => void = () => undefined) {
     // Above the HUD and the banner; the texts after the plate (see the note about Text after Graphics in RangeRings.ts).
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH);
     this.blocker = scene.add.zone(0, 0, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(DEPTH);
@@ -69,6 +70,7 @@ export class PauseMenu {
       ['CAPTAIN', onCaptain],
       ['SETTINGS', onSettings],
       ['DICE', onDice],
+      ['RULES: CAPTAIN', onRules],
     ] as const) {
       const text = scene.add.text(0, 0, tr(label), textStyle('main', '#1b1b1b')).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH + 2);
       const hit = scene.add.zone(0, 0, 10, 10).setScrollFactor(0).setDepth(DEPTH + 2);
@@ -155,7 +157,7 @@ export class PauseMenu {
 
   private draw(): void {
     const c = this.content;
-    const labels = [undefined, undefined, c.endLabel ?? tr('END GAME'), c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? '', c.captainLabel ?? '', c.settingsLabel ?? '', c.diceLabel ?? ''];
+    const labels = [undefined, undefined, c.endLabel ?? tr('END GAME'), c.textLabel ?? '', c.fireLabel ?? '', c.clickLabel ?? '', c.captainLabel ?? '', c.settingsLabel ?? '', c.diceLabel ?? '', c.rulesLabel ?? ''];
     const active = this.buttons.filter((b, i) => {
       const label = labels[i];
       if (label) b.text.setText(label);

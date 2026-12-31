@@ -88,6 +88,7 @@ export function careerWords(s: SessionSnapshot): string[] {
     tr('{0}, LEVEL {1}, DAY {2}: {3}, {4} GOLD', tr(reputation(me ?? {})), levelOf(c.xp ?? 0), careerDay(s.world), tr(cls), gold),
     tr('{0} JOBS, {1} SUNK, {2} TAKEN', s.world.jobBook?.done[c.shipId] ?? 0, c.sunk, c.taken),
     foes.length > 0 ? tr('ENEMIES: {0}', foes.join(', ')) : tr('AT PEACE WITH ALL'),
+    ...(s.world.easy ? [tr('RULES: CABIN BOY')] : []), // EASY-1
   ];
 }
 

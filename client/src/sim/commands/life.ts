@@ -1,3 +1,4 @@
+import { goEasy } from '../easy';
 import { setStores } from '../upkeep';
 import { swapShips } from '../changeShip';
 import { learnSkill } from '../captain';
@@ -20,6 +21,7 @@ export const lifeCommands = {
   squadOrder: (world, ship, command) => void orderSquad(world, ship, command.order, command.targetId, command.mateId, command.distM),
   squadTemper: (world, ship, command) => void setTemper(world, ship, command.temper, command.mateId),
   squadMen: (world, ship, command) => void giveMen(world, ship, command.mateId, command.men),
+  goEasy: (world, ship) => void goEasy(world, ship.id),
   setStores: (world, ship, command) => void setStores(world, ship, command.days, command.crew),
   squadSwap: (world, ship, command) => void swapShips(world, ship, command.mateId),
   squadLeave: (world, ship, command) => void partWith(world, ship, command.mateId, command.how),

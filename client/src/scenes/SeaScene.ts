@@ -331,9 +331,11 @@ export class SeaScene extends Phaser.Scene {
   navyNation: SimNation = 'england';
 
   startCareerNow = false; // CR-0: NEW CAREER on the title screen
+  startEasy = false; // EASY-1: the answer of the title screen, for the next new game
   private resumeCareer = false; // CR-0: CONTINUE of a career
 
-  init(data?: { arena?: boolean; side?: PlayerSide; resume?: boolean; career?: 'new' | 'go' }): void {
+  init(data?: { arena?: boolean; side?: PlayerSide; resume?: boolean; career?: 'new' | 'go'; easy?: boolean }): void {
+    this.startEasy = !!data?.easy;
     this.startCareerNow = data?.career === 'new';
     this.resumeCareer = data?.career === 'go';
     this.startInArena = !!data?.arena;
@@ -566,6 +568,7 @@ export class SeaScene extends Phaser.Scene {
       },
       () => this.houses.openDice(), // FUN-1
       () => this.languageWindow.show(), // L10N-1
+      () => this.session.pressRules(), // EASY-1
     );
     this.languageWindow = new LanguageWindow(this, tr('THE GAME LOADS AGAIN AND GOES ON'), () => this.session.readyToReload());
     this.listWindows();
@@ -1165,9 +1168,10 @@ export class SeaScene extends Phaser.Scene {
     const lines = this.session.pauseLines();
     this.pauseMenu.show({
       ...lines,
-      head: [...this.session.pauseNote, ...lines.head],
+      head: [...this.session.pauseNote, ...(this.sim.world.easy ? [tr('RULES: CABIN BOY')] : []), ...lines.head],
       ...(this.sim.world.career ? { endLabel: tr('SAVE + QUIT') } : {}),
       diceLabel: fight || this.arena || this.touch !== null ? '' : tr('DICE'), // FUN-1
+      rulesLabel: fight || !this.session.mayGoEasy() ? '' : this.session.easySure() ? tr('CABIN BOY FOR GOOD?') : tr('RULES: CAPTAIN'), // EASY-1
       captainLabel: fight || this.arena || this.touch !== null ? '' : tr('CAPTAIN'), // (MOB-1: a touch screen has him in the menu)
       settingsLabel: !fight && this.touch !== null && !this.arena ? tr('SETTINGS') : '',
       language: !fight && !this.arena, // L10N-1

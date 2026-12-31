@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'WAGES AND FOOD, career only: at every dawn each man of your ships wants 1 gold and a meal. A port fills the store up to 3, 5 or 10 days (port card, REPAIR), your own village does it free. No gold: the crew is angry, then some leave in a port. No food: men are lost and the guns load slower. You choose how full a crew a port signs on. The first dawn is free.';
+export const BUILD_NOTE = 'TWO SETS OF RULES: before a new Solo battle or career choose CABIN BOY or CAPTAIN. A cabin boy pays for nothing in a port: entry, repair, powder, men. No wages, no food; a dropped job and a lost ship cost no gold. A captain plays as before. In a game that runs you can go over to the cabin boy once (pause window, RULES), never back.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

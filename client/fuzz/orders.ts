@@ -54,6 +54,7 @@ export function fieldsFor(type: string, world: World, me: number, d: Dice): obje
     squadTemper: () => ({ temper: d.pick(['peaceful', 'guard', 'hunter', 'mad']) }),
     squadMen: () => ({ mateId: world.career?.squad?.[0]?.shipId ?? foe(), men: men(60) - 30 }),
     setStores: () => ({ days: d.pick([3, 5, 10, 7, -1]), crew: d.pick([0.5, 0.75, 1, 9]) }),
+    goEasy: () => ({}),
     squadSwap: () => ({ mateId: world.career?.squad?.[0]?.shipId ?? foe() }),
     squadLeave: () => ({ mateId: world.career?.squad?.[0]?.shipId ?? foe(), how: d.pick(['sell', 'free']) }),
     learnSkill: () => ({ skill: d.pick(['combat', 'navigation', 'trade', 'surgeon']) }),

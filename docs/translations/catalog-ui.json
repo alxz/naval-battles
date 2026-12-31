@@ -141,7 +141,7 @@
  {
   "en": " (RACE: ",
   "where": [
-   "view/portCard.ts:277"
+   "view/portCard.ts:284"
   ],
   "uses": 1,
   "placeholders": [],
@@ -186,7 +186,7 @@
  {
   "en": " (seed mod 6 = {0})",
   "where": [
-   "scenes/sea/BattleSession.ts:521"
+   "scenes/sea/BattleSession.ts:548"
   ],
   "uses": 1,
   "placeholders": [
@@ -241,7 +241,7 @@
  {
   "en": " AND ",
   "where": [
-   "view/careerView.ts:125",
+   "view/careerView.ts:126",
    "view/finds.ts:36",
    "view/treasureUi.ts:61"
   ],
@@ -263,7 +263,7 @@
  {
   "en": " FALSE FLAG {0} beyond {1} m",
   "where": [
-   "scenes/sea/BattleSession.ts:524"
+   "scenes/sea/BattleSession.ts:551"
   ],
   "uses": 1,
   "placeholders": [
@@ -303,7 +303,7 @@
   "en": " IN {0}",
   "where": [
    "view/boardingUi.ts:295",
-   "view/careerView.ts:126"
+   "view/careerView.ts:127"
   ],
   "uses": 2,
   "placeholders": [
@@ -416,7 +416,7 @@
  {
   "en": " colonial port",
   "where": [
-   "view/portCard.ts:201"
+   "view/portCard.ts:202"
   ],
   "uses": 1,
   "placeholders": [],
@@ -833,7 +833,7 @@
  {
   "en": ", a fort",
   "where": [
-   "view/portCard.ts:302"
+   "view/portCard.ts:309"
   ],
   "uses": 1,
   "placeholders": [],
@@ -842,7 +842,7 @@
  {
   "en": ", a watch tower",
   "where": [
-   "view/portCard.ts:302"
+   "view/portCard.ts:309"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1096,7 +1096,7 @@
  {
   "en": "A BOAT WITH SURVIVORS",
   "where": [
-   "view/careerView.ts:125"
+   "view/careerView.ts:126"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1224,7 +1224,7 @@
  {
   "en": "A FREE CAPTAIN: A SLOOP, HALF A CREW, A LITTLE GOLD.",
   "where": [
-   "view/careerView.ts:144"
+   "view/careerView.ts:145"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1413,7 +1413,7 @@
  {
   "en": "A LOST SHIP COSTS HALF THE GOLD; THE CAREER GOES ON.",
   "where": [
-   "view/careerView.ts:144"
+   "view/careerView.ts:145"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1752,7 +1752,7 @@
  {
   "en": "A VIP",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1884,7 +1884,7 @@
  {
   "en": "A scout",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1893,7 +1893,7 @@
  {
   "en": "A spy",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1931,7 +1931,7 @@
  {
   "en": "ABANDON",
   "where": [
-   "view/portCard.ts:261"
+   "view/portCard.ts:268"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2256,6 +2256,17 @@
   "maxLen": 22
  },
  {
+  "en": "ALL THE GOLD IS SAVED: {0}",
+  "where": [
+   "scenes/sea/Plates.ts:320"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 34
+ },
+ {
   "en": "ALL YOUR MEN",
   "where": [
    "view/upkeep.ts:46"
@@ -2395,7 +2406,7 @@
  {
   "en": "ARE",
   "where": [
-   "view/careerView.ts:122"
+   "view/careerView.ts:123"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2413,7 +2424,7 @@
  {
   "en": "ARENA",
   "where": [
-   "scenes/TitleScene.ts:322",
+   "scenes/TitleScene.ts:341",
    "view/splash.ts:14",
    "view/titleLayout.ts:79"
   ],
@@ -2424,7 +2435,7 @@
  {
   "en": "ARENA CODE",
   "where": [
-   "scenes/TitleScene.ts:193"
+   "scenes/TitleScene.ts:201"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2501,8 +2512,8 @@
  {
   "en": "ASK AZAP FOR TODAY'S CODE",
   "where": [
-   "scenes/TitleScene.ts:597",
-   "scenes/TitleScene.ts:656"
+   "scenes/TitleScene.ts:645",
+   "scenes/TitleScene.ts:704"
   ],
   "uses": 2,
   "placeholders": [],
@@ -2685,7 +2696,7 @@
  {
   "en": "An agent abroad",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2780,7 +2791,7 @@
  {
   "en": "BACK|career",
   "where": [
-   "view/careerView.ts:143"
+   "view/careerView.ts:144"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3641,7 +3652,7 @@
  {
   "en": "Brethren purse",
   "where": [
-   "view/portCard.ts:338"
+   "view/portCard.ts:345"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3650,8 +3661,8 @@
  {
   "en": "By flag",
   "where": [
-   "view/portCard.ts:224",
-   "view/portCard.ts:305"
+   "view/portCard.ts:230",
+   "view/portCard.ts:312"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3665,6 +3676,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 22
+ },
+ {
+  "en": "CABIN BOY FOR GOOD?",
+  "where": [
+   "scenes/SeaScene.ts:1174"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 25
  },
  {
   "en": "CALL A REVOLT",
@@ -3688,8 +3708,8 @@
   "en": "CANCEL",
   "where": [
    "scenes/CodeDialog.ts:42",
-   "scenes/TitleScene.ts:175",
-   "scenes/TitleScene.ts:358"
+   "scenes/TitleScene.ts:181",
+   "scenes/TitleScene.ts:380"
   ],
   "uses": 3,
   "placeholders": [],
@@ -3708,8 +3728,8 @@
   "en": "CAPTAIN",
   "where": [
    "scenes/Announce.ts:40",
-   "scenes/PauseMenu.ts:69",
-   "scenes/SeaScene.ts:1171"
+   "scenes/PauseMenu.ts:70",
+   "scenes/SeaScene.ts:1175"
   ],
   "uses": 8,
   "placeholders": [],
@@ -3803,8 +3823,8 @@
  {
   "en": "CAREER",
   "where": [
-   "scenes/TitleScene.ts:188",
-   "scenes/TitleScene.ts:319",
+   "scenes/TitleScene.ts:196",
+   "scenes/TitleScene.ts:338",
    "view/splash.ts:14"
   ],
   "uses": 3,
@@ -3854,7 +3874,7 @@
  {
   "en": "CAREFUL, CAPTAIN!",
   "where": [
-   "view/careerView.ts:121"
+   "view/careerView.ts:122"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4169,7 +4189,7 @@
  {
   "en": "CLICK: COURSE",
   "where": [
-   "scenes/PauseMenu.ts:68"
+   "scenes/PauseMenu.ts:69"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4178,7 +4198,7 @@
  {
   "en": "CLICK: CTRL",
   "where": [
-   "scenes/SeaScene.ts:1177"
+   "scenes/SeaScene.ts:1181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4187,7 +4207,7 @@
  {
   "en": "CLICK: FIRE",
   "where": [
-   "scenes/SeaScene.ts:1177"
+   "scenes/SeaScene.ts:1181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4382,7 +4402,7 @@
  {
   "en": "CONTINUE YOUR BATTLE",
   "where": [
-   "scenes/TitleScene.ts:184"
+   "scenes/TitleScene.ts:190"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4404,7 +4424,7 @@
   "en": "CONTROLS",
   "where": [
    "scenes/ControlsWindow.ts:97",
-   "scenes/SeaScene.ts:1176"
+   "scenes/SeaScene.ts:1180"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4518,7 +4538,7 @@
  {
   "en": "Crown aid / tax",
   "where": [
-   "view/portCard.ts:334"
+   "view/portCard.ts:341"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4527,7 +4547,7 @@
  {
   "en": "Crown purse",
   "where": [
-   "view/portCard.ts:338"
+   "view/portCard.ts:345"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4584,7 +4604,7 @@
  {
   "en": "DAY",
   "where": [
-   "scenes/SeaScene.ts:1151"
+   "scenes/SeaScene.ts:1154"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4612,7 +4632,7 @@
  {
   "en": "DEFENCE",
   "where": [
-   "view/portCard.ts:295"
+   "view/portCard.ts:302"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4670,8 +4690,8 @@
  {
   "en": "DICE",
   "where": [
-   "scenes/PauseMenu.ts:71",
-   "scenes/SeaScene.ts:1170",
+   "scenes/PauseMenu.ts:72",
+   "scenes/SeaScene.ts:1173",
    "view/touchMenu.ts:41"
   ],
   "uses": 3,
@@ -4823,7 +4843,7 @@
   "en": "DUTCH",
   "where": [
    "view/boardChoice.ts:112",
-   "view/careerView.ts:138"
+   "view/careerView.ts:139"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4924,8 +4944,8 @@
  {
   "en": "END GAME",
   "where": [
-   "scenes/PauseMenu.ts:65",
-   "scenes/PauseMenu.ts:158"
+   "scenes/PauseMenu.ts:66",
+   "scenes/PauseMenu.ts:160"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4954,7 +4974,7 @@
  {
   "en": "ENEMY",
   "where": [
-   "view/careerView.ts:138",
+   "view/careerView.ts:139",
    "view/goodName.ts:51"
   ],
   "uses": 2,
@@ -5033,7 +5053,7 @@
  {
   "en": "EPIC: the kraken beak",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5042,7 +5062,7 @@
  {
   "en": "EPIC: the pirates map",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5080,7 +5100,7 @@
  {
   "en": "EVENING",
   "where": [
-   "scenes/SeaScene.ts:1151"
+   "scenes/SeaScene.ts:1154"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5159,17 +5179,18 @@
  {
   "en": "Entry fee",
   "where": [
-   "view/portCard.ts:214",
-   "view/portCard.ts:304"
+   "view/portCard.ts:218",
+   "view/portCard.ts:220",
+   "view/portCard.ts:311"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 12
  },
  {
   "en": "Entry fees",
   "where": [
-   "view/portCard.ts:325"
+   "view/portCard.ts:332"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5178,7 +5199,7 @@
  {
   "en": "Escorts / tolls paid",
   "where": [
-   "view/portCard.ts:329"
+   "view/portCard.ts:336"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5358,7 +5379,7 @@
  {
   "en": "FINANCE",
   "where": [
-   "view/portCard.ts:312"
+   "view/portCard.ts:319"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5412,8 +5433,8 @@
  {
   "en": "FIRE: AIMED",
   "where": [
-   "scenes/PauseMenu.ts:67",
-   "scenes/SeaScene.ts:1176"
+   "scenes/PauseMenu.ts:68",
+   "scenes/SeaScene.ts:1180"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5422,7 +5443,7 @@
  {
   "en": "FIRE: SIDE",
   "where": [
-   "scenes/SeaScene.ts:1176"
+   "scenes/SeaScene.ts:1180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5852,7 +5873,7 @@
  {
   "en": "Fighting ships called",
   "where": [
-   "view/portCard.ts:292"
+   "view/portCard.ts:299"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5870,8 +5891,8 @@
  {
   "en": "For Europe",
   "where": [
-   "view/portCard.ts:234",
-   "view/portCard.ts:309"
+   "view/portCard.ts:241",
+   "view/portCard.ts:316"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5880,7 +5901,7 @@
  {
   "en": "Free patch",
   "where": [
-   "view/portCard.ts:219"
+   "view/portCard.ts:225"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6067,7 +6088,7 @@
  {
   "en": "GIVE UP THE JOB?",
   "where": [
-   "view/portCard.ts:261"
+   "view/portCard.ts:268"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7027,7 +7048,7 @@
  {
   "en": "HAS",
   "where": [
-   "view/careerView.ts:129"
+   "view/careerView.ts:130"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7036,7 +7057,7 @@
  {
   "en": "HAVE",
   "where": [
-   "view/careerView.ts:129"
+   "view/careerView.ts:130"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7557,7 +7578,7 @@
  {
   "en": "HOW",
   "where": [
-   "scenes/TitleScene.ts:320",
+   "scenes/TitleScene.ts:339",
    "view/splash.ts:14",
    "view/titleLayout.ts:78"
   ],
@@ -7775,16 +7796,17 @@
  {
   "en": "Hull repair",
   "where": [
-   "view/portCard.ts:215"
+   "view/portCard.ts:218",
+   "view/portCard.ts:221"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 14
  },
  {
   "en": "Hunt the outlaw",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8090,7 +8112,7 @@
  {
   "en": "IT IS SAVED BY ITSELF IN THIS BROWSER.",
   "where": [
-   "view/careerView.ts:144"
+   "view/careerView.ts:145"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8209,7 +8231,7 @@
  {
   "en": "If you give it up: {0}",
   "where": [
-   "view/portCard.ts:260"
+   "view/portCard.ts:267"
   ],
   "uses": 1,
   "placeholders": [
@@ -8220,7 +8242,7 @@
  {
   "en": "In the race",
   "where": [
-   "view/portCard.ts:252"
+   "view/portCard.ts:259"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8229,7 +8251,7 @@
  {
   "en": "In the safe water",
   "where": [
-   "view/portCard.ts:289"
+   "view/portCard.ts:296"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8238,7 +8260,7 @@
  {
   "en": "Insurance / prize money",
   "where": [
-   "view/portCard.ts:333"
+   "view/portCard.ts:340"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8440,7 +8462,7 @@
  {
   "en": "Jobs you have done",
   "where": [
-   "view/portCard.ts:247"
+   "view/portCard.ts:254"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8521,8 +8543,8 @@
  {
   "en": "KEYS|controls",
   "where": [
-   "scenes/TitleScene.ts:175",
-   "scenes/TitleScene.ts:347",
+   "scenes/TitleScene.ts:181",
+   "scenes/TitleScene.ts:366",
    "view/titleLayout.ts:120"
   ],
   "uses": 3,
@@ -8596,7 +8618,7 @@
   "en": "LAN",
   "where": [
    "scenes/LanTools.ts:39",
-   "scenes/TitleScene.ts:323",
+   "scenes/TitleScene.ts:342",
    "view/splash.ts:14"
   ],
   "uses": 5,
@@ -8633,7 +8655,7 @@
  {
   "en": "LAN RULES: THE SEA DOES NOT WAIT",
   "where": [
-   "scenes/sea/BattleSession.ts:439"
+   "scenes/sea/BattleSession.ts:466"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9161,7 +9183,7 @@
  {
   "en": "LOAD FILE",
   "where": [
-   "view/careerView.ts:143"
+   "view/careerView.ts:144"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9603,7 +9625,7 @@
  {
   "en": "MEND YOUR NAME: {0} GOLD",
   "where": [
-   "view/portCard.ts:272"
+   "view/portCard.ts:279"
   ],
   "uses": 1,
   "placeholders": [
@@ -9741,7 +9763,7 @@
  {
   "en": "MORNING",
   "where": [
-   "scenes/SeaScene.ts:1151"
+   "scenes/SeaScene.ts:1154"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9940,7 +9962,7 @@
  {
   "en": "NEW CAREER",
   "where": [
-   "view/careerView.ts:143"
+   "view/careerView.ts:144"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10000,8 +10022,8 @@
   "en": "NEXT",
   "where": [
    "scenes/ArenaHud.ts:101",
-   "scenes/TitleScene.ts:175",
-   "scenes/TitleScene.ts:345"
+   "scenes/TitleScene.ts:181",
+   "scenes/TitleScene.ts:364"
   ],
   "uses": 6,
   "placeholders": [],
@@ -10020,7 +10042,7 @@
   "en": "NIGHT",
   "where": [
    "scenes/AssaultScreen.ts:60",
-   "scenes/SeaScene.ts:1151",
+   "scenes/SeaScene.ts:1154",
    "view/shortMessage.ts:40"
   ],
   "uses": 3,
@@ -10328,7 +10350,7 @@
  {
   "en": "NO LAN HOST HERE: RUN {0}",
   "where": [
-   "scenes/TitleScene.ts:585"
+   "scenes/TitleScene.ts:633"
   ],
   "uses": 1,
   "placeholders": [
@@ -10728,7 +10750,7 @@
  {
   "en": "NO. {0}",
   "where": [
-   "sim/contracts.ts:205",
+   "sim/contracts.ts:206",
    "sim/governorJobs.ts:50"
   ],
   "uses": 2,
@@ -10776,7 +10798,7 @@
  {
   "en": "NOBODY OF THEIRS KNOWS YOUR NEW SHIP",
   "where": [
-   "view/careerView.ts:129"
+   "view/careerView.ts:130"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10812,7 +10834,7 @@
  {
   "en": "NOBODY WILL TELL",
   "where": [
-   "view/careerView.ts:128"
+   "view/careerView.ts:129"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10972,7 +10994,7 @@
  {
   "en": "NOT RESTARTED",
   "where": [
-   "scenes/SeaScene.ts:649"
+   "scenes/SeaScene.ts:652"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11072,16 +11094,17 @@
  {
   "en": "New hands",
   "where": [
-   "view/portCard.ts:218"
+   "view/portCard.ts:218",
+   "view/portCard.ts:224"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 12
  },
  {
   "en": "No battle log yet.\n",
   "where": [
-   "scenes/sea/BattleSession.ts:555"
+   "scenes/sea/BattleSession.ts:582"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11165,7 +11188,7 @@
  {
   "en": "Nothing today: the port has no work (or no money)",
   "where": [
-   "view/portCard.ts:268"
+   "view/portCard.ts:275"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11241,7 +11264,7 @@
  {
   "en": "OFFENDER: the shore guns fire at you",
   "where": [
-   "view/portCard.ts:206"
+   "view/portCard.ts:207"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11295,8 +11318,8 @@
  {
   "en": "OK|button",
   "where": [
-   "scenes/TitleScene.ts:175",
-   "scenes/TitleScene.ts:357"
+   "scenes/TitleScene.ts:181",
+   "scenes/TitleScene.ts:379"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11544,7 +11567,7 @@
  {
   "en": "OPEN THE PORT (THE ROUND i) AND TAKE A JOB FROM ITS BOARD. NOBODY IS YOUR ENEMY YET",
   "where": [
-   "scenes/sea/BattleSession.ts:264"
+   "scenes/sea/BattleSession.ts:291"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11674,7 +11697,7 @@
  {
   "en": "On the board",
   "where": [
-   "view/portCard.ts:266"
+   "view/portCard.ts:273"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11683,7 +11706,7 @@
  {
   "en": "On the board (sail into the port to take a job)",
   "where": [
-   "view/portCard.ts:266"
+   "view/portCard.ts:273"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11692,7 +11715,7 @@
  {
   "en": "Only the owner of the host: type the key at /admin",
   "where": [
-   "scenes/SeaScene.ts:649"
+   "scenes/SeaScene.ts:652"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11766,7 +11789,7 @@
  {
   "en": "PATRON",
   "where": [
-   "view/careerView.ts:138"
+   "view/careerView.ts:139"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11804,7 +11827,7 @@
  {
   "en": "PAY FOR A BETTER NAME?",
   "where": [
-   "view/portCard.ts:272"
+   "view/portCard.ts:279"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11851,7 +11874,7 @@
  {
   "en": "PEACE",
   "where": [
-   "view/careerView.ts:138"
+   "view/careerView.ts:139"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11980,7 +12003,7 @@
   "where": [
    "view/bigFlags.ts:101",
    "view/boardChoice.ts:112",
-   "view/careerView.ts:138"
+   "view/careerView.ts:139"
   ],
   "uses": 4,
   "placeholders": [],
@@ -12282,7 +12305,7 @@
  {
   "en": "Paid for cargo",
   "where": [
-   "view/portCard.ts:327"
+   "view/portCard.ts:334"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12291,7 +12314,7 @@
  {
   "en": "Paid for prizes",
   "where": [
-   "view/portCard.ts:328"
+   "view/portCard.ts:335"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12324,7 +12347,7 @@
  {
   "en": "Pirate haven",
   "where": [
-   "view/portCard.ts:201"
+   "view/portCard.ts:202"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12333,7 +12356,7 @@
  {
   "en": "Poor: slow guns, no repair for its fleet",
   "where": [
-   "view/portCard.ts:207"
+   "view/portCard.ts:208"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12549,7 +12572,7 @@
  {
   "en": "RELIEVE A VILLAGE",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12670,8 +12693,8 @@
  {
   "en": "RESUME",
   "where": [
-   "scenes/PauseMenu.ts:63",
-   "scenes/PauseMenu.ts:138",
+   "scenes/PauseMenu.ts:64",
+   "scenes/PauseMenu.ts:140",
    "view/touchMenu.ts:83"
   ],
   "uses": 3,
@@ -12681,7 +12704,7 @@
  {
   "en": "RESUME (ESC)",
   "where": [
-   "scenes/PauseMenu.ts:138"
+   "scenes/PauseMenu.ts:140"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12873,6 +12896,26 @@
   "maxLen": 35
  },
  {
+  "en": "RULES: CABIN BOY",
+  "where": [
+   "scenes/SeaScene.ts:1171",
+   "view/careerView.ts:91"
+  ],
+  "uses": 2,
+  "placeholders": [],
+  "maxLen": 21
+ },
+ {
+  "en": "RULES: CAPTAIN",
+  "where": [
+   "scenes/PauseMenu.ts:73",
+   "scenes/SeaScene.ts:1174"
+  ],
+  "uses": 2,
+  "placeholders": [],
+  "maxLen": 18
+ },
+ {
   "en": "RUM",
   "where": [
    "view/shipConsole.ts:94"
@@ -12933,7 +12976,7 @@
  {
   "en": "RUN THE BLOCKADE",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12983,7 +13026,7 @@
  {
   "en": "Reach of the law",
   "where": [
-   "view/portCard.ts:299"
+   "view/portCard.ts:306"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12993,9 +13036,10 @@
   "en": "Refused: at war with you",
   "where": [
    "view/portCard.ts:217",
-   "view/portCard.ts:218"
+   "view/portCard.ts:223",
+   "view/portCard.ts:224"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 31
  },
@@ -13165,7 +13209,7 @@
  {
   "en": "SAVE + QUIT",
   "where": [
-   "scenes/SeaScene.ts:1169"
+   "scenes/SeaScene.ts:1172"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13185,7 +13229,7 @@
   "where": [
    "scenes/ArenaResults.ts:118",
    "scenes/Banner.ts:57",
-   "scenes/PauseMenu.ts:64"
+   "scenes/PauseMenu.ts:65"
   ],
   "uses": 3,
   "placeholders": [],
@@ -13194,7 +13238,7 @@
  {
   "en": "SAVE TO FILE",
   "where": [
-   "view/careerView.ts:143"
+   "view/careerView.ts:144"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13224,7 +13268,7 @@
  {
   "en": "SAVED: {0}",
   "where": [
-   "scenes/TitleScene.ts:443"
+   "scenes/TitleScene.ts:482"
   ],
   "uses": 1,
   "placeholders": [
@@ -13359,7 +13403,7 @@
  {
   "en": "SERVICES",
   "where": [
-   "view/portCard.ts:303"
+   "view/portCard.ts:310"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13377,8 +13421,8 @@
  {
   "en": "SETTINGS",
   "where": [
-   "scenes/PauseMenu.ts:70",
-   "scenes/SeaScene.ts:1172"
+   "scenes/PauseMenu.ts:71",
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13743,7 +13787,7 @@
  {
   "en": "SHIP CLOCK",
   "where": [
-   "scenes/SeaScene.ts:1152",
+   "scenes/SeaScene.ts:1155",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -13795,7 +13839,7 @@
  {
   "en": "SHIPS",
   "where": [
-   "view/careerView.ts:125",
+   "view/careerView.ts:126",
    "view/governor.ts:135"
   ],
   "uses": 2,
@@ -14353,7 +14397,7 @@
  {
   "en": "SOLO",
   "where": [
-   "scenes/TitleScene.ts:308",
+   "scenes/TitleScene.ts:327",
    "view/splash.ts:14"
   ],
   "uses": 2,
@@ -14864,7 +14908,7 @@
  {
   "en": "STOP THEM",
   "where": [
-   "view/careerView.ts:126"
+   "view/careerView.ts:127"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15145,7 +15189,7 @@
  {
   "en": "SURE? THE OLD ONE IS LOST",
   "where": [
-   "view/careerView.ts:143"
+   "view/careerView.ts:144"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15163,7 +15207,7 @@
  {
   "en": "SURVIVORS",
   "where": [
-   "view/careerView.ts:104"
+   "view/careerView.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15172,7 +15216,7 @@
  {
   "en": "Safe water",
   "where": [
-   "view/portCard.ts:208"
+   "view/portCard.ts:209"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15181,9 +15225,10 @@
  {
   "en": "Sail repair",
   "where": [
-   "view/portCard.ts:216"
+   "view/portCard.ts:218",
+   "view/portCard.ts:222"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 14
  },
@@ -15211,9 +15256,9 @@
  {
   "en": "Shore guns",
   "where": [
-   "view/portCard.ts:209",
-   "view/portCard.ts:296",
-   "view/portCard.ts:298"
+   "view/portCard.ts:210",
+   "view/portCard.ts:303",
+   "view/portCard.ts:305"
   ],
   "uses": 3,
   "placeholders": [],
@@ -15261,7 +15306,7 @@
  {
   "en": "Supplies / repair sold",
   "where": [
-   "view/portCard.ts:331"
+   "view/portCard.ts:338"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15288,7 +15333,7 @@
  {
   "en": "TAKE HIM ALIVE",
   "where": [
-   "view/portCard.ts:157"
+   "view/portCard.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15307,7 +15352,7 @@
  {
   "en": "TAKE JOBS IN THE PORTS. AN UNSEEN ATTACK IS NO CRIME.",
   "where": [
-   "view/careerView.ts:144"
+   "view/careerView.ts:145"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15376,7 +15421,7 @@
  {
   "en": "TAKE THEM UP",
   "where": [
-   "view/careerView.ts:126"
+   "view/careerView.ts:127"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15464,7 +15509,7 @@
  {
   "en": "TAP TO SET SAIL",
   "where": [
-   "scenes/TitleScene.ts:178"
+   "scenes/TitleScene.ts:184"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15550,7 +15595,7 @@
  {
   "en": "TEST: \"bots hunt me\" is ON: warships and pirates are told where you are every 20 s",
   "where": [
-   "scenes/SeaScene.ts:638"
+   "scenes/SeaScene.ts:641"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15559,7 +15604,7 @@
  {
   "en": "TEST: \"bots hunt me\" is off",
   "where": [
-   "scenes/SeaScene.ts:638"
+   "scenes/SeaScene.ts:641"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15568,7 +15613,7 @@
  {
   "en": "TEST: \"pirates hide\" is ON: bot pirates show a false flag beyond 300 m",
   "where": [
-   "scenes/sea/BattleSession.ts:509"
+   "scenes/sea/BattleSession.ts:536"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15577,7 +15622,7 @@
  {
   "en": "TEST: \"pirates hide\" is off",
   "where": [
-   "scenes/sea/BattleSession.ts:509"
+   "scenes/sea/BattleSession.ts:536"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15604,7 +15649,7 @@
  {
   "en": "TEXT: BIG",
   "where": [
-   "scenes/PauseMenu.ts:66"
+   "scenes/PauseMenu.ts:67"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15705,6 +15750,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 26
+ },
+ {
+  "en": "THE BOATS BROUGHT YOU ABOARD WITH ALL YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU",
+  "where": [
+   "view/squadView.ts:144"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 125
  },
  {
   "en": "THE BOATS BROUGHT YOU ABOARD WITH HALF YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU",
@@ -16246,7 +16300,7 @@
  {
   "en": "THE FLYING DUTCHMAN",
   "where": [
-   "scenes/SeaScene.ts:1093",
+   "scenes/SeaScene.ts:1096",
    "sim/orders.ts:113"
   ],
   "uses": 2,
@@ -16301,7 +16355,7 @@
  {
   "en": "THE GAME LOADS AGAIN AND GOES ON",
   "where": [
-   "scenes/SeaScene.ts:570"
+   "scenes/SeaScene.ts:573"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16555,7 +16609,7 @@
  {
   "en": "THE KRAKEN",
   "where": [
-   "sim/contracts.ts:174",
+   "sim/contracts.ts:175",
    "sim/orders.ts:115"
   ],
   "uses": 2,
@@ -16751,7 +16805,7 @@
  {
   "en": "THE MEN IN THE BOAT KNOW YOU",
   "where": [
-   "view/careerView.ts:126"
+   "view/careerView.ts:127"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17686,7 +17740,7 @@
  {
   "en": "THEIR SHIPS, PORTS AND VILLAGES FIGHT YOU NOW. A GOVERNOR MAKES PEACE FOR GOLD; ANOTHER SHIP, TAKEN UNSEEN, CLEARS YOUR NAME TOO",
   "where": [
-   "view/careerView.ts:122"
+   "view/careerView.ts:123"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18711,8 +18765,8 @@
  {
   "en": "TOUCH|controls",
   "where": [
-   "scenes/TitleScene.ts:175",
-   "scenes/TitleScene.ts:346",
+   "scenes/TitleScene.ts:181",
+   "scenes/TitleScene.ts:365",
    "view/titleLayout.ts:120"
   ],
   "uses": 3,
@@ -18723,7 +18777,7 @@
   "en": "TRADE",
   "where": [
    "view/captain.ts:14",
-   "view/portCard.ts:308",
+   "view/portCard.ts:315",
    "view/portTiles.ts:30"
   ],
   "uses": 4,
@@ -18733,7 +18787,7 @@
  {
   "en": "TRAFFIC",
   "where": [
-   "view/portCard.ts:287"
+   "view/portCard.ts:294"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18919,7 +18973,7 @@
  {
   "en": "The Brethren of the Coast",
   "where": [
-   "view/portCard.ts:108"
+   "view/portCard.ts:109"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18928,7 +18982,7 @@
  {
   "en": "The Crown takes",
   "where": [
-   "view/portCard.ts:237"
+   "view/portCard.ts:244"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18937,7 +18991,7 @@
  {
   "en": "The Netherlands",
   "where": [
-   "view/portCard.ts:108"
+   "view/portCard.ts:109"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18991,7 +19045,7 @@
  {
   "en": "They storm in",
   "where": [
-   "view/portCard.ts:257"
+   "view/portCard.ts:264"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19009,7 +19063,7 @@
  {
   "en": "Time left",
   "where": [
-   "view/portCard.ts:257"
+   "view/portCard.ts:264"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19027,7 +19081,7 @@
  {
   "en": "To you",
   "where": [
-   "view/portCard.ts:203"
+   "view/portCard.ts:204"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19054,7 +19108,7 @@
  {
   "en": "Trade earned",
   "where": [
-   "view/portCard.ts:326"
+   "view/portCard.ts:333"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19063,7 +19117,7 @@
  {
   "en": "Traders called",
   "where": [
-   "view/portCard.ts:291"
+   "view/portCard.ts:298"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19129,7 +19183,7 @@
  {
   "en": "Upkeep / own fleet",
   "where": [
-   "view/portCard.ts:332"
+   "view/portCard.ts:339"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19865,7 +19919,7 @@
  {
   "en": "WITNESS",
   "where": [
-   "view/careerView.ts:138"
+   "view/careerView.ts:139"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19874,7 +19928,7 @@
  {
   "en": "WITNESS {0}",
   "where": [
-   "view/careerView.ts:104"
+   "view/careerView.ts:105"
   ],
   "uses": 1,
   "placeholders": [
@@ -19942,7 +19996,7 @@
  {
   "en": "WRONG CODE",
   "where": [
-   "scenes/TitleScene.ts:612"
+   "scenes/TitleScene.ts:660"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20337,7 +20391,7 @@
  {
   "en": "YOU HIT A SHIP OF {0}. {1} MORE HITS AND {2} WILL HUNT YOU",
   "where": [
-   "view/careerView.ts:121"
+   "view/careerView.ts:122"
   ],
   "uses": 1,
   "placeholders": [
@@ -20673,7 +20727,7 @@
  {
   "en": "YOU SERVE NOBODY AND EVERY PORT IS OPEN TO YOU.",
   "where": [
-   "view/careerView.ts:144"
+   "view/careerView.ts:145"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20775,7 +20829,7 @@
  {
   "en": "YOU WERE SEEN",
   "where": [
-   "view/careerView.ts:126",
+   "view/careerView.ts:127",
    "view/shortMessage.ts:90"
   ],
   "uses": 2,
@@ -20871,7 +20925,7 @@
  {
   "en": "YOUR CAREER BEGINS",
   "where": [
-   "scenes/sea/BattleSession.ts:264"
+   "scenes/sea/BattleSession.ts:291"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21560,7 +21614,7 @@
  {
   "en": "Your job",
   "where": [
-   "view/portCard.ts:249"
+   "view/portCard.ts:256"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21578,7 +21632,7 @@
  {
   "en": "Your name",
   "where": [
-   "view/portCard.ts:205"
+   "view/portCard.ts:206"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21597,7 +21651,7 @@
  {
   "en": "Your price factor",
   "where": [
-   "view/portCard.ts:306"
+   "view/portCard.ts:313"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21615,7 +21669,7 @@
  {
   "en": "Your standing",
   "where": [
-   "view/portCard.ts:206"
+   "view/portCard.ts:207"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21662,7 +21716,7 @@
  {
   "en": "a Solo battle",
   "where": [
-   "scenes/SeaScene.ts:1220"
+   "scenes/SeaScene.ts:1224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21691,7 +21745,7 @@
  {
   "en": "a friend",
   "where": [
-   "view/portCard.ts:114"
+   "view/portCard.ts:115"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21709,7 +21763,7 @@
  {
   "en": "a neutral",
   "where": [
-   "view/portCard.ts:114"
+   "view/portCard.ts:115"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21785,7 +21839,7 @@
  {
   "en": "an ENEMY",
   "where": [
-   "view/portCard.ts:114"
+   "view/portCard.ts:115"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21843,7 +21897,7 @@
  {
   "en": "at most {0}% of the purse",
   "where": [
-   "view/portCard.ts:310"
+   "view/portCard.ts:317"
   ],
   "uses": 1,
   "placeholders": [
@@ -21854,7 +21908,7 @@
  {
   "en": "at the port centre",
   "where": [
-   "view/portCard.ts:172"
+   "view/portCard.ts:173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21872,7 +21926,7 @@
  {
   "en": "be there before the raider storms",
   "where": [
-   "view/portCard.ts:166"
+   "view/portCard.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21881,7 +21935,7 @@
  {
   "en": "board her, do not sink her",
   "where": [
-   "view/portCard.ts:166"
+   "view/portCard.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21890,7 +21944,7 @@
  {
   "en": "bought for gold, if the port is rich",
   "where": [
-   "view/portCard.ts:235"
+   "view/portCard.ts:242"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21982,7 +22036,7 @@
  {
   "en": "could not open a new tab (the browser blocked it)",
   "where": [
-   "scenes/SeaScene.ts:1220"
+   "scenes/SeaScene.ts:1224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22111,7 +22165,7 @@
  {
   "en": "fences pay {0}%",
   "where": [
-   "view/portCard.ts:235"
+   "view/portCard.ts:242"
   ],
   "uses": 1,
   "placeholders": [
@@ -22180,7 +22234,7 @@
  {
   "en": "free for {0} min after paying",
   "where": [
-   "view/portCard.ts:304"
+   "view/portCard.ts:311"
   ],
   "uses": 1,
   "placeholders": [
@@ -22258,7 +22312,7 @@
  {
   "en": "hits: you {0}  enemy {1}",
   "where": [
-   "scenes/sea/BattleSession.ts:438"
+   "scenes/sea/BattleSession.ts:465"
   ],
   "uses": 1,
   "placeholders": [
@@ -22355,7 +22409,7 @@
  {
   "en": "night only",
   "where": [
-   "view/portCard.ts:172"
+   "view/portCard.ts:173"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22373,7 +22427,7 @@
  {
   "en": "no host",
   "where": [
-   "scenes/TitleScene.ts:579"
+   "scenes/TitleScene.ts:627"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22445,7 +22499,7 @@
  {
   "en": "none: nobody is attacked in a haven",
   "where": [
-   "view/portCard.ts:296"
+   "view/portCard.ts:303"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22482,7 +22536,7 @@
  {
   "en": "not in port",
   "where": [
-   "sim/contracts.ts:217"
+   "sim/contracts.ts:218"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22509,7 +22563,7 @@
  {
   "en": "npm run serve",
   "where": [
-   "scenes/TitleScene.ts:585"
+   "scenes/TitleScene.ts:633"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22527,7 +22581,7 @@
  {
   "en": "opened in a new tab",
   "where": [
-   "scenes/SeaScene.ts:1220"
+   "scenes/SeaScene.ts:1224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22554,7 +22608,7 @@
  {
   "en": "own flag only",
   "where": [
-   "view/portCard.ts:223"
+   "view/portCard.ts:229"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22563,8 +22617,8 @@
  {
   "en": "own x{0}, friend x{1}, neutral x{2}, enemy x{3}",
   "where": [
-   "view/portCard.ts:224",
-   "view/portCard.ts:305"
+   "view/portCard.ts:230",
+   "view/portCard.ts:312"
   ],
   "uses": 2,
   "placeholders": [
@@ -22737,7 +22791,7 @@
  {
   "en": "prizes and plunder",
   "where": [
-   "view/portCard.ts:232"
+   "view/portCard.ts:239"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22810,7 +22864,7 @@
  {
   "en": "slow (poor port)",
   "where": [
-   "view/portCard.ts:300"
+   "view/portCard.ts:307"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22886,7 +22940,7 @@
  {
   "en": "the Crown takes {0}%",
   "where": [
-   "view/portCard.ts:309"
+   "view/portCard.ts:316"
   ],
   "uses": 1,
   "placeholders": [
@@ -22906,7 +22960,7 @@
  {
   "en": "the arena",
   "where": [
-   "scenes/SeaScene.ts:1220"
+   "scenes/SeaScene.ts:1224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23121,7 +23175,7 @@
  {
   "en": "time {0}",
   "where": [
-   "scenes/sea/BattleSession.ts:434",
+   "scenes/sea/BattleSession.ts:461",
    "view/pauseStats.ts:67"
   ],
   "uses": 2,
@@ -23209,7 +23263,7 @@
  {
   "en": "two warships watch the port",
   "where": [
-   "view/portCard.ts:166"
+   "view/portCard.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23265,7 +23319,7 @@
  {
   "en": "up to {0} gold (debt {1})",
   "where": [
-   "view/portCard.ts:223"
+   "view/portCard.ts:229"
   ],
   "uses": 1,
   "placeholders": [
@@ -23277,7 +23331,7 @@
  {
   "en": "up to {0}% of hull and sails",
   "where": [
-   "view/portCard.ts:219"
+   "view/portCard.ts:225"
   ],
   "uses": 1,
   "placeholders": [
@@ -23364,7 +23418,7 @@
  {
   "en": "your own flag",
   "where": [
-   "view/portCard.ts:114"
+   "view/portCard.ts:115"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23373,7 +23427,7 @@
  {
   "en": "your patron",
   "where": [
-   "view/portCard.ts:203"
+   "view/portCard.ts:204"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23617,7 +23671,7 @@
  {
   "en": "{0} CAN TELL {1}{2}. {3}: PIN !",
   "where": [
-   "view/careerView.ts:126"
+   "view/careerView.ts:127"
   ],
   "uses": 1,
   "placeholders": [
@@ -23926,7 +23980,7 @@
  {
   "en": "{0} GOLD: {1} {2} BECOMES {3}",
   "where": [
-   "view/portCard.ts:272"
+   "view/portCard.ts:279"
   ],
   "uses": 1,
   "placeholders": [
@@ -24164,7 +24218,7 @@
  {
   "en": "{0} JOBS   {1} SUNK   {2} TAKEN   {3} SHIPS LOST   MOST GOLD {4}",
   "where": [
-   "view/careerView.ts:139"
+   "view/careerView.ts:140"
   ],
   "uses": 1,
   "placeholders": [
@@ -24332,7 +24386,7 @@
  {
   "en": "{0} MAY HEAR IN {1}",
   "where": [
-   "view/careerView.ts:113"
+   "view/careerView.ts:114"
   ],
   "uses": 1,
   "placeholders": [
@@ -25088,7 +25142,7 @@
  {
   "en": "{0} WILL NEVER KNOW",
   "where": [
-   "view/careerView.ts:128"
+   "view/careerView.ts:129"
   ],
   "uses": 1,
   "placeholders": [
@@ -25160,8 +25214,8 @@
  {
   "en": "{0} gold a point",
   "where": [
-   "view/portCard.ts:215",
-   "view/portCard.ts:216"
+   "view/portCard.ts:221",
+   "view/portCard.ts:222"
   ],
   "uses": 2,
   "placeholders": [
@@ -25172,7 +25226,7 @@
  {
   "en": "{0} gold each",
   "where": [
-   "view/portCard.ts:218"
+   "view/portCard.ts:224"
   ],
   "uses": 1,
   "placeholders": [
@@ -25295,7 +25349,7 @@
  {
   "en": "{0} m from the anchorage",
   "where": [
-   "view/portCard.ts:299"
+   "view/portCard.ts:306"
   ],
   "uses": 1,
   "placeholders": [
@@ -25324,7 +25378,7 @@
  {
   "en": "{0} m: no fighting",
   "where": [
-   "view/portCard.ts:208"
+   "view/portCard.ts:209"
   ],
   "uses": 1,
   "placeholders": [
@@ -25383,7 +25437,7 @@
  {
   "en": "{0} traders ({1} loaded), {2} fighting ships",
   "where": [
-   "view/portCard.ts:289"
+   "view/portCard.ts:296"
   ],
   "uses": 1,
   "placeholders": [
@@ -25423,7 +25477,7 @@
  {
   "en": "{0} {1} LOST YOU",
   "where": [
-   "view/careerView.ts:129"
+   "view/careerView.ts:130"
   ],
   "uses": 1,
   "placeholders": [
@@ -25460,7 +25514,7 @@
  {
   "en": "{0} {1} YOUR ENEMY",
   "where": [
-   "view/careerView.ts:122"
+   "view/careerView.ts:123"
   ],
   "uses": 1,
   "placeholders": [
@@ -25537,7 +25591,7 @@
  {
   "en": "{0}% of your prizes sold here (your letter)",
   "where": [
-   "view/portCard.ts:237"
+   "view/portCard.ts:244"
   ],
   "uses": 1,
   "placeholders": [
@@ -25608,7 +25662,7 @@
  {
   "en": "{0}, LEVEL {1}, DAY {2}",
   "where": [
-   "view/careerView.ts:137"
+   "view/careerView.ts:138"
   ],
   "uses": 1,
   "placeholders": [
@@ -25920,7 +25974,7 @@
  {
   "en": "{0}: the first one is paid",
   "where": [
-   "view/portCard.ts:252"
+   "view/portCard.ts:259"
   ],
   "uses": 1,
   "placeholders": [

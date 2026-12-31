@@ -14,6 +14,7 @@ import { giveMap } from './treasure';
 import { isOffenderOf, safePortIndex } from './law';
 import { VILLAGES } from './villages';
 import { purseAt } from './economy';
+import { isEasy } from './easy';
 import { STANDING, addStanding, brokeWord, dropPrice, houseKey, jobBonus, keptWord, noWork, standingKey } from './standing';
 import { addGold, goldOf } from './purse';
 import { PORTS } from './port';
@@ -290,7 +291,7 @@ export interface DropCost {
 /** REP-1: what it costs to give up his job now. The words of the screen and the rule both come from here. */
 export function dropCost(world: World, ship: ShipState, c: Contract, ports: readonly Port[] = PORTS): DropCost {
   const side = sideOf(c, ports);
-  if (world.tick - c.acceptedTick <= STANDING.graceSeconds * STEPS_PER_SECOND) return { side, free: true, by: 0, cheat: false, gold: 0, theft: false };
+  if (isEasy(world, ship.id) || world.tick - c.acceptedTick <= STANDING.graceSeconds * STEPS_PER_SECOND) return { side, free: true, by: 0, cheat: false, gold: 0, theft: false };
   const worth = isCostly(c.kind) && safePortIndex(ship.x, ship.y, ports) !== c.fromPort ? Math.round(c.pay * STANDING.cargoShare) : 0;
   const theft = worth > 0 && goldOf(world, ship) < worth;
   return { side, free: false, ...dropPrice(ship, side, theft), gold: worth, theft };

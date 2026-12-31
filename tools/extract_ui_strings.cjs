@@ -89,7 +89,7 @@ const dig=(v,p,key)=>{
   else if(Array.isArray(v))v.forEach((x,i)=>dig(x,p+'['+i+']',key));
   else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v))dig(x,p.endsWith(':')?p+k:p+'.'+k,k);
 };
-for(const f of ['tavern','gazette','about','sides','secrets','governors','ammo','boarding'])dig(JSON.parse(fs.readFileSync(path.join(root,'data',f+'.json'),'utf8')),f+'.json:','');
+for(const f of ['tavern','gazette','about','sides','rules','secrets','governors','ammo','boarding'])dig(JSON.parse(fs.readFileSync(path.join(root,'data',f+'.json'),'utf8')),f+'.json:','');
 save('data-texts-en.json',data);
 for(const l of ['ru','fr']){const old=load('data-texts-'+l+'.json');save('data-texts-'+l+'.json',Object.fromEntries(Object.keys(data).map(k=>[k,old[k]||''])));}
 console.log('data texts',Object.keys(data).length);

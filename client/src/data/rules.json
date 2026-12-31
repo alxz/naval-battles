@@ -1,0 +1,7 @@
+{
+  "header": "HOW WILL YOU SAIL?",
+  "rules": [
+    { "side": "easy", "label": "CABIN BOY", "text": "Sail and fight. Ports are free: entry, repair, powder, men. No wages and no food. A dropped job or a lost ship costs no gold." },
+    { "side": "captain", "label": "CAPTAIN", "text": "You pay your way: ports, repair, powder; in a career wages and food too. Mistakes cost gold and your good name." }
+  ]
+}

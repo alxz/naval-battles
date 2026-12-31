@@ -6,6 +6,7 @@
 //   - a dropped job shuts that house for a game day; three in a row make a cheat.
 // Bots have none. Not to be mixed up with `reputation()` of sim/career.ts (one word that follows from who is his enemy), nor with the flag.
 // Pure: no Phaser, no Math.random.
+import { isEasy } from './easy';
 import { STEPS_PER_SECOND } from './time';
 import standingJson from '../data/standing.json';
 import type { ReputeWhy, ShipState, World } from './types';
@@ -100,7 +101,7 @@ export function dropPrice(ship: Known, side: string | undefined, theft: boolean,
 
 /** He dropped a job: the number falls, the house is shut for a day. */
 export function brokeWord(world: World, ship: ShipState, side: string | undefined, house: string, theft: boolean, p: StandingParams = STANDING): void {
-  if (side === undefined) return;
+  if (side === undefined || isEasy(world, ship.id)) return; // EASY-1
   const price = dropPrice(ship, side, theft, p);
   const n = (ship.repute?.drops?.[side] ?? 0) + 1;
   const shut = Object.fromEntries(Object.entries(ship.repute?.shut ?? {}).filter(([, until]) => until > world.tick));
