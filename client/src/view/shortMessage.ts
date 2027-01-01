@@ -162,6 +162,8 @@ function upkeepShort(title: string, line: string): ShortMessage | null {
   if (title.startsWith('NO FOOD')) return { icon: 'barrel', words: 'NO FOOD!', value: less('man', /(\d+)/.exec(title)?.[1]) };
   if (title === 'FOOD FOR 1 DAY ONLY') return { icon: 'barrel', words: 'FOOD: 1 DAY!', value: less('coin', /(\d+) GOLD/.exec(line)?.[1]) };
   if (title === 'THE LAST FOOD IS EATEN') return { icon: 'barrel', words: 'FOOD IS OUT!', value: less('coin', /(\d+) GOLD/.exec(line)?.[1]) };
+  if (title.endsWith(' OF THE GUARD LEFT')) return { icon: 'man', words: 'GUARD LEFT!', value: less('man', /(\d+) M[AE]N OF/.exec(title)?.[1]) }; // ECO-1c
+  if (title.endsWith(': THE GUARD IS NOT PAID')) return { icon: 'coin', words: 'GUARD UNPAID', value: less('coin', /LACKED (\d+)/.exec(line)?.[1]) };
   if (title.endsWith(' LEFT YOU')) return { icon: 'man', words: 'MEN LEFT!', value: less('man', /(\d+)/.exec(title)?.[1]) };
   return title === 'BREAD FOR ONE DAY' ? { icon: 'barrel', words: 'FREE BREAD', value: null } : null;
 }

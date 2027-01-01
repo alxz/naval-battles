@@ -262,5 +262,6 @@ world.happenings?: Happening[]; world.happeningSeq?: number; world.happeningRng?
 | ECO-1a | Жалованье и еда | Сделано 31 дек, `dev-log-eco-1a-ru.md` |
 | EASY-1 | Правила юнги | Сделано 31 дек, `dev-log-easy-1-ru.md` |
 | ECO-1b | Делёж добычи | Сделано 31 дек, `dev-log-eco-1b-ru.md` |
+| ECO-1c | Деревня платит охране | Сделано 1 янв, `dev-log-eco-1c-ru.md` |
 
 Каждый шаг по обычным правилам Project (версия, тесты, две арены, zip, Install и Commit, код дня). После LS-6: короткий разбор LS с тобой (скучно ли ещё в Solo? что углубить), затем открытые пункты экономики и O1.

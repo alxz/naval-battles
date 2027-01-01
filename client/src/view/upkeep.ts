@@ -27,6 +27,15 @@ export function upkeepMessage(e: SimEvent, myId: number): { title: string; line:
   return { title: `FOOD ABOARD: ${dayWord(days)}`, line: `BOUGHT IN THE PORT FOR ${e.gold ?? 0} GOLD`, good: true, toast: false };
 }
 
+/** ECO-1c: the dawn in his villages. */
+export function guardMessage(e: SimEvent, myId: number, name: (id: number) => string): { title: string; line: string; good: boolean; toast: boolean } | null {
+  if (e.type !== 'guardPay' || e.shipId !== myId) return null;
+  if (e.villageId === undefined) return { title: `VILLAGE GUARDS PAID: ${e.gold} GOLD`, line: 'FROM THE CHESTS OF YOUR VILLAGES', good: true, toast: false };
+  const at = name(e.villageId).toUpperCase();
+  if (e.men > 0) return { title: `${at}: ${menWord(e.men)} OF THE GUARD LEFT`, line: 'NO PAY FOR TWO DAYS. TAKE SOME MEN ABOARD: A SMALLER GUARD COSTS LESS', good: false, toast: true };
+  return { title: `${at}: THE GUARD IS NOT PAID`, line: `THE CHEST LACKED ${e.owed} GOLD. TOMORROW SOME MEN LEAVE. A SMALLER GUARD COSTS LESS`, good: false, toast: true };
+}
+
 /** Why the crew is slow, for the ship card. */
 export function grimWords(me: Pick<ShipState, 'grim'>): string | null {
   if (me.grim?.hungry) return `NO FOOD: THE CREW LOADS ${slower(UPKEEP.hungryReload)}% SLOWER`;

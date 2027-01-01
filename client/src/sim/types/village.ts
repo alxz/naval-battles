@@ -108,6 +108,7 @@ export interface Village {
   burntUntil?: number; // VB-2c: the tick its field has grown again
   arms?: ArmsKind; // VB-1f: what its holder gave the guard (none: the elder decides)
   captain?: number; // LAN-4: the ship of the living captain who took it (or put men into it): he alone gives the orders here
+  pay?: { unpaid: number }; // ECO-1c: a free captain's village pays its guard: days in a row without the whole pay
   watch?: WatchKind; // VB-1d: how its holder posted the guard (none: the village's own habit)
 }
 

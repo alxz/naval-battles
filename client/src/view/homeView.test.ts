@@ -41,6 +41,8 @@ describe('VB-1e: your own village', () => {
     expect([0, 1, 2].map(watchOfRoad)).toEqual(['left', 'gate', 'right']);
     expect([heldStep(0.5), heldStep(2)]).toEqual([1, 3]);
     expect(homeFacts({ chest: 5, income: 11.5, land: landOf({ name: 'Gonave south' }) }, 90).slice(0, 2)).toEqual(['+90 GOLD CAME ABOARD', '+11.5 GOLD A MINUTE: FISH']);
+    const facts = homeFacts({ chest: 5, income: 10, land: landOf({ name: 'Gonave south' }), pay: 45, unpaid: true }, 0); // ECO-1c
+    expect(facts.slice(2)).toEqual(['NO PAY: NOBODY JOINS THE GUARD', 'A DAY: +120, GUARD -45']);
   });
 
   it('everything fits and nothing overlaps on a computer, a phone and a small phone', () => {

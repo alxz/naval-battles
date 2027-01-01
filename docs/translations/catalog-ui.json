@@ -616,7 +616,7 @@
  {
   "en": "+1 MAN EVERY {0} MINUTES",
   "where": [
-   "view/homeView.ts:98"
+   "view/homeView.ts:104"
   ],
   "uses": 1,
   "placeholders": [
@@ -651,7 +651,7 @@
  {
   "en": "+{0} GOLD A MINUTE{1}",
   "where": [
-   "view/homeView.ts:97"
+   "view/homeView.ts:103"
   ],
   "uses": 1,
   "placeholders": [
@@ -663,7 +663,7 @@
  {
   "en": "+{0} GOLD CAME ABOARD",
   "where": [
-   "view/homeView.ts:96"
+   "view/homeView.ts:102"
   ],
   "uses": 1,
   "placeholders": [
@@ -959,7 +959,7 @@
  {
   "en": "3 OF 4",
   "where": [
-   "view/upkeep.ts:55"
+   "view/upkeep.ts:64"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1184,6 +1184,18 @@
    "{1}"
   ],
   "maxLen": 20
+ },
+ {
+  "en": "A DAY: +{0}, GUARD -{1}",
+  "where": [
+   "view/homeView.ts:106"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 30
  },
  {
   "en": "A DRAW",
@@ -2297,7 +2309,7 @@
  {
   "en": "ALL YOUR MEN",
   "where": [
-   "view/upkeep.ts:48"
+   "view/upkeep.ts:57"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2344,7 +2356,7 @@
  {
   "en": "AMMO",
   "where": [
-   "view/villageUi.ts:26"
+   "view/villageUi.ts:27"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3256,7 +3268,7 @@
   "en": "BOATS BACK",
   "where": [
    "view/shortMessage.ts:100",
-   "view/villageUi.ts:110"
+   "view/villageUi.ts:111"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3700,7 +3712,7 @@
  {
   "en": "Boats of a raider are ashore at your village",
   "where": [
-   "view/villageUi.ts:132"
+   "view/villageUi.ts:133"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3958,7 +3970,7 @@
  {
   "en": "CARGO SOLD",
   "where": [
-   "view/shortMessage.ts:177"
+   "view/shortMessage.ts:179"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4140,7 +4152,7 @@
  {
   "en": "CHEST {0} / {1} GOLD",
   "where": [
-   "view/homeView.ts:96"
+   "view/homeView.ts:102"
   ],
   "uses": 1,
   "placeholders": [
@@ -5443,7 +5455,7 @@
  {
   "en": "FILL FOOD UP TO: {0} DAYS",
   "where": [
-   "view/upkeep.ts:72"
+   "view/upkeep.ts:81"
   ],
   "uses": 1,
   "placeholders": [
@@ -5594,7 +5606,7 @@
  {
   "en": "FOOD",
   "where": [
-   "view/upkeep.ts:46"
+   "view/upkeep.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5769,7 +5781,7 @@
  {
   "en": "FREE BREAD",
   "where": [
-   "view/shortMessage.ts:166"
+   "view/shortMessage.ts:168"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5883,6 +5895,15 @@
   "maxLen": 25
  },
  {
+  "en": "FROM THE CHESTS OF YOUR VILLAGES",
+  "where": [
+   "view/upkeep.ts:33"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 42
+ },
+ {
   "en": "FROM THE NEXT VILLAGE",
   "where": [
    "view/siegeView.ts:81",
@@ -5968,7 +5989,7 @@
  {
   "en": "Food aboard",
   "where": [
-   "view/upkeep.ts:68"
+   "view/upkeep.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6023,7 +6044,7 @@
  {
   "en": "G: LAND",
   "where": [
-   "view/villageUi.ts:29"
+   "view/villageUi.ts:30"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6032,7 +6053,7 @@
  {
   "en": "G: VISIT",
   "where": [
-   "view/villageUi.ts:27"
+   "view/villageUi.ts:28"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6868,6 +6889,15 @@
   "maxLen": 7
  },
  {
+  "en": "GUARD LEFT!",
+  "where": [
+   "view/shortMessage.ts:165"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 14
+ },
+ {
   "en": "GUARD OUR SHIP TO {0}",
   "where": [
    "view/governor.ts:126"
@@ -6923,6 +6953,15 @@
   "maxLen": 51
  },
  {
+  "en": "GUARD UNPAID",
+  "where": [
+   "view/shortMessage.ts:166"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 16
+ },
+ {
   "en": "GUARD: SHE HELPS WHERE YOU FIGHT, STAYS NEAR YOU",
   "where": [
    "view/squadPad.ts:89"
@@ -6930,6 +6969,18 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 62
+ },
+ {
+  "en": "GUARD: {0}. {1}",
+  "where": [
+   "view/eventNews.ts:207"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 20
  },
  {
   "en": "GUARD|temper",
@@ -6964,7 +7015,7 @@
   "where": [
    "view/messageLog.ts:47",
    "view/shortMessage.ts:93",
-   "view/villageUi.ts:99"
+   "view/villageUi.ts:100"
   ],
   "uses": 3,
   "placeholders": [],
@@ -6975,7 +7026,7 @@
   "where": [
    "view/messageLog.ts:47",
    "view/shortMessage.ts:94",
-   "view/villageUi.ts:100"
+   "view/villageUi.ts:101"
   ],
   "uses": 3,
   "placeholders": [],
@@ -7072,7 +7123,7 @@
  {
   "en": "HALF",
   "where": [
-   "view/upkeep.ts:55"
+   "view/upkeep.ts:64"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8697,7 +8748,7 @@
  {
   "en": "LAMPS LIT",
   "where": [
-   "view/shortMessage.ts:180"
+   "view/shortMessage.ts:182"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8706,7 +8757,7 @@
  {
   "en": "LAMPS OUT",
   "where": [
-   "view/shortMessage.ts:180"
+   "view/shortMessage.ts:182"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8777,7 +8828,7 @@
   "where": [
    "view/actionWord.ts:19",
    "view/ordersTable.ts:67",
-   "view/villageUi.ts:29"
+   "view/villageUi.ts:30"
   ],
   "uses": 3,
   "placeholders": [],
@@ -9445,7 +9496,7 @@
  {
   "en": "Lost {0} of {1} men; {2} hold it{3}",
   "where": [
-   "view/villageUi.ts:104"
+   "view/villageUi.ts:105"
   ],
   "uses": 1,
   "placeholders": [
@@ -9459,7 +9510,7 @@
  {
   "en": "Lost {0} of {1} men; {2} rowed back",
   "where": [
-   "view/villageUi.ts:105"
+   "view/villageUi.ts:106"
   ],
   "uses": 1,
   "placeholders": [
@@ -9632,7 +9683,7 @@
  {
   "en": "MEN LEFT!",
   "where": [
-   "view/shortMessage.ts:165"
+   "view/shortMessage.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10031,7 +10082,7 @@
  {
   "en": "NAME: {0}: {1}",
   "where": [
-   "view/eventNews.ts:214"
+   "view/eventNews.ts:218"
   ],
   "uses": 1,
   "placeholders": [
@@ -10236,7 +10287,7 @@
  {
   "en": "NO ANSWER",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10345,7 +10396,7 @@
  {
   "en": "NO FOOD: THE CREW LOADS {0}% SLOWER",
   "where": [
-   "view/upkeep.ts:32"
+   "view/upkeep.ts:41"
   ],
   "uses": 1,
   "placeholders": [
@@ -10571,6 +10622,24 @@
   "maxLen": 18
  },
  {
+  "en": "NO PAY FOR TWO DAYS. TAKE SOME MEN ABOARD: A SMALLER GUARD COSTS LESS",
+  "where": [
+   "view/upkeep.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 90
+ },
+ {
+  "en": "NO PAY: NOBODY JOINS THE GUARD",
+  "where": [
+   "view/homeView.ts:104"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 39
+ },
+ {
   "en": "NO POINTS NOW",
   "where": [
    "view/captain.ts:63"
@@ -10737,7 +10806,7 @@
   "where": [
    "view/shortMessage.ts:113",
    "view/shortMessage.ts:114",
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 3,
   "placeholders": [],
@@ -10773,7 +10842,7 @@
  {
   "en": "NO WAGES: THE CREW LOADS {0}% SLOWER",
   "where": [
-   "view/upkeep.ts:33"
+   "view/upkeep.ts:42"
   ],
   "uses": 1,
   "placeholders": [
@@ -11545,7 +11614,7 @@
  {
   "en": "ON CREDIT",
   "where": [
-   "view/shortMessage.ts:178"
+   "view/shortMessage.ts:180"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11830,7 +11899,7 @@
  {
   "en": "OWED",
   "where": [
-   "view/upkeep.ts:49"
+   "view/upkeep.ts:58"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11893,7 +11962,7 @@
  {
   "en": "PAID AT EVERY DAWN; A PORT FILLS THE STORE",
   "where": [
-   "view/upkeep.ts:51"
+   "view/upkeep.ts:60"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12521,7 +12590,7 @@
  {
   "en": "Paid {0} gold for the landing and provisions at {1}",
   "where": [
-   "view/villageUi.ts:110"
+   "view/villageUi.ts:111"
   ],
   "uses": 1,
   "placeholders": [
@@ -12862,7 +12931,7 @@
   "en": "REPELLED AT {0}",
   "where": [
    "view/assaultView.ts:443",
-   "view/villageUi.ts:105"
+   "view/villageUi.ts:106"
   ],
   "uses": 2,
   "placeholders": [
@@ -13264,7 +13333,7 @@
  {
   "en": "SAFE {0} MIN",
   "where": [
-   "view/shortMessage.ts:176"
+   "view/shortMessage.ts:178"
   ],
   "uses": 1,
   "placeholders": [
@@ -13400,7 +13469,7 @@
  {
   "en": "SAME STYLE",
   "where": [
-   "view/villageUi.ts:147"
+   "view/villageUi.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14140,7 +14209,7 @@
  {
   "en": "SHIPYARD: {0}",
   "where": [
-   "view/eventNews.ts:218"
+   "view/eventNews.ts:222"
   ],
   "uses": 1,
   "placeholders": [
@@ -14202,7 +14271,7 @@
   "en": "SIEGE OF {0}",
   "where": [
    "scenes/SiegeCard.ts:47",
-   "view/villageUi.ts:124"
+   "view/villageUi.ts:125"
   ],
   "uses": 2,
   "placeholders": [
@@ -14213,7 +14282,7 @@
  {
   "en": "SIGN ON A CREW: {0}",
   "where": [
-   "view/upkeep.ts:73"
+   "view/upkeep.ts:82"
   ],
   "uses": 1,
   "placeholders": [
@@ -14421,7 +14490,7 @@
  {
   "en": "SLOW DOWN TO LAND AT {0}",
   "where": [
-   "view/villageUi.ts:30"
+   "view/villageUi.ts:31"
   ],
   "uses": 1,
   "placeholders": [
@@ -14891,7 +14960,7 @@
  {
   "en": "SQUADRON: ORDER {0}{1} ({2})",
   "where": [
-   "view/eventNews.ts:206"
+   "view/eventNews.ts:210"
   ],
   "uses": 1,
   "placeholders": [
@@ -14904,7 +14973,7 @@
  {
   "en": "SQUADRON: TEMPER {0}",
   "where": [
-   "view/eventNews.ts:207"
+   "view/eventNews.ts:211"
   ],
   "uses": 1,
   "placeholders": [
@@ -14915,7 +14984,7 @@
  {
   "en": "SQUADRON: {0} ({1})",
   "where": [
-   "view/eventNews.ts:209"
+   "view/eventNews.ts:213"
   ],
   "uses": 1,
   "placeholders": [
@@ -16189,6 +16258,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 21
+ },
+ {
+  "en": "THE CHEST LACKED {0} GOLD. TOMORROW SOME MEN LEAVE. A SMALLER GUARD COSTS LESS",
+  "where": [
+   "view/upkeep.ts:36"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 101
  },
  {
   "en": "THE CHEST OF {0}: {1} GOLD",
@@ -17902,7 +17982,7 @@
  {
   "en": "THE X: DIG HERE",
   "where": [
-   "view/shortMessage.ts:182"
+   "view/shortMessage.ts:184"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18043,7 +18123,7 @@
  {
   "en": "THEIR STYLE WON",
   "where": [
-   "view/villageUi.ts:147"
+   "view/villageUi.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18739,7 +18819,7 @@
   "en": "THROWN BACK",
   "where": [
    "view/shortMessage.ts:72",
-   "view/shortMessage.ts:179",
+   "view/shortMessage.ts:181",
    "view/siegeView.ts:102"
   ],
   "uses": 3,
@@ -19361,7 +19441,7 @@
  {
   "en": "They storm the strong house",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19543,6 +19623,17 @@
   "maxLen": 18
  },
  {
+  "en": "VILLAGE GUARDS PAID: {0} GOLD",
+  "where": [
+   "view/upkeep.ts:33"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 38
+ },
+ {
   "en": "VILLAGE HELD",
   "where": [
    "view/shortMessage.ts:110"
@@ -19604,7 +19695,7 @@
   "en": "VISIT",
   "where": [
    "view/actionWord.ts:20",
-   "view/villageUi.ts:27"
+   "view/villageUi.ts:28"
   ],
   "uses": 2,
   "placeholders": [],
@@ -19634,7 +19725,7 @@
  {
   "en": "Village guns: keep out of the red arc",
   "where": [
-   "view/villageUi.ts:93"
+   "view/villageUi.ts:94"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19652,7 +19743,7 @@
  {
   "en": "WAGES A DAY",
   "where": [
-   "view/upkeep.ts:47"
+   "view/upkeep.ts:56"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19661,7 +19752,7 @@
  {
   "en": "WAGES AND FOOD",
   "where": [
-   "view/upkeep.ts:44"
+   "view/upkeep.ts:53"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19923,7 +20014,7 @@
   "en": "WATERSPOUT!",
   "where": [
    "view/shortMessage.ts:46",
-   "view/shortMessage.ts:182",
+   "view/shortMessage.ts:184",
    "view/weather.ts:14"
   ],
   "uses": 3,
@@ -20160,8 +20251,8 @@
  {
   "en": "WHOLE",
   "where": [
-   "view/upkeep.ts:55",
-   "view/upkeep.ts:73"
+   "view/upkeep.ts:64",
+   "view/upkeep.ts:82"
   ],
   "uses": 2,
   "placeholders": [],
@@ -20777,7 +20868,7 @@
  {
   "en": "YOU KEPT THE PLUNDER: THE CREW LOADS {0}% SLOWER",
   "where": [
-   "view/upkeep.ts:34"
+   "view/upkeep.ts:43"
   ],
   "uses": 1,
   "placeholders": [
@@ -21771,7 +21862,7 @@
  {
   "en": "YOUR STYLE WON",
   "where": [
-   "view/villageUi.ts:147"
+   "view/villageUi.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21928,7 +22019,7 @@
  {
   "en": "Your garrison threw back {0} men",
   "where": [
-   "view/villageUi.ts:140"
+   "view/villageUi.ts:141"
   ],
   "uses": 1,
   "placeholders": [
@@ -21959,7 +22050,7 @@
  {
   "en": "Your men walk free",
   "where": [
-   "view/villageUi.ts:114"
+   "view/villageUi.ts:115"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22014,7 +22105,7 @@
  {
   "en": "Your village was stormed",
   "where": [
-   "view/villageUi.ts:136"
+   "view/villageUi.ts:137"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22061,7 +22152,7 @@
  {
   "en": "a battle is on there: wait",
   "where": [
-   "sim/villages.ts:252"
+   "sim/villages.ts:253"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22316,7 +22407,7 @@
  {
   "en": "chain and grape refilled",
   "where": [
-   "view/villageUi.ts:108"
+   "view/villageUi.ts:109"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22669,7 +22760,7 @@
  {
   "en": "in a boarding",
   "where": [
-   "sim/villages.ts:248"
+   "sim/villages.ts:249"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22799,7 +22890,7 @@
  {
   "en": "no village pier near",
   "where": [
-   "sim/villages.ts:245"
+   "sim/villages.ts:246"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23305,7 +23396,7 @@
  {
   "en": "the boats are already ashore",
   "where": [
-   "sim/villages.ts:249"
+   "sim/villages.ts:250"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23483,7 +23574,7 @@
  {
   "en": "the ship cannot",
   "where": [
-   "sim/villages.ts:246"
+   "sim/villages.ts:247"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23492,10 +23583,11 @@
  {
   "en": "the village",
   "where": [
+   "view/eventNews.ts:206",
    "view/tavern.ts:179",
-   "view/villageUi.ts:90"
+   "view/villageUi.ts:91"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 14
  },
@@ -23523,7 +23615,7 @@
  {
   "en": "too far from the pier",
   "where": [
-   "sim/villages.ts:250"
+   "sim/villages.ts:251"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23532,7 +23624,7 @@
  {
   "en": "too fast: slow down",
   "where": [
-   "sim/villages.ts:251"
+   "sim/villages.ts:252"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23541,7 +23633,7 @@
  {
   "en": "too few men to storm: {0} needed",
   "where": [
-   "sim/villages.ts:254"
+   "sim/villages.ts:255"
   ],
   "uses": 1,
   "placeholders": [
@@ -23588,7 +23680,7 @@
  {
   "en": "treasury {0} gold aboard",
   "where": [
-   "view/villageUi.ts:108"
+   "view/villageUi.ts:109"
   ],
   "uses": 1,
   "placeholders": [
@@ -23691,7 +23783,7 @@
  {
   "en": "wait for the raider here",
   "where": [
-   "sim/villages.ts:247"
+   "sim/villages.ts:248"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23926,7 +24018,7 @@
  {
   "en": "{0} AT {1}",
   "where": [
-   "view/villageUi.ts:29"
+   "view/villageUi.ts:30"
   ],
   "uses": 1,
   "placeholders": [
@@ -24143,7 +24235,7 @@
  {
   "en": "{0} FIRES ON YOU",
   "where": [
-   "view/villageUi.ts:93"
+   "view/villageUi.ts:94"
   ],
   "uses": 1,
   "placeholders": [
@@ -24409,7 +24501,7 @@
  {
   "en": "{0} HELD",
   "where": [
-   "view/villageUi.ts:140"
+   "view/villageUi.ts:141"
   ],
   "uses": 1,
   "placeholders": [
@@ -24672,7 +24764,7 @@
  {
   "en": "{0} LOST",
   "where": [
-   "view/villageUi.ts:136"
+   "view/villageUi.ts:137"
   ],
   "uses": 1,
   "placeholders": [
@@ -24736,7 +24828,7 @@
   "where": [
    "view/shares.ts:47",
    "view/upkeep.ts:12",
-   "view/villageUi.ts:26"
+   "view/villageUi.ts:27"
   ],
   "uses": 3,
   "placeholders": [
@@ -25333,7 +25425,7 @@
   "en": "{0} TAKEN",
   "where": [
    "view/assaultView.ts:442",
-   "view/villageUi.ts:104"
+   "view/villageUi.ts:105"
   ],
   "uses": 2,
   "placeholders": [
@@ -25423,7 +25515,7 @@
  {
   "en": "{0} UNDER ATTACK",
   "where": [
-   "view/villageUi.ts:132"
+   "view/villageUi.ts:133"
   ],
   "uses": 1,
   "placeholders": [
@@ -25501,7 +25593,7 @@
  {
   "en": "{0} days, {1} gold a day here",
   "where": [
-   "view/upkeep.ts:68"
+   "view/upkeep.ts:77"
   ],
   "uses": 1,
   "placeholders": [
@@ -25574,7 +25666,7 @@
  {
   "en": "{0} gold every dawn, {1} men",
   "where": [
-   "view/upkeep.ts:69"
+   "view/upkeep.ts:78"
   ],
   "uses": 1,
   "placeholders": [
@@ -25586,7 +25678,7 @@
  {
   "en": "{0} gold owed!",
   "where": [
-   "view/upkeep.ts:69"
+   "view/upkeep.ts:78"
   ],
   "uses": 1,
   "placeholders": [
@@ -25726,7 +25818,7 @@
  {
   "en": "{0} men walk to your next village",
   "where": [
-   "view/villageUi.ts:114"
+   "view/villageUi.ts:115"
   ],
   "uses": 1,
   "placeholders": [
@@ -26071,7 +26163,7 @@
  {
   "en": "{0}, {1} gold kept",
   "where": [
-   "view/villageUi.ts:114"
+   "view/villageUi.ts:115"
   ],
   "uses": 1,
   "placeholders": [
@@ -26217,13 +26309,24 @@
  {
   "en": "{0}: TERMS ACCEPTED",
   "where": [
-   "view/villageUi.ts:114"
+   "view/villageUi.ts:115"
   ],
   "uses": 1,
   "placeholders": [
    "{0}"
   ],
   "maxLen": 25
+ },
+ {
+  "en": "{0}: THE GUARD IS NOT PAID",
+  "where": [
+   "view/upkeep.ts:36"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 34
  },
  {
   "en": "{0}: TO ARMS!",
@@ -26250,7 +26353,7 @@
  {
   "en": "{0}: YOUR VILLAGE",
   "where": [
-   "view/villageUi.ts:108"
+   "view/villageUi.ts:109"
   ],
   "uses": 1,
   "placeholders": [
@@ -26274,7 +26377,7 @@
  {
   "en": "{0}: all silent for {1}",
   "where": [
-   "view/villageUi.ts:100"
+   "view/villageUi.ts:101"
   ],
   "uses": 1,
   "placeholders": [
@@ -26346,6 +26449,18 @@
   "maxLen": 20
  },
  {
+  "en": "{0}: {1} OF THE GUARD LEFT",
+  "where": [
+   "view/upkeep.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 34
+ },
+ {
   "en": "{0}: {1} WAS FASTER",
   "where": [
    "view/eventNews.ts:140"
@@ -26360,7 +26475,7 @@
  {
   "en": "{0}: {1} of {2} to wreck it",
   "where": [
-   "view/villageUi.ts:99"
+   "view/villageUi.ts:100"
   ],
   "uses": 1,
   "placeholders": [
@@ -26373,7 +26488,7 @@
  {
   "en": "{0}: {1} still firing",
   "where": [
-   "view/villageUi.ts:100"
+   "view/villageUi.ts:101"
   ],
   "uses": 1,
   "placeholders": [

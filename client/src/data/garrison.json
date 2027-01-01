@@ -1,0 +1,7 @@
+{
+  "soldier": 1,
+  "gun": 5,
+  "leaveFromDays": 2,
+  "leaveShare": 0.1,
+  "leastMen": 6
+}

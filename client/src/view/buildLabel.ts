@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'THE PLUNDER IS SHARED, career only: from 100 gold of prizes, holds, ransoms and treasure on, in a quiet hour, the crew asks for its part. Like brothers: a half, two days of good cheer. By the custom: a quarter. All mine: an angry crew for a day, and the third time in a row men leave in the next port. You can have it always by the custom, unasked. A cabin boy is not asked.';
+export const BUILD_NOTE = 'Career: a village you hold pays its guard from its own chest at every dawn: 1 gold a soldier, 5 a gun. One day of pay stays in the chest when you call for the gold. No pay: nobody joins, then men leave. The village window shows what comes in a day and what the guard eats.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

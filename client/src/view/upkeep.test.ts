@@ -8,7 +8,7 @@ import { portCardView } from './portCard';
 import { portTiles } from './portTiles';
 import { shipCard } from './shipConsole';
 import { shortMessage } from './shortMessage';
-import { upkeepMessage } from './upkeep';
+import { guardMessage, upkeepMessage } from './upkeep';
 
 const e = (o: object): SimEvent => ({ type: 'upkeep', shipId: 1, ...o }) as SimEvent;
 
@@ -28,6 +28,18 @@ describe('ECO-1a: the words of wages and food', () => {
     expect(say({ what: 'left', men: 1 })).toEqual(['1 MAN LEFT YOU', 'MEN LEFT!', '-1']);
     expect(say({ what: 'paid', gold: 25 })).toEqual(['WAGES PAID: 25 GOLD', 'WAGES PAID', '-25']);
     expect(upkeepMessage(e(dawn), 2)).toBeNull();
+  });
+
+  it('ECO-1c: the guards of his villages, long and short', () => {
+    const say = (o: object): [string, string, string | undefined, boolean] => {
+      const m = guardMessage({ type: 'guardPay', shipId: 1, gold: 0, owed: 0, men: 0, ...o } as SimEvent, 1, () => 'Samana')!;
+      const s = shortMessage(m);
+      return [m.title, s.words, s.value?.text, m.toast];
+    };
+    expect(say({ gold: 45 })).toEqual(['VILLAGE GUARDS PAID: 45 GOLD', expect.any(String), expect.anything(), false]);
+    expect(say({ villageId: 3, owed: 12 })).toEqual(['SAMANA: THE GUARD IS NOT PAID', 'GUARD UNPAID', '-12', true]);
+    expect(say({ villageId: 3, owed: 12, men: 1 })).toEqual(['SAMANA: 1 MAN OF THE GUARD LEFT', 'GUARD LEFT!', '-1', true]);
+    expect(guardMessage(e({ what: 'dawn' }), 1, () => '')).toBeNull();
   });
 
   it('the port card and the ship card tell them in a career only', () => {

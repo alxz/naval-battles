@@ -7,6 +7,8 @@ import type { AssaultKind, LandKind, VillageLand, WatchKind, World } from '../si
 import { fitWatch, incomeFactor, landOf } from '../sim/villageLand';
 import { RICH_WORDS } from './villageScenery';
 import { isNight, kindOf, watchOf } from '../sim/villageAssault';
+import { guardPay, paysGuard } from '../sim/garrison';
+import { DAYLIGHT } from '../sim/daylight';
 import { captainOf } from '../sim/captains';
 import { VILLAGES, commanderOf, landingOf, menToLand, sideKey } from '../sim/villages';
 import type { ArmsChoice, WatchChoice } from './defenceView';
@@ -35,6 +37,8 @@ export interface HomeView {
   shares: number[]; // of the guard on the three roads
   chest: number;
   income: number; // VB-2b: gold a minute, with its riches
+  pay: number | null; // ECO-1c: what the guard costs a day; null: nothing (not a career, a cabin boy)
+  unpaid: boolean; // ECO-1c: the last dawn the chest lacked gold
   land: VillageLand;
   field: FieldState; // VB-2c
   secondsLeft: number;
@@ -70,6 +74,8 @@ export function homeView(world: World, myId: number): HomeView | null {
     shares: watchOf(v),
     chest: Math.floor(v.treasury),
     income: Math.round(VILLAGES.incomePerMinute * incomeFactor(v, world.tick) * 10) / 10,
+    pay: paysGuard(world, v, me) ? guardPay(v) : null,
+    unpaid: !!v.pay?.unpaid,
     land: landOf(v),
     field: fieldState(world, v, undefined),
     secondsLeft: Math.max(0, Math.ceil((l.untilTick - world.tick) / STEPS_PER_SECOND)),
@@ -92,10 +98,12 @@ export const watchOfRoad = (road: number): WatchKind => (road === 0 ? 'left' : r
 /** How many men one step of a held + or - moves: the longer it is held, the faster. */
 export const heldStep = (seconds: number): number => (seconds < 1.2 ? 1 : 3);
 
-export const homeFacts = (v: Pick<HomeView, 'chest' | 'income' | 'land'>, goldAboard: number): string[] => [
+export const homeFacts = (v: Pick<HomeView, 'chest' | 'income' | 'land'> & Partial<Pick<HomeView, 'pay' | 'unpaid'>>, goldAboard: number): string[] => [
   goldAboard > 0 ? `+${goldAboard} GOLD CAME ABOARD` : `CHEST ${v.chest} / ${VILLAGES.treasuryCap} GOLD`,
   `+${v.income} GOLD A MINUTE${v.land.riches.length > 0 ? `: ${v.land.riches.map((r) => RICH_WORDS[r]).join(', ')}` : ''}`,
-  `+1 MAN EVERY ${Math.round(VILLAGES.growSeconds / 60)} MINUTES`,
+  v.unpaid ? 'NO PAY: NOBODY JOINS THE GUARD' : `+1 MAN EVERY ${Math.round(VILLAGES.growSeconds / 60)} MINUTES`,
+  // ECO-1c: what comes in a day, and what of it the guard eats
+  ...(v.pay ? [`A DAY: +${Math.round((v.income * DAYLIGHT.dayLengthS) / 60)}, GUARD -${v.pay}`] : []),
 ];
 
 export interface HomeLayout {

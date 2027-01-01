@@ -22,6 +22,7 @@ import { PORTS, type Port } from './port';
 import { nextRandom } from './random';
 import { hashUnit } from './renegade';
 import { attackersAshore, defendersLeft } from './assault';
+import { chestToTake } from './garrison';
 import { incomeFactor } from './villageLand';
 import { closeReport, noteMind } from './battleRecord';
 import type { Landing, ShipState, Village, VillageParams, World } from './types';
@@ -267,7 +268,7 @@ export function landAt(world: World, ship: ShipState, villageId: number, p: Vill
   let gold = 0;
   let ammo = false;
   if (own) {
-    gold = commanderOf(world, v)?.id === ship.id || !isHuman(world, ship.id) ? Math.floor(v.treasury) : 0; // LAN-4: the chest of a friend is not yours
+    gold = commanderOf(world, v)?.id === ship.id || !isHuman(world, ship.id) ? chestToTake(world, v, ship) : 0; // LAN-4: the chest of a friend is not yours; ECO-1c: a day's pay stays
     v.treasury -= gold;
     ship.gold = goldOf(world, ship) + gold;
     ammo = refillAmmo(ship);
@@ -347,7 +348,7 @@ export function stepVillages(world: World, p: VillageParams = VILLAGES): void {
   const keys = new Set(captains.map((s) => sideKey(world, s)));
   for (const v of world.villages) {
     if (v.owner !== 'locals' && v.men > 0) v.treasury = Math.min(p.treasuryCap, v.treasury + (p.incomePerMinute * incomeFactor(v, world.tick)) / 60);
-    if ((keys.has(v.owner) || v.held) && v.men > 0 && v.men < v.room) { // VIL-8: a taken village grows, a bot's too
+    if ((keys.has(v.owner) || v.held) && v.men > 0 && v.men < v.room && !v.pay?.unpaid) { // VIL-8: a taken village grows, a bot's too; ECO-1c: nobody joins a guard without pay
       v.growSeconds = (v.growSeconds ?? 0) + 1; // once a second
       if (v.growSeconds >= p.growSeconds) {
         v.growSeconds = 0;

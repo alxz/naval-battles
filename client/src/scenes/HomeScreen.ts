@@ -211,7 +211,7 @@ export class HomeScreen {
     const fw = 156;
     u.plate({ x: 5, y: l.field.y + 4, w: fw, h: facts.length * 12 + 6 }, INK.panel, INK.edge, 0.82);
     facts.forEach((t, i) => u.text('small', t, 11, l.field.y + 9 + i * 12, i === 0 && this.gold > 0 ? '#ffe066' : '#ffffff', 0, fw - 10));
-    drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD);
+    if (l.field.h >= 150) drawLand(u, (p) => this.field.toScreen(p), l.field, v.land, LAND_GUARD); // (a very low picture: they would lie on the facts and the arms)
     // The men on their posts.
     const at = tagPlaces('all', v.kind, false).theirs;
     posted(this.want, v.shares).forEach((n, i) => {

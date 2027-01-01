@@ -2,6 +2,7 @@
 // the messages. Pure: no Phaser (scenes/VillageScreen.ts, scenes/VillageMarks.ts and scenes/Chart.ts draw them). Reads the world only.
 
 import { siegeNews } from './siegeView';
+import { chestToTake } from '../sim/garrison';
 import { captainOf } from '../sim/captains';
 import { seawardRad, villageGunCount, villageGunSpots, villageHostile } from '../sim/villageGuns';
 import { styleBeats } from '../sim/boarding2';
@@ -22,7 +23,7 @@ export function villageHint(world: World, me: ShipState | undefined, touch: bool
   const name = v.name.toUpperCase();
   if (problem === null && v.owner === sideKey(world, me)) {
     // Your own village (11 Dec, your test): what you can get there, not "land".
-    const gold = Math.floor(v.treasury);
+    const gold = chestToTake(world, v, me); // ECO-1c
     const gets = [gold > 0 ? `${gold} GOLD` : '', 'AMMO', v.men > 0 ? `${v.men} MEN` : ''].filter((x) => x).join(', ');
     return { targetId: VILLAGE_HINT - v.id, gapM: 0, speedMps: speed, struck: false, reason: 'ok', label: `${touch ? 'VISIT' : 'G: VISIT'} ${name}: ${gets}` };
   }

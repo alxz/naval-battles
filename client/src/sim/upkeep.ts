@@ -14,6 +14,7 @@ import { dayNumber } from './daylight';
 import { portServes } from './economy';
 import { PORTS, dockDistance, isDocked, mateAtPort } from './port';
 import type { Port } from './port';
+import { forgetGuardPay, payGuards } from './garrison';
 import { goldOf } from './purse';
 import { priceFactor } from './relations';
 import { matesOf } from './squadList';
@@ -125,6 +126,7 @@ export function stepUpkeep(world: World, c: CareerState, me: ShipState, p: Upkee
   if (world.easy) {
     delete c.upkeep; // EASY-1: no wages, no food
     for (const s of shipsOf(world, me)) delete s.grim;
+    forgetGuardPay(world);
     return;
   }
   const u = upkeepOf(world, c, me, p);
@@ -145,6 +147,7 @@ export function stepUpkeep(world: World, c: CareerState, me: ShipState, p: Upkee
   if (!busy && dayNumber(world) > u.day) {
     u.day = dayNumber(world);
     dawn(world, u, me, p);
+    payGuards(world, me); // ECO-1c: from the chests of his villages
   }
   if (u.owed > 0 && goldOf(world, me) >= u.owed) {
     me.gold = goldOf(world, me) - u.owed;
