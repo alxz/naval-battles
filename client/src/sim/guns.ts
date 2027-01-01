@@ -15,6 +15,7 @@ import { ballHitsGun, strikeGun, villageHostile, villageOfOwner } from './villag
 import { ballDamage, isOffenderOf, onBallDown, onGunFired } from './law';
 import { nextGaussian, nextRandom } from './random';
 import { ballHit } from './hits';
+import { partHit, strikeGunDeck, wholeGuns } from './parts';
 import { rakeEnd, upsetGun } from './rake';
 import { rollWound } from './wounds';
 import { gunPower, planking, refitReload, sailsHurt } from './refit';
@@ -146,14 +147,15 @@ export function orderBroadside(world: World, ship: ShipState, side: Side, stepSe
   if (!params || ship.sunk || reloadLeft(ship, side) > 0) return false;
   // Plan 4.4: every gun needs its gun crew; with a short crew fewer guns fire (spread along the side).
   const n = gunsOn(params, side);
-  const manned = isChaser(side) ? Math.min(n, Math.floor(crewOf(ship) / menPerGun(ship, g))) : gunsManned(ship, params, g);
+  const whole = wholeGuns(ship, side, n); // BT-1: a broken gun is silent
+  const manned = Math.min(whole.length, isChaser(side) ? Math.floor(crewOf(ship) / menPerGun(ship, g)) : gunsManned(ship, params, g));
   if (manned <= 0) return false;
   const ammo = batteryAmmo(ship, side); // the chosen kind, or round shot when none of it is left; the bow: round shot
   spendAmmo(ship, ammo);
   // The roll of the ship: one random error for the whole broadside (plan 4.4).
   const salvoErrorDeg = nextGaussian(world) * salvoSigmaDeg(accuracyInputs(ship, world.wind.strength), g);
   for (let i = 0; i < manned; i++) {
-    const gun = manned > 1 ? Math.round((i * (n - 1)) / (manned - 1)) : Math.floor((n - 1) / 2);
+    const gun = whole[manned > 1 ? Math.round((i * (whole.length - 1)) / (manned - 1)) : Math.floor((whole.length - 1) / 2)]!;
     const delay = n > 1 ? (gun / (n - 1)) * g.rippleSeconds : 0;
     const shot: PendingShot = { shipId: ship.id, side, gun, tick: world.tick + Math.round(delay / stepSeconds), salvoErrorDeg, ammo };
     // M3 step 7b: the stern chasers can be trained a little to either side (a broadside cannot: the ship turns).
@@ -325,6 +327,7 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
   const rake = zone === 'hull' ? rakeEnd(ship.headingRad, Math.atan2(ball.vy, ball.vx)) : null;
   const more = rake ? DAMAGE.rake[rake] : null;
   let gunLost = false;
+  const part = zone === 'hull' ? partHit(ship, point) : null; // BT-1
   if (zone === 'hull') {
     const amount = (ball.damage ?? g.damage) * kind.hull * factor * (more?.hull ?? 1) * planking(ship) * (shooter ? gunPower(shooter) : 1); // SH-1
     hullLost = Math.min(ship.hull, amount);
@@ -334,15 +337,15 @@ function applyHit(world: World, ship: ShipState, ball: Ball, zone: HitZone, poin
     const men = g.crewKill * kind.crew * factor * (more?.crew ?? 1) * (ball.crewFactor ?? 1) * (params ? crewExposure(ship, params, ammo) : 1);
     const whole = Math.floor(men);
     crewLost = killCrew(ship, whole + (nextRandom(world) < men - whole ? 1 : 0));
-    if (rake && ammo === 'round') gunLost = upsetGun(world, ship, rake);
+    if (ammo === 'round') gunLost = rake ? upsetGun(world, ship, rake, ball.shipId) : strikeGunDeck(world, ship, part, point, ball.shipId);
   } else {
     sailsLost = damageSails(ship, g.sailDamage * kind.sails * factor * sailsHurt(ship));
   }
-  world.events.push({ type: 'hit', shipId: ship.id, byShipId: ball.shipId, zone, ...point, ammo, hullLost, sailsLost, crewLost, ...(rake ? { rake } : {}), ...(gunLost ? { gunLost: true as const } : {}) });
+  world.events.push({ type: 'hit', shipId: ship.id, byShipId: ball.shipId, zone, ...point, ammo, hullLost, sailsLost, crewLost, ...(rake ? { rake } : {}), ...(part ? { part } : {}), ...(gunLost ? { gunLost: true as const } : {}) });
   // M3 step 7b: every hit frightens the crew a little (the share of hull and men it cost).
   const hitParams = SHIP_CLASSES[ship.shipClass];
   if (hitParams) frighten(world, ship.id, hitFear(hitParams, hullLost, crewLost), ball.shipId);
-  rollWound(world, ship, zone, ammo, rake, ball.shipId); // ST-2
+  rollWound(world, ship, zone, ammo, rake, part, ball.shipId); // ST-2
   if (hullLost > 0) damageHull(world, ship, hullLost, ball.shipId, undefined, true);
   // M4-1 (D92): men fell: the crew may strike its colours.
   if (crewLost > 0 && !ship.sunk) checkSurrender(world, ship, ball.shipId, 'hit');

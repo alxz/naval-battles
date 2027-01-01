@@ -14,7 +14,7 @@ import { createWorld } from './world';
 const deg = (d: number): number => (d * Math.PI) / 180;
 
 /** One round shot just off a frigate that points east, flying in this direction; what the hit cost her. */
-function hitFrom(dirDeg: number, seed = 3): { hull: number; crew: number; rake?: string; guns: number } {
+function hitFrom(dirDeg: number, seed = 3): { hull: number; crew: number; rake?: string; guns: number; broken: number } {
   const w = createWorld(seed, 1);
   const t = w.ships[1]!;
   Object.assign(t, { shipClass: 'frigate', hull: 1000, crew: SHIP_CLASSES['frigate']!.crew, x: 0, y: 0, headingRad: 0, speed: 0 });
@@ -25,7 +25,7 @@ function hitFrom(dirDeg: number, seed = 3): { hull: number; crew: number; rake?:
   for (let i = 0; i < 20 && w.balls.length > 0; i++) stepGunsAndBalls(w, 1 / 30, undefined, []);
   const e = w.events.find((x) => x.type === 'hit');
   if (e?.type !== 'hit') throw new Error('no hit');
-  return { hull: e.hullLost, crew: e.crewLost, ...(e.rake ? { rake: e.rake } : {}), guns: (t.gunReload?.port ?? []).concat(t.gunReload?.starboard ?? []).filter((x) => x > 0).length };
+  return { hull: e.hullLost, crew: e.crewLost, ...(e.rake ? { rake: e.rake } : {}), guns: new Set([...(t.gunsOut ?? []).map((g) => g.side + g.gun), ...(['port', 'starboard'] as const).flatMap((s) => (t.gunReload?.[s] ?? []).flatMap((x, i) => (x > 0 ? [s + i] : [])))]).size, broken: t.gunsOut?.length ?? 0 };
 }
 
 describe('ST-1 raking fire', () => {
@@ -54,13 +54,18 @@ describe('ST-1 raking fire', () => {
     expect(mb).toBeLessThan(ms);
   });
 
-  it('it throws a gun over in about half of the stern hits: that gun loads anew; never from the side', () => {
+  it('it hits a gun in about half of the stern hits: it is broken (BT-1); the last of a side is only thrown over and loads anew', () => {
+    const broken = Array.from({ length: 300 }, (_, i) => hitFrom(0, i + 1).broken).reduce((a, b) => a + b, 0) / 300;
+    expect(broken).toBeGreaterThan(0.38);
+    expect(broken).toBeLessThan(0.62);
     const n = Array.from({ length: 200 }, (_, i) => hitFrom(0, i + 1).guns).reduce((a, b) => a + b, 0);
     expect(n / 200).toBeGreaterThan(0.38);
     expect(n / 200).toBeLessThan(0.62);
-    expect(hitFrom(90).guns).toBe(0);
     const w = createWorld(5, 0);
-    while (!upsetGun(w, w.ships[0]!, 'stern'));
+    w.ships[0]!.gunsOut = [0, 1, 2].flatMap((gun) => [{ side: 'port' as const, gun }, { side: 'starboard' as const, gun }]);
+    while (!upsetGun(w, w.ships[0]!, 'stern', 2));
+    expect(w.ships[0]!.gunsOut).toHaveLength(6);
+    expect(w.ships[0]!.gunReload?.port?.[3] ?? w.ships[0]!.gunReload?.starboard?.[3]).toBeGreaterThan(1);
     expect(Math.max(w.ships[0]!.reloadPort, w.ships[0]!.reloadStarboard)).toBeGreaterThan(1);
   });
 

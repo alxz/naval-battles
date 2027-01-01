@@ -22,11 +22,13 @@ const run = (w: World, seconds: number): void => {
 
 describe('ST-2 wounds', () => {
   it('each place and shot leaves its own wounds', () => {
-    expect(Object.keys(woundChances('hull', 'round', null))).toEqual(['fire', 'leak']);
-    expect(woundChances('hull', 'round', 'stern').rudder).toBe(WOUNDS.chance.rudderStern);
-    expect(woundChances('hull', 'round', 'bow').rudder).toBeUndefined();
-    expect(woundChances('rigging', 'chain', null).mast).toBeGreaterThan(woundChances('rigging', 'round', null).mast!);
-    expect(woundChances('hull', 'grape', 'stern')).toEqual({});
+    expect(Object.keys(woundChances('hull', 'round', null, 'port'))).toEqual(['fire', 'leak']);
+    expect(woundChances('hull', 'round', 'stern', 'stern').rudder).toBe(WOUNDS.chance.rudderStern);
+    expect(woundChances('hull', 'round', 'bow', 'bow').rudder).toBeUndefined();
+    expect(woundChances('hull', 'round', 'bow', 'bow').jib).toBe(WOUNDS.chance.jib); // BT-1
+    expect(woundChances('hull', 'round', null, 'waterline').leak).toBeGreaterThan(5 * woundChances('hull', 'round', null, 'port').leak!);
+    expect(woundChances('rigging', 'chain', null, null).mast).toBeGreaterThan(woundChances('rigging', 'round', null, null).mast!);
+    expect(woundChances('hull', 'grape', 'stern', 'stern')).toEqual({});
   });
 
   it('the dice keep to the chances', () => {
@@ -34,11 +36,11 @@ describe('ST-2 wounds', () => {
     const n: Partial<Record<WoundKind, number>> = {};
     for (let i = 0; i < 6000; i++) {
       delete me.wounds;
-      rollWound(w, me, 'hull', 'round', 'stern', 1);
+      rollWound(w, me, 'hull', 'round', 'stern', 'waterline', 1);
       for (const k of WOUND_ORDER) if (me.wounds?.[k]) n[k] = (n[k] ?? 0) + 1;
     }
     expect(n.fire! / 6000).toBeCloseTo(WOUNDS.chance.fire, 1);
-    expect(n.leak! / 6000).toBeCloseTo(WOUNDS.chance.leak, 1);
+    expect(n.leak! / 6000).toBeCloseTo(WOUNDS.chance.leakWater, 1);
     expect(n.rudder! / 6000).toBeCloseTo(WOUNDS.chance.rudderStern, 1);
     expect(n.mast).toBeUndefined();
   });

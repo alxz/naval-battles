@@ -1,6 +1,6 @@
 // AUD-3: what the player or a bot may do. Plain data types (see ../types.ts).
 import type { IncidentAnswer } from './aboard';
-import type { RefitPlace, WoundKind } from './ship';
+import type { Broadside, RefitPlace, WoundKind } from './ship';
 import type { CaptainSkill, ShareAnswer, SquadOrder, SquadTemper } from './world';
 import type { AttackPlan, DefencePlan, PrizeChoice, WaveStyle } from './boarding';
 import type { AssaultMeans, CitadelChoice, ArmsKind, VillageDeed, VillageTrick, WatchKind } from './village';
@@ -64,7 +64,7 @@ export type Command =
   | { type: 'villageDeed'; shipId: number; deed: VillageDeed; road?: number } // before the attack: spy, bribe, gate, buy, revolt
   | { type: 'villageCounter'; shipId: number; villageId: number } // VB-2f: on the walls, before the fight: watch for spies
   | { type: 'villageWatch'; shipId: number; villageId: number; watch: WatchKind | 'auto' } // VB-1d: your village: how the guard is posted (auto: the elder decides)
-  | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto' } // ST-2: what the crew mends first
+  | { type: 'mendFirst'; shipId: number; wound: WoundKind | 'auto'; side?: Broadside } // ST-2: what the crew mends first; BT-1: `side`: the guns of this side
   | { type: 'villageArms'; shipId: number; villageId: number; arms: ArmsKind | 'auto' } // VB-1f
   | { type: 'villageAnswer'; shipId: number; villageId: number; accept: boolean } // VB-1d: your village: the answer to the terms
   | { type: 'incident'; shipId: number; answer: IncidentAnswer } // FUN-1: his answer to what happens on board

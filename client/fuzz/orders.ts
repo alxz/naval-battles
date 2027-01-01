@@ -40,7 +40,7 @@ export function fieldsFor(type: string, world: World, me: number, d: Dice): obje
     setCourse: () => ({ headingRad: d.next() * 6 }),
     manoeuvre: () => ({ order: d.pick(MANOEUVRES), targetId: foe() }),
     setOrders: () => ({ orders: { near: 'attack' } }),
-    mendFirst: () => ({ wound: d.pick(['auto', 'fire', 'leak', 'rudder', 'mast']) }),
+    mendFirst: () => ({ wound: d.pick(['auto', 'fire', 'leak', 'rudder', 'mast', 'jib', 'gun']), side: d.pick(['port', 'starboard']) }),
     prizeDecision: () => ({ prizeId: world.captains?.find((c) => c.shipId === me)?.prizeWindow?.prizeId ?? foe(), choice: d.pick(['take', 'prize', 'sink', 'release']) }),
     board: () => ({ targetId: foe() }),
     boardPlan: () => ({ plan: fight && fight.attackerId !== me ? { line1: men(80), line2: men(50), snipers: men(20), cutters: men(20), style: d.pick(STYLES), nets: d.yes(), ...arms() } : { ropes: men(20), boarders: men(120), snipers: men(20), holders: men(20), style: d.pick(STYLES), grape: d.yes(), ...arms() } }),

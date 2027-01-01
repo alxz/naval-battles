@@ -1,5 +1,6 @@
 {
-  "chance": { "fire": 0.02, "leak": 0.045, "rudderStern": 0.15, "mastRound": 0.04, "mastChain": 0.1 },
+  "chance": { "fire": 0.02, "leakWater": 0.11, "leakHigh": 0.013, "rudderStern": 0.15, "mastRound": 0.04, "mastChain": 0.1, "gun": 0.35, "jib": 0.2 },
+  "parts": { "waterShare": 0.25, "endShare": 0.2 },
   "fireStart": 0.4,
   "fireGrowsPerSecond": 0.015,
   "fireHullPerSecond": 0.004,
@@ -7,6 +8,7 @@
   "leakHullPerSecond": 0.003,
   "rudderTurn": 0.45,
   "mastSpeed": 0.65,
-  "mendSeconds": { "fire": 20, "leak": 30, "rudder": 30, "mast": 45 },
+  "jibTurn": 0.75,
+  "mendSeconds": { "fire": 20, "leak": 30, "rudder": 30, "mast": 45, "jib": 30, "gun": 40 },
   "leastWork": 0.4
 }

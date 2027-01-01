@@ -2,12 +2,14 @@ import Phaser from 'phaser';
 import type { ShipParams, ShipState } from '../sim/types';
 import { crewOf, menPerGun } from '../sim/condition';
 import { aimSpread, gunReloadLeft } from '../sim/aim';
+import { gunBroken } from '../sim/parts';
 import { gunsOn, reloadSecondsOf } from '../sim/guns';
 import type { ArcSide } from '../view/gunArcs';
 import { ARC_GAP_PX, arcPieces, arcPoint, filledSpan } from '../view/gunArcs';
 
 const READY = 0xffd84a; // the yellow of the gun panel
 const BACK = 0x000000;
+const BROKEN = 0xe0533d; // BT-1
 const GREY = 0x6b747a;
 
 /**
@@ -56,10 +58,14 @@ export class GunArcs {
     };
     for (const side of ['bow', 'stern', 'port', 'starboard'] as ArcSide[]) {
       const n = gunsOn(params, side);
-      const pieces = arcPieces(side, n, (i) => gunReloadLeft(ship, side, i), total, manned);
+      const pieces = arcPieces(side, n, (i) => gunReloadLeft(ship, side, i), total, manned, (i) => gunBroken(ship, side, i));
       for (const p of pieces) {
         const full = filledSpan({ ...p, fill: 1 });
         stroke(full.fromDeg, full.toDeg, p.crewless ? 2 : 6, BACK, alpha * 0.4); // the empty slot
+        if (p.broken) {
+          stroke(full.fromDeg, full.toDeg, 4, BROKEN, alpha);
+          continue;
+        }
         const part = filledSpan(p);
         stroke(part.fromDeg, part.toDeg, p.crewless ? 2 : 4, p.crewless ? GREY : READY, p.crewless ? alpha * 0.8 : alpha);
       }

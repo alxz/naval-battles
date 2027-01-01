@@ -273,7 +273,7 @@ export function renewSold(world: World, ship: ShipState, port: number, captorId 
   const owner = PORTS[port]?.owner;
   ship.team = 1;
   ship.nation = soldFlag(world, owner, !!params?.trader);
-  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences', 'refit', 'sails', 'wounds', 'mendFirst', 'woundedBy', 'bounty', 'debt', 'debtSeen', 'repairOwed'] as const) delete ship[key]; // AU2-1a: her wounds and the price on her head stay behind
+  for (const key of ['struck', 'prizeOf', 'boardCooldown', 'offender', 'falseFlag', 'gold', 'cargo', 'consign', 'home', 'offences', 'refit', 'sails', 'wounds', 'gunsOut', 'mendFirst', 'woundedBy', 'bounty', 'debt', 'debtSeen', 'repairOwed'] as const) delete ship[key]; // AU2-1a: her wounds and the price on her head stay behind
   if (world.fleet) christen(world, ship); // LIFE-1: a new owner, a new name
   if (params) {
     ship.hull = params.hullPoints;

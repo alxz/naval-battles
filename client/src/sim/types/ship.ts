@@ -97,6 +97,7 @@ export interface ShipState {
   team: number; // ships of different teams are enemies (0 = you, 1 = the bots, for now)
   refit?: Partial<Record<RefitPlace, number>>; // SH-1: what a shipyard did to her, by place: level 1 or 2 (absent = as built)
   wounds?: Partial<Record<WoundKind, number>>; // ST-2: open wounds and their size 0..1 (absent = none)
+  gunsOut?: BrokenGun[]; // BT-1: the broken guns, the one in work first (absent = all whole); `wounds.gun` is the work left on it
   mendFirst?: WoundKind; // ST-2: what the captain wants mended first (absent = the usual order)
   woundedBy?: number; // ST-2: who made the last wound (she sinks by it: his win)
   repairing: boolean; // the crew is mending the hull this step (sim/repair.ts); set by the simulation
@@ -166,11 +167,20 @@ export interface SkillParams {
 
 /** Collisions and repair (data/damage.json). */
 /** ST-2: what a hard hit may leave besides the hull points (sim/wounds.ts). */
-export type WoundKind = 'fire' | 'leak' | 'rudder' | 'mast';
+export type WoundKind = 'fire' | 'leak' | 'rudder' | 'mast' | 'jib' | 'gun'; // BT-1: jib (the fore sail), gun
+
+/** BT-1: the two sides of guns, and the parts of the hull a ball can come in at (sim/parts.ts). */
+export type Broadside = 'port' | 'starboard';
+export type ShipPart = 'waterline' | 'bow' | 'stern' | Broadside;
+export interface BrokenGun {
+  side: Broadside;
+  gun: number; // 0 at the stern
+}
 
 /** ST-2: the numbers of the wounds (data/wounds.json). Shares are of the full hull or the full sails. */
 export interface WoundParams {
-  chance: { fire: number; leak: number; rudderStern: number; mastRound: number; mastChain: number }; // for one ball that hits there
+  chance: { fire: number; leakWater: number; leakHigh: number; rudderStern: number; mastRound: number; mastChain: number; gun: number; jib: number }; // for one ball that hits there
+  parts: { waterShare: number; endShare: number }; // BT-1: the waterline is this share of the hull's height, the bow and the stern this share of her length
   fireStart: number; // the size of a new fire (it grows)
   fireGrowsPerSecond: number;
   fireHullPerSecond: number; // at size 1
@@ -178,6 +188,7 @@ export interface WoundParams {
   leakHullPerSecond: number;
   rudderTurn: number; // the turning left with a fresh rudder wound
   mastSpeed: number; // the speed left with a fresh mast wound
+  jibTurn: number; // BT-1: the turning left with a torn fore sail
   mendSeconds: Record<WoundKind, number>; // a full crew, from size 1
   leastWork: number; // the slowest a short crew works (share of a full one)
 }

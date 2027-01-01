@@ -115,6 +115,7 @@ function seen(world: World, s: ShipState, me: ShipState, contact: Contact | unde
   if (s.prizeOf) out.prizeOf = s.prizeOf;
   if (s.wounds) out.wounds = level >= 4 ? s.wounds : s.wounds.fire ? { fire: s.wounds.fire } : undefined;
   if (!out.wounds) delete out.wounds;
+  if (s.gunsOut && level >= 4) out.gunsOut = s.gunsOut; // BT-1: seen close by, like the other wounds
   if (flag !== undefined) out.nation = flag;
   if (level >= 3) {
     if (s.name) out.name = s.name;

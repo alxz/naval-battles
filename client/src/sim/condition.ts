@@ -155,7 +155,7 @@ const LOST_WITH_THE_SHIP = [
   'reloadStern', 'reloadBow', 'gunReload', // all guns loaded
   'cargo', 'consign', 'home', 'gold', 'debtSeen', 'repairOwed', // no old voyage, no old purse (a new one is rolled); no gain to pay a debt from
   'offender', 'offences', 'tollPaid', 'tollOwed', 'falseFlag', // a new ship has broken no law
-  'wounds', 'mendFirst', 'woundedBy',
+  'wounds', 'gunsOut', 'mendFirst', 'woundedBy',
   'refit', // SH-1: the work of the shipyard goes down with her
   'struck', 'prizeOf', 'boardCooldown', 'boardRopes', 'boardItems', 'boardPikes', 'abandoned',
   'lanterns', 'groundedSteps', 'grim',

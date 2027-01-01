@@ -134,7 +134,7 @@ const CHECKS: Readonly<Record<ClientCommandType, Check>> = {
   villageRound: all(word('style', STYLES), maybe('block', flag('block')), maybe('help', three('help', (v) => typeof v === 'boolean')), maybe('citadel', word('citadel', ['terms', 'storm'])), maybe('mind', mind)),
   villageDeed: all(word('deed', ['spy', 'bribe', 'gate', 'buy', 'revolt']), maybe('road', count('road'))),
   villageWatch: all(whole('villageId'), word('watch', ['auto', 'even', 'gate', 'sides', 'left', 'right'])),
-  mendFirst: all(word('wound', ['auto', 'fire', 'leak', 'rudder', 'mast'])),
+  mendFirst: all(word('wound', ['auto', 'fire', 'leak', 'rudder', 'mast', 'jib', 'gun']), maybe('side', word('side', ['port', 'starboard']))),
   villageArms: all(whole('villageId'), word('arms', ['auto', 'pikes', 'muskets', 'water'])),
   villageAnswer: all(whole('villageId'), flag('accept')),
   villageCommand: all(whole('villageId'), flag('on')),

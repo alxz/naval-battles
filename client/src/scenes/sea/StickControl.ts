@@ -13,6 +13,7 @@ import viewJson from '../../data/view.json';
 import { SHIP_CLASSES, ISLANDS, FRIEND_FIRE, DAMAGE } from '../../sim/data';
 import { GUNS } from '../../sim/data';
 import { gunsOn, batteryReloadSeconds } from '../../sim/guns';
+import { gunBroken } from '../../sim/parts';
 import type { ShipState } from '../../sim/types';
 import { stickRects } from '../../view/hudLayout';
 import type { SeaScene } from '../SeaScene';
@@ -125,7 +126,7 @@ export class StickControl {
     const state = stickState(plan !== null, plan?.reason ?? 'arc', this.sea.aim.aimK);
     const params = SHIP_CLASSES[me.shipClass];
     const guns = plan?.side && params ? gunsOn(params, plan.side) : 0;
-    const loads = plan?.side ? Array.from({ length: guns }, (_, i) => me.gunReload?.[plan.side!]?.[i] ?? 0) : [];
+    const loads = plan?.side ? Array.from({ length: guns }, (_, i) => me.gunReload?.[plan.side!]?.[i] ?? 0).filter((_, i) => !gunBroken(me, plan.side!, i)) : [];
     const left = loads.length > 0 ? Math.min(...loads) : 0;
     const total = plan?.side && params ? batteryReloadSeconds(this.sea.sim.world, me, params) : 1;
     this.stick.update({

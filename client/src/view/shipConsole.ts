@@ -10,6 +10,7 @@ import { careerSection } from './careerView';
 import { SHIP_CLASSES } from '../sim/data';
 import { ammoLeftOf } from '../sim/ammo';
 import { gunsOn } from '../sim/guns';
+import { brokenOn } from '../sim/parts';
 import { boardStock } from '../sim/boarding';
 import { goldOf } from '../sim/purse';
 import { committedMax } from '../sim/boarding2';
@@ -100,7 +101,7 @@ export function shipCard(world: World, ship: ShipState): ShipCard {
       title: 'GUNS',
       cells: p
         ? [
-            cell('ball', 'SIDE GUNS', `${gunsOn(p, 'port')}+${gunsOn(p, 'starboard')}`),
+            cell('ball', 'SIDE GUNS', `${gunsOn(p, 'port') - brokenOn(ship, 'port')}+${gunsOn(p, 'starboard') - brokenOn(ship, 'starboard')}`),
             cell('ball', 'BOW GUNS', gunsOn(p, 'bow')),
             cell('ball', 'STERN GUNS', gunsOn(p, 'stern')),
           ]

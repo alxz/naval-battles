@@ -52,6 +52,7 @@ export class FightChapter {
   private holdLogAt = new Map<number, number>();
   private ammoHits: Record<string, number> = { round: 0, chain: 0, grape: 0 };
   private menLost = 0;
+  private parts: Record<string, number> = {}; // BT-1
   private wounds: Record<string, number> = {}; // ST-2: 'fire hit', 'fire mended', 'fire sank' ...
   private raked = { stern: 0, bow: 0, side: 0, men: 0, guns: 0 }; // ST-1: hull hits by where they came in
   private sailsTorn = 0;
@@ -111,7 +112,8 @@ export class FightChapter {
       if (e.zone === 'hull') {
         this.raked[e.rake ?? 'side']++;
         if (e.rake) this.raked.men += e.crewLost;
-        if (e.gunLost) this.raked.guns++;
+        if (e.gunLost && e.rake) this.raked.guns++;
+        if (e.part && e.ammo === 'round') this.parts[e.part] = (this.parts[e.part] ?? 0) + 1;
       }
       this.sailsTorn += e.sailsLost;
       if (e.zone === 'hull') this.shotsOf(e.byShipId).hits++;
@@ -309,8 +311,9 @@ export class FightChapter {
   fightSummary(): string[] {
     const out: string[] = [];
     out.push(`   hits by ammunition: round ${this.ammoHits.round}, chain ${this.ammoHits.chain}, grape ${this.ammoHits.grape}; men lost ${Math.round(this.menLost)}, sail points torn ${Math.round(this.sailsTorn)}`);
-    out.push(`   wounds: ${(['fire', 'leak', 'rudder', 'mast'] as const).map((k) => `${k} ${this.wounds[`${k} hit`] ?? 0} (mended ${this.wounds[`${k} mended`] ?? 0}${this.wounds[`${k} sank`] ? `, sank ${this.wounds[`${k} sank`]}` : ''})`).join(', ')}`);
-    out.push(`   raking fire: hull hits into the stern ${this.raked.stern}, into the bow ${this.raked.bow}, into a side ${this.raked.side}; men lost to raking ${this.raked.men}, guns thrown over ${this.raked.guns}`);
+    out.push(`   wounds: ${(['fire', 'leak', 'rudder', 'mast', 'jib', 'gun'] as const).map((k) => `${k} ${this.wounds[`${k} hit`] ?? 0} (mended ${this.wounds[`${k} mended`] ?? 0}${this.wounds[`${k} sank`] ? `, sank ${this.wounds[`${k} sank`]}` : ''})`).join(', ')}`);
+    out.push(`   raking fire: hull hits into the stern ${this.raked.stern}, into the bow ${this.raked.bow}, into a side ${this.raked.side}; men lost to raking ${this.raked.men}, guns lost to raking ${this.raked.guns}`);
+    out.push(`   round shot by the part she hit (BT-1): ${(['waterline', 'port', 'starboard', 'bow', 'stern'] as const).map((k) => `${k} ${this.parts[k] ?? 0}`).join(', ')}`);
     return out;
   }
 }

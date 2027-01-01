@@ -26,19 +26,22 @@ export interface ArcPiece {
   fill: number;
   /** No gunner for this gun: a thin grey piece. */
   crewless: boolean;
+  /** BT-1: the gun is broken: a red piece. */
+  broken: boolean;
 }
 
 /**
- * The pieces of one battery: `guns` pieces side by side, gun 0 at the bow end of a side (and at the port end of the bow and stern arcs).
+ * The pieces of one battery: `guns` pieces side by side, gun 0 at the stern end of a side, as on the ship (and at the port end of the bow and stern arcs).
  * `left(i)` = seconds until gun i is loaded; `total` = the reload time; `manned` = the guns that have a gunner.
  */
-export function arcPieces(side: ArcSide, guns: number, left: (gun: number) => number, total: number, manned: number): ArcPiece[] {
+export function arcPieces(side: ArcSide, guns: number, left: (gun: number) => number, total: number, manned: number, isBroken: (gun: number) => boolean = () => false): ArcPiece[] {
   const [a, b] = ARC_SPAN_DEG[side];
   const out: ArcPiece[] = [];
   if (guns <= 0) return out;
   const step = (b - a) / guns;
-  // the side batteries run from the bow to the stern on the starboard side, from the stern to the bow on the port side (gun 0 at the bow)
-  const reversed = side === 'port' || side === 'stern';
+  // the angles run clockwise: on the starboard side from the bow to the stern, on the port side from the stern to the bow. BT-1: gun 0 is at the
+  // stern on both (it was drawn at the bow: nobody saw it while all guns were alike)
+  const reversed = side === 'starboard' || side === 'stern';
   for (let i = 0; i < guns; i++) {
     const slot = reversed ? guns - 1 - i : i;
     const from = a + slot * step;
@@ -46,7 +49,7 @@ export function arcPieces(side: ArcSide, guns: number, left: (gun: number) => nu
     const l = left(i);
     const crewless = i >= manned;
     const fill = crewless || l <= 0 ? 1 : Math.max(0, Math.min(1, 1 - l / Math.max(total, l)));
-    out.push({ side, gun: i, fromDeg: from, toDeg: to, fill, crewless });
+    out.push({ side, gun: i, fromDeg: from, toDeg: to, fill, crewless, broken: isBroken(i) });
   }
   return out;
 }

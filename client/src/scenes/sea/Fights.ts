@@ -3,7 +3,7 @@ import { choiceNote as makeChoiceNote, agroundHint, boardHint } from '../../view
 import type { BoardHint } from '../../view/boardingUi';
 import { Announce } from '../Announce';
 import { isHuman } from '../../sim/captains';
-import { woundRow } from '../../view/woundView';
+import { hullCard } from '../../view/hullCard';
 import { VillageScreen } from '../VillageScreen';
 import { assaultView } from '../../view/assaultView';
 import { defenceView } from '../../view/defenceView';
@@ -28,7 +28,7 @@ import type { SeaScene } from '../SeaScene';
 type Sea = Pick<
   SeaScene,
   'sys' | 'boardingUi' | 'choiceNote' | 'boardScreen' | 'sim' | 'myId' | 'decisionPending' | 'panel' | 'sounds' | 'settings' | 'announce' |
-  'villageScreen' | 'arena' | 'ended' | 'lan' | 'started' | 'paused' | 'windows' | 'woundBar' | 'scale' | 'touch' | 'hud' | 'time' | 'stepHelmPad' |
+  'villageScreen' | 'arena' | 'ended' | 'lan' | 'started' | 'paused' | 'windows' | 'hullCard' | 'scale' | 'touch' | 'hud' | 'time' | 'stepHelmPad' |
   'screenFit' | 'pauseMenu' | 'showPauseMenu' | 'ship' | 'squad'
 > & Phaser.Scene;
 
@@ -169,7 +169,7 @@ export class Fights {
         this.sea.sim.queueCommand({ type: 'villageCommand', shipId: this.sea.myId, villageId: danger.villageId, on: true });
       }
       const covered = away || this.sea.arena || !this.sea.started || this.sea.paused || this.sea.ended || this.sea.villageScreen.isOpen() || this.sea.windows.any('chart', 'port', 'house', 'list', 'ship', 'banner');
-      this.sea.woundBar.update(covered || this.sea.arena ? null : woundRow(myShip, hudLayout(this.sea.scale.width, this.sea.scale.height, this.sea.touch !== null, this.sea.hud.isShipOpen()), this.sea.touch !== null), this.sea.time.now / 1000);
+      this.sea.hullCard.update(covered || this.sea.arena ? null : hullCard(myShip, hudLayout(this.sea.scale.width, this.sea.scale.height, this.sea.touch !== null, this.sea.hud.isShipOpen()), this.sea.touch !== null, this.sea.scale.width, this.sea.scale.height), myShip);
       this.sea.squad.step(myShip, covered); // CR-4a, CR-4b
       this.sea.stepHelmPad(myShip, covered);
       this.defenceCard.update(covered ? null : defenceView(this.sea.sim.world, this.sea.myId, this.shutAlarms), this.sea.scale.width, this.sea.scale.height);

@@ -3,6 +3,7 @@
 import { normalizeAngle } from './angles';
 import { DAMAGE, SHIP_CLASSES } from './data';
 import { batteryReloadSeconds, gunsOn } from './guns';
+import { breakGun, wholeGuns } from './parts';
 import { nextRandom } from './random';
 import type { DamageParams, RakeEnd, ShipState, World } from './types';
 
@@ -23,20 +24,23 @@ export function rakeFrom(from: { x: number; y: number }, target: { x: number; y:
 }
 
 /**
- * A ball along the deck may throw one gun over (`gunChance`): a gun of either broadside, picked by the seeded dice, starts loading anew.
- * Returns true when a gun was lost for that time.
+ * A ball along the deck may hit one gun (`gunChance`): a gun of either broadside, picked by the seeded dice. BT-1: it is broken until it is
+ * mended; only the last gun of a side is thrown over and starts loading anew (as all were before). Returns true when a gun was lost.
  */
-export function upsetGun(world: World, ship: ShipState, end: RakeEnd, d: DamageParams = DAMAGE): boolean {
+export function upsetGun(world: World, ship: ShipState, end: RakeEnd, byShipId: number, d: DamageParams = DAMAGE): boolean {
   const params = SHIP_CLASSES[ship.shipClass];
   if (!params || nextRandom(world) >= d.rake[end].gunChance) return false;
   const side = nextRandom(world) < 0.5 ? 'port' : 'starboard';
   const n = gunsOn(params, side);
   if (n <= 0) return false;
   const gun = Math.min(n - 1, Math.floor(nextRandom(world) * n));
+  if (breakGun(world, ship, side, gun, byShipId)) return true;
+  const whole = wholeGuns(ship, side, n);
+  const over = whole.includes(gun) ? gun : (whole[0] ?? gun);
   const seconds = batteryReloadSeconds(world, ship, params);
   ship.gunReload ??= {};
   const timers = (ship.gunReload[side] ??= new Array<number>(n).fill(0));
-  timers[gun] = Math.max(timers[gun] ?? 0, seconds);
+  timers[over] = Math.max(timers[over] ?? 0, seconds);
   if (side === 'port') ship.reloadPort = Math.max(ship.reloadPort, seconds);
   else ship.reloadStarboard = Math.max(ship.reloadStarboard, seconds);
   return true;

@@ -10,6 +10,7 @@ import { isOffenderOf, offenderNear, safePortIndex } from '../law';
 import { normalizeAngle } from '../angles';
 import { DAMAGE, FRIEND_FIRE, GUNS } from '../data';
 import { gunsOn, predictLanding, reloadLeft, sideAngleRad } from '../guns';
+import { brokenOn } from '../parts';
 import { aimBearingRel, batteryOrigin, planAimedFire, settleStep } from '../aim';
 import { clamp } from '../math';
 import { nextGaussian } from '../random';
@@ -73,7 +74,7 @@ export function useGuns(d: Duel, intent: Intent): void {
   }
   const settled = (bot.aimSettle ?? 0) >= 1;
   // A salvo, not a dribble: wait until most of the guns that bear are loaded (the manned ones, at least one).
-  const bearingGuns = plan.side ? gunsOn(params, plan.side) : 0;
+  const bearingGuns = plan.side ? gunsOn(params, plan.side) - brokenOn(ship, plan.side) : 0; // BT-1: nobody waits for a broken gun
   const wantReady = Math.max(1, Math.ceil(Math.min(bearingGuns, Math.floor(crewOf(ship) / menPerGun(ship))) * BOT_READY_SHARE));
   const ready = plan.reason === 'ok' && settled && plan.guns.length >= wantReady;
   // M3 step 7b: no shot into a hill or a cliff (the balls would stick in the land).

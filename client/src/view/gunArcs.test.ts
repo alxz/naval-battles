@@ -11,11 +11,12 @@ describe('HC-6: gun readiness arcs', () => {
       expect(Math.max(...p.map((x) => x.toDeg))).toBeCloseTo(b);
     }
   });
-  it('gun 0 of a side is at the bow end, on both sides', () => {
+  it('gun 0 of a side is at the stern end, on both sides, as on the ship (BT-1)', () => {
     const sb = arcPieces('starboard', 3, () => 0, 8, 3);
     const pt = arcPieces('port', 3, () => 0, 8, 3);
-    expect(sb[0]!.fromDeg).toBeLessThan(sb[2]!.fromDeg);
-    expect(pt[0]!.fromDeg).toBeGreaterThan(pt[2]!.fromDeg); // the port side runs round from the stern, so the bow end is the highest angle
+    expect(sb[0]!.fromDeg).toBeGreaterThan(sb[2]!.fromDeg);
+    expect(pt[0]!.fromDeg).toBeLessThan(pt[2]!.fromDeg); // the port side runs round from the stern
+    expect(arcPieces('port', 3, () => 0, 8, 3, (i) => i === 1).map((p) => p.broken)).toEqual([false, true, false]);
   });
   it('a loaded gun is full, a gun just fired is empty and fills with time, a crewless gun is a grey full piece', () => {
     const p = arcPieces('starboard', 3, (i) => [0, 8, 4][i]!, 8, 2);

@@ -6,8 +6,9 @@ import { CONVOY, guideOf, stragglerM } from '../convoy';
 import { DAMAGE, SHIP_CLASSES } from '../data';
 import { sternMove } from '../manoeuvre';
 import { predictLanding, reloadLeft, sideAngleRad } from '../guns';
+import { weakSide } from '../parts';
 import type { Point } from '../path';
-import type { BotParams, Command, Side } from '../types';
+import type { BotParams, Broadside, Command, Side } from '../types';
 import { mateOn } from './boarding';
 import { cruise } from './cruise';
 import { fleeHeading, pursuerOf, avoidShips, clearOfShips, contactWith, partFrom } from './flee';
@@ -111,12 +112,16 @@ function fightCourse(d: Duel, mine: BotParams, blocked: boolean, via: (to: Point
   const other: Side = bot.side === 'port' ? 'starboard' : 'port';
   if (bot.side === null) {
     const loaded = SIDES.filter((s) => reloadLeft(ship, s) <= 0);
-    const choices = loaded.length > 0 ? loaded : SIDES;
+    const ready = loaded.length > 0 ? loaded : SIDES;
+    const strong = ready.filter((s) => !weakSide(ship, params, s as Broadside)); // BT-1: not the side that has lost most of its guns
+    const choices = strong.length > 0 ? strong : ready;
     bot.side = choices.reduce((a, b) => (turn(a) <= turn(b) ? a : b));
     // ST-1: a gunner takes the side whose course leads past the stern of the enemy, unless that is a long turn: from there his balls rake her.
     const astern = character?.seeksStern && choices.length > 1 ? sternSide(aimBearing, enemy.headingRad) : null;
     if (astern && turn(astern) < Math.PI / 2) bot.side = astern;
-  } else if (reloadLeft(ship, bot.side) > 0 && reloadLeft(ship, other) <= 0 && turn(other) < Math.PI / 2) {
+  } else if (weakSide(ship, params, bot.side as Broadside)) {
+    bot.side = other; // BT-1: her guns on this side are broken: show the whole side, however long the turn
+  } else if (reloadLeft(ship, bot.side) > 0 && reloadLeft(ship, other) <= 0 && turn(other) < Math.PI / 2 && !weakSide(ship, params, other as Broadside)) {
     bot.side = other;
   }
   let goal = broadsideHeading(aimBearing, distance, bot.side, mine);

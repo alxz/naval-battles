@@ -110,7 +110,7 @@ describe('landingSpread (the ellipse)', () => {
 
 describe('combat target D28 with the real game code', () => {
   it('a perfectly aimed broadside at 150 m gets 1-2 hull hits on average (round shot, Battle 4, wind 0.7)', () => {
-    const salvos = 300;
+    const salvos = 2000; // BT-1: 300 were too few: the mean is 1.92, and another order of the dice gave 2.12
     const w = duelWorld(150, 0.7);
     const shooter = w.ships[0]!;
     const target = w.ships[1]!;

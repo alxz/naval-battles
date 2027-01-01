@@ -9,6 +9,7 @@ import { hullGap } from './collide';
 import { BOARDING, BOTS, FRIEND_FIRE, SHIP_CLASSES } from './data';
 import { friendOnLine } from './fireLine';
 import { gunsOn, predictLanding } from './guns';
+import { brokenOn } from './parts';
 import { protectedByPort } from './law';
 import { STEP_SECONDS } from './time';
 import type { AutoRoute, BotParams, Command, Island, OrderParams, ShipState, World } from './types';
@@ -49,7 +50,7 @@ function gunner(world: World, meet: Meet, me: ShipState, at: { x: number; y: num
   const rel = aimBearingRel(me, batteryOrigin(me, params, plan.side), at.x, at.y);
   meet.settle = settleStep(meet.settle ?? 0, dt, meet.rel === undefined ? 0 : rel - meet.rel, me);
   meet.rel = rel;
-  if (plan.reason !== 'ok' || meet.settle < 1 || plan.guns.length < Math.ceil(gunsOn(params, plan.side) / 2)) return undefined;
+  if (plan.reason !== 'ok' || meet.settle < 1 || plan.guns.length < Math.ceil((gunsOn(params, plan.side) - brokenOn(me, plan.side)) / 2)) return undefined;
   const lead = foe ? aimPoint(me, foe, predictLanding(me, params, plan.side, STEP_SECONDS).seconds) : at;
   const first = plan.guns[0];
   if (islands && first && !shotClear(me, lead, first.elevDeg, islands)) return undefined;

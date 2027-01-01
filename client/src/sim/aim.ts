@@ -11,6 +11,7 @@ import { degToRad } from './angles';
 import { normalizeAngle } from './angles';
 import { crewOf, menPerGun } from './condition';
 import { GUNS, SHIP_CLASSES } from './data';
+import { gunBroken } from './parts';
 import { batteryAmmo, batteryReloadSeconds, gunPosition, gunsOn, isChaser, sideAngleRad, stepBall } from './guns';
 import type { GunParams, PendingShot, ShipParams, ShipState, Side, World } from './types';
 
@@ -101,10 +102,10 @@ export function gunReloadLeft(ship: ShipState, side: Side, gun: number): number 
   return ship.gunReload?.[side]?.[gun] ?? 0;
 }
 
-/** How many guns of a battery are loaded now. */
+/** How many guns of a battery are loaded now (a broken one is not). */
 export function readyGuns(ship: ShipState, params: ShipParams, side: Side): number {
   let n = 0;
-  for (let i = 0; i < gunsOn(params, side); i++) if (gunReloadLeft(ship, side, i) <= 0) n++;
+  for (let i = 0; i < gunsOn(params, side); i++) if (gunReloadLeft(ship, side, i) <= 0 && !gunBroken(ship, side, i)) n++;
   return n;
 }
 
@@ -229,7 +230,7 @@ export function planAimedFire(
   const distanceM = Math.hypot(qx - origin.x, qy - origin.y);
   const ready: AimedGun[] = [];
   for (let i = 0; i < gunsOn(params, side); i++) {
-    if (gunReloadLeft(ship, side, i) > 0) continue;
+    if (gunReloadLeft(ship, side, i) > 0 || gunBroken(ship, side, i)) continue; // BT-1
     ready.push({ gun: i, dirRad, elevDeg: sol.elevDeg, seconds: sol.seconds, distanceM });
   }
   if (ready.length === 0) return { side, guns: [], reason: 'reload', arcDeg: arc };

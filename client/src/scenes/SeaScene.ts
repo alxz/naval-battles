@@ -23,7 +23,7 @@ import { Announce } from './Announce';
 import type { TaskPin } from '../view/jobPins';
 import { TargetWindow } from './TargetWindow';
 import { BoardPainter } from './BoardPainter';
-import { WoundBar } from './WoundBar';
+import { HullCard } from './HullCard';
 import { HelmPad } from './HelmPad';
 import { SquadControl } from './sea/SquadControl';
 import { HELM_KEYS, HELM_ORDERS, helmPadLayout } from '../view/helmPad';
@@ -244,7 +244,7 @@ export class SeaScene extends Phaser.Scene {
   private spyglass!: Spyglass;
   readonly captainsRead = new Set<number>(); // ST-1: ships whose captain you have looked at through the spyglass
   rakeSign!: BoardPainter; // ST-1: the plate RAKE HER STERN! under the short words at the top
-  woundBar!: WoundBar; // ST-2
+  hullCard!: HullCard; // ST-2
   private helmPad!: HelmPad; // ST-3
   readonly squad = new SquadControl(this); // CR-4b
   zoomGoal = 1; // the whole zoom step we are heading for
@@ -408,7 +408,7 @@ export class SeaScene extends Phaser.Scene {
     this.islands = new Islands(this);
     this.spyglass = new Spyglass(this);
     this.rakeSign = new BoardPainter(this, 105);
-    this.woundBar = new WoundBar(this, (wound) => this.sim.queueCommand({ type: 'mendFirst', shipId: this.myId, wound }));
+    this.hullCard = new HullCard(this, (part) => this.sim.queueCommand({ type: 'mendFirst', shipId: this.myId, ...part }));
     this.helmPad = new HelmPad(this, (order) => this.course.orderHelm(order), () => this.squad.closeSquares());
     this.squad.create(); // CR-4b
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
@@ -996,7 +996,7 @@ export class SeaScene extends Phaser.Scene {
 
   /** HC-4: the screen rectangles of the windows, cards and messages that are up now (a click on them is never a click on the sea). */
   windowRects(): Rect[] {
-    return [this.woundBar.bounds(), ...this.helmPad.bounds(), ...this.squad.bounds(), ...this.windows.bounds()].filter((r): r is Rect => r !== null); // ST-2, ST-3: the plates of the wounds and of the helm
+    return [this.hullCard.bounds(), ...this.helmPad.bounds(), ...this.squad.bounds(), ...this.windows.bounds()].filter((r): r is Rect => r !== null); // ST-2, ST-3: the plates of the wounds and of the helm
   }
 
   /** AU2-4: every window of the scene, once. The order = whose turn it is when ESC is pressed. A new window: one line here. */

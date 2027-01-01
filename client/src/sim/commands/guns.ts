@@ -1,6 +1,7 @@
 import { onBroadsideFired } from '../law';
 import { boardingOf } from '../boarding';
 import { AMMO, GUNS } from '../data';
+import { gunsFirst } from '../parts';
 import { woundSize } from '../wounds';
 import { orderBroadside } from '../guns';
 import { orderAimedFire } from '../aim';
@@ -29,6 +30,9 @@ export const gunsCommands = {
   /** ST-2 */
   mendFirst: (_world, ship, command) => {
     if (command.wound === 'auto') delete ship.mendFirst;
-    else if (woundSize(ship, command.wound) > 0) ship.mendFirst = command.wound;
+    else if (woundSize(ship, command.wound) > 0) {
+      ship.mendFirst = command.wound;
+      if (command.wound === 'gun' && command.side) gunsFirst(ship, command.side); // BT-1
+    }
   },
 } satisfies Partial<CommandHandlers>;

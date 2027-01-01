@@ -1,6 +1,6 @@
 // AUD-3: what happened during one step. Plain data types (see ../types.ts).
 import type { IncidentAnswer, IncidentKind } from './aboard';
-import type { RefitPlace, ReputeWhy, WoundKind } from './ship';
+import type { Broadside, RefitPlace, ReputeWhy, ShipPart, WoundKind } from './ship';
 import type { CaptainSkill, SquadOrder, SquadTemper } from './world';
 import type { PrizeChoice, WaveReport, WaveStyle } from './boarding';
 import type { BattleReport } from './report';
@@ -26,8 +26,8 @@ export type SimEvent =
   | { type: 'patched'; shipId: number; port: number } // E2-3: no gold: a free patch to stay afloat
   | { type: 'gunFired'; shipId: number; side: Side; x: number; y: number; ammo?: AmmoType; balls?: number } // balls: grape fires 8 (absent = 1)
   | { type: 'splash'; x: number; y: number }
-  | { type: 'wound'; shipId: number; byShipId: number; kind: WoundKind; stage: 'hit' | 'mended' | 'sank' } // ST-2
-  | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number; rake?: 'bow' | 'stern'; gunLost?: true }
+  | { type: 'wound'; shipId: number; byShipId: number; kind: WoundKind; stage: 'hit' | 'mended' | 'sank'; side?: Broadside } // ST-2
+  | { type: 'hit'; shipId: number; byShipId: number; zone: 'hull' | 'rigging'; x: number; y: number; z: number; ammo: AmmoType; hullLost: number; sailsLost: number; crewLost: number; rake?: 'bow' | 'stern'; part?: ShipPart; gunLost?: true }
   | { type: 'villageAlarm'; villageId: number; byShipId: number; called: number }
   | { type: 'toll'; shipId: number; villageId: number; port: number; gold: number } // VIL-8: a merchant paid a village's toll (into the village's chest, VIL-9)
   | { type: 'tollRefused'; shipId: number; villageId: number; port: number } // VIL-8: her port could not pay: the guns fire

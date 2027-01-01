@@ -3,6 +3,7 @@ import { roughHull } from '../sim/perception';
 import { gunsOn, reloadLeft, reloadSecondsOf } from '../sim/guns';
 import { crewOf, menPerGun } from '../sim/condition';
 import { gunReloadLeft } from '../sim/aim';
+import { brokenOn, gunBroken } from '../sim/parts';
 import { GUN_DOT_R, SHOT_W, batteryDots, gunPanelHint, gunPanelPartAt, gunPanelParts, shotSpots } from '../view/gunDots';
 import { chaserBars, type ChaserGun } from '../view/chaserBar';
 import Phaser from 'phaser';
@@ -806,6 +807,11 @@ export class Hud {
       let loaded = 0;
       batteryDots(parts[side], n).forEach((d, i) => {
         const left = gunReloadLeft(ship, side, i);
+        if (gunBroken(ship, side, i)) { // BT-1: a red cross in the place of the circle
+          g.lineStyle(1.5, 0xe0533d, Math.max(k, 0.9));
+          g.lineBetween(d.x - 2.5, d.y - 2.5, d.x + 2.5, d.y + 2.5).lineBetween(d.x - 2.5, d.y + 2.5, d.x + 2.5, d.y - 2.5);
+          return;
+        }
         const crewless = i >= manned;
         if (left <= 0 && !crewless) loaded++;
         g.fillStyle(0x000000, 0.7 * k);
@@ -815,7 +821,7 @@ export class Hud {
         g.fillCircle(d.x, d.y, GUN_DOT_R * Math.sqrt(f));
       });
       this.loaded[side] = loaded;
-      this.cannons[side]?.setTint(loaded === n && n > 0 ? READY : loaded > 0 ? 0xffffff : 0x8a96a0);
+      this.cannons[side]?.setTint(loaded > 0 && loaded === n - brokenOn(ship, side) ? READY : loaded > 0 ? 0xffffff : 0x8a96a0);
     }
   }
 
