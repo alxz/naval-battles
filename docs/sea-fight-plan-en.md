@@ -15,3 +15,9 @@ Advised order: BT-1, BT-3, BT-2. Later: water in the hold, smoke and the weather
 Risks: too many signs on a phone; the length of a fight (compare arenas before and after); the new fields of a ship in LAN.
 
 Questions: 1. Are guns mended in a fight, slowly (advised), or after it? 2. A wounded captain: put off (advised)? 3. The order?
+
+## Answers of the developer (1 Jan): all advice taken
+- A broken gun is mended in the fight, slowly (about 40 s), after fire and leak. The last gun of a side never breaks.
+- The silhouette takes the place of the row of wound signs (`art/bt-1/`); a finger picks the nearest broken part.
+- Order BT-1, BT-3, BT-2. The wounded captain waits.
+- Measured in two arenas of 30 minutes (242 round shot in the hull, a small sample): about 2 hits on one side in a fight, 7 in a hard one, so the chance to break a gun must be near 1 in 3; a third of the hits is in the lowest quarter of the hull; `upsetGun` (raking) should break the gun too; broken guns are seen by others only from near, like the other wounds.

@@ -89,7 +89,7 @@ describe('VB-1d: a living captain holds the village', () => {
     expect(goldOf(w, w.ships[0]!)).toBe(650);
   });
 
-  it('no, or silence for 20 seconds: the storm goes in', () => {
+  it('no: the storm goes in; silence for 20 seconds takes the terms (FIX-2)', () => {
     const no = lastStand();
     applyCommand(no, { type: 'villageAnswer', shipId: 2, villageId: no.villages![0]!.id, accept: false });
     expect(no.events.some((e) => e.type === 'villageStormed')).toBe(true);
@@ -103,8 +103,9 @@ describe('VB-1d: a living captain holds the village', () => {
     expect(landingOf(w, 1)!.assault!.asked).toBeDefined();
     w.tick = until;
     stepTerms(w);
-    expect(w.events.some((e) => e.type === 'villageTerms' && e.state === 'silent')).toBe(true);
-    expect(w.events.some((e) => e.type === 'villageStormed')).toBe(true);
+    expect(w.events.find((e) => e.type === 'villageTerms' && e.state !== 'asked')).toMatchObject({ state: 'accepted', late: true, ownerId: 2 });
+    expect(w.villages![0]!.owner).toBe('france');
+    expect(w.villages![1]!.men).toBe(18); // his men are alive, as with a yes
   });
 
   it('a stranger cannot answer; a holder who left the game is not waited for longer', () => {

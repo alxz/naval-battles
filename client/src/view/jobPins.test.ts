@@ -44,8 +44,9 @@ describe('the CURRENT GOALS page (JOB-1)', () => {
   const page = (g: GoalState | null, j?: Contract) => goalsPage({ goal: g, job: j, tick: 0, nameOf: (id) => `SLOOP ${id}`, portName: (i) => ['Port A', 'Port B'][i] ?? '?', where: (no) => (no === 2 ? 'NEAR PORT B' : '') });
   it('short tasks on top, the pay, the clock and the place in the details', () => {
     const p = page(goal({ kind: 'earnGold', amount: 4000 }, { gold: 120 }), job({ kind: 'vip', deadlineTick: 30 * 125 }));
-    expect(p.tasks).toEqual([{ no: 1, text: 'EARN 4000 GOLD' }, { no: 2, text: 'BRING THE VIP TO PORT B' }]);
+    expect(p.tasks).toEqual([{ no: 1, text: 'EARN 4000 MORE GOLD' }, { no: 2, text: 'BRING THE VIP TO PORT B' }]);
     expect(p.details[0]!.rows[0]).toEqual(['EARNED', '120 OF 4000']);
+    expect(Object.fromEntries(p.details[0]!.rows)).toMatchObject({ PAY: 'NO GOLD: FOR HONOUR' }); // FIX-2
     expect(Object.fromEntries(p.details[1]!.rows)).toMatchObject({ PAY: '400 GOLD FROM PORT A', 'TIME LEFT': '2:05', WHERE: 'NEAR PORT B' });
   });
   it('a carry goal names the next step only; an ended goal says a new one comes', () => {

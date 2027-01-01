@@ -112,7 +112,7 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
   if (e.type === 'villageTerms' && e.ownerId === myId && e.state !== 'asked') {
     // VB-1d: what your answer (or your silence) did
     const at = name(e.villageId).toUpperCase();
-    if (e.state === 'accepted') return { title: `${at}: TERMS ACCEPTED`, line: `${e.men > 0 ? `${e.men} men walk to your next village` : 'Your men walk free'}, ${e.gold} gold kept`, good: true };
+    if (e.state === 'accepted') return { title: e.late ? `${at}: NO ANSWER, TERMS TAKEN` : `${at}: TERMS ACCEPTED`, line: `${e.men > 0 ? `${e.men} men walk to your next village` : 'Your men walk free'}, ${e.gold} gold kept`, good: true };
     return { title: `${at}: ${e.state === 'silent' ? 'NO ANSWER' : 'NO TERMS'}`, line: 'They storm the strong house', good: false };
   }
   if (e.type === 'villageSiege') {

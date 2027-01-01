@@ -28,6 +28,7 @@
   "armsBonus": 1.2,
   "elder": { "sees": 0.6 },
   "termsSeconds": 20,
+  "silenceAccepts": true,
   "alarmSeconds": 20,
   "toArmsSeconds": 12,
   "orderSeconds": 10,

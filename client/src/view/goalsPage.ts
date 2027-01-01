@@ -70,8 +70,8 @@ function goalTask(s: GoalState, i: GoalsInput): { text: string; rows: [string, s
     text = 'TAKE A SHIP AS A PRIZE';
     rows.push(['HOW|task', 'BREAK HER CREW, COME ALONGSIDE, BOARD (KEY G)']);
   } else if (g.kind === 'earnGold') {
-    text = `EARN ${g.amount} GOLD`;
-    rows.push(['EARNED', `${Math.min(s.gold ?? 0, g.amount)} OF ${g.amount}`], ['COUNTS', 'PLUNDER, PRIZES, JOBS, BOUNTIES, FINDS']);
+    text = `EARN ${g.amount} MORE GOLD`;
+    rows.push(['EARNED', `${Math.min(s.gold ?? 0, g.amount)} OF ${g.amount}`], ['SINCE', 'THE MOMENT YOU GOT THIS GOAL'], ['COUNTS', 'PLUNDER, PRIZES, JOBS, BOUNTIES, FINDS']);
   } else if (g.kind === 'reachPort') {
     text = `REACH ${g.name.toUpperCase()}`;
   } else {
@@ -79,6 +79,7 @@ function goalTask(s: GoalState, i: GoalsInput): { text: string; rows: [string, s
     rows.push(['DONE', `${Math.min(s.sunk, g.count)} OF ${g.count}`]);
   }
   if (s.status !== 'open') return { text: `${text}: ${s.status === 'done' ? 'DONE' : 'LOST'}`, rows: [['NEXT', 'A NEW GOAL COMES SOON']] };
+  rows.push(['PAY', 'NO GOLD: FOR HONOUR']); // FIX-2: the quest board pays, the goal does not
   return { text, rows };
 }
 

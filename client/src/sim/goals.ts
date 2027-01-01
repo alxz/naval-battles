@@ -44,6 +44,11 @@ export interface GoalState {
   status: GoalStatus;
 }
 
+/** FIX-2: is this goal the same errand as a job of the quest board (the same load or person, to the same port)? */
+export function sameErrand(goal: Goal, job: { kind: string; toPort: number } | undefined): boolean {
+  return goal.kind === 'carry' && !!job && job.kind === goal.what && job.toPort === goal.toPort;
+}
+
 /** How many ships "sink N ships" asks for at most. */
 export const GOAL_SHIPS = 3;
 /** The purses "earn gold" can ask for (a plunder is 50..1200, a sold prize 2000 and more). */
@@ -112,6 +117,10 @@ export function goldOfEvent(e: SimEvent, myId: number): number {
   if (e.type === 'contractDone' || e.type === 'dutchmanSunk' || e.type === 'ghostDestroyed' || e.type === 'krakenSlain' || e.type === 'hydraSlain' || e.type === 'convoyReward') return e.shipId === myId ? e.gold : 0;
   if (e.type === 'bounty') return e.byShipId === myId ? e.gold : 0;
   if (e.type === 'letter') return e.state === 'paid' && e.shipId === myId ? e.gold : 0; // CR-3a
+  // FIX-2: the chest of your own village, what you keep by the terms, and the finds on board count too
+  if (e.type === 'villageLanded') return e.relation === 'own' && e.shipId === myId ? e.gold : 0;
+  if (e.type === 'villageTerms') return e.state !== 'asked' && e.ownerId === myId ? e.gold : 0;
+  if (e.type === 'incidentDone' || e.type === 'aboardNews') return e.shipId === myId ? Math.max(0, e.gold ?? 0) : 0;
   if (e.type === 'villageStormed') return e.won && e.shipId === myId ? e.gold : 0;
   if (e.type === 'happeningTaken') return e.shipId === myId ? e.gold : 0; // LS-1: flotsam, old coins
   if (e.type === 'treasureDug' || e.type === 'salvaged') return e.shipId === myId ? e.gold : 0; // LS-4: a chest, the galleon
@@ -285,7 +294,7 @@ export function goalLine(state: GoalState | null, nameOf: (id: number) => string
   if (g.kind === 'captureShip') return state.status === 'done' ? 'GOAL DONE: PRIZE TAKEN' : state.status === 'failed' ? 'GOAL LOST: NO SHIP LEFT TO TAKE' : 'GOAL: TAKE A SHIP AS A PRIZE';
   if (g.kind === 'earnGold') {
     const got = `${Math.min(state.gold ?? 0, g.amount)}/${g.amount}`;
-    return state.status === 'done' ? `GOAL DONE: ${g.amount} GOLD EARNED` : `GOAL: EARN ${g.amount} GOLD ${got}`;
+    return state.status === 'done' ? `GOAL DONE: ${g.amount} GOLD EARNED` : `GOAL: EARN ${g.amount} MORE GOLD ${got}`;
   }
   if (g.kind === 'reachPort') return state.status === 'done' ? `GOAL DONE: ${g.name.toUpperCase()} REACHED` : `GOAL: REACH ${g.name.toUpperCase()}`;
   const n = `${Math.min(state.sunk, g.count)}/${g.count}`;

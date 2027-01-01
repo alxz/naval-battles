@@ -92,7 +92,7 @@
  {
   "en": " (BOUNTY {0})",
   "where": [
-   "view/boardingUi.ts:295"
+   "view/boardingUi.ts:298"
   ],
   "uses": 1,
   "placeholders": [
@@ -209,7 +209,7 @@
  {
   "en": " ({0} TO THE CROWN)",
   "where": [
-   "view/boardingUi.ts:295"
+   "view/boardingUi.ts:298"
   ],
   "uses": 1,
   "placeholders": [
@@ -220,7 +220,7 @@
  {
   "en": " ({0}:{1} LEFT)",
   "where": [
-   "sim/goals.ts:273"
+   "sim/goals.ts:282"
   ],
   "uses": 1,
   "placeholders": [
@@ -302,7 +302,7 @@
  {
   "en": " IN {0}",
   "where": [
-   "view/boardingUi.ts:295",
+   "view/boardingUi.ts:298",
    "view/careerView.ts:127"
   ],
   "uses": 2,
@@ -386,8 +386,8 @@
  {
   "en": " VILLAGES",
   "where": [
-   "sim/goals.ts:283",
-   "sim/goals.ts:283"
+   "sim/goals.ts:292",
+   "sim/goals.ts:292"
   ],
   "uses": 2,
   "placeholders": [],
@@ -396,7 +396,7 @@
  {
   "en": " WITHIN {0} MIN",
   "where": [
-   "scenes/sea/GoalKeeper.ts:70"
+   "scenes/sea/GoalKeeper.ts:74"
   ],
   "uses": 1,
   "placeholders": [
@@ -674,7 +674,7 @@
  {
   "en": "+{0} GOLD, THE SHIPS PART",
   "where": [
-   "view/boardingUi.ts:314"
+   "view/boardingUi.ts:317"
   ],
   "uses": 1,
   "placeholders": [
@@ -685,7 +685,7 @@
  {
   "en": "+{0} GOLD{1}{2}{3}",
   "where": [
-   "view/boardingUi.ts:295"
+   "view/boardingUi.ts:298"
   ],
   "uses": 1,
   "placeholders": [
@@ -806,7 +806,7 @@
  {
   "en": ", ONLY AT NIGHT",
   "where": [
-   "view/goalsPage.ts:116"
+   "view/goalsPage.ts:117"
   ],
   "uses": 1,
   "placeholders": [],
@@ -872,7 +872,7 @@
  {
   "en": "-{0} GOLD, THE SHIPS PART",
   "where": [
-   "view/boardingUi.ts:314"
+   "view/boardingUi.ts:317"
   ],
   "uses": 1,
   "placeholders": [
@@ -977,7 +977,7 @@
  {
   "en": ": FEW MEN",
   "where": [
-   "view/boardingUi.ts:152"
+   "view/boardingUi.ts:155"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1219,7 +1219,7 @@
  {
   "en": "A FOREIGN WARSHIP",
   "where": [
-   "view/boardingUi.ts:280"
+   "view/boardingUi.ts:283"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1246,7 +1246,7 @@
  {
   "en": "A FREE PATCH TO {0}% ONLY",
   "where": [
-   "view/boardingUi.ts:273"
+   "view/boardingUi.ts:276"
   ],
   "uses": 1,
   "placeholders": [
@@ -1357,7 +1357,7 @@
  {
   "en": "A LEGEND",
   "where": [
-   "view/boardingUi.ts:280"
+   "view/boardingUi.ts:283"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1462,7 +1462,7 @@
  {
   "en": "A MERCHANT IS OUR PRIZE: THE BOSUN FIRES",
   "where": [
-   "view/boardingUi.ts:283"
+   "view/boardingUi.ts:286"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1498,7 +1498,7 @@
  {
   "en": "A NEW GOAL",
   "where": [
-   "scenes/sea/GoalKeeper.ts:153"
+   "scenes/sea/GoalKeeper.ts:138"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1565,7 +1565,7 @@
  {
   "en": "A PIRATE",
   "where": [
-   "view/boardingUi.ts:280"
+   "view/boardingUi.ts:283"
   ],
   "uses": 1,
   "placeholders": [],
@@ -1601,7 +1601,7 @@
  {
   "en": "A PRIZE CREW OF {0} SAILS HER TO THE NEAREST PORT.",
   "where": [
-   "view/boardingUi.ts:208"
+   "view/boardingUi.ts:211"
   ],
   "uses": 1,
   "placeholders": [
@@ -1765,7 +1765,7 @@
   "where": [
    "view/tavern.ts:178",
    "view/tavern.ts:184",
-   "sim/goals.ts:283"
+   "sim/goals.ts:292"
   ],
   "uses": 4,
   "placeholders": [],
@@ -2015,7 +2015,7 @@
  {
   "en": "ACCEPT",
   "where": [
-   "scenes/DefenceCard.ts:82"
+   "scenes/DefenceCard.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2094,7 +2094,7 @@
  {
   "en": "AGROUND AGAIN!",
   "where": [
-   "view/boardingUi.ts:291",
+   "view/boardingUi.ts:294",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -2167,7 +2167,7 @@
  {
   "en": "ALARM AT {0}!",
   "where": [
-   "scenes/DefenceCard.ts:56"
+   "scenes/DefenceCard.ts:79"
   ],
   "uses": 1,
   "placeholders": [
@@ -2178,7 +2178,7 @@
  {
   "en": "ALARM!",
   "where": [
-   "view/boardingUi.ts:282",
+   "view/boardingUi.ts:285",
    "view/messageLog.ts:43",
    "view/shortMessage.ts:61"
   ],
@@ -2189,7 +2189,7 @@
  {
   "en": "ALARM: {0}",
   "where": [
-   "scenes/DefenceCard.ts:56"
+   "scenes/DefenceCard.ts:79"
   ],
   "uses": 1,
   "placeholders": [
@@ -2241,7 +2241,7 @@
  {
   "en": "ALL CLEAR",
   "where": [
-   "view/boardingUi.ts:288",
+   "view/boardingUi.ts:291",
    "view/messageLog.ts:43",
    "view/shortMessage.ts:67"
   ],
@@ -2526,7 +2526,7 @@
  {
   "en": "ARMS: {0}",
   "where": [
-   "scenes/DefenceCard.ts:63",
+   "scenes/DefenceCard.ts:86",
    "scenes/HomeScreen.ts:233",
    "scenes/WallsScreen.ts:375"
   ],
@@ -2539,7 +2539,7 @@
  {
   "en": "ARMS: {0}, {1}",
   "where": [
-   "scenes/DefenceCard.ts:59"
+   "scenes/DefenceCard.ts:82"
   ],
   "uses": 1,
   "placeholders": [
@@ -2636,7 +2636,7 @@
  {
   "en": "AT THE BARRICADES",
   "where": [
-   "view/defenceView.ts:52"
+   "view/defenceView.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2912,7 +2912,7 @@
  {
   "en": "BEARING AWAY!",
   "where": [
-   "view/boardingUi.ts:281",
+   "view/boardingUi.ts:284",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -2999,7 +2999,7 @@
  {
   "en": "BESIEGED BY {0} {1}. {2}, {3} MEN",
   "where": [
-   "view/defenceView.ts:58"
+   "view/defenceView.ts:62"
   ],
   "uses": 1,
   "placeholders": [
@@ -3031,8 +3031,8 @@
  {
   "en": "BEWARE",
   "where": [
-   "view/goalsPage.ts:104",
-   "view/goalsPage.ts:110"
+   "view/goalsPage.ts:105",
+   "view/goalsPage.ts:111"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3041,7 +3041,7 @@
  {
   "en": "BIGGEST {0}",
   "where": [
-   "sim/goals.ts:255"
+   "sim/goals.ts:264"
   ],
   "uses": 1,
   "placeholders": [
@@ -3089,7 +3089,7 @@
  {
   "en": "BOARD AND TAKE HER YOURSELF",
   "where": [
-   "view/goalsPage.ts:104"
+   "view/goalsPage.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3132,7 +3132,7 @@
   "en": "BOARDED!",
   "where": [
    "view/boardingUi.ts:117",
-   "view/boardingUi.ts:317",
+   "view/boardingUi.ts:320",
    "view/shortMessage.ts:75"
   ],
   "uses": 5,
@@ -3172,7 +3172,7 @@
  {
   "en": "BOARDERS REPELLED!",
   "where": [
-   "view/boardingUi.ts:301"
+   "view/boardingUi.ts:304"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3201,7 +3201,7 @@
  {
   "en": "BOARDING REPELLED!",
   "where": [
-   "view/boardingUi.ts:298"
+   "view/boardingUi.ts:301"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3228,7 +3228,7 @@
  {
   "en": "BOARDING WON!",
   "where": [
-   "view/boardingUi.ts:304"
+   "view/boardingUi.ts:307"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3445,7 +3445,7 @@
  {
   "en": "BREAK OFF!",
   "where": [
-   "view/boardingUi.ts:284",
+   "view/boardingUi.ts:287",
    "view/messageLog.ts:43",
    "view/shortMessage.ts:63"
   ],
@@ -3517,7 +3517,7 @@
  {
   "en": "BRING THE KRAKEN BEAK TO {0}",
   "where": [
-   "view/goalsPage.ts:112"
+   "view/goalsPage.ts:113"
   ],
   "uses": 1,
   "placeholders": [
@@ -3528,7 +3528,7 @@
  {
   "en": "BRING THE PIRATES MAP TO {0}",
   "where": [
-   "view/goalsPage.ts:109"
+   "view/goalsPage.ts:110"
   ],
   "uses": 1,
   "placeholders": [
@@ -3540,7 +3540,7 @@
   "en": "BRING {0} TO {1}",
   "where": [
    "view/goalsPage.ts:57",
-   "view/goalsPage.ts:121"
+   "view/goalsPage.ts:122"
   ],
   "uses": 2,
   "placeholders": [
@@ -3749,7 +3749,7 @@
  {
   "en": "CABIN BOY FOR GOOD?",
   "where": [
-   "scenes/SeaScene.ts:1175"
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3798,7 +3798,7 @@
   "where": [
    "scenes/Announce.ts:40",
    "scenes/PauseMenu.ts:70",
-   "scenes/SeaScene.ts:1176"
+   "scenes/SeaScene.ts:1177"
   ],
   "uses": 8,
   "placeholders": [],
@@ -3979,7 +3979,7 @@
  {
   "en": "CARGO SOLD: +{0} GOLD",
   "where": [
-   "view/boardingUi.ts:260"
+   "view/boardingUi.ts:263"
   ],
   "uses": 1,
   "placeholders": [
@@ -3999,7 +3999,7 @@
  {
   "en": "CAST OFF",
   "where": [
-   "view/boardingUi.ts:311",
+   "view/boardingUi.ts:314",
    "view/shortMessage.ts:77"
   ],
   "uses": 2,
@@ -4029,7 +4029,7 @@
  {
   "en": "CATCH HER BEFORE SHE COMES IN",
   "where": [
-   "view/goalsPage.ts:147"
+   "view/goalsPage.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4230,7 +4230,7 @@
  {
   "en": "CLEAR FOR ACTION!",
   "where": [
-   "view/boardingUi.ts:283",
+   "view/boardingUi.ts:286",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -4267,7 +4267,7 @@
  {
   "en": "CLICK: CTRL",
   "where": [
-   "scenes/SeaScene.ts:1182"
+   "scenes/SeaScene.ts:1183"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4276,7 +4276,7 @@
  {
   "en": "CLICK: FIRE",
   "where": [
-   "scenes/SeaScene.ts:1182"
+   "scenes/SeaScene.ts:1183"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4419,8 +4419,8 @@
  {
   "en": "COME SLOWLY TO THE VILLAGE PIER",
   "where": [
-   "view/goalsPage.ts:110",
-   "view/goalsPage.ts:119"
+   "view/goalsPage.ts:111",
+   "view/goalsPage.ts:120"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4440,7 +4440,7 @@
  {
   "en": "COMING ALONGSIDE: BOARDING IS YOUR WORD",
   "where": [
-   "view/boardingUi.ts:285"
+   "view/boardingUi.ts:288"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4493,7 +4493,7 @@
   "en": "CONTROLS",
   "where": [
    "scenes/ControlsWindow.ts:97",
-   "scenes/SeaScene.ts:1181"
+   "scenes/SeaScene.ts:1182"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4504,7 +4504,7 @@
   "where": [
    "view/goalsPage.ts:47",
    "view/goalsPage.ts:74",
-   "view/goalsPage.ts:92"
+   "view/goalsPage.ts:93"
   ],
   "uses": 5,
   "placeholders": [],
@@ -4643,7 +4643,7 @@
  {
   "en": "DANGER ON THE WAY",
   "where": [
-   "view/boardingUi.ts:290",
+   "view/boardingUi.ts:293",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -4682,7 +4682,7 @@
  {
   "en": "DAY",
   "where": [
-   "scenes/SeaScene.ts:1155"
+   "scenes/SeaScene.ts:1156"
   ],
   "uses": 1,
   "placeholders": [],
@@ -4691,7 +4691,7 @@
  {
   "en": "DEBT PAID",
   "where": [
-   "view/boardingUi.ts:270",
+   "view/boardingUi.ts:273",
    "view/shortMessage.ts:56"
   ],
   "uses": 2,
@@ -4769,7 +4769,7 @@
   "en": "DICE",
   "where": [
    "scenes/PauseMenu.ts:72",
-   "scenes/SeaScene.ts:1174",
+   "scenes/SeaScene.ts:1175",
    "view/touchMenu.ts:41"
   ],
   "uses": 3,
@@ -4946,7 +4946,7 @@
   "maxLen": 14
  },
  {
-  "en": "EARN {0} GOLD",
+  "en": "EARN {0} MORE GOLD",
   "where": [
    "view/goalsPage.ts:73"
   ],
@@ -4954,7 +4954,7 @@
   "placeholders": [
    "{0}"
   ],
-  "maxLen": 17
+  "maxLen": 23
  },
  {
   "en": "EARNED",
@@ -5071,7 +5071,7 @@
  {
   "en": "ENEMY IN SIGHT",
   "where": [
-   "view/boardingUi.ts:278",
+   "view/boardingUi.ts:281",
    "view/messageLog.ts:41"
   ],
   "uses": 2,
@@ -5187,7 +5187,7 @@
  {
   "en": "EVENING",
   "where": [
-   "scenes/SeaScene.ts:1155"
+   "scenes/SeaScene.ts:1156"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5196,7 +5196,7 @@
  {
   "en": "EVERY PIRATE HUNTS YOU",
   "where": [
-   "view/goalsPage.ts:110"
+   "view/goalsPage.ts:111"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5365,7 +5365,7 @@
  {
   "en": "FETCH THE PIRATES MAP AT {0}",
   "where": [
-   "view/goalsPage.ts:109"
+   "view/goalsPage.ts:110"
   ],
   "uses": 1,
   "placeholders": [
@@ -5425,7 +5425,7 @@
   "en": "FIGHT ON",
   "where": [
    "scenes/BoardScreen.ts:1371",
-   "scenes/DefenceCard.ts:83",
+   "scenes/DefenceCard.ts:106",
    "scenes/WallsScreen.ts:433"
   ],
   "uses": 3,
@@ -5521,7 +5521,7 @@
   "en": "FIRE: AIMED",
   "where": [
    "scenes/PauseMenu.ts:68",
-   "scenes/SeaScene.ts:1181"
+   "scenes/SeaScene.ts:1182"
   ],
   "uses": 2,
   "placeholders": [],
@@ -5530,7 +5530,7 @@
  {
   "en": "FIRE: SIDE",
   "where": [
-   "scenes/SeaScene.ts:1181"
+   "scenes/SeaScene.ts:1182"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6252,7 +6252,7 @@
  {
   "en": "GOAL",
   "where": [
-   "scenes/sea/GoalKeeper.ts:70",
+   "scenes/sea/GoalKeeper.ts:74",
    "view/shortMessage.ts:98"
   ],
   "uses": 2,
@@ -6263,7 +6263,7 @@
   "en": "GOAL DONE",
   "where": [
    "scenes/sea/GoalKeeper.ts:44",
-   "scenes/sea/GoalKeeper.ts:81",
+   "scenes/sea/GoalKeeper.ts:85",
    "view/shortMessage.ts:95"
   ],
   "uses": 3,
@@ -6291,7 +6291,7 @@
  {
   "en": "GOAL DONE: CASTAWAYS RESCUED",
   "where": [
-   "sim/goals.ts:278"
+   "sim/goals.ts:287"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6300,7 +6300,7 @@
  {
   "en": "GOAL DONE: PRIZE TAKEN",
   "where": [
-   "sim/goals.ts:285"
+   "sim/goals.ts:294"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6309,7 +6309,7 @@
  {
   "en": "GOAL DONE: SURVIVED {0} MIN",
   "where": [
-   "sim/goals.ts:261"
+   "sim/goals.ts:270"
   ],
   "uses": 1,
   "placeholders": [
@@ -6320,7 +6320,7 @@
  {
   "en": "GOAL DONE: THE SPY'S NEWS REACHED {0}",
   "where": [
-   "sim/goals.ts:266"
+   "sim/goals.ts:275"
   ],
   "uses": 1,
   "placeholders": [
@@ -6331,7 +6331,7 @@
  {
   "en": "GOAL DONE: THE TREASURE IS YOURS",
   "where": [
-   "sim/goals.ts:280"
+   "sim/goals.ts:289"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6340,8 +6340,8 @@
  {
   "en": "GOAL DONE: {0} BEATEN",
   "where": [
-   "sim/goals.ts:252",
-   "sim/goals.ts:256"
+   "sim/goals.ts:261",
+   "sim/goals.ts:265"
   ],
   "uses": 2,
   "placeholders": [
@@ -6352,7 +6352,7 @@
  {
   "en": "GOAL DONE: {0} DELIVERED TO {1}",
   "where": [
-   "sim/goals.ts:266"
+   "sim/goals.ts:275"
   ],
   "uses": 1,
   "placeholders": [
@@ -6364,7 +6364,7 @@
  {
   "en": "GOAL DONE: {0} GOLD EARNED",
   "where": [
-   "sim/goals.ts:288"
+   "sim/goals.ts:297"
   ],
   "uses": 1,
   "placeholders": [
@@ -6375,7 +6375,7 @@
  {
   "en": "GOAL DONE: {0} REACHED",
   "where": [
-   "sim/goals.ts:290"
+   "sim/goals.ts:299"
   ],
   "uses": 1,
   "placeholders": [
@@ -6386,7 +6386,7 @@
  {
   "en": "GOAL DONE: {0} SHIPS SUNK",
   "where": [
-   "sim/goals.ts:292"
+   "sim/goals.ts:301"
   ],
   "uses": 1,
   "placeholders": [
@@ -6397,7 +6397,7 @@
  {
   "en": "GOAL DONE: {0} TAKEN",
   "where": [
-   "sim/goals.ts:283"
+   "sim/goals.ts:292"
   ],
   "uses": 1,
   "placeholders": [
@@ -6409,7 +6409,7 @@
   "en": "GOAL LOST",
   "where": [
    "scenes/sea/GoalKeeper.ts:45",
-   "scenes/sea/GoalKeeper.ts:81",
+   "scenes/sea/GoalKeeper.ts:85",
    "view/shortMessage.ts:96"
   ],
   "uses": 3,
@@ -6428,7 +6428,7 @@
  {
   "en": "GOAL LOST: NO SHIP LEFT TO TAKE",
   "where": [
-   "sim/goals.ts:285"
+   "sim/goals.ts:294"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6437,7 +6437,7 @@
  {
   "en": "GOAL LOST: ONLY {0} OF {1} SUNK",
   "where": [
-   "sim/goals.ts:292"
+   "sim/goals.ts:301"
   ],
   "uses": 1,
   "placeholders": [
@@ -6449,7 +6449,7 @@
  {
   "en": "GOAL LOST: SUNK BEFORE {0} MIN",
   "where": [
-   "sim/goals.ts:261"
+   "sim/goals.ts:270"
   ],
   "uses": 1,
   "placeholders": [
@@ -6460,7 +6460,7 @@
  {
   "en": "GOAL LOST: THE VIP WAITED TOO LONG",
   "where": [
-   "sim/goals.ts:267"
+   "sim/goals.ts:276"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6469,8 +6469,8 @@
  {
   "en": "GOAL LOST: {0} SUNK BY ANOTHER",
   "where": [
-   "sim/goals.ts:252",
-   "sim/goals.ts:256"
+   "sim/goals.ts:261",
+   "sim/goals.ts:265"
   ],
   "uses": 2,
   "placeholders": [
@@ -6481,7 +6481,7 @@
  {
   "en": "GOAL LOST: {0} WENT DOWN WITH YOUR SHIP",
   "where": [
-   "sim/goals.ts:267"
+   "sim/goals.ts:276"
   ],
   "uses": 1,
   "placeholders": [
@@ -6492,7 +6492,7 @@
  {
   "en": "GOAL OF THE VOYAGE",
   "where": [
-   "view/goalsPage.ts:144"
+   "view/goalsPage.ts:145"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6518,21 +6518,21 @@
   "maxLen": 7
  },
  {
-  "en": "GOAL: EARN {0} GOLD {1}",
+  "en": "GOAL: EARN {0} MORE GOLD {1}",
   "where": [
-   "sim/goals.ts:288"
+   "sim/goals.ts:297"
   ],
   "uses": 1,
   "placeholders": [
    "{0}",
    "{1}"
   ],
-  "maxLen": 30
+  "maxLen": 36
  },
  {
   "en": "GOAL: FIND THE TREASURE (YOUR MAP, THEN G AT THE X)",
   "where": [
-   "sim/goals.ts:280"
+   "sim/goals.ts:289"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6541,7 +6541,7 @@
  {
   "en": "GOAL: LOAD THE VALUABLES AT {0}, LAND THEM AT {1}",
   "where": [
-   "sim/goals.ts:270"
+   "sim/goals.ts:279"
   ],
   "uses": 1,
   "placeholders": [
@@ -6553,7 +6553,7 @@
  {
   "en": "GOAL: MEET THE SPY AT {0}, BRING HIM TO {1}",
   "where": [
-   "sim/goals.ts:270"
+   "sim/goals.ts:279"
   ],
   "uses": 1,
   "placeholders": [
@@ -6565,7 +6565,7 @@
  {
   "en": "GOAL: REACH {0}",
   "where": [
-   "sim/goals.ts:290"
+   "sim/goals.ts:299"
   ],
   "uses": 1,
   "placeholders": [
@@ -6576,7 +6576,7 @@
  {
   "en": "GOAL: RESCUE CASTAWAYS {0}",
   "where": [
-   "sim/goals.ts:278"
+   "sim/goals.ts:287"
   ],
   "uses": 1,
   "placeholders": [
@@ -6587,8 +6587,8 @@
  {
   "en": "GOAL: SINK THE {0}",
   "where": [
-   "sim/goals.ts:252",
-   "sim/goals.ts:256"
+   "sim/goals.ts:261",
+   "sim/goals.ts:265"
   ],
   "uses": 2,
   "placeholders": [
@@ -6599,7 +6599,7 @@
  {
   "en": "GOAL: SINK {0} SHIPS {1}",
   "where": [
-   "sim/goals.ts:292"
+   "sim/goals.ts:301"
   ],
   "uses": 1,
   "placeholders": [
@@ -6611,7 +6611,7 @@
  {
   "en": "GOAL: SURVIVE {0} MIN, {1} LEFT",
   "where": [
-   "sim/goals.ts:261"
+   "sim/goals.ts:270"
   ],
   "uses": 1,
   "placeholders": [
@@ -6623,7 +6623,7 @@
  {
   "en": "GOAL: TAKE A SHIP AS A PRIZE",
   "where": [
-   "sim/goals.ts:285"
+   "sim/goals.ts:294"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6632,7 +6632,7 @@
  {
   "en": "GOAL: TAKE THE VIP ABOARD AT {0}, LAND HIM AT {1} IN {2} MIN",
   "where": [
-   "sim/goals.ts:270"
+   "sim/goals.ts:279"
   ],
   "uses": 1,
   "placeholders": [
@@ -6645,7 +6645,7 @@
  {
   "en": "GOAL: TAKE {0} {1}",
   "where": [
-   "sim/goals.ts:283"
+   "sim/goals.ts:292"
   ],
   "uses": 1,
   "placeholders": [
@@ -6657,7 +6657,7 @@
  {
   "en": "GOAL: {0} ABOARD: SAIL TO {1}{2}",
   "where": [
-   "sim/goals.ts:274"
+   "sim/goals.ts:283"
   ],
   "uses": 1,
   "placeholders": [
@@ -6741,8 +6741,8 @@
  {
   "en": "GOLD, FAME AND SKILL STAY WITH YOU.",
   "where": [
-   "view/boardingUi.ts:202",
-   "view/boardingUi.ts:203"
+   "view/boardingUi.ts:205",
+   "view/boardingUi.ts:206"
   ],
   "uses": 2,
   "placeholders": [],
@@ -6771,7 +6771,7 @@
  {
   "en": "GOOD FOR",
   "where": [
-   "view/goalsPage.ts:149"
+   "view/goalsPage.ts:150"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6932,7 +6932,7 @@
  {
   "en": "GUARD THE MERCHANT TO {0}",
   "where": [
-   "view/goalsPage.ts:97"
+   "view/goalsPage.ts:98"
   ],
   "uses": 1,
   "placeholders": [
@@ -7417,7 +7417,7 @@
  {
   "en": "HEARD AT",
   "where": [
-   "view/goalsPage.ts:148"
+   "view/goalsPage.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7504,7 +7504,7 @@
  {
   "en": "HELP CALLED!",
   "where": [
-   "view/boardingUi.ts:248",
+   "view/boardingUi.ts:251",
    "view/messageLog.ts:45"
   ],
   "uses": 2,
@@ -7566,7 +7566,7 @@
  {
   "en": "HER CAPTAIN GETS AWAY AND COMES BACK IN A SLOOP.",
   "where": [
-   "view/boardingUi.ts:202"
+   "view/boardingUi.ts:205"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7740,7 +7740,7 @@
   "where": [
    "view/goalsPage.ts:65",
    "view/goalsPage.ts:71",
-   "view/goalsPage.ts:95"
+   "view/goalsPage.ts:96"
   ],
   "uses": 11,
   "placeholders": [],
@@ -7760,7 +7760,7 @@
  {
   "en": "HULL {0}%, {1} M FROM YOU",
   "where": [
-   "view/goalsPage.ts:133"
+   "view/goalsPage.ts:134"
   ],
   "uses": 1,
   "placeholders": [
@@ -7812,7 +7812,7 @@
  {
   "en": "HUNT THE {0}",
   "where": [
-   "view/goalsPage.ts:91"
+   "view/goalsPage.ts:92"
   ],
   "uses": 1,
   "placeholders": [
@@ -7836,7 +7836,7 @@
  {
   "en": "HUNT {0}",
   "where": [
-   "view/goalsPage.ts:94",
+   "view/goalsPage.ts:95",
    "view/governor.ts:119"
   ],
   "uses": 2,
@@ -8028,7 +8028,7 @@
  {
   "en": "IF SHE IS NOT SOLD IN {0} MIN, SHE IS LOST.",
   "where": [
-   "view/boardingUi.ts:208"
+   "view/boardingUi.ts:211"
   ],
   "uses": 1,
   "placeholders": [
@@ -8039,7 +8039,7 @@
  {
   "en": "IF SHE SINKS, SHE AND HER MEN ARE GONE.",
   "where": [
-   "view/boardingUi.ts:213"
+   "view/boardingUi.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8048,7 +8048,7 @@
  {
   "en": "IF SHE SINKS, THE JOB IS LOST: CHAIN AND GRAPE",
   "where": [
-   "view/goalsPage.ts:104"
+   "view/goalsPage.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8077,7 +8077,7 @@
  {
   "en": "IF YOU DROP IT",
   "where": [
-   "view/goalsPage.ts:126"
+   "view/goalsPage.ts:127"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8176,7 +8176,7 @@
  {
   "en": "INTO THE CIRCLE AT THE PORT CENTRE{0}",
   "where": [
-   "view/goalsPage.ts:116"
+   "view/goalsPage.ts:117"
   ],
   "uses": 1,
   "placeholders": [
@@ -8187,7 +8187,7 @@
  {
   "en": "INTO THE SAFE WATER OF THE PORT",
   "where": [
-   "view/goalsPage.ts:122"
+   "view/goalsPage.ts:123"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8196,7 +8196,7 @@
  {
   "en": "INTO THE SAFE WATER; DARK LANTERNS AT NIGHT, FOG, A FAST COURSE",
   "where": [
-   "view/goalsPage.ts:101"
+   "view/goalsPage.ts:102"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8298,7 +8298,7 @@
  {
   "en": "IT SAILS ON",
   "where": [
-   "view/boardingUi.ts:155"
+   "view/boardingUi.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8492,7 +8492,7 @@
  {
   "en": "JOB FROM THE DUTCH GUILD",
   "where": [
-   "view/goalsPage.ts:145"
+   "view/goalsPage.ts:146"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8501,7 +8501,7 @@
  {
   "en": "JOB FROM THE GOVERNOR",
   "where": [
-   "view/goalsPage.ts:145"
+   "view/goalsPage.ts:146"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8510,7 +8510,7 @@
  {
   "en": "JOB FROM THE QUEST BOARD",
   "where": [
-   "view/goalsPage.ts:145"
+   "view/goalsPage.ts:146"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8647,7 +8647,7 @@
  {
   "en": "KEEP BY HER, STOP THE RAIDERS",
   "where": [
-   "view/goalsPage.ts:98"
+   "view/goalsPage.ts:99"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8656,7 +8656,7 @@
  {
   "en": "KEEP HER WITH ME",
   "where": [
-   "view/boardingUi.ts:156"
+   "view/boardingUi.ts:159"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8837,7 +8837,7 @@
  {
   "en": "LAND AHEAD!",
   "where": [
-   "view/boardingUi.ts:277",
+   "view/boardingUi.ts:280",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -8847,7 +8847,7 @@
  {
   "en": "LAND AT HER PIER AND STORM THE VILLAGE",
   "where": [
-   "view/goalsPage.ts:147"
+   "view/goalsPage.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8856,7 +8856,7 @@
  {
   "en": "LAND THE AGENT AT {0}",
   "where": [
-   "view/goalsPage.ts:115"
+   "view/goalsPage.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -8867,7 +8867,7 @@
  {
   "en": "LAND THE SCOUT AT {0}",
   "where": [
-   "view/goalsPage.ts:118"
+   "view/goalsPage.ts:119"
   ],
   "uses": 1,
   "placeholders": [
@@ -8878,7 +8878,7 @@
  {
   "en": "LAND THERE: HE SHOWS YOU THE GUARD AND WHISPERS",
   "where": [
-   "view/goalsPage.ts:147"
+   "view/goalsPage.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8935,7 +8935,7 @@
   "where": [
    "scenes/AssaultScreen.ts:563",
    "scenes/WallsScreen.ts:311",
-   "view/defenceView.ts:52"
+   "view/defenceView.ts:55"
   ],
   "uses": 3,
   "placeholders": [],
@@ -9087,7 +9087,7 @@
  {
   "en": "LET IT GO",
   "where": [
-   "view/boardingUi.ts:155"
+   "view/boardingUi.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9211,7 +9211,7 @@
  {
   "en": "LIE TO AWAY FROM ENEMIES, AND BOTH CREWS MEND.",
   "where": [
-   "view/boardingUi.ts:213"
+   "view/boardingUi.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9672,7 +9672,7 @@
  {
   "en": "MEN FREE, {0} GOLD",
   "where": [
-   "scenes/DefenceCard.ts:82"
+   "scenes/DefenceCard.ts:105"
   ],
   "uses": 1,
   "placeholders": [
@@ -9701,7 +9701,7 @@
  {
   "en": "MEN RESCUED!",
   "where": [
-   "view/boardingUi.ts:241"
+   "view/boardingUi.ts:244"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9721,7 +9721,7 @@
  {
   "en": "MEN WALK FREE, KEEP {0} GOLD",
   "where": [
-   "scenes/DefenceCard.ts:82",
+   "scenes/DefenceCard.ts:105",
    "scenes/WallsScreen.ts:432"
   ],
   "uses": 2,
@@ -9923,7 +9923,7 @@
  {
   "en": "MORNING",
   "where": [
-   "scenes/SeaScene.ts:1155"
+   "scenes/SeaScene.ts:1156"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10222,7 +10222,7 @@
   "en": "NIGHT",
   "where": [
    "scenes/AssaultScreen.ts:60",
-   "scenes/SeaScene.ts:1155",
+   "scenes/SeaScene.ts:1156",
    "view/shortMessage.ts:40"
   ],
   "uses": 3,
@@ -10341,7 +10341,7 @@
  {
   "en": "NO ENEMY IN SIGHT",
   "where": [
-   "view/boardingUi.ts:246",
+   "view/boardingUi.ts:249",
    "view/messageLog.ts:45"
   ],
   "uses": 2,
@@ -10418,7 +10418,7 @@
  {
   "en": "NO FRIEND SHIP IN SIGHT WITHIN 1000 M",
   "where": [
-   "view/boardingUi.ts:247"
+   "view/boardingUi.ts:250"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10427,7 +10427,7 @@
  {
   "en": "NO FRIENDS NEAR",
   "where": [
-   "view/boardingUi.ts:247",
+   "view/boardingUi.ts:250",
    "view/messageLog.ts:45",
    "view/shortMessage.ts:50"
   ],
@@ -10476,7 +10476,7 @@
  {
   "en": "NO GOLD FOR REPAIR",
   "where": [
-   "view/boardingUi.ts:273"
+   "view/boardingUi.ts:276"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10485,7 +10485,16 @@
  {
   "en": "NO GOLD FOR THE FEE",
   "where": [
-   "view/boardingUi.ts:263"
+   "view/boardingUi.ts:266"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 25
+ },
+ {
+  "en": "NO GOLD: FOR HONOUR",
+  "where": [
+   "view/goalsPage.ts:82"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10873,7 +10882,7 @@
  {
   "en": "NO WAY ROUND!",
   "where": [
-   "view/boardingUi.ts:292",
+   "view/boardingUi.ts:295",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -10883,7 +10892,7 @@
  {
   "en": "NO WAY TO GET AT HER: BACK TO THE ROUTE",
   "where": [
-   "view/boardingUi.ts:287"
+   "view/boardingUi.ts:290"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10892,7 +10901,7 @@
  {
   "en": "NO WAY TO SHAKE HER OFF: FULL SAILS FOR THE NEXT POINT",
   "where": [
-   "view/boardingUi.ts:289"
+   "view/boardingUi.ts:292"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11174,7 +11183,7 @@
  {
   "en": "NOT POSSIBLE",
   "where": [
-   "view/boardingUi.ts:164"
+   "view/boardingUi.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11219,7 +11228,7 @@
  {
   "en": "NOT SEEN YET: KEEP A LOOKOUT",
   "where": [
-   "view/goalsPage.ts:142"
+   "view/goalsPage.ts:143"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11228,7 +11237,7 @@
  {
   "en": "NOT THE SHIP OF A REAL PLAYER",
   "where": [
-   "view/boardingUi.ts:164"
+   "view/boardingUi.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11255,7 +11264,7 @@
  {
   "en": "NOTHING MORE IS GAINED.",
   "where": [
-   "view/boardingUi.ts:221"
+   "view/boardingUi.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11292,7 +11301,7 @@
   "en": "NOW",
   "where": [
    "scenes/LevelsWindow.ts:191",
-   "view/goalsPage.ts:107"
+   "view/goalsPage.ts:108"
   ],
   "uses": 2,
   "placeholders": [],
@@ -11623,7 +11632,7 @@
  {
   "en": "ON CREDIT: {0} GOLD",
   "where": [
-   "view/boardingUi.ts:267"
+   "view/boardingUi.ts:270"
   ],
   "uses": 1,
   "placeholders": [
@@ -11652,7 +11661,7 @@
  {
   "en": "ON THE SQUARE",
   "where": [
-   "view/defenceView.ts:52"
+   "view/defenceView.ts:55"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11760,7 +11769,7 @@
  {
   "en": "ONLY A PATCH TO STAY AFLOAT AND A FEW HANDS",
   "where": [
-   "view/boardingUi.ts:263"
+   "view/boardingUi.ts:266"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12038,9 +12047,10 @@
  {
   "en": "PAY",
   "where": [
-   "view/goalsPage.ts:124"
+   "view/goalsPage.ts:82",
+   "view/goalsPage.ts:125"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 4
  },
@@ -12210,7 +12220,7 @@
  {
   "en": "PIRATE {0}",
   "where": [
-   "sim/goals.ts:251"
+   "sim/goals.ts:260"
   ],
   "uses": 1,
   "placeholders": [
@@ -12241,7 +12251,7 @@
  {
   "en": "PIRATES ONLY!",
   "where": [
-   "view/boardingUi.ts:252"
+   "view/boardingUi.ts:255"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12367,7 +12377,7 @@
   "where": [
    "scenes/sea/BattleSession.ts:118",
    "view/actionWord.ts:28",
-   "view/boardingUi.ts:260"
+   "view/boardingUi.ts:263"
   ],
   "uses": 5,
   "placeholders": [],
@@ -12376,7 +12386,7 @@
  {
   "en": "PORT FEE: {0} GOLD",
   "where": [
-   "view/boardingUi.ts:257"
+   "view/boardingUi.ts:260"
   ],
   "uses": 1,
   "placeholders": [
@@ -12508,7 +12518,7 @@
  {
   "en": "PRIZE SOLD!",
   "where": [
-   "view/boardingUi.ts:295"
+   "view/boardingUi.ts:298"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12721,7 +12731,7 @@
  {
   "en": "RANSOM PAID",
   "where": [
-   "view/boardingUi.ts:314"
+   "view/boardingUi.ts:317"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12730,7 +12740,7 @@
  {
   "en": "RANSOM PAID!",
   "where": [
-   "view/boardingUi.ts:314"
+   "view/boardingUi.ts:317"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12859,7 +12869,7 @@
  {
   "en": "RELIEVE {0}",
   "where": [
-   "view/goalsPage.ts:106"
+   "view/goalsPage.ts:107"
   ],
   "uses": 1,
   "placeholders": [
@@ -13068,8 +13078,8 @@
  {
   "en": "ROPES CUT!",
   "where": [
-   "view/boardingUi.ts:308",
-   "view/boardingUi.ts:308"
+   "view/boardingUi.ts:311",
+   "view/boardingUi.ts:311"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13176,7 +13186,7 @@
  {
   "en": "RULES: CABIN BOY",
   "where": [
-   "scenes/SeaScene.ts:1172",
+   "scenes/SeaScene.ts:1173",
    "view/careerView.ts:91"
   ],
   "uses": 2,
@@ -13187,7 +13197,7 @@
   "en": "RULES: CAPTAIN",
   "where": [
    "scenes/PauseMenu.ts:73",
-   "scenes/SeaScene.ts:1175"
+   "scenes/SeaScene.ts:1176"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13227,7 +13237,7 @@
  {
   "en": "RUMOUR FROM A TAVERN",
   "where": [
-   "view/goalsPage.ts:150"
+   "view/goalsPage.ts:151"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13263,7 +13273,7 @@
  {
   "en": "RUN THE BLOCKADE OF {0}",
   "where": [
-   "view/goalsPage.ts:100"
+   "view/goalsPage.ts:101"
   ],
   "uses": 1,
   "placeholders": [
@@ -13374,7 +13384,7 @@
   "en": "SAIL TO THE CIRCLE ON YOUR CHART, DIG AT THE X (KEY G)",
   "where": [
    "view/goalsPage.ts:65",
-   "view/goalsPage.ts:147"
+   "view/goalsPage.ts:148"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13458,7 +13468,7 @@
  {
   "en": "SALVAGE ~{0} GOLD",
   "where": [
-   "view/boardingUi.ts:154"
+   "view/boardingUi.ts:157"
   ],
   "uses": 1,
   "placeholders": [
@@ -13487,7 +13497,7 @@
  {
   "en": "SAVE + QUIT",
   "where": [
-   "scenes/SeaScene.ts:1173"
+   "scenes/SeaScene.ts:1174"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13652,7 +13662,7 @@
  {
   "en": "SEND AS PRIZE",
   "where": [
-   "view/boardingUi.ts:153"
+   "view/boardingUi.ts:156"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13700,7 +13710,7 @@
   "en": "SETTINGS",
   "where": [
    "scenes/PauseMenu.ts:71",
-   "scenes/SeaScene.ts:1177"
+   "scenes/SeaScene.ts:1178"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13760,7 +13770,7 @@
  {
   "en": "SHE",
   "where": [
-   "view/goalsPage.ts:98",
+   "view/goalsPage.ts:99",
    "view/squadView.ts:13"
   ],
   "uses": 2,
@@ -13779,7 +13789,7 @@
  {
   "en": "SHE BOARDS NOBODY: A BEATEN SHIP IS YOURS TO TAKE.",
   "where": [
-   "view/boardingUi.ts:213"
+   "view/boardingUi.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13797,7 +13807,7 @@
  {
   "en": "SHE GOES DOWN WITH HER FLAG.",
   "where": [
-   "view/boardingUi.ts:218"
+   "view/boardingUi.ts:221"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13851,7 +13861,7 @@
  {
   "en": "SHE IS OURS FOR THE TAKING",
   "where": [
-   "view/boardingUi.ts:285",
+   "view/boardingUi.ts:288",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -13870,7 +13880,7 @@
  {
   "en": "SHE IS SCUTTLED. KEEP {0} MEN TO SEND HER.",
   "where": [
-   "view/boardingUi.ts:203"
+   "view/boardingUi.ts:206"
   ],
   "uses": 1,
   "placeholders": [
@@ -13881,7 +13891,7 @@
  {
   "en": "SHE IS STILL THERE",
   "where": [
-   "view/boardingUi.ts:289",
+   "view/boardingUi.ts:292",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -13901,7 +13911,7 @@
  {
   "en": "SHE KEEPS ASTERN OF YOU AND FIGHTS WHOM YOU FIGHT.",
   "where": [
-   "view/boardingUi.ts:213"
+   "view/boardingUi.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14020,7 +14030,7 @@
  {
   "en": "SHE SAILS ON WITH HER FLAG.",
   "where": [
-   "view/boardingUi.ts:221"
+   "view/boardingUi.ts:224"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14038,7 +14048,7 @@
  {
   "en": "SHE SINKS IN ~{0} S! HULL {1}%, YOURS {2}%",
   "where": [
-   "view/boardingUi.ts:178"
+   "view/boardingUi.ts:181"
   ],
   "uses": 1,
   "placeholders": [
@@ -14098,7 +14108,7 @@
  {
   "en": "SHIP CLOCK",
   "where": [
-   "scenes/SeaScene.ts:1156",
+   "scenes/SeaScene.ts:1157",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -14126,7 +14136,7 @@
  {
   "en": "SHIP {0}",
   "where": [
-   "scenes/sea/GoalKeeper.ts:138",
+   "scenes/sea/GoalKeeper.ts:134",
    "view/roster.ts:46",
    "sim/captainGoals.ts:55"
   ],
@@ -14300,6 +14310,15 @@
   "maxLen": 9
  },
  {
+  "en": "SINCE",
+  "where": [
+   "view/goalsPage.ts:74"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 7
+ },
+ {
   "en": "SINGING IN THE DARK",
   "where": [
    "view/myths.ts:19"
@@ -14320,7 +14339,7 @@
  {
   "en": "SINK HIM, TAKE HIM, OR LIE AT THE PIER AND COMMAND THE WALLS",
   "where": [
-   "view/goalsPage.ts:107"
+   "view/goalsPage.ts:108"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14329,7 +14348,7 @@
  {
   "en": "SINK IT",
   "where": [
-   "view/boardingUi.ts:154"
+   "view/boardingUi.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14338,7 +14357,7 @@
  {
   "en": "SINK OR TAKE HER FOR THE PRICE",
   "where": [
-   "view/goalsPage.ts:147"
+   "view/goalsPage.ts:148"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14440,7 +14459,7 @@
  {
   "en": "SLAY THE KRAKEN IN THE FAR NORTH",
   "where": [
-   "view/goalsPage.ts:112"
+   "view/goalsPage.ts:113"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14697,7 +14716,7 @@
  {
   "en": "SOLD THERE FOR ~{0} GOLD. GOLD, FAME AND SKILL STAY WITH YOU.",
   "where": [
-   "view/boardingUi.ts:201"
+   "view/boardingUi.ts:204"
   ],
   "uses": 1,
   "placeholders": [
@@ -15400,7 +15419,7 @@
  {
   "en": "SUNK OR TAKEN BY YOU",
   "where": [
-   "view/goalsPage.ts:95"
+   "view/goalsPage.ts:96"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15409,7 +15428,7 @@
  {
   "en": "SUNK OR TAKEN BY YOU OR A FRIEND",
   "where": [
-   "view/goalsPage.ts:92"
+   "view/goalsPage.ts:93"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15672,7 +15691,7 @@
  {
   "en": "TAKE THE CAPTAIN OF THE {0} ALIVE",
   "where": [
-   "view/goalsPage.ts:103"
+   "view/goalsPage.ts:104"
   ],
   "uses": 1,
   "placeholders": [
@@ -15714,7 +15733,7 @@
  {
   "en": "TAKE THE SHIP",
   "where": [
-   "view/boardingUi.ts:152"
+   "view/boardingUi.ts:155"
   ],
   "uses": 1,
   "placeholders": [],
@@ -15987,7 +16006,7 @@
  {
   "en": "THE AUTOPILOT KEEPS THE ROUTE, SAILS 25% SLOWER",
   "where": [
-   "view/boardingUi.ts:278"
+   "view/boardingUi.ts:281"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16056,7 +16075,7 @@
  {
   "en": "THE BOARDERS GIVE UP",
   "where": [
-   "view/boardingUi.ts:311"
+   "view/boardingUi.ts:314"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16430,7 +16449,7 @@
  {
   "en": "THE CROWN",
   "where": [
-   "view/goalsPage.ts:124"
+   "view/goalsPage.ts:125"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16590,7 +16609,7 @@
  {
   "en": "THE ENEMY CAN RETAKE HER. DO NOT SHELL HER: -10% PER HIT.",
   "where": [
-   "view/boardingUi.ts:208"
+   "view/boardingUi.ts:211"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16653,7 +16672,7 @@
  {
   "en": "THE FLYING DUTCHMAN",
   "where": [
-   "scenes/SeaScene.ts:1097",
+   "scenes/SeaScene.ts:1098",
    "sim/orders.ts:113"
   ],
   "uses": 2,
@@ -16724,6 +16743,15 @@
   "maxLen": 31
  },
  {
+  "en": "THE GOAL IS A PAID JOB NOW",
+  "where": [
+   "scenes/sea/GoalKeeper.ts:56"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 34
+ },
+ {
   "en": "THE GOLD YOU PAID FOR IT DOES NOT COME BACK.",
   "where": [
    "view/governor.ts:137"
@@ -16744,7 +16772,7 @@
  {
   "en": "THE GUILD",
   "where": [
-   "view/goalsPage.ts:124"
+   "view/goalsPage.ts:125"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16753,7 +16781,7 @@
  {
   "en": "THE GUNS ARE SILENT",
   "where": [
-   "view/boardingUi.ts:286",
+   "view/boardingUi.ts:289",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -16763,7 +16791,7 @@
  {
   "en": "THE HAVEN LETS NO NATION IN: ITS GUNS FIRE. SAIL OUT",
   "where": [
-   "view/boardingUi.ts:252"
+   "view/boardingUi.ts:255"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16781,7 +16809,7 @@
  {
   "en": "THE HELMSMAN CLOSES WITH {0}",
   "where": [
-   "view/boardingUi.ts:283"
+   "view/boardingUi.ts:286"
   ],
   "uses": 1,
   "placeholders": [
@@ -16792,7 +16820,7 @@
  {
   "en": "THE HELMSMAN FINDS NO WAY: TAKE THE HELM",
   "where": [
-   "view/boardingUi.ts:292"
+   "view/boardingUi.ts:295"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16801,7 +16829,7 @@
  {
   "en": "THE HELMSMAN GIVES UP: TAKE THE HELM",
   "where": [
-   "view/boardingUi.ts:291"
+   "view/boardingUi.ts:294"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16810,8 +16838,8 @@
  {
   "en": "THE HELMSMAN GOES ROUND {0}",
   "where": [
-   "view/boardingUi.ts:277",
-   "view/boardingUi.ts:290"
+   "view/boardingUi.ts:280",
+   "view/boardingUi.ts:293"
   ],
   "uses": 2,
   "placeholders": [
@@ -16822,7 +16850,7 @@
  {
   "en": "THE HELMSMAN IS BACK ON THE ROUTE",
   "where": [
-   "view/boardingUi.ts:288"
+   "view/boardingUi.ts:291"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16880,7 +16908,7 @@
  {
   "en": "THE HULL IS TOO BADLY HURT: NO MORE ATTACK",
   "where": [
-   "view/boardingUi.ts:284"
+   "view/boardingUi.ts:287"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16999,7 +17027,7 @@
  {
   "en": "THE LAND",
   "where": [
-   "view/boardingUi.ts:277"
+   "view/boardingUi.ts:280"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17221,6 +17249,15 @@
   "maxLen": 35
  },
  {
+  "en": "THE MOMENT YOU GOT THIS GOAL",
+  "where": [
+   "view/goalsPage.ts:74"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 36
+ },
+ {
   "en": "THE NEWS OF {0} IS STALE NOW",
   "where": [
    "view/eventNews.ts:140"
@@ -17329,7 +17366,7 @@
  {
   "en": "THE PIN MOVES WHEN THE GOVERNOR SENDS WORD",
   "where": [
-   "view/goalsPage.ts:95"
+   "view/goalsPage.ts:96"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17425,7 +17462,7 @@
  {
   "en": "THE RAIDER GOES FOR THE PIER",
   "where": [
-   "view/goalsPage.ts:107"
+   "view/goalsPage.ts:108"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17702,7 +17739,7 @@
  {
   "en": "THE SHIPS PART AFTER {0} WAVES",
   "where": [
-   "view/boardingUi.ts:308"
+   "view/boardingUi.ts:311"
   ],
   "uses": 1,
   "placeholders": [
@@ -17778,7 +17815,7 @@
   "where": [
    "view/goalsPage.ts:38",
    "view/jobWords.ts:23",
-   "sim/goals.ts:264"
+   "sim/goals.ts:273"
   ],
   "uses": 3,
   "placeholders": [],
@@ -17787,7 +17824,7 @@
  {
   "en": "THE SPY IS ABOARD",
   "where": [
-   "scenes/sea/GoalKeeper.ts:69"
+   "scenes/sea/GoalKeeper.ts:73"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17828,7 +17865,7 @@
   "where": [
    "view/goalsPage.ts:38",
    "view/jobWords.ts:23",
-   "sim/goals.ts:264"
+   "sim/goals.ts:273"
   ],
   "uses": 3,
   "placeholders": [],
@@ -17837,7 +17874,7 @@
  {
   "en": "THE VALUABLES ARE ABOARD",
   "where": [
-   "scenes/sea/GoalKeeper.ts:69"
+   "scenes/sea/GoalKeeper.ts:73"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17847,7 +17884,7 @@
   "en": "THE VILLAGE",
   "where": [
    "scenes/AssaultScreen.ts:241",
-   "view/boardingUi.ts:286",
+   "view/boardingUi.ts:289",
    "view/eventNews.ts:173"
   ],
   "uses": 4,
@@ -17917,7 +17954,7 @@
   "where": [
    "view/goalsPage.ts:38",
    "view/jobWords.ts:23",
-   "sim/goals.ts:264"
+   "sim/goals.ts:273"
   ],
   "uses": 3,
   "placeholders": [],
@@ -17926,7 +17963,7 @@
  {
   "en": "THE VIP IS ABOARD",
   "where": [
-   "scenes/sea/GoalKeeper.ts:69"
+   "scenes/sea/GoalKeeper.ts:73"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18152,7 +18189,7 @@
   "en": "THEN SAIL TO",
   "where": [
    "view/goalsPage.ts:58",
-   "view/goalsPage.ts:113"
+   "view/goalsPage.ts:114"
   ],
   "uses": 2,
   "placeholders": [],
@@ -18161,7 +18198,7 @@
  {
   "en": "THERE IS NO ONE TO CALL THEM AGAINST",
   "where": [
-   "view/boardingUi.ts:246"
+   "view/boardingUi.ts:249"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18179,7 +18216,7 @@
  {
   "en": "THERE SHE IS SOLD FOR ~{0} GOLD. A NEW OWNER GETS A NEW SHIP.",
   "where": [
-   "view/boardingUi.ts:208"
+   "view/boardingUi.ts:211"
   ],
   "uses": 1,
   "placeholders": [
@@ -18228,7 +18265,7 @@
  {
   "en": "THEY CAST OFF!",
   "where": [
-   "view/boardingUi.ts:311"
+   "view/boardingUi.ts:314"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18463,7 +18500,7 @@
  {
   "en": "THEY OFFER TERMS  {0} S",
   "where": [
-   "scenes/DefenceCard.ts:56"
+   "scenes/DefenceCard.ts:79"
   ],
   "uses": 1,
   "placeholders": [
@@ -18626,7 +18663,7 @@
  {
   "en": "THEY STORM",
   "where": [
-   "scenes/DefenceCard.ts:83"
+   "scenes/DefenceCard.ts:106"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18635,7 +18672,7 @@
  {
   "en": "THEY STORM IN",
   "where": [
-   "view/goalsPage.ts:107"
+   "view/goalsPage.ts:108"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18644,7 +18681,7 @@
  {
   "en": "THEY STORM THE HOUSE",
   "where": [
-   "scenes/DefenceCard.ts:83"
+   "scenes/DefenceCard.ts:106"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18876,7 +18913,7 @@
   "en": "TIME LEFT",
   "where": [
    "view/goalsPage.ts:53",
-   "view/goalsPage.ts:125"
+   "view/goalsPage.ts:126"
   ],
   "uses": 2,
   "placeholders": [],
@@ -18996,7 +19033,7 @@
  {
   "en": "TO THE WALLS: I COMMAND",
   "where": [
-   "scenes/DefenceCard.ts:89"
+   "scenes/DefenceCard.ts:112"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19092,7 +19129,7 @@
  {
   "en": "TOO FEW MEN FOR A PRIZE CREW",
   "where": [
-   "view/boardingUi.ts:164"
+   "view/boardingUi.ts:167"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19101,7 +19138,7 @@
  {
   "en": "TOO FEW MEN TO SAIL YOUR OLD {0} TO PORT:",
   "where": [
-   "view/boardingUi.ts:203"
+   "view/boardingUi.ts:206"
   ],
   "uses": 1,
   "placeholders": [
@@ -19815,7 +19852,7 @@
  {
   "en": "WAIT",
   "where": [
-   "view/boardingUi.ts:245",
+   "view/boardingUi.ts:248",
    "view/messageLog.ts:45"
   ],
   "uses": 2,
@@ -19874,7 +19911,7 @@
  {
   "en": "WANTED!",
   "where": [
-   "view/boardingUi.ts:253",
+   "view/boardingUi.ts:256",
    "view/shortMessage.ts:53"
   ],
   "uses": 2,
@@ -19985,7 +20022,7 @@
  {
   "en": "WATCHED BY",
   "where": [
-   "view/goalsPage.ts:101"
+   "view/goalsPage.ts:102"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20113,7 +20150,7 @@
  {
   "en": "WE LET HER BE",
   "where": [
-   "view/boardingUi.ts:287",
+   "view/boardingUi.ts:290",
    "view/messageLog.ts:43"
   ],
   "uses": 2,
@@ -20186,7 +20223,7 @@
  {
   "en": "WHAT SHE DOES IS ON YOUR NAME, GOOD OR BAD.",
   "where": [
-   "view/boardingUi.ts:213"
+   "view/boardingUi.ts:216"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20204,8 +20241,8 @@
  {
   "en": "WHERE",
   "where": [
-   "view/goalsPage.ts:142",
-   "view/goalsPage.ts:142"
+   "view/goalsPage.ts:143",
+   "view/goalsPage.ts:143"
   ],
   "uses": 2,
   "placeholders": [],
@@ -20580,7 +20617,7 @@
  {
   "en": "YOU BROKE THE PEACE OF {0}: ITS GUNS FIRE",
   "where": [
-   "view/boardingUi.ts:253"
+   "view/boardingUi.ts:256"
   ],
   "uses": 1,
   "placeholders": [
@@ -20591,7 +20628,7 @@
  {
   "en": "YOU CALLED LATELY: AGAIN IN {0} S",
   "where": [
-   "view/boardingUi.ts:245"
+   "view/boardingUi.ts:248"
   ],
   "uses": 1,
   "placeholders": [
@@ -20897,7 +20934,7 @@
  {
   "en": "YOU LEAVE HER ALONE FOR {0} MIN.",
   "where": [
-   "view/boardingUi.ts:221"
+   "view/boardingUi.ts:224"
   ],
   "uses": 1,
   "placeholders": [
@@ -20920,7 +20957,7 @@
  {
   "en": "YOU LEFT THE FIGHT AFTER {0} WAVES",
   "where": [
-   "view/boardingUi.ts:311"
+   "view/boardingUi.ts:314"
   ],
   "uses": 1,
   "placeholders": [
@@ -20962,8 +20999,8 @@
  {
   "en": "YOU LOST {0} MEN, THEY LOST {1}",
   "where": [
-   "view/boardingUi.ts:301",
-   "view/boardingUi.ts:304"
+   "view/boardingUi.ts:304",
+   "view/boardingUi.ts:307"
   ],
   "uses": 2,
   "placeholders": [
@@ -20975,7 +21012,7 @@
  {
   "en": "YOU LOST {0} MEN, THEY LOST {1}. TRY AGAIN IN {2} S",
   "where": [
-   "view/boardingUi.ts:298"
+   "view/boardingUi.ts:301"
   ],
   "uses": 1,
   "placeholders": [
@@ -21054,7 +21091,7 @@
  {
   "en": "YOU OWE THE CROWN NOTHING",
   "where": [
-   "view/boardingUi.ts:270"
+   "view/boardingUi.ts:273"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21063,7 +21100,7 @@
  {
   "en": "YOU OWE THE CROWN {0}: HALF OF YOUR NEXT GOLD PAYS IT BACK",
   "where": [
-   "view/boardingUi.ts:267"
+   "view/boardingUi.ts:270"
   ],
   "uses": 1,
   "placeholders": [
@@ -21123,7 +21160,7 @@
  {
   "en": "YOU SALVAGE ~{0} GOLD AND A FEW MEN.",
   "where": [
-   "view/boardingUi.ts:218"
+   "view/boardingUi.ts:221"
   ],
   "uses": 1,
   "placeholders": [
@@ -21234,7 +21271,7 @@
  {
   "en": "YOU TAKE THE {0}",
   "where": [
-   "view/boardingUi.ts:199"
+   "view/boardingUi.ts:202"
   ],
   "uses": 1,
   "placeholders": [
@@ -21379,9 +21416,9 @@
  {
   "en": "YOUR CREW MOVES TO THE {0}.",
   "where": [
-   "view/boardingUi.ts:201",
-   "view/boardingUi.ts:202",
-   "view/boardingUi.ts:203"
+   "view/boardingUi.ts:204",
+   "view/boardingUi.ts:205",
+   "view/boardingUi.ts:206"
   ],
   "uses": 3,
   "placeholders": [
@@ -21404,7 +21441,7 @@
  {
   "en": "YOUR CUTTERS FREED THE SHIP",
   "where": [
-   "view/boardingUi.ts:308"
+   "view/boardingUi.ts:311"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21785,7 +21822,7 @@
  {
   "en": "YOUR OLD {0} IS SCUTTLED.",
   "where": [
-   "view/boardingUi.ts:202"
+   "view/boardingUi.ts:205"
   ],
   "uses": 1,
   "placeholders": [
@@ -22143,7 +22180,7 @@
  {
   "en": "a Solo battle",
   "where": [
-   "scenes/SeaScene.ts:1225"
+   "scenes/SeaScene.ts:1226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22463,7 +22500,7 @@
  {
   "en": "could not open a new tab (the browser blocked it)",
   "where": [
-   "scenes/SeaScene.ts:1225"
+   "scenes/SeaScene.ts:1226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23008,7 +23045,7 @@
  {
   "en": "opened in a new tab",
   "where": [
-   "scenes/SeaScene.ts:1225"
+   "scenes/SeaScene.ts:1226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23387,7 +23424,7 @@
  {
   "en": "the arena",
   "where": [
-   "scenes/SeaScene.ts:1225"
+   "scenes/SeaScene.ts:1226"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23984,7 +24021,7 @@
  {
   "en": "{0} AHEAD: SAILS FURLED. YOUR ORDERS, CAPTAIN?",
   "where": [
-   "view/boardingUi.ts:282"
+   "view/boardingUi.ts:285"
   ],
   "uses": 1,
   "placeholders": [
@@ -23995,7 +24032,7 @@
  {
   "en": "{0} AT SEA, LEFT JUST NOW",
   "where": [
-   "view/sessionSave.ts:90"
+   "view/sessionSave.ts:91"
   ],
   "uses": 1,
   "placeholders": [
@@ -24006,7 +24043,7 @@
  {
   "en": "{0} AT SEA, LEFT {1} AGO",
   "where": [
-   "view/sessionSave.ts:91"
+   "view/sessionSave.ts:92"
   ],
   "uses": 1,
   "placeholders": [
@@ -24135,7 +24172,7 @@
  {
   "en": "{0} CLOSE BY: FULL SAILS, A WIDE BERTH",
   "where": [
-   "view/boardingUi.ts:281"
+   "view/boardingUi.ts:284"
   ],
   "uses": 1,
   "placeholders": [
@@ -24224,7 +24261,7 @@
  {
   "en": "{0} FIGHTS",
   "where": [
-   "scenes/DefenceCard.ts:56"
+   "scenes/DefenceCard.ts:79"
   ],
   "uses": 1,
   "placeholders": [
@@ -24271,7 +24308,7 @@
  {
   "en": "{0} FRIEND{1} COME TO YOUR FIGHT",
   "where": [
-   "view/boardingUi.ts:248"
+   "view/boardingUi.ts:251"
   ],
   "uses": 1,
   "placeholders": [
@@ -24707,7 +24744,7 @@
  {
   "en": "{0} LET GO",
   "where": [
-   "view/boardingUi.ts:221"
+   "view/boardingUi.ts:224"
   ],
   "uses": 1,
   "placeholders": [
@@ -24839,7 +24876,7 @@
  {
   "en": "{0} MEN AGAINST YOUR {1}",
   "where": [
-   "view/boardingUi.ts:317"
+   "view/boardingUi.ts:320"
   ],
   "uses": 1,
   "placeholders": [
@@ -24884,7 +24921,7 @@
  {
   "en": "{0} MEN GO OVER. OLD {1} SCUTTLED{2}",
   "where": [
-   "view/boardingUi.ts:152"
+   "view/boardingUi.ts:155"
   ],
   "uses": 1,
   "placeholders": [
@@ -24897,7 +24934,7 @@
  {
   "en": "{0} MEN GO OVER. OLD {1} TO PORT: ~{2} GOLD",
   "where": [
-   "view/boardingUi.ts:152"
+   "view/boardingUi.ts:155"
   ],
   "uses": 1,
   "placeholders": [
@@ -24921,7 +24958,7 @@
  {
   "en": "{0} MEN GO, {1} STAY. SHE SAILS BESIDE YOU",
   "where": [
-   "view/boardingUi.ts:156"
+   "view/boardingUi.ts:159"
   ],
   "uses": 1,
   "placeholders": [
@@ -24933,7 +24970,7 @@
  {
   "en": "{0} MEN GO, {1} STAY. SOLD AT PORT FOR ~{2} GOLD",
   "where": [
-   "view/boardingUi.ts:153"
+   "view/boardingUi.ts:156"
   ],
   "uses": 1,
   "placeholders": [
@@ -24946,7 +24983,7 @@
  {
   "en": "{0} MEN JOIN",
   "where": [
-   "view/boardingUi.ts:166"
+   "view/boardingUi.ts:169"
   ],
   "uses": 1,
   "placeholders": [
@@ -24969,7 +25006,7 @@
  {
   "en": "{0} MEN SAIL YOUR OLD {1} TO PORT.",
   "where": [
-   "view/boardingUi.ts:201"
+   "view/boardingUi.ts:204"
   ],
   "uses": 1,
   "placeholders": [
@@ -25060,7 +25097,7 @@
  {
   "en": "{0} OF YOUR MEN IN THE STRONG HOUSE, {1} AROUND IT",
   "where": [
-   "view/defenceView.ts:58"
+   "view/defenceView.ts:62"
   ],
   "uses": 1,
   "placeholders": [
@@ -25263,7 +25300,7 @@
  {
   "en": "{0} SAILS WITH YOU",
   "where": [
-   "view/boardingUi.ts:212",
+   "view/boardingUi.ts:215",
    "view/squadView.ts:123"
   ],
   "uses": 2,
@@ -25298,7 +25335,7 @@
  {
   "en": "{0} SENT AS A PRIZE",
   "where": [
-   "view/boardingUi.ts:207"
+   "view/boardingUi.ts:210"
   ],
   "uses": 1,
   "placeholders": [
@@ -25379,7 +25416,7 @@
  {
   "en": "{0} SUNK",
   "where": [
-   "view/boardingUi.ts:217"
+   "view/boardingUi.ts:220"
   ],
   "uses": 1,
   "placeholders": [
@@ -25390,7 +25427,7 @@
  {
   "en": "{0} SURVIVORS FROM A BOAT JOIN YOUR CREW",
   "where": [
-   "view/boardingUi.ts:241"
+   "view/boardingUi.ts:244"
   ],
   "uses": 1,
   "placeholders": [
@@ -25401,7 +25438,7 @@
  {
   "en": "{0} T CARGO",
   "where": [
-   "view/boardingUi.ts:166"
+   "view/boardingUi.ts:169"
   ],
   "uses": 1,
   "placeholders": [
@@ -25412,7 +25449,7 @@
  {
   "en": "{0} T IN {1}",
   "where": [
-   "view/boardingUi.ts:260"
+   "view/boardingUi.ts:263"
   ],
   "uses": 1,
   "placeholders": [
@@ -25436,7 +25473,7 @@
  {
   "en": "{0} TAKEN!",
   "where": [
-   "view/boardingUi.ts:169"
+   "view/boardingUi.ts:172"
   ],
   "uses": 1,
   "placeholders": [
@@ -25447,7 +25484,7 @@
  {
   "en": "{0} TAKEN! AUTO IN {1} S",
   "where": [
-   "view/boardingUi.ts:169"
+   "view/boardingUi.ts:172"
   ],
   "uses": 1,
   "placeholders": [
@@ -25537,7 +25574,7 @@
  {
   "en": "{0} WARSHIPS OFF THE PORT",
   "where": [
-   "view/goalsPage.ts:101"
+   "view/goalsPage.ts:102"
   ],
   "uses": 1,
   "placeholders": [
@@ -25930,7 +25967,7 @@
  {
   "en": "{0} {1} PUTS MEN ASHORE. GUARD: {2} MEN",
   "where": [
-   "view/defenceView.ts:58"
+   "view/defenceView.ts:62"
   ],
   "uses": 1,
   "placeholders": [
@@ -26260,7 +26297,7 @@
  {
   "en": "{0}: FREE IN AND OUT FOR {1} MIN",
   "where": [
-   "view/boardingUi.ts:257"
+   "view/boardingUi.ts:260"
   ],
   "uses": 1,
   "placeholders": [
@@ -26283,9 +26320,20 @@
   "maxLen": 22
  },
  {
+  "en": "{0}: NO ANSWER, TERMS TAKEN",
+  "where": [
+   "view/villageUi.ts:115"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 35
+ },
+ {
   "en": "{0}: NO MORE FIRE FROM THE SHORE",
   "where": [
-   "view/boardingUi.ts:286"
+   "view/boardingUi.ts:289"
   ],
   "uses": 1,
   "placeholders": [
@@ -26296,7 +26344,7 @@
  {
   "en": "{0}: SAIL TO {1}{2}",
   "where": [
-   "scenes/sea/GoalKeeper.ts:70"
+   "scenes/sea/GoalKeeper.ts:74"
   ],
   "uses": 1,
   "placeholders": [
@@ -26342,7 +26390,7 @@
  {
   "en": "{0}: WE ATTACK",
   "where": [
-   "view/boardingUi.ts:283"
+   "view/boardingUi.ts:286"
   ],
   "uses": 1,
   "placeholders": [
@@ -26364,7 +26412,7 @@
  {
   "en": "{0}: YOURS {1}, THEIRS {2}",
   "where": [
-   "view/defenceView.ts:58"
+   "view/defenceView.ts:62"
   ],
   "uses": 1,
   "placeholders": [
@@ -26615,7 +26663,7 @@
  {
   "en": "{0}{1} GOLD FROM {2}",
   "where": [
-   "view/goalsPage.ts:124"
+   "view/goalsPage.ts:125"
   ],
   "uses": 1,
   "placeholders": [
@@ -26679,7 +26727,7 @@
  {
   "en": "{0}{1}GOLD ABOARD {2}",
   "where": [
-   "view/boardingUi.ts:169"
+   "view/boardingUi.ts:172"
   ],
   "uses": 1,
   "placeholders": [
@@ -26692,7 +26740,7 @@
  {
   "en": "{1} AT SEA, LEFT {0} DAYS AGO",
   "where": [
-   "view/sessionSave.ts:92"
+   "view/sessionSave.ts:93"
   ],
   "uses": 1,
   "one": "{1} AT SEA, LEFT {0} DAY AGO",

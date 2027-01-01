@@ -134,6 +134,9 @@ export interface PlunderWindow {
   choices: PlunderChoice[];
 }
 
+/** FIX-2: what the X of the plunder window means: to port as a prize, and if that cannot be, let her go. */
+export const shutChoice = (win: PlunderWindow): PrizeChoice => (win.choices.some((c) => c.choice === 'prize' && c.ok) ? 'prize' : 'release');
+
 /** The plunder window (null when no decision is waiting). `plunder`: what the capture brought (from the `captured` event). */
 export function plunderWindow(world: World, plunder: { gold: number; cargoT: number; joined: number } | null, captainId: number): PlunderWindow | null {
   const w = prizeWindowOf(world, captainId); // MP-1: this captain's own window

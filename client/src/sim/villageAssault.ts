@@ -684,7 +684,7 @@ export function answerTerms(world: World, holder: ShipState, villageId: number, 
       home.men += men;
     }
   }
-  world.events.push({ type: 'villageTerms', shipId: attacker.id, villageId: v.id, state: accept ? 'accepted' : silent ? 'silent' : 'refused', ownerId: holder.id, men, gold });
+  world.events.push({ type: 'villageTerms', shipId: attacker.id, villageId: v.id, state: accept ? 'accepted' : silent ? 'silent' : 'refused', ...(accept && silent ? { late: true as const } : {}), ownerId: holder.id, men, gold });
   return fightRound(world, attacker, { style: s.asked.style, citadel: 'terms', answer: accept }, p, vp);
 }
 
@@ -770,7 +770,7 @@ function resume(world: World, l: Landing, s: Assault, p: AssaultParams = ASSAULT
   fightRound(world, attacker, { style: w.style, ...(w.block ? { block: true } : {}), ...(w.help ? { help: w.help } : {}), ...(w.citadel ? { citadel: w.citadel } : {}) }, p, vp);
 }
 
-/** One step: no answer in time means the storm. Who has to wait for another's battle keeps his time. */
+/** One step: no answer in time takes the terms (FIX-2; it was the storm, and in the log of 1 Jan five villages of five were lost so with all their men). Who has to wait for another's battle keeps his time. */
 export function stepTerms(world: World): void {
   for (const l of world.landings ?? []) if (!l.assault && isHuman(world, l.shipId) && battleAt(world, l.villageId, l.shipId) !== undefined) l.untilTick = Math.max(l.untilTick, world.tick + 30 * 20);
   for (const l of [...(world.landings ?? [])]) {
@@ -784,7 +784,7 @@ export function stepTerms(world: World): void {
     const attacker = asked && world.ships.find((x) => x.id === l.shipId);
     if (!asked || !v || !attacker || world.tick < asked.untilTick) continue;
     const holder = holderOf(world, v, attacker.id);
-    if (holder) answerTerms(world, holder, v.id, false, true);
+    if (holder) answerTerms(world, holder, v.id, ASSAULT.silenceAccepts, true);
     else fightRound(world, attacker, { style: asked.style, citadel: 'terms', answer: false }); // he left the game
   }
 }

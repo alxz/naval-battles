@@ -3,7 +3,7 @@ import { drawScroll, INK } from './scrollPaper';
 import { MAX_H_SHARE, messageSize, setMessageSize, stepMessageSize, toastBox } from '../view/messageSize';
 import { scrolled } from '../view/infoCardLayout';
 import { FONT_MAIN, FONT_SMALL } from './text';
-import { flagWave, hintPlace } from '../view/boardingUi';
+import { flagWave, hintPlace, shutChoice } from '../view/boardingUi';
 import type { Box, BoardHint, BoardingBar, ChoiceNote, PlunderWindow, ShipToast } from '../view/boardingUi';
 import type { PrizeChoice } from '../sim/types';
 import { shown } from '../view/lang';
@@ -65,6 +65,9 @@ export class BoardingUi {
   private drawn = '';
   private hint: BoardHint | null = null;
   private windowShown = false;
+  private readonly shutText: Phaser.GameObjects.Text; // FIX-2: the X of the plunder window
+  private readonly shutHit: Phaser.GameObjects.Zone;
+  private shutMeans: PrizeChoice = 'release';
 
   constructor(scene: Phaser.Scene, onBoard: () => void, onChoice: (choice: PrizeChoice) => void, onOk: () => void) {
     // Above the HUD, under the banner (depth 130); texts after the plates (see the note in RangeRings.ts).
@@ -134,6 +137,11 @@ export class BoardingUi {
       });
       this.hits.push(zone);
     });
+    this.shutText = text('main', '#2a190c');
+    this.shutHit = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setScrollFactor(0).setDepth(128);
+    this.shutHit.on('pointerdown', () => {
+      if (this.windowShown) onChoice(this.shutMeans);
+    });
     this.hide();
   }
 
@@ -199,6 +207,8 @@ export class BoardingUi {
     for (const flag of this.cloth) for (const col of flag) col.setVisible(false);
     for (const t of [this.hintText, this.barText, this.title, this.info, this.okText, this.toastTitle, this.toastLine, this.toastSwitch, ...this.labels, ...this.notes, ...this.noteLines]) t.setVisible(false);
     this.okHit.disableInteractive();
+    this.shutText.setVisible(false);
+    this.shutHit.disableInteractive();
     this.toastSwitchHit.disableInteractive();
     this.toastCloseHit.disableInteractive();
     this.toastCloseText.setVisible(false);
@@ -358,6 +368,15 @@ export class BoardingUi {
       this.top.lineBetween(lx - hw, fy - hh, lx + hw, fy + hh);
       this.top.lineBetween(lx - hw, fy + hh, lx + hw, fy - hh);
       paint(this.title, win.title, '#ffe066').setPosition(cx, fy - 4).setVisible(true);
+      // FIX-2: the X on the corner of the window: the usual answer (shutChoice)
+      const cs = touch ? 22 : 18;
+      const sx = x + w - cs + 4;
+      const sy = Math.max(1, y - 4);
+      this.top.fillStyle(0x160b04, 1).fillRect(sx, sy, cs, cs).fillStyle(0xffe066, 1).fillRect(sx + 2, sy + 2, cs - 4, cs - 4);
+      this.shutMeans = shutChoice(win);
+      paint(this.shutText, 'X', '#2a190c').setPosition(sx + cs / 2 + 0.5, sy + cs / 2 - 4).setVisible(true).setDepth(126.6);
+      this.shutHit.setPosition(sx - 6, sy - 4).setSize(cs + 12, cs + 10).setInteractive();
+      this.shutHit.input?.hitArea.setTo(0, 0, cs + 12, cs + 10);
       paint(this.info, win.info, '#cfe6f7').setPosition(cx, y + head).setVisible(true);
       win.choices.forEach((c, i) => {
         const ry = y + head + 14 + i * rowH;

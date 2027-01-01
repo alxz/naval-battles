@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'Career: a village you hold pays its guard from its own chest at every dawn: 1 gold a soldier, 5 a gun. One day of pay stays in the chest when you call for the gold. No pay: nobody joins, then men leave. The village window shows what comes in a day and what the guard eats.';
+export const BUILD_NOTE = 'The card of an attack on your village has an X: your orders stay, and terms with no answer are now ACCEPTED, so the men live. The plunder window has an X too: she goes to port as a prize. Solo: a goal is never the same errand as a paid job, an old goal does not come back after a reload, and EARN GOLD says it counts from now on.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

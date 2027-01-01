@@ -380,6 +380,7 @@ export interface AssaultParams {
   armsBonus: number; // the right arms at the right moment
   elder: { sees: number }; // VB-1f: the chance that he sees where they go
   termsSeconds: number; // a living holder answers the terms within this time
+  silenceAccepts: boolean; // FIX-2: what no answer means (and the X of the card): the terms are taken
   toArmsSeconds: number; // LAN-4: nobody storms a living captain's village sooner than this after his boats came in
   orderSeconds: number; // LAN-4: a captain on the walls has this long for his order when the attacker is ready
   alarmSeconds: number; // a bot waits so long before it attacks a village of a living captain: time to post the guard

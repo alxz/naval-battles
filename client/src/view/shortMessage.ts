@@ -95,6 +95,7 @@ const TABLE: Record<string, readonly [IconKey, string]> = {
   'GOAL DONE': ['check', 'GOAL DONE'],
   'GOAL LOST': ['cross', 'GOAL LOST'],
   'A NEW GOAL': ['goal', 'NEW GOAL'],
+  'THE GOAL IS A PAID JOB NOW': ['goal', 'NEW GOAL'], // FIX-2
   GOAL: ['goal', 'GOAL'],
   'A NEW SHIP': ['hull', 'A NEW SHIP'],
   'BOATS BACK': ['man', 'BOATS BACK'],
@@ -105,6 +106,7 @@ const ENDINGS: readonly (readonly [string, IconKey, string])[] = [
   [' FIRES ON YOU', 'ball', 'VILLAGE FIRES!'],
   [' UNDER ATTACK', 'swords', 'YOUR VILLAGE!'],
   [' FIGHTING', 'swords', 'VILLAGE FIGHTS'],
+  [' TERMS TAKEN', 'flag', 'TERMS TAKEN'], // FIX-2 (before the next one)
   [' TAKEN', 'flag', 'VILLAGE TAKEN'],
   [' LOST', 'cross', 'VILLAGE LOST'],
   [' HELD', 'shield', 'VILLAGE HELD'],

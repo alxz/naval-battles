@@ -107,7 +107,7 @@ export class VillageChapter {
     } else if (e.type === 'villageTerms') {
       // VB-1d
       const v = world.villages?.find((x) => x.id === e.villageId);
-      const said = e.state === 'asked' ? 'has to answer the terms' : e.state === 'accepted' ? `accepts the terms: ${e.men} men walk home, ${e.gold} gold kept` : e.state === 'silent' ? 'gives no answer: the storm' : 'refuses the terms: the storm';
+      const said = e.state === 'asked' ? 'has to answer the terms' : e.state === 'accepted' ? `${e.late ? 'gives no answer, the terms are taken' : 'accepts the terms'}: ${e.men} men walk home, ${e.gold} gold kept` : e.state === 'silent' ? 'gives no answer: the storm' : 'refuses the terms: the storm';
       this.log.add(now, `VILLAGE: terms at ${v?.name ?? 'village ' + e.villageId} from ${who(world, e.shipId)}: ${who(world, e.ownerId)} ${said}`);
     } else if (e.type === 'helpCalled') {
       // 13c: a call for help

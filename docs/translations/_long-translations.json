@@ -151,12 +151,6 @@
    "trLen": 9
   },
   {
-   "en": "EARN {0} GOLD",
-   "tr": "ЗАРАБОТАТЬ ЗОЛОТА: {0}",
-   "enLen": 13,
-   "trLen": 22
-  },
-  {
    "en": "ELEVEN",
    "tr": "ОДИННАДЦАТЬ",
    "enLen": 6,
@@ -197,12 +191,6 @@
    "tr": "ЦЕЛЬ ДОСТИГНУТА: ",
    "enLen": 11,
    "trLen": 17
-  },
-  {
-   "en": "GOAL: EARN {0} GOLD {1}",
-   "tr": "ЦЕЛЬ: ЗАРАБОТАТЬ {0} ЗОЛОТА ({1})",
-   "enLen": 23,
-   "trLen": 33
   },
   {
    "en": "GOAL: REACH {0}",
@@ -503,6 +491,12 @@
    "tr": "КОРАБЛЬ СТРЕЛЯЕТ ПЕРВЫМ",
    "enLen": 16,
    "trLen": 23
+  },
+  {
+   "en": "SINCE",
+   "tr": "СЧЁТ ИДЁТ",
+   "enLen": 5,
+   "trLen": 9
   },
   {
    "en": "SLOW DOWN: DIVERS CANNOT WORK",
@@ -1053,10 +1047,10 @@
    "trLen": 10
   },
   {
-   "en": "EARN {0} GOLD",
-   "tr": "GAGNER {0} PIÈCES D'OR",
-   "enLen": 13,
-   "trLen": 22
+   "en": "EARN {0} MORE GOLD",
+   "tr": "GAGNER ENCORE {0} PIÈCES D'OR",
+   "enLen": 18,
+   "trLen": 29
   },
   {
    "en": "END GAME",
@@ -1131,10 +1125,10 @@
    "trLen": 9
   },
   {
-   "en": "GOAL: EARN {0} GOLD {1}",
-   "tr": "BUT: GAGNER {0} PIÈCES D'OR ({1})",
-   "enLen": 23,
-   "trLen": 33
+   "en": "GOAL: EARN {0} MORE GOLD {1}",
+   "tr": "BUT: GAGNER ENCORE {0} PIÈCES D'OR ({1})",
+   "enLen": 28,
+   "trLen": 40
   },
   {
    "en": "GRAPE",
@@ -2155,6 +2149,12 @@
    "tr": "{0}, PAS DE TRAVAIL",
    "enLen": 12,
    "trLen": 19
+  },
+  {
+   "en": "{0}: NO ANSWER, TERMS TAKEN",
+   "tr": "{0}: SANS RÉPONSE, CONDITIONS ACCEPTÉES",
+   "enLen": 27,
+   "trLen": 39
   },
   {
    "en": "{0}: {1} of {2} to wreck it",

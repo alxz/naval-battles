@@ -34,6 +34,7 @@ export interface SessionScene {
   side?: string; // M4c-1: Side of the battle (older saves have none)
   navyNation?: string;
   goal: unknown; // GoalState or null (the scene gives it back as it is)
+  goalNumber?: number; // FIX-2: how many goals the battle had before this one (older saves have none)
   battleStartedAt: string;
   charted?: string[]; // AUD-1a: the islands you found (older saves have none: only the big ones are on the chart then)
   log: string[]; // the battle log's lines (its summary counters start again)

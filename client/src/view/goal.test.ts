@@ -114,10 +114,10 @@ describe('earn gold and reach a port (M4g-3, D99)', () => {
   });
   it('earnGold counts only your gold and is done at the purse', () => {
     const s = chooseGoal(2, f, 1, 'navy', ports)!;
-    expect(goalLine(s, names)).toBe('GOAL: EARN 1500 GOLD 0/1500');
+    expect(goalLine(s, names)).toBe('GOAL: EARN 1500 MORE GOLD 0/1500');
     expect(noteGold(s, 0)).toBeNull();
     expect(noteGold(s, 900)).toBeNull();
-    expect(goalLine(s, names)).toBe('GOAL: EARN 1500 GOLD 900/1500');
+    expect(goalLine(s, names)).toBe('GOAL: EARN 1500 MORE GOLD 900/1500');
     expect(noteGold(s, 700)).toBe('done');
     expect(goalLine(s, names)).toBe('GOAL DONE: 1500 GOLD EARNED');
     expect(noteGold(s, 5000)).toBeNull();
@@ -133,6 +133,12 @@ describe('earn gold and reach a port (M4g-3, D99)', () => {
     expect(goldOfEvent({ type: 'ransom', shipId: 1, targetId: 3, gold: 400 } as never, 1)).toBe(400); // you were paid
     expect(goldOfEvent({ type: 'ransom', shipId: 3, targetId: 1, gold: 400 } as never, 1)).toBe(0); // you paid
     expect(goldOfEvent({ type: 'sunk' } as never, 1)).toBe(0);
+    // FIX-2: the chest of your village, what the terms leave you, a find on board; never what you pay
+    expect(goldOfEvent({ type: 'villageLanded', shipId: 1, relation: 'own', gold: 800 } as never, 1)).toBe(800);
+    expect(goldOfEvent({ type: 'villageTerms', shipId: 3, ownerId: 1, state: 'accepted', gold: 50 } as never, 1)).toBe(50);
+    expect(goldOfEvent({ type: 'villageTerms', shipId: 1, ownerId: 3, state: 'accepted', gold: 50 } as never, 1)).toBe(0);
+    expect(goldOfEvent({ type: 'aboardNews', shipId: 1, what: 'ratFound', gold: 17 } as never, 1)).toBe(17);
+    expect(goldOfEvent({ type: 'incidentDone', shipId: 1, gold: -20 } as never, 1)).toBe(0);
   });
   it('seed mod 6 = 3: the Navy goes to a port of its nation, a pirate to the haven', () => {
     const navy = chooseGoal(3, f, 1, 'navy', ports)!;

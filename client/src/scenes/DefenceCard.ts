@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import { inside } from '../view/boardingLayout';
 import type { Rect } from '../view/boardingLayout';
-import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS, PLAN, WATCH_ORDER, WATCH_WORDS, defenceLayout } from '../view/defenceView';
+import { ARMS_HELP, ARMS_ORDER, ARMS_WORDS, PLAN, WATCH_ORDER, WATCH_WORDS, CLOSE_PAD, defenceLayout } from '../view/defenceView';
 import type { ArmsChoice, DefenceView, WatchChoice } from '../view/defenceView';
 import { BoardPainter, INK } from './BoardPainter';
 
@@ -11,6 +11,8 @@ export interface DefenceCardHost {
   onWatch(villageId: number, watch: WatchChoice): void;
   onArms(villageId: number, arms: ArmsChoice): void;
   onAnswer(villageId: number, accept: boolean): void;
+  /** FIX-2: the card is shut: the orders given stay; terms are answered as silence answers them. */
+  onClose(v: DefenceView): void;
   onCommand(villageId: number): void; // LAN-4: to the walls yourself
 }
 
@@ -22,6 +24,8 @@ export class DefenceCard {
   private readonly host: DefenceCardHost;
   private acts: { r: { x: number; y: number; w: number; h: number }; act: () => void }[] = [];
   private drawn = '';
+  private shown: DefenceView | null = null;
+  private box: Rect | null = null;
   private answered = ''; // the terms you have answered: no second press while the host thinks
 
   constructor(scene: Phaser.Scene, host: DefenceCardHost) {
@@ -31,13 +35,29 @@ export class DefenceCard {
     this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.acts.find((b) => inside(b.r, p.x, p.y))?.act());
   }
 
+  isOpen(): boolean {
+    return this.shown !== null;
+  }
+
+  /** What it covers: a press there is no shot. */
+  bounds(): Rect | null {
+    return this.box;
+  }
+
+  /** The X, or ESC. */
+  close(): void {
+    if (this.shown) this.host.onClose(this.shown);
+  }
+
   /** Every frame; null: nothing to show (no attack, or a window is open). */
   update(v: DefenceView | null, width: number, height: number): void {
     const key = v ? [width, height, ...Object.values(v), this.answered].join('|') : '';
     if (key === this.drawn) return;
     this.drawn = key;
     this.acts = [];
+    this.shown = v;
     if (!v) {
+      this.box = null;
       this.zone.disableInteractive();
       this.ui.hide();
       return;
@@ -45,9 +65,12 @@ export class DefenceCard {
     const l = defenceLayout(width, height, v.stage);
     const u = this.ui;
     const c = l.card;
-    const zh = v.canCommand ? l.command.y + l.command.h - c.y : c.h;
-    this.zone.setPosition(c.x, c.y).setSize(c.w, zh).setInteractive();
-    this.zone.input?.hitArea.setTo(0, 0, c.w, zh);
+    const x = { x: l.close.x - CLOSE_PAD, y: l.close.y - CLOSE_PAD, w: l.close.w + 2 * CLOSE_PAD, h: l.close.h + 2 * CLOSE_PAD };
+    const z = { x: c.x, y: x.y, w: x.x + x.w - c.x, h: (v.canCommand ? l.command.y + l.command.h : c.y + c.h) - x.y };
+    this.box = z;
+    this.zone.setPosition(z.x, z.y).setSize(z.w, z.h).setInteractive();
+    this.zone.input?.hitArea.setTo(0, 0, z.w, z.h);
+    this.acts.push({ r: x, act: () => this.close() });
     u.begin();
     u.plate(c, INK.panel, v.stage === 'terms' ? INK.gold : INK.mine, 0.94, 2);
     this.plan(l.map, v);
@@ -57,7 +80,7 @@ export class DefenceCard {
     u.text('main', title, mid, t.y, v.stage === 'terms' ? '#ffe066' : '#ff9a8a', 0.5, t.w);
     u.text('small', v.line, mid, t.y + 13, '#ffffff', 0.5, t.w);
     if (v.stage === 'fight') u.text('small', `ARMS: ${ARMS_WORDS[v.arms]}, ${ARMS_HELP[v.arms]}`, mid, t.y + 30, '#c5d2de', 0.5, t.w);
-    if (v.stage === 'terms') u.text('small', v.name, mid, t.y + 28, '#c5d2de', 0.5, t.w);
+    if (v.stage === 'terms') u.text('small', [`${v.name}. NO ANSWER: ACCEPTED`, v.name], mid, t.y + 28, '#c5d2de', 0.5, t.w);
     if (v.stage === 'alarm') {
       WATCH_ORDER.forEach((w, i) => this.choice(l.watch[i]!, WATCH_WORDS[w], v.watch === w, () => this.host.onWatch(v.villageId, w)));
       u.text('small', `ARMS: ${ARMS_HELP[v.arms]}`, mid, l.arms[0]!.y - 10, '#c5d2de', 0.5, t.w);
@@ -89,6 +112,8 @@ export class DefenceCard {
       u.text('main', 'TO THE WALLS: I COMMAND', r.x + r.w / 2, r.y + r.h / 2 - 4, '#ffffff', 0.5, r.w - 8);
       this.acts.push({ r, act: () => this.host.onCommand(v.villageId) });
     }
+    u.plate(l.close, INK.gold, 0x160b04, 1, 2);
+    u.text('main', 'X', l.close.x + l.close.w / 2 + 0.5, l.close.y + l.close.h / 2 - 4, INK.dark);
     u.end();
   }
 

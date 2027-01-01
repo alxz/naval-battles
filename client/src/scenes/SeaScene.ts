@@ -1024,6 +1024,7 @@ export class SeaScene extends Phaser.Scene {
       { kind: 'target', isOpen: () => this.squad.card.isOpen(), back: () => this.squad.card.close(), bounds: () => this.squad.card.bounds() }, // CR-4b
       { kind: 'orders', isOpen: () => this.ordersWindow.isOpen(), back: () => this.ordersWindow.close(), bounds: () => this.ordersWindow.bounds() },
       { kind: 'chart', isOpen: () => this.chart.isOpen(), back: () => this.chart.setOpen(false), bounds: () => this.chart.bounds() },
+      { kind: 'alarm', isOpen: () => this.fights.defenceCard.isOpen(), back: () => this.fights.defenceCard.close(), bounds: () => this.fights.defenceCard.bounds() }, // FIX-2
       { kind: 'results', isOpen: () => this.arenaResults.isShown(), back: () => this.arenaResults.hide() },
       { kind: 'controls', isOpen: () => !!this.controls?.isOpen(), back: () => this.controls?.hide() }, // MOB-3
       { kind: 'fight', isOpen: () => this.boardScreen.isOpen() },

@@ -18,6 +18,7 @@ import type { PrizeChoice } from '../../sim/types';
 import { digBoardHint } from '../../view/treasureUi';
 import { BoardScreen } from '../BoardScreen';
 import { shownNation } from '../../sim/nation';
+import { ASSAULT } from '../../sim/assault';
 import { boardingOf } from '../../sim/boarding';
 import { type OwnFrame } from './frame';
 import { prizeWindowOf } from '../../sim/captains';
@@ -39,7 +40,8 @@ export class Fights {
     this.sea = sea;
   }
 
-  private defenceCard!: DefenceCard; // VB-1d
+  defenceCard!: DefenceCard; // VB-1d
+  private readonly shutAlarms = new Set<string>(); // FIX-2: the cards he has shut
   private wallsAsked = ''; // LAN-4
 
   /** Boarding and villages: the hints, the two full-screen fights, the card of a village under attack. */
@@ -144,6 +146,10 @@ export class Fights {
       onArms: (villageId, arms) => this.sea.sim.queueCommand({ type: 'villageArms', shipId: this.sea.myId, villageId, arms }),
       onAnswer: (villageId, accept) => this.sea.sim.queueCommand({ type: 'villageAnswer', shipId: this.sea.myId, villageId, accept }),
       onCommand: (villageId) => this.sea.sim.queueCommand({ type: 'villageCommand', shipId: this.sea.myId, villageId, on: true }),
+      onClose: (v) => {
+        this.shutAlarms.add(v.key);
+        if (v.stage === 'terms') this.sea.sim.queueCommand({ type: 'villageAnswer', shipId: this.sea.myId, villageId: v.villageId, accept: ASSAULT.silenceAccepts });
+      },
     });
   }
 
@@ -166,7 +172,7 @@ export class Fights {
       this.sea.woundBar.update(covered || this.sea.arena ? null : woundRow(myShip, hudLayout(this.sea.scale.width, this.sea.scale.height, this.sea.touch !== null, this.sea.hud.isShipOpen()), this.sea.touch !== null), this.sea.time.now / 1000);
       this.sea.squad.step(myShip, covered); // CR-4a, CR-4b
       this.sea.stepHelmPad(myShip, covered);
-      this.defenceCard.update(covered ? null : defenceView(this.sea.sim.world, this.sea.myId), this.sea.scale.width, this.sea.scale.height);
+      this.defenceCard.update(covered ? null : defenceView(this.sea.sim.world, this.sea.myId, this.shutAlarms), this.sea.scale.width, this.sea.scale.height);
     }
     const fight = this.fightWindow();
     this.sea.screenFit.setFight(fight); // UI-11

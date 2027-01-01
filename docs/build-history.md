@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- FIX-2: The card of an attack on your village has an X: your orders stay, and terms with no answer are now ACCEPTED, so the men live. The plunder window has an X too: she goes to port as a prize. Solo: a goal is never the same errand as a paid job, an old goal does not come back after a reload, and EARN GOLD says it counts from now on.
 - ECO-1c: Career: a village you hold pays its guard from its own chest at every dawn: 1 gold a soldier, 5 a gun. One day of pay stays in the chest when you call for the gold. No pay: nobody joins, then men leave. The village window shows what comes in a day and what the guard eats.
 - ECO-1b: THE PLUNDER IS SHARED, career only: from 100 gold of prizes, holds, ransoms and treasure on, in a quiet hour, the crew asks for its part. Like brothers: a half, two days of good cheer. By the custom: a quarter. All mine: an angry crew for a day, and the third time in a row men leave in the next port. You can have it always by the custom, unasked. A cabin boy is not asked.
 - EASY-1: TWO SETS OF RULES: before a new Solo battle or career choose CABIN BOY or CAPTAIN. A cabin boy pays for nothing in a port: entry, repair, powder, men. No wages, no food; a dropped job and a lost ship cost no gold. A captain plays as before. In a game that runs you can go over to the cabin boy once (pause window, RULES), never back.

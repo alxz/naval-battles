@@ -22,6 +22,7 @@ export type WindowKind =
   | 'chart'
   | 'fight' // the whole screen of a boarding or of a village
   | 'banner' // the end of a battle
+  | 'alarm' // FIX-2: the card of an attack on your village (the sea goes on under it)
   | 'results' // the results of the arena
   | 'controls' // where the touch buttons stand
   | 'language' // L10N-1: English, Russian, French

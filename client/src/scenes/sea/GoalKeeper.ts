@@ -1,10 +1,10 @@
 import { STEP_SECONDS, worldSeconds } from '../../sim/time';
 import { PORTS } from '../../sim/port';
-import { safePortIndex } from '../../sim/law';
 import { captainOf } from '../../sim/captains';
 import { pointsTable, goalOf } from '../../sim/captainGoals';
-import { noteTime, noteCarry, goalLine, noteArrived, chooseGoal } from '../../view/goal';
-import { huntName } from '../../sim/contracts';
+import { noteTime, noteCarry, goalLine, noteArrived, sameErrand } from '../../view/goal';
+import { goalNumberOf, nextGoal } from '../../view/nextGoal';
+import { contractOf, huntName } from '../../sim/contracts';
 import type { GoalState } from '../../view/goal';
 import type { ShipState, SimEvent } from '../../sim/types';
 import { FLEET } from '../../sim/fleet';
@@ -27,7 +27,7 @@ export class GoalKeeper {
   }
 
   goal: GoalState | null = null; // D77: the goal of this battle
-  private goalNumber = 0; // LIFE-1: how many goals this battle had before this one
+  goalNumber = 0; // LIFE-1: how many goals this battle had before this one
   private goalEndS = -1; // LIFE-1: when the goal ended (game seconds); the next one comes FLEET.nextGoalSeconds later
   private goalLogged = false; // M4g-3: the goal's end is written to the battle log once
   goalFlashUntil = -1; // seconds: the goal's result shows in the bosun's place until then
@@ -52,6 +52,10 @@ export class GoalKeeper {
     const { world } = this.sea.sim;
     const now = worldSeconds(world);
     const me = this.sea.ship(this.sea.myId);
+    if (goal.status === 'open' && sameErrand(goal.goal, contractOf(world, this.sea.myId))) {
+      this.nextGoal('THE GOAL IS A PAID JOB NOW'); // FIX-2: you took the same errand from the board: that one pays, and you get another goal
+      return;
+    }
     if (goal.status === 'open') {
       if (goal.goal.kind === 'survive' && noteTime(goal, now)) this.flash(now); // M4g-6: "survive N minutes"
       if (goal.goal.kind === 'carry') this.stepCarry(goal, goal.goal, me, now);
@@ -100,8 +104,9 @@ export class GoalKeeper {
   }
 
   /** The goal of a kept battle comes back. */
-  restoreGoal(goal: GoalState | null): void {
+  restoreGoal(goal: GoalState | null, number: number | undefined): void {
     this.clearGoal();
+    this.goalNumber = goalNumberOf(number, worldSeconds(this.sea.sim.world)); // FIX-2: it began at 0 again after a reload, and an old goal came back
     this.goal = goal;
     this.goalLogged = goal !== null && goal.status !== 'open';
     if (this.goalLogged) this.goalEndS = worldSeconds(this.sea.sim.world);
@@ -117,16 +122,7 @@ export class GoalKeeper {
   /** LIFE-1: the goal number `n` of this battle (another kind than the one before), for a captain at this place. */
   drawGoal(n: number, at: { x: number; y: number }): GoalState | null {
     const world = this.sea.sim.world;
-    const was = this.goal?.goal;
-    let made: GoalState | null = null;
-    for (let k = 0; k < 8; k++) {
-      made = chooseGoal(this.sea.session.battleSeed + n * 7 + k * 5, world.ships, this.sea.myId, this.sea.side, PORTS, world.villages?.length ?? 0, true, at);
-      const g = made?.goal;
-      if (!g) break;
-      if (g.kind === 'reachPort' && safePortIndex(at.x, at.y, PORTS) === g.port) continue; // you lie there already
-      if (n > 0 && was && g.kind === was.kind) continue;
-      break;
-    }
+    const made = nextGoal({ seed: this.sea.session.battleSeed, number: n, was: this.goal?.goal, world, myId: this.sea.myId, side: this.sea.side, at });
     if (made?.goal.kind === 'survive') made.fromS = worldSeconds(world);
     if (made?.goal.kind === 'findTreasure') this.sea.sim.queueCommand({ type: 'grantMap', shipId: this.sea.myId }); // LS-4: the goal comes with a map
     return made;
@@ -139,7 +135,7 @@ export class GoalKeeper {
   }
 
   /** LIFE-1 (your test 22 Dec: 64 minutes without a goal): a done or lost goal is followed by the next one. */
-  private nextGoal(): void {
+  private nextGoal(title = 'A NEW GOAL'): void {
     const me = this.sea.ship(this.sea.myId);
     if (!me) return;
     this.goalNumber += 1;
@@ -150,7 +146,7 @@ export class GoalKeeper {
     this.goalLogged = false;
     const now = worldSeconds(this.sea.sim.world);
     this.flash(now);
-    this.sea.messageLog.add({ atSeconds: now, title: 'A NEW GOAL', line: goalLine(next, (id) => this.goalNameOf(id)).replace(/^GOAL: /, ''), good: true });
+    this.sea.messageLog.add({ atSeconds: now, title, line: goalLine(next, (id) => this.goalNameOf(id)).replace(/^GOAL: /, ''), good: true });
     this.log(now, next, ` (goal ${this.goalNumber + 1})`);
   }
 }

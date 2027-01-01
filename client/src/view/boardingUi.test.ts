@@ -5,7 +5,8 @@ import { SHIP_CLASSES } from '../sim/data';
 import { applyCommand } from '../sim/commands';
 import { capture } from '../sim/boarding';
 import type { ShipState, World } from '../sim/types';
-import { boardHint, boardingBar, choiceForKey, plunderWindow } from './boardingUi';
+import { boardHint, boardingBar, choiceForKey, plunderWindow, shutChoice } from './boardingUi';
+import type { PlunderWindow } from './boardingUi';
 
 function shipOf(id: number, shipClass: string, x: number, y: number): ShipState {
   return {
@@ -150,5 +151,13 @@ describe('UI-10: the hint of the key G beside a parchment', () => {
     expect(place([{ x: 150, y: 57, w: 340, h: 200 }])).toBe(33);
     expect(place([{ x: 150, y: 30, w: 340, h: 210 }])).toBe(246);
     expect(place([{ x: 150, y: 30, w: 340, h: 260 }])).toBeNull();
+  });
+});
+
+describe('FIX-2: the X of the plunder window', () => {
+  const win = (ok: boolean): PlunderWindow => ({ winner: 'pirates', loser: 'spain', title: '', info: '', choices: [{ key: '1', choice: 'take', ok: true, label: '', note: '' }, { key: '2', choice: 'prize', ok, label: '', note: '' }, { key: '4', choice: 'release', ok: true, label: '', note: '' }] });
+  it('sends her to port; with too few men it lets her go; it never changes your ship', () => {
+    expect(shutChoice(win(true))).toBe('prize');
+    expect(shutChoice(win(false))).toBe('release');
   });
 });

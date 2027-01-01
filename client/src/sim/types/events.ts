@@ -42,7 +42,7 @@ export type SimEvent =
   | { type: 'battleReport'; shipId: number; report: BattleReport } // LOG-1: a fight for a village or a deck is over: all about it, for the log
   | { type: 'villageDeed'; shipId: number; villageId: number; deed: VillageDeed; ok: boolean; gold: number } // VB-1a
   | { type: 'villageCounter'; shipId: number; villageId: number; found: boolean } // VB-2f: shipId = the captain on the walls: a spy was found (and bought), or none yet
-  | { type: 'villageTerms'; shipId: number; villageId: number; state: 'asked' | 'accepted' | 'refused' | 'silent'; ownerId: number; men: number; gold: number } // VB-1d: shipId attacks; what the holder kept
+  | { type: 'villageTerms'; shipId: number; villageId: number; state: 'asked' | 'accepted' | 'refused' | 'silent'; ownerId: number; men: number; gold: number; late?: true } // VB-1d: shipId attacks; what the holder kept
   | { type: 'villageCrew'; shipId: number; villageId: number; ashore: number; garrison: number }
   | { type: 'villageLeft'; shipId: number; villageId: number; reason: 'done' | 'timeout' | 'moved' | 'lost' }
   | { type: 'credit'; shipId: number; topId: number; shares: { id: number; share: number }[] } // MP-12: who gets the winning points of this sinking (the biggest share first)

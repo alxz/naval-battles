@@ -361,7 +361,7 @@ export class BattleSession {
     const text = battleText({
       savedAt: Date.now(),
       world: this.sea.sim.world,
-      scene: { seed: this.battleSeed, side: this.sea.side, navyNation: this.sea.navyNation, goal: this.sea.goals.goal, battleStartedAt: this.battleStartedAt, charted: [...this.sea.chartState.known], log: this.battleLog.exportLines(), fights: this.battleLog.exportFights(), counts: c },
+      scene: { seed: this.battleSeed, side: this.sea.side, navyNation: this.sea.navyNation, goal: this.sea.goals.goal, goalNumber: this.sea.goals.goalNumber, battleStartedAt: this.battleStartedAt, charted: [...this.sea.chartState.known], log: this.battleLog.exportLines(), fights: this.battleLog.exportFights(), counts: c },
     }); // AU2-1a: one text for both places
     this.keptForReload = keepText(text, browserStorage());
     const kept = keepLasting(text, career ? careerStore : lastBattleStore); // CR-0: a career has a place of its own; VB-1f: this one outlives the browser (iPad asleep)
@@ -417,7 +417,7 @@ export class BattleSession {
     this.sea.sim.tuning.windDrift = v.windDrift;
     this.sea.side = (snap.scene.side as PlayerSide | undefined) ?? 'renegade'; // M4c-1 (saves of M4f have none)
     this.sea.navyNation = (snap.scene.navyNation as SimNation | undefined) ?? 'england';
-    this.sea.goals.restoreGoal(snap.scene.goal as GoalState | null);
+    this.sea.goals.restoreGoal(snap.scene.goal as GoalState | null, snap.scene.goalNumber);
     this.battleSeed = snap.scene.seed;
     this.battleStartedAt = snap.scene.battleStartedAt;
     this.battleLog = new ArenaLog();
