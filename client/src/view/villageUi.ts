@@ -1,6 +1,7 @@
 // VIL-2: what the screen says about the villages: the LAND hint near a pier, the village screen's numbers, the chart marks,
 // the messages. Pure: no Phaser (scenes/VillageScreen.ts, scenes/VillageMarks.ts and scenes/Chart.ts draw them). Reads the world only.
 
+import { doerOf } from '../sim/squadList';
 import { siegeNews } from './siegeView';
 import { chestToTake } from '../sim/garrison';
 import { captainOf } from '../sim/captains';
@@ -94,8 +95,8 @@ export function villageToast(world: World, e: SimEvent, myId: number): { title: 
     return e.first && e.targetId === myId ? { title: `${name(e.villageId).toUpperCase()} FIRES ON YOU`, line: 'Village guns: keep out of the red arc', good: false } : null;
   }
   if (e.type === 'villageGunHit') {
-    // VIL-7: your shot found a gun
-    if (e.shipId !== myId) return null;
+    // VIL-7: your shot found a gun (CR-5a: or your companion's)
+    if (doerOf(world, e.shipId) !== myId) return null;
     const mend = `${Math.round(VILLAGES.guns.restoreSeconds / 60)} min`;
     if (!e.silenced) return { title: 'GUN HIT', line: `${name(e.villageId)}: ${e.hits} of ${VILLAGES.guns.hitsToSilence} to wreck it`, good: true };
     return { title: 'GUN SILENCED', line: e.left > 0 ? `${name(e.villageId)}: ${e.left} still firing` : `${name(e.villageId)}: all silent for ${mend}`, good: true };

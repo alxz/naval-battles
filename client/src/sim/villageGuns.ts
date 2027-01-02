@@ -5,6 +5,7 @@
 // VIL-7: round shot wrecks a gun (a few balls close to it); it is back after some minutes; live guns help in a storm.
 // Pure rules: numbers in data/villages.json `guns`; random draws only from the world's seeded RNG.
 
+import { doerOf } from './squadList';
 import { STEPS_PER_SECOND } from './time';
 import { relieverOf } from './missions';
 import { atPeace, isFree } from './career';
@@ -42,7 +43,7 @@ export function villageHostile(world: World, v: Village, ship: ShipState): boole
   if (key === v.owner) return false;
   if (key.startsWith('renegade:') || v.owner.startsWith('renegade:')) return true;
   if (relieverOf(world, v) === ship.id) return false; // MIS-1: he came to help
-  if (isFree(world, ship.id)) return !atPeace(ship, v.owner); // CR-0
+  if (isFree(world, doerOf(world, ship.id))) return !atPeace(ship, v.owner); // CR-0; CR-5a: his companion has his enemies (before, no village fired at her)
   if (v.owner === 'pirates') return ship.nation !== 'pirates';
   if (ship.nation === 'pirates') return true; // a garrison and the black flag
   if (sameFlag(ship, { nation: v.owner })) return false;
@@ -159,7 +160,7 @@ function mendGuns(world: World, v: Village, p: VillageParams): void {
 }
 
 /** VIL-7: may this ship's guns harm this village's guns: any ship that is not of the holder's side or flag. */
-function mayWreck(world: World, v: Village, ship: ShipState): boolean {
+export function mayWreck(world: World, v: Village, ship: ShipState): boolean {
   return sideKey(world, ship) !== v.owner && !(v.owner !== 'pirates' && !v.owner.startsWith('renegade:') && sameFlag(ship, { nation: v.owner }));
 }
 

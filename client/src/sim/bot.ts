@@ -34,6 +34,8 @@ import { cruise } from './bot/cruise';
 import { UNSTICK_FORGET_SECONDS, groundingCare } from './bot/land';
 import { nearestPortBySea, portsForBot, canUseHaven, sailToPort, holdInPort, leavePort, paysAt } from './bot/ports';
 import { weatherSeamanship } from './bot/weather';
+import { bombard } from './bot/places';
+import { taskOf } from './marks';
 import { decide } from './bot/decide';
 import { chooseCourse, steerShip } from './bot/course';
 import { useGuns } from './bot/fire';
@@ -215,6 +217,11 @@ function doDuty(captain: Captain, enemy: ShipState | undefined): Command[] | nul
     // CR-4a: a companion too far from the captain breaks off; and she never boards: a beaten ship is his
     if (ship.offender) return null;
     const order = mateEntry(world, id)?.order; // CR-4b
+    // CR-5a: his target is no ship. A ship that fires on her from near comes first.
+    const mark = taskOf(world, ship, params.hullPoints * p.fleeHullShare);
+    const pressed = !!enemy && !enemy.sunk && !enemy.struck && bot.hitBy?.id === enemy.id && Math.hypot(enemy.x - ship.x, enemy.y - ship.y) <= SQUAD.answerM;
+    if (mark && !pressed) return bombard(captain, mark);
+    delete bot.place;
     if (order === 'away') return keepAway(captain);
     if (order === 'mend') return keepAway(captain, SQUAD.mendDangerM); // CR-4b2: the same, but nearer enemies only
     if (order === 'close' || (order === undefined && temperOf(mateEntry(world, id)) === 'peaceful')) return keepClose(captain, enemy); // CR-4b3: a peaceful one leaves her place for nobody

@@ -17,6 +17,8 @@ import type { AutoRoute, BotParams, Command, Island, OrderParams, ShipState, Wor
 type Meet = NonNullable<AutoRoute['meet']>;
 /** What the steering remembers between two thinks (a meeting, or a manoeuvre of ST-3). */
 export type SteerMemory = Pick<Meet, 'way' | 'board'>;
+/** ... and with the gunners' part (CR-5a: a companion keeps it too). */
+export type WorkMemory = Pick<Meet, 'way' | 'board' | 'settle' | 'rel'>;
 
 export interface AttackMove {
   headingRad: number;
@@ -38,7 +40,7 @@ export function toward(meet: SteerMemory, me: ShipState, islands: readonly Islan
 }
 
 /** The guns: settle on the target while it stays in the arc (GN-3), then a salvo of the guns that bear. */
-function gunner(world: World, meet: Meet, me: ShipState, at: { x: number; y: number }, foe: ShipState | undefined, dt: number, islands: readonly Island[] | null): Command | undefined {
+function gunner(world: World, meet: WorkMemory, me: ShipState, at: { x: number; y: number }, foe: ShipState | undefined, dt: number, islands: readonly Island[] | null): Command | undefined {
   const params = SHIP_CLASSES[me.shipClass];
   if (!params || me.struck || protectedByPort(me) || (foe && protectedByPort(foe))) return undefined;
   const plan = planAimedFire(me, at.x, at.y, foe);
@@ -100,7 +102,7 @@ function interceptPoint(me: ShipState, o: ShipState): { x: number; y: number } {
 }
 
 /** A gun on the shore: get to the station to seaward of it, then lie broadside on to it, slow, so that the gunners can settle. */
-function offShore(world: World, meet: Meet, me: ShipState, at: { x: number; y: number }, station: { x: number; y: number }, rangeM: number, islands: readonly Island[], p: BotParams): { headingRad: number; sails: number } {
+function offShore(world: World, meet: WorkMemory, me: ShipState, at: { x: number; y: number }, station: { x: number; y: number }, rangeM: number, islands: readonly Island[], p: BotParams): { headingRad: number; sails: number } {
   const off = Math.hypot(station.x - me.x, station.y - me.y);
   // (in at 90 m, out again at 180: otherwise she dithers on the edge)
   if (off > (meet.board ? 180 : 90)) {
@@ -116,7 +118,7 @@ function offShore(world: World, meet: Meet, me: ShipState, at: { x: number; y: n
 }
 
 /** The attack on a legend or a village gun: a place, no lead. `station`: where to lie while firing (a village: to seaward of its pier). */
-export function attackPlace(world: World, meet: Meet, me: ShipState, at: { x: number; y: number }, rangeM: number, islands: readonly Island[], dt: number, station?: { x: number; y: number }, bp: BotParams = BOTS): AttackMove {
+export function attackPlace(world: World, meet: WorkMemory, me: ShipState, at: { x: number; y: number }, rangeM: number, islands: readonly Island[], dt: number, station?: { x: number; y: number }, bp: BotParams = BOTS): AttackMove {
   const move = station ? offShore(world, meet, me, at, station, rangeM, islands, bp) : broadside(world, meet, me, at, 0, rangeM, islands, bp);
   // (a gun stands on the shore: the land check of a ship target would call every shot blocked)
   const fire = gunner(world, meet, me, at, undefined, dt, null);

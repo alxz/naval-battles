@@ -1,4 +1,5 @@
 import { STEP_SECONDS, worldSeconds } from '../sim/time';
+import { mateTarget } from '../view/squadView';
 import { ammoSlots } from '../view/ammoIcons';
 import { PORTS, inSafeWater } from '../sim/port';
 import { Christmas } from './Christmas';
@@ -888,6 +889,7 @@ export class SeaScene extends Phaser.Scene {
       // M4-7: a chaser's diamond only when a foe is in its arc (the first look of a foe, not four sights at once).
       const hostile = this.sim.world.ships.filter((sh) => sh.team !== myShip.team && !sh.abandoned);
       const shown = (['bow', 'stern'] as const).filter((side) => foeInChaserArc(myShip, hostile, side, viewJson.chaserMarkerArcDeg, viewJson.chaserMarkerRangeM));
+      this.markers2.setMateTarget(mateTarget(this.sim.world, myShip));
       this.markers2.update(myShip, myParams, s, this.sim.world.wind.strength, seconds, 0, shown, this.time.now < this.aim.aimShowUntil || hostile.some((sh) => !sh.sunk && Math.hypot(sh.x - myShip.x, sh.y - myShip.y) <= viewJson.sideMarkerRangeM), this.aim.fireMode === 'aimed');
     }
   }

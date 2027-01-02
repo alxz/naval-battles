@@ -10,6 +10,7 @@
 //                   the crew's axes slowly wear a holding tentacle, so nobody is held for ever. Three tentacles cut: it dives and
 //                   the gold is shared by the damage dealt. Left alone it dives without a purse.
 // Own seeded dice (`world.legends.rngState`), so no other dice move. Numbers in data/legends.json. No `Math.random`, no `Date`.
+import { doerOf } from './squadList';
 import { addGold } from './purse';
 import { BY_GHOST_SHIP, BY_KRAKEN, BY_WHIRLPOOL } from './causes';
 import legendsJson from '../data/legends.json';
@@ -89,8 +90,8 @@ export function ghostWeather(world: World, p: LegendParams = LEGENDS): boolean {
 
 // ---------- whirlpool ----------
 
-/** The nearest whirlpool (active or warned) of a ship within this distance, for the bots' helm. */
-export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGENDS): { x: number; y: number; r: number } | null {
+/** The nearest whirlpool (active or warned) of a ship within this distance, for the bots' helm. `sentId`: the legend her captain sent her against (CR-5a): she does not shy from it. */
+export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGENDS, sentId?: number): { x: number; y: number; r: number } | null {
   const lg = world.legends;
   const sirens = world.sirens?.now;
   if (!lg && !sirens) return null;
@@ -106,9 +107,9 @@ export function legendNear(world: World, ship: ShipState, p: LegendParams = LEGE
   if (sirens) consider(sirens.x, sirens.y, mythsJson.sirens.avoidM); // FUN-2
   if (!lg) return best;
   for (const w of lg.whirlpools) consider(w.x, w.y, p.whirlpool.avoidM);
-  if (lg.ghost && lg.ghost.kind === 'cursed') consider(lg.ghost.x, lg.ghost.y, p.ghost.avoidM);
-  if (lg.kraken) consider(lg.kraken.x, lg.kraken.y, p.kraken.avoidM);
-  if (lg.hydra) consider(lg.hydra.x, lg.hydra.y, p.hydra.avoidM);
+  if (lg.ghost && lg.ghost.kind === 'cursed' && sentId !== -1 - lg.ghost.id) consider(lg.ghost.x, lg.ghost.y, p.ghost.avoidM);
+  if (lg.kraken && sentId !== -1 - lg.kraken.id) consider(lg.kraken.x, lg.kraken.y, p.kraken.avoidM);
+  if (lg.hydra && sentId !== -1 - lg.hydra.id) consider(lg.hydra.x, lg.hydra.y, p.hydra.avoidM);
   return best;
 }
 
@@ -298,7 +299,7 @@ function hurtGhost(world: World, ball: Ball, p: LegendParams): void {
   const base = ball.damage ?? 27;
   const dmg = (ball.ammo ?? 'round') === 'round' ? base : base * 0.3;
   g.hull = Math.max(0, g.hull - dmg);
-  g.damage[ball.shipId] = (g.damage[ball.shipId] ?? 0) + dmg;
+  g.damage[doerOf(world, ball.shipId)] = (g.damage[doerOf(world, ball.shipId)] ?? 0) + dmg; // CR-5a: one account with his companion
   if (g.hull > 0) return;
   const top = Object.entries(g.damage).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0];
   const shipId = top ? Number(top[0]) : ball.shipId;
@@ -480,7 +481,7 @@ function hurtDutchman(world: World, ball: Ball, p: LegendParams): void {
   const base = ball.damage ?? 27;
   const dmg = (ball.ammo ?? 'round') === 'round' ? base : base * 0.3;
   d.hull = Math.max(0, d.hull - dmg);
-  d.damage[ball.shipId] = (d.damage[ball.shipId] ?? 0) + dmg;
+  d.damage[doerOf(world, ball.shipId)] = (d.damage[doerOf(world, ball.shipId)] ?? 0) + dmg; // CR-5a: one account with his companion
   world.events.push({ type: 'dutchmanHit', id: d.id, x: Math.round(d.x), y: Math.round(d.y), shipId: ball.shipId });
   if (d.hull > 0) return;
   const top = Object.entries(d.damage).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0];
@@ -651,7 +652,7 @@ export function strikeLegends(world: World, ball: Ball, from: { x: number; y: nu
       if (t.cut || !near(t.x, t.y, p.kraken.hitRadiusM) || from.z > p.kraken.topM) continue;
       const dmg = p.kraken.ammoDamage[ball.ammo ?? 'round'];
       t.hp = Math.max(0, t.hp - dmg);
-      k.damage[ball.shipId] = (k.damage[ball.shipId] ?? 0) + dmg;
+      k.damage[doerOf(world, ball.shipId)] = (k.damage[doerOf(world, ball.shipId)] ?? 0) + dmg; // CR-5a: one account with his companion
       if (t.hp <= 0) {
         t.cut = true;
         delete t.holds;

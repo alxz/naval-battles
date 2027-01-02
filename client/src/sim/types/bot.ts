@@ -36,6 +36,7 @@ export interface BotPersonality {
 export interface BotState {
   dodge?: Dodge; // NAV-1: the side it took to keep clear of a ship
   shipId: number;
+  place?: { id: number; settle?: number; rel?: number; board?: 'port' | 'starboard'; way?: BotState['route'] }; // CR-5a: a companion at work on a target that is no ship
   aimSettle?: number; // GN-3: how far (0..1) its guns have settled on the enemy (settleStep)
   aimRelRad?: number; // GN-3: the bearing of its aim point from the bow when it last thought
   escortOf?: number; // Squadrons: the leading trader of the caravan this warship guards (sim/convoy.ts)

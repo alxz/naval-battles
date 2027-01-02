@@ -27,7 +27,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 ## Scale and display
 1 px per game metre at zoom ×1 (ships ~2.4× real: sloop 36 m, D39 × 1.2); zoom 1 / 1.5 / 2 / 3 (keys, wheel), auto combat zoom up to × 1.5 (button to switch off), spyglass × 0.435 (M4g-5); integer pixel scaling (logical height 400 computer/tablet, 240 phone; phone text STD = one scale lower, M4g-4). Text: pixel fonts at 8/16/24 px, resolution 1, `roundPixels`.
 
-## Status (1 Jan 2027, version `FIX-3`, 2750 tests, last decision D216)
+## Status (1 Jan 2027, version `CR-5a`, 2759 tests, last decision D217)
 - **Done since GN-1:** helm HC, quest board QB, title TS-1, LIFE-1, JOB-1, orders SO-1/2, tavern TAV-1..4, audit AUD-0..3, town on LAN, boarding BS-1a..d, village battle VB-1 and VB-2a..2d, raking fire and wounds ST-1/2, LAN rivals and flags LAN-2..4, career CR-0..2, missions MIS-1, shipyard SH-1, AI-1, touch screen MOB-1..5 (LAN sleep and return, friends through a tunnel).
 - **Done after MOB-5:** VB-2e relief and siege (D177), VB-2f spies and people (D178): VB-2 is complete; ST-3 manoeuvres (D179), UI-11 one letter size (D180), CR-3a the governor (D181), CR-3b hunt and guard (D182): CR-3 is complete; REP-1 reputation with five sides, dropped jobs, shipyard prices, the Crown's share (D183); FUN-1 incidents on board, good cheer, the dice game Liar (D184); FUN-2 sirens, St Elmo's fire, requests of passing ships (D185); HYD-1 the hydra (D186): the milestone "Reputation and myths" is complete.
 - **Second audit** (`audit-2-aud-0-2026-12-27-en.md`, order approved by the developer 27 Dec): AU2-1a repairs done (D187, `dev-log-au2-1a.md`), AU2-1b the shore and the purse done (D188, `dev-log-au2-1b.md`). AU2-1c a bot lies still while it digs, done (D189, `dev-log-au2-1c.md`).
@@ -59,6 +59,7 @@ Top-down pixel-art naval game, Caribbean 1650–1720. Single-player sandbox agai
 - **FIX-2, no twin goals, an X on the village card** (D214, `dev-log-fix-2.md`): a Solo goal comes from `view/nextGoal.ts`; a card that asks something has an X, and the X gives the usual answer.
 - **BT-1, the parts of a ship** (D215, `dev-log-bt-1.md`): `sim/parts.ts`; who asks about a gun asks `wholeGuns` / `gunBroken`.
 - **FIX-3, a companion off a port, a bot that dithers** (D216, `dev-log-fix-3.md`): `offHarbour` (`sim/port.ts`) in `mayRest`; the old F1 is closed.
+- **CR-5a, one target with the companion** (D217, `dev-log-cr-5a.md`): `sim/marks.ts` is the only place that knows a target that is no ship (a number under 0). CR-5b, a village stormed together, is planned (`squad-targets-plan-ru.md`).
 - **Next:** BT-3 the damage on the picture of a ship (`sea-fight-plan-ru.md`; the event `hit` has the place and the `part`), then BT-2 where to aim. An idea without a place: the silver fleet (`silver-fleet-plan-ru.md`). Put off by the developer: a third ship (31 Dec; `dev-log-cr-4c.md`). ESLint waits.
 - **Waits:** the trial through Tailscale Funnel (`tailscale-funnel-ru.md`), then MOB-6 prediction of the own ship.
 - **Start of a new chat:** `next-chat-start-2027-01-01.md`; text of the Project instructions: `project-instructions-2027-01-01.md`. Each step has its own section at the end of this file.
@@ -496,6 +497,9 @@ D180. `view/letters.ts` is the only setting of the letter size (`csg.letters` 0,
 ## VB-2f (26 Dec 2026)
 
 D178. `sim/spies.ts`: `whisperOf`, `listen` (called after `shout` and at the first `villageDefend` of a round), `strawAt` / `strawSeen`, `mayRevolt`, `revoltChance`, `hiredFor`, `watchSpies`. `VillageDeeds.insider / informer / turned / revolt`, `Landing.counter`, `Assault.whisper / misheard / straw / revolt`; `setStage` takes `straw`, `revolt`. `styleOdds` in `sim/assaultBrain.ts` weighs shout and whisper; `Belief.insider / whisper / revolt`; `deedOfNeed` in `sim/villageBots.ts`. Commands `villageCounter`, deed `revolt`, trick `dummies`; event `villageCounter`; `hideSpies` in `net/lanBattle.ts`. Rumour kind `informer` (`sim/tavern.ts`). Views `view/spyView.ts`, `deedRow`, layouts `whisper`, `spies`. Numbers `spies` in `data/assault.json`. See `docs/dev-log-vb-2f.md`.
+
+## CR-5a (1 Jan 2027)
+D217. `sim/marks.ts`: `Mark`, `markOf` (by number: legend -1 - id, village -1000 - id, as in `sim/orders.ts`), `markAt`, `markNear`, `firedAt`, `noteFire` (`CareerState.mark`, from `fireAt` and the hits), `taskOf`. `sim/bot/places.ts` `bombard` uses `attackPlace` of the helmsman; memory `BotState.place`. Asked in `doDuty` (`sim/bot.ts`), a ship that fires on her from near comes first. Screen: `attackTarget`, `targetName` (`view/squadPad.ts`), `mateTarget` (`view/squadView.ts`, green arcs in `LandingMarkers`). `squadNews` `silenced`, `hurt`; `targetId` of an order. Damage to legends is counted by `doerOf`; `villageHostile` too. Numbers `mark*` in `squad.json`.
 
 ## FIX-3 (1 Jan 2027)
 D216. `mayRest` (`sim/squad.ts`): the captain lies in a harbour and she is off it (`offHarbour`, `squad.json` `offHarbourM` 150) = she lies to, whatever distance he chose. `setMode` (`sim/bot/decide.ts`): a warship that flees turns to a port only under `DAMAGE.port.maxShare` of her hull. Log lines `WOUND: YOU ... gun of the port side (4 of 5 whole)` (`view/log/FightChapter.ts`). A career log holds the lines of older builds too: look at `"build"` in `FIGHT-JSON` before a hunt for a bug. New fingerprints in `tools/baseline.json`.

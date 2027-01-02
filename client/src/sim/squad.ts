@@ -16,8 +16,10 @@ import { tellFriend } from './friends';
 import { sailsForSpeed } from './bot/steering';
 import { levelOf } from './captain';
 import { atPeace, factionOf } from './career';
+import { paramsOfCharacter } from './character';
 import { wholeCrew } from './condition';
-import { DAMAGE, SHIP_CLASSES } from './data';
+import { BOTS, DAMAGE, SHIP_CLASSES } from './data';
+import { markOf, noteFire } from './marks';
 import { setAgainst } from './missions';
 import { retellFlag } from './nation';
 import { inHarbour, inSafeWater, nearestPort, offHarbour } from './port';
@@ -249,6 +251,7 @@ export type AttackProblem = 'noTarget' | 'ours' | 'alive' | 'struck' | 'unseen';
 
 /** Why his companions cannot be sent against this ship; null: they can. */
 export function attackProblem(world: World, me: ShipState, targetId: number | undefined): AttackProblem | null {
+  if (targetId !== undefined && targetId < 0) return markOf(world, me, targetId) ? null : 'noTarget'; // CR-5a
   const foe = targetId === undefined ? undefined : shipOf(world, targetId);
   if (!foe || foe.sunk || foe.id === me.id) return 'noTarget';
   if (isMate(world, foe.id) || foe.prizeOf?.captorId === me.id) return 'ours';
@@ -270,13 +273,17 @@ export function orderSquad(world: World, me: ShipState, order: SquadOrder | 'own
       m.distM = SQUAD.closeSteps.includes(distM ?? -1) ? distM! : (world.career.closeM ?? SQUAD.closeUsualM);
       world.career.closeM = m.distM; // NAV-2: the next CLOSE is at the distance he chose last
     }
-    world.events.push({ type: 'squadNews', shipId: me.id, otherId: m.shipId, what: 'ordered', order, ...(m.distM !== undefined ? { distM: m.distM } : {}) });
+    world.events.push({ type: 'squadNews', shipId: me.id, otherId: m.shipId, what: 'ordered', order, ...(m.distM !== undefined ? { distM: m.distM } : {}), ...(order === 'attack' ? { targetId: targetId! } : {}) });
     const bot = world.bots.find((b) => b.shipId === m.shipId);
     if (!bot) continue;
     delete bot.finishLeft; // (what she was about is over)
     delete bot.ramLeft;
     if (bot.mode === 'finish' || bot.mode === 'ram') bot.mode = 'chase';
-    if (order === 'attack') {
+    if (order === 'attack' && targetId! < 0) {
+      m.targetId = targetId!; // CR-5a: no ship: sim/bot/places.ts
+      bot.enemyId = -1;
+      delete bot.escortRecall;
+    } else if (order === 'attack') {
       m.targetId = targetId!;
       if (shipOf(world, targetId!)?.prizeOf) m.wasPrize = true; // CR-4b3: to win her back; before, the order was over at once
       delete bot.escortRecall;
@@ -314,12 +321,19 @@ export function dangerFor(world: World, ship: ShipState, bot: BotState, p: Squad
 
 /** An order comes to its end: the ship she was sent against is beaten or gone; the sea is quiet again. Then she judges by herself. */
 function stepOrder(world: World, m: Mate, me: ShipState, ship: ShipState, p: SquadParams): void {
-  const over = (what: 'beaten' | 'gone' | 'calm' | 'mended'): void => {
+  const over = (what: 'beaten' | 'gone' | 'calm' | 'mended' | 'silenced' | 'hurt'): void => {
     dropOrder(m);
     world.events.push({ type: 'squadNews', shipId: me.id, otherId: ship.id, what });
   };
   if (m.order === 'mend') {
     if (!seaWork(ship)) over('mended');
+  } else if (m.order === 'attack' && (m.targetId ?? 0) < 0) {
+    // CR-5a: the guns are silent, the legend is beaten or gone, or she has had enough
+    const mark = markOf(world, ship, m.targetId!);
+    const params = SHIP_CLASSES[ship.shipClass];
+    if (!mark) over(m.targetId! <= -1000 ? 'silenced' : world.events.some((e) => e.type === 'dutchmanSunk' || e.type === 'ghostDestroyed' || e.type === 'krakenSlain' || e.type === 'hydraSlain') ? 'beaten' : 'gone');
+    else if (apart(mark, me) > p.attackLeashM) over('gone');
+    else if (params && ship.hull < params.hullPoints * paramsOfCharacter(BOTS, world.bots.find((b) => b.shipId === ship.id)?.personality.character).fleeHullShare) over('hurt'); // (a careful captain leaves sooner)
   } else if (m.order === 'attack') {
     const foe = shipOf(world, m.targetId ?? -1);
     if (!foe || foe.sunk || foe.struck || (foe.prizeOf && !m.wasPrize) || isMate(world, foe.id)) over('beaten');
@@ -359,6 +373,12 @@ export function stepSquad(world: World, c: CareerState, me: ShipState, p: SquadP
     if (!ours && (e.shipId === me.id || isMate(world, e.shipId))) quarrel(world, c, e.byShipId, p.quarrelHits, p, 'fired'); // who fires on him is hers at once
     else if (e.byShipId === me.id && !isMate(world, e.shipId) && e.shipId !== me.id) quarrel(world, c, e.shipId, 1, p, 'his'); // a stray ball of his is no order
   }
+  // CR-5a: a broadside without a point, too: what his balls struck. (A point he fired at: sim/commands/guns.ts)
+  for (const e of world.events) {
+    if (e.type === 'villageGunHit' && e.shipId === me.id) noteFire(world, me, e);
+    else if (e.type === 'dutchmanHit' && e.shipId === me.id) noteFire(world, me, e);
+  }
+  if (c.mark && c.mark.untilTick <= world.tick) delete c.mark;
   if (c.quarrels) c.quarrels = c.quarrels.filter((q) => q.untilTick > world.tick && !shipOf(world, q.id)?.sunk);
 
   for (const m of [...c.squad]) {

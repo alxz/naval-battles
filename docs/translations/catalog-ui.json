@@ -1462,7 +1462,7 @@
  {
   "en": "A MERCHANT CANNOT FIGHT BESIDE YOU",
   "where": [
-   "view/squadView.ts:113"
+   "view/squadView.ts:114"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2392,7 +2392,7 @@
  {
   "en": "AMMO",
   "where": [
-   "view/villageUi.ts:27"
+   "view/villageUi.ts:28"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2659,17 +2659,6 @@
   "maxLen": 22
  },
  {
-  "en": "AT PEACE WITH YOU ({0}). ATTACK AGAIN = WAR",
-  "where": [
-   "view/squadPad.ts:133"
-  ],
-  "uses": 1,
-  "placeholders": [
-   "{0}"
-  ],
-  "maxLen": 56
- },
- {
   "en": "AT THE BARRICADES",
   "where": [
    "view/defenceView.ts:55"
@@ -2701,8 +2690,8 @@
  {
   "en": "ATTACKS",
   "where": [
-   "view/squadView.ts:37",
-   "view/squadView.ts:71"
+   "view/squadView.ts:38",
+   "view/squadView.ts:72"
   ],
   "uses": 2,
   "placeholders": [],
@@ -2711,7 +2700,7 @@
  {
   "en": "ATTACK|squad",
   "where": [
-   "view/squadPad.ts:17"
+   "view/squadPad.ts:18"
   ],
   "uses": 1,
   "placeholders": [],
@@ -2760,7 +2749,7 @@
  {
   "en": "AWAY",
   "where": [
-   "view/squadPad.ts:17",
+   "view/squadPad.ts:18",
    "view/squadView.ts:32"
   ],
   "uses": 2,
@@ -2917,6 +2906,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 10
+ },
+ {
+  "en": "BADLY HURT: {0}",
+  "where": [
+   "view/squadView.ts:138"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 20
  },
  {
   "en": "BAD|scale",
@@ -3304,7 +3304,7 @@
   "en": "BOATS BACK",
   "where": [
    "view/shortMessage.ts:101",
-   "view/villageUi.ts:111"
+   "view/villageUi.ts:112"
   ],
   "uses": 2,
   "placeholders": [],
@@ -3748,7 +3748,7 @@
  {
   "en": "Boats of a raider are ashore at your village",
   "where": [
-   "view/villageUi.ts:133"
+   "view/villageUi.ts:134"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3883,7 +3883,7 @@
  {
   "en": "CAPTAIN, TURN AWAY: SHE TAKES THE LIVING!",
   "where": [
-   "sim/legends.ts:162"
+   "sim/legends.ts:163"
   ],
   "uses": 1,
   "placeholders": [],
@@ -3892,7 +3892,7 @@
  {
   "en": "CAPTAIN: {0} {1}",
   "where": [
-   "view/eventNews.ts:195"
+   "view/eventNews.ts:202"
   ],
   "uses": 1,
   "placeholders": [
@@ -3948,7 +3948,7 @@
  {
   "en": "CAREER: {0}. {1}",
   "where": [
-   "view/eventNews.ts:180"
+   "view/eventNews.ts:187"
   ],
   "uses": 1,
   "placeholders": [
@@ -4350,8 +4350,8 @@
  {
   "en": "CLOSE|squad",
   "where": [
-   "view/squadPad.ts:17",
-   "view/squadView.ts:39"
+   "view/squadPad.ts:18",
+   "view/squadView.ts:40"
   ],
   "uses": 2,
   "placeholders": [],
@@ -4465,7 +4465,7 @@
  {
   "en": "COMES BACK: {0}",
   "where": [
-   "view/squadView.ts:135"
+   "view/squadView.ts:140"
   ],
   "uses": 1,
   "placeholders": [
@@ -4516,7 +4516,7 @@
  {
   "en": "CONTRACT: {0} {1}",
   "where": [
-   "view/eventNews.ts:158"
+   "view/eventNews.ts:165"
   ],
   "uses": 1,
   "placeholders": [
@@ -4945,7 +4945,7 @@
  {
   "en": "DONE: {0}",
   "where": [
-   "view/squadView.ts:131"
+   "view/squadView.ts:132"
   ],
   "uses": 1,
   "placeholders": [
@@ -5004,7 +5004,7 @@
  {
   "en": "EASE YOUR SAILS OR LIE TO UNTIL SHE IS UP. ON A ROUTE YOUR HELMSMAN DOES IT HIMSELF",
   "where": [
-   "view/squadView.ts:125"
+   "view/squadView.ts:126"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5340,7 +5340,7 @@
  {
   "en": "FALLS BEHIND: {0}",
   "where": [
-   "view/squadView.ts:125"
+   "view/squadView.ts:126"
   ],
   "uses": 1,
   "placeholders": [
@@ -5374,7 +5374,7 @@
  {
   "en": "FAR BEHIND",
   "where": [
-   "view/squadView.ts:38"
+   "view/squadView.ts:39"
   ],
   "uses": 1,
   "placeholders": [],
@@ -5480,11 +5480,11 @@
  {
   "en": "FIGHTS",
   "where": [
-   "view/squadView.ts:35",
+   "view/squadView.ts:34",
    "view/squadView.ts:36",
-   "view/squadView.ts:71"
+   "view/squadView.ts:37"
   ],
-  "uses": 3,
+  "uses": 4,
   "placeholders": [],
   "maxLen": 8
  },
@@ -5711,7 +5711,7 @@
  {
   "en": "FOR SALE: {0}",
   "where": [
-   "view/squadView.ts:146"
+   "view/squadView.ts:151"
   ],
   "uses": 1,
   "placeholders": [
@@ -5929,7 +5929,7 @@
  {
   "en": "FROM CAPTAIN LEVEL {0} ON",
   "where": [
-   "view/squadView.ts:111"
+   "view/squadView.ts:112"
   ],
   "uses": 1,
   "placeholders": [
@@ -6098,7 +6098,7 @@
  {
   "en": "G: LAND",
   "where": [
-   "view/villageUi.ts:30"
+   "view/villageUi.ts:31"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6107,7 +6107,7 @@
  {
   "en": "G: VISIT",
   "where": [
-   "view/villageUi.ts:28"
+   "view/villageUi.ts:29"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6746,7 +6746,7 @@
  {
   "en": "GOD HAVE MERCY: THE DROWNED!",
   "where": [
-   "sim/legends.ts:155"
+   "sim/legends.ts:156"
   ],
   "uses": 1,
   "placeholders": [],
@@ -6755,7 +6755,7 @@
  {
   "en": "GOES HOME: {0}",
   "where": [
-   "view/squadView.ts:148"
+   "view/squadView.ts:153"
   ],
   "uses": 1,
   "placeholders": [
@@ -7018,7 +7018,7 @@
  {
   "en": "GUARD: SHE HELPS WHERE YOU FIGHT, STAYS NEAR YOU",
   "where": [
-   "view/squadPad.ts:89"
+   "view/squadPad.ts:90"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7027,7 +7027,7 @@
  {
   "en": "GUARD: {0}. {1}",
   "where": [
-   "view/eventNews.ts:207"
+   "view/eventNews.ts:214"
   ],
   "uses": 1,
   "placeholders": [
@@ -7039,7 +7039,7 @@
  {
   "en": "GUARD|temper",
   "where": [
-   "view/squadPad.ts:85"
+   "view/squadPad.ts:86"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7070,7 +7070,7 @@
   "where": [
    "view/messageLog.ts:47",
    "view/shortMessage.ts:93",
-   "view/villageUi.ts:100"
+   "view/villageUi.ts:101"
   ],
   "uses": 3,
   "placeholders": [],
@@ -7081,7 +7081,7 @@
   "where": [
    "view/messageLog.ts:47",
    "view/shortMessage.ts:94",
-   "view/villageUi.ts:101"
+   "view/villageUi.ts:102"
   ],
   "uses": 3,
   "placeholders": [],
@@ -7147,6 +7147,17 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 14
+ },
+ {
+  "en": "GUNS SILENT: {0}",
+  "where": [
+   "view/squadView.ts:136"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 21
  },
  {
   "en": "GUNS: {0}",
@@ -7621,6 +7632,15 @@
   "maxLen": 16
  },
  {
+  "en": "HER",
+  "where": [
+   "view/squadPad.ts:147"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 4
+ },
+ {
   "en": "HER BLACK HULL GOES UNDER WITHOUT A SOUND",
   "where": [
    "view/legendUi.ts:32"
@@ -7641,7 +7661,7 @@
  {
   "en": "HER CREW DID WHAT CAN BE DONE AT SEA (HULL 75%). SHE COMES BACK TO YOU",
   "where": [
-   "view/squadView.ts:137"
+   "view/squadView.ts:142"
   ],
   "uses": 1,
   "placeholders": [],
@@ -7730,6 +7750,24 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 35
+ },
+ {
+  "en": "HER TARGET IS BEATEN. SHE IS COMING BACK TO YOU",
+  "where": [
+   "view/squadView.ts:132"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 61
+ },
+ {
+  "en": "HER TARGET IS OUT OF SIGHT. SHE IS COMING BACK TO YOU",
+  "where": [
+   "view/squadView.ts:134"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 69
  },
  {
   "en": "HER TEMPER: ALWAYS",
@@ -7971,7 +8009,7 @@
  {
   "en": "HUNTER: SHE GOES FOR YOUR ENEMIES WITHIN {0} M",
   "where": [
-   "view/squadPad.ts:90"
+   "view/squadPad.ts:91"
   ],
   "uses": 1,
   "placeholders": [
@@ -7982,7 +8020,7 @@
  {
   "en": "HUNTER|temper",
   "where": [
-   "view/squadPad.ts:85"
+   "view/squadPad.ts:86"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8094,7 +8132,7 @@
  {
   "en": "I SEE MY DEAD BROTHER ON HER DECK!",
   "where": [
-   "sim/legends.ts:158"
+   "sim/legends.ts:159"
   ],
   "uses": 1,
   "placeholders": [],
@@ -8648,7 +8686,7 @@
  {
   "en": "JOB: {0} {1}",
   "where": [
-   "view/eventNews.ts:163"
+   "view/eventNews.ts:170"
   ],
   "uses": 1,
   "placeholders": [
@@ -8930,7 +8968,7 @@
   "where": [
    "view/actionWord.ts:19",
    "view/ordersTable.ts:67",
-   "view/villageUi.ts:30"
+   "view/villageUi.ts:31"
   ],
   "uses": 3,
   "placeholders": [],
@@ -9007,7 +9045,7 @@
  {
   "en": "LANTERNS",
   "where": [
-   "view/eventNews.ts:93",
+   "view/eventNews.ts:100",
    "view/messageLog.ts:39"
   ],
   "uses": 2,
@@ -9436,7 +9474,7 @@
  {
   "en": "LIT: YOU ARE SEEN FAR OFF AT NIGHT",
   "where": [
-   "view/eventNews.ts:93"
+   "view/eventNews.ts:100"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9553,7 +9591,7 @@
  {
   "en": "LOST HER: {0}",
   "where": [
-   "view/squadView.ts:133"
+   "view/squadView.ts:134"
   ],
   "uses": 1,
   "placeholders": [
@@ -9598,7 +9636,7 @@
  {
   "en": "Lost {0} of {1} men; {2} hold it{3}",
   "where": [
-   "view/villageUi.ts:105"
+   "view/villageUi.ts:106"
   ],
   "uses": 1,
   "placeholders": [
@@ -9612,7 +9650,7 @@
  {
   "en": "Lost {0} of {1} men; {2} rowed back",
   "where": [
-   "view/villageUi.ts:106"
+   "view/villageUi.ts:107"
   ],
   "uses": 1,
   "placeholders": [
@@ -9765,7 +9803,7 @@
  {
   "en": "MEN CROSS THEMSELVES: A GREEN LIGHT ON HER MASTS",
   "where": [
-   "sim/legends.ts:157"
+   "sim/legends.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -9898,7 +9936,7 @@
  {
   "en": "MENDED: {0}",
   "where": [
-   "view/squadView.ts:137"
+   "view/squadView.ts:142"
   ],
   "uses": 1,
   "placeholders": [
@@ -9929,7 +9967,7 @@
  {
   "en": "MEND|squad",
   "where": [
-   "view/squadPad.ts:17",
+   "view/squadPad.ts:18",
    "view/squadView.ts:33"
   ],
   "uses": 2,
@@ -9986,7 +10024,7 @@
  {
   "en": "MISSION: {0}",
   "where": [
-   "view/eventNews.ts:174"
+   "view/eventNews.ts:181"
   ],
   "uses": 1,
   "placeholders": [
@@ -10141,7 +10179,7 @@
  {
   "en": "MYTH: {0} {1}",
   "where": [
-   "view/eventNews.ts:183"
+   "view/eventNews.ts:190"
   ],
   "uses": 1,
   "placeholders": [
@@ -10184,7 +10222,7 @@
  {
   "en": "NAME: {0}: {1}",
   "where": [
-   "view/eventNews.ts:218"
+   "view/eventNews.ts:225"
   ],
   "uses": 1,
   "placeholders": [
@@ -10390,7 +10428,7 @@
  {
   "en": "NO ANSWER",
   "where": [
-   "view/villageUi.ts:116"
+   "view/villageUi.ts:117"
   ],
   "uses": 1,
   "placeholders": [],
@@ -10860,15 +10898,6 @@
   "maxLen": 9
  },
  {
-  "en": "NO SHIP TO ATTACK ON YOUR CARD",
-  "where": [
-   "view/squadPad.ts:101"
-  ],
-  "uses": 1,
-  "placeholders": [],
-  "maxLen": 39
- },
- {
   "en": "NO SHIPYARD HERE",
   "where": [
    "view/portTiles.ts:29"
@@ -10918,7 +10947,7 @@
   "where": [
    "view/shortMessage.ts:115",
    "view/shortMessage.ts:116",
-   "view/villageUi.ts:116"
+   "view/villageUi.ts:117"
   ],
   "uses": 3,
   "placeholders": [],
@@ -11022,7 +11051,7 @@
  {
   "en": "NO WIND, NO WAKE, AND SHE SAILS ON",
   "where": [
-   "sim/legends.ts:159"
+   "sim/legends.ts:160"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11383,9 +11412,18 @@
   "maxLen": 18
  },
  {
+  "en": "NOTHING TO ATTACK IN SIGHT",
+  "where": [
+   "view/squadPad.ts:102"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 34
+ },
+ {
   "en": "NOTHING TO MEND AT SEA: THE REST IS WORK FOR A PORT",
   "where": [
-   "view/squadPad.ts:129"
+   "view/squadPad.ts:160"
   ],
   "uses": 1,
   "placeholders": [],
@@ -11714,7 +11752,7 @@
  {
   "en": "ON BOARD: {0} {1}",
   "where": [
-   "view/eventNews.ts:127"
+   "view/eventNews.ts:134"
   ],
   "uses": 1,
   "placeholders": [
@@ -12258,7 +12296,7 @@
  {
   "en": "PEACEFUL",
   "where": [
-   "view/squadPad.ts:85"
+   "view/squadPad.ts:86"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12267,7 +12305,7 @@
  {
   "en": "PEACEFUL: SHE ANSWERS FIRE, STARTS NOTHING",
   "where": [
-   "view/squadPad.ts:88"
+   "view/squadPad.ts:89"
   ],
   "uses": 1,
   "placeholders": [],
@@ -12674,7 +12712,7 @@
  {
   "en": "PUT OUT: YOU SAIL DARK, AT NIGHT {0}% SLOWER",
   "where": [
-   "view/eventNews.ts:93"
+   "view/eventNews.ts:100"
   ],
   "uses": 1,
   "placeholders": [
@@ -12703,7 +12741,7 @@
  {
   "en": "Paid {0} gold for the landing and provisions at {1}",
   "where": [
-   "view/villageUi.ts:111"
+   "view/villageUi.ts:112"
   ],
   "uses": 1,
   "placeholders": [
@@ -13044,7 +13082,7 @@
   "en": "REPELLED AT {0}",
   "where": [
    "view/assaultView.ts:443",
-   "view/villageUi.ts:106"
+   "view/villageUi.ts:107"
   ],
   "uses": 2,
   "placeholders": [
@@ -13330,8 +13368,8 @@
  {
   "en": "RUMOUR",
   "where": [
-   "view/eventNews.ts:136",
-   "view/eventNews.ts:141"
+   "view/eventNews.ts:143",
+   "view/eventNews.ts:148"
   ],
   "uses": 2,
   "placeholders": [],
@@ -13387,7 +13425,7 @@
  {
   "en": "RUNS",
   "where": [
-   "view/squadView.ts:34"
+   "view/squadView.ts:35"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13582,7 +13620,7 @@
  {
   "en": "SAME STYLE",
   "where": [
-   "view/villageUi.ts:148"
+   "view/villageUi.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13650,7 +13688,7 @@
  {
   "en": "SAVED: ABOARD YOUR COMPANION",
   "where": [
-   "view/squadView.ts:144"
+   "view/squadView.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13861,7 +13899,7 @@
  {
   "en": "SHARES: {0}. {1}",
   "where": [
-   "view/eventNews.ts:199"
+   "view/eventNews.ts:206"
   ],
   "uses": 1,
   "placeholders": [
@@ -13881,13 +13919,16 @@
   "maxLen": 4
  },
  {
-  "en": "SHE ATTACKS YOUR TARGET",
+  "en": "SHE ATTACKS: {0}",
   "where": [
-   "view/squadPad.ts:134"
+   "view/squadPad.ts:164",
+   "view/squadPad.ts:167"
   ],
-  "uses": 1,
-  "placeholders": [],
-  "maxLen": 30
+  "uses": 2,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 21
  },
  {
   "en": "SHE BOARDS NOBODY: A BEATEN SHIP IS YOURS TO TAKE.",
@@ -13919,7 +13960,7 @@
  {
   "en": "SHE HAS HER PLACE ASTERN",
   "where": [
-   "view/squadView.ts:127"
+   "view/squadView.ts:128"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13928,7 +13969,7 @@
  {
   "en": "SHE HAS STRUCK: BOARD HER",
   "where": [
-   "view/squadPad.ts:104"
+   "view/squadPad.ts:105"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13937,7 +13978,7 @@
  {
   "en": "SHE HOISTS HER OLD FLAG AND IS NO COMPANION OF YOURS ANY MORE",
   "where": [
-   "view/squadView.ts:148"
+   "view/squadView.ts:153"
   ],
   "uses": 1,
   "placeholders": [],
@@ -13955,7 +13996,7 @@
  {
   "en": "SHE IS ONE OF OURS",
   "where": [
-   "view/squadPad.ts:102"
+   "view/squadPad.ts:103"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14004,8 +14045,8 @@
  {
   "en": "SHE JUDGES BY HERSELF NOW",
   "where": [
-   "view/squadPad.ts:117",
-   "view/squadPad.ts:126"
+   "view/squadPad.ts:118",
+   "view/squadPad.ts:157"
   ],
   "uses": 2,
   "placeholders": [],
@@ -14023,7 +14064,7 @@
  {
   "en": "SHE KEEPS ASTERN OF YOU. PRESS HER PLATE TO CHOOSE HER TEMPER: PEACEFUL, GUARD OR HUNTER. WHAT SHE DOES IS ON YOUR NAME",
   "where": [
-   "view/squadView.ts:123"
+   "view/squadView.ts:124"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14032,7 +14073,7 @@
  {
   "en": "SHE KEEPS HER PLACE BESIDE YOU",
   "where": [
-   "view/squadPad.ts:127"
+   "view/squadPad.ts:158"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14041,7 +14082,7 @@
  {
   "en": "SHE KEEPS {0} M FROM YOU",
   "where": [
-   "view/squadPad.ts:124"
+   "view/squadPad.ts:155"
   ],
   "uses": 1,
   "placeholders": [
@@ -14050,9 +14091,18 @@
   "maxLen": 31
  },
  {
+  "en": "SHE LEAVES THE FIGHT AND COMES BACK TO YOU. LET HER MEND",
+  "where": [
+   "view/squadView.ts:138"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 73
+ },
+ {
   "en": "SHE LEAVES THE FIGHT AND WAITS",
   "where": [
-   "view/squadPad.ts:128"
+   "view/squadPad.ts:159"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14061,7 +14111,7 @@
  {
   "en": "SHE LIES TO AND MENDS",
   "where": [
-   "view/squadPad.ts:129"
+   "view/squadPad.ts:160"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14142,7 +14192,7 @@
  {
   "en": "SHE SAILS TO THE NEAREST PORT AS YOUR PRIZE AND GOES UNDER THE HAMMER THERE",
   "where": [
-   "view/squadView.ts:146"
+   "view/squadView.ts:151"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14173,7 +14223,7 @@
  {
   "en": "SHE WENT DOWN WITH YOUR MEN. LOOK FOR HER LIFEBOAT",
   "where": [
-   "view/squadView.ts:129"
+   "view/squadView.ts:130"
   ],
   "uses": 1,
   "placeholders": [],
@@ -14282,7 +14332,7 @@
  {
   "en": "SHIPS CHANGED: {0} FOLLOWS",
   "where": [
-   "view/squadView.ts:142"
+   "view/squadView.ts:147"
   ],
   "uses": 1,
   "placeholders": [
@@ -14322,7 +14372,7 @@
  {
   "en": "SHIPYARD: {0}",
   "where": [
-   "view/eventNews.ts:222"
+   "view/eventNews.ts:229"
   ],
   "uses": 1,
   "placeholders": [
@@ -14384,7 +14434,7 @@
   "en": "SIEGE OF {0}",
   "where": [
    "scenes/SiegeCard.ts:47",
-   "view/villageUi.ts:125"
+   "view/villageUi.ts:126"
   ],
   "uses": 2,
   "placeholders": [
@@ -14612,7 +14662,7 @@
  {
   "en": "SLOW DOWN TO LAND AT {0}",
   "where": [
-   "view/villageUi.ts:31"
+   "view/villageUi.ts:32"
   ],
   "uses": 1,
   "placeholders": [
@@ -15080,22 +15130,23 @@
   "maxLen": 7
  },
  {
-  "en": "SQUADRON: ORDER {0}{1} ({2})",
+  "en": "SQUADRON: ORDER {0}{1}{2} ({3})",
   "where": [
-   "view/eventNews.ts:210"
+   "view/eventNews.ts:217"
   ],
   "uses": 1,
   "placeholders": [
    "{0}",
    "{1}",
-   "{2}"
+   "{2}",
+   "{3}"
   ],
-  "maxLen": 36
+  "maxLen": 40
  },
  {
   "en": "SQUADRON: TEMPER {0}",
   "where": [
-   "view/eventNews.ts:211"
+   "view/eventNews.ts:218"
   ],
   "uses": 1,
   "placeholders": [
@@ -15106,7 +15157,7 @@
  {
   "en": "SQUADRON: {0} ({1})",
   "where": [
-   "view/eventNews.ts:213"
+   "view/eventNews.ts:220"
   ],
   "uses": 1,
   "placeholders": [
@@ -15562,7 +15613,7 @@
  {
   "en": "SUNK: {0}",
   "where": [
-   "view/squadView.ts:129"
+   "view/squadView.ts:130"
   ],
   "uses": 1,
   "placeholders": [
@@ -15912,7 +15963,7 @@
  {
   "en": "TAKEN: {0}",
   "where": [
-   "view/squadView.ts:150"
+   "view/squadView.ts:155"
   ],
   "uses": 1,
   "placeholders": [
@@ -15989,8 +16040,8 @@
  {
   "en": "TAVERN: {0}",
   "where": [
-   "view/eventNews.ts:136",
-   "view/eventNews.ts:141"
+   "view/eventNews.ts:143",
+   "view/eventNews.ts:148"
   ],
   "uses": 2,
   "placeholders": [
@@ -16149,7 +16200,7 @@
  {
   "en": "THE BEAK IS YOURS: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:151"
+   "view/eventNews.ts:158"
   ],
   "uses": 1,
   "placeholders": [
@@ -16188,7 +16239,7 @@
  {
   "en": "THE BOATS BROUGHT YOU ABOARD WITH ALL YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU",
   "where": [
-   "view/squadView.ts:144"
+   "view/squadView.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16197,7 +16248,7 @@
  {
   "en": "THE BOATS BROUGHT YOU ABOARD WITH HALF YOUR GOLD. HER CREW STAYS, AND YOUR ENEMIES STILL KNOW YOU",
   "where": [
-   "view/squadView.ts:144"
+   "view/squadView.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16235,7 +16286,7 @@
  {
   "en": "THE BOSUN FALLS ON HIS KNEES AND PRAYS",
   "where": [
-   "sim/legends.ts:156"
+   "sim/legends.ts:157"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16311,7 +16362,7 @@
  {
   "en": "THE BURIED GOLD",
   "where": [
-   "view/eventNews.ts:76"
+   "view/eventNews.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16408,7 +16459,7 @@
  {
   "en": "THE CONTACT MEETS YOU ONLY IN THE DARK: WAIT HERE",
   "where": [
-   "view/eventNews.ts:153"
+   "view/eventNews.ts:160"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16435,7 +16486,7 @@
  {
   "en": "THE COOK THROWS HIS SALT TO THE SEA",
   "where": [
-   "sim/legends.ts:161"
+   "sim/legends.ts:162"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16722,7 +16773,7 @@
  {
   "en": "THE ENEMY SAILS HER NOW. BOARD HER AND SHE IS YOURS AGAIN",
   "where": [
-   "view/squadView.ts:150"
+   "view/squadView.ts:155"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16777,9 +16828,10 @@
   "en": "THE FLYING DUTCHMAN",
   "where": [
    "scenes/SeaScene.ts:1098",
+   "sim/marks.ts:34",
    "sim/orders.ts:113"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 25
  },
@@ -16804,7 +16856,7 @@
  {
   "en": "THE FULL CHEST",
   "where": [
-   "view/eventNews.ts:76"
+   "view/eventNews.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -16854,6 +16906,15 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 31
+ },
+ {
+  "en": "THE GHOST SHIP",
+  "where": [
+   "sim/marks.ts:35"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 18
  },
  {
   "en": "THE GOAL IS A PAID JOB NOW",
@@ -16909,6 +16970,26 @@
   "uses": 2,
   "placeholders": [],
   "maxLen": 25
+ },
+ {
+  "en": "THE GUNS OF {0}",
+  "where": [
+   "sim/marks.ts:45"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}"
+  ],
+  "maxLen": 20
+ },
+ {
+  "en": "THE GUNS ON THE SHORE FIRE NO MORE. SHE IS COMING BACK TO YOU",
+  "where": [
+   "view/squadView.ts:136"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 79
  },
  {
   "en": "THE HAVEN LETS NO NATION IN: ITS GUNS FIRE. SAIL OUT",
@@ -17076,9 +17157,10 @@
  {
   "en": "THE HYDRA",
   "where": [
+   "sim/marks.ts:37",
    "sim/orders.ts:117"
   ],
-  "uses": 1,
+  "uses": 2,
   "placeholders": [],
   "maxLen": 12
  },
@@ -17113,9 +17195,10 @@
   "en": "THE KRAKEN",
   "where": [
    "sim/contracts.ts:175",
+   "sim/marks.ts:36",
    "sim/orders.ts:115"
   ],
-  "uses": 2,
+  "uses": 3,
   "placeholders": [],
   "maxLen": 13
  },
@@ -17140,7 +17223,7 @@
  {
   "en": "THE LADEN MERCHANT",
   "where": [
-   "view/eventNews.ts:76"
+   "view/eventNews.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17261,7 +17344,7 @@
  {
   "en": "THE LOOKOUT SCREAMS AND WILL NOT COME DOWN",
   "where": [
-   "sim/legends.ts:160"
+   "sim/legends.ts:161"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17382,7 +17465,7 @@
  {
   "en": "THE NEWS OF {0} IS STALE NOW",
   "where": [
-   "view/eventNews.ts:140"
+   "view/eventNews.ts:147"
   ],
   "uses": 1,
   "placeholders": [
@@ -17451,7 +17534,7 @@
  {
   "en": "THE OUTLAW",
   "where": [
-   "view/eventNews.ts:76"
+   "view/eventNews.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17593,7 +17676,7 @@
  {
   "en": "THE RAIDER MAKES FOR THE PIER. STOP HIM AT SEA, OR LIE AT THE PIER AND COMMAND THE WALLS",
   "where": [
-   "view/eventNews.ts:174"
+   "view/eventNews.ts:181"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17713,7 +17796,7 @@
  {
   "en": "THE SEA IS QUIET: SHE TAKES HER PLACE ASTERN OF YOU AGAIN",
   "where": [
-   "view/squadView.ts:135"
+   "view/squadView.ts:140"
   ],
   "uses": 1,
   "placeholders": [],
@@ -17820,24 +17903,6 @@
   "uses": 1,
   "placeholders": [],
   "maxLen": 100
- },
- {
-  "en": "THE SHIP YOU SENT HER AGAINST IS BEATEN. SHE IS COMING BACK TO YOU",
-  "where": [
-   "view/squadView.ts:131"
-  ],
-  "uses": 1,
-  "placeholders": [],
-  "maxLen": 86
- },
- {
-  "en": "THE SHIP YOU SENT HER AGAINST IS OUT OF SIGHT. SHE IS COMING BACK TO YOU",
-  "where": [
-   "view/squadView.ts:133"
-  ],
-  "uses": 1,
-  "placeholders": [],
-  "maxLen": 94
  },
  {
   "en": "THE SHIP'S RAT",
@@ -17983,6 +18048,15 @@
   "maxLen": 14
  },
  {
+  "en": "THE TARGET",
+  "where": [
+   "view/squadPad.ts:145"
+  ],
+  "uses": 1,
+  "placeholders": [],
+  "maxLen": 13
+ },
+ {
   "en": "THE VALUABLES",
   "where": [
    "view/goalsPage.ts:38",
@@ -18007,7 +18081,7 @@
   "where": [
    "scenes/AssaultScreen.ts:241",
    "view/boardingUi.ts:289",
-   "view/eventNews.ts:173"
+   "view/eventNews.ts:180"
   ],
   "uses": 4,
   "placeholders": [],
@@ -18282,7 +18356,7 @@
  {
   "en": "THEIR STYLE WON",
   "where": [
-   "view/villageUi.ts:148"
+   "view/villageUi.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -18461,7 +18535,7 @@
  {
   "en": "THEY GO FOR {0}!",
   "where": [
-   "view/eventNews.ts:174"
+   "view/eventNews.ts:181"
   ],
   "uses": 1,
   "placeholders": [
@@ -19271,7 +19345,7 @@
  {
   "en": "TOO FEW MEN: SHE NEEDS {0}",
   "where": [
-   "view/squadView.ts:114"
+   "view/squadView.ts:115"
   ],
   "uses": 1,
   "placeholders": [
@@ -19600,7 +19674,7 @@
  {
   "en": "They storm the strong house",
   "where": [
-   "view/villageUi.ts:116"
+   "view/villageUi.ts:117"
   ],
   "uses": 1,
   "placeholders": [],
@@ -19717,7 +19791,7 @@
  {
   "en": "UPKEEP: {0}. {1}",
   "where": [
-   "view/eventNews.ts:203"
+   "view/eventNews.ts:210"
   ],
   "uses": 1,
   "placeholders": [
@@ -19854,7 +19928,7 @@
   "en": "VISIT",
   "where": [
    "view/actionWord.ts:20",
-   "view/villageUi.ts:28"
+   "view/villageUi.ts:29"
   ],
   "uses": 2,
   "placeholders": [],
@@ -19884,7 +19958,7 @@
  {
   "en": "Village guns: keep out of the red arc",
   "where": [
-   "view/villageUi.ts:94"
+   "view/villageUi.ts:95"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20456,7 +20530,7 @@
  {
   "en": "WITH YOU",
   "where": [
-   "view/squadView.ts:39"
+   "view/squadView.ts:40"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20790,7 +20864,7 @@
  {
   "en": "YOU CANNOT SEE HER",
   "where": [
-   "view/squadPad.ts:105"
+   "view/squadPad.ts:106"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20808,7 +20882,7 @@
  {
   "en": "YOU COMMAND HER SHIP NOW. THE CREWS AND THE GUNS STAYED WHERE THEY WERE; YOUR GOLD CAME WITH YOU",
   "where": [
-   "view/squadView.ts:142"
+   "view/squadView.ts:147"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20888,7 +20962,7 @@
  {
   "en": "YOU GIVE UP {0}",
   "where": [
-   "view/eventNews.ts:140"
+   "view/eventNews.ts:147"
   ],
   "uses": 1,
   "placeholders": [
@@ -20899,7 +20973,7 @@
  {
   "en": "YOU HAVE A COMPANION ALREADY",
   "where": [
-   "view/squadView.ts:112"
+   "view/squadView.ts:113"
   ],
   "uses": 1,
   "placeholders": [],
@@ -20946,7 +21020,7 @@
  {
   "en": "YOU HAVE THE MAP: BRING IT TO {0}",
   "where": [
-   "view/eventNews.ts:151"
+   "view/eventNews.ts:158"
   ],
   "uses": 1,
   "placeholders": [
@@ -21182,7 +21256,7 @@
  {
   "en": "YOU NEED HIM ALIVE: BOARD HIM YOURSELF",
   "where": [
-   "view/squadPad.ts:103"
+   "view/squadPad.ts:104"
   ],
   "uses": 1,
   "placeholders": [],
@@ -21729,7 +21803,7 @@
  {
   "en": "YOUR MAN IN THE VILLAGE",
   "where": [
-   "view/eventNews.ts:76"
+   "view/eventNews.ts:77"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22021,7 +22095,7 @@
  {
   "en": "YOUR STYLE WON",
   "where": [
-   "view/villageUi.ts:148"
+   "view/villageUi.ts:149"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22178,7 +22252,7 @@
  {
   "en": "Your garrison threw back {0} men",
   "where": [
-   "view/villageUi.ts:141"
+   "view/villageUi.ts:142"
   ],
   "uses": 1,
   "placeholders": [
@@ -22209,7 +22283,7 @@
  {
   "en": "Your men walk free",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22264,7 +22338,7 @@
  {
   "en": "Your village was stormed",
   "where": [
-   "view/villageUi.ts:137"
+   "view/villageUi.ts:138"
   ],
   "uses": 1,
   "placeholders": [],
@@ -22566,7 +22640,7 @@
  {
   "en": "chain and grape refilled",
   "where": [
-   "view/villageUi.ts:109"
+   "view/villageUi.ts:110"
   ],
   "uses": 1,
   "placeholders": [],
@@ -23742,9 +23816,9 @@
  {
   "en": "the village",
   "where": [
-   "view/eventNews.ts:206",
+   "view/eventNews.ts:213",
    "view/tavern.ts:179",
-   "view/villageUi.ts:91"
+   "view/villageUi.ts:92"
   ],
   "uses": 3,
   "placeholders": [],
@@ -23839,7 +23913,7 @@
  {
   "en": "treasury {0} gold aboard",
   "where": [
-   "view/villageUi.ts:109"
+   "view/villageUi.ts:110"
   ],
   "uses": 1,
   "placeholders": [
@@ -24093,7 +24167,7 @@
  {
   "en": "{0} (PAID {1} GOLD)",
   "where": [
-   "view/eventNews.ts:135"
+   "view/eventNews.ts:142"
   ],
   "uses": 1,
   "placeholders": [
@@ -24177,7 +24251,7 @@
  {
   "en": "{0} AT {1}",
   "where": [
-   "view/villageUi.ts:30"
+   "view/villageUi.ts:31"
   ],
   "uses": 1,
   "placeholders": [
@@ -24394,7 +24468,7 @@
  {
   "en": "{0} FIRES ON YOU",
   "where": [
-   "view/villageUi.ts:94"
+   "view/villageUi.ts:95"
   ],
   "uses": 1,
   "placeholders": [
@@ -24660,7 +24734,7 @@
  {
   "en": "{0} HELD",
   "where": [
-   "view/villageUi.ts:141"
+   "view/villageUi.ts:142"
   ],
   "uses": 1,
   "placeholders": [
@@ -24749,7 +24823,7 @@
  {
   "en": "{0} IS NO MORE TO BE HAD",
   "where": [
-   "view/eventNews.ts:140"
+   "view/eventNews.ts:147"
   ],
   "uses": 1,
   "placeholders": [
@@ -24782,7 +24856,7 @@
  {
   "en": "{0} IS WITH YOU AGAIN",
   "where": [
-   "view/squadView.ts:127"
+   "view/squadView.ts:128"
   ],
   "uses": 1,
   "placeholders": [
@@ -24923,7 +24997,7 @@
  {
   "en": "{0} LOST",
   "where": [
-   "view/villageUi.ts:137"
+   "view/villageUi.ts:138"
   ],
   "uses": 1,
   "placeholders": [
@@ -24987,7 +25061,7 @@
   "where": [
    "view/shares.ts:47",
    "view/upkeep.ts:12",
-   "view/villageUi.ts:27"
+   "view/villageUi.ts:28"
   ],
   "uses": 3,
   "placeholders": [
@@ -25423,7 +25497,7 @@
   "en": "{0} SAILS WITH YOU",
   "where": [
    "view/boardingUi.ts:215",
-   "view/squadView.ts:123"
+   "view/squadView.ts:124"
   ],
   "uses": 2,
   "placeholders": [
@@ -25584,7 +25658,7 @@
   "en": "{0} TAKEN",
   "where": [
    "view/assaultView.ts:442",
-   "view/villageUi.ts:105"
+   "view/villageUi.ts:106"
   ],
   "uses": 2,
   "placeholders": [
@@ -25674,7 +25748,7 @@
  {
   "en": "{0} UNDER ATTACK",
   "where": [
-   "view/villageUi.ts:133"
+   "view/villageUi.ts:134"
   ],
   "uses": 1,
   "placeholders": [
@@ -25948,7 +26022,7 @@
  {
   "en": "{0} m off, {1} m/s at ({2}, {3}), {4}; you {5} m/s at ({6}, {7})",
   "where": [
-   "view/eventNews.ts:86"
+   "view/eventNews.ts:93"
   ],
   "uses": 1,
   "placeholders": [
@@ -25977,7 +26051,7 @@
  {
   "en": "{0} men walk to your next village",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -26322,7 +26396,7 @@
  {
   "en": "{0}, {1} gold kept",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -26379,6 +26453,18 @@
    "{1}"
   ],
   "maxLen": 75
+ },
+ {
+  "en": "{0}: AT PEACE ({1}). AGAIN = WAR",
+  "where": [
+   "view/squadPad.ts:166"
+  ],
+  "uses": 1,
+  "placeholders": [
+   "{0}",
+   "{1}"
+  ],
+  "maxLen": 42
  },
  {
   "en": "{0}: CLIFFS",
@@ -26444,7 +26530,7 @@
  {
   "en": "{0}: NO ANSWER, TERMS TAKEN",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -26479,7 +26565,7 @@
  {
   "en": "{0}: TERMS ACCEPTED",
   "where": [
-   "view/villageUi.ts:115"
+   "view/villageUi.ts:116"
   ],
   "uses": 1,
   "placeholders": [
@@ -26523,7 +26609,7 @@
  {
   "en": "{0}: YOUR VILLAGE",
   "where": [
-   "view/villageUi.ts:109"
+   "view/villageUi.ts:110"
   ],
   "uses": 1,
   "placeholders": [
@@ -26547,7 +26633,7 @@
  {
   "en": "{0}: all silent for {1}",
   "where": [
-   "view/villageUi.ts:101"
+   "view/villageUi.ts:102"
   ],
   "uses": 1,
   "placeholders": [
@@ -26633,7 +26719,7 @@
  {
   "en": "{0}: {1} WAS FASTER",
   "where": [
-   "view/eventNews.ts:140"
+   "view/eventNews.ts:147"
   ],
   "uses": 1,
   "placeholders": [
@@ -26645,7 +26731,7 @@
  {
   "en": "{0}: {1} of {2} to wreck it",
   "where": [
-   "view/villageUi.ts:100"
+   "view/villageUi.ts:101"
   ],
   "uses": 1,
   "placeholders": [
@@ -26658,7 +26744,7 @@
  {
   "en": "{0}: {1} still firing",
   "where": [
-   "view/villageUi.ts:101"
+   "view/villageUi.ts:102"
   ],
   "uses": 1,
   "placeholders": [

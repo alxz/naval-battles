@@ -266,5 +266,6 @@ Each legend is seen in a 2-hour arena at most a few times, logs show how it ende
 | FIX-2 | No twin goals, an X on the card of a village | Done 1 Jan, `dev-log-fix-2.md` |
 | BT-1 | The parts of a ship | Done 1 Jan, `dev-log-bt-1.md` |
 | FIX-3 | A companion off a port, a bot that dithers | Done 1 Jan, `dev-log-fix-3.md` |
+| CR-5a | One target with the companion | Done 1 Jan, `dev-log-cr-5a.md` |
 
 Each step: the usual rules of the Project (version bump, tests, two arenas, zip, Install and Commit, code of the day). After LS-6: a short review of LS with the developer (is Solo still boring? what to deepen), then the open economy items and O1.

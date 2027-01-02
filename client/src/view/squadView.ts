@@ -2,6 +2,8 @@
 // Pure: no Phaser (scenes/SquadPad.ts draws it).
 import { wholeCrew } from '../sim/condition';
 import { SHIP_CLASSES } from '../sim/data';
+import { markOf } from '../sim/marks';
+import { contactOf } from '../sim/perception';
 import { SQUAD, isMate, mateEntry, mateFights, matesOf, temperOf } from '../sim/squad';
 import type { KeepOffer } from '../sim/squad';
 import type { BotState, ShipState, SimEvent, SquadTemper, World } from '../sim/types';
@@ -31,12 +33,28 @@ export function mateDoes(world: World, ship: ShipState): { word: string; good: b
   const order = mateEntry(world, ship.id)?.order; // CR-4b
   if (order === 'away') return { word: 'AWAY', good: true };
   if (order === 'mend' && bot?.mode !== 'flee') return { word: 'MEND|squad', good: true }; // CR-4b2
+  if (bot?.place && order !== 'attack') return { word: 'FIGHTS', good: true }; // CR-5a: she helps against the guns or the legend he fires at
   if (bot?.mode === 'flee' || bot?.mode === 'repair') return { word: 'RUNS', good: false };
   if (bot && bot.enemyId >= 0 && !bot.escortRecall && (bot.mode === 'engage' || bot.mode === 'chase' || bot.mode === 'ram')) return { word: 'FIGHTS', good: true };
   if (bot && order !== 'attack' && firesFromHerPlace(world, ship, bot)) return { word: 'FIGHTS', good: true };
   if (order === 'attack') return { word: 'ATTACKS', good: true };
   if (far > SQUAD.behindM) return { word: 'FAR BEHIND', good: false };
   return { word: order === 'close' ? 'CLOSE|squad' : 'WITH YOU', good: true };
+}
+
+/** CR-5a: what she was sent against, or helps against and is no ship: the place of the green arcs on the sea (null: nothing he can see). `r`: metres. */
+export function mateTarget(world: World, me: ShipState): { x: number; y: number; r: number } | null {
+  const mate = world.career?.squad?.[0];
+  const place = world.bots.find((b) => b.shipId === mate?.shipId)?.place?.id;
+  const id = mate?.order === 'attack' ? mate.targetId : mate?.order ? undefined : place;
+  if (id === undefined) return null;
+  if (id < 0) {
+    const m = markOf(world, me, id);
+    return m && { x: m.x, y: m.y, r: m.kind === 'village' ? 18 : 45 };
+  }
+  const foe = world.ships.find((s) => s.id === id);
+  if (!foe || foe.sunk || (world.sight && !contactOf(world, me.id, foe.id)?.visible)) return null;
+  return { x: foe.x, y: foe.y, r: (SHIP_CLASSES[foe.shipClass]?.length ?? 40) * 0.7 };
 }
 
 /** CR-4b3: she keeps her place (CLOSE, or peaceful) and has a foe near enough to fire at. */
@@ -89,7 +107,7 @@ export function matePlates(world: World, me: ShipState, l: Pick<HudLayout, 'mini
     name: mateName(ship),
     about: ship.shipClass.toUpperCase(),
     metres: `${Math.round(Math.hypot(ship.x - me.x, ship.y - me.y) / 10) * 10} M`,
-    men: `${wholeCrew(ship)}/${SHIP_CLASSES[ship.shipClass]?.crew ?? 0} MEN`,
+    men: `${wholeCrew(ship)}/${SHIP_CLASSES[ship.shipClass]?.crew ?? 0}${(SHIP_CLASSES[ship.shipClass]?.crew ?? 0) < 100 ? ' MEN' : ''}`, // (a frigate's numbers leave no room for the word)
     hull: Math.max(0, Math.min(1, ship.hull / Math.max(1, SHIP_CLASSES[ship.shipClass]?.hullPoints ?? 1))),
     does: mateDoes(world, ship),
     temper: temperOf(mateEntry(world, ship.id)),
@@ -128,9 +146,13 @@ export function squadMessage(e: SimEvent, world: World, myId: number): { title: 
     case 'lost':
       return { title: `SUNK: ${name}`, line: 'SHE WENT DOWN WITH YOUR MEN. LOOK FOR HER LIFEBOAT', good: false, toast: true };
     case 'beaten':
-      return { title: `DONE: ${name}`, line: 'THE SHIP YOU SENT HER AGAINST IS BEATEN. SHE IS COMING BACK TO YOU', good: true, toast: false };
+      return { title: `DONE: ${name}`, line: 'HER TARGET IS BEATEN. SHE IS COMING BACK TO YOU', good: true, toast: false };
     case 'gone':
-      return { title: `LOST HER: ${name}`, line: 'THE SHIP YOU SENT HER AGAINST IS OUT OF SIGHT. SHE IS COMING BACK TO YOU', good: false, toast: false };
+      return { title: `LOST HER: ${name}`, line: 'HER TARGET IS OUT OF SIGHT. SHE IS COMING BACK TO YOU', good: false, toast: false };
+    case 'silenced': // CR-5a
+      return { title: `GUNS SILENT: ${name}`, line: 'THE GUNS ON THE SHORE FIRE NO MORE. SHE IS COMING BACK TO YOU', good: true, toast: false };
+    case 'hurt':
+      return { title: `BADLY HURT: ${name}`, line: 'SHE LEAVES THE FIGHT AND COMES BACK TO YOU. LET HER MEND', good: false, toast: true };
     case 'calm':
       return { title: `COMES BACK: ${name}`, line: 'THE SEA IS QUIET: SHE TAKES HER PLACE ASTERN OF YOU AGAIN', good: true, toast: false };
     case 'mended':

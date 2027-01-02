@@ -61,7 +61,7 @@ export type SimEvent =
   | { type: 'guardPay'; shipId: number; villageId?: number; gold: number; owed: number; men: number } // ECO-1c: dawn in his villages: all that was paid (no village named), or one that lacked gold
   | { type: 'shareOut'; shipId: number; how: 'brothers' | 'fair' | 'mine'; heap: number; gold: number; auto?: boolean; mutiny?: boolean } // ECO-1b: the plunder is shared
   | { type: 'mutiny'; shipId: number; men: number } // ECO-1b: men leave a captain who keeps all
-  | { type: 'squadNews'; shipId: number; otherId: number; what: 'joined' | 'behind' | 'back' | 'lost' | 'taken' | 'beaten' | 'gone' | 'calm' | 'sold' | 'freed' | 'mended' | 'ordered' | 'temper' | 'swapped' | 'aboard'; temper?: SquadTemper; order?: SquadOrder | 'own'; distM?: number } // CR-4a: `otherId` = the companion
+  | { type: 'squadNews'; shipId: number; otherId: number; what: 'joined' | 'behind' | 'back' | 'lost' | 'taken' | 'beaten' | 'gone' | 'calm' | 'sold' | 'freed' | 'mended' | 'ordered' | 'temper' | 'swapped' | 'aboard' | 'silenced' | 'hurt'; temper?: SquadTemper; order?: SquadOrder | 'own'; distM?: number; targetId?: number } // CR-4a: `otherId` = the companion
   | { type: 'learned'; shipId: number; skill: CaptainSkill; points: number } // CR-2
   | { type: 'surgeon'; shipId: number; men: number } // CR-2: after a fight: so many of the lost are on their feet again
   | { type: 'bargain'; shipId: number; gold: number; port: number; of: 'job' | 'prize' } // CR-2: he talked the port into paying more

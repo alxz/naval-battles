@@ -6,7 +6,8 @@ import type { Command, ShipState, World } from '../types';
 
 /** LS-3 / LS-5: a waterspout, a whirlpool, a cursed Dutchman or a kraken the bot should keep clear of (null if none near). */
 function hazardNear(world: World, ship: { x: number; y: number }, p = WEATHER): { x: number; y: number } | null {
-  return spoutNear(world, ship, p.spoutAvoidM * 1.5) ?? legendNear(world, ship as ShipState);
+  const real = ship as ShipState;
+  return spoutNear(world, ship, p.spoutAvoidM * 1.5) ?? legendNear(world, real, undefined, world.bots.find((b) => b.shipId === real.id)?.place?.id);
 }
 
 /**

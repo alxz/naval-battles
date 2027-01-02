@@ -3,6 +3,7 @@
 // CR-4b2: MEND (lie to and mend), and CLOSE at 50, 100 or 300 m from a short list.
 // The same order again takes it back: then she judges by herself, as before. Pure: no Phaser (scenes/SquadPad.ts draws it).
 import { factionOf, neutralTo } from '../sim/career';
+import { firedAt, markAt, markNear, markOf } from '../sim/marks';
 import { SQUAD, attackProblem, matesOf } from '../sim/squad';
 import { seaWork } from '../sim/repair';
 import type { AttackProblem } from '../sim/squad';
@@ -98,7 +99,7 @@ export const TEMPER_SIGNS: Record<SquadTemper, readonly string[]> = {
 export const TEMPER_INK: Readonly<Record<string, number>> = { b: 0xb08050, w: 0xffffff, g: 0xcfe6f7, G: 0x2f6fae, r: 0xff7a5a };
 
 const REFUSED: Record<AttackProblem, string> = {
-  noTarget: 'NO SHIP TO ATTACK ON YOUR CARD',
+  noTarget: 'NOTHING TO ATTACK IN SIGHT',
   ours: 'SHE IS ONE OF OURS',
   alive: 'YOU NEED HIM ALIVE: BOARD HIM YOURSELF',
   struck: 'SHE HAS STRUCK: BOARD HER',
@@ -116,7 +117,37 @@ export interface OrderAnswer {
 /** NAV-2: he takes his order back. */
 export const freeOrder = (me: ShipState): OrderAnswer => ({ command: { type: 'squadOrder', shipId: me.id, order: 'own' }, words: 'SHE JUDGES BY HERSELF NOW', good: true });
 
-/** He presses an order. `targetId`: the ship on his card; `warned`: the peaceful ship he was just asked about. Null: he has no companion. */
+/** CR-5a: what he aims at just now: the ship his finger or his cursor chose, or a place (a gun on the shore, a beast). */
+export interface Aimed {
+  ship?: number | null;
+  at?: { x: number; y: number } | null;
+}
+
+/**
+ * CR-5a: whom ATTACK means (a ship, or a number under 0: sim/marks.ts). What he aims at; else the nearest of: a legend in sight or the guns
+ * he fires at (a legend goes before guns), and the ship on his card if she is an enemy; a ship at peace only when there is nothing else
+ * (log of 1 Jan: he meant the Flying Dutchman, and she went for a merchant at peace).
+ */
+export function attackTarget(world: World, me: ShipState, cardId: number | null, aimed: Aimed = {}): number | null {
+  if (aimed.ship !== undefined && aimed.ship !== null) return aimed.ship;
+  const place = aimed.at ? markAt(world, me, aimed.at) : null;
+  if (place) return place.id;
+  const near = markNear(world, me);
+  const mark = near?.kind === 'legend' ? near : (firedAt(world, me) ?? near);
+  const card = cardId === null ? undefined : world.ships.find((s) => s.id === cardId);
+  if (!mark) return card?.id ?? null;
+  const enemy = !!card && !neutralTo(world, me, card);
+  return enemy && Math.hypot(card.x - me.x, card.y - me.y) <= Math.hypot(mark.x - me.x, mark.y - me.y) ? card.id : mark.id;
+}
+
+/** What she is sent against, by name. */
+export function targetName(world: World, me: ShipState, id: number): string {
+  if (id < 0) return markOf(world, me, id)?.name ?? 'THE TARGET';
+  const foe = world.ships.find((s) => s.id === id);
+  return (foe?.name ?? foe?.shipClass ?? 'HER').toUpperCase();
+}
+
+/** He presses an order. `targetId`: what ATTACK means now (attackTarget); `warned`: the peaceful ship he was just asked about. Null: he has no companion. */
 export function askOrder(world: World, me: ShipState, order: SquadOrder, targetId: number | null, warned: number | null, distM?: number): OrderAnswer | null {
   const her = matesOf(world)[0];
   if (!her) return null;
@@ -129,7 +160,9 @@ export function askOrder(world: World, me: ShipState, order: SquadOrder, targetI
   if (order === 'mend') return seaWork(her) ? say(order, 'SHE LIES TO AND MENDS') : { command: null, words: 'NOTHING TO MEND AT SEA: THE REST IS WORK FOR A PORT', good: false };
   const problem = attackProblem(world, me, targetId ?? undefined);
   if (problem) return { command: null, words: REFUSED[problem], good: false };
+  const name = targetName(world, me, targetId!);
+  if (targetId! < 0) return say(order, `SHE ATTACKS: ${name}`); // CR-5a
   const foe = world.ships.find((s) => s.id === targetId)!;
-  if (neutralTo(world, me, foe) && warned !== foe.id) return { command: null, words: `AT PEACE WITH YOU (${(factionOf(world, foe) ?? 'she').toUpperCase()}). ATTACK AGAIN = WAR`, good: false, warned: foe.id };
-  return say(order, 'SHE ATTACKS YOUR TARGET');
+  if (neutralTo(world, me, foe) && warned !== foe.id) return { command: null, words: `${name}: AT PEACE (${(factionOf(world, foe) ?? 'she').toUpperCase()}). AGAIN = WAR`, good: false, warned: foe.id };
+  return say(order, `SHE ATTACKS: ${name}`);
 }

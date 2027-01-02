@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'A companion no longer circles off a port while you lie in it: she waits just outside and the port serves her from there. A sound ship with few men runs from a stronger enemy and goes on running: before, she fled, made for a port and turned to fight again every few seconds. The battle log tells each wound of yours and of your companion, with the guns that are left.';
+export const BUILD_NOTE = 'Career: one target for you and your companion. ATTACK now takes the guns of a village, the Flying Dutchman and the other monsters too, says her target by name and rings it in green. A ship at peace comes last. A companion on GUARD or HUNTER joins in by herself when you fire at such a target. Gold for a beaten legend is yours, whoever hit it. Enemy villages fire at her as well.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

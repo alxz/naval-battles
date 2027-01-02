@@ -8,6 +8,7 @@ import { damageSpeedFactor } from '../../sim/step';
 import { headingRadToBearingDeg, twaDeg } from '../../sim/angles';
 import { SHIP_CLASSES, BOTS, ISLANDS } from '../../sim/data';
 import { distanceToLand } from '../../sim/land';
+import { markOf } from '../../sim/marks';
 import { brokenOn } from '../../sim/parts';
 import { PORTS } from '../../sim/port';
 import { isMate, mateEntry, mateReason, temperOf } from '../../sim/squad';
@@ -90,8 +91,15 @@ export class FightChapter {
     const bot = world.bots.find((b) => b.shipId === shipId);
     if (!ship || !bot) return;
     const last = this.mateFire.get(shipId);
-    if (last?.targetId === bot.enemyId && now - last.at < MATE_AGAIN_SECONDS) return;
-    this.mateFire.set(shipId, { at: now, targetId: bot.enemyId });
+    const targetId = bot.place?.id ?? bot.enemyId; // CR-5a: a target under 0 is no ship
+    if (last?.targetId === targetId && now - last.at < MATE_AGAIN_SECONDS) return;
+    this.mateFire.set(shipId, { at: now, targetId });
+    const mark = bot.place && markOf(world, ship, bot.place.id);
+    if (mark) {
+      const sent = mateEntry(world, shipId)?.order === 'attack';
+      this.log.add(now, `SQUADRON: ${who(world, shipId)} (${temperOf(mateEntry(world, shipId)).toUpperCase()}) FIRES at ${mark.name}, ${Math.round(Math.hypot(mark.x - ship.x, mark.y - ship.y))} m: ${sent ? MATE_WHY.order : 'the captain fires at it'}`);
+      return;
+    }
     const foe = world.ships.find((s) => s.id === bot.enemyId);
     const why = foe ? mateReason(world, ship, bot, foe, foe) : null;
     const temper = temperOf(mateEntry(world, shipId)).toUpperCase();

@@ -6,7 +6,8 @@ import { helmPadLayout } from '../../view/helmPad';
 import { hudLayout } from '../../view/hudLayout';
 import type { Rect } from '../../view/hudLayout';
 import { mateCard, mateCardLayout } from '../../view/mateCard';
-import { TEMPER_SAYS, askOrder, distanceNow, freeOrder, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
+import { TEMPER_SAYS, askOrder, attackTarget, distanceNow, freeOrder, nextDistance, orderNow, squadPadLayout } from '../../view/squadPad';
+import type { Aimed } from '../../view/squadPad';
 import { mateInFight, matePlates } from '../../view/squadView';
 import { DistanceList } from '../DistanceList';
 import { MateWindow } from '../MateWindow';
@@ -14,7 +15,7 @@ import { SquadPad } from '../SquadPad';
 import type { SeaScene } from '../SeaScene';
 
 /** What this part takes from the scene. */
-type Sea = Pick<SeaScene, 'sim' | 'myId' | 'ship' | 'signTarget' | 'say' | 'scale' | 'touch' | 'hud' | 'time' | 'mapBigUntil' | 'look' | 'windows' | 'helmPadOpen' | 'session'> & Phaser.Scene;
+type Sea = Pick<SeaScene, 'sim' | 'myId' | 'ship' | 'signTarget' | 'say' | 'scale' | 'touch' | 'hud' | 'time' | 'mapBigUntil' | 'look' | 'windows' | 'helmPadOpen' | 'session' | 'joystick' | 'aim' | 'course'> & Phaser.Scene;
 
 const WARNED_MS = 5000;
 
@@ -91,12 +92,24 @@ export class SquadControl {
     }
     const me = this.sea.ship(this.sea.myId);
     if (!me || me.sunk || this.sea.windows.any('fight', 'chart', 'house', 'port')) return false;
-    const answer = askOrder(this.sea.sim.world, me, order, this.sea.signTarget, this.warned && this.sea.time.now < this.warned.until ? this.warned.id : null, distM);
+    const target = order === 'attack' ? attackTarget(this.sea.sim.world, me, this.sea.signTarget, this.aimed()) : this.sea.signTarget;
+    const answer = askOrder(this.sea.sim.world, me, order, target, this.warned && this.sea.time.now < this.warned.until ? this.warned.id : null, distM);
     if (!answer) return false;
     this.warned = answer.warned === undefined ? null : { id: answer.warned, until: this.sea.time.now + WARNED_MS };
     if (answer.command) this.sea.sim.queueCommand(answer.command);
     this.sea.say(answer.words, answer.good, answer.warned === undefined ? 2500 : WARNED_MS);
     return true;
+  }
+
+  /** CR-5a: what his finger or his cursor has chosen (not what the game aims at by itself). */
+  private aimed(): Aimed {
+    const { joystick, aim, course } = this.sea;
+    const foe = (id: number | null | undefined): Aimed => (id !== null && id !== undefined && id === this.sea.signTarget ? { ship: id } : {}); // (the card shows it: no friend, no wreck)
+    if (course.chase) return foe(course.chase.id);
+    if (joystick.helpOn()) return joystick.picked?.kind === 'place' ? { at: joystick.picked } : foe(joystick.picked?.id);
+    if (!this.sea.touch) return foe(aim.aimLockPc);
+    const live = aim.aimTouch && this.sea.time.now < aim.aimTouch.until ? aim.aimTouch : null;
+    return !live ? {} : live.targetId === null ? { at: aim.aimTouchWorld(live) } : foe(live.targetId);
   }
 
   /** The menu of a touch screen: the card of the first companion. */

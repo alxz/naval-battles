@@ -30,6 +30,8 @@ export class LandingMarkers {
   private courseMark: { x: number; y: number; age: number } | null = null;
   /** HC-3: the route from the chart: a faint dashed line along the way the helmsman takes (metres, the ship first). */
   private route: { x: number; y: number }[] = [];
+  private mateTarget: { x: number; y: number; r: number } | null = null; // CR-5a
+  private mateTurn = 0;
 
   constructor(scene: Phaser.Scene) {
     // Depth 1.2: after the range rings, before the ships, with no text in between
@@ -45,6 +47,11 @@ export class LandingMarkers {
   /** HC-1: the ship's course by a click (null: none). */
   setCourse(c: { x: number; y: number; headingRad: number } | null): void {
     this.course = c;
+  }
+
+  /** CR-5a: what the companion fires at by his order or at his side (null: nothing). */
+  setMateTarget(at: { x: number; y: number; r: number } | null): void {
+    this.mateTarget = at;
   }
 
   /** HC-3: the way along the chart route (empty: none). */
@@ -78,6 +85,20 @@ export class LandingMarkers {
   update(ship: ShipState, params: ShipParams, s: number, windStrength: number, dt: number, bowTrainDeg = 0, chasersShown: readonly Side[] = ['bow', 'stern'], broadsidesShown = true, aimed = false): void {
     const g = this.g;
     g.clear();
+    if (this.mateTarget) {
+      // CR-5a: four green arcs that turn slowly round her target (green: the colour of her name), so that he sees whom she is sent against
+      const m = this.mateTarget;
+      this.mateTurn = (this.mateTurn + dt * 0.6) % (2 * Math.PI);
+      for (const [width, colour] of [[5, 0x06121f], [2, 0x7dff8a]] as const) {
+        g.lineStyle(width, colour, 0.9); // (a dark edge: green is lost on a green shore)
+        for (let k = 0; k < 4; k++) {
+          const a = this.mateTurn + (k * Math.PI) / 2;
+          g.beginPath();
+          g.arc(m.x * s, m.y * s, Math.max(10, m.r * s), a, a + 0.9);
+          g.strokePath();
+        }
+      }
+    }
     if (this.route.length >= 2) {
       // HC-3: a faint dashed line along the chart route, dash after dash without a break at the corners; a ring on the last point
       g.lineStyle(2, 0xbfe8ff, 0.32);

@@ -29,6 +29,7 @@ import { whereWords } from './placeWords';
 import { refitMessage } from './shipyard';
 import { shareMessage } from './shares';
 import { guardMessage, upkeepMessage } from './upkeep';
+import { targetName } from './squadPad';
 import { squadMessage } from './squadView';
 import { rumourText } from './tavern';
 import { toastMs } from './toasts';
@@ -78,6 +79,12 @@ const RUMOUR_OF = { treasure: 'THE BURIED GOLD', merchant: 'THE LADEN MERCHANT',
 const toast = (m: Words | null, ms: number, log?: (m: Words) => string): News | null => m && { title: m.title, line: m.line, good: m.good, show: { as: 'toast', ms: toastMs(ms) }, ...(log ? { log: log(m) } : {}) };
 /** The messages that say themselves if they need a parchment. */
 const maybeToast = (m: (Words & { toast: boolean }) | null, ms: number, log: string): News | null => m && { title: m.title, line: m.line, good: m.good, log, ...(m.toast ? { show: { as: 'toast', ms: toastMs(ms) } as const } : {}) };
+
+/** CR-5a: whom he sent her against, for the battle log. */
+const targetOf = (world: World, myId: number, id: number): string => {
+  const me = world.ships.find((s) => s.id === myId);
+  return me ? targetName(world, me, id) : '-';
+};
 
 /** NAV-2: how the companion does at this moment, for the battle log only. */
 const mateState = (world: World, myId: number, mateId: number): string => {
@@ -207,7 +214,7 @@ const SPEAKERS: readonly Speaker[] = [
     return m && maybeToast(m, 7000, `GUARD: ${m.title}. ${m.line}`);
   },
   (e, { world, myId }) => {
-    if (e.type === 'squadNews' && e.shipId === myId && e.what === 'ordered') return { title: '', line: '', good: true, log: `SQUADRON: ORDER ${(e.order ?? 'own').toUpperCase()}${e.distM !== undefined ? ` ${e.distM} M` : ''} (${mateState(world, myId, e.otherId)})`, unlisted: true };
+    if (e.type === 'squadNews' && e.shipId === myId && e.what === 'ordered') return { title: '', line: '', good: true, log: `SQUADRON: ORDER ${(e.order ?? 'own').toUpperCase()}${e.distM !== undefined ? ` ${e.distM} M` : ''}${e.targetId !== undefined ? ` ${targetOf(world, myId, e.targetId)}` : ''} (${mateState(world, myId, e.otherId)})`, unlisted: true };
     if (e.type === 'squadNews' && e.shipId === myId && e.what === 'temper') return { title: '', line: '', good: true, log: `SQUADRON: TEMPER ${(e.temper ?? 'peaceful').toUpperCase()}`, unlisted: true };
     const m = squadMessage(e, world, myId); // CR-4a
     return m && maybeToast(m, 7000, `SQUADRON: ${m.title} (${mateState(world, myId, e.type === 'squadNews' ? e.otherId : -1)})`);

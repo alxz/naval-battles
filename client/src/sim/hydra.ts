@@ -7,6 +7,7 @@
 //     the damage done. Chain shot cuts a neck at one blow, round shot needs two;
 //   - she swims slowly after the ships, never far from her place, and dives when nobody is near. The bots keep away (sim/legends.ts legendNear).
 // The dice are those of the legends. Pure: no Phaser, no Math.random.
+import { doerOf } from './squadList';
 import { addGold } from './purse';
 import { foeInSight } from './aboard';
 import { BY_HYDRA } from './causes';
@@ -169,7 +170,7 @@ export function strikeHydra(world: World, ball: Ball, from: { z: number }, near:
   if (!q) return false;
   const dmg = Math.min(q.hp, p.ammoDamage[ball.ammo ?? 'round']);
   q.hp -= dmg;
-  h.damage[ball.shipId] = (h.damage[ball.shipId] ?? 0) + dmg;
+  h.damage[doerOf(world, ball.shipId)] = (h.damage[doerOf(world, ball.shipId)] ?? 0) + dmg; // CR-5a: one account with his companion
   const cut = q.hp <= 0;
   if (cut) {
     q.cuts = (q.cuts ?? 0) + 1;

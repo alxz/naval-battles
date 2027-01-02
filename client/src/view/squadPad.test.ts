@@ -10,8 +10,8 @@ import { helmPadLayout } from './helmPad';
 import { crossRects, hudLayout, overlaps } from './hudLayout';
 import type { Rect } from './hudLayout';
 import { mateCard, mateCardLayout } from './mateCard';
-import { SQUAD_SIGNS, TEMPER_SIGNS, askOrder, distanceList, orderNow, squadPadLayout } from './squadPad';
-import { mateDoes, matePlates, squadMessage } from './squadView';
+import { SQUAD_SIGNS, TEMPER_SIGNS, askOrder, attackTarget, distanceList, orderNow, squadPadLayout } from './squadPad';
+import { mateDoes, mateTarget, matePlates, squadMessage } from './squadView';
 import { changeSetup, touchSetup } from './touchSetup';
 
 function sea(): { w: World; me: ShipState; her: ShipState; foe: ShipState } {
@@ -57,9 +57,29 @@ describe('CR-4b: he gives an order', () => {
     expect(askOrder(w, me, 'attack', foe.id, null)!.command).toMatchObject({ order: 'own' });
   });
 
+  it('CR-5a: ATTACK means what he aims at; else the legend or the guns near him; a ship at peace last', () => {
+    const { w, me, foe, her } = sea();
+    expect(attackTarget(w, me, foe.id)).toBe(foe.id); // nothing else there
+    expect(attackTarget(w, me, null)).toBeNull();
+    w.legends = { rngState: 1, seq: 9, whirlpools: [], born: {} as never, dutchman: { id: 4, x: 500, y: 0, headingRad: 0, speed: 4, bornTick: 0, untilTick: 9e9, hull: 180, hullMax: 180, damage: {} } } as never;
+    expect(attackTarget(w, me, foe.id)).toBe(-5); // at peace with Spain: the log of 1 Jan
+    expect(attackTarget(w, me, foe.id, { ship: foe.id })).toBe(foe.id); // he points at her
+    me.foes = ['spain'];
+    expect(attackTarget(w, me, foe.id)).toBe(foe.id); // an enemy, and nearer
+    foe.x = 800;
+    expect(attackTarget(w, me, foe.id)).toBe(-5);
+    const a = askOrder(w, me, 'attack', -5, null)!;
+    expect(a).toMatchObject({ command: { order: 'attack', targetId: -5 }, good: true, words: 'SHE ATTACKS: THE FLYING DUTCHMAN' });
+    applyCommand(w, a.command!);
+    expect(mateDoes(w, her).word).toBe('ATTACKS');
+    expect(mateTarget(w, me)).toMatchObject({ x: 500, y: 0 });
+    expect(askOrder(w, me, 'attack', -5, null)!.command).toMatchObject({ order: 'own' });
+    expect(askOrder(w, me, 'attack', foe.id, null)!.command).toMatchObject({ targetId: foe.id }); // another target: no taking back
+  });
+
   it('says why not', () => {
     const { w, me, foe } = sea();
-    expect(askOrder(w, me, 'attack', null, null)).toMatchObject({ command: null, words: 'NO SHIP TO ATTACK ON YOUR CARD' });
+    expect(askOrder(w, me, 'attack', null, null)).toMatchObject({ command: null, words: 'NOTHING TO ATTACK IN SIGHT' });
     foe.struck = { byShipId: 1, seconds: 0, aloneSeconds: 0 };
     expect(askOrder(w, me, 'attack', foe.id, null)!.command).toBeNull();
     delete w.career!.squad;

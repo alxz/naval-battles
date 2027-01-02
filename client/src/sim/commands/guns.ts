@@ -6,6 +6,7 @@ import { woundSize } from '../wounds';
 import { orderBroadside } from '../guns';
 import { orderAimedFire } from '../aim';
 import { clamp } from '../math';
+import { noteFire } from '../marks';
 import { STEP_SECONDS } from '../time';
 import type { CommandHandlers } from './handlers';
 
@@ -25,6 +26,7 @@ export const gunsCommands = {
   fireAt: (world, ship, command) => {
     if (ship.struck || boardingOf(world, ship.id)) return; // as for `fire`
     if (!Number.isFinite(command.x) || !Number.isFinite(command.y)) return; // a LAN client may send anything
+    noteFire(world, ship, command); // CR-5a
     if (orderAimedFire(world, ship, command.x, command.y, { targetId: command.targetId, volley: command.volley, settle: command.settle, single: command.single === true }, STEP_SECONDS).guns.length > 0) onBroadsideFired(world, ship); // port law (D40), as for a broadside
   },
   /** ST-2 */

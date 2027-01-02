@@ -78,7 +78,7 @@ export interface Mate {
   told?: boolean; // ... and he was told so
   order?: SquadOrder; // CR-4b: his order; absent: she judges by herself
   distM?: number; // CR-4b2, CLOSE: metres of water between the two hulls
-  targetId?: number; // ... whom to attack
+  targetId?: number; // ... whom to attack; CR-5a: under 0 = no ship (sim/marks.ts)
   calmTicks?: number; // ... AWAY: how long the sea has been quiet
   wasPrize?: boolean; // ... ATTACK: she was somebody's prize already when he gave the order (to win her back)
   temper?: SquadTemper; // CR-4b3: absent = peaceful
@@ -134,6 +134,7 @@ export interface CareerState {
   closeM?: number; // NAV-2: the distance of his last order CLOSE
   temper?: SquadTemper; // CR-4b3: the temper he chose last: a new companion begins with it
   quarrels?: { id: number; hits: number; untilTick: number; fired?: number; his?: number }[]; // CR-4a: who fired on him, or whom he fires at: his companions' business for a while. CR-4b3: `fired` = her hits on him or his companions, `his` = his hits on her
+  mark?: { id: number; untilTick: number }; // CR-5a: what he fired at last that is no ship (sim/marks.ts)
   sunk: number;
   taken: number;
   villages: number;
