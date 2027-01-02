@@ -168,6 +168,12 @@ export function inHarbour(x: number, y: number, ports: readonly Port[], d: Damag
   return false;
 }
 
+/** FIX-3: is this ship in the harbour of the port, or just off it: does water within `m` metres of her, on any side, belong to it? */
+export function offHarbour(x: number, y: number, port: Port, m: number): boolean {
+  if (inHarbour(x, y, [port])) return true;
+  return [0, 1, 2, 3, 4, 5, 6, 7].some((k) => inHarbour(x + Math.cos((k * Math.PI) / 4) * m, y + Math.sin((k * Math.PI) / 4) * m, [port]));
+}
+
 const reachCache = new WeakMap<Port, number>();
 /** How far from the anchorage the harbour (the inlet with towPathM on each side) reaches, metres. */
 function harbourReach(port: Port, d: DamageParams): number {

@@ -1,3 +1,4 @@
+import { isHuman } from '../../sim/captains';
 import { ABANDONED } from '../../sim/causes';
 import { allied } from '../../sim/fireLine';
 import { skillsText } from '../../sim/skills';
@@ -7,6 +8,7 @@ import { damageSpeedFactor } from '../../sim/step';
 import { headingRadToBearingDeg, twaDeg } from '../../sim/angles';
 import { SHIP_CLASSES, BOTS, ISLANDS } from '../../sim/data';
 import { distanceToLand } from '../../sim/land';
+import { brokenOn } from '../../sim/parts';
 import { PORTS } from '../../sim/port';
 import { isMate, mateEntry, mateReason, temperOf } from '../../sim/squad';
 import type { MateReason } from '../../sim/squad';
@@ -19,6 +21,14 @@ export const SPAWN_LAND_WARN_M = 60;
 
 const MATE_WHY: Record<MateReason, string> = { order: 'the captain ordered it', fired: 'she fired on us', helps: 'the captain fights her', job: 'a job of the captain', name: 'an enemy of the captain by his name' };
 const MATE_AGAIN_SECONDS = 30;
+
+/** FIX-3: one wound in the log: `WOUND: YOU (sloop) gun of the port side (4 of 5 whole) by SLOOP 3 ...`, or `MENDED`. */
+function woundLine(e: Extract<SimEvent, { type: 'wound' }>, world: World): string {
+  const ship = world.ships.find((x) => x.id === e.shipId);
+  const n = SHIP_CLASSES[ship?.shipClass ?? '']?.gunsPerSide ?? 0;
+  const gun = ship && e.side ? ` of the ${e.side} side (${n - brokenOn(ship, e.side)} of ${n} whole)` : '';
+  return `WOUND: ${who(world, e.shipId)} ${e.kind}${gun} ${e.stage === 'mended' ? 'MENDED' : `by ${who(world, e.byShipId)}`}`;
+}
 
 /** What this chapter takes from the book. */
 type Book = Pick<
@@ -122,6 +132,7 @@ export class FightChapter {
     if (e.type === 'wound') {
       const key = `${e.kind} ${e.stage}`;
       this.wounds[key] = (this.wounds[key] ?? 0) + 1;
+      if (e.stage !== 'sank' && (isHuman(world, e.shipId) || isMate(world, e.shipId))) this.log.add(now, woundLine(e, world)); // FIX-3: the captain and his companion one by one (those of the whole sea would fill the log)
       if (e.stage === 'sank') this.log.add(now, `WOUNDS: ${who(world, e.shipId)} goes down by ${e.kind === 'fire' ? 'fire' : 'a leak'} (made by ${who(world, e.byShipId)})`);
     }
     if (e.type === 'holdFire') {

@@ -36,6 +36,7 @@
   "closeUsualM": 100,
   "restM": 350,
   "restHurtM": 500,
+  "offHarbourM": 150,
   "tackSeconds": 60,
   "mendDangerM": 600,
   "quarterRad": 0.7,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createArenaWorld } from '../../sim/arena';
+import { addCaptain } from '../../sim/captains';
+import { SHIP_CLASSES } from '../../sim/data';
 import { ArenaLog } from '../arenaLog';
 
 describe('the chapters of the log (AU2-12)', () => {
@@ -18,6 +20,24 @@ describe('the chapters of the log (AU2-12)', () => {
       { type: 'pardoned', shipId: a, port: 0 },
     ]);
     expect(lines() - before).toBe(4);
+  });
+
+  it('FIX-3: a wound of the captain is told with the guns he has left; one of a bot only counts', () => {
+    const w = createArenaWorld(5150, 4);
+    addCaptain(w, a, 'YOU', true);
+    const me = w.ships.find((s) => s.id === a)!;
+    const n = SHIP_CLASSES[me.shipClass]!.gunsPerSide;
+    me.gunsOut = [{ side: 'port', gun: 1 }];
+    const log = new ArenaLog();
+    log.record(w, [
+      { type: 'wound', shipId: a, byShipId: b, kind: 'gun', stage: 'hit', side: 'port' },
+      { type: 'wound', shipId: a, byShipId: b, kind: 'leak', stage: 'mended' },
+      { type: 'wound', shipId: b, byShipId: a, kind: 'fire', stage: 'hit' },
+    ]);
+    const told = log.exportLines().filter((l) => l.includes('WOUND: '));
+    expect(told).toHaveLength(2);
+    expect(told[0]).toContain(`gun of the port side (${n - 1} of ${n} whole) by `);
+    expect(told[1]).toContain('leak MENDED');
   });
 
   it('the counts of every chapter come into the summary', () => {

@@ -121,6 +121,7 @@ The seed of the test, 503003829: 4 shots in 80 minutes today; 142 in 60 with the
 | **ECO-1c** (done 1 Jan, D213, `dev-log-eco-1c.md`) | A village pays its guard | |
 | **FIX-2** (done 1 Jan, D214, `dev-log-fix-2.md`) | No twin goals, an X on the card of a village | |
 | **BT-1** (done 1 Jan, D215, `dev-log-bt-1.md`) | The parts of a ship | |
+| **FIX-3** (done 1 Jan, D216, `dev-log-fix-3.md`) | A companion off a port, a bot that dithers | |
 | **VB-1 Village battle** | a full-screen window, three sectors (left, centre, right), men and a style for each | VB-2 defend your village, VB-3 storm a port |
 | **E2-5 Villages and the Dutch** | supplies for gold, a limited stock; a boat carries the chest to the owner (prey); a Dutch trading post in every port of the nations: its own purse, it pays the insurance and the escorts | the E2 market |
 | **NET-1 / PACK-1** | section 6 | O1 in Python |

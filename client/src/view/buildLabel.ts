@@ -4,6 +4,6 @@
 import { VERSION } from './version';
 
 /** What is new in this build. One sentence, no apostrophes. */
-export const BUILD_NOTE = 'A ship has parts now: a ball at the waterline makes a leak, a ball into the gun deck breaks a gun of that side, the bow costs the fore sail. Broken guns are silent until the crew mends them, one after another; the last gun of a side never breaks. Your ship from above beside the compass shows it all: press a part to mend it first. Bots turn their better side to you.';
+export const BUILD_NOTE = 'A companion no longer circles off a port while you lie in it: she waits just outside and the port serves her from there. A sound ship with few men runs from a stronger enemy and goes on running: before, she fled, made for a port and turned to fight again every few seconds. The battle log tells each wound of yours and of your companion, with the guns that are left.';
 
 export const BUILD_LABEL = `${VERSION}: ${BUILD_NOTE}`;

@@ -20,7 +20,7 @@ import { wholeCrew } from './condition';
 import { DAMAGE, SHIP_CLASSES } from './data';
 import { setAgainst } from './missions';
 import { retellFlag } from './nation';
-import { inSafeWater } from './port';
+import { inHarbour, inSafeWater, nearestPort, offHarbour } from './port';
 import { addGold } from './purse';
 import { seaWork } from './repair';
 import { captainOfMate, isMate, mateEntry, matesOf, shipOf } from './squadList';
@@ -210,12 +210,15 @@ const staysBehind = (m: Mate | undefined): boolean => m?.order === 'away' || m?.
 
 /**
  * CR-4b2: he lies to (or lies in port), so she lies to as well where she is, if that is near enough: `restM`; one who is hurt, whom
- * the port is to serve, or who lies to already (`atRest`): `restHurtM`. (Before, she went on beating to her place astern, never came to rest, never mended and got half her men in port.)
+ * the port is to serve, or who lies to already (`atRest`): `restHurtM`. FIX-3: he lies in a harbour: bots keep out of it (`avoidHarbour`), so
+ * she waits just off it, however near he told her to be (before, she circled there as long as he stayed). (Before, she went on beating to her place astern, never came to rest, never mended and got half her men in port.)
  */
 export function mayRest(world: World, me: ShipState, ship: ShipState, atRest: boolean, p: SquadParams = SQUAD): boolean {
   if (Math.abs(me.speed) >= p.stopMps || me.sailLevel > 0.05) return false;
   const params = SHIP_CLASSES[ship.shipClass];
   const wants = seaWork(ship) || (inSafeWater(me.x, me.y) && !!params && (wholeCrew(ship) < params.crew || ship.hull < params.hullPoints * DAMAGE.port.maxShare));
+  const port = nearestPort(me.x, me.y)?.port;
+  if (port && inHarbour(me.x, me.y, [port]) && offHarbour(ship.x, ship.y, port, p.offHarbourM)) return true;
   const near = closeStationM(world, me, ship);
   return apart(ship, me) <= (wants || atRest ? Math.max(p.restHurtM, 2 * (near ?? 0)) : near === undefined ? p.restM : 2 * near); // (2x: within one distance of her place, as cruise takes it)
 }

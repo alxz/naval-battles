@@ -354,6 +354,26 @@ describe('CR-4b2: at rest beside him, MEND, the distance', () => {
     expect(mayRest(s.w, s.me, s.her, false)).toBe(false);
   });
 
+  it('FIX-3: he lies in a harbour: she waits off it and lies to, whatever distance he chose (log of 1 Jan, Santiago: she circled for ten minutes)', () => {
+    for (const [x, y, hx, hy, distM] of [[-3520, -846, -3648, -187, 50], [-3520, -846, -3584, -291, 100], [-3668, -688, -3766, -198, undefined]] as const) {
+      const w = createWorld(5, 2);
+      addCaptain(w, 1, 'YOU', true);
+      const [me, her] = w.ships as [ShipState, ShipState];
+      me.shipClass = 'brigantine';
+      startCareer(w, me);
+      Object.assign(me, { x, y, hull: 384, speed: 0, sailLevel: 0 });
+      Object.assign(her, { nation: me.nation, team: me.team, shipClass: 'frigate', hull: 600, crew: 120, x: hx, y: hy, speed: 5, sailLevel: 0.5, headingRad: 1.5 });
+      w.bots = [newBot(her.id, -1, w)];
+      w.career!.squad = [{ shipId: her.id, ...(distM ? { order: 'close' as const, distM } : {}) }];
+      const sim = new Simulation(w);
+      for (let i = 0; i < 30 * 90; i++) sim.update(1 / 30);
+      expect(w.bots[0]!.mode, `${x} ${distM}`).toBe('idle');
+      expect(Math.abs(her.speed)).toBeLessThan(0.7);
+      expect(her.aground).toBeFalsy();
+      expect(mateAtPort(her, PORTS.find((q) => q.name === 'Santiago')!)).toBe(true); // near enough for the port to serve her
+    }
+  });
+
   it('a big ship with few men comes to rest and mends (before, she turned for ever and never did)', () => {
     const sim = new Simulation(createWorld(5, 2));
     const w = sim.world;

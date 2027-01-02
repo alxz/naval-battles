@@ -111,7 +111,7 @@ function setMode(d: Duel, ramming: boolean, courage: number): void {
     if (bot.mode === 'finish' || bot.mode === 'trade') startChase(bot, distance); // (a cruising ship that finds an enemy gives chase)
     updateMode(bot, distance, thinkSeconds, p, hullShare);
     // Badly hurt and a port is within reach: run for the port instead of the open sea.
-    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && !isMate(world, ship.id) && paysAt(world, ship, port.port)) bot.mode = 'port'; // (CR-4a: a companion does not leave the captain for a port)
+    if ((bot.mode === 'flee' || bot.mode === 'repair') && port && port.distance <= p.portSeekRange && hullShare < DAMAGE.port.maxShare - 1e-6 && !isMate(world, ship.id) && paysAt(world, ship, port.port)) bot.mode = 'port'; // (CR-4a: a companion does not leave the captain for a port. FIX-3, F1: nor one whose hull a port cannot better, a crew shot to pieces on a sound ship: "port" sent her back to the chase at once, and she fled and chased by turns and did neither)
   }
 }
 

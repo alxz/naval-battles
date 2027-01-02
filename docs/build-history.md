@@ -6,6 +6,7 @@ With every delivery: change `VERSION` (`view/version.ts`) and `BUILD_NOTE` (`vie
 
 The old notes are kept word for word.
 
+- FIX-3: A companion no longer circles off a port while you lie in it: she waits just outside and the port serves her from there. A sound ship with few men runs from a stronger enemy and goes on running: before, she fled, made for a port and turned to fight again every few seconds. The battle log tells each wound of yours and of your companion, with the guns that are left.
 - BT-1: A ship has parts now: a ball at the waterline makes a leak, a ball into the gun deck breaks a gun of that side, the bow costs the fore sail. Broken guns are silent until the crew mends them, one after another; the last gun of a side never breaks. Your ship from above beside the compass shows it all: press a part to mend it first. Bots turn their better side to you.
 - FIX-2: The card of an attack on your village has an X: your orders stay, and terms with no answer are now ACCEPTED, so the men live. The plunder window has an X too: she goes to port as a prize. Solo: a goal is never the same errand as a paid job, an old goal does not come back after a reload, and EARN GOLD says it counts from now on.
 - ECO-1c: Career: a village you hold pays its guard from its own chest at every dawn: 1 gold a soldier, 5 a gun. One day of pay stays in the chest when you call for the gold. No pay: nobody joins, then men leave. The village window shows what comes in a day and what the guard eats.
